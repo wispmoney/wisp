@@ -16,12 +16,14 @@ export function AccountRow({
   onOpen,
   artwork,
   namesBank = false,
+  oldImport,
 }: {
   entry: AccountEntry;
   isOpen: boolean;
   onOpen: (accountId: string) => void;
   artwork?: BankArtwork;
   namesBank?: boolean;
+  oldImport?: string;
 }) {
   const {account, connection} = entry;
   const name = useAccountName()(account);
@@ -30,8 +32,10 @@ export function AccountRow({
   const facts = [
     namesBank && accountBankName(account),
     accountDetail(account, name),
-    isFileConnection(connection) && 'Imported',
-  ].filter(Boolean);
+    isFileConnection(connection) && (oldImport ?? 'Imported'),
+  ]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <li data-testid={accountRow(account.id)} className='@container/rows min-h-row'>
       <Row
@@ -39,7 +43,7 @@ export function AccountRow({
         onClick={() => onOpen(account.id)}
         leading={<BankMark size='row' name={account.bankName} artwork={artwork} />}
         title={name}
-        detail={facts.join(' · ')}
+        {...(oldImport ? {wrappingDetail: [{text: facts}]} : {detail: facts})}
         value={
           <Figure size='amount' longest={{text: balance}}>
             {balance}

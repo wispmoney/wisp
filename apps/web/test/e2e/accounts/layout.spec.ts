@@ -190,9 +190,11 @@ async function worstCase(page: Page, bankData: BankData) {
       },
       {
         name: 'Gedeelde rekening',
-        balance: '12.00',
-        transactionsFetchedThrough: day(2),
-        transactions: [{amount: '12.00', bookingDate: day(30)}],
+        cashAccountType: 'CACC',
+        maskedIdentifier: LONG_IBAN,
+        balance: '123456789012.34',
+        transactionsFetchedThrough: day(400),
+        transactions: [{amount: '12.00', bookingDate: day(420)}],
       },
     ],
   });
@@ -492,9 +494,13 @@ for (const {width, theme} of CASES) {
         2,
       );
       await expectRowsWhole(page, width, 0);
+      const oldBesideSync = accounts.account('Gedeelde rekening');
+      await expect(oldBesideSync).toContainText('Imported · up to');
+      await expectTextInside(oldBesideSync);
       await expect(accounts.totalFigure).toHaveCount(0);
       await expectNoHorizontalOverflow(page);
       await atLargeText(page, async () => {
+        await expectTextInside(oldBesideSync);
         expect.soft(await brokenAmounts(page), '150% text').toEqual([]);
         await expectNoHorizontalOverflow(page);
       });

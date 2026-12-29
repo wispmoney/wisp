@@ -73,5 +73,5 @@ No copy calls import a fallback or assumes a bank is connected.
   account line counts whenever no column holds the account.
 - **Imported files.** An imported account sits under its bank on Accounts (Unknown bank when its
   statements named none; the Bank step of its details changes it) and runs to its own last covered day.
-  After 35 days a bank of only imported accounts shows a warning and asks for a newer file; beside sync
-  the date stays muted.
+  After 35 days each old account has its own line under a bank without sync, which asks for a newer
+  statement; beside sync its row says how far it runs, muted, and asks for nothing.

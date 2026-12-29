@@ -525,7 +525,7 @@ test('keeps the account list usable at phone widths and with enlarged text', asy
   });
 });
 
-async function importedAccounts(page: Page, bankData: BankData) {
+async function importedAccounts(page: Page, bankData: BankData, otherOld: string[] = []) {
   await mockBankRefresh(page);
   await mockBankLogos(page, [
     {name: 'ING', country: 'NL', logoUrl: ING_LOGO_URL},
@@ -548,44 +548,56 @@ async function importedAccounts(page: Page, bankData: BankData) {
       imported('Example Card', 400),
       imported('Example Wallet', 40),
       imported('Example Pocket', 5),
+      ...otherOld.map((name) => imported(name, 60)),
     ],
   });
-  const [card, wallet, pocket] = files.bankAccounts;
+  const [card, wallet, pocket, ...others] = files.bankAccounts;
   await patchAccount(page, files.connectionId, card.id, {bankName: 'example bank'});
-  await patchAccount(page, files.connectionId, wallet.id, {bankName: 'ING'});
+  for (const {id} of [wallet, ...others])
+    await patchAccount(page, files.connectionId, id, {bankName: 'ING'});
   return {pocketId: pocket.id};
 }
 
-test('lists imported accounts under their bank or Unknown bank, and offers to add a newer statement to a stale one', async ({
+test('lists imported accounts under their bank or Unknown bank, says how far an old one runs, and offers to add a newer statement where nothing syncs', async ({
   page,
   bankData,
 }) => {
-  await importedAccounts(page, bankData);
+  await importedAccounts(page, bankData, ['Example Purse']);
   await page.goto('/accounts');
 
   const accounts = accountsPage(page);
   const example = accounts.bank(BANK);
   await expect(example.getByText(/Synced|No updates/)).toHaveCount(0);
   await expect(example.getByRole('listitem')).toHaveCount(2);
-  await expect(accounts.account('Example Card')).toContainText('Imported');
+  await expect(accounts.account('Example Card')).toContainText(`Imported · up to ${shortDay(400)}`);
+  await expect(example.getByText(/nothing after/i)).toHaveCount(0);
   await expect(example.getByRole('button', {name: 'Add a newer statement'})).toHaveCount(0);
   const ing = accounts.bank('ING');
-  await expect(ing.getByTestId('account-bank-logo').locator('img:visible')).toHaveAttribute(
-    'src',
-    ING_LOGO_URL,
-  );
-  const staleSince = shortDay(40);
-  await expect(ing.getByText(`Nothing after ${staleSince}`)).toBeVisible();
+  await expect(
+    accounts.account('Example Wallet').getByTestId('account-bank-logo').locator('img:visible'),
+  ).toHaveAttribute('src', ING_LOGO_URL);
+  const oldLines = [
+    `Example Purse · nothing after ${shortDay(60)}`,
+    `Example Wallet · nothing after ${shortDay(40)}`,
+  ];
+  await expect(ing.getByText(/up to/)).toHaveCount(0);
+  const addNewer = (line: string) =>
+    ing.getByRole('button', {name: 'Add a newer statement', description: line});
+  await expect(ing.getByText(/nothing after/i)).toHaveCount(oldLines.length);
+  for (const line of oldLines) {
+    await expect(ing.getByText(line)).toBeVisible();
+    await expect(addNewer(line)).toBeVisible();
+  }
   const unknownBank = accounts.bank('Unknown bank');
   await expect(accounts.account('Example Pocket')).toContainText('Imported');
   await expect(unknownBank.getByText(/nothing after/i)).toHaveCount(0);
   await expect(accounts.banks.last()).toHaveAccessibleName('Unknown bank');
   await expect(accounts.attention).toHaveCount(0);
 
-  await ing.getByRole('button', {name: 'Add a newer statement'}).click();
+  await addNewer(oldLines[1]).click();
   await expect(addDataPage(page).heading('Find your bank')).toBeFocused();
   await addDataPage(page).root.getByRole('button', {name: 'Accounts', exact: true}).click();
-  await expect(ing.getByRole('button', {name: 'Add a newer statement'})).toBeFocused();
+  await expect(addNewer(oldLines[1])).toBeFocused();
 });
 
 test('changes an imported account’s bank from its panel, which moves it under that bank', async ({

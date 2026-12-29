@@ -12,7 +12,7 @@ import {
   shortDate,
 } from '@/features/banking/utils/account-freshness';
 import type {BankGroup} from '@/features/banking/utils/account-groups';
-import {isSyncBroken} from '@/features/banking/utils/bank-sync-status';
+import {isFileConnection, isSyncBroken} from '@/features/banking/utils/bank-sync-status';
 import {formatMoney} from '@/utils/money';
 
 import {AccountRow} from './account-row';
@@ -55,18 +55,17 @@ export function BankSection({
   const hasSeveral = accounts.length > 1;
   const problem = connection && connectionProblem(connection, now, bankSync);
   const isBehind = connection && !problem && isSyncBroken(connection, now);
-  const old = connection
-    ? []
-    : accounts.flatMap(({account, connection: files}) => {
-        const through = coveredThrough(account.id);
-        const {tone} = accountFreshness({
-          connection: files,
-          coveredThrough: through,
-          now,
-          bankSync,
-        });
-        return through && tone === 'warning' ? {account, through} : [];
-      });
+  const old = accounts.flatMap(({account, connection: files}) => {
+    if (!isFileConnection(files)) return [];
+    const through = coveredThrough(account.id);
+    const {tone, label} = accountFreshness({
+      connection: files,
+      coveredThrough: through,
+      now,
+      bankSync,
+    });
+    return through && tone === 'warning' ? {account, through, label} : [];
+  });
 
   return (
     <section
@@ -114,25 +113,33 @@ export function BankSection({
           }
         </BankLine>
       )}
-      {old.map(({account, through}) => (
-        <BankLine
-          key={account.id}
-          data-testid='old-statement'
-          icon={<CircleAlert className='text-attention' />}
-          action={
-            onImport && (
-              <Button variant='text' icon={<FileUp />} onClick={onImport}>
-                Add a newer statement
-              </Button>
-            )
-          }
-        >
-          {hasSeveral && `${nameOf(account)}\u00a0· `}
-          <span className='text-attention'>
-            {hasSeveral ? 'nothing after' : 'Nothing after'} {shortDate(through, now)}
-          </span>
-        </BankLine>
-      ))}
+      {!connection &&
+        old.map(({account, through}) => (
+          <BankLine
+            key={account.id}
+            data-testid='old-statement'
+            icon={<CircleAlert className='text-attention' />}
+            action={
+              onImport && (
+                <Button
+                  variant='text'
+                  icon={<FileUp />}
+                  aria-describedby={`${nameId}-${account.id}`}
+                  onClick={onImport}
+                >
+                  Add a newer statement
+                </Button>
+              )
+            }
+          >
+            <span id={`${nameId}-${account.id}`}>
+              {hasSeveral && `${nameOf(account)}\u00a0· `}
+              <span className='text-attention'>
+                {hasSeveral ? 'nothing after' : 'Nothing after'} {shortDate(through, now)}
+              </span>
+            </span>
+          </BankLine>
+        ))}
       {connection && candidates.length > 0 && (
         <JoinReviewLine
           connectionId={connection.id}
@@ -149,6 +156,11 @@ export function BankSection({
               artwork={artwork(group.name, group.connection)}
               isOpen={openId === entry.account.id}
               onOpen={onOpen}
+              oldImport={
+                connection
+                  ? old.find(({account}) => account.id === entry.account.id)?.label
+                  : undefined
+              }
             />
           ))}
         </ul>
