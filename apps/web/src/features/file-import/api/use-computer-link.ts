@@ -29,7 +29,6 @@ export function useComputerLink(bankId: PickedBankId) {
       report(error);
     }
   };
-  const sentLine = COMPUTER_LINK.sentTo(currentAccount?.email ?? '');
   return {
     send,
     isPending,
@@ -37,7 +36,6 @@ export function useComputerLink(bankId: PickedBankId) {
     failure: failure.inPlace,
     clearFailure: failure.giveWay,
     again,
-    sentLine,
-    sentTo: again.isSent ? sentLine : undefined,
+    email: currentAccount?.email ?? '',
   };
 }

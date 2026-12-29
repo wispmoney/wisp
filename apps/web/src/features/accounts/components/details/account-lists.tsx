@@ -5,6 +5,7 @@ import {Button, TextLink} from '@/components/core/button';
 import {EmptyText} from '@/components/core/empty-text';
 import {FailedLoad} from '@/components/core/failed-load';
 import {FigureRoom} from '@/components/core/figure';
+import {HoldRoom} from '@/components/core/hold-room';
 import {PropertyGroup} from '@/components/core/property-row';
 import {RowLink} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
@@ -33,7 +34,11 @@ export function RecentTransactions({
   const rows = query.data?.pages[0]?.transactions;
   const list = () => {
     if (failure)
-      return <FailedLoad titleAs='h3' title="Couldn't load transactions" failure={failure} />;
+      return (
+        <HoldRoom room={[<RowBones key='rows' still count={RECENT_TRANSACTIONS} />]}>
+          <FailedLoad titleAs='h3' title="Couldn't load transactions" failure={failure} />
+        </HoldRoom>
+      );
     if (!rows)
       return (
         <div role='status'>

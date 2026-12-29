@@ -1,10 +1,12 @@
+import {addressParts} from '@/utils/address-parts';
+
 export function EmailAddress({children: address}: {children: string}) {
-  const domainAt = address.lastIndexOf('@') + 1;
+  const [name, domain] = addressParts(address);
   return (
     <span className='min-w-0 wrap-break-word'>
-      {address.slice(0, domainAt)}
+      {name}
       <wbr />
-      {address.slice(domainAt)}
+      {domain}
     </span>
   );
 }
