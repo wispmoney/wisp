@@ -5,7 +5,7 @@ import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {Fold} from '@/components/core/fold';
 import {FailingLine} from '@/components/core/gives-way';
-import {useFailureReport} from '@/hooks/use-failure-report';
+import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {canTakeFocusBack} from '@/utils/is-shown';
 
@@ -84,10 +84,8 @@ function LayoutRow({layout, focusNext}: {layout: BankImportLayout; focusNext: ()
   const {bankName} = layout;
   const {removeLayout} = useRemoveLayout();
   const [isRemoving, setIsRemoving] = useState(false);
-  const failure = useFailureReport(`Couldn't remove ${bankName}. Try again.`);
-  const {trackOpen} = failure;
+  const failure = useFailureInPlace(`Couldn't remove ${bankName}. Try again.`);
   const remove = async () => {
-    trackOpen(true);
     const reportFailure = failure.attempt();
     const moveFocus = focusNext();
     setIsRemoving(true);
