@@ -15,7 +15,6 @@ import {
 import {EMPTY_REVIEW_COUNTS, errorReply, holdRequests, mockApi} from '../../utils/api-mocks';
 import {addHistory, pinADay} from '../../utils/app-shell';
 import {
-  UNDER_THE_LID,
   animationsSettled,
   atLargeText,
   atUsualText,
@@ -488,9 +487,7 @@ test("with a mouse, the page column's bar runs to the bottom and stays clear of 
   await viewport.hover();
   await page.mouse.wheel(0, 120);
   const {toolbar} = transactionList(page);
-  await expect
-    .poll(async () => (await boxOf(toolbar)).y)
-    .toBe((await boxOf(viewport)).y - UNDER_THE_LID);
+  await expect.poll(async () => (await boxOf(toolbar)).y).toBe((await boxOf(viewport)).y);
   const pinned = await boxOf(toolbar);
   expect(
     await columnScrollbar(page).evaluate(
