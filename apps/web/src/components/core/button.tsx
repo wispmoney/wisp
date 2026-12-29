@@ -232,7 +232,7 @@ type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
   children: ReactNode;
 } & (
     | ({
-        variant?: 'primary' | 'negative';
+        variant?: 'primary' | 'negative' | 'quiet';
         waitsAt?: undefined;
         bleeds?: undefined;
         height?: undefined;
@@ -251,7 +251,7 @@ type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
         tone?: keyof typeof TONES;
       }
     | {
-        variant: Exclude<ButtonVariant, 'primary' | 'negative' | 'text'>;
+        variant: Exclude<ButtonVariant, 'primary' | 'negative' | 'quiet' | 'text'>;
         width?: undefined;
         waitsAt?: undefined;
         bleeds?: undefined;

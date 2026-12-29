@@ -1475,6 +1475,17 @@ function CheckboxStates() {
           Everyday account
         </Checkbox>
       </Specimen>
+      <Specimen state='Two accounts in one choice'>
+        <Checkbox
+          checked
+          tickBeside='first-line'
+          data-sample='checkbox-pair'
+          onCheckedChange={() => undefined}
+        >
+          <span className='block'>Everyday account</span>
+          <span className='block text-detail text-ink-quiet'>Same IBAN as Savings account</span>
+        </Checkbox>
+      </Specimen>
       <Specimen state='While its form is sent'>
         <Checkbox busy checked data-sample='checkbox-busy' onCheckedChange={() => undefined}>
           Everyday account

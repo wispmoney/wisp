@@ -109,7 +109,7 @@ function RowChoice<Value extends string>({
       aria-labelledby={titleId}
       aria-describedby={detail ? detailId : undefined}
       aria-disabled={busy || undefined}
-      className={cn(CHOICE, detail && 'min-h-choice-lines')}
+      className={cn(CHOICE, detail && 'min-h-choice-lines', busy && 'opacity-50')}
     >
       <ChoiceLabel mark={mark} checked={checked}>
         <span id={titleId} className='block'>

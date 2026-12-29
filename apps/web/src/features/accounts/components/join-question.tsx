@@ -1,7 +1,6 @@
 import type {BankAccount, BankAccountJoinCandidate, BankConnection} from '@wisp/contracts';
 import {type ReactNode, useEffect, useState} from 'react';
 
-import {Button} from '@/components/core/button';
 import {Checkbox} from '@/components/core/checkbox';
 import {ChoiceRows} from '@/components/core/choice-rows';
 import {FailingLine} from '@/components/core/gives-way';
@@ -14,6 +13,7 @@ import {shortDate} from '@/features/banking/utils/account-freshness';
 import {accountSubline} from '@/features/banking/utils/bank-account-name';
 import {useFailureReport} from '@/hooks/use-failure-report';
 import {errorCode} from '@/utils/api';
+import {cn} from '@/utils/cn';
 import {countLabel} from '@/utils/count-label';
 
 import {useJoinAccounts} from '../api/use-join-accounts';
@@ -135,19 +135,17 @@ function Question({
             busy={isPending}
             busyLabel={count === 0 ? 'Saving…' : 'Joining…'}
             failure={null}
+            other={{label: 'Not now', onSelect: onClose}}
             onClick={() => void send()}
           >
             {canTryAgain ? 'Try again' : label}
           </CommitButton>
-          <Button variant='quiet' onClick={onClose}>
-            Not now
-          </Button>
         </div>
       }
       {...layer}
     >
       <p className='pb-4 text-copy text-balance wrap-anywhere text-ink-soft'>
-        {`Joining turns the two into one account. Your imported transactions stay, and new ones come from ${connection.aspspName}. For days that are in both, the transactions from ${connection.aspspName} are kept, with your categories, notes and tags. You can undo joining for an hour. Accounts you undo or leave unticked stay apart, and you won't be asked about them again.`}
+        {`Joining turns the two into one account. Your imported transactions stay, and new ones come from ${connection.aspspName}. For days in both, the bank's transactions are kept, with your categories, notes and tags. You can undo joining for an hour. Accounts you undo or leave unticked stay apart, and you won't be asked again.`}
       </p>
       <ul className='divide-y divide-rule border-t border-rule'>
         {entries.map((entry) => {
@@ -162,6 +160,7 @@ function Question({
                 <Checkbox
                   checked={chosen !== null}
                   busy={isPending}
+                  tickBeside='first-line'
                   onCheckedChange={(ticked) =>
                     choose(importedAccountId, ticked ? first.syncedAccountId : null)
                   }
@@ -237,10 +236,12 @@ function SeveralMatches({
 }) {
   return (
     <>
-      {imported}
-      <p aria-hidden className='pt-2 text-detail text-ink-quiet'>
-        Join into
-      </p>
+      <div className={cn(busy && 'opacity-50')}>
+        {imported}
+        <p aria-hidden className='pt-2 text-detail text-ink-quiet'>
+          Join into
+        </p>
+      </div>
       <ChoiceRows
         label={`Join ${name} into`}
         value={chosen ?? APART}

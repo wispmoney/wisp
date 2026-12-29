@@ -153,7 +153,7 @@ for (const width of [1440, 390]) {
     const {dialog, entries, into} = joinDialog(page);
     await expect(dialog).toContainText(
       `Joining turns the two into one account. Your imported transactions stay, and new ones come from ${BANK}. ` +
-        `For days that are in both, the transactions from ${BANK} are kept, with your categories, notes and tags.`,
+        `For days in both, the bank's transactions are kept, with your categories, notes and tags.`,
     );
     await expect(addDataPage(page).root).toHaveCount(0);
     await expect(entries).toHaveCount(3);
@@ -173,7 +173,7 @@ for (const width of [1440, 390]) {
     await expect(into.getByRole('radio')).toHaveCount(3);
     await expect(into.getByRole('radio', {name: 'Keep apart'})).toBeChecked();
     await expect(dialog).toContainText(
-      "You can undo joining for an hour. Accounts you undo or leave unticked stay apart, and you won't be asked about them again.",
+      "You can undo joining for an hour. Accounts you undo or leave unticked stay apart, and you won't be asked again.",
     );
     const effect = await boxOf(dialog.getByText('You can undo joining for an hour.'));
     expect(effect.y + effect.height).toBeLessThanOrEqual((await boxOf(entries.first())).y);
@@ -380,6 +380,24 @@ for (const width of [1440, 390]) {
   });
 }
 
+test('with large text on a small phone, both answers have one text size and each tick stands beside the imported name', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 320, height: 640});
+  await bankWithImportedAccounts(page, bankData);
+  await page.goto('/accounts?result=connected');
+  const {dialog, entries} = joinDialog(page);
+  await expect(entries).toHaveCount(3);
+  await page.evaluate(() => (document.documentElement.style.fontSize = '150%'));
+  const sizeOf = (name: string) =>
+    dialog.getByRole('button', {name}).evaluate((button) => getComputedStyle(button).fontSize);
+  expect(await sizeOf('Not now')).toBe(await sizeOf('Join 1 account'));
+  const tick = await boxOf(entries.first().locator('[data-tick]'));
+  const name = await boxOf(entries.first().getByText('Example Current', {exact: true}));
+  expect(Math.abs(tick.y + tick.height / 2 - (name.y + name.height / 2))).toBeLessThanOrEqual(1);
+});
+
 test('a join that stopped halfway keeps asking about the accounts that are left', async ({
   page,
   bankData,
@@ -397,11 +415,13 @@ test('a join that stopped halfway keeps asking about the accounts that are left'
   await page.goto('/accounts');
   const accounts = accountsPage(page);
   await accounts.bank(BANK).getByRole('button', {name: 'Review'}).click();
-  const {dialog, entries} = joinDialog(page);
+  const {dialog, entries, option} = joinDialog(page);
   await entries.nth(1).getByRole('checkbox').click();
   try {
     await dialog.getByRole('button', {name: 'Join 2 accounts'}).click();
     await expect.poll(() => release.held.length).toBe(1);
+    for (const choice of [entries.nth(1).getByRole('checkbox'), option('Keep apart')])
+      await expect(choice).toHaveCSS('opacity', '0.5');
   } finally {
     release();
   }
