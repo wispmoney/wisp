@@ -37,7 +37,7 @@ Code imports only from its own folder and from lower layers.
 - A component arrives with named samples and measurements: `test/unit/catalogue-samples.spec.ts` asks for states code uses; add hover, focus, press, long text. A sample goes inside a `Chapter`, whose `id` is its section, and a test opens only the sections it looks at (`test/utils/catalogue.ts`). Name a new component's section in `test/catalogue/component-sections.ts`, or its test loads the whole page.
 - A phone sheet and a desktop panel or popover render the same content component. Unfinished input lives above both, so crossing 1000 px keeps it, and is dropped when the signed-in person changes.
 - `cn` (`src/utils/cn.ts`) must list every named type style, weight and shadow, or merging drops it.
-- Parts in `src/components/ui` (Radix, vaul, cmdk) serve screens not rebuilt yet. Don't use them in new work; delete each with its last user. See "Older parts".
+- Parts in `src/components/ui` (Radix, vaul) serve screens not rebuilt yet. Don't use them in new work; delete each with its last user. See "Older parts".
 
 ## Feedback: one message per event
 
@@ -87,7 +87,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 ## Phone layouts
 
 - On an upright Android phone, Wisp draws edge to edge (`src/utils/edge-to-edge.ts`), so the phone reports the strip under its gesture bar as `env(safe-area-inset-bottom)` instead of painting it light. Held sideways it does not: an installed app would run under the side camera cutout. Anything fixed to its bottom pads with that inset. iPhones keep the default and fill the home-indicator strip with the page background.
-- Touch targets inside composite controls still need 44px on phones (`max-sm:h-12` on the balance field in `src/features/file-import/components/account-balance.tsx`); `DESIGN.md` names the one exception.
+- Touch targets inside composite controls still need 44px on phones; `DESIGN.md` names the one exception.
 - Phones cannot hover: no information only in a `title`.
 - Ordinary dialogs and drawers scroll all their content once the window is too short. A dialog that scrolls its own parts (a fixed header over a scrolling body) passes `ownScroll`.
 
@@ -167,6 +167,7 @@ Every text a person reads follows the repository's `docs/wording.md`.
 - Writes to a transaction go through `writeTransactions` (`src/features/banking/api/transaction-writes.ts`), one at a time per transaction; reads begun before an answer are read again. The server decides membership and totals.
 - `useCurrentAccount` reads only query fields that change with the account: TanStack Query re-renders per field read, so `isFetching` would push the stale account into the router context.
 - A read that a write waits for runs in its mutation or `useAwaitedRead`: a query pauses offline, a bare request misses an ended session.
+- A question before a deletion or a merge states and allows only what a read begun after opening says (`src/hooks/use-fresh-answer.ts`): from cached data someone would delete more than they were told.
 - A finished request, password included, goes after one second (`src/query-client.ts`).
 - `keepPreviousData` is set per query. Where a period label or a total is shown, gate on `isPlaceholderData` (as in `src/features/transactions/components/transactions-page.tsx`), so old figures never stand under a new label.
 - A Transactions filter that reaches the API is a `bankTransactionFilterSchema` field, listed by `BANK_TRANSACTION_FILTER_KEYS` (`src/features/banking/types/bank-transaction.ts`); others miss the request, Clear filters and chips. The Filters count includes the dates and leaves out the search and the order.

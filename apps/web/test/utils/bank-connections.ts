@@ -37,7 +37,7 @@ import {
 } from './api-mocks';
 import {themeColour} from './panel-chart';
 
-export const BANK_CONNECTION_LINE =
+const BANK_CONNECTION_LINE =
   "Bank connection by Enable Banking Oy, an account information service provider registered with the Finnish Financial Supervisory Authority. Wisp can only read your accounts. It can't move money.";
 
 export const CONNECTING_BANK = {name: 'Example Bank', country: 'NL'};
@@ -94,14 +94,10 @@ export async function expectLogoPlate(plates: Locator) {
     .toEqual(Array.from({length: shown}, () => plate));
 }
 
-export const panelRow = (panel: Locator, label: string) =>
-  panel
-    .locator('dl > div')
-    .filter({has: panel.page().locator('dt', {hasText: new RegExp(`^${label}`)})});
-
 export async function chooseDeleteEverything(dialog: Locator) {
   await dialog.getByText('Delete everything', {exact: true}).click();
   await expect(dialog.getByRole('radio', {name: /^Delete everything/})).toBeChecked();
+  await dialog.getByRole('textbox', {name: 'Type DELETE to confirm'}).fill('DELETE');
 }
 
 export async function routeMockedBankApp(page: Page, baseURL: string | undefined) {

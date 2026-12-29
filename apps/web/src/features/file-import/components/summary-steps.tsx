@@ -3,19 +3,26 @@ import {Check} from 'lucide-react';
 
 import {Button} from '@/components/core/button';
 import {CountStrip} from '@/components/core/count-strip';
+import {FailedLoad} from '@/components/core/failed-load';
 import {Mark} from '@/components/core/mark';
 import {RowLine} from '@/components/core/row';
 import {StepAction} from '@/components/core/step-form';
+import {
+  bankConnectionsQueryOptions,
+  useGetAllBankConnections,
+} from '@/features/banking/api/use-get-all-bank-connections';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
+import {useFreshAnswer} from '@/hooks/use-fresh-answer';
 import {useMounted} from '@/hooks/use-mounted';
 
+import {bankImportsQueryOptions, useBankImports} from '../api/use-bank-imports';
 import {doneWords, formatDateRange, summaryLine, summaryTitle} from '../utils/import-format';
 import {countsIn} from '../utils/preview-counts';
 import {ImportFrame} from './import-frame';
 import {ImportSummaryBody} from './import-summary';
 import {LoadingImport} from './opening-import';
 import type {ImportStep, LeftList} from './use-file-import';
-import {REMOVE_FAILED, useRemoveImport} from './use-remove-import';
+import {REMOVE_FAILED, removalOf, useRemoveImport} from './use-remove-import';
 import {useSummaryReads} from './use-summary-reads';
 
 export function SummaryStep({
@@ -86,10 +93,21 @@ export function RemoveStep({
   onCancel: () => void;
   onRemoved: () => void;
 }) {
-  const {remove, describe, removedWith, isPending} = useRemoveImport();
+  const {remove, isPending} = useRemoveImport();
   const isHere = useMounted();
   const failure = useFailureInPlace(REMOVE_FAILED);
-  const accounts = removedWith(summary);
+  const asking = {open: true, sending: isPending};
+  const {answer, failure: readFailure} = useFreshAnswer(useBankImports(), {
+    queryKey: bankImportsQueryOptions.queryKey,
+    ...asking,
+  });
+  const {bankConnections, ...read} = useGetAllBankConnections();
+  const {answer: connections, failure: accountsFailure} = useFreshAnswer(
+    {...read, data: bankConnections},
+    {queryKey: bankConnectionsQueryOptions.queryKey, ...asking},
+  );
+  const listed = connections && answer?.find(({id}) => id === summary.id);
+  const {description, accounts} = removalOf(listed, connections);
 
   const confirm = async () => {
     const report = failure.attempt();
@@ -105,10 +123,16 @@ export function RemoveStep({
   return (
     <ImportFrame
       title='Delete this import?'
-      description={describe(summary)}
+      description={description}
       body={
-        accounts.length > 0 && (
-          <>
+        <>
+          {readFailure && (
+            <FailedLoad size='line' title="Couldn't load your imports" failure={readFailure} />
+          )}
+          {accountsFailure && (
+            <FailedLoad size='line' title="Couldn't load your accounts" failure={accountsFailure} />
+          )}
+          {accounts.length > 0 && (
             <ul aria-label='Deleted too' className='divide-y divide-rule'>
               {accounts.map(({id, name}) => (
                 <li key={id}>
@@ -120,8 +144,8 @@ export function RemoveStep({
                 </li>
               ))}
             </ul>
-          </>
-        )
+          )}
+        </>
       }
       foot={
         <>
@@ -133,6 +157,7 @@ export function RemoveStep({
               variant='negative'
               busy={isPending}
               busyLabel='Deleting…'
+              disabled={listed === undefined && !isPending}
               failed={failure.failed}
               onClick={() => void confirm()}
             >

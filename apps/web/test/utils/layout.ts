@@ -305,6 +305,12 @@ export async function fingerOn(page: Page) {
     async lift() {
       await send('touchEnd', []);
     },
+    /** Playwright: tap() first scrolls a part that a pinned bar half covers, which a finger does not. */
+    async pressLowerEdge(part: Locator) {
+      const {x, y, width, height} = await boxOf(part);
+      await send('touchStart', [{x: x + width / 2, y: y + height - 8}]);
+      await send('touchEnd', []);
+    },
   };
 }
 
@@ -406,37 +412,6 @@ export async function expectPanelBesidePage(page: Page, panel: Locator, what: st
     .toEqual({gap: 8, edgeInColumn: true});
 }
 
-const panelSurface = (panel: Locator) =>
-  panel.evaluate((element) => {
-    const colourOf = (value: string) => {
-      const probe = document.createElement('div');
-      probe.style.backgroundColor = value;
-      element.append(probe);
-      const colour = getComputedStyle(probe).backgroundColor;
-      probe.remove();
-      return colour;
-    };
-    const card = colourOf('var(--color-card)');
-    const pageFills = [colourOf('var(--color-background)'), colourOf('var(--color-content)')];
-    const fill = getComputedStyle(element).backgroundColor;
-    const bands = [...element.querySelectorAll<HTMLElement>('*')]
-      .filter((part) => {
-        const style = getComputedStyle(part);
-        return (
-          part.checkVisibility() &&
-          !part.closest('[role="tablist"]') &&
-          pageFills.includes(style.backgroundColor) &&
-          style.borderLeftWidth === '0px'
-        );
-      })
-      .map(
-        (part) =>
-          part.getAttribute('aria-label') ??
-          (part.textContent?.trim().slice(0, 40) || part.tagName.toLowerCase()),
-      );
-    return {fill: fill === card ? 'card' : fill, bands};
-  });
-
 export async function expectOnPaper(panel: Locator) {
   await expect
     .poll(() =>
@@ -450,10 +425,6 @@ export async function expectOnPaper(panel: Locator) {
       }),
     )
     .toBe(true);
-}
-
-export async function expectOnCard(panel: Locator) {
-  await expect.poll(() => panelSurface(panel)).toEqual({fill: 'card', bands: []});
 }
 
 /** Playwright: runs a page's init scripts in no set order. */
@@ -689,6 +660,8 @@ export const isRound = (locator: Locator) =>
 
 const SCROLLER = [
   '[data-fills-page] [role="group"]',
+  '[data-popup-body] [role="group"]',
+  '[data-popup-body]',
   '[data-radix-scroll-area-viewport]',
   '[data-page-scroller]',
 ].join(', ');
@@ -730,15 +703,6 @@ export async function wheelIntoView(page: Page, locator: Locator) {
     }
     expect(await inView()).toBe(true);
   }).toPass();
-}
-
-export function fieldTextStart(field: Locator) {
-  return field.evaluate((element) => {
-    const {borderLeftWidth, paddingLeft} = getComputedStyle(element);
-    return (
-      element.getBoundingClientRect().x + parseFloat(borderLeftWidth) + parseFloat(paddingLeft)
-    );
-  });
 }
 
 export const searchLine = (input: Locator) =>

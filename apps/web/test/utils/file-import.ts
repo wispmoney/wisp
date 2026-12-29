@@ -430,14 +430,14 @@ export async function importFound(dialog: Locator) {
 export async function expectCurrencyInside(field: Locator, currency: string) {
   const suffix = field.locator('xpath=..').getByText(currency, {exact: true});
   await expect(suffix).toBeVisible();
-  await expect(field).toHaveAccessibleDescription(new RegExp(`^${currency} `));
-  const [box, suffixBox, paddingRight] = await Promise.all([
+  await expect(field).toHaveAccessibleName(new RegExp(` ${currency}$`));
+  const [frame, input, unit] = await Promise.all([
+    boxOf(field.locator('xpath=..')),
     boxOf(field),
     boxOf(suffix),
-    field.evaluate((element) => parseFloat(getComputedStyle(element).paddingRight)),
   ]);
-  expect(suffixBox.x + suffixBox.width).toBeLessThanOrEqual(box.x + box.width);
-  expect(box.x + box.width - paddingRight).toBeLessThanOrEqual(suffixBox.x);
+  expect(input.x + input.width).toBeLessThanOrEqual(unit.x);
+  expect(unit.x + unit.width).toBeLessThanOrEqual(frame.x + frame.width);
 }
 
 export async function holdUploads(page: Page, then?: (route: Route) => Promise<void>) {

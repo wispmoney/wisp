@@ -116,20 +116,20 @@ export function possibleDuplicates(count: number) {
 }
 
 export function removeDescription(
-  {rowsAdded}: Pick<BankImportSummary, 'rowsAdded'>,
+  {rowsAdded}: {rowsAdded: number | undefined},
   {intoSyncedAccount}: {intoSyncedAccount: boolean},
 ) {
   return [
     removedRows(rowsAdded),
-    intoSyncedAccount && rowsAdded > 0 && 'Any that bank sync has picked up since then are kept.',
+    intoSyncedAccount && !!rowsAdded && 'Any that bank sync has picked up since then are kept.',
     "This can't be undone.",
   ]
     .filter(Boolean)
     .join(' ');
 }
 
-function removedRows(added: number) {
+function removedRows(added: number | undefined) {
   if (added === 0) return 'It added no transactions, so none are deleted.';
   if (added === 1) return 'This deletes the transaction it added, and any changes you made to it.';
-  return `This deletes the ${countLabel(added, 'transaction')} it added, and any changes you made to them.`;
+  return `This deletes the ${added === undefined ? '… transactions' : countLabel(added, 'transaction')} it added, and any changes you made to them.`;
 }

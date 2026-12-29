@@ -2502,9 +2502,10 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   'Failure in a sheet': [
     {
       sample: 'switch-failed',
-      part: '[data-gives-way] ~ span:last-child',
+      part: '.text-negative',
       ...paint('color', COLOURS.negative),
     },
+    {sample: 'switch-failure-room', both: {height: 85.19}, wide: {height: 65.88}},
     {sample: 'button-failed', both: {height: 48}, wide: {height: 40}},
     {
       sample: 'fails-line',
@@ -2562,7 +2563,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'switch-disabled', both: {opacity: '1'}},
     {sample: 'switch-disabled', part: '[data-switch-track]', both: {opacity: '0.5'}},
-    {sample: 'switch-hover', both: {height: 54}},
+    {sample: 'switch-hover', both: {height: 67.9}, wide: {height: 65.9}},
   ],
   Tabs: [
     {sample: 'page-switch', part: ':scope > div', both: {paddingTop: 8}, wide: {paddingTop: 0}},
@@ -3478,6 +3479,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 48, opacity: '1'},
       wide: {height: 40},
       ...paints(paint('backgroundColor', SURFACE), paint('color', INK_SOFT)),
+    },
+    {
+      sample: '[data-layer="dialog"]',
+      opener: 'blocked-open',
+      part: 'button:last-child',
+      both: {height: 48, opacity: '0.5'},
+      wide: {height: 40},
+      ...paints(paint('backgroundColor', COLOURS.negative), paint('color', PAPER)),
     },
     {
       sample: '[data-layer="dialog"]',

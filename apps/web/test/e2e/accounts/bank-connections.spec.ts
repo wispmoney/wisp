@@ -24,7 +24,7 @@ import {
   mockBankRefresh,
   stackSetting,
 } from '../../utils/api-mocks';
-import {expectLogoPlate} from '../../utils/bank-connections';
+import {chooseDeleteEverything, expectLogoPlate} from '../../utils/bank-connections';
 import {connectThroughPicker} from '../../utils/bank-picker';
 import {watchConnections} from '../../utils/bank-refresh';
 import {
@@ -244,8 +244,9 @@ test.describe('a bank sync that is fine for now', () => {
   }
 });
 
-test('reconnects an expired bank from its problem line after a failed start, and from its panel', async ({
+test('reconnects an expired bank from its problem line after a failed start, and from its panel, offline and after a failed start there too', async ({
   page,
+  context,
   bankData,
 }) => {
   await mockBankRefresh(page);
@@ -280,7 +281,20 @@ test('reconnects an expired bank from its problem line after a failed start, and
   expect(await countAfterToasts(page, startFailed)).toBe(1);
 
   await accounts.account('Example Checking').click();
-  await accounts.panel.getByRole('button', {name: 'Reconnect'}).click();
+  const reconnect = accounts.panel.getByRole('button', {name: 'Reconnect'});
+  await context.setOffline(true);
+  await expect(accounts.panel.getByRole('button', {name: /Connect to reconnect/})).toBeDisabled();
+  await expect(accounts.hideSwitch).toBeDisabled();
+  await context.setOffline(false);
+  await errorReply(page, `${API_URL}/bank-connections/authorize`, {
+    times: 1,
+    body: {statusCode: 500, message: 'Internal server error'},
+  });
+  await reconnect.click();
+  await expect(
+    accounts.panel.getByRole('alert').filter({hasText: "Couldn't reconnect the bank"}),
+  ).toBeVisible();
+  await accounts.panel.getByRole('button', {name: 'Try again'}).click();
   await expect(addDataPage(page).heading(`${BANK} connected`)).toBeFocused();
   await addDataPage(page).root.getByRole('button', {name: 'Back to Accounts'}).click();
   await expect(page).toHaveURL(/\/accounts\?accountId=[\w-]+$/);
@@ -452,8 +466,7 @@ for (const {width, theme} of [
     await row.click();
     await expect(accounts.property('Access until')).toContainText('1 Jan 2030');
     await accounts.removeBank(BANK).click();
-    await accounts.removal.getByText('Delete everything', {exact: true}).click();
-    await expect(accounts.removalChoice('Delete everything')).toBeChecked();
+    await chooseDeleteEverything(accounts.removal);
     try {
       await expect.poll(() => refreshRequests).toBe(1);
       await expect(accounts.removal.getByRole('status')).toHaveText(SYNC_IN_PROGRESS_REMOVAL);
@@ -466,9 +479,7 @@ for (const {width, theme} of [
     await page.keyboard.press('Escape');
     await expect(accounts.removal).toBeHidden();
     await expect(accounts.panelBalance).toHaveText('€1,000.00');
-    await expect(
-      accounts.panel.locator('header').getByText('Account', {exact: true}),
-    ).toBeVisible();
+    await expect(accounts.property('Type')).toHaveText('Current account');
     await expectNoHorizontalOverflow(page);
     expect(refreshRequests).toBe(1);
   });
@@ -483,7 +494,7 @@ for (const {width, theme} of [
     await page.goto(`/accounts?accountId=${bankAccounts[0].id}`);
     const accounts = accountsPage(page);
     await accounts.removeBank(BANK).click();
-    await accounts.removal.getByText('Delete everything', {exact: true}).click();
+    await chooseDeleteEverything(accounts.removal);
     await accounts.confirmRemoval.click();
 
     await expect(page.getByText('Bank connection deleted', {exact: true})).toBeVisible();
