@@ -29,6 +29,7 @@ import {
   reviewAndJoin,
   rows,
   sameAccountTwice,
+  undoElsewhere,
   undoPart,
 } from '../../utils/join-accounts';
 
@@ -38,40 +39,50 @@ test.beforeEach(async ({page}) => {
   await mockBankRefresh(page);
 });
 
-test('the details of an imported account move on to the account it was joined into, stay there after Undo, Back closes them, and the separate account that is deleted later has none', async ({
-  page,
-  bankData,
-}) => {
-  await page.setViewportSize({width: 1440, height: 900});
-  const {importedAccountId, syncedAccountId} = await sameAccountTwice(page, bankData);
-  await page.goto('/accounts');
-  const {accounts, offer, undo} = undoPart(page);
-  await accounts.account('Example Current').click();
-  await expect(accounts.hideSwitch).toBeVisible();
-  await reviewAndJoin(page);
-  await expect(offer).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`accountId=${syncedAccountId}`));
-  await undo.click();
-  await expect(offer).toHaveCount(0);
-  await expect(accounts.account('Example Current')).toBeVisible();
-  await expect(accounts.panel).toContainText('Example Checking');
-  await page.goBack();
-  await expect(accounts.panel).toHaveCount(0);
-  await expect(page).toHaveURL(/\/accounts$/);
+for (const {undone, undoIn} of [
+  {undone: 'here', undoIn: (page: Page) => undoPart(page).undo.click()},
+  {
+    undone: 'in another tab',
+    undoIn: async (page: Page, syncedAccountId: string) => {
+      await undoElsewhere(page, syncedAccountId);
+      await reopenTab(page);
+    },
+  },
+])
+  test(`the details of an imported account move on to the account it was joined into, stay there after Undo ${undone}, Back closes them, and the separate account that is deleted later has none`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width: 1440, height: 900});
+    const {importedAccountId, syncedAccountId} = await sameAccountTwice(page, bankData);
+    await page.goto('/accounts');
+    const {accounts, offer} = undoPart(page);
+    await accounts.account('Example Current').click();
+    await expect(accounts.hideSwitch).toBeVisible();
+    await reviewAndJoin(page);
+    await expect(offer).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`accountId=${syncedAccountId}`));
+    await undoIn(page, syncedAccountId);
+    await expect(offer).toHaveCount(0);
+    await expect(accounts.account('Example Current')).toBeVisible();
+    await expect(accounts.panel).toContainText('Example Checking');
+    await page.goBack();
+    await expect(accounts.panel).toHaveCount(0);
+    await expect(page).toHaveURL(/\/accounts$/);
 
-  await accounts.account('Example Current').click();
-  await expect(accounts.hideSwitch).toBeVisible();
-  await transformBankConnections(page, (connections) =>
-    connections.map((connection) => ({
-      ...connection,
-      bankAccounts: connection.bankAccounts.filter(({id}) => id !== importedAccountId),
-    })),
-  );
-  await reopenTab(page);
-  await expect(accounts.account('Example Current')).toHaveCount(0);
-  await expect(accounts.panel).toContainText("Couldn't find this account");
-  await expect(page).toHaveURL(new RegExp(`accountId=${importedAccountId}`));
-});
+    await accounts.account('Example Current').click();
+    await expect(accounts.hideSwitch).toBeVisible();
+    await transformBankConnections(page, (connections) =>
+      connections.map((connection) => ({
+        ...connection,
+        bankAccounts: connection.bankAccounts.filter(({id}) => id !== importedAccountId),
+      })),
+    );
+    await reopenTab(page);
+    await expect(accounts.account('Example Current')).toHaveCount(0);
+    await expect(accounts.panel).toContainText("Couldn't find this account");
+    await expect(page).toHaveURL(new RegExp(`accountId=${importedAccountId}`));
+  });
 
 test('the details of an imported account close when the account it was joined into is gone too', async ({
   page,

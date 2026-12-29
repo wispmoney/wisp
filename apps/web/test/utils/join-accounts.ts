@@ -1,5 +1,6 @@
 import type {Page} from '@playwright/test';
 import {
+  type BankConnection,
   type TestBankAccountInput,
   type TestBankDataRequest,
   type TestBankDataResponse,
@@ -102,3 +103,15 @@ export async function joinedCard(
 }
 
 export const UNDO_URL = `${API_URL}/bank-connections/join/undo/*`;
+
+export async function undoElsewhere(page: Page, syncedAccountId: string) {
+  const read = await page.request.get(`${API_URL}/bank-connections`);
+  const connections = (await read.json()) as BankConnection[];
+  const joined = connections
+    .flatMap(({bankAccounts}) => bankAccounts)
+    .find(({id}) => id === syncedAccountId)!;
+  const undone = await page.request.post(UNDO_URL.replace('*', joined.joinUndo!.undoId), {
+    headers: APP_ORIGIN_HEADERS,
+  });
+  expect(undone.ok()).toBe(true);
+}
