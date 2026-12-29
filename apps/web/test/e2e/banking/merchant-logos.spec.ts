@@ -589,7 +589,7 @@ for (const {width, rowSize, identitySize, expectCategoryCell} of [
         await expectTheme(page, theme);
         const upcoming = page
           .getByRole('main')
-          .getByRole('region', {name: 'Coming up', exact: true})
+          .getByRole('region', {name: 'Upcoming', exact: true})
           .getByRole('listitem')
           .filter({hasText: 'Example Stream'});
         const streamLogo = rowParts(upcoming).tile.locator('img');

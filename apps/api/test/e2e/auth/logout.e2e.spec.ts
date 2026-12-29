@@ -2,7 +2,7 @@ import {Server} from 'node:net';
 import request from 'supertest';
 
 import {VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD} from '../../../scripts/seed-data/seed.constants';
-import {getApp, getSessionCookie, loginAgent} from '../../setup/e2e.setup';
+import {getApp, getSessionCookie, loginAgent, withRequestLimitsE2e} from '../../setup/e2e.setup';
 
 describe('AuthController - Logout', () => {
 	let httpServer: Server;
@@ -30,5 +30,13 @@ describe('AuthController - Logout', () => {
 			await agent.get('/accounts/me').expect(401);
 			await request(httpServer).get('/bank-transactions').auth(pat.token, {type: 'bearer'}).expect(200);
 		});
+
+		it('works for each of many devices in one minute', () =>
+			withRequestLimitsE2e(async () => {
+				for (let device = 0; device < 8; device++) {
+					const agent = await loginAgent(httpServer, VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
+					await agent.post('/auth/logout').send().expect(204);
+				}
+			}));
 	});
 });

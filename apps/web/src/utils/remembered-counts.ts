@@ -6,7 +6,7 @@ export function readRowCounts<T extends RowCounts>(page: string, first: T): T {
   const saved = readKnownSizes();
   const counts = Object.keys(first)
     .map((section) => [section, saved[`${page}.${section}`]] as const)
-    .filter(([, count]) => Number.isFinite(count) && count >= 0);
+    .filter(([, count]) => count !== undefined && Number.isFinite(count) && count >= 0);
   return {...first, ...Object.fromEntries(counts)};
 }
 

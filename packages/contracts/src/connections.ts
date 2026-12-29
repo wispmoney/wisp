@@ -368,7 +368,7 @@ export type BankConnectionTransactionsResponse = {
 /** `POST /bank-connections/:connectionId/refresh`: the finished run, or no content when it synced moments ago. */
 export type BankSyncRun = {
 	id: string;
-	status: BankSyncStatus;
+	status: Extract<BankSyncStatus, 'SUCCEEDED' | 'PARTIAL' | 'FAILED'>;
 	startedAt: string;
 	finishedAt: string | null;
 	requestedFrom: string | null;

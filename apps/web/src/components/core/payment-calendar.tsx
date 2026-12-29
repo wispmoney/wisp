@@ -171,8 +171,11 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
   const isLate = (day: string) =>
     day < today && (waits ? rows.late.includes(day) : payments.has(day));
   const isShown = (day: string) => (day >= today && day <= to) || isLate(day);
-  const lowWeeks = [weeks[0], weeks[weeks.length - 1]].filter(
-    (week) => rows.high && !week.some((day) => rows.high!.includes(day)),
+  const lowWeeks = weeks.filter(
+    (week, index) =>
+      (index === 0 || index === weeks.length - 1) &&
+      rows.high &&
+      !week.some((day) => rows.high!.includes(day)),
   );
   const lowEndOf = (week: string[]) => {
     if (!lowWeeks.includes(week)) return undefined;
@@ -198,9 +201,11 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
   const inWeek = (day: string, step: 1 | -1) => {
     const weekOf = (one: string) => Math.floor(days.indexOf(one) / WEEK.length);
     const ahead = pressable.filter((one) => (weekOf(one) - weekOf(day)) * step > 0);
-    const week = ahead.length > 0 && weekOf(ahead[step > 0 ? 0 : ahead.length - 1]);
+    const [nearest] = step > 0 ? ahead : ahead.slice(-1);
     const apart = (one: string) => Math.abs(weekday(one) - weekday(day));
-    return ahead.filter((one) => weekOf(one) === week).sort((a, b) => apart(a) - apart(b))[0];
+    return ahead
+      .filter((one) => nearest && weekOf(one) === weekOf(nearest))
+      .sort((a, b) => apart(a) - apart(b))[0];
   };
 
   const move = (event: KeyboardEvent, day: string) => {

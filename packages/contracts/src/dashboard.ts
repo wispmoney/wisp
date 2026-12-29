@@ -277,6 +277,8 @@ export type BankTransactionReviewCounts = {
 	 * skipped with AI categorization off. Waiting and categorizing rows are not among them.
 	 */
 	uncategorized: number;
+	/** When the newest of the `uncategorized` rows came into Wisp, whatever its booking date; null when there are none. */
+	uncategorizedNewestAt: string | null;
 	/** Rows with no category yet that are past the AI allowance and wait to be categorized. */
 	waiting: number;
 	/** `YYYY-MM-DD`: the day the first waiting rows are categorized; null when none wait. */
