@@ -21,6 +21,7 @@ import {
   expectLoaded,
   expectNoHorizontalOverflow,
   layoutShifts,
+  outside,
 } from '../../utils/layout';
 
 test('Home ignores connections that never finished authorizing', async ({page, bankData}) => {
@@ -361,8 +362,7 @@ test.describe('Home on a phone', () => {
         .last();
       const [room, words] = await date.evaluate((el) => [el.clientWidth, el.scrollWidth]);
       expect(words).toBeLessThanOrEqual(room);
-      const [dateBox, button] = [await boxOf(date), await boxOf(home(page).phoneBalance)];
-      expect(dateBox.x + dateBox.width).toBeLessThanOrEqual(button.x + button.width);
+      expect(await outside(home(page).phoneBalance, 'small span')).toEqual([]);
       await expectNoHorizontalOverflow(page);
     });
   });

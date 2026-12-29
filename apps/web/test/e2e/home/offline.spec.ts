@@ -25,6 +25,7 @@ import {
   settingsDialog,
   sidebar,
   test,
+  toDo,
   transactionList,
 } from '../../fixtures';
 import {fulfillJson, holdRequests, mockApi, worstCaseReply} from '../../utils/api-mocks';
@@ -627,4 +628,25 @@ test('logout removes saved Home data and prevents an offline reload from reopeni
   await page.goto('/trends?period=2026-09-01');
   await expect(page.getByRole('heading', {name: "Can't reach Wisp"})).toBeVisible();
   await expect(spentFigure(page, 'September 2026')).toHaveCount(0);
+});
+
+test('To do opened offline before its closed tasks were ever read says so, and fills in once the device is back online', async ({
+  page,
+  context,
+  bankData,
+}) => {
+  test.setTimeout(30_000);
+  await bankData(homeBankData());
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/accounts');
+  await expectLoaded(page);
+  await waitForOfflineShell(page);
+  await context.setOffline(true);
+  await page.getByRole('link', {name: 'Home', exact: true}).click();
+  const {rows, open, panel} = toDo(page);
+  await open();
+  await expect(panel).toContainText("You're offline");
+  await expect(panel.getByRole('button', {name: 'Try again'})).toBeVisible();
+  await context.setOffline(false);
+  await expect(rows).toHaveText([/^3 uncategorized/]);
 });
