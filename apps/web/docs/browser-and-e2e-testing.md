@@ -53,7 +53,7 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 ## Fixtures and RED runs
 
 - Neither runner typechecks: a fixture field the client type lacks (`satisfies <Type>`) fails only `npm run typecheck`. Add the type field first.
-- `test/` is compiled with `tsconfig.test.json`: the settings of `tsconfig.app.json` (`lib: ES2020`) without its check for possibly missing list items. Test code must fit that `lib`, not just the installed Node.
+- `test/` is compiled with `tsconfig.test.json` (`lib: ES2020`). Test code must fit that `lib`, not just the installed Node.
 - Prove RED in a separate worktree checked out at origin/main, with only the new or changed spec copied in; a spec that passes there is not testing the change. Order assertions so the one specific to the change fails first.
 
 ## Route mocks
