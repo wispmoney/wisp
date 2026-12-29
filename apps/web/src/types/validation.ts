@@ -2,11 +2,9 @@ import {z} from 'zod';
 
 const EMAIL_TOO_LONG = 'Use 255 characters or fewer.';
 const EMAIL_INVALID = 'Enter an email address, such as user@example.com.';
-export const EMAIL_PROBLEMS = [EMAIL_INVALID, EMAIL_TOO_LONG] as const;
 
 const PASSWORD_TOO_SHORT = 'Use at least 8 characters.';
 const PASSWORD_TOO_LONG = 'Use 255 characters or fewer.';
-export const PASSWORD_PROBLEMS = [PASSWORD_TOO_SHORT, PASSWORD_TOO_LONG] as const;
 
 export const emailSchema = (requiredMessage = 'Enter your email address.') =>
   z.string(requiredMessage).min(1, requiredMessage).max(255, EMAIL_TOO_LONG).email(EMAIL_INVALID);

@@ -12,6 +12,7 @@ import {centsMoney} from '@/utils/money';
 
 import type {Against} from '../utils/against';
 import type {ReadingDay} from '../utils/reading-days';
+import {type MissingRuns, missingOn} from '../utils/scope-notes';
 import {LONGEST_RANGE_IN_A_YEAR} from '../utils/shown-period';
 import {
   ROOM_CENTS,
@@ -22,6 +23,7 @@ import {
   spendingDays,
 } from '../utils/spending-days';
 import {type Uncompared, uncomparedIn} from '../utils/uncompared';
+import {MissingDays} from './missing-days';
 import {NewAccounts} from './new-accounts';
 
 export type AccountStarts = ReportScope['newAccounts'];
@@ -33,6 +35,7 @@ export const DELTA =
 type DeltaRoomProps = {
   today: string;
   room: ScopedSpendingPace[];
+  missingRooms: MissingRuns[];
   startedAccounts: AccountStarts;
   currency: string;
   names: Names;
@@ -49,6 +52,7 @@ export const DeltaBone = () => (
 export function DeltaRoom({
   today,
   room,
+  missingRooms,
   startedAccounts,
   currency,
   names,
@@ -65,12 +69,17 @@ export function DeltaRoom({
     () =>
       room.flatMap((of) => {
         const {counted, comparison} = spendingDays(of, {against: value, today});
-        return counted ? [{...counted, uncompared: uncomparedIn(comparison, of.scope, names)}] : [];
+        return counted ? [{...counted, uncompared: uncomparedIn(comparison, of.scope)}] : [];
       }),
-    [room, value, today, names],
+    [room, value, today],
   );
   const upTo = (cents: number): Compared => ({compared: cents, through: 2 * cents});
   const tooLittle: Compared = {compared: null, through: 0, uncompared: 'too-little-history'};
+  const uncomparedRooms = missingRooms.map((missingDays): Compared => ({
+    compared: null,
+    through: 0,
+    uncompared: {missingDays},
+  }));
   const roomNamed = (name: string, title = name) => ({
     ...against,
     name,
@@ -80,16 +89,29 @@ export function DeltaRoom({
   const ofPeriod = roomNamed(against.name, against.title);
   const ofRange = roomNamed(LONGEST_RANGE_IN_A_YEAR);
   const widest = [
-    ...[upTo(ROOM_CENTS), tooLittle, ...counted].map((one) => ({...one, against: ofPeriod})),
+    ...[upTo(ROOM_CENTS), tooLittle, ...counted, ...uncomparedRooms].map((one) => ({
+      ...one,
+      against: ofPeriod,
+    })),
     ...[upTo(ROOM_CENTS), tooLittle].map((one) => ({...one, against: ofRange})),
   ];
   return (
     <HoldRoom
-      room={widest.map((one, i) => (
-        <div key={i} className={DELTA}>
-          <Comparison isDrawn {...one} {...{newAccounts, currency, names}} />
-        </div>
-      ))}
+      room={[
+        ...widest.map((one, i) => (
+          <div key={i} className={DELTA}>
+            <Comparison isDrawn {...one} {...{newAccounts, currency, names}} />
+          </div>
+        )),
+        ...distinctRuns([
+          ...missingRooms.flat(),
+          ...room.flatMap((of) => of.scope.missingDays),
+        ]).map(([key, run]) => (
+          <div key={key} className={DELTA}>
+            <MissingDays days={[run]} names={names} />
+          </div>
+        )),
+      ]}
     >
       <p {...data} className={DELTA}>
         {children}
@@ -110,10 +132,14 @@ export function SpendingDelta({pace, reading, day, noData, ...room}: SpendingDel
   const words = () => {
     if (!pace || !reading) return <DeltaBone />;
     if (!day || !reading.counted) return noData;
-    if (!day.known) return `No data for ${longDayLabel(day.date)}`;
+    if (!day.known) {
+      const days = missingOn(pace.scope.missingDays, day.date);
+      if (days.length > 0) return <MissingDays days={days} on={day.date} names={names} />;
+      return `No data for ${longDayLabel(day.date)}`;
+    }
     return (
       <Comparison
-        uncompared={uncomparedIn(reading.comparison, pace.scope, names)}
+        uncompared={uncomparedIn(reading.comparison, pace.scope)}
         compared={day.compared}
         through={day.through}
         newAccounts={newAccountsOf(pace, against.value)}
@@ -132,6 +158,10 @@ export function SpendingDelta({pace, reading, day, noData, ...room}: SpendingDel
   );
 }
 
+const distinctRuns = (runs: MissingRuns) => [
+  ...new Map(runs.map((run) => [Object.values(run).join(' '), run])),
+];
+
 const distinct = (accounts: AccountStarts) => [
   ...new Map(accounts.map((account) => [account.bankAccountId, account])).values(),
 ];
@@ -146,9 +176,16 @@ const SENTENCES = {
   'no-balance': 'No balance known for',
 } as const;
 
-function wordsAround(why: Uncompared): [before: string, after?: string] {
+function wordsAround(why: Uncompared, names: Names): [before: string, after?: ReactNode] {
   if (typeof why === 'string') return [SENTENCES[why]];
-  return [SENTENCES.failed, 'missingDays' in why ? `. ${why.missingDays}` : `, ${why.missingRate}`];
+  if ('missingRate' in why) return [SENTENCES.failed, `, ${why.missingRate}`];
+  const {missingDays, ...rest} = why;
+  return [
+    SENTENCES.failed,
+    <>
+      . <MissingDays days={missingDays} names={names} {...rest} />
+    </>,
+  ];
 }
 
 export function Comparison({
@@ -198,7 +235,7 @@ export function Comparison({
   const Trend = more ? TrendingUp : TrendingDown;
   const [before, after] = isCompared
     ? [[difference === 0 ? 'as' : 'than', joins].filter(Boolean).join(' ')]
-    : wordsAround(uncompared ?? 'too-little-history');
+    : wordsAround(uncompared ?? 'too-little-history', names);
   return (
     <>
       <span

@@ -510,7 +510,7 @@ async function expectAllMerchantsFit(page: Page, layout: Layout) {
   await expectLoaded(page);
   await fitsAtBothSizes('closed');
   await line.click();
-  await expect(line).toHaveAccessibleName("Couldn't load them. Try again");
+  await expect(line).toHaveAccessibleName("Couldn't load more. Try again");
   await fitsAtBothSizes('failed');
   failing = false;
   await line.click();

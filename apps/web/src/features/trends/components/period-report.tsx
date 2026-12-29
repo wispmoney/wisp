@@ -28,6 +28,7 @@ import {dayLabel} from '@/utils/day-labels';
 
 import type {useCategories} from '../api/report-reads';
 import {useFiguresAccepted} from '../api/use-figures-accepted';
+import {useIsEarlierBalanceIn} from '../hooks/use-is-earlier-balance-in';
 import {useWaitsForNotes} from '../hooks/use-waits-for-notes';
 import type {TrendsSearch} from '../types/trends-search';
 import {currenciesOf, missingRateRooms} from '../utils/missing-rate-rooms';
@@ -152,6 +153,11 @@ export function PeriodReport({
   });
   usePageContent(pace !== undefined && spending !== undefined);
 
+  const hasSeveral = (accounts?.length ?? answered.accountNames.size) !== 1;
+  const isEarlierBalanceIn = useIsEarlierBalanceIn(
+    {today, choice, period, compare: search.compare, calendar},
+    search.view === 'balance' && hasSeveral,
+  );
   const failure = pace ? undefined : totalFailure;
   const {isTogether, reachable, currencies, fallbackCurrency, ...fixed} = useWaitsForNotes({
     round,
@@ -160,11 +166,12 @@ export function PeriodReport({
     hasTotal: reading.pace !== undefined,
     hasFigures: pace !== undefined,
     hasFailed: failure !== undefined,
-    areAnswersIn,
+    areAnswersIn: areAnswersIn && isEarlierBalanceIn,
     total: pace,
     accountNames: answered.accountNames,
     basis: {
       reachable: answered.reachable,
+      missingRooms: answered.missingRooms,
       startedAccounts: answered.startedAccounts,
       unscoped: answered.unscoped,
       currencies: currenciesOf(connections.bankConnections),
@@ -258,6 +265,7 @@ function PeriodSpending(figures: ReadingProps) {
       pace={pace}
       unscoped={notes.unscoped}
       room={notes.room}
+      missingRooms={notes.missingRooms}
       startedAccounts={notes.startedAccounts}
       fallbackCurrency={figures.fallbackCurrency}
       names={notes.names}

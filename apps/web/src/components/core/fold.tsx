@@ -1,5 +1,13 @@
 import {ChevronRight} from 'lucide-react';
-import {type ReactNode, createContext, use, useId, useMemo, useState} from 'react';
+import {
+  type ComponentProps,
+  type ReactNode,
+  createContext,
+  use,
+  useId,
+  useMemo,
+  useState,
+} from 'react';
 
 import {cn} from '@/utils/cn';
 
@@ -81,6 +89,22 @@ export function Fold({
         {open && children}
       </div>
     </>
+  );
+}
+
+export function FoldStep({
+  title,
+  value,
+  ...props
+}: Omit<ComponentProps<'button'>, 'title' | 'value' | 'type' | 'className' | 'children'> & {
+  title: ReactNode;
+  value?: ReactNode;
+}) {
+  return (
+    <button type='button' {...props} className={FOLD}>
+      <FoldWords title={title} value={value} />
+      <ChevronRight aria-hidden className='size-4 shrink-0 icon-stroke text-ink-quiet' />
+    </button>
   );
 }
 

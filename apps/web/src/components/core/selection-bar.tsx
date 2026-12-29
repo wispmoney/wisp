@@ -2,6 +2,7 @@ import {LoaderCircle, X} from 'lucide-react';
 import {type ComponentProps, type ReactNode, type Ref, createContext, use, useId} from 'react';
 
 import {cn} from '@/utils/cn';
+import {formatCount} from '@/utils/count';
 
 import {marksSelecting} from './page-marks';
 import {WidestLabel} from './widest-label';
@@ -133,10 +134,10 @@ export function SelectionBar({
 }: SelectionBarProps) {
   const explained = !sent && reason !== undefined;
   const statusLine = sent ?? reason;
-  const line = statusLine ?? `${selected.toLocaleString()} selected`;
+  const line = statusLine ?? `${formatCount(selected)} selected`;
   const toggleAll = isAll ? onNone : onAll;
   const reasonId = useId();
-  const all = `All ${matching.toLocaleString()}`;
+  const all = `All ${formatCount(matching)}`;
   return (
     <div
       ref={isFloating ? takeDockPlace : undefined}
@@ -178,7 +179,7 @@ export function SelectionBar({
             aria-hidden
             className='invisible col-start-1 row-start-1 flex items-center text-bar-count whitespace-nowrap tabular-nums wide:gap-1'
           >
-            {Math.max(matching, selected).toLocaleString()} selected
+            {formatCount(Math.max(matching, selected))} selected
             <span className='px-bar-pad text-bar-more wide:mx-1'>
               <WidestLabel labels={[all, 'Clear']}>{null}</WidestLabel>
             </span>

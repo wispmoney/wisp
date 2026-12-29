@@ -22,10 +22,10 @@ export type CountedDays = {
 };
 
 function runningTotal(length: number, amounts: {day: number; amount: string}[]) {
-  const cents = Array<number>(length).fill(0);
-  for (const {day, amount} of amounts) cents[day - 1] += toCents(amount);
+  const cents = new Map<number, number>();
+  for (const {day, amount} of amounts) cents.set(day, (cents.get(day) ?? 0) + toCents(amount));
   let total = 0;
-  return cents.map((ofDay) => (total += ofDay));
+  return Array.from({length}, (_, index) => (total += cents.get(index + 1) ?? 0));
 }
 
 export function periodDays(pace: ScopedSpendingPace, today: string): PeriodDays {
@@ -58,14 +58,14 @@ export function countedDays(
   const at = through.day - 1;
   const spent = through.through;
   const total = last.through ?? 0;
-  const received = spent === null ? null : income[at];
+  const received = spent === null ? null : (income[at] ?? null);
   return {
     through,
     isPicked: through !== last,
     share: spent === null || total <= 0 ? Number(spent !== null) : spent / total,
     categories: categories.map(({category, byDay}) => ({
       category,
-      cents: spent === null ? null : byDay[at],
+      cents: spent === null ? null : (byDay[at] ?? null),
     })),
     income: received,
     leftOver: received === null ? null : received - spent!,

@@ -1,6 +1,7 @@
 import Redis from 'ioredis';
 import {createHash} from 'node:crypto';
 
+import {keyedHash} from '@core/crypto/keyed-hash';
 import {Account} from '@modules/account/account.entity';
 
 export function hashSecret(secret: string) {
@@ -15,8 +16,8 @@ export function signupCodeKey(prefix: string, accountId: Account['id']) {
 	return `${prefix}:signup:${accountId}`;
 }
 
-export function addressInUseNoticesKey(prefix: string, email: Account['email']) {
-	return `${prefix}:address-in-use-notices:${hashSecret(email)}`;
+export function addressInUseNoticesKey(prefix: string, secret: string, email: Account['email']) {
+	return `${prefix}:address-in-use-notices:${keyedHash(secret, email)}`;
 }
 
 export function passwordResetAccountKey(prefix: string, accountId: Account['id']) {

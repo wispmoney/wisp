@@ -1,37 +1,26 @@
-import {type ReactNode, useRef, useState} from 'react';
+import {useId, useRef, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {Layer} from '@/components/core/layer';
+import {BoneOver, WordBone} from '@/components/core/line-bone';
+import {RowLine} from '@/components/core/row';
+import {LoadingLabel} from '@/components/shared/loading';
 
-import type {ListedAccount} from '../utils/scope-notes';
+import {useListNames} from '../api/use-account-names';
+import type {ListNames, ListedAccount, ListedGroup} from '../utils/scope-notes';
 
 type AccountsButtonProps = {
   title: string;
-  accounts: ListedAccount[];
-  note?: ReactNode;
-  action?: {label: string; onPress: () => void};
+  names: (id: string) => string;
+  groups: (names: ListNames) => ListedGroup[];
   live?: boolean;
   bleeds?: 'words';
-  children?: string;
   'data-report-opener'?: string;
 };
 
-export function AccountsButton({
-  title,
-  accounts,
-  note,
-  action,
-  live = true,
-  children = title,
-  ...props
-}: AccountsButtonProps) {
+export function AccountsButton({title, names, groups, live = true, ...props}: AccountsButtonProps) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
-  const listed = [...accounts].sort((a, b) => a.name.localeCompare(b.name));
-  const act = () => {
-    setOpen(false);
-    action!.onPress();
-  };
   return (
     <>
       <Button
@@ -41,7 +30,7 @@ export function AccountsButton({
         onClick={() => setOpen(true)}
         {...props}
       >
-        {children}
+        {title}
       </Button>
       {live && (
         <Layer
@@ -49,19 +38,89 @@ export function AccountsButton({
           title={title}
           onClose={() => setOpen(false)}
           opener={() => button.current}
-          footer={action && <Button onClick={act}>{action.label}</Button>}
+          startsAtOpener
         >
-          <ul className='flex flex-col gap-3 text-copy text-ink-soft'>
-            {listed.map(({id, name, detail}) => (
-              <li key={id} className='wrap-anywhere'>
-                {name}
-                {detail && <span className='block text-detail text-ink-quiet'>{detail}</span>}
-              </li>
-            ))}
-          </ul>
-          {note && <p className='pt-3 text-copy text-balance text-ink-quiet'>{note}</p>}
+          <AccountGroups names={names} groups={groups} onLeave={() => setOpen(false)} />
         </Layer>
       )}
     </>
+  );
+}
+
+function AccountGroups({
+  names,
+  groups,
+  onLeave,
+}: Pick<AccountsButtonProps, 'names' | 'groups'> & {onLeave: () => void}) {
+  const listNames = useListNames(names);
+  const listed = groups(listNames);
+  const isNaming = listed.some(({accounts}) => accounts.some(({name}) => name === undefined));
+  return (
+    <div aria-busy={isNaming || undefined}>
+      {listed.map((group, i) => (
+        <AccountGroup key={i} {...group} isNaming={isNaming} onLeave={onLeave} />
+      ))}
+      {isNaming && <LoadingLabel>Loading accounts</LoadingLabel>}
+    </div>
+  );
+}
+
+const byName = (a: ListedAccount, b: ListedAccount) => (a.name ?? '').localeCompare(b.name ?? '');
+
+function AccountGroup({
+  title,
+  accounts,
+  note,
+  action,
+  isNaming,
+  onLeave,
+}: ListedGroup & {isNaming: boolean; onLeave: () => void}) {
+  const headingId = useId();
+  const listed = [...accounts].sort(byName);
+  return (
+    <section aria-labelledby={title && headingId} className='not-first:pt-6'>
+      {title && (
+        <h3 id={headingId} className='pb-1 font-text text-group text-ink-quiet'>
+          {title}
+        </h3>
+      )}
+      <ul aria-hidden={isNaming || undefined}>
+        {listed.map(({id, name, detail}) => (
+          <li key={id}>
+            <RowLine
+              look='wrapped'
+              wholeTitle
+              title={isNaming ? <WordBone words='Account' /> : name}
+              value={
+                <span className='text-detail whitespace-normal text-ink-quiet'>
+                  {isNaming && detail ? <WordBone words={detail} /> : detail}
+                </span>
+              }
+            />
+          </li>
+        ))}
+      </ul>
+      {note && <p className='pt-1 text-detail text-balance text-ink-quiet'>{note}</p>}
+      {action && (
+        <div className='pt-1'>
+          {isNaming ? (
+            <BoneOver>
+              <Button variant='soft'>{action.label}</Button>
+            </BoneOver>
+          ) : (
+            <Button
+              variant='soft'
+              aria-label={action.spoken}
+              onClick={() => {
+                onLeave();
+                action.onPress();
+              }}
+            >
+              {action.label}
+            </Button>
+          )}
+        </div>
+      )}
+    </section>
   );
 }

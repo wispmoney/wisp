@@ -182,7 +182,6 @@ test('a row of facts takes no focus; a row to press, a fold and a switch take it
   await group.getByRole('button', {name: 'Edit', exact: true}).focus();
   const stops = [
     sample(page, 'property-editable'),
-    sample(page, 'property-reason'),
     sample(page, 'property-one-line'),
     page.getByRole('button', {name: 'Change password'}),
     sample(page, 'property-field').getByRole('textbox', {name: 'Name', exact: true}),
@@ -265,7 +264,7 @@ test('a task that is starting keeps focus and its size, and takes no second pres
   page,
 }) => {
   await openCatalogue(page);
-  const reconnect = sample(page, 'task-reconnect');
+  const reconnect = sample(page, 'task-reconnect').getByRole('button');
   const before = await placesIn(reconnect);
   await reconnect.press('Enter');
   await expect(reconnect).toHaveAccessibleName('Starting…');
