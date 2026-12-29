@@ -1487,7 +1487,7 @@ export function Catalogue() {
             >
               <ul>
                 <li>
-                  <RowLine look='wrapped' title='2 Mar – 10 Mar 2026' value='-€75.00' />
+                  <RowLine look='wrapped' title='2 – 10 Mar' value='-€75.00' />
                 </li>
               </ul>
             </OpenMessage>

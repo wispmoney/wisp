@@ -1,17 +1,13 @@
-import {useQuery} from '@tanstack/react-query';
 import type {
   BankImportAccountCandidate,
   BankImportAccountQuestion,
   BankImportErrorCode,
 } from '@wisp/contracts';
 import {Plus} from 'lucide-react';
-import {useMemo} from 'react';
 
 import {ChoiceRows} from '@/components/core/choice-rows';
 import {Mark} from '@/components/core/mark';
-import {bankLogoKey, useBankLogos} from '@/features/banking/api/use-bank-logos';
-import {bankConnectionsQueryOptions} from '@/features/banking/api/use-get-all-bank-connections';
-import type {BankArtwork} from '@/features/banking/components/bank-logo';
+import {useAccountArtwork} from '@/features/banking/api/use-account-artwork';
 import {BankMark} from '@/features/banking/components/bank-mark';
 import {accountName, accountSubline, besideName} from '@/features/banking/utils/bank-account-name';
 
@@ -26,19 +22,6 @@ const candidateDetail = (candidate: BankImportAccountCandidate, name: string) =>
     accountSubline(candidate, name),
     candidate.imported ? 'Imported' : candidate.bankName,
   ]);
-
-function useAccountBankArtwork() {
-  const {data: connections} = useQuery({...bankConnectionsQueryOptions, enabled: false});
-  const logos = useBankLogos(true);
-  return useMemo(() => {
-    const artwork = new Map<string, BankArtwork | undefined>();
-    for (const connection of connections ?? []) {
-      const logo = logos[bankLogoKey(connection.aspspName, connection.aspspCountry)];
-      for (const account of connection.bankAccounts) artwork.set(account.id, logo);
-    }
-    return artwork;
-  }, [connections, logos]);
-}
 
 function questionHint(
   question: BankImportAccountQuestion,
@@ -66,7 +49,9 @@ export function AccountQuestions({
   busy: boolean;
   onAnswer: (key: string, value: string) => void;
 }) {
-  const artwork = useAccountBankArtwork();
+  const artwork = useAccountArtwork(
+    questions.flatMap(({candidates}) => candidates.map(({bankAccountId}) => bankAccountId)),
+  );
   const {known} = useKnownAccounts();
   const nameOf = (candidate: BankImportAccountCandidate) =>
     known.get(candidate.bankAccountId)?.name ?? accountName(candidate);
@@ -98,7 +83,7 @@ export function AccountQuestions({
               mark: (
                 <BankMark
                   name={candidate.bankName}
-                  artwork={artwork.get(candidate.bankAccountId)}
+                  artwork={artwork(candidate.bankAccountId)}
                 />
               ),
             })),

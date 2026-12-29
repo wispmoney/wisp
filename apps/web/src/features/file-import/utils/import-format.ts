@@ -1,17 +1,13 @@
 import type {BankImportSummary} from '@wisp/contracts';
-import {
-  differenceInCalendarMonths,
-  format,
-  isThisYear,
-  isToday,
-  isYesterday,
-  parseISO,
-} from 'date-fns';
+import {differenceInCalendarMonths, isToday, isYesterday, parseISO} from 'date-fns';
 
+import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {formatCount} from '@/utils/count';
 import {countLabel} from '@/utils/count-label';
-import {formatCurrency} from '@/utils/format-currency';
+import {datedRangeLabel} from '@/utils/day-labels';
 import {unlessHidden} from '@/utils/hidden-amounts';
+import {formatMoney} from '@/utils/money';
+import {localDate} from '@/utils/month';
 
 export function formatFileSize(bytes: number) {
   if (bytes < 1024) return `${formatCount(bytes)} bytes`;
@@ -30,26 +26,15 @@ export function fileNameTail(name: string) {
   };
 }
 
-export function formatShortDate(value: string) {
-  const date = parseISO(value);
-  return format(date, isThisYear(date) ? 'd MMM' : 'd MMM yyyy');
-}
-
 export function formatImportedDay(value: string) {
   const date = parseISO(value);
   if (isToday(date)) return 'Today';
   if (isYesterday(date)) return 'Yesterday';
-  return formatShortDate(value);
+  return formatBankTransactionCompactDate(value);
 }
 
-export function formatDateRange(from: string | null, to: string | null) {
-  if (!from || !to) return null;
-  const start = parseISO(from);
-  const end = parseISO(to);
-  if (from === to) return format(end, 'd MMM yyyy');
-  const sameYear = start.getFullYear() === end.getFullYear();
-  return `${format(start, sameYear ? 'd MMM' : 'd MMM yyyy')} – ${format(end, 'd MMM yyyy')}`;
-}
+export const formatDateRange = (from: string | null, to: string | null, today = localDate()) =>
+  from && to ? datedRangeLabel(from, to, today) : null;
 
 export function nameEndsWithCurrency(name: string, currency: string) {
   const code = currency.trim();
@@ -69,7 +54,7 @@ export const STATEMENT_GAPS_COPY = {
 };
 
 export function missingAmount(amount: string, currency: string) {
-  return unlessHidden(`${formatCurrency(Number(amount), currency)} not in Wisp`, 'Not in Wisp');
+  return unlessHidden(`${formatMoney(amount, currency)} not in Wisp`, 'Not in Wisp');
 }
 
 export const IMPORTED_ROWS_TITLE = 'Imported transactions';

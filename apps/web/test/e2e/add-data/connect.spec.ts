@@ -51,6 +51,7 @@ async function backFromBank(page: Page, result: 'cancelled' | 'no_accounts') {
 }
 
 const START_FAILED = "Couldn't add the bank connection. Try again in a moment.";
+const RECONNECT_FAILED = "Couldn't reconnect the bank. Try again in a moment.";
 
 test.describe('Connect a bank from Add data', () => {
   // Playwright: page.route misses requests a service worker answers.
@@ -468,7 +469,7 @@ test.describe('Connect a bank from Add data', () => {
     await reconnect.click();
     const retry = root.getByRole('button', {name: 'Try again'});
     await expect(retry).toBeFocused();
-    await expect(root.getByRole('status').getByRole('alert')).toHaveText(START_FAILED);
+    await expect(root.getByRole('status').getByRole('alert')).toHaveText(RECONNECT_FAILED);
     await expect(ended).toHaveCSS('opacity', '0');
     expect(await boxOf(root.getByRole('status'))).toEqual(line);
     expect(await boxOf(retry)).toEqual(before);
@@ -482,6 +483,44 @@ test.describe('Connect a bank from Add data', () => {
     expect(authorizations).toEqual([{aspspName: BANK.name, aspspCountry: BANK.country}]);
     await leave.click();
     await expect(page).toHaveURL('/');
+  });
+
+  test('a reconnection that fails to start after the person left says so in a notice', async ({
+    page,
+    baseURL,
+    bankData,
+  }) => {
+    await mockConnect(page, baseURL, () => 'connected', bankData);
+    await mockBankConnections(page, () => [
+      {
+        ...MOCK_CONNECTION,
+        aspspName: BANK.name,
+        aspspCountry: BANK.country,
+        lastSyncedAt: null,
+        status: 'EXPIRED',
+        syncStatus: 'EXPIRED',
+      },
+    ]);
+    await errorReply(page, `${API_URL}/bank-connections/authorize`, {
+      body: {statusCode: 500, message: 'Internal server error'},
+    });
+    await page.goto(RETURNED);
+    const {root} = addDataPage(page);
+    const leave = root.getByRole('button', {name: 'Go to Home'});
+    await leave.click();
+    await expect(page).toHaveURL('/');
+    await page.goBack();
+    const release = await holdRequests(page, `${API_URL}/bank-connections/authorize`);
+    try {
+      await root.getByRole('button', {name: 'Reconnect'}).click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await page.goForward();
+      await expect(root).toBeHidden();
+    } finally {
+      release();
+    }
+    const failed = toasts(page).filter({hasText: "Couldn't reconnect the bank"});
+    await expect(failed).toHaveText("Couldn't reconnect the bankTry again in a moment.");
   });
 
   test('on a short touch screen, a finger scrolls the bank step to Continue', async ({
