@@ -280,7 +280,7 @@ test('Tailwind colours reach the scales only through the role layer', () => {
   const reference = (value: string | undefined) => value?.match(/^var\((--[\w-]+)\)$/)?.[1];
   const isRaw = (value: string | undefined) => value !== undefined && /^#[0-9a-f]{6}$/i.test(value);
   const isRole = (property: string) =>
-    /^--(fgColor|bgColor|borderColor|focus|data|categoryColor|tagColor)-/.test(property);
+    /^--(fgColor|bgColor|borderColor|focus|categoryColor|tagColor)-/.test(property);
   const isScale = (property: string) => !isRole(property) && isRaw(blocks.root.get(property));
 
   expect(blocks.theme.get('--color-*'), 'Tailwind’s default palette is cleared').toBe('initial');
