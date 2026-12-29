@@ -27,9 +27,9 @@ import {GroupBones} from '@/components/shared/group-bones';
 import {BalanceChangeRoom} from '@/features/accounts/components/balance-change';
 import {BankBones} from '@/features/accounts/components/bank-bones';
 import {TotalLabel} from '@/features/accounts/components/total-label';
-import {RANGE_TABS} from '@/features/banking/utils/balance-range';
 import {SETUP_TITLE, SKIP_SETUP} from '@/features/add-data/utils/first-setup-copy';
 import {ReadingHead} from '@/features/banking/components/reading-head';
+import {RANGE_TABS} from '@/features/banking/utils/balance-range';
 import {balancesLineRoom, reportLineRoom} from '@/features/banking/utils/line-room';
 import {SETTINGS_SECTIONS} from '@/features/settings/sections';
 import {
