@@ -9,8 +9,8 @@ import {
 
 import {paid} from '../../data/home-bank-data.data';
 import {API_URL, expect, organizeSheet, test} from '../../fixtures';
-import {fulfillError, holdRequests, mockApi} from '../../utils/api-mocks';
-import {pastTheRetries} from '../../utils/clock';
+import {errorReply, fulfillError, holdRequests, mockApi} from '../../utils/api-mocks';
+import {expectLockedOnPausedClock, pastTheRetries, pauseInstalledClock} from '../../utils/clock';
 import {
   animationsSettled,
   boxOf,
@@ -24,9 +24,15 @@ import {
   setTextSize,
   storeTheme,
 } from '../../utils/layout';
+import {dropNextStepBack, slowStepsBack} from '../../utils/slow-history';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 test.use({serviceWorkers: 'block'});
+
+const NAME_TAKEN = {
+  status: 409,
+  body: {statusCode: 409, code: 'tag_name_taken', message: 'Synthetic failure'},
+};
 
 const BOTH = `${API_URL}/bank-transactions/totals?**`;
 
@@ -381,7 +387,90 @@ for (const width of [390, 1280])
     await expect(sheet.name).toHaveValue('Example trip');
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
 
+    await slowStepsBack(page);
     await failSaving(() => sheet.close.click());
     await expect(toasts(page)).toContainText(said);
+    await expect(sheet.root).toBeHidden();
     expect(await countAfterToasts(page, toasts(page))).toBe(1);
   });
+
+test('a tag name that turns out to be taken after its form was closed is told once in a notice', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    accounts: [{transactions: [paid('2026-10-10', '-9.00', 'Example Bar', 'EATING_OUT')]}],
+  });
+  await page.goto('/transactions');
+  const sheet = organizeSheet(page);
+  await sheet.openTags();
+  await sheet.newTag.click();
+  await sheet.name.fill('Example trip');
+  await errorReply(page, `${API_URL}/tags`, {method: 'POST', ...NAME_TAKEN});
+  const release = await holdRequests(page, `${API_URL}/tags`, {method: 'POST'});
+  await slowStepsBack(page);
+  try {
+    await sheet.commit.click();
+    await expect.poll(() => release.held.length).toBe(1);
+    await sheet.close.click();
+  } finally {
+    release();
+  }
+  await expect(toasts(page)).toContainText('You already have a tag with this name.');
+  await expect(sheet.root).toBeHidden();
+  expect(await countAfterToasts(page, toasts(page))).toBe(1);
+});
+
+test.describe('while a step back that Close asked for never comes', () => {
+  for (const {answer, reply, shown} of [
+    {
+      answer: 'a refused save',
+      reply: {status: 500, times: 1},
+      shown: (sheet: ReturnType<typeof organizeSheet>) =>
+        expect(sheet.failure).toHaveText("Couldn't create the tag. Try again."),
+    },
+    {
+      answer: 'a saved tag',
+      reply: {times: 0},
+      shown: (sheet: ReturnType<typeof organizeSheet>) =>
+        expect(sheet.edit('Example trip')).toBeVisible(),
+    },
+  ])
+    test(`${answer} is shown after a second, and the form stays locked until then`, async ({
+      page,
+      bankData,
+    }) => {
+      await bankData({
+        accounts: [{transactions: [paid('2026-10-10', '-9.00', 'Example Bar', 'EATING_OUT')]}],
+      });
+      await page.clock.install();
+      await page.goto('/transactions');
+      const sheet = organizeSheet(page);
+      await sheet.openTags();
+      await sheet.newTag.click();
+      await sheet.name.fill('Example trip');
+      await animationsSettled(sheet.root);
+      await errorReply(page, `${API_URL}/tags`, {method: 'POST', ...reply});
+      const release = await holdRequests(page, `${API_URL}/tags`, {method: 'POST'});
+      await dropNextStepBack(page);
+      await pauseInstalledClock(page);
+      const answered = page.waitForResponse(
+        (answer) => answer.request().method() === 'POST' && answer.url() === `${API_URL}/tags`,
+      );
+      try {
+        await sheet.commit.click();
+        await expect.poll(() => release.held.length).toBe(1);
+        await sheet.close.click();
+      } finally {
+        release();
+      }
+      await (await answered).finished();
+      await expectLockedOnPausedClock(page, sheet.commit, 'aria-busy');
+      await sheet.name.press('Enter');
+      await page.clock.runFor(1_000);
+      await page.clock.resume();
+      await shown(sheet);
+      expect(release.held).toHaveLength(1);
+      expect(await countAfterToasts(page, toasts(page))).toBe(0);
+    });
+});

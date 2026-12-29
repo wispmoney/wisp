@@ -4,13 +4,16 @@ import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.da
 import {expect, test} from '../../fixtures';
 import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {boxOf, expectLoaded, expectNoHorizontalOverflow, layoutShifts} from '../../utils/layout';
-import {countAfterToasts} from '../../utils/toasts';
+import {slowStepsBack} from '../../utils/slow-history';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 import {
   allRecurring,
   backToAll,
+  closeButton,
   detail,
   hideSwitch,
   openListedSeries,
+  openSeries,
   row,
   viewTab,
 } from '../../utils/upcoming';
@@ -99,6 +102,26 @@ for (const width of [390, 1280])
       }
       await expect(step(page, 'Previous month')).toHaveAttribute('aria-disabled', 'true');
       await expect(detail(page)).toBeHidden();
+    });
+
+    test('a switch that fails to save after its panel was closed says so once in a notice', async ({
+      page,
+    }) => {
+      await page.goto('/upcoming');
+      await openSeries(page, 'Example Gym');
+      await errorReply(page, '**/recurring-series/*/hidden', {status: 500});
+      const release = await holdRequests(page, '**/recurring-series/*/hidden');
+      await slowStepsBack(page);
+      try {
+        await hideSwitch(page).click();
+        await expect.poll(() => release.held.length).toBe(1);
+        await closeButton(page).click();
+      } finally {
+        release();
+      }
+      await expect(toasts(page)).toContainText("Couldn't hide this recurring payment. Try again.");
+      await expect(detail(page)).toBeHidden();
+      expect(await countAfterToasts(page, toasts(page))).toBe(1);
     });
 
     test('a bill hidden from Changes leaves its month while the changes fail to load again', async ({
