@@ -32,7 +32,7 @@ export const currencySign = (currency: string) =>
     .formatToParts(0)
     .find(({type}) => type === 'currency')!.value;
 
-export function amountRoundsToZero(amount: number, currency: string) {
+function amountRoundsToZero(amount: number, currency: string) {
   const digits = getCurrencyFormatter(currency).resolvedOptions().maximumFractionDigits ?? 2;
   return Number(amount.toFixed(digits)) === 0;
 }

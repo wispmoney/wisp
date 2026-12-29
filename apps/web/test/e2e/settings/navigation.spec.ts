@@ -19,7 +19,7 @@ import {
   transactionList,
 } from '../../fixtures';
 import {slowReplies} from '../../utils/api-mocks';
-import {boxOf, layoutShifts, pageScroller} from '../../utils/layout';
+import {allOf, boxOf, layoutShifts, pageScroller} from '../../utils/layout';
 import {authenticatorCode, turnOnThroughApi} from '../../utils/two-factor';
 
 test.use({serviceWorkers: 'block'});
@@ -63,6 +63,7 @@ const twoYears = (): TestBankDataRequest => ({
     {
       name: 'Everyday account',
       iban: 'NL91ABNA0417164300',
+      transactionsFetchedThrough: '2026-11-04',
       transactions: monthsBetween('2025-01', '2026-10').flatMap((month) => [
         paid(`${month}-03`, '-85.00', 'Example Market', 'GROCERIES'),
         paid(`${month}-12`, '-32.50', 'Example Bistro', 'EATING_OUT'),
@@ -433,7 +434,7 @@ test.describe('Settings screens', () => {
     await expect(page.getByRole('navigation', {name: 'Primary'})).toHaveCount(0);
     await expect(settings.list.getByRole('link').first()).toContainText(freshAccount.email);
     await expect(settings.list.getByRole('listitem').last()).toHaveText('Help');
-    for (const link of await settings.list.getByRole('link').all())
+    for (const link of await allOf(settings.list.getByRole('link')))
       expect((await boxOf(link)).height).toBeGreaterThanOrEqual(44);
 
     await settings.list.getByRole('link').first().click();
@@ -470,7 +471,7 @@ test.describe('Settings screens', () => {
       await page.goto('/settings/security');
       const {list, section} = settingsDialog(page);
       await expect(section('Security')).toBeVisible();
-      for (const link of await list.getByRole('link').all())
+      for (const link of await allOf(list.getByRole('link')))
         expect((await boxOf(link)).height).toBeGreaterThanOrEqual(44);
       expect(await fillOf(section('Security'))).not.toBe(await fillOf(section('Appearance')));
       await page.emulateMedia({forcedColors: 'active'});

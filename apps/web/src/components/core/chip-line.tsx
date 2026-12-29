@@ -1,6 +1,8 @@
 import {ScrollArea} from '@base-ui/react/scroll-area';
 import {type ReactNode, type RefObject, useLayoutEffect, useRef} from 'react';
 
+import {EdgeFades} from './edge-fades';
+
 const CHIP = '[data-filter-chip]';
 
 type ChipLineProps = {
@@ -20,7 +22,7 @@ export function ChipLine({settings, chipsRef, children}: ChipLineProps) {
     if (chip) bringIntoLine(view.current!, chip);
   }, [settings, chipsRef]);
   return (
-    <ScrollArea.Root className='-my-1 min-w-0 flex-1'>
+    <ScrollArea.Root className='relative isolate -my-1 min-w-0 flex-1'>
       <ScrollArea.Viewport
         ref={view}
         tabIndex={-1}
@@ -40,6 +42,7 @@ export function ChipLine({settings, chipsRef, children}: ChipLineProps) {
           {children}
         </div>
       </ScrollArea.Viewport>
+      <EdgeFades scroller={view} />
     </ScrollArea.Root>
   );
 }

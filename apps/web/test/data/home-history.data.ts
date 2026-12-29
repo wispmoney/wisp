@@ -623,6 +623,7 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
         {
           bankAccountId: HOME_ACCOUNT_ID,
           source: 'sync',
+          coveredFrom: start,
           coveredThrough: asOf,
           ranges: [{from: start, to: asOf}],
         },
@@ -753,7 +754,7 @@ export const HOME_REVIEW_COUNTS: BankTransactionReviewCounts = {
   waiting: 0,
   waitingUntil: null,
   waitingLast: null,
-  uncategorizedNewestAt: null,
+  uncategorizedNewestAt: '2026-11-04T09:00:00.000Z',
 };
 
 const NOVEMBER = {

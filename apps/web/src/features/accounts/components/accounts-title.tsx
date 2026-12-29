@@ -7,6 +7,7 @@ import {PageTitle} from '@/components/core/page-title';
 import {useWide} from '@/components/core/use-wide';
 import {AddDataButton} from '@/features/add-data/components/add-data-button';
 import type {Money} from '@/features/banking/utils/account-groups';
+import {formatCount} from '@/utils/count';
 import {formatMoney} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
@@ -60,7 +61,7 @@ export function AccountsTitle({
               icon={<CircleAlert aria-hidden className='text-attention' />}
               onClick={showAttention}
             >
-              <span className='@max-sign-count:sr-only'>{attention}</span>
+              <span className='@max-sign-count:sr-only'>{formatCount(attention)}</span>
               <span className='max-wide:sr-only'>
                 {attention === 1 ? ' bank needs attention' : ' banks need attention'}
               </span>

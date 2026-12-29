@@ -125,7 +125,7 @@ test('on a short phone an arrow key brings a day clear of the fade, and a key th
   await day('8th').click();
   await animationsSettled(sheet);
   const first = day('1st');
-  const fade = sheet.locator('[data-scroll-edge="under"][data-on]');
+  const fade = sheet.locator('[data-edge-fade="top"][data-on]');
   const roomUnderFade = async () => {
     const [top, edge] = await Promise.all([boxOf(first), boxOf(fade)]);
     return top.y - edge.y - edge.height;
@@ -141,16 +141,17 @@ test('on a short phone an arrow key brings a day clear of the fade, and a key th
       );
     });
   await bringUnderFade();
-  await expect.poll(roomUnderFade).toBeCloseTo(-8, 0);
+  await expect.poll(roomUnderFade).toBeLessThan(0);
   await page.keyboard.press('ArrowUp');
   await expect(first).toBeFocused();
   await expect.poll(roomUnderFade).toBeGreaterThanOrEqual(4);
 
   await bringUnderFade();
-  await expect.poll(roomUnderFade).toBeCloseTo(-8, 0);
+  await expect.poll(roomUnderFade).toBeLessThan(0);
+  const under = await roomUnderFade();
   await page.keyboard.press('Space');
   await nextFrames(page);
-  expect(await roomUnderFade()).toBeCloseTo(-8, 0);
+  expect(await roomUnderFade()).toBeCloseTo(under, 0);
 });
 
 test('a day chosen on another device reaches the open Home with its figures, and the old name never stands over them', async ({

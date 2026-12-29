@@ -1,8 +1,8 @@
 import {useEffect, useEffectEvent, useRef} from 'react';
 
+import {hasPinning, isInPinned, isPinning, pinnedIn} from './page-marks';
 import {useWide} from './use-wide';
 
-const PINNED = 'pinned-paper';
 const PUT_AWAY = 'data-put-away';
 const TOUCHING = 2;
 const FOCUS_RING = 4;
@@ -13,10 +13,10 @@ const fadeDepth = () =>
 
 type Edge = {at: number; depth: number};
 type Edges = {under: Edge; over: Edge};
+const NO_EDGES: Edges = {under: {at: 0, depth: 0}, over: {at: 0, depth: 0}};
 type Bar = {bar: Element; box: DOMRect; pin: number};
 
-const isPinned = ({bar}: Bar) =>
-  !bar.hasAttribute(PUT_AWAY) && getComputedStyle(bar).position === 'sticky';
+const isPinned = ({bar}: Bar) => !bar.hasAttribute(PUT_AWAY) && isPinning(bar);
 
 function contentAfter(bar: Element) {
   let next = bar.nextElementSibling;
@@ -25,7 +25,7 @@ function contentAfter(bar: Element) {
 }
 
 function pinnedBars(scroller: HTMLElement, top: number) {
-  const all = scroller.getElementsByClassName(PINNED);
+  const all = pinnedIn(scroller);
   const barAt = (index: number): Bar => {
     const bar = all[index];
     const pin = top + parseFloat(getComputedStyle(bar).top);
@@ -84,21 +84,27 @@ function draw(element: HTMLElement | null, {at, depth}: Edge, most: number) {
   element.style.scale = `1 ${depth / most}`;
 }
 
-export function ScrollEdge({scrollerOf}: {scrollerOf: () => HTMLElement | null}) {
+type ScrollEdgeProps = {scrollerOf: () => HTMLElement | null; isAlsoWide?: boolean};
+
+export function ScrollEdge({scrollerOf, isAlsoWide = false}: ScrollEdgeProps) {
   const wide = useWide();
+  const isOff = wide && !isAlsoWide;
+  const look = isAlsoWide ? 'also-wide scroll-edge' : 'scroll-edge';
   const under = useRef<HTMLDivElement>(null);
   const over = useRef<HTMLDivElement>(null);
   const find = useEffectEvent(scrollerOf);
   useEffect(() => {
-    const scroller = wide ? null : find();
+    const scroller = isOff ? null : find();
     if (!scroller) return;
     const isDrawn = () => Boolean(under.current?.offsetParent);
+    const pinned = pinnedIn(scroller);
+    const drawsEdge = () => !isAlsoWide || hasPinning(pinned);
     const most = fadeDepth();
     let frame = 0;
     const place = () => {
       frame = 0;
       if (!isDrawn()) return;
-      const edges = edgesOf(scroller, most);
+      const edges = drawsEdge() ? edgesOf(scroller, most) : NO_EDGES;
       draw(under.current, edges.under, most);
       draw(over.current, edges.over, most);
     };
@@ -113,7 +119,7 @@ export function ScrollEdge({scrollerOf}: {scrollerOf: () => HTMLElement | null})
       const hasMoved = key === 'Tab' || (target !== pressedOn && scroller.contains(pressedOn));
       if (!hasMoved || !(target instanceof Element)) return;
       pressedOn = target;
-      if (!isDrawn() || target.closest(`.${PINNED}`)) return;
+      if (!isDrawn() || !drawsEdge() || isInPinned(target)) return;
       for (let pass = 0; pass < PASSES; pass++) {
         const {under, over} = edgesOf(scroller, most);
         const clear = Math.max(under.at, over.at) + most + FOCUS_RING;
@@ -128,6 +134,7 @@ export function ScrollEdge({scrollerOf}: {scrollerOf: () => HTMLElement | null})
     const bars = new MutationObserver(ask);
     bars.observe(scroller, {subtree: true, attributeFilter: [PUT_AWAY]});
     scroller.addEventListener('scroll', ask, {passive: true});
+    window.addEventListener('resize', ask);
     document.addEventListener('keydown', keepPressed, {capture: true});
     scroller.addEventListener('keyup', clearFocusOfFade);
     place();
@@ -136,14 +143,15 @@ export function ScrollEdge({scrollerOf}: {scrollerOf: () => HTMLElement | null})
       sizes.disconnect();
       bars.disconnect();
       scroller.removeEventListener('scroll', ask);
+      window.removeEventListener('resize', ask);
       document.removeEventListener('keydown', keepPressed, {capture: true});
       scroller.removeEventListener('keyup', clearFocusOfFade);
     };
-  }, [wide]);
+  }, [isOff, isAlsoWide]);
   return (
     <>
-      <div ref={under} aria-hidden data-scroll-edge='under' className='scroll-edge z-5' />
-      <div ref={over} aria-hidden data-scroll-edge='over' className='scroll-edge z-15' />
+      <div ref={under} aria-hidden data-scroll-edge='under' className={`${look} z-5`} />
+      <div ref={over} aria-hidden data-scroll-edge='over' className={`${look} z-15`} />
     </>
   );
 }

@@ -10,7 +10,7 @@ import type {
 } from '@wisp/contracts';
 
 import {toCategorize} from '../../data/home-bank-data.data';
-import {API_URL, APP_ORIGIN_HEADERS, addDataPage, expect, home, test} from '../../fixtures';
+import {API_URL, APP_ORIGIN_HEADERS, addDataPage, expect, test, toDo} from '../../fixtures';
 import {expectSaidOnce, failureAtButton} from '../../utils/access-pages';
 import {expectAccessible} from '../../utils/accessibility';
 import {
@@ -79,12 +79,6 @@ async function expectNextEmail(page: Page, name: string, id: string, day: number
   );
 }
 
-const needs = (page: Page) =>
-  page
-    .getByRole('main')
-    .getByRole('region', {name: 'Needs you', exact: true})
-    .getByRole('listitem');
-
 const reminderSwitch = (page: Page, name: string) =>
   page.getByRole('region', {name: 'Emails'}).getByRole('switch', {name});
 const sendOn = (page: Page) => page.getByRole('region', {name: 'Emails'}).getByRole('button');
@@ -97,7 +91,7 @@ async function pickDay(page: Page, name: string) {
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
-test('with file import switched off, Try again in Needs you reads only what failed', async ({
+test('with file import switched off, Try again in To do reads only what failed', async ({
   page,
   bankData,
 }) => {
@@ -107,8 +101,8 @@ test('with file import switched off, Try again in Needs you reads only what fail
   await errorReply(page, '**/bank-imports', {status: 404});
   await rateLimited(page, '**/bank-transactions/review-counts');
   await page.goto('/');
-  const section = page.getByRole('main').getByRole('region', {name: 'Needs you', exact: true});
-  const again = section.getByRole('button', {name: /^Try(ing)? again/});
+  await toDo(page).open();
+  const again = toDo(page).panel.getByRole('button', {name: /^Try(ing)? again/});
   await expect(again).toHaveAccessibleName('Try again');
   const reads: string[] = [];
   page.on('request', (request) => reads.push(new URL(request.url()).pathname));
@@ -118,13 +112,13 @@ test('with file import switched off, Try again in Needs you reads only what fail
   expect(reads).not.toContain('/bank-imports');
 });
 
-test('when the reminders fail to load, Home lists the rest of what needs you and Try again adds the statements, which stay when a later check fails', async ({
+test('when the reminders fail to load, To do lists the rest and Try again adds the statements, which stay when a later check fails', async ({
   page,
   bankData,
 }) => {
   await bankData({
     bankName: 'Example Bank',
-    accounts: [{transactions: [toCategorize('2026-11-02', '-12.00', 'Example Kiosk')]}],
+    accounts: [{transactions: [toCategorize(daysAgo(0).slice(0, 10), '-12.00', 'Example Kiosk')]}],
   });
   await statementFiles(bankData);
   let failing = true;
@@ -134,37 +128,35 @@ test('when the reminders fail to load, Home lists the rest of what needs you and
   });
   await page.goto('/');
 
-  const section = page.getByRole('main').getByRole('region', {name: 'Needs you', exact: true});
-  await expect(needs(page)).toHaveText([/uncategorized/]);
+  const {panel: section, rows} = toDo(page);
+  await toDo(page).open();
+  await expect(rows).toHaveText([/uncategorized/]);
   await expect(section).toContainText("Couldn't check for new statements");
   expect(await countAfterToasts(page, page.getByText("Couldn't check for new statements"))).toBe(1);
   failing = false;
   const release = await holdRequests(page, `${API_URL}/import-reminders`);
   const retry = section.getByRole('button', {name: /^Try/});
   await retry.focus();
+  await animationsSettled(section);
   const before = await boxOf(retry);
   try {
     await retry.press('Enter');
     await expect(retry).toHaveAccessibleName('Trying again…');
-    await expect(needs(page)).toHaveText([/uncategorized/]);
+    await expect(rows).toHaveText([/uncategorized/]);
     expect(layoutShifts(before, await boxOf(retry))).toEqual([]);
   } finally {
     release();
   }
-  await expect(needs(page).first()).toContainText('Import your Example Card statement');
+  await expect(rows.first()).toContainText('Import your Example Card statement');
   await expect(section.getByRole('alert')).toHaveCount(0);
 
   failing = true;
   await refocus(page);
   await expect(section).toContainText("Couldn't check for new statements");
-  await expect(needs(page).first()).toContainText('Import your Example Card statement');
-  const below = home(page).section('Latest transactions');
-  const between = async () => (await boxOf(below)).y - (await boxOf(section)).y;
-  const whileFailed = await between();
+  await expect(rows.first()).toContainText('Import your Example Card statement');
   failing = false;
   await retry.click();
   await expect(section).not.toContainText("Couldn't check for new statements");
-  expect(layoutShifts(whileFailed, await between())).toEqual([]);
 });
 
 for (const {name, viewport} of [
@@ -175,7 +167,7 @@ for (const {name, viewport} of [
     // Playwright: page.route misses requests a service worker answers.
     test.use({viewport, serviceWorkers: 'block'});
 
-    test('Home lists each out-of-date account to import, and Import opens Add data', async ({
+    test('To do lists each out-of-date account to import, and Import opens Add data', async ({
       page,
       bankData,
     }) => {
@@ -183,7 +175,8 @@ for (const {name, viewport} of [
       await mockApi<BankConnectionAspsp[]>(page, `${API_URL}/bank-connections/aspsps`, []);
       await page.goto('/');
 
-      await expect(needs(page)).toHaveText([
+      await toDo(page).open();
+      await expect(toDo(page).rows).toHaveText([
         /^Import your Example Card statementLast imported 40 days agoImport$/,
         /^Import your Example Savings statementLast imported 36 days agoImport$/,
         /^Set an import reminderGet an email when a new statement is dueSet$/,
@@ -191,18 +184,22 @@ for (const {name, viewport} of [
       await expectNoHorizontalOverflow(page);
       await expectAccessible(page);
 
-      await needs(page).first().getByRole('button', {name: 'Import'}).click();
+      await toDo(page)
+        .rows.first()
+        .getByRole('button', {name: /^Import your /})
+        .click();
       const sheet = addDataPage(page).root;
       await expect(sheet.getByRole('heading', {name: 'Find your bank'})).toBeVisible();
       await page.goBack();
       await expect(sheet).toBeHidden();
-      await expect(needs(page)).toHaveCount(3);
+      await expect(toDo(page).button).toBeFocused();
     });
 
-    test('Set on Home opens the reminder emails, one per account', async ({page, bankData}) => {
+    test('Set in To do opens the reminder emails, one per account', async ({page, bankData}) => {
       await statementFiles(bankData);
       await page.goto('/');
-      await needs(page).last().getByRole('link', {name: 'Set'}).click();
+      await toDo(page).open();
+      await toDo(page).rows.last().getByRole('link', {name: 'Set'}).click();
       await expect(page).toHaveURL(/\/settings\/notifications$/);
       await expect(page.getByRole('region', {name: 'Emails'}).getByRole('switch')).toHaveCount(3);
     });
@@ -258,7 +255,7 @@ for (const {name, viewport} of [
       );
     });
 
-    test('once reminders are on, Home lists the accounts to import and asks for no reminder', async ({
+    test('once reminders are on, To do lists the accounts to import and asks for no reminder', async ({
       page,
       bankData,
     }) => {
@@ -271,7 +268,8 @@ for (const {name, viewport} of [
         expect(saved.ok()).toBe(true);
       }
       await page.goto('/');
-      await expect(needs(page)).toHaveText([
+      await toDo(page).open();
+      await expect(toDo(page).rows).toHaveText([
         /^Import your Example Card/,
         /^Import your Example Savings/,
       ]);
@@ -523,12 +521,13 @@ test('the question to set a reminder can be closed for good, and a close that fa
 }) => {
   await statementFiles(bankData);
   await page.goto('/');
+  await toDo(page).open();
   const outOfDate = [
     /^Import your Example Card statement/,
     /^Import your Example Savings statement/,
   ];
-  const reminder = needs(page).filter({hasText: 'Set an import reminder'});
-  const close = reminder.getByRole('button', {name: 'Close', exact: true});
+  const reminder = toDo(page).rows.filter({hasText: 'Set an import reminder'});
+  const close = reminder.getByRole('button', {name: /^Close task: /});
 
   await errorReply(page, `${API_URL}/accounts/me`, {method: 'PATCH', times: 1});
   await close.press('Enter');
@@ -541,11 +540,12 @@ test('the question to set a reminder can be closed for good, and a close that fa
     (response) => response.request().method() === 'PATCH' && response.ok(),
   );
   await close.press('Enter');
-  await expect(needs(page)).toHaveText(outOfDate);
-  await expect(page.getByRole('main').locator(':focus')).toHaveCount(1);
+  await expect(toDo(page).rows).toHaveText(outOfDate);
+  await expect(toDo(page).panel.locator(':focus')).toHaveCount(1);
   await saved;
   await page.reload();
-  await expect(needs(page)).toHaveText(outOfDate);
+  await toDo(page).open();
+  await expect(toDo(page).rows).toHaveText(outOfDate);
 });
 
 test('the link in a reminder email asks first, turns the reminder off on a press without logging in, and says so when it could not or the link no longer works', async ({
