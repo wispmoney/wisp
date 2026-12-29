@@ -28,7 +28,13 @@ import {
   setTextSize,
   visibleText,
 } from '../../utils/layout';
-import {movedPlaces, placedOn, recordPlaces} from '../../utils/placed';
+import {
+  markStanding,
+  movedPlaces,
+  movedSinceMarked,
+  placedOn,
+  recordPlaces,
+} from '../../utils/placed';
 import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
 import {SAVED_DATA_KEY, flushPersistence, logOutOnServer, refocus} from '../../utils/saved-data';
 import {countAfterToasts, toasts} from '../../utils/toasts';
@@ -457,7 +463,7 @@ test.describe('What a page says before it has data', () => {
     {path: '/upcoming', name: 'Upcoming'},
     {path: '/accounts', name: 'Accounts'},
   ])
-    test(`on a first visit ${name} shows its content once the main currency's answer is there, and a message moves nothing`, async ({
+    test(`on a first visit ${name} shows its content once the main currency's answer is there, and a message moves only the controls that stood there, all by one distance`, async ({
       page,
       bankData,
     }) => {
@@ -476,12 +482,15 @@ test.describe('What a page says before it has data', () => {
         await answered;
         await nextFrames(page);
         await expect(content(main)).toHaveCount(0);
+        await markStanding(page);
       } finally {
         settings();
       }
       await expect(line).toBeVisible();
       await expect(later(main)).toBeVisible();
-      expect(await movedPlaces(page)).toEqual([]);
+      const {apart, others} = await movedSinceMarked(page);
+      expect(others).toEqual([]);
+      expect(apart, 'the controls move by one distance').toBeLessThanOrEqual(1);
     });
 
   for (const {path, name} of [

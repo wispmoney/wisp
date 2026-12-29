@@ -153,7 +153,6 @@ const ResponsiveDialogContent = ({
       )}
       onEscapeKeyDown={escapeToTopmost}
       onPointerDownOutside={keepOpenForNotices}
-      data-side-sheet={isDesktop && side ? '' : undefined}
       {...(isDesktop && {closeButton: dismiss === 'close'})}
       {...(isDesktop && !side && {ownScroll})}
       {...props}

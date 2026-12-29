@@ -1,9 +1,12 @@
 import {useSyncExternalStore} from 'react';
 
-const PHONE_FRAME = window.matchMedia('(width < 48rem)');
+let query: MediaQueryList | undefined;
+const getQuery = () => (query ??= matchMedia('(width < 48rem)'));
+
 const subscribe = (onChange: () => void) => {
-  PHONE_FRAME.addEventListener('change', onChange);
-  return () => PHONE_FRAME.removeEventListener('change', onChange);
+  const current = getQuery();
+  current.addEventListener('change', onChange);
+  return () => current.removeEventListener('change', onChange);
 };
 
-export const useHasPhoneFrame = () => useSyncExternalStore(subscribe, () => PHONE_FRAME.matches);
+export const useHasPhoneFrame = () => useSyncExternalStore(subscribe, () => getQuery().matches);

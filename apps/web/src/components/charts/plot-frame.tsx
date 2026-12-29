@@ -16,6 +16,7 @@ type PlotFrameProps = {
   roomFor?: readonly number[];
   currency: string | null;
   isLoading?: boolean;
+  isWide?: boolean;
   above?: ReactNode;
   children: ReactNode;
 };
@@ -26,10 +27,12 @@ export function PlotFrame({
   roomFor = [],
   currency,
   isLoading = false,
+  isWide,
   above,
   children,
 }: PlotFrameProps) {
-  const wide = useWide();
+  const pageIsWide = useWide();
+  const wide = isWide ?? pageIsWide;
   const smallest = currency === null ? SMALLEST_AXIS.counts : SMALLEST_AXIS.cents;
   const labels = axisLabels(ticks, currency, wide);
   const room = [
@@ -75,7 +78,7 @@ export function PlotFrame({
 
 type ChartRoomProps =
   | {loadingIn?: undefined; children?: ReactNode}
-  | {loadingIn: string | null; bars?: number; dates?: LabelledPoint[]};
+  | {loadingIn: string | null; bars?: number; dates?: LabelledPoint[]; isWide?: boolean};
 
 export function ChartRoom(props: ChartRoomProps) {
   if (props.loadingIn === undefined)
@@ -88,7 +91,7 @@ export function ChartRoom(props: ChartRoomProps) {
       </div>
     );
   return props.bars === undefined ? (
-    <LineBones currency={props.loadingIn} dates={props.dates} />
+    <LineBones currency={props.loadingIn} dates={props.dates} isWide={props.isWide} />
   ) : (
     <BarBones count={props.bars} currency={props.loadingIn} />
   );
@@ -97,12 +100,21 @@ export function ChartRoom(props: ChartRoomProps) {
 const LOADING_SCALE = valueScale([0, 2 * SMALLEST_AXIS.cents], {zero: 'always'});
 const LOADING_DATES = 3;
 
-function LineBones({currency, dates}: {currency: string | null; dates?: LabelledPoint[]}) {
+function LineBones({
+  currency,
+  dates,
+  isWide,
+}: {
+  currency: string | null;
+  dates?: LabelledPoint[];
+  isWide?: boolean;
+}) {
   const {ticks, y} = LOADING_SCALE;
   return (
-    <PlotFrame isLoading ticks={ticks} y={y} currency={currency}>
+    <PlotFrame isLoading isWide={isWide} ticks={ticks} y={y} currency={currency}>
       <div aria-hidden className='relative'>
         <svg
+          data-stands
           viewBox={`0 0 ${PLOT_WIDTH} ${PLOT_HEIGHT}`}
           preserveAspectRatio='none'
           className='absolute inset-0 size-full overflow-visible'

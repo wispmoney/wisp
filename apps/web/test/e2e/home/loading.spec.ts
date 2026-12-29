@@ -296,12 +296,13 @@ test('a reload of a chosen period, and going back to it, loads with the rows it 
   }
 });
 
-test('a repeat visit to Home shows each section as soon as its own data arrives', async ({
+test('a repeat visit to Home keeps the section headings up while it waits, and shows each section as soon as its own data arrives', async ({
   page,
 }) => {
   await page.goto('/');
   await expectLoaded(page.getByRole('main'));
   await page.evaluate(() => localStorage.removeItem('wisp-offline-cache'));
+  const currency = await holdRequests(page, '**/reporting-currency');
   const held: Awaited<ReturnType<typeof holdRequests>>[] = [];
   for (const url of [
     '**/bank-transactions?**',
@@ -312,6 +313,10 @@ test('a repeat visit to Home shows each section as soon as its own data arrives'
 
   try {
     await page.reload();
+    for (const name of ['Latest transactions', 'By category', 'Upcoming'])
+      await expect(page.getByRole('main').getByRole('heading', {name})).toBeVisible();
+    expect(currency.held.length).toBeGreaterThan(0);
+    currency();
     await expect(home(page).figure).toHaveText('€1,700.50');
     await expect(home(page).balance).toContainText('€24,300.00');
     for (const [name, loading] of [
@@ -322,6 +327,7 @@ test('a repeat visit to Home shows each section as soon as its own data arrives'
       await expect(home(page).section(name).locator('[aria-busy="true"]')).toContainText(loading);
     await expect.poll(() => held.flatMap((release) => release.held).length).toBe(3);
   } finally {
+    currency();
     held.forEach((release) => release());
   }
 

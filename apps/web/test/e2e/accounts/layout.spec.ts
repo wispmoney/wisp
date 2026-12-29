@@ -625,7 +625,7 @@ for (const {width, text} of [
   {width: 320, text: 150},
   {width: 390, text: 200},
 ])
-  test(`at ${width}px with ${text}% text, the range buttons come once the lines above them are known, and stay in place while the balance line loads`, async ({
+  test(`at ${width}px with ${text}% text, the range buttons are there from the start, and once the lines above them are known they stay in place while the balance line loads`, async ({
     page,
     bankData,
   }) => {
@@ -645,7 +645,7 @@ for (const {width, text} of [
     const range = balanceRange(total);
     await page.goto('/accounts');
     await expect(loading).toBeVisible();
-    await expect(range).toBeHidden();
+    await expect(range).toBeVisible();
     banks();
     await expect(total.getByText(/^No total, because an exchange rate/)).toBeVisible();
     await expect(range).toBeVisible();

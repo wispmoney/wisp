@@ -1,11 +1,10 @@
 import {type RefObject, useEffect, useState} from 'react';
 
-import {hasFont, startFont} from '@/utils/start-font';
+import {TITLE_FONT, hasFont, startFont} from '@/utils/start-font';
 
-import {lineFit} from './use-line-fit';
+import {lineFit} from './line-fit';
 import {heightOf} from './use-measured';
 
-const TITLE_FONT = 'Newsreader Variable';
 const FONT = 'font-display';
 const STAND_IN = 'font-display-late';
 

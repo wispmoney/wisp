@@ -69,12 +69,26 @@ export function PickedDayKeeper({
   return children(usePickedDay(openDay));
 }
 
+type DeltaFigures = Pick<
+  ReportFigures,
+  | 'today'
+  | 'calendar'
+  | 'period'
+  | 'choice'
+  | 'pace'
+  | 'notes'
+  | 'fallbackCurrency'
+  | 'currencies'
+  | 'compare'
+  | 'onCompare'
+>;
+
 export function ReportDelta({
   figures,
   listed,
   children,
 }: {
-  figures: ReportFigures;
+  figures: DeltaFigures;
   listed?: Uncompared;
   children: ReactNode;
 }) {
@@ -195,7 +209,7 @@ export function UnfinishedNote({
   );
 }
 
-export function ReadingLabel({children, note}: {children: string; note?: ReactNode}) {
+export function ReadingLabel({children, note}: {children: ReactNode; note?: ReactNode}) {
   const wide = useWide();
   return (
     <div className='flex justify-between gap-x-4 font-text text-delta text-ink-quiet'>

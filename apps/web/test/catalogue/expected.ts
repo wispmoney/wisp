@@ -998,7 +998,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   Symbol: [
     {sample: 'symbol-link', both: {width: 32, height: 32}},
     {sample: 'symbol-message', both: {width: 64, height: 64}},
-    {sample: 'symbol-splash', both: {width: 80, height: 80}},
   ],
   'Line for old figures': [
     ...['bar', 'bar-stale', 'strip', 'strip-stale'].map((sample) => ({
