@@ -1,26 +1,23 @@
 import {type BankAccountJoinCandidate, UNKNOWN_BANK} from '@wisp/contracts';
-import {CircleAlert, FileUp, RefreshCw} from 'lucide-react';
+import {CircleAlert, Clock3, FileUp, RefreshCw} from 'lucide-react';
 import {type MouseEvent, type ReactNode, useId} from 'react';
 
 import {Button} from '@/components/core/button';
-import {GroupHeading} from '@/components/core/group-heading';
 import {useConnectBank} from '@/features/add-data/api/use-connect-bank';
+import {useAccountName} from '@/features/banking/api/use-account-names';
 import type {BankArtworkLookup} from '@/features/banking/api/use-bank-artwork';
-import {BankMark} from '@/features/banking/components/bank-mark';
 import {
-  type AccountFreshness,
   accountFreshness,
   connectionProblem,
+  shortDate,
 } from '@/features/banking/utils/account-freshness';
-import type {AccountEntry, BankGroup} from '@/features/banking/utils/account-groups';
-import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
-import {cn} from '@/utils/cn';
+import type {BankGroup} from '@/features/banking/utils/account-groups';
+import {isSyncBroken} from '@/features/banking/utils/bank-sync-status';
 import {formatMoney} from '@/utils/money';
 
 import {AccountRow} from './account-row';
 import {BankLine} from './bank-line';
 import {JoinReviewLine} from './join-review-line';
-import {MarkColumn} from './mark-column';
 
 export type ListProps = {
   artwork: BankArtworkLookup;
@@ -33,34 +30,26 @@ export type ListProps = {
   onReview: (connectionId: string) => void;
 };
 
-export function BankHeading({
-  mark,
+export function BankLabel({
   name,
   nameId,
-  detail,
-  value,
+  total,
 }: {
-  mark: ReactNode;
   name: ReactNode;
   nameId?: string;
-  detail?: ReactNode;
-  value?: ReactNode;
+  total?: ReactNode;
 }) {
   return (
-    <GroupHeading
-      title={
-        <span className='flex items-center gap-row-gap py-1.5'>
-          <MarkColumn className='-mt-display-top'>{mark}</MarkColumn>
-          <span className='min-w-0'>
-            <span id={nameId} className='block'>
-              {name}
-            </span>
-            {detail && <span className='block font-text text-detail text-ink-quiet'>{detail}</span>}
-          </span>
+    <header className='flex flex-wrap items-baseline gap-x-3 pb-1 font-text'>
+      <h2 id={nameId} className='min-w-0 flex-[1_1_60%] text-group wrap-anywhere text-ink-quiet'>
+        {name}
+      </h2>
+      {total && (
+        <span className='ml-auto text-group-value whitespace-nowrap text-ink-quiet tabular-nums'>
+          {total}
         </span>
-      }
-      value={value}
-    />
+      )}
+    </header>
   );
 }
 
@@ -82,62 +71,24 @@ export function BankSection({
   candidates: BankAccountJoinCandidate[];
 }) {
   const {reconnect, isStarting} = useConnectBank();
-  const {connection} = group;
+  const nameOf = useAccountName();
+  const {connection, accounts} = group;
   const nameId = useId();
-  const freshness = (entry: AccountEntry) =>
-    accountFreshness({
-      connection: entry.connection,
-      coveredThrough: coveredThrough(entry.account.id),
-      now,
-      bankSync,
-      besideSync: !!connection,
-    });
-  const imported = group.accounts.filter((entry) => isFileConnection(entry.connection));
-  const importedLabels = new Set(imported.map((entry) => freshness(entry).label));
-  const bankFreshness = (): AccountFreshness | null => {
-    if (connection)
-      return accountFreshness({
-        connection,
-        coveredThrough: coveredThrough(connection.bankAccounts[0]?.id ?? ''),
-        now,
-        bankSync,
-      });
-    return importedLabels.size === 1 ? freshness(imported[0]) : null;
-  };
-  const headingFreshness = bankFreshness();
+  const hasSeveral = accounts.length > 1;
   const problem = connection && connectionProblem(connection, now, bankSync);
-  const stalest = connection
-    ? undefined
-    : imported
-        .filter((entry) => freshness(entry).tone === 'warning')
-        .sort((a, b) =>
-          (coveredThrough(a.account.id) ?? '').localeCompare(coveredThrough(b.account.id) ?? ''),
-        )[0];
-  const line = problem ?? (stalest && freshness(stalest));
-  const rowFreshness = (entry: AccountEntry) => {
-    if (!isFileConnection(entry.connection) || (!connection && headingFreshness)) return null;
-    return freshness(entry);
-  };
-  const action = () => {
-    if (problem?.action === 'reconnect' && connection)
-      return (
-        <Button
-          variant='text'
-          icon={<RefreshCw />}
-          busy={isStarting}
-          busyLabel='Starting…'
-          onClick={() => void reconnect(connection)}
-        >
-          Reconnect
-        </Button>
-      );
-    if (problem || !onImport) return undefined;
-    return (
-      <Button variant='text' icon={<FileUp />} onClick={onImport}>
-        Add a newer statement
-      </Button>
-    );
-  };
+  const isBehind = connection && !problem && isSyncBroken(connection, now);
+  const old = connection
+    ? []
+    : accounts.flatMap(({account, connection: files}) => {
+        const through = coveredThrough(account.id);
+        const {tone} = accountFreshness({
+          connection: files,
+          coveredThrough: through,
+          now,
+          bankSync,
+        });
+        return through && tone === 'warning' ? {account, through} : [];
+      });
 
   return (
     <section
@@ -146,37 +97,64 @@ export function BankSection({
       data-testid={`bank-group-${group.key}`}
       className='scroll-mt-(--group-top)'
     >
-      <BankHeading
-        mark={<BankMark name={group.name} artwork={artwork(group.name, group.connection)} />}
+      <BankLabel
         name={group.name ?? UNKNOWN_BANK}
         nameId={nameId}
-        detail={
-          headingFreshness &&
-          !line && (
-            <span
-              data-tone={headingFreshness.tone}
-              className={cn(headingFreshness.tone === 'warning' && 'text-attention')}
-            >
-              {headingFreshness.label}
-            </span>
-          )
-        }
-        value={
-          group.total &&
-          group.accounts.length > 1 &&
-          formatMoney(group.total.amount, group.total.currency)
-        }
+        total={hasSeveral && group.total && formatMoney(group.total.amount, group.total.currency)}
       />
-      {line && (
+      {problem && (
         <BankLine
           data-testid='bank-problem'
           icon={<CircleAlert className='text-attention' />}
-          action={action()}
+          action={
+            problem.action === 'reconnect' && (
+              <Button
+                variant='text'
+                icon={<RefreshCw />}
+                busy={isStarting}
+                busyLabel='Starting…'
+                onClick={() => void reconnect(connection)}
+              >
+                Reconnect
+              </Button>
+            )
+          }
         >
-          <span className='text-attention'>{line.label}</span>
-          {line.detail && <span className='max-wide:hidden'> · {line.detail}</span>}
+          <span className='text-attention'>{problem.label}</span>
+          {problem.detail && `\u00a0· ${problem.detail}`}
         </BankLine>
       )}
+      {isBehind && (
+        <BankLine data-testid='bank-behind' icon={<Clock3 />}>
+          {
+            accountFreshness({
+              connection,
+              coveredThrough: coveredThrough(connection.bankAccounts[0]?.id ?? ''),
+              now,
+              bankSync,
+            }).label
+          }
+        </BankLine>
+      )}
+      {old.map(({account, through}) => (
+        <BankLine
+          key={account.id}
+          data-testid='old-statement'
+          icon={<CircleAlert className='text-attention' />}
+          action={
+            onImport && (
+              <Button variant='text' icon={<FileUp />} onClick={onImport}>
+                Add a newer statement
+              </Button>
+            )
+          }
+        >
+          {hasSeveral && `${nameOf(account)}\u00a0· `}
+          <span className='text-attention'>
+            {hasSeveral ? 'nothing after' : 'Nothing after'} {shortDate(through, now)}
+          </span>
+        </BankLine>
+      ))}
       {connection && candidates.length > 0 && (
         <JoinReviewLine
           connectionId={connection.id}
@@ -184,13 +162,13 @@ export function BankSection({
           onReview={onReview}
         />
       )}
-      {group.accounts.length > 0 && (
-        <ul className='[&_button]:scroll-below-group'>
-          {group.accounts.map((entry) => (
+      {accounts.length > 0 && (
+        <ul className='[&_button]:scroll-mt-(--group-top)'>
+          {accounts.map((entry) => (
             <AccountRow
               key={entry.account.id}
               entry={entry}
-              freshness={rowFreshness(entry)}
+              artwork={artwork(group.name, group.connection)}
               isOpen={openId === entry.account.id}
               onOpen={onOpen}
             />

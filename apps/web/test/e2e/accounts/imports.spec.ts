@@ -759,8 +759,10 @@ test.describe('imports in Settings and on Accounts', () => {
 
     const accounts = accountsPage(page);
     const bank = accounts.bank('Unknown bank');
-    await expect(bank).toContainText('Imported · up to 30 Oct');
-    await expect(bank.getByRole('button', {name: /Reconnect|Import/})).toHaveCount(0);
+    await expect(bank).toContainText('Imported');
+    await expect(bank.getByRole('button', {name: /Reconnect|Add a newer statement/})).toHaveCount(
+      0,
+    );
     await expect(page.getByRole('button', {name: /needs? attention$/})).toHaveCount(0);
 
     await accounts.account('Example Card').click();

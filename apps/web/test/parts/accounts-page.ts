@@ -29,7 +29,7 @@ export function accountsPage(page: Page) {
     banks,
     mix,
     mixRows: mix.getByRole('listitem').getByRole('button'),
-    mixParts: mix.locator('[data-share]'),
+    mixBars: mix.locator('[data-share-bar]'),
     importHistory: main.getByRole('button', {name: /^Import history/}),
     attention: page.getByRole('button', {name: /^\d+ banks? needs? attention$/}),
     loading: main.getByRole('status', {name: 'Loading accounts'}),

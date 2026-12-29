@@ -10,6 +10,7 @@ import {bankLogoQueryOptions} from '../api/bank-logo';
 import {bankInitials} from '../utils/mark-letter';
 
 const SIZES = {
+  row: {mark: 'size-mark text-bank-mark', image: 'p-mark-logo'},
   bank: {mark: 'size-bank-mark text-bank-mark', image: 'p-1.25'},
   way: {mark: 'size-way-mark text-nav-title', image: 'p-1.75'},
   identity: {

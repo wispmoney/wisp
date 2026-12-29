@@ -96,9 +96,9 @@ test.describe('Connect a bank from Add data', () => {
     await expect(page).toHaveURL('/trends');
     await expect(addData.root).toHaveCount(0);
     await sidebar(page).link('Accounts').click();
-    await expect(
-      accountsPage(page).bank('Example Bank').getByText('Synced just now'),
-    ).toBeVisible();
+    const accounts = accountsPage(page);
+    await accounts.bank('Example Bank').getByRole('listitem').getByRole('button').click();
+    await expect(accounts.property('Status')).toHaveText('Synced just now');
   });
 
   test('back from the bank unfinished, says nothing was connected and tries the same bank again, through a failed start', async ({

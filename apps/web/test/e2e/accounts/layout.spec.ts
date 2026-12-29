@@ -448,7 +448,6 @@ for (const {width, theme} of CASES) {
       await expectTheme(page, theme);
       const accounts = accountsPage(page);
       await expect(accounts.accounts).toHaveCount(data.accounts);
-      await expect(accounts.main.getByText(/^Synced /).first()).toBeVisible();
       await expectRowsWhole(page, width, 1);
       await expect(accounts.totalFigure).toContainText('€');
       await expectTotalWhole(page, width);

@@ -248,12 +248,7 @@ for (const width of [1440, 390]) {
     await expect(
       accounts.bank(BANK).getByText('You may already import 3 of these accounts'),
     ).toBeVisible();
-    await expect(
-      accounts
-        .account('Example Current')
-        .getByText(/^Imported · up to/)
-        .filter({visible: true}),
-    ).toHaveAttribute('data-tone', 'quiet');
+    await expect(accounts.account('Example Current')).toContainText('Imported');
   });
 
   test(`Review joins the ticked accounts after a failed try, keeps the rest apart and drops the Review line, at ${width}px`, async ({

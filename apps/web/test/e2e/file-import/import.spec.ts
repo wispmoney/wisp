@@ -123,10 +123,10 @@ test.describe('importing statement files', () => {
         await page.goto('/accounts');
         await expect(bank).toBeVisible();
         await expect(accounts.total).not.toHaveAttribute('aria-busy');
-        await expect(bank).toContainText('Imported · up to 2 Mar');
+        await expect(bank).toContainText('Nothing after 2 Mar');
         await animationsSettled(bank);
         const before = await boxOf(bank);
-        await expect(page.getByRole('button', {name: /Import/})).toHaveCount(0);
+        await expect(page.getByRole('button', {name: /^(Import|Add a newer)/})).toHaveCount(0);
 
         const importOff = page.waitForResponse((response) =>
           response.url().endsWith('/bank-imports'),
@@ -141,7 +141,7 @@ test.describe('importing statement files', () => {
       } finally {
         release();
       }
-      await expect(page.getByRole('button', {name: /Import/})).toHaveCount(0);
+      await expect(page.getByRole('button', {name: /^(Import|Add a newer)/})).toHaveCount(0);
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
       expect(probes).toBe(1);
     });

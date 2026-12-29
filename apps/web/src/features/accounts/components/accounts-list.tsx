@@ -4,13 +4,13 @@ import {type ComponentProps, type ReactNode, type Ref, useState} from 'react';
 
 import {FigureRoom} from '@/components/core/figure';
 import {Fold} from '@/components/core/fold';
-import {LineBone, WordBone} from '@/components/core/line-bone';
+import {WordBone} from '@/components/core/line-bone';
 import {OpenMessage} from '@/components/core/open-message';
 import {RowBones} from '@/components/core/row-bones';
 import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
 import {AllHiddenMessage} from '@/features/banking/components/all-hidden-message';
 import {useHasLine} from '@/features/banking/hooks/use-has-line';
-import {accountFreshness, connectionProblem} from '@/features/banking/utils/account-freshness';
+import {connectionProblem} from '@/features/banking/utils/account-freshness';
 import {type AccountEntry, groupAccounts} from '@/features/banking/utils/account-groups';
 import {
   isConnectedBank,
@@ -28,7 +28,7 @@ import {balanceText} from '../utils/row-balance';
 import {TotalSection} from './account-charts';
 import {AccountRow} from './account-row';
 import {ATTENTION_ID} from './accounts-title';
-import {BankHeading, BankSection, type ListProps} from './bank-section';
+import {BankLabel, BankSection, type ListProps} from './bank-section';
 import {ImportHistoryRow} from './import-history-row';
 
 type LineOfTotal = Pick<ComponentProps<typeof TotalSection>, 'range' | 'onRange' | 'pickedDay'>;
@@ -142,7 +142,7 @@ export function AccountsList({
       <FigureRoom
         as='column'
         longest={longestOf(listed.map((entry) => ({text: balanceText(entry)})))}
-        className='mt-6 flex flex-col gap-2.75'
+        className='mt-6 flex flex-col gap-6'
       >
         {groups.map((group) => (
           <BankSection
@@ -157,7 +157,13 @@ export function AccountsList({
           />
         ))}
         {hidden.length > 0 && (
-          <HiddenAccounts {...list} hidden={hidden} isAllHidden={isAllHidden} artwork={artwork} />
+          <HiddenAccounts
+            hidden={hidden}
+            isAllHidden={isAllHidden}
+            artwork={artwork}
+            openId={list.openId}
+            onOpen={list.onOpen}
+          />
         )}
         {!isHistoryLate && historyRow}
       </FigureRoom>
@@ -173,10 +179,10 @@ function HiddenAccounts({
   artwork,
   openId,
   onOpen,
-  coveredThrough,
-  bankSync,
-  now,
-}: ListProps & {hidden: AccountEntry[]; isAllHidden: boolean}) {
+}: Pick<ListProps, 'artwork' | 'openId' | 'onOpen'> & {
+  hidden: AccountEntry[];
+  isAllHidden: boolean;
+}) {
   const [isShown, setShown] = useState(isAllHidden);
   const [wasAllHidden, setWasAllHidden] = useState(isAllHidden);
   if (isAllHidden !== wasAllHidden) {
@@ -189,16 +195,6 @@ function HiddenAccounts({
     setOpenHere(openNow);
     if (openNow) setShown(true);
   }
-  const freshness = ({account, connection}: AccountEntry) =>
-    isFileConnection(connection)
-      ? accountFreshness({
-          connection,
-          coveredThrough: coveredThrough(account.id),
-          now,
-          bankSync,
-          besideSync: true,
-        })
-      : null;
   return (
     <div>
       <Fold
@@ -211,15 +207,15 @@ function HiddenAccounts({
         shown={isShown}
         onShownChange={setShown}
       >
-        <ul aria-label='Hidden accounts' className='[&_button]:scroll-below-group'>
+        <ul aria-label='Hidden accounts' className='[&_button]:scroll-mt-(--group-top)'>
           {hidden.map((entry) => (
             <AccountRow
               key={entry.account.id}
               entry={entry}
-              freshness={freshness(entry)}
               isOpen={openId === entry.account.id}
               onOpen={onOpen}
-              bank={{artwork: artwork(entry.account.bankName, entry.connection)}}
+              artwork={artwork(entry.account.bankName, entry.connection)}
+              namesBank
             />
           ))}
         </ul>
@@ -260,11 +256,9 @@ function BankBones() {
   return (
     <div role='status' aria-label='Loading accounts' className='visible mt-6'>
       <div aria-hidden>
-        <BankHeading
-          mark={<LineBone className='size-bank-mark' />}
+        <BankLabel
           name={<WordBone className='w-32' />}
-          detail={<WordBone className='w-24' />}
-          value={<WordBone words={ACCOUNT_WORDS[0].value} />}
+          total={<WordBone words={ACCOUNT_WORDS[0].value} />}
         />
         <RowBones count={2} rows={ACCOUNT_WORDS} />
       </div>
