@@ -26,7 +26,6 @@ import {marksLayerOpen} from './page-marks';
 import {POPOVER_FRAME, SCREEN_EDGE_GAP} from './popup';
 import {PopupContent} from './popup-content';
 import {ScrollArea} from './scroll-area';
-import {ScrollEdge} from './scroll-edge';
 import {KEEPS_SIDE, usePopupPlace} from './use-popup-place';
 import {useStepFocus} from './use-step-focus';
 import {useWide} from './use-wide';
@@ -86,10 +85,10 @@ const HEADER: Record<Presentation, string> = {
 };
 
 const BLEED: Record<Presentation, {area: string; content: string; whole: string}> = {
-  sheet: {area: '-mx-edge', content: 'px-edge', whole: 'whole:-mx-edge whole:px-edge'},
-  popover: {area: '-mx-4.5', content: 'px-4.5', whole: 'whole:-mx-4.5 whole:px-4.5'},
-  panel: {area: '-mx-3', content: 'px-3', whole: 'whole:-mx-3 whole:px-3'},
-  dialog: {area: '-mx-6', content: 'px-6', whole: 'whole:-mx-6 whole:px-6'},
+  sheet: {area: '-mx-edge', content: 'px-edge', whole: '[--popup-bleed:var(--spacing-edge)]'},
+  popover: {area: '-mx-4.5', content: 'px-4.5', whole: '[--popup-bleed:--spacing(4.5)]'},
+  panel: {area: '-mx-3', content: 'px-3', whole: '[--popup-bleed:--spacing(3)]'},
+  dialog: {area: '-mx-6', content: 'px-6', whole: '[--popup-bleed:--spacing(6)]'},
 };
 
 function Body({
@@ -115,28 +114,19 @@ function Body({
     return () => content.remove();
   }, [content, onAttached]);
   return (
-    <>
-      {presentation === 'sheet' && (
-        <div className={cn('relative whole:hidden', BLEED.sheet.area)}>
-          <ScrollEdge
-            scrollerOf={() => host.current?.closest<HTMLElement>('[role=group]') ?? null}
-          />
-        </div>
+    <ScrollArea
+      data-popup-body
+      data-side-scroller={keepsPlace ? '' : undefined}
+      label={title}
+      className={cn(
+        'under-lid min-h-0 flex-1 rounded-focus whole:flex-none',
+        tall && presentation !== 'panel' && 'layer-view',
+        BLEED[presentation].area,
       )}
-      <ScrollArea
-        data-popup-body
-        data-side-scroller={keepsPlace ? '' : undefined}
-        label={title}
-        className={cn(
-          'under-lid min-h-0 flex-1 rounded-focus whole:flex-none',
-          tall && presentation !== 'panel' && 'layer-view',
-          BLEED[presentation].area,
-        )}
-        viewportClassName='lid-room scroll-py-focus-room whole:overscroll-auto'
-      >
-        <div ref={host} className={cn('overflow-x-clip pb-2', BLEED[presentation].content)} />
-      </ScrollArea>
-    </>
+      viewportClassName='lid-room whole:overscroll-auto'
+    >
+      <div ref={host} className={cn('overflow-x-clip pb-2', BLEED[presentation].content)} />
+    </ScrollArea>
   );
 }
 

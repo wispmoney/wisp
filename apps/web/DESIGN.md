@@ -36,7 +36,7 @@ Components use the named roles only. A missing role is added there first, for bo
 
 - Space separates before lines, and lines before boxes. A box is one thing to act on, never inside another box.
 - A pinned part covers all that passes under it, also past its sides (`pinned-paper`). The bar above a scroll area covers its first hairline once scrolled; a sheet's area starts under it (`under-lid`).
-- Phone content fades under pinned parts and the dock, without blur.
+- What scrolls fades where more follows, clear of pinned parts. From 1000 px the page doesn't, nor on phones at the window's edge.
 - A phone title's controls share its line or drop together.
 - Shadow belongs to what floats: the dock, sheets, menus, notices.
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes, except for own dates across two years. Every other state takes its room.
@@ -61,7 +61,7 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 
 - A sheet follows the finger, stays clear of the keyboard and phone's edges, and closes step by step.
 - Adding data is a page without navigation: its steps need a full screen and an address to return to. From 1000 px the title stands beside the content, at one height after the first step, lower under its ribbon; there banks or an import's transactions fill the height left and scroll alone, unless under five fit.
-- **A step's buttons** stay in view right under the content, which fades out above them only while they hide some. Focused controls stay clear. Under 480 px high they scroll along.
+- **A step's buttons** stay in view right under the content. Focused controls stay clear. Under 480 px high they scroll along.
 - Login, sign-up, their follow-up pages and adding data share one frame with a fixed start and equal gaps, so no title or field moves between them, room for the Terms line included.
 - From 1000 px a button without a field above starts level with the title.
 - Titles, centred text and buttons are balanced, the rest `text-pretty`. A link's words stay together.
@@ -109,7 +109,7 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 - A long list shows 50 rows, then 50 more near its end, without a button or closing line. Only a preview ends in a link. Back returns to the same place.
 - Days group the list in date order, also when filtered, with a total from two payments on. Sorted by amount, each row starts with its date, with the year unless the chosen dates lie within this one.
 - On phones the note on uncounted payments ends the list, also in Trends.
-- Dates are a filter like the others. Sorting and exporting are in the three-dots menu. Each active filter, and any order but newest first, is an editable, removable chip. On phones they share one sideways-scrolling line that fades where more follows, with Clear all beside it; only names are cut. Under 600 px high, wrapped ones scroll away.
+- Dates are a filter like the others. Sorting and exporting are in the three-dots menu. Each active filter, and any order but newest first, is an editable, removable chip. On phones they share one sideways-scrolling line, with Clear all beside it; only names are cut. Under 600 px high, wrapped ones scroll away.
 - Picking starts in the three-dots menu, on a row's mark or by a long press. Then a press picks, not opens.
 - Details start with merchant, amount and date, then what can change, then the rest.
 - A category change shows its effect before saving; similar transactions are a separate choice.
@@ -158,5 +158,5 @@ A sentence stays only if it helps someone choose, understand a consequence or re
 
 ## Enforcement
 
-- Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes (`isOneOff`), custom focus rings, components restyled in use and the older colours, type styles and corners. Only `src/components/ui` may use older values; `eslint-suppressions.json` lists others and only shrinks. An exception is a disable comment with its reason; for restyling, an entry in `eslint.config.js`.
+- Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes (`isOneOff`), custom focus rings, own scrolling boxes, components restyled in use and the older colours, type styles and corners. Only `src/components/ui` may use older values; `eslint-suppressions.json` lists others and only shrinks. An exception is a disable comment with its reason; for restyling, an entry in `eslint.config.js`.
 - The catalogue: `npm run dev`, then `/catalogue.html` (`?theme=dark`, `?logged-out`, `?section=buttons,tabs`, `?headings` alone). Measurements: `npx playwright test --project=catalogue`.
