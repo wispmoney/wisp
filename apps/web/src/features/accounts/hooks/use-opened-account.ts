@@ -56,7 +56,7 @@ export function useOpenedAccount({accountId, range, day}: View) {
         const closing = accountIn(fromLocation);
         if (pathChanged || !closing || accountIn(toLocation)) return;
         const row = rowOrNearest(accountRow(closing));
-        if (row && isPartlyInView(row)) row.scrollIntoView({block: 'nearest'});
+        if (row?.closest(ROWS) && isPartlyInView(row)) row.scrollIntoView({block: 'nearest'});
         keepRowInView(ROWS, row);
         holdPageScroll();
       }),
