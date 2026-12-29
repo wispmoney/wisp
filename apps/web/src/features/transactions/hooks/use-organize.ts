@@ -5,6 +5,7 @@ import type {
   BankTransactionSearchParams,
   OrganizeStep,
 } from '@/features/banking/types/bank-transaction';
+import {pageLanded} from '@/utils/page-changes';
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
@@ -50,9 +51,9 @@ export function useOrganize(shown: Organizing | null) {
   const navigate = useNavigate({from: '/transactions/'});
   const {history} = useRouter();
   const entry = useRouterState({select: ({location}) => location.state.__TSR_key});
-  const leaving = useRef(false);
+  const leaving = useRef<object | null>(null);
   useEffect(() => {
-    leaving.current = false;
+    leaving.current = null;
   }, [entry]);
 
   const move = (
@@ -73,10 +74,17 @@ export function useOrganize(shown: Organizing | null) {
   };
   const once = (act: () => void) => {
     if (leaving.current) return;
-    leaving.current = true;
+    leaving.current = {};
     act();
   };
-  const backTo = (index: number) => history.go(index - history.location.state.__TSR_index);
+  const goBack = (steps: number) => {
+    const asked = leaving.current;
+    history.go(-steps);
+    void pageLanded().then(() => {
+      if (leaving.current === asked) leaving.current = null;
+    });
+  };
+  const backTo = (index: number) => goBack(history.location.state.__TSR_index - index);
 
   return {
     open: (step: 'categories' | 'tags') =>
@@ -91,7 +99,7 @@ export function useOrganize(shown: Organizing | null) {
       once(() => move(to, {replace: false, state: {organizeStepped: true}})),
     back: () =>
       once(() => {
-        if (history.location.state.organizeStepped) history.back();
+        if (history.location.state.organizeStepped) goBack(1);
         else move(shown && stepBefore(shown), {replace: true, state: {}});
       }),
     toTags: () =>

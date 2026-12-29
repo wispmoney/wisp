@@ -15,7 +15,6 @@ import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/forma
 import {useIsOnline} from '@/hooks/use-connection';
 import {isReportedElsewhere} from '@/utils/api';
 import {offlineReason} from '@/utils/offline-reason';
-import {afterLanding} from '@/utils/page-changes';
 
 import {
   type TotalsChoice,
@@ -99,7 +98,7 @@ export function TotalsStep({
   const save = async (choice: TotalsChoice) => {
     setAttempt({choice, from: stored, outcome: 'saving'});
     try {
-      await afterLanding(sendOrFindStored(choice));
+      await sendOrFindStored(choice);
     } catch (error) {
       const reported = isReportedElsewhere(error);
       setAttempt(reported ? null : {choice, from: stored, outcome: 'failed'});

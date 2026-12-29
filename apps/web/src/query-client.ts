@@ -25,6 +25,7 @@ import {
 import {forgetConnectingBank} from '@/utils/connecting-bank';
 import {trackRefreshes} from '@/utils/last-refresh';
 import {dropSavedData, isAccountQuery} from '@/utils/offline-storage';
+import {pageLanded} from '@/utils/page-changes';
 import {forgetReturnPage, keepPageForLogin, keepTabAccount} from '@/utils/return-page';
 import {OFFLINE_LIMIT_MS, loadedThisPage} from '@/utils/saved-data';
 import {confirmSaved} from '@/utils/vibration';
@@ -181,6 +182,7 @@ export const queryClient = new WispQueryClient({
   queryCache,
   mutationCache: new MutationCache({
     onError: handleAuthError,
+    onSettled: pageLanded,
     onSuccess: (_answer, _sent, _before, {meta}) => {
       if (meta?.savesChange) confirmSaved();
     },

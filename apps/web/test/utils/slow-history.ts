@@ -10,3 +10,13 @@ export function slowStepsBack(page: Page) {
     history.back = () => history.go(-1);
   }, STEP_TAKES);
 }
+
+export function dropNextStepBack(page: Page) {
+  return page.evaluate(() => {
+    const [go, back] = [history.go.bind(history), history.back.bind(history)];
+    history.go = history.back = () => {
+      history.go = go;
+      history.back = back;
+    };
+  });
+}

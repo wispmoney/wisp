@@ -46,17 +46,8 @@ export function followPageChanges({
     state().resolvedLocation?.state.__TSR_key !== history.location.state.__TSR_key;
 }
 
-export const isPageChanging = () => isUnderWay();
-
-export function oncePageLands(act: () => void) {
-  waiting.add(act);
-  return () => void waiting.delete(act);
-}
-
 export const pageLanded = () =>
   new Promise<void>((resolve) => {
-    if (isUnderWay()) oncePageLands(resolve);
+    if (isUnderWay()) waiting.add(resolve);
     else resolve();
   });
-
-export const afterLanding = <Answer>(answer: Promise<Answer>) => answer.finally(pageLanded);

@@ -20,16 +20,16 @@ export function useWhenGone(
     waits = false,
     mayBeDone = () => false,
     finish,
-  }: {waits?: boolean; mayBeDone?: () => boolean; finish?: () => Promise<void>} = {},
+  }: {waits?: boolean; mayBeDone?: () => boolean; finish?: () => void} = {},
 ) {
   const {isLive} = useOrganizeForm();
   const {tags} = useGetTags();
   const isGone = !waits && tags !== undefined && !tags.some((tag) => tag.id === id);
   const onGone = useEffectEvent(async () => {
     if (!isLive()) return;
-    if (finish && mayBeDone()) return finish();
     await pageLanded();
-    if (isLive()) leave();
+    if (finish && mayBeDone()) finish();
+    else if (isLive()) leave();
   });
   useEffect(() => {
     if (isGone) void onGone();
@@ -54,9 +54,7 @@ export function useTagWrite({
   const busy = useTagChanging(id);
   const [sending, setSending] = useState(false);
   const waits = isWriting || sending;
-  const finish = async () => {
-    failure.attempt();
-    await pageLanded();
+  const finish = () => {
     if (isLive()) toTags(said);
     else if (said) notice(said);
   };
@@ -67,7 +65,7 @@ export function useTagWrite({
     setSending(true);
     try {
       await write();
-      await finish();
+      finish();
     } catch (error) {
       setSending(false);
       reportFailure(error);

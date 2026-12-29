@@ -36,7 +36,7 @@ import {
   wasToasted,
 } from '@/utils/api';
 import {firstHomeOf, keepFirstHome} from '@/utils/first-home';
-import {afterLanding} from '@/utils/page-changes';
+import {pageLanded} from '@/utils/page-changes';
 
 import {useUpdateBankAccount} from '../api/use-bank-account-settings';
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
@@ -469,9 +469,7 @@ export function useFileImport(place: ImportPlace) {
       kept.current.set(addressKey(importAddress(chosen, bankRef.current)), chosen);
       advance({kind: 'reading', files, ...started});
       try {
-        const preview = await afterLanding(
-          previewFiles({files, accountChoices, bankId: bankRef.current}),
-        );
+        const preview = await previewFiles({files, accountChoices, bankId: bankRef.current});
         if (attempt !== reading.current) return;
         if (preview.rowCount === 0) return showFailure(refuseHere('no_transactions'), files);
         const found = {
@@ -563,7 +561,7 @@ export function useFileImport(place: ImportPlace) {
         return summary;
       };
       try {
-        const summary = await afterLanding(saveAndName());
+        const summary = await saveAndName().finally(pageLanded);
         const isShown = showsCurrent();
         putCurrent(START);
         const done: ImportStep = {kind: 'summary', summary};
@@ -612,13 +610,11 @@ export function useFileImport(place: ImportPlace) {
       proposing.current = controller;
       advance({kind: 'proposing', files, file, failure});
       try {
-        const proposal = await afterLanding(
-          proposeLayout({
-            file: files[file - 1],
-            bankId: bankRef.current,
-            signal: controller.signal,
-          }),
-        );
+        const proposal = await proposeLayout({
+          file: files[file - 1],
+          bankId: bankRef.current,
+          signal: controller.signal,
+        });
         if (controller.signal.aborted) return;
         const preview: ImportStep = {
           kind: 'preview',
@@ -687,16 +683,18 @@ export function useFileImport(place: ImportPlace) {
       const {files, file, proposal} = step;
       const answer = startAnswer();
       try {
-        const corrected = await afterLanding(
-          correctLayout({proposalId: proposal.id, file: files[file - 1], mapping}),
-        );
+        const corrected = await correctLayout({
+          proposalId: proposal.id,
+          file: files[file - 1],
+          mapping,
+        });
         if (!answer.counts()) return;
         const read = checkOf({...step, proposal: {...proposal, ...corrected}});
         if (step.kind === 'preview') return keepTyped(read);
         keepTyped({...read, kind: 'change'});
         advance(read);
       } catch (error) {
-        if (!answer.counts()) return;
+        if (!answer.counts()) throw error;
         const refused = toFailure(error, {mapper, file});
         if (refused.kind !== 'refused' || refused.code !== 'layout_proposal_expired') throw error;
         showFailure(refused, files, refused.mapFile !== null);
@@ -737,9 +735,9 @@ export function useFileImport(place: ImportPlace) {
         }
       };
       try {
-        await afterLanding(saveOrReadAgain());
+        await saveOrReadAgain();
       } catch (error) {
-        if (!answer.counts()) return;
+        if (!answer.counts()) throw error;
         if (readAgain && readAgain.version !== proposal.version)
           advance({...step, proposal: {...proposal, ...readAgain}});
         const failure = toFailure(error, {mapper, file});
@@ -818,7 +816,9 @@ export function useFileImport(place: ImportPlace) {
       putImported(opening);
       const isWaiting = () => importedRef.current === opening;
       try {
-        const {imports} = await afterLanding(queryClient.ensureQueryData(bankImportsQueryOptions));
+        const {imports} = await queryClient
+          .ensureQueryData(bankImportsQueryOptions)
+          .finally(pageLanded);
         if (!isWaiting()) return;
         const summary = imports.find(({id}) => id === importId);
         if (!summary) return miss();

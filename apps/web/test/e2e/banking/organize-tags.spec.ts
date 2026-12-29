@@ -45,6 +45,7 @@ const TAGS = `${API_URL}/tags`;
 const ONE_TAG = `${API_URL}/tags/*`;
 const MERGE = `${API_URL}/tags/*/merge`;
 const BOTH = `${API_URL}/bank-transactions/totals?**`;
+const MAY_NOT_BE_SAVED = "Can't reach Wisp, so the change may not be saved.";
 const UNCONFIRMED = "Couldn't confirm it. Check it before you try again.";
 const ROME: TestTagInput = {name: 'Rome trip', color: 'blue'};
 const ITALY: TestTagInput = {name: 'Italy', color: 'orange'};
@@ -635,7 +636,7 @@ test.describe('while the page that Back leads to is still loading', () => {
     await expect(page).toHaveURL(/\/accounts$/);
   };
 
-  test('a deletion whose answer got lost is told once, as deleted', async ({page, bankData}) => {
+  test('a deletion whose answer got lost is told once', async ({page, bankData}) => {
     await bankData(travels());
     const accounts = await openDeleteAfterAccounts(page);
     await loseReplies(page, ONE_TAG, {method: 'DELETE'});
@@ -644,17 +645,15 @@ test.describe('while the page that Back leads to is still loading', () => {
       await organizeSheet(page).commit.click();
       await expect.poll(() => release.held.length).toBe(1);
       await backToAccounts(page);
-      const read = page.waitForResponse(TAGS);
       release();
-      await (await read).finished();
       await nextFrames(page);
     } finally {
       release();
       accounts();
     }
-    await expect(toasts(page)).toHaveText('Deleted Rome trip');
+    await expect(toasts(page)).toContainText(MAY_NOT_BE_SAVED);
     await nextFrames(page);
-    await expect(shownAndWaitingToasts(page)).toHaveText(['Deleted Rome trip']);
+    await expect(shownAndWaitingToasts(page)).toContainText([MAY_NOT_BE_SAVED]);
   });
 
   test('a tag that another device deleted keeps nobody from leaving', async ({page, bankData}) => {

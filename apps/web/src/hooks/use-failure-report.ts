@@ -4,7 +4,6 @@ import {notice} from '@/components/core/notice';
 import {withoutAccountNumbers} from '@/utils/account-numbers';
 import {isReportedElsewhere, reportedAsOfflineOrRateLimit, wasToasted} from '@/utils/api';
 import {useAmountsHidden} from '@/utils/hidden-amounts';
-import {isPageChanging, oncePageLands} from '@/utils/page-changes';
 import {saveFailureText, saveFailureTexts} from '@/utils/save-failure';
 
 const SHOWN = {};
@@ -27,7 +26,6 @@ export function useFailureReport(
   const [failure, setFailure] = useState<{error: unknown; said: string}>();
   useAmountsHidden();
   const text = failure && withoutAccountNumbers(failure.said);
-  const waiting = useRef<{isOutdated: boolean; drop: () => void} | null>(null);
   useEffect(
     () => () => {
       openingRef.current = null;
@@ -35,10 +33,7 @@ export function useFailureReport(
     [],
   );
 
-  const giveWay = useCallback(() => {
-    setFailure(undefined);
-    if (waiting.current) waiting.current.isOutdated = true;
-  }, []);
+  const giveWay = useCallback(() => setFailure(undefined), []);
 
   const trackOpen = useCallback((open: boolean) => {
     openingRef.current = open ? {} : null;
@@ -53,25 +48,14 @@ export function useFailureReport(
     (expected: string = message) => {
       const opening = openingRef.current;
       setFailure(undefined);
-      waiting.current?.drop();
-      waiting.current = null;
       return (error: unknown, {said: words = expected, away = toastText, show}: Known = {}) => {
         if (wasToasted(error)) return;
         const isShown = () => opening !== null && openingRef.current === opening && isLive();
         const showInPlace = () =>
           show ? show(words) : setFailure({error, said: saveFailureText(error, words)});
-        const report = () => {
-          if (isShown()) showInPlace();
-          else if (show || !reportedAsOfflineOrRateLimit(error))
-            notice.failure(away?.title ?? words, {id: toastId, description: away?.description});
-        };
-        if (!isShown() || !isPageChanging()) return report();
-        const drop = oncePageLands(() => {
-          waiting.current = null;
-          if (!isShown() || !held.isOutdated) report();
-        });
-        const held = {isOutdated: false, drop};
-        waiting.current = held;
+        if (isShown()) showInPlace();
+        else if (show || !reportedAsOfflineOrRateLimit(error))
+          notice.failure(away?.title ?? words, {id: toastId, description: away?.description});
       };
     },
     [isLive, message, toastId, toastText],

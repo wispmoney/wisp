@@ -332,6 +332,43 @@ test.describe('leaving while an import is still saving, against a mocked API', (
       );
       await expectToldOnceOnAccounts(page, ["Couldn't read your file again", UNREADABLE.message]);
     });
+
+    test('changed columns refused after Back led to the check say why once in a notice', async ({
+      page,
+    }) => {
+      const root = await openFile(page, [refused({code: 'layout_unknown', file: 1})]);
+      await root.getByRole('button', {name: 'Work out the columns'}).click();
+      await root.getByRole('button', {name: 'Change columns'}).click();
+      await closeWhileSaving(
+        page,
+        `${PROPOSALS}/*/correct`,
+        () => root.getByRole('button', {name: 'Show transactions'}).click(),
+        addDataPage(page).back,
+      );
+      await expect(toasts(page)).toContainText("Couldn't read your file again");
+      await expect(toasts(page)).toContainText(UNREADABLE.message);
+      await expect(columnCheck(page).heading).toBeVisible();
+      expect(await countAfterToasts(page, toasts(page))).toBe(1);
+    });
+
+    test('columns refused after Back left the check say why once in a notice', async ({page}) => {
+      const root = await openFile(page, [refused({code: 'layout_unknown', file: 1})]);
+      await root.getByRole('button', {name: 'Work out the columns'}).click();
+      const check = columnCheck(page);
+      await check.chooseBank('Other');
+      await check.bankName.fill('Revolut');
+      await closeWhileSaving(
+        page,
+        `${PROPOSALS}/*/confirm`,
+        () => check.confirm.click(),
+        addDataPage(page).back,
+      );
+      await expect(toasts(page)).toContainText("Couldn't save these columns");
+      await expect(toasts(page)).toContainText(RESERVED_BANK_NAME);
+      await expect(check.heading).toBeHidden();
+      await expect(root).toBeVisible();
+      expect(await countAfterToasts(page, toasts(page))).toBe(1);
+    });
   });
 
   for (const {list, fails, says} of [

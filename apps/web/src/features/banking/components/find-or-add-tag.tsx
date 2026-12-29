@@ -7,7 +7,6 @@ import {SearchList} from '@/components/core/search-list';
 import {useIsOnline} from '@/hooks/use-connection';
 import {isReportedElsewhere} from '@/utils/api';
 import {offlineReason} from '@/utils/offline-reason';
-import {afterLanding} from '@/utils/page-changes';
 
 import {tagSaveFailure, useCreateTag} from '../api/use-notes-and-tags';
 import {useTagOptions} from '../api/use-tag-options';
@@ -36,7 +35,7 @@ export function FindOrAddTag({onCreated, isShown, onUnseenFailure, ...choice}: F
   const create = async () => {
     setFailure(null);
     try {
-      onCreated(await afterLanding(createTag({name})));
+      onCreated(await createTag({name}));
     } catch (caught) {
       if (isReportedElsewhere(caught)) return;
       const text = tagSaveFailure(caught, CREATE_FAILURE)!;

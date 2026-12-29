@@ -23,7 +23,6 @@ import {useMounted} from '@/hooks/use-mounted';
 import {errorCode} from '@/utils/api';
 import {countLabel} from '@/utils/count-label';
 import {signedAmount} from '@/utils/format-currency';
-import {pageLanded} from '@/utils/page-changes';
 import {saveFailureText} from '@/utils/save-failure';
 
 import {
@@ -105,7 +104,6 @@ export function NeverSentStep({
         onMissed: (count) => (missed = count),
       });
       notice(copy.added(ticked.length));
-      await pageLanded();
       if (left === 0 && isHere.current) onDone();
     } catch (error) {
       if (errorCode(error, ['import_not_found'])) {

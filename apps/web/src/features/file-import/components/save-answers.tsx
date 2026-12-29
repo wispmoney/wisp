@@ -122,7 +122,6 @@ export function SaveAnswers({
       done.add(row.id);
       setSaved(new Set(done));
     }
-    await pageLanded();
     const missed = answered.filter(
       ({row}) => !done.has(row.id) && !answeredElsewhere.has(row.id),
     ).length;
@@ -139,6 +138,7 @@ export function SaveAnswers({
     }
     if (withoutMatch.size > 0) onRefused(withoutMatch);
     if (isOutdated) await onChanged(answeredElsewhere);
+    await pageLanded();
     setSaving(false);
     setSaved(new Set());
     setFailed(refused);
