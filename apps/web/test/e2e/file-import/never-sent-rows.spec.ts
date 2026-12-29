@@ -33,6 +33,7 @@ import {
 import {wheelIntoView} from '../../utils/layout';
 import {EXAMPLE_IBAN, camt053, statementFile} from '../../utils/statement-files';
 import {countAfterToasts, toasts} from '../../utils/toasts';
+import {LOGIN_PAGE} from '../../utils/url';
 
 type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
@@ -290,7 +291,7 @@ test.describe('rows a bank never sent', () => {
       }),
     );
 
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(LOGIN_PAGE);
   });
 });
 

@@ -21,6 +21,7 @@ import {
 import {slowReplies} from '../../utils/api-mocks';
 import {boxOf, layoutShifts, pageScroller} from '../../utils/layout';
 import {authenticatorCode, turnOnThroughApi} from '../../utils/two-factor';
+import {LOGIN_PAGE} from '../../utils/url';
 
 test.use({serviceWorkers: 'block'});
 
@@ -364,6 +365,53 @@ test.describe('Settings screens', () => {
     await expect(settingsDialog(page).title('Login and security')).toBeVisible();
     await expect(page).toHaveURL('/settings/login');
   });
+
+  for (const {address, now, title, form} of [
+    {
+      address: '/settings/profile?form=change-email',
+      now: '/settings/login?form=change-email',
+      title: 'Login and security',
+      form: 'Change email',
+    },
+    {
+      address: '/settings/security?form=change-password',
+      now: '/settings/login?form=change-password',
+      title: 'Login and security',
+      form: 'Change password',
+    },
+    {
+      address: '/settings/profile?form=change-month-start',
+      now: '/settings/preferences?form=change-month-start',
+      title: 'Preferences',
+      form: 'Month start',
+    },
+  ])
+    test(`${address}, opened after the login ended, opens "${form}" after logging in again, and "${title}" alone for a tab without a login`, async ({
+      page,
+      browser,
+      freshAccount,
+    }) => {
+      await page.goto('/settings/login');
+      await expect(settingsDialog(page).title('Login and security')).toBeVisible();
+      await page.context().clearCookies();
+      await page.goto(address);
+      await expect(page).toHaveURL(LOGIN_PAGE);
+      await loginForm(page).submitWith(freshAccount.email, freshAccount.password);
+      await expect(settingsDialog(page).form(form)).toBeVisible();
+      await expect(page).toHaveURL(now);
+
+      const other = await browser.newContext({storageState: {cookies: [], origins: []}});
+      try {
+        const tab = await other.newPage();
+        await tab.goto(address);
+        await expect(tab).toHaveURL(LOGIN_PAGE);
+        await loginForm(tab).submitWith(freshAccount.email, freshAccount.password);
+        await expect(settingsDialog(tab).title(title)).toBeVisible();
+        await expect(tab).toHaveURL(now.replace(/\?.*/, ''));
+      } finally {
+        await other.close();
+      }
+    });
 
   test('on a computer, logged out, a section asks for login and opens after its second step, and closing it leads Home', async ({
     page,

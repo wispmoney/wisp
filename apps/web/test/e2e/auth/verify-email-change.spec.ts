@@ -9,7 +9,7 @@ import {
   verifyEmailForm,
 } from '../../fixtures';
 import {EmailUtils} from '../../utils/email-utils';
-import {withSearchParams} from '../../utils/url';
+import {LOGIN_PAGE, withSearchParams} from '../../utils/url';
 
 const verifyEmailChangeUrl = (params: object) => withSearchParams('/verify-email-change', params);
 
@@ -67,7 +67,7 @@ test.describe('Email Change Verification', () => {
         await page.goto(verifyEmailChangeUrl(params));
 
         await expect(page.getByText('Log in to finish changing your email.')).toBeVisible();
-        await expect(page).toHaveURL((url) => url.pathname === '/login');
+        await expect(page).toHaveURL(LOGIN_PAGE);
         const redirect = new URL(page.url()).searchParams.get('redirect');
         expect(redirect).toBe(verifyEmailChangeUrl(params));
       });

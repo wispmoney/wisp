@@ -17,6 +17,7 @@ import {animationsSettled, boxOf} from '../../utils/layout';
 import {refocus} from '../../utils/saved-data';
 import {expectAskedAgain} from '../../utils/settings';
 import {countAfterToasts, toasts} from '../../utils/toasts';
+import {LOGIN_PAGE} from '../../utils/url';
 
 const emailForm = (page: Page) => page.getByRole('dialog', {name: 'Change email', exact: true});
 
@@ -132,7 +133,7 @@ test.describe('Account Settings: Email change', () => {
     await page.goto(EmailUtils.extractEmailChangeLink(message?.Text));
 
     await expect(page.getByText('Log in to finish changing your email.')).toBeVisible();
-    await page.waitForURL((url) => url.pathname === '/login');
+    await page.waitForURL(LOGIN_PAGE);
     await loginForm(page).email.fill(freshAccount.email);
     await loginForm(page).password.fill(freshAccount.password);
     await loginForm(page).submit.click();

@@ -34,6 +34,7 @@ import {
 } from '../../utils/push-device';
 import {clickSwitchRowCorner} from '../../utils/settings';
 import {countAfterToasts, toasts} from '../../utils/toasts';
+import {LOGIN_PAGE} from '../../utils/url';
 
 function recordPreferenceSaves(page: Page) {
   const saves: unknown[] = [];
@@ -335,7 +336,7 @@ test.describe('Notification settings', () => {
         }, hold);
         await expect.poll(async () => (await pushState(page)).held).toBe(0);
         releaseLogout();
-        await expect(page).toHaveURL(/\/login/);
+        await expect(page).toHaveURL(LOGIN_PAGE);
 
         const state = await pushState(page);
         expect(state.subscribeCalls).toBe(subscribeCalls);
@@ -612,7 +613,7 @@ test.describe('Notification settings', () => {
     expect(requests).toEqual([{method: 'PUT', body: {endpoint: ENDPOINT, keys: KEYS}}]);
 
     await settingsDialog(page).logOutButton.click();
-    await expect(page).toHaveURL(/\/login/);
+    await expect(page).toHaveURL(LOGIN_PAGE);
     await expect.poll(async () => (await pushState(page)).badges.slice(-1)[0]).toBe(0);
     expect((await pushState(page)).subscribed).toBe(false);
     await expect(loginForm(page).submit).toBeVisible();

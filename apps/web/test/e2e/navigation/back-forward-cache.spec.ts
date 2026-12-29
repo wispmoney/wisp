@@ -22,6 +22,7 @@ import {
 import {nextFrames} from '../../utils/bank-refresh';
 import {documentRequests} from '../../utils/documents';
 import {readSavedData, serverSessionStatus} from '../../utils/saved-data';
+import {LOGIN_PAGE} from '../../utils/url';
 
 const loginPath = '/settings/login';
 const elsewhere = 'https://elsewhere.example/';
@@ -168,7 +169,7 @@ test('Back to Wisp after its session ended opens login', async ({
 
   await endSession(page);
   await page.goBack({waitUntil: 'commit'});
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(LOGIN_PAGE);
   await expect(page.getByText(firstAccount.email)).toHaveCount(0);
   await expectRestoredHiddenByChrome(page);
 });
@@ -270,7 +271,7 @@ for (const {failure, retryWithin, failLogouts} of [
     await openLogin(page, firstAccount);
     await refuseToSaveLogout(page);
     await settingsDialog(page).logOutButton.click();
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(LOGIN_PAGE);
     await leaveWisp(page);
     const secondAccount = await signInAsAnother(page);
     const otherTab = await context.newPage();
@@ -279,11 +280,11 @@ for (const {failure, retryWithin, failLogouts} of [
     reachable = true;
     await page.goBack({waitUntil: 'commit'});
     await expect.poll(() => logouts, {timeout: retryWithin}).toBe(1);
-    await expect(otherTab).toHaveURL(/\/login$/);
+    await expect(otherTab).toHaveURL(LOGIN_PAGE);
     expect(await page.evaluate((key) => sessionStorage.getItem(key), RESTORES_KEY)).toBe(
       JSON.stringify(['visible']),
     );
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(LOGIN_PAGE);
     await expect(page.getByText(firstAccount.email)).toHaveCount(0);
   });
 }
@@ -308,7 +309,7 @@ test('a restored page signs out at once and sends its unfinished logout again, w
 
     await page.goBack({waitUntil: 'commit'});
     await expect.poll(() => releaseTry.held.length).toBe(2);
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(LOGIN_PAGE);
     await expect(page.getByText(firstAccount.email)).toHaveCount(0);
     await expect.poll(() => readSavedData(page)).toBeNull();
     expect(await serverSessionStatus(page)).toBe(200);
@@ -325,7 +326,7 @@ test('a restored page signs out at once and sends its unfinished logout again, w
   }
   await releaseTry.held[1].response();
   await page.goBack({waitUntil: 'commit'});
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(LOGIN_PAGE);
   expect(await serverSessionStatus(page)).toBe(401);
   await expect.poll(() => readSavedData(page)).toBeNull();
   expect(await page.evaluate((key) => sessionStorage.getItem(key), RESTORES_KEY)).toBe(
@@ -394,8 +395,8 @@ test('a logout sent again on Back takes every tab to login, also one where someo
 
     await page.goBack({waitUntil: 'commit'});
     await expect.poll(() => newTry.held.length).toBe(1);
-    await expect(page).toHaveURL(/\/login$/);
-    await expect(otherTab).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(LOGIN_PAGE);
+    await expect(otherTab).toHaveURL(LOGIN_PAGE);
 
     releaseOtherReads = await holdRequests(
       otherTab,
@@ -405,7 +406,7 @@ test('a logout sent again on Back takes every tab to login, also one where someo
     await expect(loginSettings(otherTab).email).toContainText(email);
     await expect.poll(async () => JSON.stringify(await readSavedData(otherTab))).toContain(email);
     newTry();
-    await expect(otherTab).toHaveURL(/\/login$/);
+    await expect(otherTab).toHaveURL(LOGIN_PAGE);
     await expect.poll(() => readSavedData(otherTab)).toBeNull();
     expect(await serverSessionStatus(otherTab)).toBe(401);
   } finally {

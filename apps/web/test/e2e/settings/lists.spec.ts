@@ -4,6 +4,7 @@ import type {PersonalAccessToken, PersonalAccessTokenCreateRequest} from '@wisp/
 import {API_URL, APP_ORIGIN_HEADERS, expect, logIn, settingsDialog, test} from '../../fixtures';
 import {holdRequests, mockApi} from '../../utils/api-mocks';
 import {animationsSettled, boxOf} from '../../utils/layout';
+import {LOGIN_PAGE} from '../../utils/url';
 
 const TOKENS = `${API_URL}/personal-access-tokens`;
 
@@ -89,7 +90,7 @@ test('a loading list holds one line where it never loaded, then the rows it last
     expect(Math.abs((await open()) - rows)).toBeLessThanOrEqual(3);
     await loadThenHoldNext();
     await settingsDialog(page).logOut();
-    await expect(page).toHaveURL(/\/login/);
+    await expect(page).toHaveURL(LOGIN_PAGE);
     await logIn(page.request, freshAccount);
     expect(await open()).toBe(firstVisit);
     await loadThenHoldNext();

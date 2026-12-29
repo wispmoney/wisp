@@ -27,6 +27,7 @@ import {holdRequests, loseReplies, rateLimited} from '../../utils/api-mocks';
 import {animationsSettled, recordAuthPageEntrances} from '../../utils/layout';
 import {expectAskedAgain} from '../../utils/settings';
 import {chooseCategory} from '../../utils/transaction-details';
+import {LOGIN_PAGE} from '../../utils/url';
 
 const WAITING: TestBankTransactionInput[] = ['2026-12-03', '2027-01-15'].map(
   (categoryWaitingUntil, index) => ({
@@ -220,7 +221,7 @@ test.describe('Login', () => {
       await sidebar(page).settings.click();
       await expect(page).toHaveURL(/\/settings\/preferences$/);
       await expect(preferencesSettings(page).timeZone).toBeVisible();
-      expect(page.url()).not.toContain('/login');
+      await expect(page).not.toHaveURL(LOGIN_PAGE);
     });
 
     test('should redirect to verify email page for unverified account', async ({page, request}) => {
