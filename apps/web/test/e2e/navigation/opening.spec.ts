@@ -15,9 +15,9 @@ import {
   test,
   transactionList,
 } from '../../fixtures';
-import {holdRequests, mockApi} from '../../utils/api-mocks';
+import {holdRequests, loseConnection, mockApi} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
-import {expectLoaded, setTextSize, storeTheme, useAndroidSerif} from '../../utils/layout';
+import {boxOf, expectLoaded, setTextSize, storeTheme, useAndroidSerif} from '../../utils/layout';
 import {
   MAIN_CODE,
   openBeforeCode,
@@ -29,6 +29,7 @@ import {
 import {calendarDay} from '../../utils/upcoming';
 
 const SESSION = `${API_URL}/accounts/me`;
+const TEXT_FONT = '**/geist-latin-wght-normal*';
 const REPORTING_CURRENCY = `${API_URL}/reporting-currency`;
 
 const DUE = '2026-11-20';
@@ -458,6 +459,40 @@ test.describe('before the app code runs', () => {
         code();
       }
     });
+
+  test('the filled place in the frame stays behind the chosen tab when the text font comes late', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await loseConnection(page, TEXT_FONT);
+    await saveAccountOnDevice(page);
+    await page.unroute(TEXT_FONT);
+    const font = await holdRequests(page, TEXT_FONT);
+    const code = await holdRequests(page, MAIN_CODE);
+    const {frame, part} = openingFrame(page);
+    const chosen = frame.locator('[role=tab][data-active]').filter({visible: true});
+    const places = async () => {
+      const [filled, tab] = await Promise.all([part('tab-pill'), chosen].map(boxOf));
+      return {beside: Math.abs(filled.x - tab.x), wider: Math.abs(filled.width - tab.width), tab};
+    };
+    try {
+      await page.goto('/accounts', {waitUntil: 'commit'});
+      await expect(part('tab-pill')).toBeVisible();
+      await expect.poll(() => font.held.length).toBeGreaterThan(0);
+      const {tab: early} = await places();
+      font();
+      await expect.poll(() => page.evaluate(() => document.fonts.status)).toBe('loaded');
+      await nextFrames(page);
+      const {beside, wider, tab} = await places();
+      expect(tab.x, 'the font moves the tab').not.toBe(early.x);
+      expect(beside).toBeLessThanOrEqual(1);
+      expect(wider).toBeLessThanOrEqual(1);
+    } finally {
+      font();
+      code();
+    }
+  });
 
   for (const [how, answer] of [
     ['fails to load', (route: Route) => route.abort()],

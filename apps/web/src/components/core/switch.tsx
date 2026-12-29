@@ -19,6 +19,7 @@ type SwitchProps = {[data: `data-${string}`]: string | undefined} & {
   (
     | {
         loading: true;
+        still?: boolean;
         checked?: undefined;
         onCheckedChange?: undefined;
         disabled?: undefined;
@@ -27,6 +28,7 @@ type SwitchProps = {[data: `data-${string}`]: string | undefined} & {
       }
     | {
         loading?: false;
+        still?: undefined;
         checked: boolean;
         onCheckedChange: (checked: boolean) => void;
         disabled?: boolean;
@@ -71,6 +73,7 @@ export function Switch({
   failure,
   holdsFailureRoom = false,
   loading = false,
+  still = false,
   checked,
   onCheckedChange,
   disabled,
@@ -137,7 +140,11 @@ export function Switch({
   const row = () => {
     if (loading)
       return (
-        <div aria-busy className={room} {...data}>
+        <div
+          aria-busy={!still || undefined}
+          className={cn(room, still && '**:animate-none')}
+          {...data}
+        >
           {words}
           <span data-switch-bone className={cn(TRACK, 'bg-bone motion-safe:animate-breathe')} />
         </div>

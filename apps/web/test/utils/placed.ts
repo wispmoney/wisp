@@ -7,6 +7,7 @@ type Placed = {what: string; frame: number; until: number; places: string[]; mov
 declare global {
   interface Window {
     __placed: Map<string, Placed>;
+    __standing: Set<string>;
   }
 }
 
@@ -61,6 +62,24 @@ export const recordPlaces = (page: Page, {outsideRegions = false} = {}) =>
     requestAnimationFrame(look);
   }, outsideRegions);
 
+export async function pinOnArrival(page: Page, heading: string) {
+  const list = await page.evaluateHandle((text) => {
+    const arrived = new Promise<{pin: string; firstSeenAt: number}>((resolve) => {
+      new MutationObserver((_, observer) => {
+        const found = [...document.querySelectorAll('main h2')].find(
+          ({textContent}) => textContent === text,
+        );
+        if (!found) return;
+        observer.disconnect();
+        const pin = getComputedStyle(found.closest('header')!).top;
+        requestAnimationFrame(() => resolve({pin, firstSeenAt: found.getBoundingClientRect().y}));
+      }).observe(document.body, {childList: true, subtree: true});
+    });
+    return {arrived};
+  }, heading);
+  return () => list.evaluate(({arrived}) => arrived);
+}
+
 export async function placedOn(page: Page) {
   await nextFrames(page);
   const placed = await page.evaluate(() => [...window.__placed.values()]);
@@ -68,8 +87,28 @@ export async function placedOn(page: Page) {
   return placed;
 }
 
+const movedBy = ({places}: Placed) => {
+  const tops = places.map((place) => Number(place.split(',')[1]));
+  return Math.max(...tops) - Math.min(...tops);
+};
+const hasMoved = (one: Placed) => movedBy(one) > 1;
+const written = ({what, places}: Placed) => `${what}: ${places.join(' ')}`;
+
 export const movedPlaces = async (page: Page) =>
-  (await placedOn(page)).flatMap(({what, places}) => {
-    const tops = places.map((place) => Number(place.split(',')[1]));
-    return Math.max(...tops) - Math.min(...tops) > 1 ? [`${what}: ${places.join(' ')}`] : [];
+  (await placedOn(page)).filter(hasMoved).map(written);
+
+export const markStanding = (page: Page) =>
+  page.evaluate(() => {
+    window.__standing = new Set(window.__placed.keys());
   });
+
+export async function movedSinceMarked(page: Page) {
+  const moved = (await placedOn(page)).filter(hasMoved);
+  const standing = await page.evaluate(() => [...window.__standing]);
+  const isStanding = ({what}: Placed) => standing.includes(what);
+  const steps = moved.filter(isStanding).map(movedBy);
+  return {
+    apart: steps.length > 0 ? Math.max(...steps) - Math.min(...steps) : 0,
+    others: moved.filter((one) => !isStanding(one)).map(written),
+  };
+}

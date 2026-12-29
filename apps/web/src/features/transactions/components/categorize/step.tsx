@@ -5,6 +5,7 @@ import {useEffect, useId, useLayoutEffect, useRef, useState} from 'react';
 
 import {Choice} from '@/components/core/choice';
 import {KeyHint} from '@/components/core/key-hint';
+import {BELOW_SLIM_BAR} from '@/components/core/pinned-search';
 import {SearchList} from '@/components/core/search-list';
 import {Unfold} from '@/components/core/unfold';
 import {useWide} from '@/components/core/use-wide';
@@ -185,7 +186,7 @@ export function Step({
   const bankText = !payment.merchantGroupId && description !== title && description;
 
   return (
-    <div className='[--above-search:calc(var(--spacing-slim-bar)+var(--spacing-search-gap)-var(--under-lid))]'>
+    <div className={BELOW_SLIM_BAR}>
       <SlimBar
         shown={figure.isOut}
         title={title}

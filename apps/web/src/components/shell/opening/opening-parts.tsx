@@ -38,13 +38,7 @@ export const TitleBone = ({words, look = PAGE_TITLE}: {words: string; look?: str
 export const ToDoMark = () => <IconButton label='To do' icon={<ListTodo />} />;
 
 export const SettingsMark = () => (
-  <IconButton
-    data-part='settings'
-    variant='place'
-    label='Settings'
-    icon={<Settings />}
-    mark={<PlaceMark />}
-  />
+  <IconButton data-part='settings' label='Settings' icon={<Settings />} mark={<PlaceMark />} />
 );
 
 export const AddButton = ({className}: {className?: string}) => (

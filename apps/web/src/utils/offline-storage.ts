@@ -12,15 +12,13 @@ import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
 import {CURRENT_ACCOUNT_KEY, endPreviousSession} from '@/hooks/use-current-account';
 import {hasLeftPage, onAccountChangeElsewhere} from '@/utils/api';
-import {forgetConnectingBank} from '@/utils/connecting-bank';
 import {clearKnownSizes} from '@/utils/known-sizes';
 import {lastRefreshOf} from '@/utils/last-refresh';
-import {forgetPagesBefore} from '@/utils/page-before';
-import {forgetReturnPage} from '@/utils/return-page';
 import {OFFLINE_LIMIT_MS, withinOfflineLimit} from '@/utils/saved-data';
 import {reportSessionEnd} from '@/utils/session-end';
 import {readStorage, writeStorage} from '@/utils/storage';
 import {SAVED_DATA_KEY} from '@/utils/storage-keys';
+import {forgetTabVisit} from '@/utils/tab-account';
 
 // apps/web/docs/pwa.md, "Offline shell": query data is saved for offline use.
 const RECENT_DATA_BUDGET = 2 * 1024 * 1024;
@@ -155,11 +153,7 @@ export function createOfflinePersistence(
       return;
     }
     if (!signedInAccountId) reportSessionEnd();
-    if (!signedInAccountId && !expired) {
-      forgetReturnPage();
-      forgetPagesBefore();
-      forgetConnectingBank();
-    }
+    if (!signedInAccountId && !expired) forgetTabVisit();
     if (queryClient.isFetching({queryKey: CURRENT_ACCOUNT_KEY}))
       void queryClient
         .cancelQueries({queryKey: CURRENT_ACCOUNT_KEY})

@@ -1,12 +1,14 @@
 import {
   Bell,
   Check,
+  ChevronRight,
   CircleSlash2,
   CloudOff,
   FileQuestion,
   Inbox,
   Landmark,
   Link2Off,
+  Plus,
   Receipt,
   ScanFace,
   Search,
@@ -50,6 +52,7 @@ import {Switch} from '@/components/core/switch';
 import {TaskRow} from '@/components/core/task-row';
 import {BandMessage} from '@/components/shared/band-message';
 import {SpendingRow} from '@/features/banking/components/spending-row';
+import {TagLabel} from '@/features/banking/components/tag-label';
 import {noDataYet} from '@/features/banking/utils/awaited-banks';
 import {HttpError, NetworkError} from '@/utils/api';
 import {cn} from '@/utils/cn';
@@ -255,6 +258,17 @@ function PropertyRows() {
             onClick={nothing}
           />
           <PropertyRow data-sample='property-unbroken' label='Reference' value={UNBROKEN} />
+          <PropertyRow
+            labelWraps
+            data-sample='property-label-wraps'
+            label={<TagLabel wraps tag={{name: 'Example trip', color: 'blue'}} size='choice' />}
+            value='12 transactions'
+          />
+          <PropertyRow
+            labelWraps
+            label={<TagLabel wraps tag={{name: LONG_NAME, color: 'blue'}} size='choice' />}
+            value='12 transactions'
+          />
           <PropertyRow label={LONG_NAME} value='−IDR 1,234,567,890.12' />
           <PropertyRow
             top
@@ -440,6 +454,27 @@ const linkRows = (titles: string[]) =>
 function LinkRows() {
   return (
     <Specimens>
+      <Specimen state='A row that adds one, above the ones there are'>
+        <Row
+          action
+          data-sample='row-action'
+          leading={<Plus aria-hidden className='-ml-0.75 size-soft-glyph shrink-0 icon-stroke' />}
+          title='New tag'
+        />
+        <Row
+          look='wrapped'
+          icon={<ChevronRight />}
+          data-sample='row-tag'
+          title={<TagLabel size='choice' tag={{name: 'Example trip', color: 'teal'}} />}
+          value='12'
+        />
+        <Row
+          look='wrapped'
+          icon={<ChevronRight />}
+          title={<TagLabel size='choice' tag={{name: LONG_NAME, color: 'teal'}} />}
+          value='12'
+        />
+      </Specimen>
       <Specimen state='Rows that open a page'>
         <RowLink
           data-sample='row-link'

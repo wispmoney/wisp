@@ -580,8 +580,8 @@ test.describe('on a phone', () => {
     const banner = page.getByRole('status').filter({hasText: BANNER});
     await expect(banner).toHaveText(BANNER);
     const bannerBox = (await banner.boundingBox())!;
-    const firstGroup = (await sections.getByRole('list', {name: 'Account'}).boundingBox())!;
-    expect(bannerBox.y + bannerBox.height).toBeLessThanOrEqual(firstGroup.y);
+    const list = (await sections.getByRole('list').first().boundingBox())!;
+    expect(bannerBox.y + bannerBox.height).toBeLessThanOrEqual(list.y);
     await expectNoHorizontalOverflow(page);
   });
 });
