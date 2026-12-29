@@ -66,13 +66,12 @@ for (const {width, text} of [
     {last: 'the dates of the data', order: [REST, TOTAL, DATES]},
     {last: 'the rest', order: [TOTAL, DATES, REST]},
   ])
-    test(`at ${width}px and ${text} text, answers that take longer than the notes are waited for move nothing in Trends, and the first row is as far under its heading as its grey one, when ${last} comes last`, async ({
+    test(`at ${width}px and ${text} text, answers that take longer than the notes are waited for move nothing in Trends, and the first row is as far under its heading as its grey one, both in place with one account, when ${last} comes last`, async ({
       page,
       bankData,
     }) => {
       test.setTimeout(40_000);
       await page.setViewportSize({width, height: 1000});
-      await bankData(OLD_CARD);
       await openReport(page, bankData, 'compare=previous');
       await setTextSize(page, text);
       await page.addInitScript(() => localStorage.clear());
@@ -112,16 +111,27 @@ for (const {width, text} of [
         await expectLoaded(main);
         expect.soft(await movedPlaces(page), address).toEqual([]);
       };
-      const underHeading = async (row: Locator) =>
-        (await boxOf(row)).y - (await boxOf(main.locator('h2').last())).y;
-      const greyRow = main.locator('[data-bone-row]').first();
-      const firstRow = breakdown.locator('li, p').first();
+      const placesOf = async (row: Locator) => ({
+        heading: (await boxOf(main.locator('h2').last())).y,
+        row: (await boxOf(row)).y,
+      });
+      const greyAndLoaded = async (report: typeof category) => {
+        const grey = {heading: 0, row: 0};
+        await answered(report, async () =>
+          Object.assign(grey, await placesOf(main.locator('[data-bone-row]').first())),
+        );
+        return {grey, loaded: await placesOf(breakdown.locator('li, p').first())};
+      };
       for (const report of reports) {
-        const waiting = {room: 0};
-        await answered(report, async () => (waiting.room = await underHeading(greyRow)));
+        const {grey, loaded} = await greyAndLoaded(report);
+        expect.soft(layoutShifts(grey, loaded), `${report.address}: one account`).toEqual([]);
+      }
+      await bankData(OLD_CARD);
+      for (const report of reports) {
+        const {grey, loaded} = await greyAndLoaded(report);
         expect
-          .soft(await underHeading(firstRow), `${report.address}: first row`)
-          .toBeCloseTo(waiting.room, 0);
+          .soft(loaded.row - loaded.heading, `${report.address}: first row`)
+          .toBeCloseTo(grey.row - grey.heading, 0);
       }
       await answered(category);
     });
