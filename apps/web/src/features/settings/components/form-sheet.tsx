@@ -96,7 +96,7 @@ export function FormSheet({
       <SettingsFormContext value={form}>
         <SettingsFormFootContext value={{foot, formId}}>
           <StepMovement key={opening.firstId} step={opening.form.form} place={0}>
-            <div className='pt-2'>{content(opening.form)}</div>
+            <div className='not-has-data-layer-intro:pt-2'>{content(opening.form)}</div>
           </StepMovement>
         </SettingsFormFootContext>
       </SettingsFormContext>
