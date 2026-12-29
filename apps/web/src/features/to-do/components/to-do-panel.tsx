@@ -55,12 +55,14 @@ export function ToDoPanel({
 
 function ToDoBody({
   tasks,
+  total,
   failure,
   remindersFailure,
   actions,
 }: ReturnType<typeof useTasks> & {actions: TaskActions}) {
   const closing = useClosing();
-  if (!tasks)
+  const isEmptyUncounted = tasks?.length === 0 && total === undefined && !remindersFailure;
+  if (!tasks || isEmptyUncounted)
     return failure ? (
       <HoldRoom room={[<TaskBones key='tasks' />]}>
         <FailedLoad title="Couldn't load what to do" failure={failure} />

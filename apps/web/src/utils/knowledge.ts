@@ -13,3 +13,9 @@ export function knowledgeOf(
   if (data !== undefined && !isPlaceholderData && !isOlder) return 'known';
   return fetchStatus === 'fetching' ? 'awaited' : 'unknown';
 }
+
+const lacksAny = (ids: readonly string[], expected: readonly string[]) =>
+  expected.some((id) => !ids.includes(id));
+
+export const listsDiffer = (one: readonly string[], other: readonly string[]) =>
+  lacksAny(one, other) || lacksAny(other, one);
