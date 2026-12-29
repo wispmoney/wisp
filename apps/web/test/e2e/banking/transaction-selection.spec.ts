@@ -442,7 +442,9 @@ test.describe('on a phone', () => {
     const {bulk, row} = await openHistory(page, bankData);
     await page.goto('/accounts');
     await page.goto('/transactions');
-    await row(2).tile.tap();
+    await expect(row(2).tile).toBeVisible();
+    const {x, y, width, height} = await boxOf(row(2).tile);
+    await page.touchscreen.tap(x + width / 2, y + height / 2);
     await expect(bulk.count).toHaveText('1 selected');
     await page.reload();
     await expect(row(2).tile).toBeVisible();
