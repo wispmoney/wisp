@@ -36,15 +36,16 @@ module.exports = async (browser, {url}) => {
     if (!target) throw new Error(`No seeded account or main figure for ${pathname}`);
 
     await page.goto(`${origin}/login`);
-    const status = await page.evaluate(async (account) => {
-      const response = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify(account),
-      });
-      return response.status;
-    }, target.account);
-    if (status !== 200) throw new Error(`Signing in ${target.account.email} returned ${status}`);
+    const {email, password} = target.account;
+    await page.waitForSelector('input[type="email"]', {visible: true});
+    await page.type('input[type="email"]', email);
+    await page.type('input[type="password"]', password);
+    const [answer] = await Promise.all([
+      page.waitForResponse((response) => new URL(response.url()).pathname === '/api/auth/login'),
+      page.keyboard.press('Enter'),
+    ]);
+    if (!answer.ok()) throw new Error(`Signing in ${email} returned ${answer.status()}`);
+    await page.waitForFunction(() => location.pathname !== '/login');
 
     await page.goto(url);
     await page.waitForFunction(
@@ -56,6 +57,8 @@ module.exports = async (browser, {url}) => {
       {timeout: 30_000},
       target.figure,
     );
+    const shown = new URL(page.url()).pathname;
+    if (shown !== pathname) throw new Error(`Opening ${pathname} ended on ${shown}`);
   } finally {
     await page.close();
   }
