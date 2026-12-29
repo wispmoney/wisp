@@ -15,6 +15,10 @@ export const firstFacts = (): Record<string, string> => ({
   'How often': 'About 8× a month',
   'First payment': LONGEST_DATE,
   'Latest payment': LONGEST_DATE,
+});
+
+const longestFacts = (): Record<string, string> => ({
+  ...firstFacts(),
   'First received': LONGEST_DATE,
   'Last received': LONGEST_DATE,
 });
@@ -86,7 +90,7 @@ export function merchantFacts(merchant: MerchantGroup): MerchantFact[] {
         value: `${countLabel(notInTotals, 'transaction')}${isOnlyUnconverted ? ', not counted yet' : ''}`,
       },
   ];
-  const longest = firstFacts();
+  const longest = longestFacts();
   return facts
     .filter((fact) => fact !== false)
     .map((fact) => ({...fact, longest: longest[fact.label]}));
