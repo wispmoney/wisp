@@ -53,11 +53,12 @@ import {
 	setBankSync,
 	withoutSending,
 } from '../../utils/ai-categorization';
+import {deadlockOnce} from '../../utils/deadlock';
 import {type JobRef, runJob, waitForIdleQueue} from '../../utils/job-utils';
 import {storedRow} from '../../utils/named-rows';
 import {createOwner} from '../../utils/owner';
 import {aroundQuery} from '../../utils/query-utils';
-import {holdRow, waitFor, waitForLocks} from '../../utils/wait-utils';
+import {holdRow, rowLock, waitFor, waitForLocks} from '../../utils/wait-utils';
 
 enableAiCategorizationE2e();
 enableMerchantLogosE2e();
@@ -339,6 +340,21 @@ describe('AI allowance', () => {
 			categoryStatus: 'PENDING',
 			categoryWaitingUntil: addDays(today(), 1),
 		});
+	});
+
+	it('turns AI categorization off and takes the waiting dates off after Postgres cancelled the change once for a deadlock', async () => {
+		const {id, agent} = await createOwner();
+		await useAllowance(id, 0, today());
+		await importShopRows(agent, EXAMPLE_IBAN, ['2026-09-01']);
+		const [row] = await waitFor(() => listedRows(agent), completedOrWaiting);
+
+		const saved = await deadlockOnce(
+			{held: rowLock('bank_transactions', row.id), wanted: rowLock('accounts', id)},
+			() => agent.patch('/accounts/me').send({aiCategorizationEnabled: false}).expect(200),
+		);
+
+		expect(saved.body.aiCategorizationEnabled).toBe(false);
+		expect(await waitingSummary(agent)).toEqual({waiting: 0, waitingUntil: null});
 	});
 
 	it('takes the waiting date off waiting rows while their owner has AI categorization off, and puts them back in the wait once it is on', async () => {

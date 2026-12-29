@@ -37,12 +37,14 @@ import {EnableBankingClientError} from '@modules/banking/sync/enable-banking.cli
 import {OPERATOR_ALERT_E2E_EMAIL, enableOperatorAlertsE2e, getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
 import {expectValidationMessage, stopListening} from '../../utils/auth-utils';
 import {BankProvider, authorizeBank, connectBank, mockBankProvider} from '../../utils/bank-provider';
+import {bankRow} from '../../utils/bank-rows';
 import {fetchedTransactions, pendingProviderDeletes, sweepPendingProviderDeletes} from '../../utils/banking-utils';
+import {deadlockOnce} from '../../utils/deadlock';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 import {listenOnLoopback} from '../../utils/http-server';
 import {ORIGIN} from '../../utils/origin';
 import {createOwner} from '../../utils/owner';
-import {holdRow, waitFor, waitForLocks} from '../../utils/wait-utils';
+import {holdRow, rowLock, waitFor, waitForLocks} from '../../utils/wait-utils';
 
 enableOperatorAlertsE2e();
 
@@ -526,6 +528,23 @@ describe('AccountController - DELETE /accounts/me', () => {
 		expect(await pendingProviderDeletes(app, 'account-delete-closed-first')).toEqual([
 			expect.objectContaining({tries: 0, givenUpAt: null}),
 		]);
+	});
+
+	it('deletes the account after Postgres cancelled the deletion once for a deadlock, closing its bank session once', async () => {
+		const {owner, agent, transactionIds} = await connectBank(provider, {
+			sessionId: 'account-delete-deadlock',
+			accounts: [{transactions: [bankRow('2026-08-11', '-12.00')]}],
+		});
+		deleteSession.mockRejectedValue(new EnableBankingClientError('ASPSP_ERROR', 503));
+
+		await deadlockOnce(
+			{held: rowLock('bank_transactions', transactionIds[0][0]), wanted: rowLock('accounts', owner.id)},
+			() => agent.delete('/accounts/me').send({password: owner.credentials.password}).expect(204),
+		);
+
+		expect(await dataSource.getRepository(Account).countBy({id: owner.id})).toBe(0);
+		expect(deleteSession).toHaveBeenCalledTimes(1);
+		expect(await pendingProviderDeletes(app, 'account-delete-deadlock')).toHaveLength(1);
 	});
 
 	it('gives up a row whose last retry never stored its outcome, without trying it again', async () => {

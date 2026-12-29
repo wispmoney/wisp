@@ -31,7 +31,7 @@ export function waitForLocks(dataSource: DataSource, count: number): Promise<num
 	);
 }
 
-export type Lock = readonly [sql: string, key: string];
+export type Lock = readonly [sql: string, key?: string];
 
 export const rowLock = (table: string, id: string): Lock => [
 	`SELECT 1 FROM "${table}" WHERE "id" = $1 FOR NO KEY UPDATE`,

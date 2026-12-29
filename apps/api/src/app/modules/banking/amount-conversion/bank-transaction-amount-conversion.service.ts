@@ -2,6 +2,7 @@ import {Injectable, Logger} from '@nestjs/common';
 import {DataSource, IsNull, Not} from 'typeorm';
 
 import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
+import {transactionWithDeadlockRetry} from '@core/database/transaction-with-deadlock-retry';
 import {addDays} from '@core/time/days';
 import {Account} from '@modules/account/account.entity';
 
@@ -70,7 +71,7 @@ export class BankTransactionAmountConversionService {
 	): Promise<number | null> {
 		const {baseCurrency} = owner;
 		if (!baseCurrency) return null;
-		const count = await this.dataSource.transaction(async (manager) => {
+		const count = await transactionWithDeadlockRetry(this.dataSource, async (manager) => {
 			await lockReportingCurrencyForAmountWrites(manager, accountId);
 			const current = await manager.getRepository(Account).findOne({
 				select: {baseCurrency: true, baseCurrencyRevision: true},

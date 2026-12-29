@@ -2,10 +2,11 @@ import {Injectable} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {INVALID_PASSWORD_CODE} from '@wisp/contracts';
 import argon2 from 'argon2';
-import {QueryFailedError, Repository} from 'typeorm';
+import {EntityManager, QueryFailedError, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
+import {transactionWithDeadlockRetry} from '@core/database/transaction-with-deadlock-retry';
 import {authError} from '@core/errors/wisp.error';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {ownedBankAccountSql} from '@modules/banking/owned-rows-sql';
@@ -21,6 +22,17 @@ export function isUniqueViolation(error: unknown): boolean {
 // PostgreSQL: `23503` is `foreign_key_violation`, another request deleted the row this one refers to.
 export function isForeignKeyViolation(error: unknown): boolean {
 	return error instanceof QueryFailedError && (error.driverError as {code?: string}).code === '23503';
+}
+
+async function withAccountLock<T>(
+	manager: EntityManager,
+	id: Account['id'],
+	action: (account: Account, repository: Repository<Account>) => Promise<T>,
+): Promise<T> {
+	const repository = manager.getRepository(Account);
+	const account = await repository.findOne({where: {id}, lock: {mode: 'pessimistic_write'}});
+	if (!account) throw accountNotFound();
+	return action(account, repository);
 }
 
 @Injectable()
@@ -42,12 +54,7 @@ export class AccountService {
 		id: Account['id'],
 		action: (account: Account, repository: Repository<Account>) => Promise<T>,
 	): Promise<T> {
-		return this.accountRepository.manager.transaction(async (manager) => {
-			const repository = manager.getRepository(Account);
-			const account = await repository.findOne({where: {id}, lock: {mode: 'pessimistic_write'}});
-			if (!account) throw accountNotFound();
-			return action(account, repository);
-		});
+		return this.accountRepository.manager.transaction((manager) => withAccountLock(manager, id, action));
 	}
 
 	async findByEmail(email: Account['email']) {
@@ -117,7 +124,7 @@ export class AccountService {
 			>
 		>,
 	): Promise<{account: Account; turnedOnAiCategorization: boolean}> {
-		return this.withLockedAccount(id, async (account, repository) => {
+		const save = async (account: Account, repository: Repository<Account>) => {
 			const setupDoneAt = updates.setupDoneAt && (account.setupDoneAt ?? updates.setupDoneAt);
 			await repository.update({id}, {...updates, ...(setupDoneAt && {setupDoneAt})});
 			if (updates.aiCategorizationEnabled === false)
@@ -132,7 +139,10 @@ export class AccountService {
 				account: await repository.findOneByOrFail({id}),
 				turnedOnAiCategorization: !account.aiCategorizationEnabled && updates.aiCategorizationEnabled === true,
 			};
-		});
+		};
+		return transactionWithDeadlockRetry(this.accountRepository.manager.dataSource, (manager) =>
+			withAccountLock(manager, id, save),
+		);
 	}
 
 	async updateFields(id: Account['id'], updates: Partial<Account>): Promise<void> {
