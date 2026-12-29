@@ -1,7 +1,6 @@
 import {type Locator, type Page, expect} from '@playwright/test';
 
 import {holdRequests} from './api-mocks';
-import {boxOf} from './layout';
 import {SAVED_DATA_KEY} from './saved-data';
 
 export const MAIN_CODE = '**/assets/index-*.js';
@@ -11,7 +10,10 @@ export const openingFrame = (page: Page) => {
   return {
     frame,
     part: (name: string) =>
-      frame.locator(`[data-part="${name}"], [role="${name}"]`).filter({visible: true}).first(),
+      frame
+        .locator(`[data-part="${name}"], [role="${name}"], [data-${name}]`)
+        .filter({visible: true})
+        .first(),
   };
 };
 
@@ -34,21 +36,34 @@ export async function openBeforeCode(page: Page, address: string) {
   const release = await holdRequests(page, MAIN_CODE);
   await page.goto(address, {waitUntil: 'commit'});
   await expect(openingFrame(page).frame).toBeVisible();
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
   return release;
 }
+
+const MOST_MOVED = 1;
+const AS_HIGH_AS_ITS_WORDS = ['bone-row'];
 
 export async function takesPlaceOf(drawn: Record<string, Locator>, real: Record<string, Locator>) {
   const boxesOf = async (parts: Record<string, Locator>) =>
     Object.fromEntries(
       await Promise.all(
         Object.entries(parts).map(async ([name, part]) => {
-          const {x, y, height} = await boxOf(part);
-          return [name, [x, y, height].map(Math.round)] as const;
+          await expect(part, name).toBeVisible();
+          let box: Awaited<ReturnType<Locator['boundingBox']>> = null;
+          await expect.poll(async () => (box = await part.boundingBox())).not.toBeNull();
+          const {x, y, height} = box!;
+          return [name, AS_HIGH_AS_ITS_WORDS.includes(name) ? [x, y] : [x, y, height]] as const;
         }),
       ),
     );
   const before = await boxesOf(drawn);
-  return async () => expect(await boxesOf(real)).toEqual(before);
+  return async (names = Object.keys(real)) => {
+    const after = await boxesOf(Object.fromEntries(names.map((name) => [name, real[name]])));
+    const moved = names.filter((name) =>
+      after[name].some((place, at) => Math.abs(place - before[name][at]) > MOST_MOVED),
+    );
+    expect(moved.map((name) => ({name, drawn: before[name], real: after[name]}))).toEqual([]);
+  };
 }
 
 export const setTextSize = (page: Page, size: string) =>

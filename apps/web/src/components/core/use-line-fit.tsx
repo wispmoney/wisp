@@ -1,15 +1,8 @@
 import {useRef, useState} from 'react';
 
-import {useMeasured, widthOf} from './use-measured';
-
-export function lineFit(line: Element) {
-  const room = widthOf(line) / widthOf(line.children[0]);
-  const least = parseFloat(getComputedStyle(line).getPropertyValue('--title-least-scale'));
-  return {
-    fits: room >= 1,
-    scale: room < 1 && room >= least ? Math.floor(room * 1000) / 1000 : 1,
-  };
-}
+import {lineFit} from './line-fit';
+import {LineFitCopy} from './line-fit-copy';
+import {useMeasured} from './use-measured';
 
 export function useLineFit(words: string) {
   const line = useRef<HTMLSpanElement>(null);
@@ -23,18 +16,6 @@ export function useLineFit(words: string) {
       if (next.fits !== fits || next.scale !== scale) setFit(next);
     },
   );
-  const copy = (
-    <span
-      ref={line}
-      data-line-fit
-      aria-hidden
-      className='invisible absolute inset-0 overflow-hidden'
-    >
-      <span
-        data-title={words}
-        className='absolute whitespace-nowrap after:content-[attr(data-title)]'
-      />
-    </span>
-  );
+  const copy = <LineFitCopy ref={line} words={words} />;
   return {fits, scale, copy};
 }

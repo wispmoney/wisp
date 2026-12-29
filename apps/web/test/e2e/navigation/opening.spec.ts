@@ -1,7 +1,10 @@
 import type {Locator, Page, Route} from '@playwright/test';
+import type {ScopedRecurringSeriesLists} from '@wisp/contracts';
 
+import {dueBill} from '../../data/due-bill.data';
+import {recurringLists} from '../../data/recurring.data';
 import {API_URL, expect, home, loginForm, sidebar, test} from '../../fixtures';
-import {holdRequests} from '../../utils/api-mocks';
+import {holdRequests, mockApi} from '../../utils/api-mocks';
 import {addHistory} from '../../utils/app-shell';
 import {
   MAIN_CODE,
@@ -13,80 +16,115 @@ import {
   takesPlaceOf,
 } from '../../utils/opening';
 import {waitForOfflineShell} from '../../utils/saved-data';
+import {calendarDay} from '../../utils/upcoming';
 
 const SESSION = `${API_URL}/accounts/me`;
+const REPORTING_CURRENCY = `${API_URL}/reporting-currency`;
+
+const DUE = '2026-11-20';
 
 const title = (page: Page, name: string) => page.getByRole('heading', {level: 1, name});
 const tabs = (page: Page, name: string) => page.getByRole('tablist', {name});
 
+const groupHeading = (page: Page) => page.locator('[data-group-heading]').first();
+const chart = (page: Page) => page.locator('[data-chart-axis]').first();
+
+type Parts = Record<string, Locator>;
+
 const PAGES: {
   name: string;
   path: string;
-  parts: (page: Page) => Record<string, Locator>;
+  controls: (page: Page) => Parts;
+  figures: (page: Page) => Parts;
 }[] = [
   {
     name: 'Home',
     path: '/',
-    parts: (page) => ({
+    controls: (page) => ({
       nav: sidebar(page).navigation,
-      previous: home(page).previousPeriod,
-      days: home(page).dayByDay,
+      previous: page.getByRole('button', {name: /^Previous /}),
     }),
+    figures: (page) => ({'chart-axis': chart(page), days: home(page).dayByDay}),
   },
   {
     name: 'Transactions',
     path: '/transactions',
-    parts: (page) => ({
+    controls: (page) => ({
       nav: sidebar(page).navigation,
       title: title(page, 'Transactions'),
+      field: page.locator('[data-field]').first(),
       filters: page.getByRole('button', {name: /^Filters/}),
     }),
+    figures: (page) => ({'group-heading': groupHeading(page)}),
   },
   {
     name: 'Trends',
     path: '/trends',
-    parts: (page) => ({
+    controls: (page) => ({
       nav: sidebar(page).navigation,
       title: title(page, 'Trends'),
       tablist: tabs(page, 'Show'),
+    }),
+    figures: (page) => ({
+      'chart-axis': chart(page),
       days: page.getByRole('button', {name: 'Day by day'}),
     }),
   },
   {
     name: 'Upcoming',
     path: '/upcoming',
-    parts: (page) => ({
+    controls: (page) => ({
       nav: sidebar(page).navigation,
       title: title(page, 'Upcoming'),
       tablist: tabs(page, 'Kind'),
+    }),
+    figures: (page) => ({
+      calendar: page.locator('[role=group][aria-label="Payment days"]'),
+      'group-heading': groupHeading(page),
     }),
   },
   {
     name: 'Accounts',
     path: '/accounts',
-    parts: (page) => ({
+    controls: (page) => ({
       nav: sidebar(page).navigation,
       title: title(page, 'Accounts'),
-      days: page.getByRole('button', {name: 'Month by month'}),
       tablist: tabs(page, 'Balance range'),
     }),
+    figures: (page) => ({
+      'chart-axis': chart(page),
+      days: page.getByRole('button', {name: 'Month by month'}),
+      'group-heading': groupHeading(page),
+      'bone-row': page.getByRole('main').getByRole('listitem').first(),
+    }),
+  },
+  {
+    name: 'Transactions with a search',
+    path: '/transactions?search=example',
+    controls: (page) => ({nav: sidebar(page).navigation}),
+    figures: () => ({}),
   },
   ...['/settings', '/settings/security'].map((path) => ({
     name: path,
     path,
-    parts: (page: Page) => ({
+    controls: (page: Page) => ({
       title: page.getByRole('heading', {level: 1, name: /^(Settings|Security)$/}),
       back: page.getByRole('button', {name: /^(Home|Settings)$/}),
     }),
+    figures: () => ({}),
   })),
 ];
 
-const VIEWS = [
-  {name: 'a phone', width: 390, height: 844, textSize: '100%'},
-  {name: 'a phone with larger text', width: 390, height: 844, textSize: '150%'},
-  {name: 'a tablet', width: 820, height: 1100, textSize: '100%'},
-  {name: 'a laptop', width: 1440, height: 900, textSize: '100%'},
+const SIZES = [
+  {name: 'a small phone', width: 320, height: 640},
+  {name: 'a phone', width: 390, height: 844},
+  {name: 'a tablet', width: 820, height: 1100},
+  {name: 'a laptop', width: 1440, height: 900},
 ];
+const VIEWS = SIZES.flatMap((size) => [
+  {...size, textSize: '100%'},
+  {...size, name: `${size.name} with larger text`, textSize: '150%'},
+]);
 
 test.describe('before the app code runs', () => {
   test.use({serviceWorkers: 'block'});
@@ -102,9 +140,18 @@ test.describe('before the app code runs', () => {
       await addHistory(page, bankData);
       await saveAccountOnDevice(page);
       await expect(home(page).dayByDay).toBeVisible();
-      for (const {name: opened, path, parts} of PAGES)
+      const bill = dueBill(1, 'Example Phone', DUE);
+      await mockApi<ScopedRecurringSeriesLists>(
+        page,
+        '**/recurring-series?**',
+        recurringLists([{...bill, thisMonth: bill.nextMonth}], [], DUE.slice(0, 7)),
+      );
+      await page.goto('/upcoming');
+      await expect(calendarDay(page, DUE)).toBeEnabled();
+      for (const {name: opened, path, controls, figures} of PAGES)
         await test.step(opened, async () => {
           const checks = countRequests(page, SESSION);
+          const answer = await holdRequests(page, REPORTING_CURRENCY);
           const release = await openBeforeCode(page, path);
           try {
             await expect.poll(checks).toBe(1);
@@ -113,17 +160,25 @@ test.describe('before the app code runs', () => {
             expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
 
             const {frame, part} = openingFrame(page);
-            const real = parts(page);
+            const real = {...controls(page), ...figures(page)};
             const drawn = Object.fromEntries(Object.keys(real).map((one) => [one, part(one)]));
             const expectSamePlaces = await takesPlaceOf(drawn, real);
+            const marked = await part('nav').locator('[aria-current=page]').allTextContents();
             release();
             await expect(frame).toHaveCount(0);
+            await expect(sidebar(page).navigation.locator('[aria-current=page]')).toContainText(
+              marked,
+            );
+            await expectSamePlaces(Object.keys(controls(page)));
+            answer();
             await expectSamePlaces();
             expect(checks()).toBe(1);
           } finally {
             release();
+            answer();
           }
           await page.unroute(MAIN_CODE);
+          await page.unroute(REPORTING_CURRENCY);
         });
     });
 

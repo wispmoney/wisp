@@ -1,6 +1,6 @@
 import {useEffect, useMemo, useState} from 'react';
 
-import type {CalendarRows} from '@/components/core/payment-calendar';
+import type {CalendarRows} from '@/components/core/calendar-weeks';
 
 import {
   type PaymentDays,
@@ -9,10 +9,15 @@ import {
   rememberedPaymentDays,
 } from '../utils/payment-days';
 import {type Schedule, paymentDaysOf} from '../utils/schedule';
+import {windowOf} from '../utils/window';
 
 const rowsAtOpening = (days: PaymentDays | undefined, today: string) => {
   const known = days ?? rememberedPaymentDays(today);
-  return {today, late: known?.late ?? [], high: known && mayHavePayments(known, today)};
+  return {
+    today,
+    late: known?.late ?? [],
+    high: known && mayHavePayments(known, windowOf(today).to),
+  };
 };
 
 export function useCalendarRows(schedule: Schedule | undefined, today: string): CalendarRows {

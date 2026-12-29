@@ -182,7 +182,7 @@ export function SchedulePage({
           >
             <section aria-label={SUMMARY[direction]}>
               <div className={SUMMARY_ROW}>
-                <div className={KIND_PLACE}>
+                <div data-stands className={KIND_PLACE}>
                   <PageSwitch
                     label='Kind'
                     value={direction}

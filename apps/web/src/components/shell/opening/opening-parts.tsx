@@ -1,6 +1,7 @@
 import {ChevronDown, ChevronLeft, ChevronRight, Plus} from 'lucide-react';
 import type {ReactNode} from 'react';
 
+import {ChartRoom} from '@/components/charts/plot-frame';
 import {Button} from '@/components/core/button';
 import {FIELD_LOOK} from '@/components/core/field';
 import {Figure, FigureRoom} from '@/components/core/figure';
@@ -12,7 +13,7 @@ import {RowBones} from '@/components/core/row-bones';
 import {SectionHeading} from '@/components/core/section-heading';
 import {TotalBone} from '@/components/core/total';
 import {PHONE_HEADER} from '@/components/shared/layout/phone-frame-look';
-import {PROFILE} from '@/components/shared/layout/profile-look';
+import {PROFILE, PROFILE_MARK} from '@/components/shared/layout/profile-look';
 import {DayLine, type LineRoom} from '@/features/banking/components/day-line';
 import {FigureBesideReset} from '@/features/banking/components/figure-beside-reset';
 import {ReasonRoom} from '@/features/banking/components/period-reading';
@@ -35,7 +36,9 @@ export const TitleBone = ({words, look = PAGE_TITLE}: {words: string; look?: str
 );
 
 export const Circle = ({className}: {className?: string}) => (
-  <span data-part='profile' className={cn(PROFILE, className)} />
+  <span data-part='profile' className={cn(PROFILE, className)}>
+    <span className={PROFILE_MARK} />
+  </span>
 );
 
 export const AddButton = ({className}: {className?: string}) => (
@@ -85,19 +88,15 @@ export const StepperBones = () => (
   </div>
 );
 
-const LINES = ['first', 'second', 'third', 'fourth'];
-
 export const ChartBones = () => (
-  <div className='relative mb-chart-after flex h-chart flex-col justify-between'>
-    {LINES.map((line) => (
-      <span key={line} className='border-t border-rule' />
-    ))}
-    <span className='absolute inset-x-0 top-[calc(100%+var(--spacing-tick-gap))] flex h-[1lh] justify-between text-tick'>
-      {LINES.slice(1).map((date) => (
-        <WordBone key={date} className='w-9' />
-      ))}
-    </span>
-  </div>
+  <>
+    <div className='wide:hidden'>
+      <ChartRoom loadingIn='EUR' isWide={false} />
+    </div>
+    <div className='max-wide:hidden'>
+      <ChartRoom loadingIn='EUR' isWide />
+    </div>
+  </>
 );
 
 export const Total = ({room = []}: {room?: ReactNode[]}) => (

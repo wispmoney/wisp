@@ -94,7 +94,7 @@ export function TotalSection({
       className='@container'
       data-testid='accounts-total'
     >
-      <h2 className='flex min-h-link items-center font-text text-delta text-ink-quiet'>
+      <h2 data-stands className='flex min-h-link items-center font-text text-delta text-ink-quiet'>
         <HoldRoom as='text' room={['Total balance on 28 Sep 2025']}>
           {label}
         </HoldRoom>

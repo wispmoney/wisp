@@ -24,6 +24,8 @@ const EXCEPTIONS = {
     'draws nothing: tells the headings below it where to stop': ['GroupTop'],
     'an amount inside a sentence: Figure is shown in every size': ['MoneyWords'],
     'the picture inside Wordmark, which is shown': ['WordmarkPicture'],
+    'the row of day names inside PaymentCalendar, which is shown': ['WeekDays'],
+    'only measures how a title fits its line': ['LineFitCopy'],
     'only keeps the room of the longest label': ['WidestLabel'],
     'measured once a button on the page raises or shows it': ['Notices', 'Tooltip'],
   },

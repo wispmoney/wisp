@@ -2,7 +2,7 @@ import {type RefObject, useEffect, useState} from 'react';
 
 import {hasFont, startFont} from '@/utils/start-font';
 
-import {lineFit} from './use-line-fit';
+import {lineFit} from './line-fit';
 import {heightOf} from './use-measured';
 
 const TITLE_FONT = 'Newsreader Variable';

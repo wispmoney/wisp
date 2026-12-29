@@ -161,15 +161,17 @@ export function useBalanceOverTime({
     line: (
       <>
         {drawn}
-        <Tabs
-          label='Balance range'
-          value={range}
-          onValueChange={(next) => {
-            pickedDay.read(undefined);
-            onRange(next as BalanceRange);
-          }}
-          items={RANGES}
-        />
+        <div data-stands>
+          <Tabs
+            label='Balance range'
+            value={range}
+            onValueChange={(next) => {
+              pickedDay.read(undefined);
+              onRange(next as BalanceRange);
+            }}
+            items={RANGES}
+          />
+        </div>
         {!onlyAccount && <HeldBackLine scope={isKnownAtAll ? trend?.scope : undefined} />}
       </>
     ),

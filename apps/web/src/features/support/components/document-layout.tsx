@@ -14,24 +14,19 @@ import {pinsWhereItStarts} from '@/utils/pins-where-it-starts';
 import {SUPPORT_EMAIL} from '@/utils/support-email';
 
 import {
+  DOCUMENTS,
   DOCUMENT_ALONE,
   DOCUMENT_COLUMNS,
   DOCUMENT_HEADER,
   DOCUMENT_HEADER_ALONE,
+  DOCUMENT_LINKS,
   DOCUMENT_PAGE,
   DOCUMENT_TITLE,
+  type DocumentPath,
 } from '../document-look';
 import {useKeptPlace} from '../hooks/use-kept-place';
 
-type DocumentPath = '/help' | '/privacy' | '/terms';
-
 export type DocumentSection = {title: string; id?: string; body: ReactNode};
-
-const DOCUMENTS: {to: DocumentPath; label: string}[] = [
-  {to: '/help', label: 'Help'},
-  {to: '/privacy', label: 'Privacy notice'},
-  {to: '/terms', label: 'Terms'},
-];
 
 const CONTENTS = 'On this page';
 
@@ -121,7 +116,7 @@ export function DocumentLayout({
 
 function DocumentLinks({current}: {current: DocumentPath}) {
   return (
-    <nav aria-label='Wisp pages' className='flex flex-wrap gap-x-6'>
+    <nav aria-label='Wisp pages' className={DOCUMENT_LINKS}>
       {DOCUMENTS.map(({to, label}) => (
         <TextLink key={to} look='quiet' to={to} aria-current={to === current ? 'page' : undefined}>
           {label}

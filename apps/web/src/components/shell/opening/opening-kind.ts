@@ -6,11 +6,11 @@ const IN_APP = {
   '/accounts': 'accounts',
   '/settings': 'settings',
 } as const;
-const ACCESS = {'/login': 'login', '/signup': 'signup', '/reset-password': 'link'} as const;
+const ACCESS = {'/login': 'login', '/signup': 'signup', '/reset-password': 'reset'} as const;
 const DOCUMENTS = ['/help', '/privacy', '/terms'];
 const STEPS = ['/add-data', '/import'];
 
-const OUTSIDE = ['login', 'signup', 'link', 'step', 'document'] as const;
+const OUTSIDE = ['login', 'signup', 'reset', 'link', 'step', 'document'] as const;
 export type Outside = (typeof OUTSIDE)[number];
 export type InApp = (typeof IN_APP)[keyof typeof IN_APP] | 'section' | 'app';
 export type OpeningKind = InApp | Outside;

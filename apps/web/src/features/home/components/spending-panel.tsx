@@ -89,7 +89,7 @@ export function SpendingPanel({
       data-testid='spending'
       className='@container'
     >
-      <div className='flex min-h-context items-center'>
+      <div data-stands className='flex min-h-context items-center'>
         <TitleLine
           tools={
             <div className='-mr-1.5'>
@@ -287,6 +287,7 @@ function Stats({
       as='pair'
       longest={widest}
       className='mt-1.5 border-b border-rule pt-1.75 pb-4.5'
+      data-stands
       data-testid='spending-stats'
     >
       <Stat

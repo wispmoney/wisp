@@ -14,6 +14,7 @@ export function GroupHeading({title, icon, tone = 'ink', value, action}: GroupHe
   return (
     <header
       data-group-heading
+      data-stands
       className='pinned-paper top-(--group-top,0px) z-10 flex min-h-group-head flex-wrap content-center items-center justify-between gap-x-3 border-t border-rule font-text short:top-auto'
     >
       <h2

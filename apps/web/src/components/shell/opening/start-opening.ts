@@ -1,3 +1,7 @@
+import {amountsHaveRoom, calendarWeeks, weekHeight} from '@/components/core/calendar-weeks';
+import {lineFit} from '@/components/core/line-fit';
+import {mayHavePayments, rememberedPaymentDays} from '@/features/upcoming/utils/payment-days';
+import {daysAfter} from '@/utils/calendar-days';
 import {startEarlySessionCheck} from '@/utils/early-session-check';
 import {readKnownSizes} from '@/utils/known-sizes';
 import {readStorage} from '@/utils/storage';
@@ -24,7 +28,7 @@ const NAV_PLACES: Partial<Record<OpeningKind, number>> = {
 const TAB_FILL =
   'absolute inset-0 -z-1 rounded-tab bg-tab-current wide:hidden forced-colors:invisible';
 
-const isWide = () => matchMedia('(width >= 1000px)').matches;
+const isInWideWindow = () => matchMedia('(width >= 1000px)').matches;
 const isDrawable = () => !matchMedia('(width < 1000px) and (height < 300px)').matches;
 
 function preload(files: string[]) {
@@ -38,7 +42,7 @@ function preload(files: string[]) {
 }
 
 function markCurrent(frame: HTMLElement, kind: OpeningKind) {
-  const wide = isWide();
+  const wide = isInWideWindow();
   if (kind === 'settings' || kind === 'section') {
     if (wide) frame.querySelector('[data-part=profile]')!.ariaCurrent = 'page';
     else frame.querySelectorAll('[data-part=nav], .dock-fade').forEach((part) => part.remove());
@@ -66,20 +70,47 @@ function keepRooms(frame: HTMLElement) {
 function placeDays(frame: HTMLElement) {
   const calendar = frame.querySelector<HTMLElement>('[data-days]');
   if (!calendar) return;
-  const first = (new Date().getDay() + 6) % 7;
-  const end = first + Number(calendar.dataset.days);
-  const shown = Math.ceil(end / 7) * 7;
-  const day = calendar.firstElementChild!;
+  const now = new Date();
+  const today = new Date(now.getTime() - now.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 10);
+  const to = daysAfter(today, Number(calendar.dataset.days) - 1);
+  const known = rememberedPaymentDays(today);
+  const rows = {late: known?.late ?? [], high: known && mayHavePayments(known, to)};
+  const isWide = isInWideWindow();
+  const {weeks, lowWeeks} = calendarWeeks({rows, to, today, isWide});
+  const hasRoom = amountsHaveRoom(
+    frame.querySelector('[data-day-room]')!.getBoundingClientRect().width,
+    isWide,
+  );
+  calendar.style.gridTemplateRows = weeks
+    .map((week) => weekHeight(lowWeeks.includes(week), hasRoom))
+    .join(' ');
+  const empty = calendar.firstElementChild!;
   calendar.replaceChildren(
-    ...Array.from({length: shown}, (_, index) => {
-      const cell = day.cloneNode() as Element;
-      cell.classList.toggle('invisible', index < first || index >= end);
+    ...weeks.flat().map((day) => {
+      const cell = empty.cloneNode() as Element;
+      const isShown = day <= to && (day >= today || rows.late.includes(day));
+      cell.classList.toggle('invisible', !isShown);
       return cell;
     }),
   );
 }
 
-function draw(kind: OpeningKind, {shell, pages, tags}: Markup) {
+function fitTitle(frame: HTMLElement) {
+  const copy = frame.querySelector('[data-line-fit]');
+  if (!copy) return;
+  const words = copy.nextElementSibling as HTMLElement;
+  const fit = () => {
+    const {scale} = lineFit(copy);
+    words.style.whiteSpace = scale < 1 ? 'nowrap' : '';
+    words.style.fontSize = scale < 1 ? `${scale}em` : '';
+  };
+  fit();
+  void document.fonts.ready.then(fit);
+}
+
+function draw(kind: OpeningKind, tab: OpeningKind, {shell, pages, tags}: Markup) {
   const whole = (markup: string) =>
     markup.replace(/~(\d+)~/g, (_, index: string) => tags[Number(index)]);
   const root = document.getElementById('root')!;
@@ -92,11 +123,12 @@ function draw(kind: OpeningKind, {shell, pages, tags}: Markup) {
   else {
     frame.innerHTML = whole(shell);
     frame.querySelector('[data-page]')!.innerHTML = whole(pages[kind]);
-    markCurrent(frame, kind);
+    markCurrent(frame, tab);
   }
   root.after(frame);
   keepRooms(frame);
   placeDays(frame);
+  fitTitle(frame);
 
   const watch = new MutationObserver(() => {
     if (root.querySelector('main')) end();
@@ -115,11 +147,12 @@ function draw(kind: OpeningKind, {shell, pages, tags}: Markup) {
 
 export function startOpening({base, sessionUrl, files, code, ...markup}: Opening) {
   startEarlySessionCheck(sessionUrl);
-  const kind = openingKind({
+  const address = {
     path: `/${location.pathname.slice(base.length)}`,
-    hasSearch: location.search !== '',
     hasSavedAccount: readStorage('local', SAVED_DATA_KEY) !== null,
-  });
+  };
+  const kind = openingKind({...address, hasSearch: location.search !== ''});
+  const tab = openingKind({...address, hasSearch: false});
   preload((code[kind] ?? []).map((index) => base + files[index]));
-  if (isDrawable()) draw(kind, markup);
+  if (isDrawable()) draw(kind, tab, markup);
 }

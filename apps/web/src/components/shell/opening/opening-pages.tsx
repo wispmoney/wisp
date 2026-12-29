@@ -8,19 +8,23 @@ import {Figure, FigureRoom} from '@/components/core/figure';
 import {FormMessage} from '@/components/core/form-message';
 import {IconButton} from '@/components/core/icon-button';
 import {LineBone, WordBone} from '@/components/core/line-bone';
+import {LineFitCopy} from '@/components/core/line-fit-copy';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {PAGE_TITLE, TITLE_BESIDE_SIGN} from '@/components/core/page-look';
 import {PageSwitch} from '@/components/core/page-switch';
+import {WeekDays} from '@/components/core/payment-calendar';
 import {Ribbon} from '@/components/core/ribbon';
 import {Row} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {STEP_TITLE, StepSheet} from '@/components/core/step-page';
 import {Tabs} from '@/components/core/tabs';
+import {QUIET_LOOK, TEXT_ROOM} from '@/components/core/text-look';
 import {TitleLine} from '@/components/core/title-line';
 import {TotalBone} from '@/components/core/total';
 import {WordmarkPicture} from '@/components/core/wordmark';
 import {GroupBones} from '@/components/shared/group-bones';
 import {BalanceChangeRoom} from '@/features/accounts/components/balance-change';
+import {BankBones} from '@/features/accounts/components/bank-bones';
 import {balancesLineRoom, reportLineRoom} from '@/features/banking/utils/line-room';
 import {SETTINGS_GROUPS} from '@/features/settings/sections';
 import {
@@ -30,13 +34,16 @@ import {
   SETTINGS_COLUMNS,
 } from '@/features/settings/settings-look';
 import {
+  DOCUMENTS,
   DOCUMENT_ALONE,
   DOCUMENT_COLUMNS,
   DOCUMENT_HEADER,
   DOCUMENT_HEADER_ALONE,
+  DOCUMENT_LINKS,
   DOCUMENT_PAGE,
   DOCUMENT_TITLE,
 } from '@/features/support/document-look';
+import {COUNTS_FAILED, ListMeta} from '@/features/transactions/components/list-meta';
 import {
   KIND_PLACE,
   NOTE_PLACE,
@@ -172,14 +179,14 @@ const transactions: OpeningPage = {
               </TitleLine>
             </div>
             <div className='flex items-center gap-2.25 pt-2 pb-1'>
-              <span className={cn(FIELD_LOOK, 'min-h-field min-w-0 flex-1')} />
+              <span data-part='field' className={cn(FIELD_LOOK, 'min-h-field min-w-0 flex-1')} />
               <Button data-part='filters' variant='field' icon={<SlidersHorizontal />}>
                 <span className='max-wide:sr-only'>Filters</span>
               </Button>
             </div>
-            <div className='flex min-h-meta items-center text-meta'>
+            <ListMeta failed={COUNTS_FAILED}>
               <WordBone className='w-32' />
-            </div>
+            </ListMeta>
             <GroupBones counts={[2, 1, 3, 2]} cells />
           </>
         }
@@ -278,16 +285,11 @@ const upcoming: OpeningPage = {
                 <WordBone className='w-44 text-meta' />
               </div>
               <div className='pt-3'>
-                <div className='grid grid-cols-7 gap-day-gap py-1.5 text-center font-text text-tick text-ink-quiet wide:pb-3'>
-                  {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => (
-                    <span key={day} className='truncate'>
-                      {day}
-                    </span>
-                  ))}
-                </div>
+                <WeekDays />
                 <div
+                  data-part='calendar'
                   data-days={RECURRING_UPCOMING_DAYS}
-                  className='grid auto-rows-(--spacing-day-full) grid-cols-7 gap-day-gap'
+                  className='grid grid-cols-7 gap-day-gap'
                 >
                   <span className='rounded-row bg-surface' />
                 </div>
@@ -337,10 +339,8 @@ const accounts: OpeningPage = {
               <ChartBones />
               <DayLineBones title='Month by month' {...balancesLineRoom(CALENDAR)} />
               <Tabs label='Range' value='1Y' onValueChange={nothing} items={tabsOf(RANGES)} />
-              <div className='mt-6'>
-                <RowBones largeMark count={3} />
-              </div>
             </div>
+            <BankBones />
           </>
         }
       />
@@ -348,26 +348,23 @@ const accounts: OpeningPage = {
   ),
 };
 
-const placeRow = (title: string, mark: string, detail?: ReactNode) => (
+const placeRow = (title: string, mark: string, detail?: string) => (
   <Row
     key={title}
     look='place'
     icon={false}
     leading={<LineBone className={mark} />}
     title={<WordBone words={title} />}
-    detail={detail}
+    detail={detail && <WordBone words={detail} />}
   />
 );
 
+const EMAIL = 'user@example.com';
+
 const settingsList = (
   <>
-    {placeRow(
-      'user@example.com',
-      'size-avatar',
-      <span className='max-wide:hidden'>
-        <WordBone words='Profile' />
-      </span>,
-    )}
+    <div className='wide:hidden'>{placeRow(EMAIL, 'size-avatar')}</div>
+    <div className='max-wide:hidden'>{placeRow(EMAIL, 'size-avatar', 'Profile')}</div>
     {SETTINGS_GROUPS.map(({label, sections}) => (
       <div key={label} className={SECTIONS}>
         <div className={SECTIONS_NAME}>
@@ -428,14 +425,11 @@ function stepPage({
           <div className='step-ribbon step-ribbon-gives-way'>
             {hasRibbon && <Ribbon look='edge' />}
           </div>
-          <div
-            data-part='title'
-            className={cn(
-              STEP_TITLE,
-              title.split(' ').length < 4 && 'overflow-hidden whitespace-nowrap',
-            )}
-          >
-            <WordBone words={title} />
+          <div data-part='title' className={STEP_TITLE}>
+            {title.split(' ').length < 4 && <LineFitCopy words={title} />}
+            <span className='tracking-(--text-step-title--letter-spacing)'>
+              <WordBone words={title} />
+            </span>
           </div>
         </div>
         <div className='step-body'>{children}</div>
@@ -473,9 +467,16 @@ const documentPage = (
     <PageFrame className='mb-6'>
       <div className={cn(DOCUMENT_HEADER, DOCUMENT_HEADER_ALONE)}>
         <WordmarkPicture />
-        <span className='flex min-h-control items-center wide:min-h-0'>
-          <WordBone className='w-48' />
-        </span>
+        <div className={DOCUMENT_LINKS}>
+          {DOCUMENTS.map(({to, label}) => (
+            <span
+              key={to}
+              className={cn('inline-flex items-center font-text', TEXT_ROOM, QUIET_LOOK)}
+            >
+              <WordBone words={label} />
+            </span>
+          ))}
+        </div>
       </div>
       <div className={DOCUMENT_COLUMNS}>
         <div className='max-wide:hidden' />
@@ -501,6 +502,7 @@ export const OPENING_PAGES: Record<InApp, OpeningPage> = {
 export const PAGES_OUTSIDE: Record<Outside, ReactNode> = {
   login: accessPage('Log in to Wisp', 'Forgot your password?'),
   signup: accessPage('Create your account'),
+  reset: stepPage({top: accessTop, title: 'Reset your password'}),
   link: stepPage({top: accessTop, title: 'Check your email'}),
   step: stepPage({top: <WordBone words='Accounts' />, title: 'Add your data'}),
   document: documentPage,

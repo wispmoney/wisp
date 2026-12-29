@@ -91,7 +91,7 @@ import {TransactionDetails} from './details/transaction-details';
 import {FilterChips} from './filter-chips';
 import {SortPane} from './filter-facets';
 import {FiltersLayer} from './filters-layer';
-import {ListMeta} from './list-meta';
+import {COUNTS_FAILED, ListMeta} from './list-meta';
 import {Organize} from './organize/organize';
 import {TransactionList} from './transaction-list';
 import {MetaSummary, ViewTotals} from './view-summary';
@@ -110,7 +110,6 @@ const ALL_CATEGORIZED = 'All categorized';
 const NOTHING_YET = 'No transactions yet';
 const LOAD_FAILED = "Couldn't load transactions";
 const TOTALS_FAILED = "Couldn't load the totals";
-const COUNTS_FAILED = "Couldn't load what's uncategorized";
 
 type FiltersState = {open: boolean; run: number; direct?: Facet; opener: HTMLElement | null};
 
@@ -459,6 +458,7 @@ function Ledger({searchParams: asked}: PageProps) {
     <>
       <div
         ref={setToolbar}
+        data-stands
         data-testid='transactions-toolbar'
         inert={picking || undefined}
         className={cn(
