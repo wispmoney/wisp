@@ -84,6 +84,35 @@ for (const width of [390, 1440])
     expect((await boxOf(region)).y).toBe(before.y);
   });
 
+for (const width of [390, 1480])
+  test(`at ${width}px one month has only the usual gap under its total, the same while it loads`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await openTrends(page, bankData, cashFlowBankData(), `${GROCERIES}?span=month`);
+    const {amount, region} = categorySpent(page);
+    await expect(amount).toHaveText('€0.00');
+    const heading = page.getByRole('heading', {
+      name: width === 390 ? 'Top merchants' : 'Transactions',
+      exact: true,
+    });
+    const [title, total, place] = await Promise.all([heading, amount, region].map(boxOf));
+    expect(title.y - total.y - total.height).toBeLessThanOrEqual(40);
+
+    const release = await holdRequests(page, /\/bank-transactions\/(breakdown|spending-pace)\?/);
+    try {
+      await page.reload();
+      await expect.poll(() => release.held.length).toBeGreaterThan(0);
+      await expect(region.locator('[aria-busy]')).toBeVisible();
+      expect(await boxOf(region)).toEqual(place);
+    } finally {
+      release();
+    }
+    await expect(amount).toHaveText('€0.00');
+    expect(await boxOf(region)).toEqual(place);
+  });
+
 test('an opened quarter comes first in the strip, a broken period opens 12 months, and Back returns through the periods', async ({
   page,
   bankData,
