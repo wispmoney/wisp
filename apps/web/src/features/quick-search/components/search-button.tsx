@@ -6,10 +6,12 @@ import {Tooltip} from '@/components/core/tooltip';
 import {useQuickSearch} from '../use-quick-search';
 import {searchChord, searchKeys} from '../utils/search-keys';
 
+const hasMouse = () => matchMedia('(hover: hover) and (pointer: fine)').matches;
+
 export function SearchButton() {
   const {open, preload} = useQuickSearch();
   return (
-    <Tooltip label={`Search, ${searchChord()}`} side='bottom'>
+    <Tooltip label={`Search, ${searchChord()}`} addsTo={hasMouse} side='bottom'>
       <IconButton
         label='Search'
         icon={<Search />}
