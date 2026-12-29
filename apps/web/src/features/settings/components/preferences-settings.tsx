@@ -22,8 +22,10 @@ export function PreferencesSettings() {
         <TimeZoneRow timeZone={currentAccount.timeZone} />
       </PropertyGroup>
       <ThemeSwitcher />
-      <HideAmountsSetting />
-      <VibrationSetting />
+      <PropertyGroup>
+        <HideAmountsSetting />
+        <VibrationSetting />
+      </PropertyGroup>
       <InstallSetting />
     </div>
   );

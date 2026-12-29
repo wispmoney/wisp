@@ -1,9 +1,5 @@
 import type {Locator, Page} from '@playwright/test';
-import {
-  AUTH_ERROR_MESSAGES,
-  type Account,
-  type PersonalAccessTokenCreateRequest,
-} from '@wisp/contracts';
+import {type Account, type PersonalAccessTokenCreateRequest} from '@wisp/contracts';
 
 import {
   API_URL,
@@ -58,7 +54,7 @@ test('two-factor authentication whose answer got lost shows as on, and starting 
   await enterAuthenticatorCode(form);
   await sendAndLose(page, form, 'Turn on', `${API_URL}/auth/two-factor/enable`, 'POST');
 
-  const isOn = `${AUTH_ERROR_MESSAGES.two_factor_already_on} If you have no backup codes, turn it off, then on again.`;
+  const isOn = 'Already on. For backup codes, turn it off, then on.';
   await button(form, 'Try again').click();
   await expect(reason(form)).toHaveText(isOn);
   await button(form, 'Close').click();
