@@ -21,6 +21,7 @@ import {
   transformBankConnections,
   transformSavedAccount,
 } from '../../utils/api-mocks';
+import {reopenTab} from '../../utils/bank-refresh';
 import {requestsAnswered, runClock, skipClock} from '../../utils/clock';
 import {
   animationsSettled,
@@ -496,35 +497,118 @@ test('a join that finishes after the owner went to another page leaves them ther
   await expect(page).toHaveURL(/\/transactions/);
 });
 
-async function joinedCard(
+async function sameAccountTwice(
   page: Page,
   bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
 ) {
-  await bankData({
+  const synced = await bankData({
     bankName: BANK,
     accounts: [{name: 'Example Checking', iban: EXAMPLE_IBAN}],
   });
-  await importedAtBank(page, bankData, [
+  const [importedAccountId] = await importedAtBank(page, bankData, [
     {
       name: 'Example Current',
       iban: EXAMPLE_IBAN,
       transactions: rows(3, '2025-01-03', '2025-10-31'),
     },
   ]);
-  await page.goto('/accounts');
-  const accounts = accountsPage(page);
-  await accounts.bank(BANK).getByRole('button', {name: 'Review'}).click();
+  return {importedAccountId, syncedAccountId: synced.bankAccounts[0].id};
+}
+
+async function reviewAndJoin(page: Page) {
+  await accountsPage(page).bank(BANK).getByRole('button', {name: 'Review'}).click();
   const {dialog} = joinDialog(page);
   await dialog.getByRole('button', {name: 'Join 1 account'}).click();
   await expect(dialog).toBeHidden();
-  await expect(accounts.account('Example Current')).toHaveCount(0);
-  await accounts.account('Example Checking').click();
+}
+
+function undoPart(page: Page) {
+  const accounts = accountsPage(page);
   const offer = accounts.panel.getByText(
     /^Joined with an account you imported\. You can undo this until \d{2}:\d{2}\.$/,
   );
-  await expect(offer).toBeVisible();
   return {accounts, offer, undo: accounts.panel.getByRole('button', {name: 'Undo join'})};
 }
+
+async function joinedCard(
+  page: Page,
+  bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
+) {
+  await sameAccountTwice(page, bankData);
+  await page.goto('/accounts');
+  await reviewAndJoin(page);
+  const part = undoPart(page);
+  await expect(part.accounts.account('Example Current')).toHaveCount(0);
+  await part.accounts.account('Example Checking').click();
+  await expect(part.offer).toBeVisible();
+  return part;
+}
+
+test('the details of an imported account move on to the account it was joined into, stay there after Undo, and Back closes them', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  const {syncedAccountId} = await sameAccountTwice(page, bankData);
+  await page.goto('/accounts');
+  const {accounts, offer, undo} = undoPart(page);
+  await accounts.account('Example Current').click();
+  await expect(accounts.hideSwitch).toBeVisible();
+  await reviewAndJoin(page);
+  await expect(offer).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`accountId=${syncedAccountId}`));
+  await undo.click();
+  await expect(offer).toHaveCount(0);
+  await expect(accounts.account('Example Current')).toBeVisible();
+  await expect(accounts.panel).toContainText('Example Checking');
+  await page.goBack();
+  await expect(accounts.panel).toHaveCount(0);
+  await expect(page).toHaveURL(/\/accounts$/);
+});
+
+test('the details of an imported account close when the account it was joined into is gone too', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  const {importedAccountId, syncedAccountId} = await sameAccountTwice(page, bankData);
+  await page.goto(`/accounts?accountId=${importedAccountId}`);
+  const {accounts} = undoPart(page);
+  await expect(accounts.hideSwitch).toBeVisible();
+  await accounts.bank(BANK).getByRole('button', {name: 'Review'}).click();
+  const {dialog} = joinDialog(page);
+  await expect(dialog.getByRole('button', {name: 'Join 1 account'})).toBeEnabled();
+  await transformBankConnections(page, (connections) =>
+    connections.map((connection) => ({
+      ...connection,
+      bankAccounts: connection.bankAccounts.filter(({id}) => id !== syncedAccountId),
+    })),
+  );
+  await dialog.getByRole('button', {name: 'Join 1 account'}).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/accounts$/);
+  await expect(accounts.panel).toHaveCount(0);
+});
+
+for (const width of [1440, 390])
+  test(`the details of an imported account follow a join made in another tab, at ${width}px`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    const pair = await sameAccountTwice(page, bankData);
+    await page.goto(`/accounts?accountId=${pair.importedAccountId}`);
+    const {accounts, offer} = undoPart(page);
+    await expect(accounts.hideSwitch).toBeVisible();
+    const joined = await page.request.post(JOIN_URL, {
+      data: {join: [pair], keepApart: []} satisfies BankAccountJoinRequest,
+      headers: APP_ORIGIN_HEADERS,
+    });
+    expect(joined.ok()).toBe(true);
+    await reopenTab(page);
+    await expect(offer).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`accountId=${pair.syncedAccountId}`));
+  });
 
 const UNDO_URL = `${API_URL}/bank-connections/join/undo/*`;
 
