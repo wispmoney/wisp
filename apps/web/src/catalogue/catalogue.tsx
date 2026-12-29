@@ -126,6 +126,22 @@ const LONG_AMOUNT = '€1,250.50 – €1,234,567.50';
 const CHIPS = ['Last 30 days', 'Groceries +2', LONG_NAME, LONG_AMOUNT, 'Largest in first'];
 const CHIP_SETTINGS = {};
 
+function KeptRoom() {
+  const words = useRef<HTMLSpanElement>(null);
+  return (
+    <Specimen state='Room kept where a button was'>
+      <p data-sample='keeps-room' className='flex w-44 justify-between font-text'>
+        <span ref={words} tabIndex={-1} className='outline-none'>
+          Added
+        </span>
+        <KeepsRoom gone returnTo={words}>
+          <Button variant='text'>Add</Button>
+        </KeepsRoom>
+      </p>
+    </Specimen>
+  );
+}
+
 function ChipLineDemo() {
   const chips = useRef<HTMLDivElement>(null);
   return (
@@ -400,6 +416,7 @@ const FIGURE_SIZES: Record<ComponentProps<typeof Figure>['size'], string> = {
   delta: 'Comparison',
   link: 'Link',
   detail: 'Detail',
+  'table-cell': 'Cell of a chart table',
 };
 const LONG_FIGURE = '−€123,456,789.12';
 
@@ -597,13 +614,7 @@ export function Catalogue() {
               </HoldRoom>
             </p>
           </Specimen>
-          <Specimen state='Room kept where a button was, with words in its place'>
-            <p data-sample='keeps-room' className='flex w-44 justify-end'>
-              <KeepsRoom gone instead='Added'>
-                <Button variant='text'>Add</Button>
-              </KeepsRoom>
-            </p>
-          </Specimen>
+          <KeptRoom />
           <Specimen state='Room held for longer text, at the end of a line'>
             <div data-sample='hold-room-end' className='flex w-80 max-w-full font-text'>
               <HoldRoom align='end' room={['The longest month']}>

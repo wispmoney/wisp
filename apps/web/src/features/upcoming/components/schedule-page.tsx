@@ -37,7 +37,7 @@ const SUMMARY = {
 } as const;
 const BONES = [1, 2, 1, 1, 2, 1];
 
-export type SchedulePageProps = {
+type SchedulePageProps = {
   isOutline?: boolean;
   message?: ReactNode;
   recalculating?: boolean;
@@ -179,9 +179,10 @@ export function SchedulePage({
           >
             <section aria-label={SUMMARY[direction]}>
               <div className='flex flex-col gap-x-6 wide:flex-row-reverse wide:items-center wide:justify-between'>
-                <div className='wide:w-66 wide:max-w-[47%] wide:shrink-0'>
+                <div className='wide:max-w-[47%] wide:shrink-0'>
                   <PageSwitch
                     label='Kind'
+                    canAlert
                     value={direction}
                     onValueChange={(next) => {
                       if (next !== direction)

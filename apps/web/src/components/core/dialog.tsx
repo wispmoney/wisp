@@ -155,12 +155,12 @@ export function Dialog({
               <BaseDialog.Title className='font-text text-sheet-title text-balance wrap-anywhere'>
                 {title}
               </BaseDialog.Title>
-              <div id={descriptionId} className='text-copy text-balance text-ink-soft'>
+              <div id={descriptionId} className='text-copy text-pretty text-ink-soft'>
                 {note === undefined ? line(detail) : detail}
               </div>
               {children && <div className='pt-2'>{children}</div>}
               {note !== undefined && (
-                <div id={noteId} className='pt-2 text-copy text-balance text-ink-soft'>
+                <div id={noteId} className='pt-2 text-copy text-pretty text-ink-soft'>
                   {line(note)}
                 </div>
               )}

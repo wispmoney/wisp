@@ -1,4 +1,4 @@
-import type {Page, Request} from '@playwright/test';
+import type {Locator, Page, Request} from '@playwright/test';
 import type {BankConnection, ScopedBankBalanceTrend} from '@wisp/contracts';
 
 import {HOME_NOW, USUAL_SPENDING, cashFlowBankData, paid} from '../../data/home-bank-data.data';
@@ -478,6 +478,17 @@ test('when the banks can’t be read, every view still shows its figures, and an
   await expect(rows.last()).toContainText('€900.00');
 });
 
+const gapAfterChevron = (line: Locator) =>
+  line.locator('button svg').evaluate((icon) => {
+    const words = document.createTreeWalker(icon.closest('p')!, NodeFilter.SHOW_TEXT);
+    words.currentNode = icon;
+    const next = document.createRange();
+    next.setStart(words.nextNode()!, 0);
+    next.setEnd(next.startContainer, 1);
+    const drawn = icon.firstElementChild!.getBoundingClientRect();
+    return next.getBoundingClientRect().left - drawn.right;
+  });
+
 test('days between two statements have no balance and break the line, balances on both sides of them are compared, and an unfinished left over names them, also when spending cannot load', async ({
   page,
   freshAccount: _account,
@@ -521,6 +532,7 @@ test('days between two statements have no balance and break the line, balances o
   await page.goto('/trends?view=balance&interval=custom&period=2026-10-07&to=2026-10-14');
   const balance = viewed(page, 'balance');
   await expect(balance.delta).toHaveText(`Not compared with 6 Oct. ${gap} 6 Oct`);
+  expect(await gapAfterChevron(balance.delta)).toBeLessThan(1);
   await expect(breakdownRows(page, 'By account')).toContainText('€906.50');
 
   await page.goto('/trends?view=balance&interval=custom&period=2026-10-01&to=2026-10-05');

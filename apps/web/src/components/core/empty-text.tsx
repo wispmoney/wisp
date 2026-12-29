@@ -29,7 +29,7 @@ const Lines = ({title, detail, step, size, titleFace}: LinesProps) => (
       {title}
     </p>
     {detail && (
-      <p className={cn('text-balance wrap-anywhere text-ink-quiet', LOOK[size].detail)}>{detail}</p>
+      <p className={cn('text-pretty wrap-anywhere text-ink-quiet', LOOK[size].detail)}>{detail}</p>
     )}
     {step}
   </>

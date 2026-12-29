@@ -19,7 +19,7 @@ import {ImportBankMark} from './import-bank-mark';
 import {ImportButton} from './import-button';
 import {ImportFrame} from './import-frame';
 import {RowsWay} from './rows-page';
-import {FOUND_TITLE, type ImportStep} from './use-file-import';
+import {FOUND_TITLE, type ImportStep, type LeftList} from './use-file-import';
 
 const TRUST = 'No transactions are saved until you import.';
 
@@ -41,7 +41,7 @@ export function FoundStep({
 }: {
   step: Extract<ImportStep, {kind: 'found'}>;
   isImporting: boolean;
-  leftList: boolean;
+  leftList: LeftList | null;
   onNames: (names: readonly string[]) => void;
   onRows: () => void;
   onImport: (names: readonly string[]) => void;
@@ -98,11 +98,16 @@ export function FoundStep({
           {preview.rowsNotInBank > 0 && (
             <StepHint icon={<Info aria-hidden />}>
               {formatCount(preview.rowsNotInBank)}{' '}
-              {preview.rowsNotInBank === 1 ? "isn't" : "aren't"} in your bank&apos;s own records.
-              You can add {preview.rowsNotInBank === 1 ? 'it' : 'them'} after importing.
+              {preview.rowsNotInBank === 1 ? "wasn't" : "weren't"} sent by your bank. You can add{' '}
+              {preview.rowsNotInBank === 1 ? 'it' : 'them'} after importing.
             </StepHint>
           )}
-          <RowsWay look='way' title={fileRowsTitle(files)} wasLeft={leftList} onOpen={onRows} />
+          <RowsWay
+            look='way'
+            title={fileRowsTitle(files)}
+            wasLeft={leftList === 'rows'}
+            onOpen={onRows}
+          />
           <ChosenFiles files={files} />
         </>
       }

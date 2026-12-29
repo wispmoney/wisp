@@ -6,9 +6,10 @@ import {formatEstimate, signed} from '@/features/banking/utils/recurring-format'
 import {type MonthItem, itemAmount} from '@/features/banking/utils/recurring-month';
 import {formatCount} from '@/utils/count';
 import {countLabel} from '@/utils/count-label';
+import {dayLabelSeenFrom} from '@/utils/day-labels';
 import {spokenAmount} from '@/utils/hidden-amounts';
 import {formatMoney} from '@/utils/money';
-import {parseCalendarDate} from '@/utils/month';
+import {formatMonth, parseCalendarDate} from '@/utils/month';
 
 import {byKind, sumCents} from './schedule';
 
@@ -18,18 +19,7 @@ export const paymentsLabel = (count: number) => countLabel(count, 'payment');
 export const windowCount = (count: number, direction: RecurringSeriesDirection) =>
   `${countLabel(count, direction === 'INCOME' ? 'payment' : 'bill')} in the next 30 days`;
 
-export const monthYear = (date: string) => format(parseCalendarDate(date), 'MMM yyyy');
-export const monthName = (date: string) => format(parseCalendarDate(date), 'MMMM');
-
-const withYearUnless = (date: string, today: string, pattern: string) =>
-  format(
-    parseCalendarDate(date),
-    date.slice(0, 4) === today.slice(0, 4) ? pattern : `${pattern} yyyy`,
-  );
-
-export const shortDay = (date: string, today: string) => withYearUnless(date, today, 'd MMM');
-export const monthTitle = (month: string, today: string) =>
-  withYearUnless(`${month}-01`, today, 'MMMM');
+export const monthYear = (date: string) => formatMonth(date.slice(0, 7), 'MMM yyyy');
 
 export function dayName(date: string, today: string) {
   const ahead = differenceInCalendarDays(parseCalendarDate(date), parseCalendarDate(today));
@@ -41,14 +31,11 @@ export function dayName(date: string, today: string) {
 export function lateDetail(date: string, today: string): FittingTexts {
   const days = differenceInCalendarDays(parseCalendarDate(today), parseCalendarDate(date));
   const late = `${countLabel(days, 'day')} late`;
-  return [{text: `Expected ${shortDay(date, today)} · ${late}`}, {text: late}];
+  return [{text: `Expected ${dayLabelSeenFrom(date, today)} · ${late}`}, {text: late}];
 }
 
-export const signedCents = (
-  cents: number,
-  direction: RecurringSeriesDirection,
-  currency: string | null,
-) => `${direction === 'INCOME' && cents > 0 ? '+' : ''}${formatMoney(cents / 100, currency)}`;
+const signedCents = (cents: number, direction: RecurringSeriesDirection, currency: string | null) =>
+  `${direction === 'INCOME' && cents > 0 ? '+' : ''}${formatMoney(cents / 100, currency)}`;
 
 export function signedTotal(
   items: readonly MonthItem[],
@@ -67,7 +54,8 @@ export function exactAmount(
   direction: RecurringSeriesDirection,
   currency: string | null,
 ) {
-  if (items.length === 1) return itemAmount(items[0], currency);
+  const [first, ...others] = items;
+  if (first && others.length === 0) return itemAmount(first, currency);
   const counted = items.filter(({cents}) => cents !== null);
   if (counted.length === 0) return undefined;
   return hasEstimate(counted)

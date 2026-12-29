@@ -55,7 +55,7 @@ export function StepPanel({
           </h2>
           {detail && <div className='mt-1 text-copy wrap-anywhere text-ink-quiet'>{detail}</div>}
           {children && (
-            <div className='mt-1 text-copy text-balance wrap-anywhere text-ink-quiet'>
+            <div className='mt-1 text-copy text-pretty wrap-anywhere text-ink-quiet'>
               {children}
             </div>
           )}

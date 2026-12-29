@@ -1,5 +1,5 @@
 import {ChevronRight} from 'lucide-react';
-import type {MouseEventHandler, ReactNode, RefObject} from 'react';
+import {Fragment, type MouseEventHandler, type ReactNode, type RefObject} from 'react';
 
 import {Button, TextLink} from '@/components/core/button';
 import {MoneyWords} from '@/components/core/figure';
@@ -23,9 +23,7 @@ import {
   figuresOf,
   hasMissingDays,
   isKnown,
-  longestFigures,
   nameBesideFigures,
-  namesByWidth,
 } from './period-bar';
 import {ChartRoom} from './plot-frame';
 
@@ -60,9 +58,15 @@ export function BarsFrame({
   onTable,
   children,
 }: BarsFrameProps) {
-  const line = {series, currency, linkLabel};
+  const line = {series, currency};
   const steps = beside.filter(({drawnAs}) => drawnAs === 'steps');
-  const hasLegend = series.length + steps.length > 1;
+  const hasLink =
+    linkLabel !== undefined && (isLoading || bars.some((bar) => isKnown(bar) && bar.link));
+  const legend = series.length + steps.length > 1 && (
+    <HoldRoom room={[<Legend key='full' series={series} steps={steps} />]}>
+      {isGrey ? <LineBone className='h-3 w-24' /> : <Legend series={series} steps={steps} />}
+    </HoldRoom>
+  );
   const openTable = (
     <Button variant='text' disabled={!onTable} onClick={onTable}>
       <WidestLabel labels={by === 'payment' ? [] : SWITCHED} className='justify-items-end'>
@@ -81,20 +85,15 @@ export function BarsFrame({
           </span>
         ) : (
           <div data-chart-reading=''>
-            <BarReading bars={bars} beside={beside} at={at} linkRef={linkRef} {...line} />
+            <BarReading bar={bars[at]} beside={beside} at={at} {...line} />
           </div>
         )}
       </HoldRoom>
       {children}
+      {hasLink && legend && <div className='flex min-h-link items-center'>{legend}</div>}
       <div className='flex min-h-link flex-wrap items-center justify-between gap-x-4 wide:pointer-coarse:pb-1.25'>
-        <HoldRoom room={[<Legend key='full' series={series} steps={steps} />]}>
-          {isGrey && hasLegend ? (
-            <LineBone className='h-3 w-24' />
-          ) : (
-            <Legend series={series} steps={steps} />
-          )}
-        </HoldRoom>
-        {isGrey ? <BoneOver>{openTable}</BoneOver> : openTable}
+        {hasLink ? <BarLink bar={bars[at]} label={linkLabel} linkRef={linkRef} /> : legend}
+        <span className='ml-auto'>{isGrey ? <BoneOver>{openTable}</BoneOver> : openTable}</span>
       </div>
     </div>
   );
@@ -104,9 +103,9 @@ export function BarReadingRoom({
   bars = NONE,
   beside = [],
   by,
-  ...line
-}: BarsLook & {bars?: readonly PeriodBar[]}) {
-  const {series, currency, linkLabel} = line;
+  series,
+  currency,
+}: Omit<BarsLook, 'linkLabel'> & {bars?: readonly PeriodBar[]}) {
   const values = bars.filter(isKnown).flatMap((bar) => bar.values);
   const roomFor = (known: readonly number[]) => {
     const room = currency === null ? LARGEST_ROOM.counts : LARGEST_ROOM.cents;
@@ -118,14 +117,14 @@ export function BarReadingRoom({
     name: by !== 'payment' && currency !== null ? LONGEST_WEEK : LONGEST_NAME,
     state: 'partly-covered',
     values: series.map(() => roomFor(values)),
-    link: linkLabel ? {to: '/'} : undefined,
   };
   return (
     <BarReading
-      bars={[widest]}
+      bar={widest}
       beside={beside.map((one) => ({...one, values: [roomFor(one.values)]}))}
       at={0}
-      {...line}
+      series={series}
+      currency={currency}
     />
   );
 }
@@ -140,80 +139,68 @@ export function LoadingBars({count, ...look}: LoadingBarsProps) {
   );
 }
 
-function BarReading({
-  bars,
-  linkLabel,
+function BarReading({bar, ...shown}: FiguresOfBar & {bar: PeriodBar | undefined}) {
+  const figures = figuresOf(bar, shown);
+  return (
+    <p className='flex min-h-control flex-wrap content-start items-center gap-x-3 pt-2 pb-1.5 text-control text-ink-quiet tabular-nums wide:pt-1.25'>
+      {bar && <span>{nameBesideFigures(bar)}</span>}
+      {figures.map(({label, words}) => (
+        <Fragment key={label}>
+          {' '}
+          <span>
+            {figures.length > 1 && `${label} `}
+            <b className='font-semibold text-ink'>
+              <MoneyWords size='control'>{words}</MoneyWords>
+            </b>
+          </span>
+        </Fragment>
+      ))}
+      {bar && figures.length === 0 && (
+        <>
+          {' '}
+          <span>No data</span>
+        </>
+      )}
+      {bar && hasMissingDays(bar) && (
+        <>
+          {' '}
+          <span>{MISSING_DAYS}</span>
+        </>
+      )}
+    </p>
+  );
+}
+
+function BarLink({
+  bar,
+  label,
   linkRef,
-  ...shown
-}: FiguresOfBar & {
-  bars: readonly PeriodBar[];
-  linkLabel?: LinkLabel;
+}: {
+  bar: PeriodBar | undefined;
+  label: LinkLabel;
   linkRef?: RefObject<HTMLAnchorElement | null>;
 }) {
-  const bar = bars[shown.at];
-  const known = bars.filter(isKnown);
-  const figures = figuresOf(bar, shown);
   const chosen = bar && isKnown(bar) ? bar : undefined;
   const chevron = <ChevronRight aria-hidden />;
   return (
-    <div className='flex min-h-control flex-wrap items-center justify-between gap-x-4 pb-1.5 text-control'>
-      <p className='flex min-w-0 flex-wrap gap-x-3 text-ink-quiet tabular-nums'>
-        <WidestLabel labels={namesByWidth(bars)} holdsHeight className='items-start'>
-          {bar && nameBesideFigures(bar)}
-        </WidestLabel>{' '}
-        {longestFigures(known, shown).map(({label, longest}, i, {length}) => (
-          <span key={label} className='grid *:col-start-1 *:row-start-1'>
-            {longest.map((words) => (
-              <span
-                key={words}
-                aria-hidden
-                data-label={length > 1 ? `${label} ` : ''}
-                className='invisible before:content-[attr(data-label)]'
-              >
-                <span
-                  data-label={words}
-                  className='font-semibold after:content-[attr(data-label)]'
-                />
-              </span>
-            ))}
-            {figures[i] && (
-              <span>
-                {length > 1 && `${label} `}
-                <b className='font-semibold text-ink'>
-                  <MoneyWords size='control'>{figures[i].words}</MoneyWords>
-                </b>
-              </span>
-            )}
-            {!figures[i] && i === 0 && <span>No data</span>}
-          </span>
-        ))}
-        {bars.some(hasMissingDays) && (
-          <WidestLabel labels={[MISSING_DAYS]} holdsHeight>
-            {bar && hasMissingDays(bar) && MISSING_DAYS}
-          </WidestLabel>
-        )}
-      </p>
-      {linkLabel && known.some((one) => one.link) && (
-        <span className='ml-auto grid justify-items-end *:col-start-1 *:row-start-1'>
-          {(typeof linkLabel === 'string' ? [linkLabel] : linkLabel.room).map((words) => (
-            <span
-              key={words}
-              aria-hidden
-              className={cn(TEXT_LOOK, TEXT_ROOM, 'invisible inline-flex items-center font-text')}
-            >
-              <span data-label={words} className='after:content-[attr(data-label)]' />
-              {chevron}
-            </span>
-          ))}
-          {chosen?.link && (
-            <TextLink ref={linkRef} {...chosen.link}>
-              {typeof linkLabel === 'string' ? linkLabel : linkLabel.of(chosen)}
-              {chevron}
-            </TextLink>
-          )}
+    <span className='grid justify-items-start *:col-start-1 *:row-start-1'>
+      {(typeof label === 'string' ? [label] : label.room).map((words) => (
+        <span
+          key={words}
+          aria-hidden
+          className={cn(TEXT_LOOK, TEXT_ROOM, 'invisible inline-flex items-center font-text')}
+        >
+          <span data-label={words} className='after:content-[attr(data-label)]' />
+          {chevron}
         </span>
+      ))}
+      {chosen?.link && (
+        <TextLink ref={linkRef} {...chosen.link}>
+          {typeof label === 'string' ? label : label.of(chosen)}
+          {chevron}
+        </TextLink>
       )}
-    </div>
+    </span>
   );
 }
 

@@ -33,7 +33,7 @@ const savedBankDataRoots = new Map<unknown, 'kept' | 'recent'>([
 const savedQueryRoots = new Map<unknown, 'kept' | 'recent'>([
   [CURRENT_ACCOUNT_KEY[0], 'kept'],
   [bankQueryKeys.connectedBankLogos[0], 'kept'],
-  ['bank-logo', 'recent'],
+  [bankQueryKeys.bankLogoRoot[0], 'recent'],
   ['pending-email-change', 'kept'],
   ...savedBankDataRoots,
 ]);

@@ -100,7 +100,7 @@ function AccountGroup({
           </li>
         ))}
       </ul>
-      {note && <p className='pt-1 text-detail text-balance text-ink-quiet'>{note}</p>}
+      {note && <p className='pt-1 text-detail text-pretty text-ink-quiet'>{note}</p>}
       {action && (
         <div className='pt-1'>
           {isNaming ? (

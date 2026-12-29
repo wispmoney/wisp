@@ -17,9 +17,9 @@ export function useFailureReport(
 ) {
   const [message, ...others] = typeof messages === 'string' ? [messages] : messages;
   const openingRef = useRef<object | null>(null);
-  const [said, setSaid] = useState<string>();
+  const [failure, setFailure] = useState<{error: unknown; said: string}>();
   useAmountsHidden();
-  const text = said && withoutAccountNumbers(said);
+  const text = failure && withoutAccountNumbers(failure.said);
   useEffect(
     () => () => {
       openingRef.current = null;
@@ -27,11 +27,11 @@ export function useFailureReport(
     [],
   );
 
-  const giveWay = useCallback(() => setSaid(undefined), []);
+  const giveWay = useCallback(() => setFailure(undefined), []);
 
   const trackOpen = useCallback((open: boolean) => {
     openingRef.current = open ? {} : null;
-    if (open) setSaid(undefined);
+    if (open) setFailure(undefined);
   }, []);
 
   const trackShown = useCallback((shown: boolean) => {
@@ -41,10 +41,11 @@ export function useFailureReport(
   const attempt = useCallback(
     (expected: string = message) => {
       const opening = openingRef.current;
-      setSaid(undefined);
+      setFailure(undefined);
       return (error: unknown, {said: words = expected, away = toastText}: Known = {}) => {
         if (wasToasted(error)) return;
-        if (opening && openingRef.current === opening) setSaid(saveFailureText(error, words));
+        if (opening && openingRef.current === opening)
+          setFailure({error, said: saveFailureText(error, words)});
         else if (!reportedAsOfflineOrRateLimit(error))
           notice.failure(away?.title ?? words, {id: toastId, description: away?.description});
       };
@@ -58,7 +59,15 @@ export function useFailureReport(
     return {text, room: [first, ...longer.split('\n').filter(Boolean), ...rest] as const};
   }, [message, longer, text]);
 
-  return {failed: text !== undefined, inPlace, giveWay, trackOpen, trackShown, attempt};
+  return {
+    failed: failure !== undefined,
+    error: failure?.error,
+    inPlace,
+    giveWay,
+    trackOpen,
+    trackShown,
+    attempt,
+  };
 }
 
 export function useFailureInPlace(...options: Parameters<typeof useFailureReport>) {

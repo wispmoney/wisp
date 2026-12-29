@@ -5,6 +5,7 @@ import {cashFlowBankData} from '../../data/home-bank-data.data';
 import {expect, filterPanel, test, verifyEmailForm} from '../../fixtures';
 import {fulfillError, holdRequests} from '../../utils/api-mocks';
 import {
+  allOf,
   animationsSettled,
   boxOf,
   expectNoHorizontalOverflow,
@@ -78,7 +79,7 @@ test('touch date selection offers finger-sized ranges, and From and To under eac
   const ranges = sheet.locator('[aria-pressed]').filter({hasText: /\S/});
   await expect(ranges).toHaveCount(9);
   await animationsSettled(sheet);
-  for (const range of await ranges.all())
+  for (const range of await allOf(ranges))
     expect((await boxOf(range)).height).toBeGreaterThanOrEqual(44);
   const box = await boxOf(sheet);
   expect(box.y).toBeGreaterThanOrEqual(0);

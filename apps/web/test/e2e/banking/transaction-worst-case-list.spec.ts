@@ -26,6 +26,7 @@ import {
 } from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
 import {
+  allOf,
   animationsSettled,
   atLargeText,
   boxOf,
@@ -154,7 +155,7 @@ test('fits the waiting note and keeps a row’s Waiting label inside its row at 
 async function expectColumnsAligned(page: Page, accounts: string) {
   const list = transactionList(page);
   const boxes = await Promise.all(
-    (await list.rows.all()).map(async (row) => {
+    (await allOf(list.rows)).map(async (row) => {
       const {line, amount} = rowParts(row);
       const [category, figure] = await Promise.all([boxOf(line), boxOf(amount)]);
       return {category, figure};

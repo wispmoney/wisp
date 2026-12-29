@@ -35,6 +35,7 @@ import {
 } from '../../utils/api-mocks';
 import {expectLogoPlate} from '../../utils/bank-connections';
 import {
+  allOf,
   animationsSettled,
   boxOf,
   expectNoHorizontalOverflow,
@@ -535,7 +536,7 @@ test('changes an imported account’s bank from its panel, which moves it under 
     .getByTestId('bank-logo')
     .first()
     .evaluate((logo) => getComputedStyle(logo).borderRadius);
-  for (const logo of await choices.getByTestId('bank-logo').all())
+  for (const logo of await allOf(choices.getByTestId('bank-logo')))
     await expect(logo).toHaveCSS('border-radius', corners);
   await expect(
     choices.getByRole('option', {name: BANK, exact: true}).locator('img:visible'),

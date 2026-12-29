@@ -384,7 +384,19 @@ test.describe('Add data', () => {
           description,
         }),
       );
-      const summary = importSummary({rowsDoubtful: 1, rowsNotInBank: 2});
+      const summary = importSummary({
+        rowsDoubtful: 1,
+        rowsNotInBank: 2,
+        statementGaps: [
+          {
+            bankAccountId: CHECKING.id,
+            from: '2026-10-10',
+            to: '2026-10-12',
+            amount: '-1234567.89',
+            currency: 'EUR',
+          },
+        ],
+      });
       await mockFileImport(page, {
         imports: [summary],
         doubtfulRows: [{...DOUBTFUL_ROW, row, candidates: matches}],
@@ -420,12 +432,14 @@ test.describe('Add data', () => {
       await expectTextWhole();
       await review.save.click();
       await expect(heading('Statements imported')).toBeVisible();
+      await expect(root.getByText('-€1,234,567.89 not in Wisp')).toBeVisible();
       await review.matchesFold.click();
       await expect(review.decided).toHaveCount(1);
       await expectTextWhole();
       await review.matchesFold.click();
-      await root.getByRole('button', {name: '2 rows not added'}).click();
-      await expect(root.getByRole('list', {name: 'Rows not added'})).toBeVisible();
+      const {neverSent} = statementImport(page);
+      await neverSent.way.click();
+      await expect(neverSent.rows).toHaveCount(3);
       await expectTextWhole();
     });
 
@@ -490,7 +504,7 @@ test.describe('Add data', () => {
       };
       await root.getByTestId('bank-import-file-input').setInputFiles([statement(LONG_FILE)]);
       await fileRows.click();
-      await expect(rowList.rows.first()).toContainText("Not in bank's records");
+      await expect(rowList.rows.first()).toContainText('Not sent by your bank');
       await expectRowsWhole();
       await back.click();
       await importFound(root);

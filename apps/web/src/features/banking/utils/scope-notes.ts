@@ -5,7 +5,7 @@ import {
   type ReportScope,
 } from '@wisp/contracts';
 
-import {datedRangeLabel, daysAfter} from '@/utils/day-labels';
+import {daysAfter, wrappedRangeLabel} from '@/utils/day-labels';
 
 type HeldBack = ReportScope['heldBackBy'][number];
 type OutOfDate = ReportScope['outOfDate'][number];
@@ -108,12 +108,12 @@ export type MissingRuns = ReportScope['missingDays'];
 type MissingRun = MissingRuns[number];
 type On = {today: string; on?: string};
 
-const runLabel = ({from, to}: MissingRun, today: string) => datedRangeLabel(from, to, today);
+const runLabel = ({from, to}: MissingRun, today: string) => wrappedRangeLabel(from, to, today);
 
 export function missingDaysWords(days: MissingRuns, names: Names, {on, today}: On) {
   const ids = new Set(idsOf(days));
   const who = ids.size === 1 ? `${names(days[0].bankAccountId)} has` : `${ids.size} accounts have`;
-  const which = on ? datedRangeLabel(on, on, today) : 'some days';
+  const which = on ? wrappedRangeLabel(on, on, today) : 'some days';
   return `${who} no data for ${days.length === 1 ? runLabel(days[0], today) : which}`;
 }
 
@@ -162,7 +162,7 @@ export function reachableMissingDays(
 type NewAccount = ReportScope['newAccounts'][number];
 
 const firstDayOf = ({coveredFrom}: NewAccount, today: string) =>
-  datedRangeLabel(coveredFrom, coveredFrom, today);
+  wrappedRangeLabel(coveredFrom, coveredFrom, today);
 
 export const newAccountsWords = (accounts: NewAccount[], names: Names, today: string) =>
   accounts.length === 1
@@ -197,7 +197,7 @@ export type ListedGroup = {
 };
 
 const lastDayOf = ({coveredThrough}: HeldBack, today: string) =>
-  datedRangeLabel(coveredThrough, coveredThrough, today);
+  wrappedRangeLabel(coveredThrough, coveredThrough, today);
 
 export function missingDataTitle({behind, old, empty}: MissingData, names: Names, today: string) {
   const dated = [...behind, ...old];

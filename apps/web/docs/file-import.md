@@ -55,9 +55,8 @@ No copy calls import a fallback or assumes a bank is connected.
   refused and says the others can go without it.
   All its words come from `src/features/file-import/utils/refusal-copy.ts`; the API's own refusals are worded in
   `@wisp/contracts`. An empty file and a drop over `BANK_IMPORT_DROP_LIMITS` are refused before uploading.
-- **Summary.** Asks for one missing balance; the others are entered on Accounts. Rows the bank never sent, on
-  days bank sync is final for, sit in a fold, never in the attention tone. Add per row or per group, never all at once. Only the summary shows
-  rows a later sync removed. **Your matches** and a new account's reminder get a second before the summary shows, then a place with room.
+- **Summary.** Asks for one missing balance; the others are entered on Accounts. **Your matches** and a new account's reminder get a second before the summary shows, then a place with room.
+- **Transactions the bank never sent** (`src/features/file-import/components/never-sent-step.tsx`), on days bank sync is final for. The summary has a row for them, never in the attention tone, that opens their own page; the ones a later sync removed have another. Nothing is ticked at first: Wisp can't tell a bank's gap from a payment that never happened.
 - **Account question.** Back leads to the files, still chosen.
 - **Possible duplicates** (`src/features/file-import/components/duplicates-step.tsx`). One question at a time, each
   with its own address; answers live in memory until the last page saves them for good, one at a time, so

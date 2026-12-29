@@ -53,8 +53,8 @@ export function ImportedRowsStep({
       ),
     ).values(),
   ];
-  const total = all.data?.pages[0].total;
-  const found = pages.data?.pages[0].total;
+  const total = all.data?.pages[0]?.total;
+  const found = pages.data?.pages[0]?.total;
   const isUnanswered = pages.isPlaceholderData && found === total;
   const failure = useHeldFailure(pages, {scope: search});
   const isEmptied = total === 0;

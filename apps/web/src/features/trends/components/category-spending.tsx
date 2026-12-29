@@ -135,12 +135,7 @@ export function EmptyCategorySpending({
           </Head>
           {hasBars && (
             <div className={cn(ABOVE_BARS, '@container font-text')}>
-              <BarReadingRoom
-                series={[SPENT]}
-                currency={currency}
-                linkLabel={monthLinks([], calendar)}
-                by='month'
-              />
+              <BarReadingRoom series={[SPENT]} currency={currency} by='month' />
             </div>
           )}
         </>
@@ -228,7 +223,7 @@ export function CategorySpending({
           </p>
         )}
         {(joined.length > 0 || missingDays.length > 0) && (
-          <p className='basis-full text-balance'>
+          <p className='basis-full text-pretty'>
             {joined.length > 0 && <NewAccounts accounts={joined} names={names} />}
             {joined.length > 0 && missingDays.length > 0 && '. '}
             {missingDays.length > 0 && <MissingDays days={missingDays} names={names} />}

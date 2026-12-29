@@ -82,7 +82,7 @@ export function ChartRoom(props: ChartRoomProps) {
     return (
       <div
         data-testid='chart-room'
-        className='mb-chart-after grid h-chart content-center font-text text-detail text-balance text-ink-quiet'
+        className='mb-chart-after grid h-chart content-center font-text text-detail text-pretty text-ink-quiet'
       >
         {props.children}
       </div>

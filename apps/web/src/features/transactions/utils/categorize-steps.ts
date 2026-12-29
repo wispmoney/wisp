@@ -71,10 +71,8 @@ export function totalOf(
   payments: Pick<Payment, 'amount' | 'currency' | 'amountInBaseCurrency'>[],
   mainCurrency: string | null,
 ): string | null {
-  const [first] = payments;
-  if (!first) return null;
-  const {currency} = first;
-  if (payments.every((payment) => payment.currency === currency))
+  const currency = payments[0]?.currency;
+  if (currency && payments.every((payment) => payment.currency === currency))
     return signedAmount(sum(payments.map(({amount}) => amount)), currency);
   if (!mainCurrency || payments.some(({amountInBaseCurrency}) => amountInBaseCurrency === null))
     return null;

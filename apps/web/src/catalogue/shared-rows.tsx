@@ -1,6 +1,7 @@
 import {
   Bell,
   Check,
+  CircleSlash2,
   CloudOff,
   FileQuestion,
   Inbox,
@@ -143,6 +144,14 @@ function PropertyRows() {
             label='Category'
             mark={<Mark size='cell' icon={<ShoppingBasket />} />}
             value='Groceries'
+            onClick={nothing}
+          />
+          <PropertyRow
+            data-sample='property-icon'
+            label='In totals'
+            mark={<CircleSlash2 aria-hidden className='size-4 shrink-0 icon-stroke' />}
+            markSize='icon'
+            value='Left out'
             onClick={nothing}
           />
           <PropertyRow
