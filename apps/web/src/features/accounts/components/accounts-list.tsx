@@ -8,6 +8,7 @@ import {LineBone, WordBone} from '@/components/core/line-bone';
 import {OpenMessage} from '@/components/core/open-message';
 import {RowBones} from '@/components/core/row-bones';
 import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
+import {useHasLine} from '@/features/banking/hooks/use-has-line';
 import {accountFreshness, connectionProblem} from '@/features/banking/utils/account-freshness';
 import {type AccountEntry, groupAccounts} from '@/features/banking/utils/account-groups';
 import {
@@ -18,8 +19,9 @@ import {
 import {failedFirstFetch} from '@/features/banking/utils/first-fetch';
 import {longestOf} from '@/utils/figure-text';
 
-import {useHasBalance} from '../hooks/use-has-balance';
 import {useImportHistory} from '../hooks/use-import-history';
+import {countedAccounts, hasLineOf} from '../utils/balance-readings';
+import {shownAccounts} from '../utils/missing-total';
 import {balanceText} from '../utils/row-balance';
 import {TotalSection} from './account-charts';
 import {AccountRow} from './account-row';
@@ -70,18 +72,26 @@ export function AccountsList({
     ),
   );
 
-  const hasBalance = useHasBalance(connections, {
-    isAsked: !isPending && !isAsking && !hasNothingYet,
+  const {groups, total, hidden} = groupAccounts(connections, now, bankSync);
+  const shown = shownAccounts(connections);
+  const mayHaveLine = !isAsking && !hasNothingYet && shown.length > 0;
+  const hasNoDays = shown.every(({account}) => list.coveredThrough(account.id) === null);
+  const mayHaveHadLine = useHasLine({
+    isAsked: !isPending && mayHaveLine && (total === null || hasNoDays),
+    hasLineIn: (all) => hasLineOf(all, countedAccounts(shown)),
   });
 
-  if (isPending || hasBalance === undefined)
+  const isLineKnown = !isPending && mayHaveHadLine !== undefined;
+  const [isDrawn, setDrawn] = useState(isLineKnown);
+  if (isLineKnown && !isDrawn) setDrawn(true);
+
+  if (isPending || (!isLineKnown && !isDrawn))
     return (
       <div className='only-bones'>
         <AccountsBones {...line} />
       </div>
     );
 
-  const {groups, total, hidden} = groupAccounts(connections, now, bankSync);
   const synced = connections.filter((connection) => !isFileConnection(connection));
   const asksToReconnect =
     bankSync &&
@@ -98,7 +108,7 @@ export function AccountsList({
   const frame = {
     sweeps: recalculating,
     hasTotal: !hasNothingYet && (!isAsking || total !== null),
-    hasBalance,
+    hasLine: mayHaveLine ? mayHaveHadLine === true : total !== null,
     connections,
     total: recalculating ? (total ?? undefined) : total,
     figureRef: totalRef,

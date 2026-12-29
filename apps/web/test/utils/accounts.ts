@@ -1,5 +1,6 @@
 import type {Page} from '@playwright/test';
 import type {BankBalanceTrend, BankConnection, ScopedBankBalanceTrend} from '@wisp/contracts';
+import {differenceInMonths, parseISO} from 'date-fns';
 
 import {API_URL} from '../fixtures';
 import {fulfillJson, worstCaseReply} from './api-mocks';
@@ -31,15 +32,22 @@ export function balanceTrend(
   return {baseCurrency: 'EUR', interval: 'month', periods};
 }
 
-export const loseDollarRate = (page: Page) =>
+export const loseDollarRate = (page: Page, lost: 'lately' | 'aYearAgo' | 'always' = 'lately') =>
   worstCaseReply(page, '**/bank-transactions/balance-trend?**', async (route) => {
     const response = await route.fetch();
     const trend = (await response.json()) as ScopedBankBalanceTrend;
     const read = await page.request.get(`${API_URL}/bank-connections`);
     const counted = ((await read.json()) as BankConnection[]).flatMap((one) => one.bankAccounts);
-    const line = balanceTrend(counted.map(({id}) => ({id, start: 10, step: 0})));
+    const from = new URL(route.request().url()).searchParams.get('from')!;
+    const months =
+      lost === 'aYearAgo' && differenceInMonths(new Date(), parseISO(from)) > 12 ? 24 : 12;
+    const known = {lately: 10, aYearAgo: months - 12, always: 0}[lost];
+    const line = balanceTrend(
+      counted.map(({id}) => ({id, start: 10, step: 0})),
+      months,
+    );
     const periods = line.periods.map((period, index) => {
-      if (index < 10) return {...period, total: '30.00'};
+      if (index < known) return {...period, total: '30.00'};
       const accounts = period.accounts.map((account, at) =>
         counted[at].currency === 'USD' ? {...account, balance: null} : account,
       );

@@ -22,6 +22,7 @@ import {FirstFetchFailedMessage} from '@/features/banking/components/first-fetch
 import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
 import {attentionCount, coveredThroughOf} from '@/features/banking/utils/account-freshness';
 import {groupAccounts, importedBesideSync} from '@/features/banking/utils/account-groups';
+import type {BalanceRange} from '@/features/banking/utils/balance-range';
 import {isConnectedBank, isFileConnection} from '@/features/banking/utils/bank-sync-status';
 import {failedFirstFetch, hasAnswered} from '@/features/banking/utils/first-fetch';
 import {isMessageAlone, withoutCurrency} from '@/features/banking/utils/page-state';
@@ -51,7 +52,6 @@ import {useJoinReview} from '../hooks/use-join-review';
 import {useOpenedAccount} from '../hooks/use-opened-account';
 import {ownerBanks} from '../utils/account-labels';
 import {accountMix} from '../utils/account-mix';
-import type {BalanceRange} from '../utils/balance-range';
 import {shownAccounts} from '../utils/missing-total';
 import {MoneyMix, MoneyMixBones} from './account-mix';
 import {AccountsBones, AccountsList} from './accounts-list';

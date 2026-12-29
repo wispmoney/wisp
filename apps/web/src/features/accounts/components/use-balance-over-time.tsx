@@ -7,6 +7,7 @@ import {useGetBankBalanceTrend} from '@/features/banking/api/use-get-bank-balanc
 import {type LineWords, ReadingLine} from '@/features/banking/components/reading-line';
 import {Comparison, DELTA, DeltaBone} from '@/features/banking/components/spending-comparison';
 import {useReadDay} from '@/features/banking/hooks/use-read-day';
+import {type BalanceRange, trendWindow} from '@/features/banking/utils/balance-range';
 import {periodDrill} from '@/features/banking/utils/drill-links';
 import {POINT_TABLES, balancesLineRoom, transactionsIn} from '@/features/banking/utils/line-room';
 import {currenciesOf, lacksRateFor, lineStopsAfter} from '@/features/banking/utils/missing-rates';
@@ -21,7 +22,6 @@ import {useFocusOpener} from '@/hooks/use-opener';
 import type {PickedDay} from '@/hooks/use-picked-day';
 import {datedRangeLabel} from '@/utils/day-labels';
 
-import {type BalanceRange, trendWindow} from '../utils/balance-range';
 import {type BalanceNow, type CountedAccount, balanceReadings} from '../utils/balance-readings';
 import {TotalNotes} from './total-notes';
 
@@ -126,7 +126,6 @@ export function useBalanceOverTime({
     only: transactionsIn(today),
     ...balancesLineRoom({today, startDay}),
     row: (day) => dateLabel(day.date) + soFar(day),
-    noChart: onlyAccount && 'No balance known yet',
     table: {
       title: POINT_TABLES[interval],
       caption: `${subject} at the end of each ${interval}`,

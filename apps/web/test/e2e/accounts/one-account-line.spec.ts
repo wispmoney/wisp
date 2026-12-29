@@ -242,3 +242,35 @@ for (const {width, opened} of [
     await page.goForward();
     await expect(panel.getByRole('heading', {name: last})).toBeVisible();
   });
+
+test('the details of an account that never had a balance say so, without a chart or its ranges', async ({
+  page,
+  bankData,
+}) => {
+  const {bankAccounts} = await bankData({
+    bankName: 'Example Bank',
+    accounts: [{name: 'Example Checking', transactions: PAYMENTS}],
+  });
+  const {panel, ...parts} = accountsPage(page);
+  await page.goto(`/accounts?accountId=${bankAccounts[0].id}`);
+  await expect(panel.getByText('No balance known yet')).toBeVisible();
+  await expect(panel.getByText('It appears once your bank or a file gives one.')).toBeVisible();
+  await expect(parts.balanceRange(panel)).toHaveCount(0);
+  await expect(parts.balanceLine(panel)).toHaveCount(0);
+});
+
+test('a total without any day of data before it has no chart or ranges', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    bankName: 'Example Bank',
+    accounts: [{name: 'Example Checking', balance: '1000.00'}],
+  });
+  await page.goto('/accounts');
+  const {total, balanceRange, totalFigure, account} = accountsPage(page);
+  await expect(totalFigure).toHaveText('€1,000.00');
+  await expect(account('Example Checking')).toBeVisible();
+  await expect(balanceRange(total)).toHaveCount(0);
+  await expect(total.getByTestId('chart-room')).toHaveCount(0);
+});

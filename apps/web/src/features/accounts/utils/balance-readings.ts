@@ -1,5 +1,6 @@
 import type {BankBalanceTrendPeriod, ScopedBankBalanceTrend} from '@wisp/contracts';
 
+import {type AccountEntry, accountBalance} from '@/features/banking/utils/account-groups';
 import {
   balancesOf,
   knowsSameAccounts,
@@ -174,3 +175,13 @@ export function balanceReadings(
     }),
   };
 }
+
+export const countedAccounts = (shown: AccountEntry[]): CountedAccount[] =>
+  shown.map(({account}) => ({
+    id: account.id,
+    currency: account.currency,
+    amountNow: accountBalance(account)?.amount ?? null,
+  }));
+
+export const hasLineOf = (trend: ScopedBankBalanceTrend, counted: CountedAccount[]) =>
+  balanceReadings(trend, {counted}).days.some(({known}) => known);

@@ -374,7 +374,7 @@ test('an account with money before its history leaves the balance uncompared, an
   await expect(transactionList(page).rows.filter({hasText: 'Example Kiosk'})).toHaveCount(0);
 });
 
-test('without an exchange rate for an account the balance says why it has no total, and the account keeps its own amount', async ({
+test('without an exchange rate for an account the balance says why it has no total, with the chart’s place only when an earlier period has one, and the account keeps its own amount', async ({
   page,
   bankData,
 }) => {
@@ -395,13 +395,17 @@ test('without an exchange rate for an account the balance says why it has no tot
   });
   await openReport(page, bankData, `view=balance&${MARCH}`);
   const {region, amount, chart, delta} = viewed(page, 'balance');
-  await expect(region.getByTestId('chart-room')).toBeEmpty();
-  await expect(chart).toHaveCount(0);
   await expect(
     region.getByText('No total, because an exchange rate for EUR is missing'),
   ).toBeVisible();
+  await expect(region.getByTestId('chart-room')).toHaveCount(0);
   await expect(region).not.toContainText('18,500');
   await expect(breakdownRows(page, 'By account')).toContainText('€18,500.00');
+
+  withoutRate = (day) => day >= '2026-03-01';
+  await page.reload();
+  await expect(region.getByTestId('chart-room')).toBeEmpty();
+  await expect(chart).toHaveCount(0);
 
   withoutRate = (day) => day === '2026-03-30';
   await page.reload();
