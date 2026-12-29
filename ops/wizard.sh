@@ -520,7 +520,7 @@ default_env SESSION_EXPIRATION 30d
 default_env EMAIL_VERIFICATION_EXPIRATION 24h
 default_env PASSWORD_RESET_EXPIRATION 1h
 default_env THROTTLE_TTL 1m
-default_env THROTTLE_LIMIT 100
+default_env THROTTLE_LIMIT 300
 pause
 
 stage "The server's own secrets"
