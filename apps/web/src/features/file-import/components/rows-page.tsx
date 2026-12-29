@@ -19,12 +19,16 @@ import type {RowsView} from './use-file-import';
 
 export function RowsWay({
   look,
+  icon = <ReceiptText />,
   title,
+  detail = 'Search by merchant, date or amount',
   wasLeft,
   onOpen,
 }: {
   look: 'way' | 'wrapped';
+  icon?: ReactNode;
   title: string;
+  detail?: string;
   wasLeft: boolean;
   onOpen: () => void;
 }) {
@@ -40,9 +44,9 @@ export function RowsWay({
     <Row
       ref={way}
       look={look}
-      leading={<Mark size={look === 'way' ? 'way' : 'bank'} icon={<ReceiptText />} />}
+      leading={<Mark size={look === 'way' ? 'way' : 'bank'} icon={icon} />}
       title={title}
-      detail='Search by merchant, date or amount'
+      detail={detail}
       onClick={onOpen}
     />
   );

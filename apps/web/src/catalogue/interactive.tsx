@@ -43,7 +43,7 @@ import {
 } from '@/components/core/menu';
 import {notice} from '@/components/core/notice';
 import {PageSwitch} from '@/components/core/page-switch';
-import {Row} from '@/components/core/row';
+import {Row, RowCheckbox, RowCheckboxBones} from '@/components/core/row';
 import {type SearchItem, SearchList} from '@/components/core/search-list';
 import {Select} from '@/components/core/select';
 import {StepMovement} from '@/components/core/step-movement';
@@ -1557,6 +1557,71 @@ function CheckboxStates() {
   );
 }
 
+function RowCheckboxStates() {
+  const [on, setOn] = useState(false);
+  return (
+    <Specimens>
+      <Specimen state='A group and its rows, one of them ticked'>
+        <div className='divide-y divide-rule'>
+          <RowCheckbox
+            data-sample='row-checkbox-group'
+            checked={false}
+            mixed
+            title='Example Pocket'
+            detail='2 transactions'
+            onCheckedChange={() => undefined}
+          />
+          <RowCheckbox
+            data-sample='row-checkbox-part'
+            isPartOfAbove
+            checked
+            title='Round-up'
+            detail='20 Dec'
+            value='-€0.50'
+            onCheckedChange={() => undefined}
+          />
+          <RowCheckbox
+            data-sample='row-checkbox-incoming'
+            isPartOfAbove
+            incoming
+            checked={false}
+            title={LONG_NAME}
+            detail='19 Dec'
+            value='+€1,234,567.89'
+            onCheckedChange={() => undefined}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='A row by itself'>
+        <RowCheckbox
+          data-sample='row-checkbox'
+          checked={on}
+          title='Example Fee'
+          detail='16 Dec'
+          value='-€30.00'
+          onCheckedChange={setOn}
+        />
+      </Specimen>
+      <Specimen state='While it is saved'>
+        <RowCheckbox
+          data-sample='row-checkbox-busy'
+          busy
+          checked
+          title='Example Fee'
+          detail='16 Dec'
+          value='-€30.00'
+          onCheckedChange={() => undefined}
+        />
+      </Specimen>
+      <Specimen state='Loading'>
+        <div data-sample='row-checkbox-bones'>
+          <RowCheckboxBones count={2} />
+        </div>
+      </Specimen>
+    </Specimens>
+  );
+}
+
 const NOTE_FAILED = "Couldn't save the note. Try again.";
 
 function FieldStates() {
@@ -1890,6 +1955,7 @@ export function Interactive() {
 
       <Chapter id='checkboxes' title='Checkboxes'>
         <CheckboxStates />
+        <RowCheckboxStates />
       </Chapter>
 
       <Chapter id='fields' title='Fields'>
