@@ -424,13 +424,14 @@ test.describe('Your data', () => {
     await expect(exported.getByRole('button', {name: 'Export all data'})).toBeEnabled();
   });
 
-  const belowAiSwitch = async (page: Page) => {
-    const [above, below] = await Promise.all([
-      boxOf(page.getByRole('switch', {name: /Categorize with AI/})),
-      boxOf(page.getByRole('radio', {name: 'Dark'})),
-    ]);
-    return Math.round(below.y - above.y);
-  };
+  const belowAiSwitch = async (page: Page) =>
+    page
+      .getByRole('switch', {name: /Categorize with AI/})
+      .evaluate(
+        (above, below) =>
+          Math.round(below.getBoundingClientRect().y - above.getBoundingClientRect().y),
+        await page.getByRole('radio', {name: 'Dark'}).elementHandle(),
+      );
 
   test('the AI categorization switch shows the AI allowance under it while on, turns off at once with nothing below it moving, and the choice stays after a reload', async ({
     page,
