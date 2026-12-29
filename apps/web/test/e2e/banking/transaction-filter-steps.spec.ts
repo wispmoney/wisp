@@ -132,7 +132,7 @@ for (const [screen, viewport] of Object.entries({
     await search.fill('trip');
     await expect(layer.root.getByRole('option')).toHaveCount(1);
     await search.fill('nothing');
-    await expect(layer.root.getByText('No matching tag')).toBeVisible();
+    await expect(layer.root.getByText('No tag called "nothing"')).toBeVisible();
     expect(await heights.evaluate((seen) => [...seen])).toEqual([Math.round(height)]);
   });
 
