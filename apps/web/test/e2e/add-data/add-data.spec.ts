@@ -741,13 +741,17 @@ test.describe('The import address', () => {
     await expect(fileStep).toBeVisible();
   });
 
-  test('shows Home alone when importing is switched off', async ({
-    page,
-    freshAccount: _account,
-  }) => {
-    await mockFileImportOff(page, API_URL);
-    await page.goto('/import');
-    await expect(home(page).emptyStateTitle).toBeVisible();
-    await goToAccountsWithNothingOpen(page);
-  });
+  for (const {what, address} of [
+    {what: 'an import address', address: '/import'},
+    {what: 'the import history', address: '/add-data?step=history'},
+  ])
+    test(`${what} leads Home when importing is switched off`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      await mockFileImportOff(page, API_URL);
+      await page.goto(address);
+      await expect(home(page).emptyStateTitle).toBeVisible();
+      await goToAccountsWithNothingOpen(page);
+    });
 });

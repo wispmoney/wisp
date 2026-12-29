@@ -29,7 +29,7 @@ export function merchantTotal(merchant: MerchantGroup): MerchantTotal {
   const {baseCurrency, spent, received, refunded} = merchant;
   const {kind, payments, since} = merchantSummary(merchant);
   const words = (caption: string, joint = ' ') => [caption, since].filter(Boolean).join(joint);
-  const scope = 'All accounts, all time';
+  const scope = 'All accounts and categories, all time';
   const incoming = (amount: string) => `+${formatMoney(amount, baseCurrency)}`;
   return {
     uncounted: {text: payments, isIncome: false, caption: words('Not in totals', ' · '), scope},

@@ -3,15 +3,14 @@ import {type FocusEvent, useRef} from 'react';
 
 import {LoadingBars, TableButton} from '@/components/charts/bars-frame';
 import {ChartStage} from '@/components/charts/chart-stage';
-import {EmptyChart} from '@/components/charts/empty-chart';
 import {BarsTable, PeriodBars} from '@/components/charts/period-bars';
 import {Button} from '@/components/core/button';
+import {EmptyText} from '@/components/core/empty-text';
 import {FailedLoad} from '@/components/core/failed-load';
 import {WordBone} from '@/components/core/line-bone';
 import {PropertyGroup} from '@/components/core/property-row';
 import {Tabs, TabsBone} from '@/components/core/tabs';
 import {useWide} from '@/components/core/use-wide';
-import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {usePinRelease} from '@/hooks/use-chart-touch';
 
 import type {MerchantPeriodsRead} from '../hooks/use-merchant-periods';
@@ -47,7 +46,8 @@ export function MerchantOverTime({
   periods: MerchantPeriodsRead;
   onTable?: () => void;
 }) {
-  const {interval, count, bars, failure, isEmpty, at, isPicked, pick, point, change} = periods;
+  const {interval, count, bars, failure, isEmpty, hasNoneAtAll} = periods;
+  const {at, isPicked, pick, point, change} = periods;
   const drawing = drawingOf(merchant, periods);
   const chart = useRef<HTMLDivElement>(null);
   const table = useRef<HTMLSpanElement>(null);
@@ -60,29 +60,16 @@ export function MerchantOverTime({
     if (relatedTarget && !isPart(relatedTarget) && !tabs.current?.contains(relatedTarget))
       release();
   };
-  const {lastCountedDate} = merchant;
-  const instead = () => {
-    if (failure)
-      return <FailedLoad titleAs='h3' title="Couldn't load spending over time" failure={failure} />;
-    if (!isEmpty) return undefined;
-    return (
-      <EmptyChart
-        size='section'
-        title={`No payments in the last ${count} ${interval}s`}
-        detail={
-          lastCountedDate &&
-          `The last one was on ${formatBankTransactionCompactDate(lastCountedDate)}.`
-        }
-        step={
-          interval !== 'year' && (
-            <Button variant='text' onClick={() => change('year')}>
-              Show by year
-            </Button>
-          )
-        }
-      />
-    );
-  };
+  const words = isEmpty && !failure && (
+    <EmptyText
+      title={`No transactions ${hasNoneAtAll ? '' : 'to show '}in the last ${count} ${interval}s`}
+      step={
+        <Button variant='text' onClick={() => change('year')}>
+          Show by year
+        </Button>
+      }
+    />
+  );
   return (
     <PropertyGroup
       title={TITLE}
@@ -91,7 +78,7 @@ export function MerchantOverTime({
           <TableButton by={interval} onTable={bars?.length ? onTable : undefined} />
         </span>
       }
-      showsAction={!failure && !isEmpty}
+      showsAction={!failure && !words}
     >
       <div ref={tabs} onBlur={releaseOnLeave} className='pb-2.5'>
         <Tabs
@@ -102,24 +89,34 @@ export function MerchantOverTime({
         />
       </div>
       <div ref={chart} onBlur={releaseOnLeave}>
-        <ChartStage
-          loading={<LoadingBars tableInHeading {...drawing} count={count} />}
-          loadingLabel='Loading spending over time'
-          instead={instead()}
-        >
-          {bars && (
-            <PeriodBars
-              tableInHeading
-              {...drawing}
-              bars={bars}
-              at={at}
-              isPicked={isPicked}
-              onPick={pick}
-              onPoint={point}
-              label={captionOf(periods)}
-            />
-          )}
-        </ChartStage>
+        {words || (
+          <ChartStage
+            loading={<LoadingBars tableInHeading {...drawing} count={count} />}
+            loadingLabel='Loading spending over time'
+            instead={
+              failure && (
+                <FailedLoad
+                  titleAs='h3'
+                  title="Couldn't load spending over time"
+                  failure={failure}
+                />
+              )
+            }
+          >
+            {bars && (
+              <PeriodBars
+                tableInHeading
+                {...drawing}
+                bars={bars}
+                at={at}
+                isPicked={isPicked}
+                onPick={pick}
+                onPoint={point}
+                label={captionOf(periods)}
+              />
+            )}
+          </ChartStage>
+        )}
       </div>
     </PropertyGroup>
   );

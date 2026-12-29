@@ -5,7 +5,8 @@ import {useRef} from 'react';
 
 import {Button} from '@/components/core/button';
 import {EmptyText} from '@/components/core/empty-text';
-import {FailedLoad} from '@/components/core/failed-load';
+import {FailedLoad, FailedLoadRoom} from '@/components/core/failed-load';
+import {HoldRoom} from '@/components/core/hold-room';
 import {WordBone} from '@/components/core/line-bone';
 import {Mark} from '@/components/core/mark';
 import {PropertyGroup} from '@/components/core/property-row';
@@ -21,6 +22,7 @@ import {RevokeTokenDialog} from './revoke-token-dialog';
 import {useOpenCreateToken} from './use-open-create-token';
 
 const EXPIRES_SOON_DAYS = 14;
+const LOAD_FAILED = "Couldn't load access tokens";
 const NO_TOKENS = 'No access tokens yet';
 const TOKEN_WORDS = [{title: 'Example integration', detail: 'Last used yesterday'}];
 
@@ -61,8 +63,7 @@ export function TokenList({
   const {list, asked, ask, dialog} = useRowQuestion<PersonalAccessToken>(create);
 
   const content = () => {
-    if (!tokens && failure)
-      return <FailedLoad title="Couldn't load access tokens" failure={failure} />;
+    if (!tokens && failure) return <FailedLoad size='line' title={LOAD_FAILED} failure={failure} />;
     if (!tokens)
       return (
         <div role='status'>
@@ -74,34 +75,27 @@ export function TokenList({
           )}
         </div>
       );
-    return (
-      <>
-        {tokens.length === 0 ? (
-          <EmptyText title={NO_TOKENS} />
-        ) : (
-          <RowList ref={list}>
-            {tokens.map((token, index) => (
-              <li key={token.id}>
-                <Row
-                  look='wrapped'
-                  leading={<Mark icon={<KeyRound />} />}
-                  title={
-                    <>
-                      <span className='sr-only'>Delete </span>
-                      {token.name}
-                    </>
-                  }
-                  detail={<TokenState token={token} />}
-                  onClick={(event) => ask(event, token, index)}
-                />
-              </li>
-            ))}
-          </RowList>
-        )}
-        {failure && (
-          <FailedLoad size='line' title="Couldn't refresh access tokens" failure={failure} />
-        )}
-      </>
+    return tokens.length === 0 ? (
+      <EmptyText title={NO_TOKENS} />
+    ) : (
+      <RowList ref={list}>
+        {tokens.map((token, index) => (
+          <li key={token.id}>
+            <Row
+              look='wrapped'
+              leading={<Mark icon={<KeyRound />} />}
+              title={
+                <>
+                  <span className='sr-only'>Delete </span>
+                  {token.name}
+                </>
+              }
+              detail={<TokenState token={token} />}
+              onClick={(event) => ask(event, token, index)}
+            />
+          </li>
+        ))}
+      </RowList>
     );
   };
   return (
@@ -115,7 +109,20 @@ export function TokenList({
           </Button>
         }
       >
-        {content()}
+        <HoldRoom
+          room={[
+            <RowBones
+              key='rows'
+              still
+              look='wrapped'
+              rows={TOKEN_WORDS}
+              count={Math.max(size, 1)}
+            />,
+            <FailedLoadRoom key='failed' title={LOAD_FAILED} />,
+          ]}
+        >
+          {content()}
+        </HoldRoom>
       </PropertyGroup>
       {asked && <RevokeTokenDialog token={asked} {...dialog} />}
     </>

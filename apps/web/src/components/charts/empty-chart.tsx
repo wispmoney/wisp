@@ -1,6 +1,6 @@
-import type {ComponentProps, ReactNode} from 'react';
+import type {ReactNode} from 'react';
 
-import {EmptyText} from '@/components/core/empty-text';
+import {EmptyText, type EmptyWords} from '@/components/core/empty-text';
 import {HoldRoom} from '@/components/core/hold-room';
 
 import {GridLines} from './plot-frame';
@@ -30,20 +30,13 @@ function EmptyFrame({dates}: {dates?: LabelledPoint[]}) {
   );
 }
 
-type EmptyChartProps = Omit<ComponentProps<typeof EmptyText>, 'size'> & {
-  size?: ComponentProps<typeof EmptyText>['size'];
+type EmptyChartProps = EmptyWords & {
   room?: ReactNode;
   dates?: LabelledPoint[];
   hasNoChart?: boolean;
 };
 
-export function EmptyChart({
-  room,
-  dates,
-  hasNoChart = false,
-  size = 'page',
-  ...words
-}: EmptyChartProps) {
+export function EmptyChart({room, dates, hasNoChart = false, ...words}: EmptyChartProps) {
   return (
     <div>
       <HoldRoom
@@ -55,7 +48,7 @@ export function EmptyChart({
           ),
         ]}
       >
-        <EmptyText size={size} {...words} />
+        <EmptyText size='page' {...words} />
       </HoldRoom>
       {!hasNoChart && <EmptyFrame dates={dates} />}
     </div>
