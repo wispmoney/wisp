@@ -1718,7 +1718,7 @@
 }
 
 @utility message-closable {
-  padding-right: calc(var(--spacing-control) + var(--spacing) * 2);
+  padding-right: calc((var(--spacing-control) + var(--spacing-touch)) / 2 + var(--spacing) * 2);
 }
 
 @utility message-close {

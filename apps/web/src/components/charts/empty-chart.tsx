@@ -11,7 +11,11 @@ const FRAME = valueScale([0, 300_000], {zero: 'always'});
 
 function EmptyFrame({dates}: {dates?: LabelledPoint[]}) {
   return (
-    <div aria-hidden data-testid='chart-room' className='mb-chart-after h-chart font-text'>
+    <div
+      aria-hidden
+      data-testid='chart-room'
+      className='pointer-events-none mb-chart-after h-chart font-text'
+    >
       <div className='relative size-full'>
         <svg
           viewBox={`0 0 ${PLOT_WIDTH} ${PLOT_HEIGHT}`}

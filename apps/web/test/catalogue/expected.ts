@@ -1034,7 +1034,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'page-message-closable',
       both: {paddingLeft: 14, paddingTop: 14, paddingRight: 52},
-      wide: {paddingRight: 44},
+      wide: {paddingRight: 48},
     },
     {
       sample: 'message-line',
