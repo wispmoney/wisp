@@ -1,8 +1,10 @@
 import type {Locator, Page} from '@playwright/test';
-import {TAG_COLORS, type TestBankDataRequest} from '@wisp/contracts';
+import {TAG_COLORS, type TagSaveRequest, type TestBankDataRequest} from '@wisp/contracts';
 
 import {paid} from '../../data/home-bank-data.data';
 import {
+  API_URL,
+  APP_ORIGIN_HEADERS,
   expect,
   organizeSheet,
   test,
@@ -12,11 +14,14 @@ import {
   transactionsMenu,
 } from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {animationsSettled, placeSettled, scrollPlace} from '../../utils/layout';
+import {fulfillError, holdRequests} from '../../utils/api-mocks';
+import {pastTheRetries} from '../../utils/clock';
+import {animationsSettled, boxOf, placeSettled, scrollPlace} from '../../utils/layout';
 import {filterChip} from '../../utils/transaction-filters';
 
 test.use({serviceWorkers: 'block'});
 
+const TAGS = `${API_URL}/tags`;
 const LAST_DAY_OF_NEXT_YEAR = `${new Date().getFullYear() + 1}-12-31`;
 const TRIP = [{name: 'Example trip', color: 'teal' as const}];
 
@@ -261,4 +266,60 @@ test('offline, the tags stay and a change says why it is off', async ({page, ban
   await expect(sheet.step('Edit tag')).toBeVisible();
   await expect(sheet.commit).toBeDisabled();
   await expect(sheet.commit).toHaveAccessibleName(/^Offline\s· Connect to save$/);
+});
+
+test('the only tag offers no merge', async ({page, bankData}) => {
+  const payment = paid('2026-09-20', '-12.00', 'Example Bakery', 'EATING_OUT');
+  await bankData({accounts: [{transactions: [{...payment, tags: TRIP}]}]});
+  await page.goto('/transactions');
+  const sheet = organizeSheet(page);
+  await sheet.openTags();
+  await sheet.edit('Example trip').click();
+  await expect(sheet.remove).toBeVisible();
+  await expect(sheet.merge).toHaveCount(0);
+});
+
+test('no tags yet says how to make one, and while the list loads it holds the rows it last had', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    accounts: [{transactions: [paid('2026-10-10', '-9.00', 'Example Bar', 'EATING_OUT')]}],
+  });
+  await page.goto('/transactions');
+  const sheet = organizeSheet(page);
+  await sheet.openTags();
+  await expect(sheet.root).toContainText('No tags yet. Create one here or from a transaction.');
+  await expect(sheet.firstRow).toHaveText('New tag');
+  for (const name of ['Example one', 'Example two', 'Example three'])
+    await page.request.post(TAGS, {
+      data: {name, color: 'blue'} satisfies TagSaveRequest,
+      headers: APP_ORIGIN_HEADERS,
+    });
+  await page.reload();
+  await expect(sheet.edit('Example three')).toBeVisible();
+  const endOf = async (locator: Locator) => {
+    const {x, width} = await boxOf(locator);
+    return x + width;
+  };
+  const count = sheet.edit('Example three').locator('[data-value]');
+  const loaded = {count: await endOf(count), row: await boxOf(sheet.rows.first())};
+  await expect.poll(() => page.evaluate(() => localStorage.length)).toBeGreaterThan(0);
+  const release = await holdRequests(page, TAGS, {
+    method: 'GET',
+    then: (route) => fulfillError(route, 500),
+  });
+  try {
+    await page.clock.install({time: Date.now() + 25 * 60 * 60 * 1000});
+    await page.reload();
+    await expect(sheet.root.getByRole('status').filter({hasText: 'Loading tags'})).toHaveCount(1);
+    await expect(sheet.root.locator('[data-bone-row]')).toHaveCount(3);
+    const bones = sheet.root.locator('[data-bone-row]').first();
+    const {x, y, height} = loaded.row;
+    expect(await boxOf(bones)).toMatchObject({x, y, height});
+    expect(await endOf(bones.locator('[data-value]'))).toBeCloseTo(loaded.count, 0);
+  } finally {
+    release();
+  }
+  await pastTheRetries(page, sheet.root.getByText("Couldn't load your tags"));
 });

@@ -288,6 +288,26 @@ test('when a check finds another account signed in, Home shows only what that pe
   await expect(firstImport).toHaveCount(0);
 });
 
+test('when a check finds another account signed in, the tab starts afresh on Home and keeps no page of the one before', async ({
+  page,
+  freshAccount: _account,
+  request,
+}) => {
+  const next = await createVerifiedAccount(request);
+  await page.goto('/transactions?search=coffee');
+  await loginSettings(page).open();
+  await logIn(page.request, next);
+  await refocus(page);
+  await home(page).arrived();
+  await expect(page).toHaveURL('/');
+  expect(await page.evaluate(() => JSON.stringify(history.state))).not.toContain('coffee');
+  await expectSignedInAs(page, next);
+  await logOutOnServer(page);
+  await refocus(page);
+  await expect(page).toHaveURL(LOGIN_PAGE);
+  expect(await readTabStorage(page)).not.toContain('coffee');
+});
+
 test('when saved data passes its limit offline, messages go with it', async ({
   page,
   context,
@@ -425,6 +445,31 @@ test('logout clears saved data and the searches a tab keeps for Back, in other o
   await expect.poll(() => readSavedData(other)).toBe(null);
   await expect(other).toHaveURL(LOGIN_PAGE);
   for (const tab of [page, other]) expect(await readTabStorage(tab)).not.toContain('coffee');
+});
+
+test('a signed-out tab reloaded offline as the person who logged in elsewhere keeps no search of the one before', async ({
+  page,
+  context,
+  request,
+  freshAccount,
+}) => {
+  const next = await createVerifiedAccount(request);
+  await page.goto('/transactions?search=coffee');
+  await expectSignedInAs(page, freshAccount);
+  await waitForOfflineShell(page);
+  await logOutOnServer(page);
+  await refocus(page);
+  await expect(page).toHaveURL(LOGIN_PAGE);
+  expect(await readTabStorage(page)).toContain('coffee');
+
+  const other = await context.newPage();
+  await loginForm(other).logIn(next.email, next.password);
+  await expectSignedInAs(other, next);
+  await expect.poll(async () => JSON.stringify(await readSavedData(other))).toContain(next.email);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(sidebar(page).navigation).toBeVisible();
+  expect(await readTabStorage(page)).not.toContain('coffee');
 });
 
 test('a signed-out tab that finds a new session signs out again when that session ends, and says so', async ({

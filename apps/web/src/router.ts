@@ -6,7 +6,7 @@ import {currentAddressOf} from './features/settings/utils/settings-address';
 import {routeTree} from './routeTree.gen';
 import {forgetBrowserMoveAtNextStep, noticeBrowserMovesBefore} from './utils/browser-moved-page';
 import {followAmountsInOtherTabs} from './utils/hidden-amounts';
-import {rememberPagesBefore} from './utils/page-before';
+import {followPageChanges} from './utils/page-changes';
 import {PAGE_SCROLLER, keepPageScrollForBack} from './utils/page-scroller';
 import {redrawPagesWithAmounts} from './utils/redraw-pages';
 
@@ -30,7 +30,7 @@ export const shownAddress = () => currentAddressOf(router.state.location);
 
 forgetBrowserMoveAtNextStep(router);
 keepPageScrollForBack(router);
-rememberPagesBefore(router);
+followPageChanges({history: router.history, state: () => router.state});
 followAmountsInOtherTabs();
 redrawPagesWithAmounts(router);
 

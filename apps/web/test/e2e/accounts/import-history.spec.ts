@@ -210,3 +210,58 @@ test('a statement-file account without imports offers its first file and lists n
   await expect(transactions).toContainText('No transactions yet');
   await expect(transactions.getByRole('link', {name: 'All'})).toHaveCount(0);
 });
+
+test("an import's summary opens its possible duplicates", async ({page, bankData}) => {
+  await bankData({
+    bankName: 'Example Bank',
+    accounts: [
+      {
+        name: 'Example Holder',
+        iban: EXAMPLE_IBAN,
+        cashAccountType: 'CACC',
+        transactions: [
+          {
+            amount: '-23.40',
+            bookingDate: '2026-10-01',
+            description: 'Example Grocer',
+            entryReference: 'BANK-1',
+          },
+          {
+            amount: '-23.40',
+            bookingDate: '2026-10-03',
+            description: 'Example Grocer Outlet',
+            entryReference: 'BANK-2',
+          },
+          {
+            amount: '12.00',
+            bookingDate: '2026-10-02',
+            description: 'Example Refund',
+            entryReference: 'BANK-3',
+          },
+        ],
+      },
+    ],
+  });
+  await importStatements(page.request, [
+    statementFile(
+      'statement.xml',
+      camt053({
+        entries: [
+          {amount: '-23.40', day: '2026-10-01', info: 'Example Grocer', reference: 'FILE-1'},
+          {amount: '12.00', day: '2026-10-02', info: 'Example Refund', reference: 'FILE-2'},
+        ],
+      }),
+    ),
+  ]);
+  await page.goto('/settings/data');
+
+  await page
+    .getByRole('region', {name: 'Imports'})
+    .getByRole('listitem')
+    .getByRole('button')
+    .click();
+  await addDataPage(page)
+    .root.getByRole('button', {name: /^2 possible duplicates/})
+    .click();
+  await expect(addDataPage(page).heading('Is this the same transaction?')).toBeVisible();
+});

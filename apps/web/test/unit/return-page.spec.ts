@@ -56,6 +56,7 @@ describe('the page to return to after an expired login', () => {
     keepPageForLogin({href: '/trends'});
     expect(returnAddressOf('first')).toBeUndefined();
     keepTabAccount('first');
+    keepPageForLogin({href: '/settings/data'});
     forgetReturnPage();
     keepPageForLogin({href: '/trends'});
     expect(stored.size).toBe(0);

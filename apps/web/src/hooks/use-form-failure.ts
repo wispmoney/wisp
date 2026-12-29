@@ -2,7 +2,7 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 
 import {isUnconfirmed} from '@/utils/unconfirmed-write';
 
-import {useFailureReport} from './use-failure-report';
+import {type Known, useFailureReport} from './use-failure-report';
 
 type FormFailureOptions = {isLive: () => boolean; textOf?: (error: unknown) => string};
 
@@ -11,7 +11,7 @@ export function useFormFailure(
   entered: unknown,
   {isLive, textOf}: FormFailureOptions,
 ) {
-  const {inPlace, giveWay, trackOpen, attempt: attemptAt} = useFailureReport(messages);
+  const {inPlace, giveWay, trackOpen, attempt: attemptAt} = useFailureReport(messages, {isLive});
   useEffect(() => trackOpen(true), [trackOpen]);
 
   const now = JSON.stringify(entered);
@@ -24,12 +24,11 @@ export function useFormFailure(
   const wasUnconfirmed = useRef(false);
   const mayHaveSaved = useCallback(() => wasUnconfirmed.current, []);
   const attempt = useCallback(() => {
-    giveWay();
-    return (error: unknown) => {
+    const report = attemptAt();
+    return (error: unknown, known?: Known) => {
       if (isUnconfirmed(error)) wasUnconfirmed.current = true;
-      if (!isLive()) trackOpen(false);
-      attemptAt(textOf?.(error))(error);
+      report(error, {said: textOf?.(error), ...known});
     };
-  }, [attemptAt, giveWay, isLive, textOf, trackOpen]);
+  }, [attemptAt, textOf]);
   return {inPlace, attempt, mayHaveSaved};
 }

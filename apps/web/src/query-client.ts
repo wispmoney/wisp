@@ -24,9 +24,10 @@ import {
 } from '@/utils/api';
 import {trackRefreshes} from '@/utils/last-refresh';
 import {dropSavedData, isAccountQuery} from '@/utils/offline-storage';
-import {keepPageForLogin} from '@/utils/return-page';
+import {pageLanded} from '@/utils/page-changes';
+import {forgetReturnPage, keepPageForLogin} from '@/utils/return-page';
 import {OFFLINE_LIMIT_MS, loadedThisPage} from '@/utils/saved-data';
-import {forgetTabVisit, noteTabAccount, startTabVisit} from '@/utils/tab-account';
+import {forgetTabVisit, noteTabAccount} from '@/utils/tab-account';
 import {confirmSaved} from '@/utils/vibration';
 
 import {router, shownAddress} from './router';
@@ -53,12 +54,18 @@ function changeAccount(account: Account | null) {
 
 function rememberPageShown() {
   const account = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
-  if (account) noteTabAccount(account);
-  keepPageForLogin({href: shownAddress()});
+  const isOfAnother = !!account && noteTabAccount(account).isAnother;
+  keepPageForLogin({href: isOfAnother ? '/' : shownAddress()});
+}
+
+export function startAfreshForAnother(account: Account) {
+  if (noteTabAccount(account).isAnother)
+    void router.navigate({to: '/', replace: true, ignoreBlocker: true});
 }
 
 export function signIn(account: Account) {
-  startTabVisit(account);
+  noteTabAccount(account);
+  forgetReturnPage();
   changeAccount(account);
   announceAccountChange(account.id);
 }
@@ -125,16 +132,17 @@ const handleQueryError = (error: Error, query: Query<unknown, unknown, unknown, 
 const handleQuerySuccess = (data: unknown, query: Query<unknown, unknown, unknown, QueryKey>) => {
   if (!isAccountQuery(query)) return;
   const account = data as Account;
-  noteTabAccount(account);
-  if (router.options.context.isAuthenticated !== false) return;
-  router.update({
-    context: {
-      ...router.options.context,
-      isAuthenticated: true,
-      isEmailVerified: account.isEmailVerified,
-    },
-  });
-  void router.invalidate();
+  if (router.options.context.isAuthenticated === false) {
+    router.update({
+      context: {
+        ...router.options.context,
+        isAuthenticated: true,
+        isEmailVerified: account.isEmailVerified,
+      },
+    });
+    void router.invalidate();
+  }
+  startAfreshForAnother(account);
 };
 
 // apps/web/docs/frontend-conventions.md, "Feedback: one message per event": an awaited rate-limited read gets the
@@ -174,6 +182,7 @@ export const queryClient = new WispQueryClient({
   queryCache,
   mutationCache: new MutationCache({
     onError: handleAuthError,
+    onSettled: pageLanded,
     onSuccess: (_answer, _sent, _before, {meta}) => {
       if (meta?.savesChange) confirmSaved();
     },

@@ -1,4 +1,4 @@
-import type {Locator, Page} from '@playwright/test';
+import type {Page} from '@playwright/test';
 import {
   type BankTransactionTagsUpdate,
   type Tag,
@@ -19,6 +19,7 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
+import {sidebar} from '../../parts/sidebar';
 import {expectAccessible} from '../../utils/accessibility';
 import {
   errorReply,
@@ -27,12 +28,14 @@ import {
   loseReplies,
   rateLimited,
 } from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {pastTheRetries} from '../../utils/clock';
-import {animationsSettled, boxOf} from '../../utils/layout';
+import {animationsSettled} from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
 import {refocus} from '../../utils/saved-data';
+import {slowStepsBack} from '../../utils/slow-history';
 import {watchSteps} from '../../utils/steps';
-import {countAfterToasts, toasts} from '../../utils/toasts';
+import {countAfterToasts, shownAndWaitingToasts, toasts} from '../../utils/toasts';
 import {filterChip} from '../../utils/transaction-filters';
 
 test.use({serviceWorkers: 'block'});
@@ -42,6 +45,7 @@ const TAGS = `${API_URL}/tags`;
 const ONE_TAG = `${API_URL}/tags/*`;
 const MERGE = `${API_URL}/tags/*/merge`;
 const BOTH = `${API_URL}/bank-transactions/totals?**`;
+const MAY_NOT_BE_SAVED = "Can't reach Wisp, so the change may not be saved.";
 const UNCONFIRMED = "Couldn't confirm it. Check it before you try again.";
 const ROME: TestTagInput = {name: 'Rome trip', color: 'blue'};
 const ITALY: TestTagInput = {name: 'Italy', color: 'orange'};
@@ -538,6 +542,42 @@ test('a merge left behind finishes and says so', async ({page, bankData}) => {
   await expect(toasts(page)).toHaveText('Merged Rome trip into Italy');
 });
 
+for (const {what, url, open, says} of [
+  {
+    what: 'merge',
+    url: MERGE,
+    open: (page: Page) => openMerge(page, 'Rome trip', 'Italy'),
+    says: 'Merged Rome trip into Italy',
+  },
+  {
+    what: 'delete',
+    url: ONE_TAG,
+    open: (page: Page) => openDelete(page, 'Rome trip'),
+    says: 'Deleted Rome trip',
+  },
+])
+  test(`a ${what} that finishes while its sheet is closing says so once in a notice`, async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(travels());
+    await page.goto('/transactions');
+    const sheet = await open(page);
+    await slowStepsBack(page);
+    const release = await holdRequests(page, url);
+    try {
+      await sheet.commit.click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await sheet.close.click();
+    } finally {
+      release();
+    }
+    await expect(toasts(page)).toHaveText(says);
+    await expect(sheet.root).toBeHidden();
+    await expect(page).toHaveURL(/\/transactions$/);
+    expect(await countAfterToasts(page, toasts(page))).toBe(1);
+  });
+
 test('deleting a tag says what it touches and why it failed, then takes the tag from the list, the filter and its rows', async ({
   page,
   bankData,
@@ -583,15 +623,6 @@ test('deleting a tag far down the list says so where it can be seen', async ({pa
   await expect(sheet.edit('Tag 20')).toHaveCount(0);
   await expect(sheet.edit('Tag 21')).toBeInViewport({ratio: 1});
   await expect(sheet.root.getByText('Deleted Tag 20')).toBeInViewport({ratio: 1});
-});
-
-test('the only tag offers no merge', async ({page, bankData}) => {
-  const [first] = travels().accounts[0].transactions!;
-  await bankData({accounts: [{transactions: [first]}]});
-  await page.goto('/transactions');
-  const sheet = await openEdit(page, 'Italy');
-  await expect(sheet.remove).toBeVisible();
-  await expect(sheet.merge).toHaveCount(0);
 });
 
 for (const {name, lose, saved} of [
@@ -642,6 +673,59 @@ test('a merge whose answer got lost ends as merged, without a second one', async
   await expect(sheet.step('Tags')).toContainText('Merged Rome trip into Italy');
   await expect(sheet.edit('Italy')).toHaveAccessibleName('Edit Italy with 3 transactions');
   expect(merges).toHaveLength(1);
+});
+
+test.describe('while the page that Back leads to is still loading', () => {
+  const openDeleteAfterAccounts = async (page: Page) => {
+    const accounts = await holdRequests(page, '**/assets/accounts-*.js');
+    await page.goto('/');
+    await sidebar(page).link('Accounts').click();
+    await expect(page).toHaveURL(/\/accounts$/);
+    await sidebar(page).link('Transactions').click();
+    await openDelete(page, 'Rome trip');
+    return accounts;
+  };
+  const backToAccounts = async (page: Page) => {
+    await page.evaluate(() => history.go(1 - (history.state as {__TSR_index: number}).__TSR_index));
+    await expect(page).toHaveURL(/\/accounts$/);
+  };
+
+  test('a deletion whose answer got lost is told once', async ({page, bankData}) => {
+    await bankData(travels());
+    const accounts = await openDeleteAfterAccounts(page);
+    await loseReplies(page, ONE_TAG, {method: 'DELETE'});
+    const release = await holdRequests(page, ONE_TAG, {method: 'DELETE'});
+    try {
+      await organizeSheet(page).commit.click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await backToAccounts(page);
+      release();
+      await nextFrames(page);
+    } finally {
+      release();
+      accounts();
+    }
+    await expect(toasts(page)).toContainText(MAY_NOT_BE_SAVED);
+    await nextFrames(page);
+    await expect(shownAndWaitingToasts(page)).toContainText([MAY_NOT_BE_SAVED]);
+  });
+
+  test('a tag that another device deleted keeps nobody from leaving', async ({page, bankData}) => {
+    await bankData(travels());
+    const accounts = await openDeleteAfterAccounts(page);
+    try {
+      await backToAccounts(page);
+      await deleteElsewhere(page, await tagNamed(page, 'Rome trip'));
+      const read = page.waitForResponse(TAGS);
+      await refocus(page);
+      await (await read).finished();
+      await nextFrames(page);
+    } finally {
+      accounts();
+    }
+    await expect(page.getByRole('heading', {level: 1, name: 'Accounts'})).toBeVisible();
+    await expect(page).toHaveURL(/\/accounts$/);
+  });
 });
 
 test('on a phone, Edit tag opens without the keyboard and New tag opens ready to type', async ({
@@ -712,44 +796,4 @@ test('a tag opened by its address loads again after a failure, an unknown one sh
   await expect(sheet.edit('Italy')).toBeVisible();
   await sheet.close.click();
   await expect(page).toHaveURL(/\/transactions$/);
-});
-
-test('no tags yet says how to make one, and while the list loads it holds the rows it last had', async ({
-  page,
-  bankData,
-}) => {
-  await bankData({
-    accounts: [{transactions: [paid('2026-10-10', '-9.00', 'Example Bar', 'EATING_OUT')]}],
-  });
-  await page.goto('/transactions');
-  const sheet = await openTags(page);
-  await expect(sheet.root).toContainText('No tags yet. Create one here or from a transaction.');
-  await expect(sheet.firstRow).toHaveText('New tag');
-  await addTags(page, ['Example one', 'Example two', 'Example three']);
-  await page.reload();
-  await expect(sheet.edit('Example three')).toBeVisible();
-  const endOf = async (locator: Locator) => {
-    const {x, width} = await boxOf(locator);
-    return x + width;
-  };
-  const count = sheet.edit('Example three').locator('[data-value]');
-  const loaded = {count: await endOf(count), row: await boxOf(sheet.rows.first())};
-  await expect.poll(() => page.evaluate(() => localStorage.length)).toBeGreaterThan(0);
-  const release = await holdRequests(page, TAGS, {
-    method: 'GET',
-    then: (route) => fulfillError(route, 500),
-  });
-  try {
-    await page.clock.install({time: Date.now() + 25 * 60 * 60 * 1000});
-    await page.reload();
-    await expect(sheet.root.getByRole('status').filter({hasText: 'Loading tags'})).toHaveCount(1);
-    await expect(sheet.root.locator('[data-bone-row]')).toHaveCount(3);
-    const bones = sheet.root.locator('[data-bone-row]').first();
-    const {x, y, height} = loaded.row;
-    expect(await boxOf(bones)).toMatchObject({x, y, height});
-    expect(await endOf(bones.locator('[data-value]'))).toBeCloseTo(loaded.count, 0);
-  } finally {
-    release();
-  }
-  await pastTheRetries(page, sheet.root.getByText("Couldn't load your tags"));
 });

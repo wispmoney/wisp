@@ -115,7 +115,12 @@ export function ChangeColumnsStep({
     } catch (error) {
       const isLost = error instanceof NetworkError && error.sent;
       const words = isLost ? LOST : layoutRefusal(error);
-      if (words) setRefusal(words);
+      if (words)
+        report(error, {
+          said: words,
+          show: setRefusal,
+          away: {title: READ_FAILED, description: words},
+        });
       else report(error);
     }
     setBusy(false);

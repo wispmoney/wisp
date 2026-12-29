@@ -10,6 +10,7 @@ import {
 } from '@/features/banking/api/use-notes-and-tags';
 import type {useFormFailure} from '@/hooks/use-form-failure';
 import {useFreshAnswer} from '@/hooks/use-fresh-answer';
+import {pageLanded} from '@/utils/page-changes';
 
 import {useOrganizeForm} from './organize-form';
 
@@ -19,15 +20,26 @@ export const TAGS_FAILED = "Couldn't load your tags";
 export const failureTextOf = (otherFailure: string) => (error: unknown) =>
   tagIsGone(error) ? NOT_FOUND : otherFailure;
 
-export function useWhenGone(id: Tag['id'], leave: () => void, {waits = false} = {}) {
+export function useWhenGone(
+  id: Tag['id'],
+  leave: () => void,
+  {
+    waits = false,
+    mayBeDone = () => false,
+    finish,
+  }: {waits?: boolean; mayBeDone?: () => boolean; finish?: () => void} = {},
+) {
   const {isLive} = useOrganizeForm();
   const {tags} = useGetTags();
   const isGone = !waits && tags !== undefined && !tags.some((tag) => tag.id === id);
-  const onGone = useEffectEvent(() => {
-    if (isLive()) leave();
+  const onGone = useEffectEvent(async () => {
+    if (!isLive()) return;
+    await pageLanded();
+    if (finish && mayBeDone()) finish();
+    else if (isLive()) leave();
   });
   useEffect(() => {
-    if (isGone) onGone();
+    if (isGone) void onGone();
   }, [isGone]);
 }
 
@@ -46,7 +58,7 @@ export function useTagWrite({
   action,
   failure,
   said,
-  mayBeDone = () => false,
+  mayBeDone,
 }: {
   id: Tag['id'];
   action: 'update' | 'merge' | 'delete';
@@ -63,7 +75,7 @@ export function useTagWrite({
     if (isLive()) toTags(said);
     else if (said) notice(said);
   };
-  useWhenGone(id, () => (mayBeDone() ? finish() : toTags(NOT_FOUND)), {waits});
+  useWhenGone(id, () => toTags(NOT_FOUND), {waits, mayBeDone, finish});
 
   const send = async (write: () => Promise<unknown>) => {
     const reportFailure = failure.attempt();

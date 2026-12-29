@@ -67,7 +67,16 @@ const NO_STORAGE_GLOBALS = STORAGE_AREAS.map((name) => ({name, message: BROWSER_
 const NO_STORAGE_PROPERTIES = ['window', 'globalThis', 'self'].flatMap((object) =>
   STORAGE_AREAS.map((property) => ({object, property, message: BROWSER_STORAGE})),
 );
+const STEPS_BACK_UNSEEN =
+  'Go back through the router\'s history: a failed save waits for the steps back asked for there (apps/web/docs/frontend-conventions.md, "Feedback: one message per event").';
+const SAMPLES_WITH_STEPS_OF_THEIR_OWN = ['src/catalogue/interactive.tsx'];
+const NO_BROWSER_HISTORY = {name: 'history', message: STEPS_BACK_UNSEEN};
 const SOURCE_SYNTAX = [
+  {
+    selector:
+      "MemberExpression[property.name=/^(back|forward|go)$/][object.property.name='history'][object.object.name=/^(window|globalThis|self)$/]",
+    message: STEPS_BACK_UNSEEN,
+  },
   {
     selector: "JSXAttribute[name.name='shouldScaleBackground']",
     message:
@@ -253,7 +262,7 @@ export default [
     rules: {
       'design/tokens': 'error',
       'design/bans': 'error',
-      'no-restricted-globals': ['error', ...NO_STORAGE_GLOBALS],
+      'no-restricted-globals': ['error', NO_BROWSER_HISTORY, ...NO_STORAGE_GLOBALS],
       'no-restricted-properties': [
         'error',
         NO_ACTIVE_ELEMENT,
@@ -331,9 +340,13 @@ export default [
     },
   },
   {
+    files: SAMPLES_WITH_STEPS_OF_THEIR_OWN,
+    rules: {'no-restricted-globals': ['error', ...NO_STORAGE_GLOBALS]},
+  },
+  {
     files: ['src/utils/storage.ts', 'src/utils/offline-storage.ts'],
     rules: {
-      'no-restricted-globals': 'off',
+      'no-restricted-globals': ['error', NO_BROWSER_HISTORY],
       'no-restricted-properties': [
         'error',
         NO_ACTIVE_ELEMENT,

@@ -9,11 +9,17 @@ import {saveFailureText, saveFailureTexts} from '@/utils/save-failure';
 const SHOWN = {};
 
 type Away = {title: string; description: string};
-type Known = {said?: string; away?: Away};
+export type Known = {said?: string; away?: Away; show?: (text: string) => void};
+
+const isAlwaysLive = () => true;
 
 export function useFailureReport(
   messages: string | readonly [string, ...string[]],
-  {toastId, toast: toastText}: {toastId?: string; toast?: Away} = {},
+  {
+    toastId,
+    toast: toastText,
+    isLive = isAlwaysLive,
+  }: {toastId?: string; toast?: Away; isLive?: () => boolean} = {},
 ) {
   const [message, ...others] = typeof messages === 'string' ? [messages] : messages;
   const openingRef = useRef<object | null>(null);
@@ -42,15 +48,17 @@ export function useFailureReport(
     (expected: string = message) => {
       const opening = openingRef.current;
       setFailure(undefined);
-      return (error: unknown, {said: words = expected, away = toastText}: Known = {}) => {
+      return (error: unknown, {said: words = expected, away = toastText, show}: Known = {}) => {
         if (wasToasted(error)) return;
-        if (opening && openingRef.current === opening)
-          setFailure({error, said: saveFailureText(error, words)});
-        else if (!reportedAsOfflineOrRateLimit(error))
+        const isShown = () => opening !== null && openingRef.current === opening && isLive();
+        const showInPlace = () =>
+          show ? show(words) : setFailure({error, said: saveFailureText(error, words)});
+        if (isShown()) showInPlace();
+        else if (show || !reportedAsOfflineOrRateLimit(error))
           notice.failure(away?.title ?? words, {id: toastId, description: away?.description});
       };
     },
-    [message, toastId, toastText],
+    [isLive, message, toastId, toastText],
   );
 
   const longer = others.join('\n');

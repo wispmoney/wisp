@@ -258,6 +258,60 @@ test.describe('before the app code runs', () => {
         });
     });
 
+  for (const {width, height} of [SIZES[1], SIZES[3]])
+    test(`at ${width}px, the frame of Upcoming has as many grey payments as the page has while it loads`, async ({
+      page,
+      bankData,
+    }) => {
+      await page.setViewportSize({width, height});
+      await bankData({accounts: [{balance: '100.00'}]});
+      await saveAccountOnDevice(page);
+      const answer = await holdRequests(page, '**/recurring-series?**');
+      const release = await openBeforeCode(page, '/upcoming');
+      const {frame} = openingFrame(page);
+      const greyRows = (area: Locator) =>
+        area.locator('[data-bone-row]').filter({visible: true}).count();
+      try {
+        const drawn = await greyRows(frame);
+        release();
+        await expect(frame).toHaveCount(0);
+        await expect(page.getByRole('status', {name: 'Loading recurring payments'})).toBeVisible();
+        expect(await greyRows(page.getByRole('main'))).toBe(drawn);
+      } finally {
+        release();
+        answer();
+      }
+    });
+
+  test('a look at a past quarter on Trends, with a taller comparison, leaves the next opening as it was', async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await page.clock.setFixedTime(HOME_NOW);
+    await setTextSize(page, '130%');
+    const history = homeBankData();
+    await bankData({...history, accounts: [{...history.accounts[0], alias: 'Current account'}]});
+    const dayByDay = page.getByRole('button', {name: 'Day by day'});
+    for (const address of ['/trends', '/trends?interval=quarter&period=2026-07-01']) {
+      await page.goto(address);
+      await expect(page.getByRole('main').getByRole('region', {name: /^Spent in/})).toBeVisible();
+      await expectLoaded(page.getByRole('main'));
+    }
+    const release = await openBeforeCode(page, '/trends');
+    try {
+      const {frame, part} = openingFrame(page);
+      const expectSamePlaces = await takesPlaceOf({days: part('days')}, {days: dayByDay});
+      release();
+      await expect(frame).toHaveCount(0);
+      await expect(dayByDay).toBeVisible();
+      await expectLoaded(page.getByRole('main'));
+      await expectSamePlaces();
+    } finally {
+      release();
+    }
+  });
+
   test('without sizes kept from an earlier visit, Home’s frame draws Spending and Total balance with one account, and Home takes their places', async ({
     page,
     bankData,

@@ -61,14 +61,14 @@ export function useCorrectionAttempt<Change extends object, Answer>(
   }, []);
   useEffect(() => end, [end]);
 
-  const run = async (attempt: CorrectionAttempt<Change>, isRepeat: boolean) => {
+  const run = async (attempt: CorrectionAttempt<Change>, isRepeat: boolean, sendAs = send) => {
     const isKept = () => kept.current?.attempt === attempt;
     const answered = () => {
       if (isRepeat) notice.close(attempt.saveId);
       if (isKept()) end();
     };
     try {
-      const answer = await send(attempt);
+      const answer = await sendAs(attempt);
       answered();
       return answer;
     } catch (error) {
@@ -86,17 +86,17 @@ export function useCorrectionAttempt<Change extends object, Answer>(
       throw new UnconfirmedSaveError(attempt.saveId, LEFT_UNCONFIRMED);
     }
   };
-  const repeat = (attempt: CorrectionAttempt<Change>) => run(attempt, true);
+  const repeat = (attempt: CorrectionAttempt<Change>, sendAs = send) => run(attempt, true, sendAs);
 
   return {
     unconfirmed,
-    save: (change: Change) => {
+    save: (change: Change, sendAs = send) => {
       const content = JSON.stringify(change);
-      if (unconfirmed && kept.current?.content === content) return repeat(unconfirmed);
+      if (unconfirmed && kept.current?.content === content) return repeat(unconfirmed, sendAs);
       const attempt = {...change, saveId: crypto.randomUUID()};
       setUnconfirmed(null);
       kept.current = {attempt, content};
-      return run(attempt, false);
+      return run(attempt, false, sendAs);
     },
     repeat,
     end,

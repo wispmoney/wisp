@@ -2,25 +2,23 @@ import type {Account} from '@wisp/contracts';
 
 import {forgetConnectingBank} from './connecting-bank';
 import {forgetPagesBefore} from './page-before';
-import {forgetReturnPage, keepTabAccount, tabAccountId} from './return-page';
+import {forgetReturnPage, keepTabAccount, storedTabAccountId} from './return-page';
+
+let lastAccountId: string | null = null;
 
 export function forgetTabVisit() {
+  lastAccountId = null;
+  keepTabAccount(null);
   forgetReturnPage();
   forgetPagesBefore();
   forgetConnectingBank();
 }
 
-const keepAccount = (account: Account) =>
-  keepTabAccount(account.isEmailVerified ? account.id : null);
-
 export function noteTabAccount(account: Account) {
-  const last = tabAccountId();
-  if (last !== null && last !== account.id) forgetTabVisit();
-  keepAccount(account);
-}
-
-export function startTabVisit(account: Account) {
-  if (tabAccountId() === account.id) forgetReturnPage();
-  else forgetTabVisit();
-  keepAccount(account);
+  const last = lastAccountId ?? storedTabAccountId();
+  const isAnother = last !== null && last !== account.id;
+  if (isAnother) forgetTabVisit();
+  lastAccountId = account.id;
+  keepTabAccount(account.isEmailVerified ? account.id : null);
+  return {isAnother};
 }
