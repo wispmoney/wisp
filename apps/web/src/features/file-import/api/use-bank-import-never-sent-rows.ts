@@ -13,15 +13,12 @@ import {
   type BankImportSummary,
 } from '@wisp/contracts';
 
+import {invalidateAfterImportChange} from '@/features/banking/api/invalidate-after-import-change';
 import {api, isReportedElsewhere} from '@/utils/api';
 import {isUnconfirmed} from '@/utils/unconfirmed-write';
 
 import {neverSentCount, rowsOfKind} from '../utils/never-sent-rows';
-import {
-  bankImportQueryKeys,
-  invalidateAfterImportChange,
-  storeImportSummary,
-} from './use-bank-imports';
+import {bankImportQueryKeys, storeImportSummary} from './use-bank-imports';
 
 const readNeverSentRows = (importId: string) =>
   api.get<BankImportNeverSentRow[]>(`/bank-imports/${importId}/never-sent-rows`);

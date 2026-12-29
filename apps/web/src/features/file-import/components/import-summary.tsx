@@ -5,7 +5,7 @@ import {useState} from 'react';
 import {Mark} from '@/components/core/mark';
 import {Row} from '@/components/core/row';
 
-import {balanceToAsk} from '../utils/balance-copy';
+import {balanceToAsk} from '../utils/asked-balance';
 import {IMPORTED_ROWS_TITLE, possibleDuplicates} from '../utils/import-format';
 import type {LeftList} from '../utils/import-step';
 import {NEVER_SENT_COPY, NEVER_SENT_KINDS, neverSentCount} from '../utils/never-sent-rows';

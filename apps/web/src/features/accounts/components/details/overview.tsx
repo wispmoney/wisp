@@ -10,6 +10,7 @@ import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
 import {Switch} from '@/components/core/switch';
 import {useConnectBank} from '@/features/add-data/api/use-connect-bank';
 import {useAccountName} from '@/features/banking/api/use-account-names';
+import {useUpdateBankAccount} from '@/features/banking/api/use-bank-account-settings';
 import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
 import {BankMark} from '@/features/banking/components/bank-mark';
 import {accountBankName} from '@/features/banking/utils/account-bank-name';
@@ -19,11 +20,10 @@ import {
   shortDate,
 } from '@/features/banking/utils/account-freshness';
 import type {AccountEntry} from '@/features/banking/utils/account-groups';
+import {ADD_BALANCE} from '@/features/banking/utils/balance-copy';
 import {formatAccountType} from '@/features/banking/utils/bank-account-name';
 import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
-import {useUpdateBankAccount} from '@/features/file-import/api/use-bank-account-settings';
 import type {useBankImports} from '@/features/file-import/api/use-bank-imports';
-import {ADD_BALANCE} from '@/features/file-import/utils/balance-copy';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {useHeldFailure} from '@/hooks/use-held-failure';

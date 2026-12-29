@@ -1,14 +1,14 @@
 import type {BankAccount} from '@wisp/contracts';
 import {useState} from 'react';
 
-import {useSetAccountBalance} from '@/features/file-import/api/use-set-account-balance';
+import {useSetAccountBalance} from '@/features/banking/api/use-set-account-balance';
 import {
   BALANCE_SAVE_FAILED,
   type BalanceFailure,
   WRONG_BALANCE,
   balanceFailure,
   parseBalanceAmount,
-} from '@/features/file-import/utils/balance-copy';
+} from '@/features/banking/utils/balance-copy';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {HIDDEN_DIGITS, areAmountsHidden} from '@/utils/hidden-amounts';
 

@@ -11,6 +11,7 @@ import type {
 import {useCallback, useRef, useState} from 'react';
 
 import {notice} from '@/components/core/notice';
+import {useUpdateBankAccount} from '@/features/banking/api/use-bank-account-settings';
 import {
   bankConnectionsQueryOptions,
   readBankConnections,
@@ -31,7 +32,6 @@ import {
 } from '@/utils/api';
 import {firstHomeOf, keepFirstHome} from '@/utils/first-home';
 
-import {useUpdateBankAccount} from '../api/use-bank-account-settings';
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
 import {useImportFiles} from '../api/use-import-files';
 import {useConfirmLayout, useCorrectLayout, useProposeLayout} from '../api/use-layout-proposals';

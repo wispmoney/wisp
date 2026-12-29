@@ -1,9 +1,4 @@
-import {
-  BANK_CONNECTION_ERROR_COPY,
-  type BankImportSummary,
-  type ErrorCopy,
-  INVALID_REQUEST_CODE,
-} from '@wisp/contracts';
+import {BANK_CONNECTION_ERROR_COPY, type ErrorCopy, INVALID_REQUEST_CODE} from '@wisp/contracts';
 
 import {errorCode} from '@/utils/api';
 
@@ -15,16 +10,6 @@ export const BALANCE_HELP = 'Earlier balances are worked out from your transacti
 export function balanceLabel(accountName: string) {
   return `Balance of ${accountName} today`;
 }
-
-export function balanceToAsk({accounts, accountsWithoutBalance}: BankImportSummary) {
-  const [account] = accounts.flatMap(({id}) =>
-    accountsWithoutBalance.filter((one) => one.id === id),
-  );
-  if (!account) return null;
-  return {account, isNamed: accounts.length > 1, areMore: accountsWithoutBalance.length > 1};
-}
-
-export type AskedBalance = NonNullable<ReturnType<typeof balanceToAsk>>;
 
 const INVALID_BALANCE: ErrorCopy = {
   title: 'Enter an amount',

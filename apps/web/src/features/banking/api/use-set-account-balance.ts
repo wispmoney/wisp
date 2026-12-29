@@ -7,17 +7,14 @@ import {
   type SetBankAccountBalanceRequest,
 } from '@wisp/contracts';
 
-import {bankQueryKeys} from '@/features/banking/api/query-keys';
-import {
-  readBankConnections,
-  storeBankAccount,
-} from '@/features/banking/api/use-get-all-bank-connections';
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {api} from '@/utils/api';
 import {dayIn} from '@/utils/time-zones';
 import {readAfterLostAnswer, unconfirmed} from '@/utils/unconfirmed-write';
 
-import {invalidateAfterImportChange} from './use-bank-imports';
+import {invalidateAfterImportChange} from './invalidate-after-import-change';
+import {bankQueryKeys} from './query-keys';
+import {readBankConnections, storeBankAccount} from './use-get-all-bank-connections';
 
 function mayHoldEntry(account: BankAccount | undefined, enteredOn: string) {
   const {balanceSource, balanceSourceDate} = account ?? {};

@@ -21,6 +21,7 @@ export const bankQueryKeys = {
   transactionsRoot: ['bank-transactions'] as const,
   bulkCategoryPreview: ['bulk-category-preview'] as const,
   categorizeRoot: ['categorize'] as const,
+  imports: ['bank-imports', 'list'] as const,
   joinCandidates: ['bank-account-join-candidates'] as const,
   reportingCurrency: ['reporting-currency'] as const,
 };
