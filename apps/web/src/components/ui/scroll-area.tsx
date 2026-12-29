@@ -23,7 +23,7 @@ const isPage = (viewport: ScrollAreaProps['viewportProps']) =>
   viewport?.['data-page-scroller'] !== undefined;
 
 const viewportLook = (viewport: ScrollAreaProps['viewportProps']) =>
-  cn('h-full w-full rounded-[inherit]', !isPage(viewport) && 'scroll-p-fade-room');
+  cn('h-full w-full rounded-[inherit]', !isPage(viewport) && 'fade-room');
 
 const NESTED_BAR =
   '[[data-scroll-outer]:has(>[data-orientation=vertical][data-state=visible])_&]:right-2.5!';
@@ -153,7 +153,7 @@ function NativeScroller({className, children, ...props}: NativeScrollerProps) {
     <div className={cn('relative isolate flex min-h-0 flex-col', className)}>
       <div
         ref={view}
-        className='min-h-0 flex-1 scroll-p-fade-room overflow-y-auto overscroll-contain'
+        className='min-h-0 flex-1 fade-room overflow-y-auto overscroll-contain'
         {...props}
       >
         {children}

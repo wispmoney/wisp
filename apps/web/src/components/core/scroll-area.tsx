@@ -55,7 +55,7 @@ export function ScrollArea({
           {...page}
           className={cn(
             'relative min-h-0 flex-1 overflow-auto rounded-[inherit] outline-none',
-            !isPage && 'scroll-p-fade-room',
+            !isPage && 'fade-room',
             overscroll,
             viewportClassName,
           )}
@@ -77,7 +77,7 @@ export function ScrollArea({
         {...page}
         className={cn(
           'relative min-h-0 flex-1 rounded-[inherit] overflow-lengths-stay outline-none',
-          !isPage && 'scroll-p-fade-room',
+          !isPage && 'fade-room',
           overscroll,
           viewportClassName,
         )}

@@ -82,7 +82,7 @@ export function PopupContent({whole, onParts, className, children}: PopupContent
       <div
         ref={content}
         data-popup-content
-        className='contents whole:flex whole:min-h-0 whole:scroll-p-fade-room whole:flex-col whole:overflow-y-auto whole:overscroll-contain whole:px-(--popup-bleed)'
+        className='contents whole:flex whole:min-h-0 whole:fade-room whole:flex-col whole:overflow-y-auto whole:overscroll-contain whole:px-(--popup-bleed)'
       >
         {children}
       </div>

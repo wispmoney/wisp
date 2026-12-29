@@ -1372,6 +1372,7 @@
   &[data-fills-page] .list-room-view {
     padding-inline: var(--spacing-past-pinned);
     scroll-padding-block: var(--spacing-fade-room);
+    --room-above: var(--spacing-fade-room);
   }
 }
 
@@ -2149,6 +2150,11 @@
   margin-top: calc(var(--under-lid) * -1);
 }
 
+@utility fade-room {
+  scroll-padding: var(--spacing-fade-room);
+  --room-above: var(--spacing-fade-room);
+}
+
 @utility lid-room {
   padding-top: var(--under-lid);
   scroll-padding-top: calc(var(--under-lid) + var(--spacing-fade-room));
@@ -2158,6 +2164,11 @@
   --pinned-on: --value(--color-*);
   --pinned-cover: var(--pinned-past, var(--spacing-past-pinned));
   --pinned-by: var(--pinned-rise, calc(var(--spacing-hairline) * -1));
+  :where(a, button, input) {
+    @media (height >= 300px) {
+      scroll-margin-top: calc(var(--room-above, 0px) * -1);
+    }
+  }
   position: sticky;
   background-color: var(--pinned-on);
   box-shadow:
