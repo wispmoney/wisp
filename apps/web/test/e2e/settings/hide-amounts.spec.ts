@@ -36,8 +36,12 @@ const recordAmounts = (page: Page) =>
     Object.assign(window, {amountsSeen: seen});
     const written = new RegExp(source);
     new MutationObserver(() => {
-      const [amount] = document.body?.textContent?.match(written) ?? [];
-      if (amount) seen.push(amount);
+      for (const part of document.body?.children ?? []) {
+        const isFrame = part.id === 'opening';
+        const text = isFrame ? (part as HTMLElement).innerText : part.textContent;
+        const [amount] = text.match(written) ?? [];
+        if (amount) seen.push(amount);
+      }
     }).observe(document, {childList: true, subtree: true, characterData: true});
   }, WRITTEN.source);
 

@@ -7,9 +7,11 @@ const TITLE_ROOMS: Record<string, string> = {
   Trends: '3.15em',
   Upcoming: '4.6em',
 };
+const BESIDE_A_BUTTON =
+  '100vw - 2 * var(--spacing-edge) - var(--spacing-touch) - 2 * var(--spacing)';
 export const roomInAnyFont = (title: unknown) => {
   const room = TITLE_ROOMS[String(title)];
-  return room ? {minWidth: `min(${room}, 100vw - 2 * var(--spacing-edge))`} : undefined;
+  return room ? {minWidth: `min(${room}, ${BESIDE_A_BUTTON})`} : undefined;
 };
 
 export const TITLE_ROW =

@@ -7,6 +7,7 @@ type Placed = {what: string; frame: number; until: number; places: string[]; mov
 declare global {
   interface Window {
     __placed: Map<string, Placed>;
+    __standing: Set<string>;
   }
 }
 
@@ -100,8 +101,28 @@ export async function placedOn(page: Page) {
   return placed;
 }
 
+const movedBy = ({places}: Placed) => {
+  const tops = places.map((place) => Number(place.split(',')[1]));
+  return Math.max(...tops) - Math.min(...tops);
+};
+const hasMoved = (one: Placed) => movedBy(one) > 1;
+const written = ({what, places}: Placed) => `${what}: ${places.join(' ')}`;
+
 export const movedPlaces = async (page: Page) =>
-  (await placedOn(page)).flatMap(({what, places}) => {
-    const tops = places.map((place) => Number(place.split(',')[1]));
-    return Math.max(...tops) - Math.min(...tops) > 1 ? [`${what}: ${places.join(' ')}`] : [];
+  (await placedOn(page)).filter(hasMoved).map(written);
+
+export const markStanding = (page: Page) =>
+  page.evaluate(() => {
+    window.__standing = new Set(window.__placed.keys());
   });
+
+export async function movedSinceMarked(page: Page) {
+  const moved = (await placedOn(page)).filter(hasMoved);
+  const standing = await page.evaluate(() => [...window.__standing]);
+  const isStanding = ({what}: Placed) => standing.includes(what);
+  const steps = moved.filter(isStanding).map(movedBy);
+  return {
+    apart: steps.length > 0 ? Math.max(...steps) - Math.min(...steps) : 0,
+    others: moved.filter((one) => !isStanding(one)).map(written),
+  };
+}

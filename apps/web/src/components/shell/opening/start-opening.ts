@@ -115,12 +115,18 @@ function placeDays(frame: HTMLElement) {
 
 function placePills(frame: HTMLElement) {
   for (const pill of frame.querySelectorAll<HTMLElement>('[data-tab-pill]')) {
-    const {offsetLeft, offsetTop, offsetWidth, offsetHeight} =
-      pill.parentElement!.querySelector<HTMLElement>('[role=tab][data-active]')!;
-    const sizes = {left: offsetLeft, top: offsetTop, width: offsetWidth, height: offsetHeight};
-    for (const [side, size] of Object.entries(sizes))
-      pill.style.setProperty(`--active-tab-${side}`, `${size}px`);
+    const tabs = pill.parentElement!;
+    const place = () => {
+      const {offsetLeft, offsetTop, offsetWidth, offsetHeight} =
+        tabs.querySelector<HTMLElement>('[role=tab][data-active]')!;
+      const sizes = {left: offsetLeft, top: offsetTop, width: offsetWidth, height: offsetHeight};
+      for (const [side, size] of Object.entries(sizes))
+        pill.style.setProperty(`--active-tab-${side}`, `${size}px`);
+    };
+    place();
+    pill.style.transition = 'none';
     pill.hidden = false;
+    new ResizeObserver(place).observe(tabs);
   }
 }
 
