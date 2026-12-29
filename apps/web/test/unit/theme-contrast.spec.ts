@@ -44,7 +44,8 @@ const GROUNDS = [
   'row-selected-press',
 ];
 
-const designPairs: {fg: string; on: string[]; min: 4.5 | 3; job: string}[] = [
+type Pair = {fg: string; on: string[]; min: 4.5 | 3; job: string};
+const designPairs: Pair[] = [
   {fg: 'ink', on: GROUNDS, min: TEXT, job: 'text'},
   {fg: 'ink-soft', on: GROUNDS, min: TEXT, job: 'secondary text'},
   {
@@ -113,7 +114,7 @@ const designPairs: {fg: string; on: string[]; min: 4.5 | 3; job: string}[] = [
     job: "the page's scrollbar thumb, and every native one",
   },
   {fg: 'scrollbar-thumb-held', on: ['paper'], min: GRAPHIC, job: 'the thumb under the mouse'},
-  ...CATEGORIES.map((category) => ({
+  ...CATEGORIES.map((category): Pair => ({
     fg: `category-${category}`,
     on: GROUNDS,
     min: GRAPHIC,

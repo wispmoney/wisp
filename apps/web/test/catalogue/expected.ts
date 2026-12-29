@@ -86,7 +86,6 @@ const TAGS_ON_INK = [
 const INK_QUIET = {light: '#6c6167', dark: '#b9adb4', lightWide: '#70646a', darkWide: '#b3a9b0'};
 const ACTION = {light: '#98335a', dark: '#ffa7be', lightWide: '#97305a', darkWide: '#ffa7be'};
 const PAPER = {light: '#fffdfc', dark: '#0d0c0d', lightWide: '#fffefe', darkWide: '#121113'};
-const CARD = {light: '#ffffff', dark: '#1a1a1d', lightWide: '#ffffff', darkWide: '#1a1a1d'};
 const SURFACE = {light: '#f4f0f2', dark: '#211f21', lightWide: '#f4f1f2', darkWide: '#242225'};
 const LABEL_GROUND = {
   light: '#efeded',
@@ -472,8 +471,6 @@ const FIGURE_SIZES = [
   ['amount', {rest: 15.36, wide: 13.76, fitted: 12.02}],
   ['meta', {rest: 13.44, wide: 13.44, fitted: 12.02}],
   ['control', {rest: 13.44, wide: 13.44, fitted: 12.02}],
-  ['body', {rest: 14, wide: 14, fitted: 12}],
-  ['body-small', {rest: 13, wide: 13, fitted: 12}],
   ['delta', {rest: 12.32, wide: 13.52, fitted: 12.02}],
   ['link', {rest: 14.8, wide: 13.84, fitted: 12.02}],
   ['detail', {rest: 12.8, wide: 12.8, fitted: 12.02}],
@@ -3945,7 +3942,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'layer-header', part: 'header > button', both: {width: 36, height: 36}},
     {sample: 'layer-header', part: 'h2', both: {fontSize: 15.36, fontWeight: '580'}},
     {sample: 'layer-header', part: 'header', ...paint('backgroundColor', PAPER)},
-    {sample: 'layer-header-card', part: 'header', ...paint('backgroundColor', CARD)},
     {sample: 'side-place', part: ':scope > div > :first-child', both: {position: 'static'}},
     {
       sample: 'side-place-taken',

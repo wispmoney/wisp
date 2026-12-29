@@ -930,11 +930,6 @@
   --figure-mark: 0.19;
 }
 
-@utility figure-body {
-  --figure-digit: 0.67;
-  --figure-mark: 0.29;
-}
-
 @utility fit-* {
   font-size: min(
     --value(--text-*),
