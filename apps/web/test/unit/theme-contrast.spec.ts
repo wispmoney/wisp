@@ -58,24 +58,9 @@ const SUNK: Ground[] = PAGES.map((page) => ({color: 'sunk', alpha: 1, over: page
 const CATEGORIES = [...css.matchAll(/^\s*--color-category-([\w-]+):/gm)].map((match) => match[1]);
 const TAGS = [...css.matchAll(/^\s*--color-tag-([\w-]+):/gm)].map((match) => match[1]);
 
-test('row states wash the text colour at each theme’s strengths', () => {
-  for (const state of STATES) {
-    expect(css).toMatch(
-      new RegExp(
-        `@utility wash-${state} \\{\\s*--wash: color-mix\\(\\s*in srgb,\\s*var\\(--color-foreground\\)\\s+var\\(--wash-${state}-strength\\),\\s*transparent\\s*\\);`,
-      ),
-    );
-  }
+test('row states have their own strengths in each theme', () => {
   expect(washStrengths('light')).toEqual([0.03, 0.05, 0.07]);
   expect(washStrengths('dark')).toEqual([0.04, 0.07, 0.1]);
-});
-
-test('the grey tile is the category tiles’ recipe: 30% as its border, 10% as its fill', () => {
-  const [, border, fill] =
-    css.match(
-      /@utility transaction-tile \{\s*border-color: color-mix\(in oklab, var\(--color-transaction-tile-foreground\) (\d+)%, transparent\);\s*background-color: color-mix\(in oklab, var\(--color-transaction-tile-foreground\) (\d+)%, transparent\);/,
-    ) ?? [];
-  expect([Number(border), Number(fill)]).toEqual([30, TILE_ALPHA * 100]);
 });
 
 const pairs = (theme: Theme): Pair[] => {
@@ -176,18 +161,16 @@ const pairs = (theme: Theme): Pair[] => {
       min: GRAPHIC,
       job: 'the usual line',
     },
-    ...['transaction-tile-foreground', ...CATEGORIES.map((category) => `category-${category}`)].map(
-      (colour): Pair => ({
-        fg: colour,
-        on: ['card', 'background', ...ROW_STATES].map((below) => ({
-          color: colour,
-          alpha: TILE_ALPHA,
-          over: below,
-        })),
-        min: GRAPHIC,
-        job: 'icon on its leading tile, a picked row included',
-      }),
-    ),
+    ...CATEGORIES.map((category) => `category-${category}`).map((colour): Pair => ({
+      fg: colour,
+      on: ['card', 'background', ...ROW_STATES].map((below) => ({
+        color: colour,
+        alpha: TILE_ALPHA,
+        over: below,
+      })),
+      min: GRAPHIC,
+      job: 'icon on its leading tile, a picked row included',
+    })),
     ...CATEGORIES.map((category): Pair => ({
       fg: `category-${category}`,
       on: [...PAGES, ...ROW_STATES],

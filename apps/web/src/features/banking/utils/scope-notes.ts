@@ -20,7 +20,7 @@ export type ScopeNotes = {
 const idsOf = (accounts: readonly {bankAccountId: string}[]) =>
   accounts.map(({bankAccountId}) => bankAccountId);
 
-export function canLeaveOut({behind, others, outOfDate}: ScopeNotes) {
+function canLeaveOut({behind, others, outOfDate}: ScopeNotes) {
   const old = idsOf(outOfDate);
   return behind.length > 0 && others.some((id) => !old.includes(id));
 }
