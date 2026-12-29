@@ -1,7 +1,6 @@
 import {type Locator, type Page, type Request, type Route, expect} from '@playwright/test';
 import type {
   AddBankImportNeverSentRowsRequest,
-  BankAccount,
   BankConnection,
   BankImportDecidedRow,
   BankImportDoubtfulCandidate,
@@ -18,7 +17,6 @@ import type {
   ConfirmBankImportLayoutProposalRequest,
   ErrorResponse,
   ResolveBankImportDoubtfulRowRequest,
-  SetBankAccountBalanceRequest,
 } from '@wisp/contracts';
 import {BANK_IMPORT_DROP_LIMITS} from '@wisp/contracts';
 
@@ -126,7 +124,7 @@ export type UploadAnswer = ((route: Route, api: ImportApi) => Promise<void>) & {
 
 const FEW = 50;
 
-export function previewOf(summary: BankImportSummary = importSummary()): BankImportPreview {
+function previewOf(summary: BankImportSummary = importSummary()): BankImportPreview {
   const count = summary.accounts.length;
   const share = (total: number, index: number) =>
     Math.floor(total / count) + (index === 0 ? total % count : 0);
@@ -368,35 +366,6 @@ export async function mockFileImport(
     return route.fulfill({status: 204});
   });
   return api;
-}
-
-export async function mockSetBalance(
-  page: Page,
-  onSaved: (account: BankConnection['bankAccounts'][number]) => void,
-  hold?: Promise<void>,
-) {
-  const amounts: string[] = [];
-  await page.route(`${API_URL}/bank-connections/*/accounts/*/balance`, async (route) => {
-    const {amount} = route.request().postDataJSON() as SetBankAccountBalanceRequest;
-    amounts.push(amount);
-    const [accountId] = new URL(route.request().url()).pathname.split('/').slice(-2);
-    expect(route.request().method()).toBe('PUT');
-    expect(new URL(route.request().url()).pathname).toBe(
-      `/bank-connections/${IMPORTED_FILES.id}/accounts/${accountId}/balance`,
-    );
-    await hold;
-    const account = {
-      ...IMPORTED_FILES.bankAccounts[0],
-      id: accountId,
-      currentBalanceAmount: `${amount}000000`,
-      balanceUpdatedAt: '2026-11-12T00:00:00.000Z',
-      balanceSource: 'stated' as const,
-      balanceSourceDate: '2026-11-12',
-    };
-    onSaved(account);
-    await fulfillJson<BankAccount>(route, account);
-  });
-  return amounts;
 }
 
 export const created = (summary: BankImportSummary): UploadAnswer =>

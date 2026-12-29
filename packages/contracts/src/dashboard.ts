@@ -148,7 +148,7 @@ export type BankBalanceTrend = {
 	periods: BankBalanceTrendPeriod[];
 };
 
-export type BreakdownInterval = CashFlowInterval;
+type BreakdownInterval = CashFlowInterval;
 /** The periods a compared report reads: a week, month, quarter or year, or a custom range of days. */
 export const PERIOD_INTERVALS = [...CASH_FLOW_INTERVALS, 'custom'] as const;
 export type PeriodInterval = (typeof PERIOD_INTERVALS)[number];
@@ -159,7 +159,7 @@ export type PeriodInterval = (typeof PERIOD_INTERVALS)[number];
  * as a `BankTransactionBreakdown`.
  */
 export const BREAKDOWN_DIMENSIONS = ['category', 'source', 'allCategories'] as const;
-export type BreakdownDimension = (typeof BREAKDOWN_DIMENSIONS)[number];
+type BreakdownDimension = (typeof BREAKDOWN_DIMENSIONS)[number];
 
 /** `GET /bank-transactions/breakdown` query. */
 export type BankTransactionBreakdownQuery = BankTransactionCashFlowQuery & {by: BreakdownDimension};

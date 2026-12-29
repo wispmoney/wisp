@@ -5,7 +5,7 @@ import {differenceInMonths, parseISO} from 'date-fns';
 import {API_URL} from '../fixtures';
 import {fulfillJson, worstCaseReply} from './api-mocks';
 
-export function balanceTrend(
+function balanceTrend(
   accounts: {id: string; start: number; step: number; rate?: number}[],
   months = 12,
 ): BankBalanceTrend {

@@ -332,22 +332,6 @@ export async function fingerOn(page: Page) {
   };
 }
 
-export async function expectWholeRowTarget(row: Locator) {
-  const fit = await row.evaluate((element: HTMLElement) => {
-    const list = element.parentElement!;
-    const box = element.getBoundingClientRect();
-    return {
-      left: Math.round(box.left - list.getBoundingClientRect().left - list.clientLeft),
-      width: Math.round(box.width - list.clientWidth),
-      height: box.height,
-    };
-  });
-  expect(fit.left).toBe(0);
-  expect(fit.width).toBe(0);
-  expect(fit.height).toBeGreaterThanOrEqual(64);
-  await expect(row.getByRole('button')).toHaveCount(0);
-}
-
 export async function expectNoHorizontalOverflow(page: Page) {
   await expect
     .poll(() =>
@@ -400,37 +384,6 @@ export async function wheelPage(over: Locator, by: number) {
 }
 
 export const pageColumn = (page: Page) => page.locator('main');
-
-export async function expectPanelBesidePage(page: Page, panel: Locator, what: string) {
-  const {width, height} = page.viewportSize()!;
-  await expect(panel).toBeVisible();
-  await animationsSettled(panel);
-  const top = await boxOf(page.getByRole('banner'));
-  const columnEdge = () =>
-    pageColumn(page).evaluate((element) => {
-      const box = element.getBoundingClientRect();
-      const viewport = element.querySelector<HTMLElement>('[data-page-scroller]')!;
-      const bar = element.querySelector(':scope > div > [data-orientation="vertical"]');
-      const edge = document.elementFromPoint(box.right - 2, box.y + box.height / 2);
-      const own =
-        matchMedia('(pointer: fine)').matches && viewport.scrollHeight > viewport.clientHeight
-          ? bar
-          : element;
-      return {right: box.right, inColumn: !!edge && !!own?.contains(edge)};
-    });
-  const panelBox = await boxOf(panel);
-  const below = top.y + top.height + 8;
-  expect(
-    {y: panelBox.y, height: panelBox.height, right: panelBox.x + panelBox.width},
-    what,
-  ).toEqual({y: below, height: height - below - 8, right: width - 8});
-  await expect
-    .poll(async () => {
-      const [box, edge] = await Promise.all([boxOf(panel), columnEdge()]);
-      return {gap: box.x - edge.right, edgeInColumn: edge.inColumn};
-    }, what)
-    .toEqual({gap: 8, edgeInColumn: true});
-}
 
 export async function expectOnPaper(panel: Locator) {
   await expect
@@ -724,32 +677,6 @@ export async function wheelIntoView(page: Page, locator: Locator) {
     expect(await inView()).toBe(true);
   }).toPass();
 }
-
-export const searchLine = (input: Locator) =>
-  input.evaluate((element) => {
-    const field = getComputedStyle(element);
-    const row = getComputedStyle(element.parentElement!);
-    return {
-      height: field.height,
-      fill: field.backgroundColor,
-      border: field.borderTopWidth,
-      outline: field.outlineStyle,
-      hairline: row.borderBottomWidth,
-      inset: row.paddingLeft,
-      spansPanel:
-        element.parentElement!.getBoundingClientRect().width ===
-        element.parentElement!.parentElement!.clientWidth,
-    };
-  });
-export const SEARCH_LINE = {
-  height: '44px',
-  fill: 'rgba(0, 0, 0, 0)',
-  border: '0px',
-  outline: 'none',
-  hairline: '1px',
-  inset: '12px',
-  spansPanel: true,
-};
 
 export const smallTargets = (scope: Locator) =>
   scope.evaluate((root) => {

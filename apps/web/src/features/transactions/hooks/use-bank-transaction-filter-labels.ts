@@ -49,10 +49,7 @@ function several(
   };
 }
 
-export function dateLabel(
-  range: NonNullable<BankTransactionFilterParams['date']>,
-  calendar: Calendar,
-) {
+function dateLabel(range: NonNullable<BankTransactionFilterParams['date']>, calendar: Calendar) {
   const preset = findDateFilterPreset(range, calendar);
   if (preset) return preset.label;
   const day = (date: string) => (hasFourDigitYear(date) ? datedDayLabel(date) : date);
