@@ -1,6 +1,7 @@
-import {hasKeyboard} from '@/hooks/use-height-above-keyboard';
+import {hasKeyboard, spaceBelowView} from '@/hooks/use-height-above-keyboard';
 
 const LIFT = '--notice-over-layer';
+const WAITS = 'data-waits-for-room';
 const BUTTONS = '[data-layer-buttons], [data-variant="primary"], [data-variant="negative"]';
 
 type Box = {left: number; right: number; top: number; bottom: number};
@@ -56,9 +57,10 @@ function place(notices: HTMLElement, layers: readonly HTMLElement[]): boolean {
   const bottom = Math.max(highest, clear);
   const {left, right, height} = notice;
   const placedNotice = {left, right, top: bottom - height, bottom};
-  const hasRoom = bottomClearOf(buttons, placedNotice, 0) === bottom;
+  const isWhole = bottom <= window.innerHeight - (spaceBelowView() ?? 0);
+  const hasRoom = isWhole && bottomClearOf(buttons, placedNotice, 0) === bottom;
   notices.style.setProperty(LIFT, `${window.innerHeight - bottom}px`);
-  notices.style.visibility = hasRoom ? '' : 'hidden';
+  notices.toggleAttribute(WAITS, !hasRoom);
   return hasRoom;
 }
 
@@ -96,7 +98,7 @@ export function placesNoticesOver(
     for (const layer of layers) layer.removeEventListener('scroll', follow, {capture: true});
     window.removeEventListener('resize', follow);
     notices.style.removeProperty(LIFT);
-    notices.style.visibility = '';
+    notices.removeAttribute(WAITS);
     onRoom(true);
   };
 }
