@@ -30,12 +30,13 @@ function EmptyFrame({dates}: {dates?: LabelledPoint[]}) {
   );
 }
 
-type PageRoom = {room?: ReactNode; dates?: LabelledPoint[]; hasNoChart?: boolean};
-type EmptyChartProps = EmptyWords & (({size?: 'page'} & PageRoom) | {size: 'section'});
+type EmptyChartProps = EmptyWords & {
+  room?: ReactNode;
+  dates?: LabelledPoint[];
+  hasNoChart?: boolean;
+};
 
-export function EmptyChart(props: EmptyChartProps) {
-  if (props.size === 'section') return <EmptyText {...props} />;
-  const {room, dates, hasNoChart = false, size = 'page', ...words} = props;
+export function EmptyChart({room, dates, hasNoChart = false, ...words}: EmptyChartProps) {
   return (
     <div>
       <HoldRoom
@@ -47,7 +48,7 @@ export function EmptyChart(props: EmptyChartProps) {
           ),
         ]}
       >
-        <EmptyText size={size} {...words} />
+        <EmptyText size='page' {...words} />
       </HoldRoom>
       {!hasNoChart && <EmptyFrame dates={dates} />}
     </div>

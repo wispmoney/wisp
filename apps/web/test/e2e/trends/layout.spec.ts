@@ -223,6 +223,7 @@ async function mockWorstTrends(page: Page) {
     lastPaymentDate: '2026-10-28',
     firstCountedDate: '2025-01-02',
     lastCountedDate: '2026-10-28',
+    lastShownDate: '2026-10-28',
     excluded: {missingBaseAmount: 0, leftOutOrHidden: 0},
     variants: [],
   });
@@ -662,6 +663,7 @@ const withoutCountedPayment = (counted: number, figures: Partial<MerchantGroup>)
     lastPaymentDate: null,
     firstCountedDate: counted > 0 ? '2025-10-02' : null,
     lastCountedDate: counted > 0 ? LAST_DATE : null,
+    lastShownDate: LAST_DATE,
     excluded: {missingBaseAmount: 0, leftOutOrHidden: 0},
     variants: [],
     ...figures,

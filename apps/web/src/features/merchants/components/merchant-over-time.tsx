@@ -3,9 +3,9 @@ import {type FocusEvent, useRef} from 'react';
 
 import {LoadingBars, TableButton} from '@/components/charts/bars-frame';
 import {ChartStage} from '@/components/charts/chart-stage';
-import {EmptyChart} from '@/components/charts/empty-chart';
 import {BarsTable, PeriodBars} from '@/components/charts/period-bars';
 import {Button} from '@/components/core/button';
+import {EmptyText} from '@/components/core/empty-text';
 import {FailedLoad} from '@/components/core/failed-load';
 import {WordBone} from '@/components/core/line-bone';
 import {PropertyGroup} from '@/components/core/property-row';
@@ -47,7 +47,8 @@ export function MerchantOverTime({
   periods: MerchantPeriodsRead;
   onTable?: () => void;
 }) {
-  const {interval, count, bars, failure, isEmpty, at, isPicked, pick, point, change} = periods;
+  const {interval, count, bars, failure, hasNoPeriods, isEmpty, at, isPicked, pick, point, change} =
+    periods;
   const drawing = drawingOf(merchant, periods);
   const chart = useRef<HTMLDivElement>(null);
   const table = useRef<HTMLSpanElement>(null);
@@ -60,7 +61,23 @@ export function MerchantOverTime({
     if (relatedTarget && !isPart(relatedTarget) && !tabs.current?.contains(relatedTarget))
       release();
   };
-  const isEmptyShown = isEmpty && !failure;
+  const empty = () => {
+    if (failure) return undefined;
+    if (hasNoPeriods) return <EmptyText title='No data yet' />;
+    if (!isEmpty) return undefined;
+    return (
+      <EmptyText
+        title={`No transactions in the last ${count} ${interval}s`}
+        detail={`The last one was on ${formatBankTransactionCompactDate(merchant.lastShownDate)}.`}
+        step={
+          <Button variant='text' onClick={() => change('year')}>
+            Show by year
+          </Button>
+        }
+      />
+    );
+  };
+  const words = empty();
   return (
     <PropertyGroup
       title={TITLE}
@@ -69,7 +86,7 @@ export function MerchantOverTime({
           <TableButton by={interval} onTable={bars?.length ? onTable : undefined} />
         </span>
       }
-      showsAction={!failure && !isEmpty}
+      showsAction={!failure && !words}
     >
       <div ref={tabs} onBlur={releaseOnLeave} className='pb-2.5'>
         <Tabs
@@ -80,18 +97,7 @@ export function MerchantOverTime({
         />
       </div>
       <div ref={chart} onBlur={releaseOnLeave}>
-        {isEmptyShown ? (
-          <EmptyChart
-            size='section'
-            title={`No transactions in the last ${count} ${interval}s`}
-            detail={`The last one was on ${formatBankTransactionCompactDate(merchant.lastCountedDate)}.`}
-            step={
-              <Button variant='text' onClick={() => change('year')}>
-                Show by year
-              </Button>
-            }
-          />
-        ) : (
+        {words ?? (
           <ChartStage
             loading={<LoadingBars tableInHeading {...drawing} count={count} />}
             loadingLabel='Loading spending over time'

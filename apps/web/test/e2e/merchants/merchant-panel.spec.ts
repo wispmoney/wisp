@@ -512,6 +512,33 @@ for (const {width, weeks} of [
       expect((await boxOf(interval('Year'))).y).toBeCloseTo(place.y, 0);
     });
 
+for (const {what, latest} of [
+  {
+    what: 'who has paid you since',
+    latest: burgerPayment('2026-10-12', '20.00', BURGER_NL, {category: 'INCOME'}),
+  },
+  {what: 'that refunded you since', latest: burgerPayment('2026-10-12', '4.00')},
+  {
+    what: 'with a newer payment left out of totals',
+    latest: burgerPayment('2026-10-12', '-4.00', BURGER_NL, {leftOutOfTotals: true}),
+  },
+])
+  test(`a merchant last paid two years ago ${what} opens on its months, and its weeks are drawn too`, async ({
+    page,
+    bankData,
+  }) => {
+    const paid = ['2024-08-10', '2024-07-10'].map((day) => burgerPayment(day, '-8.00'));
+    await bankData(fetchedToday([latest, ...paid]));
+    const {details} = await openBurger(page);
+    const {overTime, interval, chart} = details;
+    await expect(chart).toBeVisible();
+    await expect(interval('Month')).toHaveAttribute('aria-selected', 'true');
+    await interval('Week').click();
+    await expect(interval('Week')).toHaveAttribute('aria-selected', 'true');
+    await expect(chart).toBeVisible();
+    await expect(overTime.getByText(/^No transactions/)).toHaveCount(0);
+  });
+
 test('a merchant last paid before the years its chart can show has no chart', async ({
   page,
   bankData,

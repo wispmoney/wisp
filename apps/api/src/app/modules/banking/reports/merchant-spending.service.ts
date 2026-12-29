@@ -101,6 +101,7 @@ type VariantRow = {
 	counted: number;
 	firstDate: string | null;
 	lastDate: string | null;
+	lastShownDate: string | null;
 	firstPaymentDate: string | null;
 	lastPaymentDate: string | null;
 	countedPaymentDays: string[];
@@ -410,6 +411,10 @@ export class MerchantSpendingService {
 			.addSelect(`to_char(MIN("transaction"."date"), 'YYYY-MM-DD')`, 'firstDate')
 			.addSelect(`to_char(MAX("transaction"."date"), 'YYYY-MM-DD')`, 'lastDate')
 			.addSelect(
+				`to_char(MAX("transaction"."date") FILTER (WHERE NOT ${SQL_HIDDEN_ACCOUNT}), 'YYYY-MM-DD')`,
+				'lastShownDate',
+			)
+			.addSelect(
 				`to_char(MIN("transaction"."date") FILTER (WHERE ${SQL_SPENDING} AND ${DEBIT}), 'YYYY-MM-DD')`,
 				'firstPaymentDate',
 			)
@@ -599,6 +604,7 @@ function toGroup(
 			.sort();
 	const firstDates = dates((row) => row.firstDate);
 	const lastDates = dates((row) => row.lastDate);
+	const lastShownDates = dates((row) => row.lastShownDate);
 	const firstPaymentDates = dates((row) => row.firstPaymentDate);
 	const lastPaymentDates = dates((row) => row.lastPaymentDate);
 	const countedDays = rows.flatMap((row) => (paymentCount > 0 ? row.countedPaymentDays : row.countedDays)).sort();
@@ -628,6 +634,7 @@ function toGroup(
 		lastPaymentDate: lastPaymentDates.at(-1) ?? null,
 		firstCountedDate: countedDays[0] ?? null,
 		lastCountedDate: countedDays.at(-1) ?? null,
+		lastShownDate: lastShownDates.at(-1) ?? null,
 		excluded: {
 			missingBaseAmount: count((row) => row.missingBaseAmount),
 			leftOutOrHidden: count((row) => row.leftOutOrHidden),

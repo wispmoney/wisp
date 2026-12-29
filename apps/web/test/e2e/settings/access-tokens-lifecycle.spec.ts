@@ -194,15 +194,32 @@ for (const width of [320, 1440])
       await expect(connect).toBeVisible();
       const place = await boxOf(connect);
 
-      let fails = true;
-      await errorReply(page, `${API_URL}/personal-access-tokens`, {when: () => fails});
+      let answer: 'an error' | 'too many requests' | 'the tokens' = 'an error';
+      const read = `${API_URL}/personal-access-tokens`;
+      await errorReply(page, read, {when: () => answer === 'an error'});
+      await rateLimited(page, read, {
+        body: {
+          statusCode: 429,
+          message: 'Too many requests',
+          retryAfterSeconds: 59 * 60,
+        },
+        when: () => answer === 'too many requests',
+      });
       await page.reload();
       await expect(tokens.getByRole('alert')).toContainText("Couldn't load access tokens", {
         timeout: 15_000,
       });
       expect(await boxOf(connect), 'failed').toEqual(place);
 
-      fails = false;
+      answer = 'too many requests';
+      await tokens.getByRole('button', {name: 'Try again'}).click();
+      await expect(tokens.getByRole('alert')).toHaveText(
+        "Couldn't load access tokens. Too many requests. Try again in about 59 minutes.",
+        {timeout: 15_000},
+      );
+      expect(await boxOf(connect), 'too many requests').toEqual(place);
+
+      answer = 'the tokens';
       await tokens.getByRole('button', {name: 'Try again'}).click();
       await expect(tokens.getByRole('alert')).toHaveCount(0);
       expect(await boxOf(connect), 'loaded').toEqual(place);

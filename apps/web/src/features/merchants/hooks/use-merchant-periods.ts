@@ -47,7 +47,10 @@ export function useMerchantPeriods(
     pickedStart,
     bars,
     failure,
-    isEmpty: periods?.every((period) => period.count === 0) ?? false,
+    hasNoPeriods: periods?.length === 0,
+    isEmpty: Boolean(
+      periods?.length && merchant?.lastShownDate && merchant.lastShownDate < periods[0].start,
+    ),
     at: at < 0 ? Math.max(0, (bars?.length ?? 0) - 1) : at,
     isPicked: picked !== undefined,
     read: merchant && read && {...periodTotal(merchant, read), name},

@@ -4,7 +4,7 @@ import {KeyRound} from 'lucide-react';
 import {useRef} from 'react';
 
 import {Button} from '@/components/core/button';
-import {FailedLoad} from '@/components/core/failed-load';
+import {FailedLoad, FailedLoadRoom} from '@/components/core/failed-load';
 import {HoldRoom} from '@/components/core/hold-room';
 import {WordBone} from '@/components/core/line-bone';
 import {Mark} from '@/components/core/mark';
@@ -21,6 +21,7 @@ import {RevokeTokenDialog} from './revoke-token-dialog';
 import {useOpenCreateToken} from './use-open-create-token';
 
 const EXPIRES_SOON_DAYS = 14;
+const LOAD_FAILED = "Couldn't load access tokens";
 const NO_TOKENS = 'No access tokens yet.';
 const TOKEN_WORDS = [{title: 'Example integration', detail: 'Last used yesterday'}];
 
@@ -61,8 +62,7 @@ export function TokenList({
   const {list, asked, ask, dialog} = useRowQuestion<PersonalAccessToken>(create);
 
   const content = () => {
-    if (!tokens && failure)
-      return <FailedLoad size='line' title="Couldn't load access tokens" failure={failure} />;
+    if (!tokens && failure) return <FailedLoad size='line' title={LOAD_FAILED} failure={failure} />;
     if (!tokens)
       return (
         <div role='status'>
@@ -126,6 +126,7 @@ export function TokenList({
               rows={TOKEN_WORDS}
               count={Math.max(size, 1)}
             />,
+            <FailedLoadRoom key='failed' title={LOAD_FAILED} />,
           ]}
         >
           {content()}

@@ -1,11 +1,11 @@
 import {ChevronRight} from 'lucide-react';
 import {useMemo, useState} from 'react';
 
-import {EmptyChart} from '@/components/charts/empty-chart';
 import {LineChart} from '@/components/charts/line-chart';
 import {ChartRoom} from '@/components/charts/plot-frame';
 import type {ZeroLine} from '@/components/charts/value-scale';
 import {Button, LinkWords, TextLink} from '@/components/core/button';
+import {EmptyText} from '@/components/core/empty-text';
 import {HoldRoom} from '@/components/core/hold-room';
 import {BoneOver, WordBone} from '@/components/core/line-bone';
 import {TEXT_LOOK, TEXT_ROOM} from '@/components/core/text-look';
@@ -142,11 +142,7 @@ export function ReadingLine({
       );
     if (!isLoading && words.noChart)
       return (
-        <EmptyChart
-          size='section'
-          title={words.noChart}
-          detail='It appears once your bank or a file gives one.'
-        />
+        <EmptyText title={words.noChart} detail='It appears once your bank or a file gives one.' />
       );
     return (
       <ChartRoom
