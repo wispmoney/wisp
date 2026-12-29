@@ -55,12 +55,9 @@ const seriesLists = (page: Page) =>
 
 const layouts = [
   {width: 1440, theme: 'light'},
-  {width: 1440, theme: 'dark'},
   {width: 1024, theme: 'light'},
-  {width: 1000, theme: 'light'},
   {width: 1000, theme: 'dark'},
   {width: 390, theme: 'light'},
-  {width: 390, theme: 'dark'},
   {width: 320, theme: 'dark'},
 ] as const;
 

@@ -329,6 +329,7 @@ describe('Hosted MCP tools', () => {
 				waiting: 0,
 				waitingUntil: null,
 				waitingLast: null,
+				uncategorizedNewestAt: expect.any(String),
 			});
 			expect(JSON.parse(await replyText('list_categories', {}))).toEqual(
 				expect.arrayContaining([
