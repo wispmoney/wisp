@@ -54,9 +54,13 @@ export function RemoveAccountDialog({
   const online = useIsOnline();
   const [typed, setTyped] = useState('');
   const [wasOpen, setWasOpen] = useState(open);
+  const [offersHiding, setOffersHiding] = useState(!account.isHidden);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) setTyped('');
+    if (open) {
+      setTyped('');
+      setOffersHiding(!account.isHidden);
+    }
   }
   const deleting = useFailureReport(`Couldn't delete ${name}. Try again.`, {
     toastId: `account-remove-failed-${account.id}`,
@@ -142,14 +146,18 @@ export function RemoveAccountDialog({
       whyOff={online || isDeleting ? undefined : offlineReason('delete')}
       failure={deleting.inPlace}
       onConfirm={() => void remove()}
-      other={{
-        label: 'Hide it instead',
-        busyLabel: 'Hiding…',
-        busy: isHiding,
-        disabled: account.isHidden || !online,
-        failure: hiding.inPlace,
-        onSelect: () => void hide(),
-      }}
+      other={
+        offersHiding
+          ? {
+              label: 'Hide it instead',
+              busyLabel: 'Hiding…',
+              busy: isHiding,
+              disabled: account.isHidden || !online,
+              failure: hiding.inPlace,
+              onSelect: () => void hide(),
+            }
+          : undefined
+      }
     >
       <FactsList
         facts={[

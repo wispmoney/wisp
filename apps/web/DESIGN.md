@@ -16,9 +16,8 @@ The phone comes first: one hand, often ten seconds.
 
 ## Colour
 
-- **Neutrals** are near-white and near-black with a trace of warmth.
+- **Neutrals** are near-white and near-black with a trace of warmth; both themes are finished designs.
 - **Mulberry** means "you can act on this" or "you are here". It never decorates.
-- **Both themes are finished designs**.
 - **Colour never speaks alone.** Direction, status and selection also have a word, sign or icon; incoming money a plus. Problems never use the spending colour.
 - **The attention colour** means that something still works but is late, old, incomplete or ends soon, and that someone can do something about it. **The negative colour** is for what was refused, failed or expired, for destructive actions and for an amount that went the wrong way.
 - **Categories** keep one colour and icon everywhere. A logo never replaces the category's name.
@@ -83,7 +82,7 @@ A phone sheet and a desktop panel or popover share content and unfinished input.
 ## Controls
 
 - A view has one filled button: the action that finishes the task. Its label names the result ("Show 6 transactions"). At a layer's foot, equal room below and beside.
-- Light actions (Clear, Reconnect) are coloured text in line with the text around; the press area never covers the next word. Unusable, it keeps place and focus, greyed. Icon buttons have a soft fill and spoken name.
+- Light actions (Clear, Reconnect) are coloured text in line with the text around; the press area never covers the next word. A control that can't be used now (offline, busy) keeps place and focus, greyed; a choice that can never apply to this item isn't shown. Icon buttons have a soft fill and spoken name.
 - A control has one place; a chip may show its choice and open it.
 - Rows and options share one neutral hover tint. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, its value stays on its label's line and ends in "…", down to the room of a short word, then the label does; the details may wrap it. Keyboard focus is one uncovered outline.
 - Pressing, hovering, focusing or loading moves nothing; the dock changes only inside its place.
@@ -93,7 +92,7 @@ A phone sheet and a desktop panel or popover share content and unfinished input.
 
 A round mark only decorates. One part draws each kind.
 
-- **A payment or a merchant** (`PaymentMark`, `MerchantMark`), in any row: a logo wins, in its colours, with a thin ring. Without one, the circle is solid in the category's colour, light in the dark theme. A payment has its category's icon and colour, a merchant its name's first letter or digit in its main category's colour. Without a category it is grey: a payment has a question mark, a merchant keeps its letter. Payments outside Wisp have none.
+- **A payment or a merchant** (`PaymentMark`, `MerchantMark`), in any row: a logo wins, in its colours, with a thin ring. Without one, the circle is solid in the category's colour, light in the dark theme. A payment has its category's icon and colour, a merchant its name's first letter or digit in its main category's colour. Without a category it is grey: a payment has a question mark, a merchant its letter. Payments outside Wisp have none.
 - **A category by itself** (`CategoryMark`): its icon in its own colour on a pale circle.
 - **A tag** is a small neutral label, its name after a dot in its colour (`TagLabel`). In tooltips, dot and name; a whole one opens none. Without room, an icon in the first tag's colour stands for them, with their number from two on.
 - **An account** (`BankMark`) has its bank's logo or initials; its type is in words.

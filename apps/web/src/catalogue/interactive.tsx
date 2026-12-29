@@ -306,32 +306,52 @@ function TallDemo() {
   );
 }
 
-function CentredDemo({hasFailed = false}: {hasFailed?: boolean}) {
+function CentredDemo() {
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button
-        data-sample={hasFailed ? 'centred-failed-open' : 'centred-open'}
+        data-sample='centred-open'
         variant='soft'
         onClick={(event) => {
           setOpener(event.currentTarget);
           setOpen(true);
         }}
       >
-        {hasFailed ? 'Change an email' : 'Change a name'}
+        Change a name
+      </Button>
+      <Layer centred open={open} title='Change name' opener={opener} onClose={() => setOpen(false)}>
+        <LayerIntro>As high as what is in it</LayerIntro>
+      </Layer>
+    </>
+  );
+}
+
+function FailedIntroDemo() {
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        data-sample='centred-failed-open'
+        variant='soft'
+        onClick={(event) => {
+          setOpener(event.currentTarget);
+          setOpen(true);
+        }}
+      >
+        Change an email
       </Button>
       <Layer centred open={open} title='Change name' opener={opener} onClose={() => setOpen(false)}>
         <LayerIntro
           failure={
-            hasFailed && (
-              <FailedLoad
-                size='line'
-                isInForm
-                title={CHECK_FAILED}
-                failure={{error: null, retry: () => undefined}}
-              />
-            )
+            <FailedLoad
+              size='line'
+              isInForm
+              title={CHECK_FAILED}
+              failure={{error: null, retry: () => undefined}}
+            />
           }
           room={<FailedLineRoom title={CHECK_FAILED} />}
         >
@@ -1937,7 +1957,7 @@ export function Interactive() {
           </Specimen>
           <Specimen state='A form, in a dialog on a wide screen'>
             <CentredDemo />
-            <CentredDemo hasFailed />
+            <FailedIntroDemo />
           </Specimen>
           <Specimen state='Held open until an answer arrives; what is shown once stays through a press outside'>
             <HeldLayersDemo />
