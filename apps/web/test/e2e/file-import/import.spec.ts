@@ -231,7 +231,7 @@ test.describe('importing statement files', () => {
     await expect(found).toContainText('Matched');
     await expect(found).toContainText('Example Bank · Current account · EUR · 5 transactions');
     await expect(found.getByRole('textbox', {name: 'Account name'})).toHaveValue('Example Holder');
-    await expect(dialog.getByText('No transactions are saved until you import.')).toBeVisible();
+    await expect(dialog.getByRole('button', {name: 'Import 3 transactions'})).toBeEnabled();
     expect(sent.previews.map((request) => sentForm(request).files)).toEqual([
       ['statement-may.xml', 'statement-june.xml', 'statement-july.xml'],
     ]);
@@ -419,6 +419,24 @@ test.describe('importing statement files', () => {
       /^2 Mar – 10 Mar 2026\s*-€75\.00 not in Wisp$/,
     ]);
     await expect(files.sheet.getByText('2 transactions', {exact: true})).toBeVisible();
+    const drawn = await gaps.evaluate((frame) => {
+      const edge = frame.getBoundingClientRect();
+      const around = [...frame.parentElement!.parentElement!.querySelectorAll('*')]
+        .filter((part) => !frame.contains(part))
+        .flatMap((part) => {
+          const {top, bottom} = part.getBoundingClientRect();
+          const {borderTopWidth, borderBottomWidth} = getComputedStyle(part);
+          return [
+            ...(parseFloat(borderTopWidth) > 0 ? [top] : []),
+            ...(parseFloat(borderBottomWidth) > 0 ? [bottom] : []),
+          ];
+        });
+      return {
+        frame: getComputedStyle(frame).borderTopWidth,
+        linesBeside: around.filter((y) => y > edge.top - 24 && y < edge.bottom + 24),
+      };
+    });
+    expect(drawn).toEqual({frame: '1px', linesBeside: []});
 
     await gaps.getByRole('button', {name: 'Add a statement'}).click();
     await expect(gaps).toBeHidden();

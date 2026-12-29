@@ -43,7 +43,7 @@ import {
 } from '@/components/core/menu';
 import {notice} from '@/components/core/notice';
 import {PageSwitch} from '@/components/core/page-switch';
-import {Row} from '@/components/core/row';
+import {Row, RowCheckbox, RowCheckboxBones} from '@/components/core/row';
 import {type SearchItem, SearchList} from '@/components/core/search-list';
 import {Select} from '@/components/core/select';
 import {StepMovement} from '@/components/core/step-movement';
@@ -495,6 +495,28 @@ function FromStartDemo() {
         onClose={() => setOpen(false)}
       >
         <p className='text-copy text-ink-soft'>Daily spending</p>
+      </Layer>
+    </div>
+  );
+}
+
+function RoomyDemo() {
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <div className='flex'>
+      <Button
+        data-sample='roomy-open'
+        variant='text'
+        onClick={(event) => {
+          setOpener(event.currentTarget);
+          setOpen(true);
+        }}
+      >
+        To do
+      </Button>
+      <Layer roomy open={open} title='To do' opener={opener} onClose={() => setOpen(false)}>
+        <p className='text-copy text-ink-soft'>Rows with an action and a close button</p>
       </Layer>
     </div>
   );
@@ -1284,11 +1306,12 @@ function TabsDemo() {
         <div data-sample='tabs-alert' className='max-w-64'>
           <Tabs
             label='Kind with something late'
-            value='bills'
+            canAlert
+            value='income'
             onValueChange={() => undefined}
             items={[
-              {value: 'bills', label: 'Bills'},
-              {value: 'income', label: 'Income', alert: '1 late'},
+              {value: 'bills', label: 'Bills', alert: '1 late'},
+              {value: 'income', label: 'Income'},
             ]}
           />
         </div>
@@ -1340,6 +1363,7 @@ function TabsDemo() {
         <div data-sample='page-switch'>
           <PageSwitch
             label='Kind under a title'
+            canAlert
             value='bills'
             onValueChange={() => undefined}
             items={[
@@ -1349,7 +1373,7 @@ function TabsDemo() {
           />
         </div>
       </Specimen>
-      <Specimen state='Four, in pairs where they do not fit'>
+      <Specimen state='Four, on two lines where they do not fit'>
         <div data-sample='tabs-pairs' className='max-w-60'>
           <Tabs
             label='Views'
@@ -1372,7 +1396,6 @@ function TabsDemo() {
       <Specimen state='Five that wrap where they do not fit'>
         <div data-sample='tabs-wrap' className='max-w-60'>
           <Tabs
-            wraps
             label='Length'
             value={span}
             onValueChange={setSpan}
@@ -1451,6 +1474,7 @@ function SwitchStates() {
           data-sample='switch-hover'
           data-force='hover'
           label='Include other visits'
+          detail='4 more at Example Shop'
           checked={false}
           onCheckedChange={() => undefined}
         />
@@ -1460,6 +1484,7 @@ function SwitchStates() {
           data-sample='switch-focus'
           data-force='focus'
           label='Include other visits'
+          detail='4 more at Example Shop'
           checked={false}
           onCheckedChange={() => undefined}
         />
@@ -1469,6 +1494,7 @@ function SwitchStates() {
           data-sample='switch-press'
           data-force='hover press'
           label='Include other visits'
+          detail='4 more at Example Shop'
           checked={false}
           onCheckedChange={() => undefined}
         />
@@ -1477,6 +1503,7 @@ function SwitchStates() {
         <Switch
           data-sample='switch-disabled'
           label='Include other visits'
+          detail='4 more at Example Shop'
           checked
           disabled
           onCheckedChange={() => undefined}
@@ -1557,6 +1584,71 @@ function CheckboxStates() {
   );
 }
 
+function RowCheckboxStates() {
+  const [on, setOn] = useState(false);
+  return (
+    <Specimens>
+      <Specimen state='A group and its rows, one of them ticked'>
+        <div className='divide-y divide-rule'>
+          <RowCheckbox
+            data-sample='row-checkbox-group'
+            checked={false}
+            mixed
+            title='Example Pocket'
+            detail='2 transactions'
+            onCheckedChange={() => undefined}
+          />
+          <RowCheckbox
+            data-sample='row-checkbox-part'
+            isPartOfAbove
+            checked
+            title='Round-up'
+            detail='20 Dec'
+            value='-€0.50'
+            onCheckedChange={() => undefined}
+          />
+          <RowCheckbox
+            data-sample='row-checkbox-incoming'
+            isPartOfAbove
+            incoming
+            checked={false}
+            title={LONG_NAME}
+            detail='19 Dec'
+            value='+€1,234,567.89'
+            onCheckedChange={() => undefined}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='A row by itself'>
+        <RowCheckbox
+          data-sample='row-checkbox'
+          checked={on}
+          title='Example Fee'
+          detail='16 Dec'
+          value='-€30.00'
+          onCheckedChange={setOn}
+        />
+      </Specimen>
+      <Specimen state='While it is saved'>
+        <RowCheckbox
+          data-sample='row-checkbox-busy'
+          busy
+          checked
+          title='Example Fee'
+          detail='16 Dec'
+          value='-€30.00'
+          onCheckedChange={() => undefined}
+        />
+      </Specimen>
+      <Specimen state='Loading'>
+        <div data-sample='row-checkbox-bones'>
+          <RowCheckboxBones count={2} />
+        </div>
+      </Specimen>
+    </Specimens>
+  );
+}
+
 const NOTE_FAILED = "Couldn't save the note. Try again.";
 
 function FieldStates() {
@@ -1608,6 +1700,11 @@ function FieldStates() {
       <Specimen state='Search'>
         <div data-sample='search'>
           <SearchField label='Search transactions' placeholder='Search transactions' />
+        </div>
+      </Specimen>
+      <Specimen state='Search, its words too long for the field'>
+        <div data-sample='search-short-hint' className='w-48'>
+          <SearchField label='Search pages, merchants and transactions' shortHint='Search' />
         </div>
       </Specimen>
       <Specimen state='Search, focus'>
@@ -1829,6 +1926,9 @@ export function Interactive() {
           <Specimen state='Above its button on a wide screen'>
             <AboveDemo />
           </Specimen>
+          <Specimen state='Wider, for rows with two buttons'>
+            <RoomyDemo />
+          </Specimen>
           <Specimen state='From the left edge of its button'>
             <FromStartDemo />
           </Specimen>
@@ -1890,6 +1990,7 @@ export function Interactive() {
 
       <Chapter id='checkboxes' title='Checkboxes'>
         <CheckboxStates />
+        <RowCheckboxStates />
       </Chapter>
 
       <Chapter id='fields' title='Fields'>

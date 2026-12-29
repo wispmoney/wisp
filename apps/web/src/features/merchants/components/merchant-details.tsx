@@ -38,7 +38,7 @@ import {firstFacts, merchantFacts, merchantTotal, statementNames} from '../utils
 import type {MerchantInterval} from '../utils/merchant-periods';
 import {MerchantOverTime, MerchantPeriodsTable, OverTimeBones} from './merchant-over-time';
 
-export type MerchantDetailsProps = {
+type MerchantDetailsProps = {
   id: string;
   isTable?: boolean;
   onTable?: (interval: MerchantInterval) => void;

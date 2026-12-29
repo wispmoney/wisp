@@ -6,13 +6,13 @@ Rules the frontend code follows but does not state. What screens show: `PRODUCT.
 
 Code imports only from its own folder and from lower layers.
 
-| Layer        | Holds                                                                                                                                                         |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Shared    | Components, charts, hooks and utilities that know no feature                                                                                                  |
-| 2. `banking` | Bank data every screen needs: requests, saved-data keys and refreshing, account and category names, logos                                                     |
-| 3. Parts     | What several screens use: `transactions`, `merchants`, `file-import`, `add-data`, `reporting-currency`, `notifications`, `support`, `install`, `quick-search` |
-| 4. Screens   | `home`, `trends`, `upcoming`, `accounts`, `settings`, `auth`, `operator`, each named after what the screen is called. They don't import each other            |
-| 5. App       | Navigation (`src/components/shell`) and routes                                                                                                                |
+| Layer        | Holds                                                                                                                                                                  |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Shared    | Components, charts, hooks and utilities that know no feature                                                                                                           |
+| 2. `banking` | Bank data every screen needs: requests, saved-data keys and refreshing, account and category names, logos                                                              |
+| 3. Parts     | What several screens use: `transactions`, `merchants`, `file-import`, `add-data`, `reporting-currency`, `notifications`, `support`, `install`, `quick-search`, `to-do` |
+| 4. Screens   | `home`, `trends`, `upcoming`, `accounts`, `settings`, `auth`, `operator`, each named after what the screen is called. They don't import each other                     |
+| 5. App       | Navigation (`src/components/shell`) and routes                                                                                                                         |
 
 - `eslint-rules/layers.js` places every folder. New code goes in the folders of this table. The catalogue may import anything.
 - A part imports another part only as `PART_IMPORTS` in `eslint.config.js` lists, one way and without loops. Move what both need to a lower layer before adding a pair.
@@ -37,7 +37,7 @@ Code imports only from its own folder and from lower layers.
 - A component arrives with named samples and measurements: `test/unit/catalogue-samples.spec.ts` asks for states code uses; add hover, focus, press, long text. A sample goes inside a `Chapter`, whose `id` is its section, and a test opens only the sections it looks at (`test/utils/catalogue.ts`). Name a new component's section in `test/catalogue/component-sections.ts`, or its test loads the whole page.
 - A phone sheet and a desktop panel or popover render the same content component. Unfinished input lives above both, so crossing 1000 px keeps it, and is dropped when the signed-in person changes.
 - `cn` (`src/utils/cn.ts`) must list every named type style, weight and shadow, or merging drops it.
-- Parts in `src/components/ui` (Radix, vaul, cmdk) serve screens not rebuilt yet. Don't use them in new work; delete each with its last user. See "Older parts".
+- Parts in `src/components/ui` (Radix, vaul) serve screens not rebuilt yet. Don't use them in new work; delete each with its last user. See "Older parts".
 
 ## Feedback: one message per event
 
@@ -87,7 +87,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 ## Phone layouts
 
 - On an upright Android phone, Wisp draws edge to edge (`src/utils/edge-to-edge.ts`), so `env(safe-area-inset-bottom)` is the strip under its gesture bar, not painted light. Held sideways it does not: an installed app would run under the side camera cutout. Anything fixed to its bottom pads with that inset. iPhones keep the default and fill the home-indicator strip with the page background.
-- Touch targets inside composite controls still need 44px on phones (`max-sm:h-12` on the balance field in `src/features/file-import/components/account-balance.tsx`); `DESIGN.md` names the one exception.
+- Touch targets inside composite controls still need 44px on phones; `DESIGN.md` names the one exception.
 - Phones cannot hover: no information only in a `title`.
 - Ordinary dialogs and drawers scroll whole once the window is too short; one that scrolls only its body, under a fixed header, passes `ownScroll`.
 
@@ -160,7 +160,7 @@ Every text a person reads follows the repository's `docs/wording.md`.
 - `invalidateBankDerivedData` (`src/features/banking/api/invalidate-bank-derived-data.ts`) lists every cache derived from bank transactions; a new derived query goes under one of its roots. Empty answers from before the first transactions are dropped: a section would stay closed until its new one lands.
 - A finished sync marks that data stale only when a connection leaves its in-progress status or its `lastSyncedAt` advances (`hasSyncAdvanced`), never on a first read or an unchanged poll.
 - Spending's reads on Home and Trends poll on `HOME_REFRESH_INTERVAL_MS`: categorization and currency conversion finish without a signal.
-- `src/utils/saved-data.ts` alone says whether data is from this page load or within the offline limit; the current account says whose it is; `useCurrentAccountId` keys per-person browser state (the waiting note, unfinished corrections). `src/utils/storage.ts` reads and writes browser storage, which may be refused; only the offline persister writes directly.
+- `src/utils/saved-data.ts` alone says whether data is from this page load or within the offline limit; the current account says whose it is; `useCurrentAccountId` keys per-person browser state (unfinished corrections). `src/utils/storage.ts` reads and writes browser storage, which may be refused; only the offline persister writes directly.
 - A changed reporting currency, from any tab or device, or its amounts becoming ready drops every cached money figure (`resetMoneyFigures`): old figures would be added to new ones under the new name. A money response naming another currency, or none, reads the settings again; one landing meanwhile is checked after it. The chooser checks the noted and the cached currency: a read can cache the new one before a choice's answer.
 - Figures by the owner's month, a merchant's included, are read with `readScoped` (Upcoming keeps calendar months): an answer with another start day than the account's waits for an account read. A changed day drops them (`watchMonthStart`).
 - Categorize reads under its own root, one key per opening: only a changed currency drops them.
@@ -168,6 +168,7 @@ Every text a person reads follows the repository's `docs/wording.md`.
 - Writes to a transaction go through `writeTransactions` (`src/features/banking/api/transaction-writes.ts`), one at a time per transaction; reads begun before an answer are read again. The server decides membership and totals.
 - `useCurrentAccount` reads only query fields that change with the account: TanStack Query re-renders per field read, so `isFetching` would push the stale account into the router context.
 - A read that a write waits for runs in its mutation or `useAwaitedRead`: a query pauses offline, a bare request misses an ended session.
+- A question before a deletion or a merge states and allows only what a read begun after opening says (`src/hooks/use-fresh-answer.ts`): from cached data someone would delete more than they were told.
 - A finished request, password included, goes after one second (`src/query-client.ts`).
 - `keepPreviousData` is set per query. Where a period label or a total is shown, gate on `isPlaceholderData` (as in `src/features/transactions/components/transactions-page.tsx`), so old figures never stand under a new label.
 - A Transactions filter that reaches the API is a `bankTransactionFilterSchema` field, listed by `BANK_TRANSACTION_FILTER_KEYS` (`src/features/banking/types/bank-transaction.ts`); others miss the request, Clear filters and chips. The Filters count includes the dates and leaves out the search and the order.

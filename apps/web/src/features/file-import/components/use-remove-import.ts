@@ -1,27 +1,38 @@
-import {BANK_IMPORT_REQUEST_ERROR_COPY, type BankImportSummary} from '@wisp/contracts';
+import {
+  BANK_IMPORT_REQUEST_ERROR_COPY,
+  type BankConnection,
+  type BankImportSummary,
+} from '@wisp/contracts';
 
 import {notice} from '@/components/core/notice';
 import {errorCode} from '@/utils/api';
+import {areAmountsHidden} from '@/utils/hidden-amounts';
 
 import {useRemoveBankImport} from '../api/use-remove-bank-import';
 import {removeDescription} from '../utils/import-format';
-import {importAccountName, useKnownAccounts} from './use-known-accounts';
+import {importAccountName, knownAccounts} from './use-known-accounts';
 
 export const REMOVE_FAILED = "Couldn't delete the import. Try again.";
 
+export function removalOf(
+  summary: BankImportSummary | undefined,
+  connections: BankConnection[] | undefined,
+) {
+  const known = knownAccounts(connections, areAmountsHidden());
+  const accounts = summary?.accounts ?? [];
+  return {
+    description: removeDescription(
+      {rowsAdded: summary?.rowsAdded},
+      {intoSyncedAccount: accounts.some((account) => known.get(account.id)?.synced)},
+    ),
+    accounts: accounts
+      .filter(({removedWithImport}) => removedWithImport)
+      .map((account) => ({id: account.id, name: importAccountName(account, known)})),
+  };
+}
+
 export function useRemoveImport() {
   const {removeBankImport, isPending} = useRemoveBankImport();
-  const {known} = useKnownAccounts();
-
-  const describe = (summary: BankImportSummary) =>
-    removeDescription(summary, {
-      intoSyncedAccount: summary.accounts.some((account) => known.get(account.id)?.synced),
-    });
-
-  const removedWith = (summary: BankImportSummary) =>
-    summary.accounts
-      .filter(({removedWithImport}) => removedWithImport)
-      .map((account) => ({id: account.id, name: importAccountName(account, known)}));
 
   const remove = async (summary: BankImportSummary) => {
     const id = `bank-import-removed-${summary.id}`;
@@ -36,5 +47,5 @@ export function useRemoveImport() {
     }
   };
 
-  return {remove, describe, removedWith, isPending};
+  return {remove, isPending};
 }

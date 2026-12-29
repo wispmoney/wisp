@@ -10,6 +10,7 @@ import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.da
 import {expect, test, transactionDetails, transactionList} from '../../fixtures';
 import {failLaterPages, holdRequests} from '../../utils/api-mocks';
 import {
+  allOf,
   animationsSettled,
   atLargeText,
   boxOf,
@@ -76,8 +77,10 @@ async function expectMonthLabelsFit(page: Page) {
   await expectLoaded(paymentChart(page));
   await animationsSettled(detail(page));
   const chart = await boxOf(paymentChart(page));
-  const bars = await Promise.all((await paymentChart(page).locator('[data-bar]').all()).map(boxOf));
-  const labels = await Promise.all((await monthLabels(page).all()).map(boxOf));
+  const bars = await Promise.all(
+    (await allOf(paymentChart(page).locator('[data-bar]'))).map(boxOf),
+  );
+  const labels = await Promise.all((await allOf(monthLabels(page))).map(boxOf));
   const middle = ({x, width}: {x: number; width: number}) => x + width / 2;
   for (const [at, box] of labels.entries()) {
     if (at > 0) expect(box.x).toBeGreaterThan(labels[at - 1].x + labels[at - 1].width);

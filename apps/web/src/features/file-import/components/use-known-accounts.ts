@@ -15,26 +15,28 @@ export type KnownAccount = {
   connection: Pick<BankConnection, 'aspspName' | 'aspspCountry'>;
 };
 
+export function knownAccounts(connections: BankConnection[] | undefined, areHidden: boolean) {
+  const names = accountNames(
+    realAccountNames((connections ?? []).flatMap(({bankAccounts}) => bankAccounts)),
+    areHidden,
+  );
+  const accounts = new Map<string, KnownAccount>();
+  for (const connection of connections ?? []) {
+    for (const account of connection.bankAccounts)
+      accounts.set(account.id, {
+        name: names.get(account.id)!,
+        synced: !isFileConnection(connection),
+        account,
+        connection,
+      });
+  }
+  return accounts;
+}
+
 export function useKnownAccounts() {
   const {data: connections, isFetching} = useQuery(bankConnectionsQueryOptions);
   const areHidden = areAmountsHidden();
-  const known = useMemo(() => {
-    const names = accountNames(
-      realAccountNames((connections ?? []).flatMap(({bankAccounts}) => bankAccounts)),
-      areHidden,
-    );
-    const accounts = new Map<string, KnownAccount>();
-    for (const connection of connections ?? []) {
-      for (const account of connection.bankAccounts)
-        accounts.set(account.id, {
-          name: names.get(account.id)!,
-          synced: !isFileConnection(connection),
-          account,
-          connection,
-        });
-    }
-    return accounts;
-  }, [connections, areHidden]);
+  const known = useMemo(() => knownAccounts(connections, areHidden), [connections, areHidden]);
   return {known, isFetching};
 }
 

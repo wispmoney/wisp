@@ -47,9 +47,11 @@ export type LayerProps = {
   above?: boolean;
   startsAtOpener?: boolean;
   tall?: boolean;
+  roomy?: boolean;
   centred?: boolean;
   locked?: boolean;
   showsOnce?: boolean;
+  keepsPlace?: boolean;
   progress?: number;
   onClosed?: () => void;
   action?: ReactNode;
@@ -95,12 +97,14 @@ function Body({
   onAttached,
   presentation,
   tall,
+  keepsPlace,
 }: {
   title: string;
   content: HTMLElement;
   onAttached: () => void;
   presentation: Presentation;
   tall: boolean;
+  keepsPlace: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -112,6 +116,7 @@ function Body({
   return (
     <ScrollArea
       data-popup-body
+      data-side-scroller={keepsPlace ? '' : undefined}
       label={title}
       className={cn(
         'under-lid min-h-0 flex-1 rounded-focus whole:flex-none',
@@ -297,9 +302,11 @@ export function Layer({
   above = false,
   startsAtOpener = false,
   tall = false,
+  roomy = false,
   centred = false,
   locked = false,
   showsOnce = false,
+  keepsPlace = false,
   progress,
   onClosed,
   action,
@@ -332,6 +339,7 @@ export function Layer({
     const target = wanted ?? openerOf(opener);
     return canTakeFocusBack(target) ? target : true;
   };
+  const titleUnlessFocused = () => (bodyNode.querySelector(':focus') ? false : titleRef.current);
   const container = openerOf(opener)?.closest<HTMLElement>(FOCUS_TRAP) ?? undefined;
   const openerBox = useRef<DOMRect | undefined>(undefined);
   const anchor = {
@@ -396,6 +404,7 @@ export function Layer({
         onAttached={attach}
         presentation={presentation}
         tall={tall}
+        keepsPlace={keepsPlace}
       />
       {footer && <Footer presentation={presentation}>{footer}</Footer>}
     </PopupContent>
@@ -412,7 +421,7 @@ export function Layer({
               <Drawer.Backdrop className='shade z-40 transition-opacity duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0' />
               <Drawer.Viewport className='fixed inset-0 z-40 flex items-end justify-center'>
                 <Drawer.Popup
-                  initialFocus={titleRef}
+                  initialFocus={titleUnlessFocused}
                   finalFocus={returnFocus}
                   aria-labelledby={undefined}
                   aria-label={title}
@@ -440,7 +449,9 @@ export function Layer({
           <Dialog.Portal>
             <Dialog.Backdrop className='shade z-40 transition-opacity duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0' />
             <Dialog.Popup
-              initialFocus={search ? () => headerRef.current!.querySelector('input') : titleRef}
+              initialFocus={
+                search ? () => headerRef.current!.querySelector('input') : titleUnlessFocused
+              }
               finalFocus={returnFocus}
               aria-label={title}
               ref={marksLayerOpen}
@@ -471,12 +482,12 @@ export function Layer({
               className='z-40'
             >
               <Popover.Popup
-                initialFocus={titleRef}
+                initialFocus={titleUnlessFocused}
                 finalFocus={returnFocus}
                 aria-label={title}
                 ref={marksLayerOpen}
                 data-layer='popover'
-                className={POPOVER_FRAME}
+                className={cn(POPOVER_FRAME, roomy && 'w-tall-dialog')}
               >
                 {content}
               </Popover.Popup>

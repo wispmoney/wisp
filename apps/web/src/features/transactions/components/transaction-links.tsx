@@ -9,8 +9,7 @@ import {useListedAmounts} from '@/features/banking/api/use-listed-amounts';
 import {PaymentMark} from '@/features/banking/components/merchant-mark';
 import {drawTransaction} from '@/features/banking/components/transaction-drawing';
 import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
-
-import {shortDate} from '../utils/lines';
+import {dayLabelSeenFrom} from '@/utils/day-labels';
 
 export function TransactionLinks({
   transactions,
@@ -37,10 +36,7 @@ export function TransactionLinks({
                 account,
                 isAccountAwaited,
                 second,
-                dateInDetail: shortDate(
-                  transaction.date,
-                  transaction.date?.slice(0, 4) !== today.slice(0, 4),
-                ),
+                dateInDetail: transaction.date ? dayLabelSeenFrom(transaction.date, today) : '',
               })}
               {...linkTo(transaction.id)}
             />

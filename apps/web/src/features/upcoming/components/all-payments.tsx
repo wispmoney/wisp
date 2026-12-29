@@ -12,12 +12,13 @@ import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-
 import {formatAmount, isCounted, signed} from '@/features/banking/utils/recurring-format';
 import {pastSeries} from '@/features/banking/utils/recurring-month';
 import {formatCount} from '@/utils/count';
+import {dayLabelSeenFrom} from '@/utils/day-labels';
 import {groupBy} from '@/utils/group-by';
 import {formatMoney, toCents} from '@/utils/money';
 
 import {paidSince} from '../utils/cancelling';
 import {type Hint, priceHint} from '../utils/price-hint';
-import {leftOutLine, shortDay} from '../utils/words';
+import {leftOutLine} from '../utils/words';
 import {PaymentGroup} from './payment-group';
 import {SeriesRow, type SeriesRows} from './series-row';
 
@@ -34,8 +35,8 @@ const byCost = (series: RecurringSeries[]) =>
 function endOf(series: RecurringSeries, today: string): FittingTexts {
   const rhythm = RECURRING_CADENCE_LABELS[series.cadence];
   const {cancellation, lastDate} = series;
-  if (!cancellation) return [{text: `${rhythm} · last paid ${shortDay(lastDate, today)}`}];
-  const day = shortDay(cancellation.on, today);
+  if (!cancellation) return [{text: `${rhythm} · last paid ${dayLabelSeenFrom(lastDate, today)}`}];
+  const day = dayLabelSeenFrom(cancellation.on, today);
   return [
     {text: `${rhythm} · you cancelled this on ${day}`},
     {text: `You cancelled this on ${day}`},
@@ -44,9 +45,11 @@ function endOf(series: RecurringSeries, today: string): FittingTexts {
 }
 
 function paidAgain(series: RecurringSeries, today: string): Hint | null {
-  const latest = paidSince(series).slice(-1)[0];
-  if (!latest) return null;
-  return {text: `Paid again ${shortDay(latest.date, today)}`, tone: 'attention'};
+  const since = paidSince(series);
+  const latest = since[since.length - 1];
+  return latest
+    ? {text: `Paid again ${dayLabelSeenFrom(latest.date, today)}`, tone: 'attention'}
+    : null;
 }
 
 export function PastRow({
@@ -121,7 +124,7 @@ export function AllPayments({
 
   const row = (series: RecurringSeries) => {
     const {cadence, currency, monthlyEquivalent, nextExpectedDate} = series;
-    const next = shortDay(nextExpectedDate, today);
+    const next = dayLabelSeenFrom(nextExpectedDate, today);
     const showsEach =
       monthlyEquivalent !== null && (cadence !== 'MONTHLY' || currency !== baseCurrency);
     const each: Hint | null = showsEach ? {text: `${formatAmount(series)} each`} : null;
@@ -155,7 +158,7 @@ export function AllPayments({
         }
       >
         <p>{money(billsTotal * 12)} a year</p>
-        {unconverted > 0 && <p className='text-balance'>{leftOutLine(unconverted)}</p>}
+        {unconverted > 0 && <p className='text-pretty'>{leftOutLine(unconverted)}</p>}
       </Costs>
       {categories.map(([key, series]) => (
         <PaymentGroup key={key} title={categoryLabel(key)} value={`${money(sum(series))} a month`}>

@@ -1,5 +1,6 @@
 import {ADD_DATA_REMINDER_DAYS, BANK_LIST, bankShortName} from '@wisp/contracts';
-import {format, parseISO} from 'date-fns';
+
+import {longDayLabel} from '@/utils/day-labels';
 
 export const SETUP_TITLE = 'Your accounts in one place';
 export const SKIP_SETUP = 'Skip for now';
@@ -23,7 +24,7 @@ export const continueWithFile = (bankId: string) => ({
 
 export const REMINDER = {
   ask: `Remind me in ${ADD_DATA_REMINDER_DAYS} days`,
-  asked: (at: string) => `You get one email on ${format(parseISO(at), 'd MMMM')}.`,
+  asked: (at: string) => `You get one email on ${longDayLabel(at)}.`,
   undo: 'Undo',
   askFailed: "Couldn't set the reminder. Try again.",
   undoFailed: "Couldn't undo the reminder. Try again.",

@@ -124,14 +124,13 @@ type SpendingDeltaProps = DeltaRoomProps & {
   pace: ScopedSpendingPace | undefined;
   reading: SpendingDays | undefined;
   day: ReadingDay | undefined;
-  noData: string;
 };
 
-export function SpendingDelta({pace, reading, day, noData, ...room}: SpendingDeltaProps) {
+export function SpendingDelta({pace, reading, day, ...room}: SpendingDeltaProps) {
   const {against, names} = room;
   const words = () => {
     if (!pace || !reading) return <DeltaBone />;
-    if (!day || !reading.counted) return noData;
+    if (!day || !reading.counted) return null;
     if (!day.known) {
       const days = missingOn(pace.scope.missingDays, day.date);
       if (days.length > 0) return <MissingDays days={days} on={day.date} names={names} />;

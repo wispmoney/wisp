@@ -189,8 +189,7 @@ for (const width of [390, 1440])
       recent.getByRole('link', {name: 'All'}),
     ]) {
       await wheelIntoView(page, link);
-      // Playwright: a click first scrolls its target clear of the scroll padding, which a mouse doesn't.
-      await link.click({trial: true});
+      await link.hover();
       await animationsSettled(panel);
       const {y} = await boxOf(link);
       await link.click();

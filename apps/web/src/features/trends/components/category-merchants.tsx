@@ -2,6 +2,7 @@ import type {ScopedMerchantGroupsResponse} from '@wisp/contracts';
 import {type ReactNode, useEffect, useRef, useState} from 'react';
 
 import {Button} from '@/components/core/button';
+import {EmptyText} from '@/components/core/empty-text';
 import {FailedLoad} from '@/components/core/failed-load';
 import {HoldRoom} from '@/components/core/hold-room';
 import {BoneOver} from '@/components/core/line-bone';
@@ -27,7 +28,7 @@ import {
 import type {CategorySearch} from '../types/trends-search';
 import {rememberTrendsRows} from '../utils/remembered-rows';
 import {BreakdownSection} from './report-frame';
-import {BreakdownText, PART, ReportRows} from './report-rows';
+import {PART, ReportRows} from './report-rows';
 
 const NAME = 'Top merchants';
 
@@ -185,9 +186,9 @@ export function CategoryMerchants({
       );
     if (merchants.length === 0)
       return (
-        <BreakdownText>
-          No merchants {mayHaveUncounted && 'count in totals '}in this period.
-        </BreakdownText>
+        <EmptyText
+          title={`No merchants ${mayHaveUncounted ? 'count in totals ' : ''}in this period`}
+        />
       );
     return (
       <>

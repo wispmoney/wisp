@@ -60,6 +60,7 @@ export const COMPONENT_SECTIONS: Record<string, readonly string[]> = {
   Dialog: ['dialogs', 'failures'],
   Select: ['menus'],
   Checkbox: ['checkboxes'],
+  'Row checkbox': ['checkboxes'],
   'Date field': ['fields'],
   'Standalone search field': ['fields', 'choices'],
   'Date range': ['date-ranges'],

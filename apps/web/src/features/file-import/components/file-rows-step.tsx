@@ -20,7 +20,7 @@ const OUTCOME_WORDS = {
   add: null,
   already_present: 'Already in Wisp',
   doubtful: 'Possible duplicate',
-  not_in_bank: "Not in bank's records",
+  not_in_bank: 'Not sent by your bank',
 } as const satisfies Record<BankImportPreviewOutcome, string | null>;
 
 export function FileRowsStep({

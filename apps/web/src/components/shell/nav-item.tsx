@@ -1,11 +1,10 @@
 import type {LucideIcon} from 'lucide-react';
 
 import {Badge} from '@/components/core/badge';
-import {BankDot} from '@/features/banking/components/bank-dot';
 import {badgeCount} from '@/utils/badge-count';
 import {cn} from '@/utils/cn';
 
-export type NavBadge = {count: number | null; label: string};
+export type NavBadge = {count: number; label: string};
 
 export function NavItemContent({
   icon: Icon,
@@ -28,7 +27,7 @@ export function NavItemContent({
             current ? 'icon-stroke-current' : 'icon-stroke',
           )}
         />
-        {badge?.count != null && (
+        {badge && (
           <Badge
             aria-hidden
             tone='solid'
@@ -52,7 +51,7 @@ export function NavItemContent({
           className='absolute -right-nav-gap bottom-1/2 left-full mb-1 ml-px flex justify-end pr-1.75 text-count text-action tabular-nums before:absolute before:-inset-y-0.5 before:left-0 before:w-hit-side before:bg-paper max-wide:hidden'
         >
           <span data-nav-mark='' className='relative mr-auto'>
-            {badge.count === null ? <BankDot className='block' /> : badgeCount(badge.count)}
+            {badgeCount(badge.count)}
           </span>
         </span>
       )}
