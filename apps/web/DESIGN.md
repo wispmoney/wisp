@@ -81,8 +81,8 @@ A phone sheet and a desktop panel or popover share content and unfinished input.
 
 ## Controls
 
-- A view has one filled button: the action that finishes the task. Its label names the result ("Show 6 transactions"). Once done, the next step's leads, in place. At a layer's foot, equal room below and beside.
-- Light actions (Clear, Reconnect) are coloured text in line with the text around. What can't be used now (offline, busy) keeps place and focus, greyed; one that can never apply isn't shown. Icon buttons have a soft fill and spoken name.
+- A view has one filled button: the action that finishes the task. Its label names the result ("Show 6 transactions"). Once done, the next step's button leads, in place. At a layer's foot, equal room below and beside.
+- Light actions (Clear, Reconnect) are coloured text in line with the text around. What can't be used now (offline, busy) keeps place and focus, greyed; a choice that can never apply isn't shown. Icon buttons have a soft fill and spoken name.
 - A control has one place; a chip may show its choice and open it.
 - Rows and options share one neutral hover tint. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, its value stays on its label's line and ends in "…", down to the room of a short word, then the label does; the details may wrap it. Keyboard focus is one uncovered outline.
 - Pressing, hovering, focusing or loading moves nothing; the dock changes only inside its place.
