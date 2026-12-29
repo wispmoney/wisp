@@ -16,7 +16,6 @@
         "public/browser-check.js",
         "public/first-theme.js",
         "scripts/mcp-proxy-server.mjs",
-        "lighthouse/sign-in.cjs",
         // TypeScript: reads a .d.ts in place of the .js file beside it.
         "eslint.config.d.ts",
         "eslint-rules/*.d.ts",
@@ -35,6 +34,11 @@
         "flag-icons",
         "sentry",
       ],
+    },
+    "apps/web/lighthouse": {
+      "entry": ["sign-in.cjs", "*.test.mjs"],
+      // Lighthouse CI: the CI job runs @lhci/cli with npx, and it brings the lighthouse that measures.
+      "ignoreDependencies": ["@lhci/cli", "lighthouse"],
     },
     "apps/api": {
       "entry": [
