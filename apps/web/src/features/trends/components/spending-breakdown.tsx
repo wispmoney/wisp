@@ -106,6 +106,11 @@ export function SpendingBreakdown({
     tag: tags && <TagRows answer={tags} accounts={accounts} {...{spending, grown}} {...shared} />,
   };
   const count = remembered[COUNTS[shownBy]];
+  const taggedLine = shownBy === 'tag' && (
+    <BreakdownText>
+      <WordBone words='€100.00 tagged · 10% of your spending' />
+    </BreakdownText>
+  );
   const content = () => {
     if (!isByKnown)
       return <LoadingRows label='Loading your spending' count={remembered.categories} />;
@@ -117,11 +122,7 @@ export function SpendingBreakdown({
     }
     return (
       <>
-        {shownBy === 'tag' && (
-          <BreakdownText>
-            <WordBone className='w-48' />
-          </BreakdownText>
-        )}
+        {taggedLine}
         <LoadingRows
           label={`Loading spending by ${shownBy}`}
           count={Math.min(count, ROWS_AT_ONCE)}
@@ -174,10 +175,13 @@ export function SpendingBreakdown({
       label={sectionName}
       isTogether={isTogether}
       count={remembered.categories}
-      tabs={
-        <div className={UNDER_TABS}>
-          <TabsBone />
-        </div>
+      aboveRows={
+        <>
+          <div className={UNDER_TABS}>
+            <TabsBone />
+          </div>
+          {taggedLine}
+        </>
       }
     >
       {wide ? <SidePlace list={section} panel={merchantPanel} /> : section}

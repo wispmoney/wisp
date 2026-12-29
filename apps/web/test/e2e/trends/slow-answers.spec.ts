@@ -1,7 +1,14 @@
 import type {Locator, Page} from '@playwright/test';
 import type {TestBankDataRequest} from '@wisp/contracts';
 
-import {HOME_NOW, OCTOBER_NOW, lateSavingsHome, paid} from '../../data/home-bank-data.data';
+import {
+  HOME_NOW,
+  OCTOBER_NOW,
+  cashFlowBankData,
+  lateSavingsHome,
+  paid,
+} from '../../data/home-bank-data.data';
+import {TRIP, tagged, withRows} from '../../data/spending-bank-data.data';
 import {expect, test} from '../../fixtures';
 import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
@@ -23,7 +30,14 @@ import {
   nameNewAccounts,
   statementFile,
 } from '../../utils/statement-files';
-import {categorySpent, chosenAddress, openReport, spent, viewed} from '../../utils/trends';
+import {
+  categorySpent,
+  chosenAddress,
+  openReport,
+  openTrends,
+  spent,
+  viewed,
+} from '../../utils/trends';
 
 test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam'});
 
@@ -48,6 +62,14 @@ const OLD_CARD = {
   ],
 } satisfies TestBankDataRequest;
 
+const withTripThisMonth = () =>
+  withRows(
+    cashFlowBankData(),
+    tagged(paid('2026-11-03', '-40.00', 'Example Taxi', 'TRAVEL'), TRIP),
+  );
+
+type Places = {heading: number; row: number};
+
 async function arriveAfter(page: Page, url: RegExp, letGo: () => void) {
   const answered = page.waitForResponse(url);
   letGo();
@@ -66,75 +88,87 @@ for (const {width, text} of [
     {last: 'the dates of the data', order: [REST, TOTAL, DATES]},
     {last: 'the rest', order: [TOTAL, DATES, REST]},
   ])
-    test(`at ${width}px and ${text} text, answers that take longer than the notes are waited for move nothing in Trends, and the first row is as far under its heading as its grey one, both in place with one account, when ${last} comes last`, async ({
-      page,
-      bankData,
-    }) => {
-      test.setTimeout(40_000);
-      await page.setViewportSize({width, height: 1000});
-      await openReport(page, bankData, 'compare=previous');
-      await setTextSize(page, text);
-      await page.addInitScript(() => localStorage.clear());
-      await recordPlaces(page, {outsideRegions: true});
-      await page.clock.install({time: HOME_NOW});
-      const breakdown = page.getByRole('region', {
-        name: /^(By category|From whom|In and out|By account)$/,
-      });
-      const reports = ['', '&interval=year&period=2026-01-01'].flatMap((span) =>
-        ['', '&view=income', '&view=left-over', '&view=balance'].map((view) => ({
-          address: `/trends?compare=previous${span}${view}`,
-          shown: breakdown,
-        })),
-      );
-      const category = {
-        address: '/trends/categories/GROCERIES',
-        shown: categorySpent(page).amount,
-      };
-      const main = page.getByRole('main');
-      const answered = async (
-        {address, shown}: typeof category,
-        whileWaiting?: () => Promise<unknown>,
-      ) => {
-        const answers = await Promise.all(
-          order.map(async (url) => ({url, release: await holdRequests(page, url)})),
-        );
-        try {
-          await page.goto(address);
-          await expect.poll(() => answers.every(({release}) => release.held.length > 0)).toBe(true);
-          await page.clock.runFor(2_500);
-          await whileWaiting?.();
-          for (const {url, release} of answers) await arriveAfter(page, url, release);
-        } finally {
-          for (const {release} of answers) release();
+    for (const {kept, others, placed} of [
+      {
+        kept: 'with one account the heading and the first row stay where the grey ones were',
+        others: [],
+        placed: (places: Places) => places,
+      },
+      {
+        kept: 'with an older account too the first row is as far under its heading as its grey one',
+        others: [OLD_CARD],
+        placed: ({heading, row}: Places) => ({underHeading: row - heading}),
+      },
+    ])
+      test(`at ${width}px and ${text} text, answers that take longer than the notes are waited for move nothing in Trends, and ${kept}, when ${last} comes last`, async ({
+        page,
+        bankData,
+      }) => {
+        test.setTimeout(40_000);
+        await page.setViewportSize({width, height: 1000});
+        await openTrends(page, bankData, withTripThisMonth(), '/trends?compare=previous');
+        for (const other of others) await bankData(other);
+        await setTextSize(page, text);
+        await page.addInitScript(() => localStorage.clear());
+        await recordPlaces(page, {outsideRegions: true});
+        await page.clock.install({time: HOME_NOW});
+        const main = page.getByRole('main');
+        const breakdown = page.getByRole('region', {
+          name: /^(By category|By tag|From whom|In and out|By account)$/,
+        });
+        const firstRow = breakdown.locator('li, p').first();
+        const reports = [
+          ...['', '&interval=year&period=2026-01-01'].flatMap((span) =>
+            ['', '&view=income', '&view=left-over', '&view=balance'].map((view) => ({
+              address: `/trends?compare=previous${span}${view}`,
+              row: firstRow,
+            })),
+          ),
+          {
+            address: '/trends?compare=previous&by=tag',
+            row: breakdown.getByRole('listitem').first(),
+          },
+        ];
+        const answered = async (
+          {address, shown}: {address: string; shown: Locator},
+          whileWaiting?: () => Promise<unknown>,
+        ) => {
+          const answers = await Promise.all(
+            order.map(async (url) => ({url, release: await holdRequests(page, url)})),
+          );
+          try {
+            await page.goto(address);
+            await expect
+              .poll(() => answers.every(({release}) => release.held.length > 0))
+              .toBe(true);
+            await page.clock.runFor(2_500);
+            await whileWaiting?.();
+            for (const {url, release} of answers) await arriveAfter(page, url, release);
+          } finally {
+            for (const {release} of answers) release();
+          }
+          await expect(shown).toBeVisible();
+          await expectLoaded(main);
+          expect.soft(await movedPlaces(page), address).toEqual([]);
+        };
+        const placesOf = async (row: Locator) => ({
+          heading: (await boxOf(main.locator('h2').last())).y,
+          row: (await boxOf(row)).y,
+        });
+        for (const {address, row} of reports) {
+          const grey = {heading: 0, row: 0};
+          await answered({address, shown: breakdown}, async () =>
+            Object.assign(grey, await placesOf(main.locator('[data-bone-row]').first())),
+          );
+          expect
+            .soft(layoutShifts(placed(grey), placed(await placesOf(row))), `${address}: first row`)
+            .toEqual([]);
         }
-        await expect(shown).toBeVisible();
-        await expectLoaded(main);
-        expect.soft(await movedPlaces(page), address).toEqual([]);
-      };
-      const placesOf = async (row: Locator) => ({
-        heading: (await boxOf(main.locator('h2').last())).y,
-        row: (await boxOf(row)).y,
+        await answered({
+          address: '/trends/categories/GROCERIES',
+          shown: categorySpent(page).amount,
+        });
       });
-      const greyAndLoaded = async (report: typeof category) => {
-        const grey = {heading: 0, row: 0};
-        await answered(report, async () =>
-          Object.assign(grey, await placesOf(main.locator('[data-bone-row]').first())),
-        );
-        return {grey, loaded: await placesOf(breakdown.locator('li, p').first())};
-      };
-      for (const report of reports) {
-        const {grey, loaded} = await greyAndLoaded(report);
-        expect.soft(layoutShifts(grey, loaded), `${report.address}: one account`).toEqual([]);
-      }
-      await bankData(OLD_CARD);
-      for (const report of reports) {
-        const {grey, loaded} = await greyAndLoaded(report);
-        expect
-          .soft(loaded.row - loaded.heading, `${report.address}: first row`)
-          .toBeCloseTo(grey.row - grey.heading, 0);
-      }
-      await answered(category);
-    });
 
 for (const {name, width, address, words} of [
   {
