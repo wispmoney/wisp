@@ -306,6 +306,7 @@ function Accounts({search}: AccountsPageProps) {
         onClose={closeAccount}
         banks={ownerBanks(connections)}
         coveredThrough={entry && coveredThrough(entry.account.id)}
+        isCoverageLoading={isCoverageLoading}
         besideSync={!!entry && importedBesideSync(entry.account, connections)}
         imports={imports}
         bankSync={bankSync}

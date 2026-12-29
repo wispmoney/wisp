@@ -123,6 +123,27 @@ test('lists imported accounts under their bank or Unknown bank, says how far an 
   await expect(addNewer(oldLines[1])).toBeFocused();
 });
 
+test('an opened account says how far its statements run only once that is known', async ({
+  page,
+  bankData,
+}) => {
+  await importedAccounts(page, bankData);
+  await page.goto('/accounts');
+  const accounts = accountsPage(page);
+  await accounts.account('Example Wallet').click();
+  await expect(accounts.property('Status')).toContainText('Up to');
+  const release = await holdRequests(page, '**/bank-connections/coverage?**');
+  try {
+    await page.reload();
+    await expect(accounts.property('Type')).toBeVisible();
+    await expect(accounts.property('Status')).toHaveText('');
+    release();
+    await expect(accounts.property('Status')).toContainText('Up to');
+  } finally {
+    release();
+  }
+});
+
 test('the action for an old imported account stands beside its words on a computer, and whole below them on a phone', async ({
   page,
   bankData,

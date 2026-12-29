@@ -25,6 +25,9 @@ export type AccountFreshness = {
   soon?: true;
 };
 
+export const restsOnCoverage = (connection: BankConnection, bankSync: boolean) =>
+  isFileConnection(connection) || !bankSync;
+
 export function accountFreshness({
   connection,
   coveredThrough,

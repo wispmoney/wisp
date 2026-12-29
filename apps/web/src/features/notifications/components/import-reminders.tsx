@@ -49,6 +49,7 @@ export function ImportReminders() {
   const accounts =
     reminders.data && bankConnections && importReminderAccounts(reminders.data, bankConnections);
   const lacksAccount = accounts !== undefined && accounts.length < reminders.data!.length;
+  const awaitsAccount = lacksAccount && connections.fetchStatus !== 'idle';
   const failure = useHeldFailure(reminders, {
     countsFailedRefresh: true,
     section: {missing: !bankConnections || lacksAccount, reads: [connections]},
@@ -59,14 +60,12 @@ export function ImportReminders() {
     return (
       <ReminderGroup
         accounts={accounts}
-        awaitsAccount={
-          lacksAccount && (failure !== undefined || connections.fetchStatus !== 'idle')
-        }
+        awaitsAccount={awaitsAccount || (lacksAccount && failure !== undefined)}
         refreshFailure={failure}
       />
     );
   const content = () => {
-    if (accounts && !(failure && lacksAccount))
+    if (accounts && !awaitsAccount && !(failure && lacksAccount))
       return <p className='text-copy text-pretty text-ink-quiet'>{NO_ACCOUNTS}</p>;
     if (failure) return <FailedLoad title="Couldn't load import reminders" failure={failure} />;
     return (
