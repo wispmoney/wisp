@@ -54,7 +54,7 @@ test.describe('Home', () => {
     await expect(toDo(page).button).toHaveAccessibleName('To do, 3 open');
     await toDo(page).open();
     await expect(toDo(page).rows).toHaveText([
-      /^Import your Savings statement/,
+      /^Add your Savings statement/,
       /^2 uncategorized transactions/,
       /^Set an import reminder/,
     ]);

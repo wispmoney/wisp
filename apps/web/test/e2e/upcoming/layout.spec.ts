@@ -585,7 +585,7 @@ for (const {width, text} of [
     const parts = async () => {
       const calendarBox = await boxOf(calendar(page));
       const heading = page
-        .getByRole('status', {name: 'Loading recurring payments'})
+        .getByRole('status', {name: 'Loading your bills and income'})
         .locator('div > div')
         .or(page.locator('main section[aria-label]:has(> ul)'))
         .first();
@@ -602,7 +602,7 @@ for (const {width, text} of [
     try {
       await page.goto('/upcoming');
       await page.addStyleTag({content: `html { font-size: ${text * 100}%; }`});
-      const loading = page.getByRole('status', {name: 'Loading recurring payments'});
+      const loading = page.getByRole('status', {name: 'Loading your bills and income'});
       await expect(loading).toBeVisible();
       await expect(loading).toHaveAttribute('aria-busy', 'true');
       await expect(page.getByRole('button', {name: 'All recurring'})).toBeDisabled();
@@ -612,7 +612,7 @@ for (const {width, text} of [
     } finally {
       release();
     }
-    await expect(page.getByLabel('Loading recurring payments')).toHaveCount(0);
+    await expect(page.getByLabel('Loading your bills and income')).toHaveCount(0);
     await expectLoaded(page);
     expect(layoutShifts(before, await parts())).toEqual([]);
   });

@@ -20,7 +20,9 @@ export function transactionDetails(page: Page) {
   const button = (name: string | RegExp) =>
     root.getByRole('button', {name, exact: typeof name === 'string'});
   const field = (label: string) => root.getByText(label, {exact: true}).locator('xpath=..');
-  const paymentsAround = root.getByRole('region', {name: 'Payments around this one'});
+  const paymentsAround = root.getByRole('region', {
+    name: /^(Payments|Transactions) around this one$/,
+  });
   return {
     root,
     heading: (name: string) => root.getByRole('heading', {name, exact: true}),
@@ -44,7 +46,7 @@ export function transactionDetails(page: Page) {
         .getByRole('group', {name: 'How should this count?'})
         .getByRole('button', {name: new RegExp(`^${label}`)}),
     otherSide: button(/^Other side/),
-    series: root.getByRole('link', {name: /^Recurring payment/}),
+    series: root.getByRole('link', {name: /^Recurring (payment|income)/}),
     merchant: button(/^Merchant/),
     around: paymentsAround,
     aroundRows: paymentsAround.getByRole('listitem').getByRole('link'),
@@ -53,12 +55,12 @@ export function transactionDetails(page: Page) {
     bankFact: (label: string) =>
       root.getByRole('term').getByText(label, {exact: true}).locator('xpath=following-sibling::dd'),
     categoryReason: root.getByText(
-      /^(Suggested by AI|From your history|Categorization failed|1 transaction is over)/,
+      /^(Suggested by AI|From your history|Couldn't be categorized|Will be categorized from)/,
     ),
     findCategory: root.getByRole('combobox', {name: 'Find category'}),
     option: (name: string) => root.getByRole('option', {name, exact: true}),
     similar: root.getByRole('group', {name: /similar transactions?$/}),
-    effect: root.getByRole('region', {name: / · All visible accounts$/}),
+    effect: root.getByRole('region', {name: / · All accounts$/}),
     update: button(/^Update \d+ transactions?$/),
     noteText: root.getByRole('textbox', {name: /^Note for /}),
     findTag: root.getByRole('combobox', {name: 'Find or add a tag'}),

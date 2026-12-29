@@ -34,7 +34,7 @@ export function merchantSummary(merchant: MerchantGroup) {
   const since = sinceMonth(merchant.firstCountedDate ?? merchant.firstDate);
   const summary = (kind: 'uncounted' | 'income' | 'refund' | 'spending', payments: number) => ({
     kind,
-    payments: countLabel(payments, 'payment'),
+    payments: countLabel(payments, kind === 'spending' ? 'payment' : 'transaction'),
     since,
     notInTotals: count - counted,
   });

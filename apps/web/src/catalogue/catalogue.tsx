@@ -1442,7 +1442,7 @@ export function Catalogue() {
               data-sample='page-message'
               icon={<Clock3 aria-hidden />}
               title='No transactions from Example Bank yet'
-              detail='Automatic sync is rate-limited. It retries on its own.'
+              detail='The bank limits syncing. Wisp tries again on its own.'
             />
           </Specimen>
           <Specimen state='Failed'>

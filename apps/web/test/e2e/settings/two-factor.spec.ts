@@ -257,7 +257,7 @@ test.describe('Settings: two-factor authentication', () => {
     });
     await setup.getByRole('button', {name: 'Turn on', exact: true}).click();
     await expect(setup.getByRole('alert').filter({hasText: /./})).toHaveText(
-      'This setup expired. Start again for a new QR code.',
+      'This setup has expired. Start again for a new QR code.',
     );
     await setup.getByRole('button', {name: 'Try again', exact: true}).click();
     const failure = "Couldn't turn it on. Try again.";

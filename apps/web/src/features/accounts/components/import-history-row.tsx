@@ -1,6 +1,6 @@
 import {FoldStep} from '@/components/core/fold';
 import {useAddData} from '@/features/add-data/use-add-data';
-import {formatCount} from '@/utils/count';
+import {possibleDuplicates} from '@/features/file-import/utils/import-format';
 
 const NAME = 'Import history';
 
@@ -9,9 +9,7 @@ export function ImportHistoryRow({toReview}: {toReview: number}) {
   return (
     <FoldStep
       title={NAME}
-      value={
-        toReview > 0 && <span className='text-attention'>{formatCount(toReview)} to review</span>
-      }
+      value={toReview > 0 && <span className='text-attention'>{possibleDuplicates(toReview)}</span>}
       data-returns-as={NAME}
       onClick={openHistory}
     />

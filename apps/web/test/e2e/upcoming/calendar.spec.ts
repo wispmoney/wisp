@@ -34,7 +34,9 @@ for (const width of [320, 390, 1000, 1440])
       let waiting;
       try {
         await page.goto('/upcoming');
-        await expect(page.getByRole('status', {name: 'Loading recurring payments'})).toBeVisible();
+        await expect(
+          page.getByRole('status', {name: 'Loading your bills and income'}),
+        ).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
         waiting = await rowHeights(page);
       } finally {
@@ -108,7 +110,7 @@ for (const {width, text, small, large} of [
     await page.goto('/upcoming');
     await text(page, async () => {
       await expect(calendarDay(page, '2026-11-05')).toHaveAccessibleName(
-        'Thursday 5 November, 1 income payment, +€85.00',
+        'Thursday 5 November, 1 recurring income, +€85.00',
       );
       await expect.poll(() => amountsOn(page, '2026-10-30')).toEqual(small.bill);
       expect(await amountsOn(page, '2026-11-05')).toEqual(small.income);
@@ -123,7 +125,7 @@ for (const {width, text, small, large} of [
     await text(page, async () => {
       const both = calendarDay(page, '2026-10-27');
       await expect(both).toHaveAccessibleName(
-        'Tuesday 27 October, 1 bill, €139.45, 1 income payment, +€2,780.55',
+        'Tuesday 27 October, 1 bill, €139.45, 1 recurring income, +€2,780.55',
       );
       await expect(calendarDay(page, '2026-10-30')).toHaveAccessibleName(
         'Friday 30 October, 1 bill, about €120',
@@ -141,7 +143,7 @@ for (const {width, text, small, large} of [
           );
       const before = await places();
       await page.getByRole('tab', {name: 'Income'}).click();
-      await expect(figureOf(page)).toContainText('2 payments in the next 30 days');
+      await expect(figureOf(page)).toContainText('2 expected in the next 30 days');
       expect(await places()).toEqual(before);
       await both.click();
       const day = section(page, 'Tuesday 27 October');

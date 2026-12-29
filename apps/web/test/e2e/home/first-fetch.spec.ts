@@ -155,7 +155,7 @@ test.describe('Home while a new bank fetches', () => {
     await page.goto('/');
     await expect(
       page.getByRole('region', {name: 'No transactions from Example Bank yet'}),
-    ).toContainText('Automatic sync is rate-limited. It retries on its own.');
+    ).toContainText('The bank limits syncing. Wisp tries again on its own.');
     await expect(home(page).title).toBeVisible();
     await expect(home(page).outline).toHaveCount(0);
     await expect(home(page).spending).toHaveCount(0);

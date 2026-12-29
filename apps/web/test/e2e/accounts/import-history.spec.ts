@@ -56,7 +56,7 @@ test('Import history on Accounts opens the imported files, and its number of dup
   ]);
   await page.goto('/accounts');
   const {importHistory} = accountsPage(page);
-  await expect(importHistory).toHaveText('Import history2 to review');
+  await expect(importHistory).toHaveText('Import history2 possible duplicates');
   const {root, heading} = addDataPage(page);
   const list = heading('Import history');
   const summary = heading('Statement imported');
@@ -85,7 +85,7 @@ test('Import history on Accounts opens the imported files, and its number of dup
   await page.goBack();
   await expect(list).toBeVisible();
   await page.goBack();
-  await expect(importHistory).toHaveText('Import history1 to review');
+  await expect(importHistory).toHaveText('Import history1 possible duplicate');
   await expect(importHistory).toBeFocused();
 });
 

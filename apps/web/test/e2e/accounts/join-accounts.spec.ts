@@ -284,7 +284,7 @@ for (const width of [1440, 390]) {
     const confirm = dialog.getByRole('button', {name: /^Join|^Try again/});
     for (const [code, why, next] of [
       ['sync_running', 'Bank sync is in progress. Try again in a moment.', 'Try again'],
-      ['join_unavailable', 'Some of these accounts can no longer be joined.', 'Join 2 accounts'],
+      ['join_unavailable', "Some of these accounts can't be joined any more.", 'Join 2 accounts'],
     ]) {
       await errorReply(page, JOIN_URL, {times: 1, body: {statusCode: 409, message: why, code}});
       await confirm.click();

@@ -28,7 +28,6 @@ ruleTester.run('copy/text', copy.rules.text, {
     {name: 'a test id', code: `const a = <button data-testid='sign-out-button' />;`},
     {name: 'a developer error', code: `throw new Error('useAddData needs the signed-in shell');`},
     {name: 'a query list parameter', code: `const a = 'connection.status IN (:...statuses)';`},
-    {name: 'the umbrella term', code: `const a = <section aria-label='Internal movement' />;`},
     {name: 'a comment', code: `// Synchronization runs at night.\nconst a = 1;`},
     {
       name: 'a failure that names what failed',

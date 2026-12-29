@@ -28,9 +28,9 @@ export type Filing = {category: BankTransactionCategory; transactionIds: string[
 
 type Answer = {updated: number} & BankTransactionUndoReference;
 
-const NOT_SAVED = "Couldn't save the transaction category. Try again.";
+const NOT_SAVED = "Couldn't save the category. Try again.";
 const partNotSaved = (left: number, all: number, again: string) =>
-  `Couldn't categorize ${formatCount(left)} of ${formatCount(all)} payments. ${again}`;
+  `Couldn't categorize ${formatCount(left)} of ${formatCount(all)} transactions. ${again}`;
 const NOT_CONFIRMED = `${UNCONFIRMED_SAVE}. Try again.`;
 const SAVE_FAILURES: [string, ...string[]] = [NOT_CONFIRMED, ...saveFailureTexts(NOT_SAVED)];
 export const saveFailureRoom = (payments: number): [string, ...string[]] =>

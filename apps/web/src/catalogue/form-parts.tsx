@@ -1065,7 +1065,7 @@ function MessageParts() {
           <FormMessage
             message={{
               kind: 'failure',
-              title: "This link doesn't work anymore",
+              title: "This link doesn't work any more",
               text: 'It works for one hour. Ask for a new one.',
               action: <Button variant='text'>Send a new link</Button>,
             }}

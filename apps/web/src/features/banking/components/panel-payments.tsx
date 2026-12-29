@@ -47,7 +47,7 @@ export function PanelPayments({
   const total = pages?.[pages.length - 1]?.total ?? count;
   const {items, longest} = useListedAmounts(listed, main);
   const dateOf = ({id, date}: {id: string; date: string | null}) =>
-    [formatBankTransactionCompactDate(date), id === currentId && 'This payment']
+    [formatBankTransactionCompactDate(date), id === currentId && 'This one']
       .filter(Boolean)
       .join(' · ');
   return (

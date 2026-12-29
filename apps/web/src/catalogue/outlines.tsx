@@ -77,7 +77,7 @@ export function Outlines() {
         <Specimen state='Later than expected'>
           <WaitingPage name='Example'>
             <WaitingMessage isLate title='No transactions from Example Bank yet'>
-              Automatic sync is rate-limited. It retries on its own.
+              The bank limits syncing. Wisp tries again on its own.
             </WaitingMessage>
           </WaitingPage>
         </Specimen>

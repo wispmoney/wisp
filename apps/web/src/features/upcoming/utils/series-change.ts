@@ -33,11 +33,9 @@ const DEFINITIONS: {[K in ChangeKind]: Definition<K>} = {
     path: 'hidden',
     body: (hidden) => ({hidden}) satisfies RecurringSeriesHiddenUpdate,
     isOn: (hidden) => hidden,
-    saved: (_, isOn) => (isOn ? 'Hidden from recurring payments.' : 'Counted as recurring again.'),
+    saved: (_, isOn) => (isOn ? 'Hidden from recurring.' : 'Shown in recurring again.'),
     failed: (_, isOn) =>
-      isOn
-        ? "Couldn't hide this recurring payment. Try again."
-        : "Couldn't count this as recurring again. Try again.",
+      isOn ? "Couldn't hide it. Try again." : "Couldn't show it again. Try again.",
   },
   linked: {
     path: 'continuation',
@@ -45,12 +43,12 @@ const DEFINITIONS: {[K in ChangeKind]: Definition<K>} = {
     isOn: (linked) => linked,
     saved: (series, isOn) =>
       isOn
-        ? `Linked with ${previousNameOf(series)} again.`
-        : `Unlinked from ${previousNameOf(series)}.`,
+        ? `Counted with ${previousNameOf(series)} again.`
+        : `Kept apart from ${previousNameOf(series)}.`,
     failed: (series, isOn) =>
       isOn
-        ? `Couldn't link with ${previousNameOf(series)}. Try again.`
-        : `Couldn't unlink from ${previousNameOf(series)}. Try again.`,
+        ? `Couldn't count it with ${previousNameOf(series)}. Try again.`
+        : `Couldn't keep it apart from ${previousNameOf(series)}. Try again.`,
   },
   cancelled: {
     path: 'cancelled',
@@ -65,7 +63,7 @@ const DEFINITIONS: {[K in ChangeKind]: Definition<K>} = {
     failed: (_, isOn) =>
       isOn
         ? "Couldn't mark this as cancelled. Try again."
-        : "Couldn't take back the cancellation. Try again.",
+        : "Couldn't mark this as going on. Try again.",
   },
 };
 

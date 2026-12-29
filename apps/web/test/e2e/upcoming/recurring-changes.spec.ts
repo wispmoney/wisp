@@ -119,7 +119,7 @@ for (const width of [390, 1280])
       } finally {
         release();
       }
-      await expect(toasts(page)).toContainText("Couldn't hide this recurring payment. Try again.");
+      await expect(toasts(page)).toContainText("Couldn't hide it. Try again.");
       await expect(detail(page)).toBeHidden();
       expect(await countAfterToasts(page, toasts(page))).toBe(1);
     });
@@ -133,7 +133,7 @@ for (const width of [390, 1280])
       await openListedSeries(page, 'Example Phone');
       await rateLimited(page, CHANGES);
       await hideSwitch(page).click();
-      await expect(page.getByText('Hidden from recurring payments.')).toBeAttached();
+      await expect(page.getByText('Hidden from recurring.')).toBeAttached();
       await expect(hideSwitch(page)).toBeChecked();
       await backToAll(page);
       await expect(month(page, 'September 2026')).toBeVisible();
@@ -183,7 +183,7 @@ for (const width of [390, 1280])
       await rateLimited(page, '**/recurring-series?**');
       await page.goto('/upcoming?view=changes&month=2026-09');
       const all = allRecurring(page);
-      await expect(all.getByText("Couldn't load recurring payments")).toBeVisible();
+      await expect(all.getByText("Couldn't load your bills and income")).toBeVisible();
       await expect(changes(page)).toHaveCount(0);
       await page.unroute('**/recurring-series?**');
       await all.getByRole('button', {name: 'Try again'}).click();
