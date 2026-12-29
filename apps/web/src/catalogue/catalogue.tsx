@@ -2251,6 +2251,16 @@ export function Catalogue() {
             <RowBones count={2} marked={false} />
           </div>
         </Specimen>
+        <Specimen state='Loading rows with a dot, whose texts wrap'>
+          <div data-sample='bones-dot'>
+            <RowBones
+              count={2}
+              look='wrapped'
+              dotted
+              rows={[{title: 'Example account', value: '50.0%'}]}
+            />
+          </div>
+        </Specimen>
         <Specimen state='Of rows with a date and cells from 1000 px'>
           <div data-sample='bones-dated'>
             <RowBones count={2} rows={DATED_BONES} />

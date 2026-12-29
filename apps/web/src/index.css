@@ -370,6 +370,12 @@
   --color-logo-plate: #ffffff;
   --color-logo-ring: color-mix(in srgb, var(--color-ink) 13%, transparent);
   --color-forced-edge: CanvasText;
+  --color-share-1: var(--color-ink);
+  --color-share-2: color-mix(in srgb, var(--color-ink) 89%, var(--color-paper));
+  --color-share-3: color-mix(in srgb, var(--color-ink) 80%, var(--color-paper));
+  --color-share-4: color-mix(in srgb, var(--color-ink) 72%, var(--color-paper));
+  --color-share-5: color-mix(in srgb, var(--color-ink) 63%, var(--color-paper));
+  --color-share-6: color-mix(in srgb, var(--color-ink) 53%, var(--color-paper));
   --color-glass: #fffdfdeb;
   --color-fade-near: color-mix(in srgb, var(--color-paper) 74%, transparent);
   --color-fade-far: color-mix(in srgb, var(--color-paper) 30%, transparent);
@@ -3258,6 +3264,11 @@ body:has([data-side-sheet][data-state='open']) [data-notices] {
     --color-action-inverse: #98335a;
     --color-negative-inverse: #98411d;
     --color-shade: #07070955;
+    --color-share-2: color-mix(in srgb, var(--color-ink) 85%, var(--color-paper));
+    --color-share-3: color-mix(in srgb, var(--color-ink) 72%, var(--color-paper));
+    --color-share-4: color-mix(in srgb, var(--color-ink) 61%, var(--color-paper));
+    --color-share-5: color-mix(in srgb, var(--color-ink) 51%, var(--color-paper));
+    --color-share-6: color-mix(in srgb, var(--color-ink) 42%, var(--color-paper));
     --color-thumb: #ffffff;
     --color-bank-mark-plate: #efeff1;
     --color-logo-plate: #efeff1;
