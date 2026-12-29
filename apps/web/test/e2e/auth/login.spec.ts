@@ -26,6 +26,7 @@ import {
 import {TOO_MANY_REQUESTS, holdRequests, loseReplies, rateLimited} from '../../utils/api-mocks';
 import {animationsSettled, recordAuthPageEntrances} from '../../utils/layout';
 import {expectAskedAgain} from '../../utils/settings';
+import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 import {chooseCategory} from '../../utils/transaction-details';
 import {LOGIN_PAGE} from '../../utils/url';
 
@@ -207,6 +208,40 @@ test.describe('Login', () => {
         page.getByRole('heading', {name: "Couldn't find this transaction"}),
       ).toBeVisible();
       await expect(note).toBeVisible();
+    });
+
+    test('someone who logs in after a logout in the same tab sees only their own transactions', async ({
+      page,
+      request,
+      bankData,
+    }) => {
+      const next = await createVerifiedAccount(request);
+      await logIn(request, next);
+      await importStatements(request, [
+        statementFile(
+          'statement.xml',
+          camt053({entries: [{amount: '-12.50', day: '2026-03-02', info: 'Example Bakery'}]}),
+        ),
+      ]);
+      await bankData({accounts: [{transactions: SHOP_PAYMENTS}]});
+      const main = page.getByRole('main');
+      await page.goto('/transactions');
+      await expect(main.getByText(SHOP).first()).toBeVisible();
+      await settingsDialog(page).logOut();
+      await expect(loginForm(page).email).toBeVisible();
+
+      const release = await holdRequests(page, `${API_URL}/bank-transactions?**`);
+      try {
+        await loginForm(page).submitWith(next.email, next.password);
+        await sidebar(page).link('Transactions').click();
+        await expect(page.getByRole('heading', {name: 'Transactions', level: 1})).toBeVisible();
+        await expect.poll(() => release.held.length).toBeGreaterThan(0);
+        await expect(main.getByText(SHOP)).toHaveCount(0);
+      } finally {
+        release();
+      }
+      await expect(main.getByText('Example Bakery').first()).toBeVisible();
+      await expect(main.getByText(SHOP)).toHaveCount(0);
     });
 
     test('should redirect to home page if a logged in user navigates to /login', async ({
