@@ -464,6 +464,7 @@ test.describe('Settings screens', () => {
     }) => {
       await page.goto('/settings/login');
       await expect(settingsDialog(page).title('Login and security')).toBeVisible();
+      await page.goto('about:blank');
       await page.context().clearCookies();
       await page.goto(address);
       await expect(page).toHaveURL(LOGIN_PAGE);
