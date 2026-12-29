@@ -144,6 +144,14 @@ test.describe('importing statement files', () => {
       await expect(page.getByRole('button', {name: /^(Import|Add a newer)/})).toHaveCount(0);
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
       expect(probes).toBe(1);
+
+      await page.getByRole('link', {name: 'Trends'}).click();
+      await expect(page.getByRole('heading', {name: 'Trends', level: 1})).toBeVisible();
+      await page.goBack();
+      await expect(bank).toContainText('Nothing after 2 Mar');
+      await expect(
+        bank.getByRole('button', {name: 'Add a newer statement', includeHidden: true}),
+      ).toHaveCount(0);
     });
 
   function importRetries(page: Page) {

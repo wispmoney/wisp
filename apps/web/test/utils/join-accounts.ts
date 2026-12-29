@@ -86,7 +86,7 @@ export async function reviewAndJoin(page: Page) {
 export function undoPart(page: Page) {
   const accounts = accountsPage(page);
   const offer = accounts.panel.getByText(
-    /^Joined with an account you imported\. You can undo this until \d{2}:\d{2}\.$/,
+    /^Joined with an account you imported\. You can undo this until (\d{1,2} [A-Z][a-z]{2}, )?\d{2}:\d{2}\.$/,
   );
   return {accounts, offer, undo: accounts.panel.getByRole('button', {name: 'Undo join'})};
 }
