@@ -108,7 +108,7 @@ async function openMerge(page: Page, from: string, into: string) {
   const sheet = await openEdit(page, from);
   await sheet.merge.click();
   await sheet.target(into).click();
-  await expect(sheet.step('Merge tag')).toBeVisible();
+  await expect(sheet.step('Merge tags')).toBeVisible();
   return sheet;
 }
 
@@ -143,7 +143,9 @@ test('a new tag opens ready to type with the next unused colour, says at the fie
   await sheet.commit.click();
   await expect(sheet.step('Tags')).toBeVisible();
   await expect(sheet.newTag).toBeFocused();
-  await expect(sheet.row('Example trip')).toHaveAccessibleName('Example trip 0 transactions');
+  await expect(sheet.edit('Example trip')).toHaveAccessibleName(
+    'Edit Example trip with 0 transactions',
+  );
   expect((await tagNamed(page, 'Example trip')).color).toBe('green');
   await expectAccessible(page);
 });
@@ -230,7 +232,7 @@ test('an open form takes what another device changed, keeps what was typed here,
   await expect(sheet.name).toHaveValue('Rome in May');
   await changeElsewhere(page, rome, {color: 'violet'});
   await sheet.commit.click();
-  await expect(sheet.row('Rome in May')).toBeVisible();
+  await expect(sheet.edit('Rome in May')).toBeVisible();
   expect(await tagNamed(page, 'Rome in May')).toMatchObject({id: rome.id, color: 'violet'});
 });
 
@@ -243,7 +245,7 @@ for (const {step, open} of [
       return sheet;
     },
   },
-  {step: 'Merge tag', open: (page: Page) => openMerge(page, 'Rome trip', 'Italy')},
+  {step: 'Merge tags', open: (page: Page) => openMerge(page, 'Rome trip', 'Italy')},
   {step: 'Delete tag', open: (page: Page) => openDelete(page, 'Rome trip')},
 ])
   test(`${step} on a tag that another device deleted goes back to the tags and says it can’t be found`, async ({
@@ -263,7 +265,7 @@ for (const {step, open} of [
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
   });
 
-test('Merge tag follows both tags, and goes back to Merge into when the other one is deleted meanwhile', async ({
+test('Merge tags follows both tags, and goes back to Merge into when the other one is deleted meanwhile', async ({
   page,
   bankData,
 }) => {
@@ -273,14 +275,14 @@ test('Merge tag follows both tags, and goes back to Merge into when the other on
   const sheet = await openMerge(page, 'Rome trip', 'Italy');
   await changeElsewhere(page, rome, {name: 'Rome 2026'});
   await refocus(page);
-  await expect(sheet.root).toContainText('Rome 2026 will be deleted.');
+  await expect(sheet.root).toContainText('Rome 20262 transactions');
   await deleteElsewhere(page, italy);
   await refocus(page);
   await expect(sheet.step('Merge into')).toContainText("Couldn't find this tag.");
   await expect(sheet.root.getByRole('option')).toHaveText(['Lisbon']);
 });
 
-test('Merge tag opened for a tag that is gone offers the other tags to merge into', async ({
+test('Merge tags opened for a tag that is gone offers the other tags to merge into', async ({
   page,
   bankData,
 }) => {
@@ -293,7 +295,7 @@ test('Merge tag opened for a tag that is gone offers the other tags to merge int
   await expect(sheet.root.getByRole('option')).toHaveText(['Lisbon']);
 });
 
-test('Merge tag says how many transactions have both tags only when they were counted after each tag', async ({
+test('Merge tags says how many transactions have both tags only when they were counted after each tag', async ({
   page,
   bankData,
 }) => {
@@ -322,7 +324,7 @@ test('Merge tag says how many transactions have both tags only when they were co
 
 for (const {step, open, says} of [
   {
-    step: 'Merge tag',
+    step: 'Merge tags',
     open: async (page: Page) => {
       const sheet = await openEdit(page, 'Rome trip');
       await sheet.merge.click();
@@ -373,7 +375,7 @@ for (const {step, open, says} of [
     await expect(sheet.commit).toBeEnabled();
   });
 
-test('Merge tag keeps its numbers while it saves', async ({page, bankData}) => {
+test('Merge tags keeps its numbers while it saves', async ({page, bankData}) => {
   await bankData(travels());
   await page.goto('/transactions');
   const sheet = await openMerge(page, 'Rome trip', 'Italy');
@@ -470,7 +472,13 @@ test('Merge offers every other tag, counts a payment with both once, and the lis
   await sheet.target('Italy').click();
   await expect(sheet.merged).toContainText('3 transactions');
   await expect(sheet.root).toContainText('1 transaction has both tags.');
-  await expect(sheet.root).toContainText('Rome trip will be deleted.');
+  await expect(sheet.root.getByRole('definition')).toHaveText([
+    '2 transactions',
+    '2 transactions',
+    '3 transactions',
+  ]);
+  await expect(sheet.merged.locator('[data-tag-label]')).toHaveText('Italy');
+  await expect(sheet.commit).toHaveAccessibleName('Merge tags');
   await expectAccessible(page);
   await errorReply(page, MERGE);
   await sheet.commit.click();
@@ -480,7 +488,7 @@ test('Merge offers every other tag, counts a payment with both once, and the lis
   await page.unroute(MERGE);
   await sheet.commit.click();
   await expect(sheet.step('Tags')).toContainText('Merged Rome trip into Italy');
-  await expect(sheet.row('Italy')).toHaveAccessibleName('Italy 3 transactions');
+  await expect(sheet.edit('Italy')).toHaveAccessibleName('Edit Italy with 3 transactions');
   await expect(sheet.edit('Rome trip')).toHaveCount(0);
   await sheet.close.click();
   await expect(filterChip(page, 'Italy')).toBeVisible();
@@ -539,7 +547,9 @@ test('deleting a tag says what it touches and why it failed, then takes the tag 
   const sheet = await openEdit(page, 'Rome trip');
   await sheet.remove.click();
   const confirm = sheet.step('Delete tag');
-  await expect(confirm).toContainText('Rome trip will be removed from 2 transactions');
+  await expect(confirm.getByRole('paragraph')).toHaveText(
+    'Rome trip will be removed from 2 transactions.',
+  );
   await expectAccessible(page);
   await errorReply(page, ONE_TAG, {method: 'DELETE'});
   await sheet.commit.click();
@@ -630,7 +640,7 @@ test('a merge whose answer got lost ends as merged, without a second one', async
   const merges = await loseReplies(page, MERGE, {method: 'POST'});
   await sheet.commit.click();
   await expect(sheet.step('Tags')).toContainText('Merged Rome trip into Italy');
-  await expect(sheet.row('Italy')).toHaveAccessibleName('Italy 3 transactions');
+  await expect(sheet.edit('Italy')).toHaveAccessibleName('Edit Italy with 3 transactions');
   expect(merges).toHaveLength(1);
 });
 
@@ -699,7 +709,7 @@ test('a tag opened by its address loads again after a failure, an unknown one sh
   await expect(sheet.step('Tags')).toBeVisible();
   await page.goto('/transactions?organize=edit-tag&tag=00000000-0000-4000-8000-000000000000');
   await expect(sheet.step('Tags')).toBeVisible();
-  await expect(sheet.row('Italy')).toBeVisible();
+  await expect(sheet.edit('Italy')).toBeVisible();
   await sheet.close.click();
   await expect(page).toHaveURL(/\/transactions$/);
 });
@@ -714,6 +724,7 @@ test('no tags yet says how to make one, and while the list loads it holds the ro
   await page.goto('/transactions');
   const sheet = await openTags(page);
   await expect(sheet.root).toContainText('No tags yet. Create one here or from a transaction.');
+  await expect(sheet.firstRow).toHaveText('New tag');
   await addTags(page, ['Example one', 'Example two', 'Example three']);
   await page.reload();
   await expect(sheet.edit('Example three')).toBeVisible();
@@ -721,7 +732,7 @@ test('no tags yet says how to make one, and while the list loads it holds the ro
     const {x, width} = await boxOf(locator);
     return x + width;
   };
-  const count = sheet.row('Example three').locator('[data-value]');
+  const count = sheet.edit('Example three').locator('[data-value]');
   const loaded = {count: await endOf(count), row: await boxOf(sheet.rows.first())};
   await expect.poll(() => page.evaluate(() => localStorage.length)).toBeGreaterThan(0);
   const release = await holdRequests(page, TAGS, {

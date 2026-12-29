@@ -35,8 +35,7 @@ export function DeleteTag({tag}: {tag: TagWithCount}) {
         ) : (
           <>
             {name} will be removed from{' '}
-            {count === undefined ? '… transactions' : transactionCount(count)}, also in hidden
-            accounts. The transactions stay.
+            {count === undefined ? '… transactions' : transactionCount(count)}.
           </>
         )}
       </p>
