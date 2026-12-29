@@ -6,6 +6,7 @@ import {notice} from '@/components/core/notice';
 import {UrgentDot} from '@/components/core/urgent-dot';
 
 import {useTasks} from '../api/use-tasks';
+import {useLateOpening} from '../hooks/use-late-opening';
 
 const AFTER_FIRST_VIEW_MS = 1000;
 
@@ -17,29 +18,33 @@ type Panel = Awaited<ReturnType<typeof loadPanel>>['ToDoPanel'];
 export function ToDoButton() {
   const todo = useTasks();
   const button = useRef<HTMLButtonElement>(null);
-  const [isAsked, setAsked] = useState(false);
+  const opening = useLateOpening(button);
+  const [isOpen, setOpen] = useState(false);
   const [Panel, setPanel] = useState<Panel>();
-  const isOpen = isAsked && Panel !== undefined;
   const urgent = todo.urgent.length;
   const count = todo.tasks?.length ?? urgent;
   useEffect(() => {
     const timer = window.setTimeout(preloadPanel, AFTER_FIRST_VIEW_MS);
     return () => window.clearTimeout(timer);
   }, []);
-  const close = () => setAsked(false);
+  const close = () => setOpen(false);
   const press = async () => {
-    setAsked(!isAsked);
-    if (isAsked || Panel) return;
+    if (Panel) return setOpen(!isOpen);
+    if (opening.isWaiting()) return opening.cancel();
+    const isWanted = opening.start();
     try {
       const {ToDoPanel} = await loadPanel();
+      if (!isWanted()) return;
       setPanel(() => ToDoPanel);
+      setOpen(true);
     } catch {
-      close();
+      if (!isWanted()) return;
       notice.failure("Couldn't open To do", {
         description: 'Reload the page and try again.',
         id: 'to-do-failed',
       });
     }
+    opening.cancel();
   };
   return (
     <>
@@ -56,7 +61,6 @@ export function ToDoButton() {
         data-report-opener='open'
         onPointerEnter={preloadPanel}
         onFocus={preloadPanel}
-        onBlur={isOpen ? undefined : close}
         onClick={() => void press()}
       />
       {Panel && <Panel {...todo} open={isOpen} opener={() => button.current} onClose={close} />}

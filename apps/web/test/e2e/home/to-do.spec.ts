@@ -1,3 +1,4 @@
+import type {Page} from '@playwright/test';
 import type {BankConnectionAuthorizationResponse, TestBankDataRequest} from '@wisp/contracts';
 
 import {
@@ -11,11 +12,11 @@ import {expectAccessible} from '../../utils/accessibility';
 import {
   bankProvider,
   errorReply,
-  failChunkLoad,
   fulfillJson,
   holdRequests,
   rateLimited,
 } from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {
   animationsSettled,
   atLargeText,
@@ -24,9 +25,14 @@ import {
   expectNoHorizontalOverflow,
   layoutShifts,
 } from '../../utils/layout';
-import {countAfterToasts} from '../../utils/toasts';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const PANEL_CODE = '**/assets/to-do-panel-*.js';
+
+const codeSettled = async (page: Page, url: string) => {
+  await page.evaluate((code) => import(code).catch(() => undefined), url);
+  await nextFrames(page);
+};
 const SYNCED = '2026-11-05T11:00:00.000Z';
 const endsIn = (days: number) =>
   new Date(HOME_NOW.getTime() + days * 24 * 60 * 60 * 1000).toISOString();
@@ -284,13 +290,52 @@ test.describe('while the code of the panel is still loading', () => {
     await expect(button).toBeFocused();
   });
 
-  test('when the code of the panel fails to load, a press says so', async ({page, bankData}) => {
+  for (const {what, act} of [
+    {what: 'a press on Search', act: (page: Page) => sidebar(page).search.click()},
+    {what: 'Escape', act: (page: Page) => page.keyboard.press('Escape')},
+    {what: 'another page', act: (page: Page) => sidebar(page).link('Trends').click()},
+  ])
+    test(`${what} takes back a press on To do that is still waiting`, async ({page, bankData}) => {
+      await bankData(homeBankData());
+      const release = await holdRequests(page, PANEL_CODE);
+      await page.goto('/');
+      // Safari: a clicked button gets no focus.
+      await page.evaluate(() =>
+        document.addEventListener('mousedown', (event) => event.preventDefault()),
+      );
+      const {button, panel} = toDo(page);
+      try {
+        await button.click();
+        await expect.poll(() => release.held.length).toBe(1);
+        await act(page);
+      } finally {
+        release();
+      }
+      await codeSettled(page, release.held[0].url());
+      await expect(panel).toHaveCount(0);
+    });
+
+  test('when the code of the panel fails to load, a press says so, but not one that was taken back', async ({
+    page,
+    bankData,
+  }) => {
     await bankData(homeBankData());
-    await failChunkLoad(page, PANEL_CODE);
+    const release = await holdRequests(page, PANEL_CODE, {
+      then: (route) => route.fulfill({status: 404, body: ''}),
+    });
     await page.goto('/');
     const {button} = toDo(page);
+    try {
+      await button.click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await button.click();
+    } finally {
+      release();
+    }
+    await codeSettled(page, release.held[0].url());
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await button.click();
-    await expect(page.getByText("Couldn't open To do")).toBeVisible();
+    await expect(toasts(page)).toContainText("Couldn't open To do");
     await expect(button).toHaveAttribute('aria-expanded', 'false');
   });
 });
