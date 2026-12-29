@@ -133,19 +133,30 @@ function BarReading({bar, ...shown}: FiguresOfBar & {bar: PeriodBar | undefined}
   const figures = figuresOf(bar, shown);
   return (
     <p className='flex min-h-control flex-wrap content-start items-center gap-x-3 pt-2 pb-1.5 text-control text-ink-quiet tabular-nums wide:pt-1.25'>
-      {bar && <span>{nameBesideFigures(bar)}</span>}{' '}
+      {bar && <span>{nameBesideFigures(bar)}</span>}
       {figures.map(({label, words}) => (
         <Fragment key={label}>
+          {' '}
           <span>
             {figures.length > 1 && `${label} `}
             <b className='font-semibold text-ink'>
               <MoneyWords size='control'>{words}</MoneyWords>
             </b>
-          </span>{' '}
+          </span>
         </Fragment>
       ))}
-      {bar && figures.length === 0 && <span>No data</span>}
-      {bar && hasMissingDays(bar) && <span>{MISSING_DAYS}</span>}
+      {bar && figures.length === 0 && (
+        <>
+          {' '}
+          <span>No data</span>
+        </>
+      )}
+      {bar && hasMissingDays(bar) && (
+        <>
+          {' '}
+          <span>{MISSING_DAYS}</span>
+        </>
+      )}
     </p>
   );
 }
