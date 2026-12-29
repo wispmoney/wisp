@@ -28,6 +28,7 @@ import {
   pageScroller,
 } from '../../utils/layout';
 import {EXAMPLE_IBAN} from '../../utils/statement-files';
+import {toasts} from '../../utils/toasts';
 
 const BANK = 'Example Bank';
 const QUESTION = 'Join accounts you already import?';
@@ -44,12 +45,13 @@ async function importedAtBank(
     bankAccounts: {id: string}[];
   }>,
   accounts: TestBankAccountInput[],
+  bankName = BANK,
 ) {
   const files = await bankData({statementFiles: true, accounts});
   for (const {id} of files.bankAccounts) {
     const named = await page.request.patch(
       `${API_URL}/bank-connections/${files.connectionId}/accounts/${id}`,
-      {data: {bankName: BANK} satisfies UpdateBankAccountRequest, headers: APP_ORIGIN_HEADERS},
+      {data: {bankName} satisfies UpdateBankAccountRequest, headers: APP_ORIGIN_HEADERS},
     );
     expect(named.ok()).toBe(true);
   }
@@ -560,10 +562,10 @@ test('undoing is sent again when its answer is lost, and is switched off while o
   await expect(offer).toHaveCount(0);
 });
 
-test('two imports joined into one account are undone one after the other, the newest first', async ({
-  page,
-  bankData,
-}) => {
+async function twoJoinedIntoOne(
+  page: Page,
+  bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
+) {
   await bankData({bankName: BANK, accounts: [{name: 'Example Checking'}]});
   await importedAtBank(page, bankData, [
     {name: 'Example Current', transactions: rows(3, '2025-01-03', '2025-02-28')},
@@ -577,13 +579,66 @@ test('two imports joined into one account are undone one after the other, the ne
   await dialog.getByRole('button', {name: 'Join 2 accounts'}).click();
   await expect(dialog).toBeHidden();
   await accounts.account('Example Checking').click();
-  const undo = accounts.panel.getByRole('button', {name: 'Undo join'});
+  return {accounts, undo: accounts.panel.getByRole('button', {name: 'Undo join'})};
+}
+
+test('two imports joined into one account are undone one after the other, the newest first', async ({
+  page,
+  bankData,
+}) => {
+  const {accounts, undo} = await twoJoinedIntoOne(page, bankData);
   await undo.click();
   await expect(accounts.account('Example Pot')).toBeVisible();
   await expect(accounts.account('Example Current')).toHaveCount(0);
   await undo.click();
   await expect(accounts.account('Example Current')).toBeVisible();
   await expect(undo).toHaveCount(0);
+});
+
+test('an undo whose answers all got lost is told as done, and the earlier join is offered as its own', async ({
+  page,
+  bankData,
+}) => {
+  const {accounts, undo} = await twoJoinedIntoOne(page, bankData);
+  const lost = await loseReplies(page, UNDO_URL);
+  await undo.click();
+  await expect(page.getByText('The accounts are separate again', {exact: true})).toHaveCount(1);
+  expect(lost).toHaveLength(2);
+  await expect(accounts.account('Example Pot')).toBeVisible();
+  await expect(accounts.account('Example Current')).toHaveCount(0);
+  await expect(undo).toBeEnabled();
+  await expect(accounts.panel.getByRole('alert').filter({hasText: /./})).toHaveCount(0);
+});
+
+test('a review of another bank, opened while a join is sent, has its own answer and no failure of the first', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  const second = 'Example Second Bank';
+  await bankWithImportedAccounts(page, bankData);
+  await bankData({bankName: second, accounts: [{name: 'Example Second'}]});
+  await importedAtBank(page, bankData, [{name: 'Example Jar'}], second);
+  await page.goto('/accounts');
+  const accounts = accountsPage(page);
+  const {dialog, entries} = joinDialog(page);
+  await accounts.bank(BANK).getByRole('button', {name: 'Review'}).click();
+  const release = await holdRequests(page, JOIN_URL, {
+    method: 'POST',
+    then: (route) => fulfillError(route, 500),
+  });
+  try {
+    await dialog.getByRole('button', {name: 'Join 1 account'}).click();
+    await expect.poll(() => release.held.length).toBe(1);
+    await accounts.bank(second).getByRole('button', {name: 'Review'}).click();
+    await expect(entries).toHaveCount(1);
+    await expect(dialog.getByRole('button', {name: 'Keep all apart'})).toBeEnabled();
+  } finally {
+    release();
+  }
+  await expect(toasts(page)).toContainText("Couldn't join the accounts");
+  await expect(dialog.getByRole('alert').filter({hasText: /./})).toHaveCount(0);
+  await expect(dialog.getByRole('button', {name: 'Keep all apart'})).toBeEnabled();
 });
 
 const withoutUndo = (page: Page) =>
@@ -603,9 +658,40 @@ test('a join is offered for undoing until Wisp says its hour is over, also on a 
   await skipClock(page, '01:01:00');
   await expect(offer).toBeVisible();
   await withoutUndo(page);
-  await skipClock(page, '01:00');
+  await skipClock(page, '01:01:00');
   await expect(offer).toHaveCount(0);
   await expect(accounts.hideSwitch).toBeVisible();
+});
+
+test('a join is offered no longer than Wisp still allows, on a device whose clock is behind', async ({
+  page,
+  bankData,
+}) => {
+  const left = 5 * 60_000;
+  await transformBankConnections(page, (connections) =>
+    connections.map((connection) => ({
+      ...connection,
+      bankAccounts: connection.bankAccounts.map((account) => ({
+        ...account,
+        joinUndo: account.joinUndo && {
+          ...account.joinUndo,
+          undoableUntil: new Date(Date.now() + left).toISOString(),
+          undoableForMs: left,
+        },
+      })),
+    })),
+  );
+  await page.clock.install({time: Date.now() - 2 * 3_600_000});
+  const {accounts, offer} = await joinedCard(page, bankData);
+  await requestsAnswered(page);
+  const release = await holdRequests(page, `${API_URL}/bank-connections`, {method: 'GET'});
+  try {
+    await skipClock(page, '06:00');
+    await expect(offer).toHaveCount(0);
+    await expect(accounts.hideSwitch).toBeVisible();
+  } finally {
+    release();
+  }
 });
 
 test("details opened after a join's hour never offer to undo it", async ({page, bankData}) => {

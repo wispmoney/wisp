@@ -2,7 +2,10 @@ import {useMutation, useQueryClient} from '@tanstack/react-query';
 import type {BankAccount, BankConnection, SetBankAccountBalanceRequest} from '@wisp/contracts';
 
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
-import {readBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
+import {
+  readBankConnections,
+  storeBankAccount,
+} from '@/features/banking/api/use-get-all-bank-connections';
 import {api} from '@/utils/api';
 
 import {invalidateAfterImportChange} from './use-bank-imports';
@@ -25,14 +28,7 @@ export function useSetAccountBalance({failsInPlace = false} = {}) {
       );
     },
     onSuccess: (account) => {
-      queryClient.setQueryData<BankConnection[]>(bankQueryKeys.connections, (connections) =>
-        connections?.map((connection) => ({
-          ...connection,
-          bankAccounts: connection.bankAccounts.map((existing) =>
-            existing.id === account.id ? account : existing,
-          ),
-        })),
-      );
+      storeBankAccount(queryClient, account);
     },
     onSettled: () => invalidateAfterImportChange(queryClient),
   });

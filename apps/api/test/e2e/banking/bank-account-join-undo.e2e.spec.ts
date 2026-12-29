@@ -229,9 +229,12 @@ describe('Undoing a join of an imported account into a synced one', () => {
 			undoId: expect.any(String),
 			importedAccountId: importedId,
 			undoableUntil: expect.any(String),
+			undoableForMs: expect.any(Number),
 		});
 		expect(Date.parse(joinUndo.undoableUntil) - Date.now()).toBeGreaterThan(59 * 60_000);
 		expect(Date.parse(joinUndo.undoableUntil) - Date.now()).toBeLessThanOrEqual(60 * 60_000);
+		expect(joinUndo.undoableForMs).toBeGreaterThan(59 * 60_000);
+		expect(joinUndo.undoableForMs).toBeLessThanOrEqual(60 * 60_000);
 		expect(await bankAccounts.findOneBy({id: importedId})).toBeNull();
 		await syncBank(owner.id, synced.id, []);
 		expect(await listedImport(agent, importId)).toMatchObject({rowsNotInBank: 2, rowsRemovedBySync: 1});

@@ -37,6 +37,7 @@ type JoinQuestionProps = Pick<LayerProps, 'panel' | 'opener' | 'onClose'> & {
 export function JoinQuestion({connection, candidates, connections, ...props}: JoinQuestionProps) {
   const open = connection !== undefined && candidates.length > 0;
   const [shown, setShown] = useState({connection, candidates, connections, open, visit: 0});
+  const isAnotherBank = connection?.id !== shown.connection?.id;
   const isStale =
     connection !== shown.connection ||
     connections !== shown.connections ||
@@ -46,7 +47,7 @@ export function JoinQuestion({connection, candidates, connections, ...props}: Jo
     setShown({
       ...(open ? {connection, candidates, connections} : shown),
       open,
-      visit: open && !shown.open ? shown.visit + 1 : shown.visit,
+      visit: open && (!shown.open || isAnotherBank) ? shown.visit + 1 : shown.visit,
     });
   if (!shown.connection) return null;
   return (

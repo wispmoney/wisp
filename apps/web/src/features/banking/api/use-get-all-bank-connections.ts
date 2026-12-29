@@ -1,5 +1,5 @@
-import {queryOptions, useQuery} from '@tanstack/react-query';
-import {BankConnection} from '@wisp/contracts';
+import {type QueryClient, queryOptions, useQuery} from '@tanstack/react-query';
+import type {BankAccount, BankConnection} from '@wisp/contracts';
 
 import {isSyncInProgress} from '@/features/banking/utils/bank-sync-status';
 import {api} from '@/utils/api';
@@ -38,6 +38,20 @@ export const bankConnectionsQueryOptions = queryOptions({
   },
   retry: false,
 });
+
+export function storeBankAccount(client: QueryClient, account: BankAccount) {
+  client.setQueryData(
+    bankConnectionsQueryOptions.queryKey,
+    (connections) =>
+      connections?.map((connection) => ({
+        ...connection,
+        bankAccounts: connection.bankAccounts.map((existing) =>
+          existing.id === account.id ? account : existing,
+        ),
+      })),
+    {updatedAt: client.getQueryState(bankConnectionsQueryOptions.queryKey)?.dataUpdatedAt},
+  );
+}
 
 export const useGetAllBankConnections = ({
   isIncomplete,
