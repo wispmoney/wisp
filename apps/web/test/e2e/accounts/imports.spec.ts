@@ -14,7 +14,13 @@ import {
   settingsDialog,
   test,
 } from '../../fixtures';
-import {errorReply, fulfillError, holdRequests} from '../../utils/api-mocks';
+import {
+  errorReply,
+  fulfillError,
+  holdRequests,
+  loseReplies,
+  rateLimited,
+} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {skipClock} from '../../utils/clock';
 import {expectCurrencyInside} from '../../utils/file-import';
@@ -46,6 +52,8 @@ async function importAs(page: Page, alias: string, file: ReturnType<typeof state
   await rename(page, account, alias);
   return account;
 }
+
+type Lost = {arrives: boolean; isListRead?: boolean};
 
 type AccountIds = {connectionId: string; accountId: string};
 
@@ -212,6 +220,63 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(question).toContainText('This deletes the 2 transactions it added');
     await expect(goesToo.getByRole('listitem')).toHaveText(['Example New NameDeleted too']);
     await expect(confirm).toBeEnabled();
+  });
+
+  async function loseDeletion(page: Page, {arrives, isListRead = true}: Lost) {
+    const {id} = await importStatements(page.request, [
+      statement('current.xml', {entries: [shopping('2026-10-01')]}),
+    ]);
+    await page.goto('/settings/data');
+    await importRows(page).first().click();
+    await addDataPage(page)
+      .showing('Statement imported')
+      .getByRole('button', {name: 'Delete import'})
+      .click();
+    const question = addDataPage(page).showing('Delete this import?');
+    const confirm = question.getByRole('button', {name: 'Delete import'});
+    await expect(confirm).toBeEnabled();
+    const url = `${API_URL}/bank-imports/${id}`;
+    const lost = await loseReplies(page, url, {method: 'DELETE', arrives, times: 1});
+    await rateLimited(page, `${API_URL}/bank-imports`, {method: 'GET', when: () => !isListRead});
+    await confirm.click();
+    await expect.poll(() => lost.length).toBe(1);
+    return question;
+  }
+
+  async function expectDeleted(page: Page, question: Locator) {
+    await expect(toasts(page)).toHaveText(/^Import deleted/);
+    await expect(question).toBeHidden();
+    await expect(importRows(page)).toHaveCount(0);
+  }
+
+  test('an import whose deletion got no answer is deleted once the list no longer has it', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const question = await loseDeletion(page, {arrives: true});
+    await expectDeleted(page, question);
+  });
+
+  test('an import whose deletion got no answer can be tried again once the list still has it', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const question = await loseDeletion(page, {arrives: false});
+    await expect(question.getByText("Couldn't delete the import. Try again.")).toBeVisible();
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
+    await question.getByRole('button', {name: 'Try again'}).click();
+    await expectDeleted(page, question);
+  });
+
+  test('an import whose deletion got no answer is to be checked when the list cannot be read', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const question = await loseDeletion(page, {arrives: true, isListRead: false});
+    await expect(
+      question.getByText("Couldn't confirm it. Check it before you try again."),
+    ).toBeVisible();
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
   });
 
   test('removing an import that is already gone says so and drops it from the list', async ({

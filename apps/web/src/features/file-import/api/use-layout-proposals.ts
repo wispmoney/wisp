@@ -8,6 +8,7 @@ import type {
 } from '@wisp/contracts';
 
 import {api} from '@/utils/api';
+import {readAfterLostAnswer} from '@/utils/unconfirmed-write';
 
 import type {PickedBankId} from '../utils/picked-bank';
 import {bankImportQueryKeys} from './use-bank-imports';
@@ -71,9 +72,11 @@ export function useConfirmLayout() {
   return {confirmLayout: mutateAsync};
 }
 
+const readLayouts = () => api.get<BankImportLayout[]>('/bank-imports/layouts');
+
 const bankImportLayoutsQueryOptions = queryOptions({
   queryKey: bankImportQueryKeys.layouts,
-  queryFn: () => api.get<BankImportLayout[]>('/bank-imports/layouts'),
+  queryFn: readLayouts,
 });
 
 export function useBankImportLayouts(enabled: boolean) {
@@ -83,7 +86,16 @@ export function useBankImportLayouts(enabled: boolean) {
 export function useRemoveLayout() {
   const queryClient = useQueryClient();
   const {mutateAsync} = useMutation({
-    mutationFn: (layoutId: string) => api.delete<null>(`/bank-imports/layouts/${layoutId}`),
+    mutationFn: async (layoutId: string) => {
+      try {
+        await api.delete<null>(`/bank-imports/layouts/${layoutId}`, undefined, {
+          failsInPlace: true,
+        });
+      } catch (error) {
+        const layouts = await readAfterLostAnswer(error, readLayouts);
+        if (layouts.some(({id}) => id === layoutId)) throw new Error('The layout was not removed.');
+      }
+    },
     onSuccess: (_, layoutId) =>
       queryClient.setQueryData<BankImportLayout[]>(bankImportQueryKeys.layouts, (layouts) =>
         layouts?.filter(({id}) => id !== layoutId),

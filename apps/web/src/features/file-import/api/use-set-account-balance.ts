@@ -12,6 +12,7 @@ import {
   storeBankAccount,
 } from '@/features/banking/api/use-get-all-bank-connections';
 import {api} from '@/utils/api';
+import {readAfterLostAnswer} from '@/utils/unconfirmed-write';
 
 import {invalidateAfterImportChange} from './use-bank-imports';
 
@@ -26,11 +27,22 @@ export function useSetAccountBalance({failsInPlace = false} = {}) {
         connectionOf(queryClient.getQueryData(bankQueryKeys.connections)) ??
         connectionOf(await readBankConnections());
       if (!connectionId) throw new AccountGoneError();
-      return api.put<BankAccount>(
-        `/bank-connections/${connectionId}/accounts/${accountId}/balance`,
-        {amount} satisfies SetBankAccountBalanceRequest,
-        {failsInPlace},
-      );
+      try {
+        return await api.put<BankAccount>(
+          `/bank-connections/${connectionId}/accounts/${accountId}/balance`,
+          {amount} satisfies SetBankAccountBalanceRequest,
+          {failsInPlace},
+        );
+      } catch (error) {
+        const connections = await readAfterLostAnswer(error, readBankConnections);
+        const account = connections
+          .flatMap(({bankAccounts}) => bankAccounts)
+          .find(({id}) => id === accountId);
+        if (!account) throw new AccountGoneError();
+        if (Number(account.currentBalanceAmount ?? NaN) !== Number(amount))
+          throw new Error('The balance was not saved.');
+        return account;
+      }
     },
     onSuccess: (account) => {
       storeBankAccount(queryClient, account);
