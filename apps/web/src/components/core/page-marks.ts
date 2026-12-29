@@ -67,7 +67,8 @@ const marksFootCovers = (covers: boolean) =>
   document.documentElement.toggleAttribute('data-foot-covers', covers);
 
 function overlaps(content: Element, foot: HTMLElement) {
-  const [under, over] = [content, foot].map((element) => element.getBoundingClientRect());
+  const under = content.getBoundingClientRect();
+  const over = foot.getBoundingClientRect();
   return under.bottom > over.top + 1 && under.right > over.left && under.left < over.right;
 }
 

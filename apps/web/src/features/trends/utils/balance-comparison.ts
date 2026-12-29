@@ -11,12 +11,14 @@ export type Asked = {
   hasFailed: boolean;
 };
 
+export type MissingOn = {days: ReportScope['missingDays']; on: string};
+
 export type BalanceComparison =
   | {is: 'loading' | 'no-balance'}
   | {is: 'failed'; request: 'current' | 'earlier'}
   | {
       is: 'not-comparable';
-      missing?: {days: ReportScope['missingDays']; on: string};
+      missing?: MissingOn;
       lacksRate?: KnownBalance;
       isUnknown?: true;
     }

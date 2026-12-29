@@ -1,9 +1,13 @@
 import {Injectable} from '@nestjs/common';
 
+import {Account} from '@modules/account/account.entity';
+
 export const MAX_CONCURRENT_UPLOADS = 2;
 export const UPLOAD_WAIT_MS = 30_000;
 
 export type ReleaseUploadSlot = () => void;
+
+type Waiter = {accountId: Account['id']; grant: () => void};
 
 export class UploadWaitEnded extends Error {
 	constructor(readonly reason: 'timeout' | 'aborted') {
@@ -13,26 +17,26 @@ export class UploadWaitEnded extends Error {
 
 @Injectable()
 export class BankImportUploadQueue {
-	private active = 0;
-	private readonly waiting: (() => void)[] = [];
+	private readonly reading = new Set<Account['id']>();
+	private readonly waiting: Waiter[] = [];
 
 	get uploads(): {reading: number; waiting: number} {
-		return {reading: this.active, waiting: this.waiting.length};
+		return {reading: this.reading.size, waiting: this.waiting.length};
 	}
 
-	acquire(signal: AbortSignal): Promise<ReleaseUploadSlot> {
+	acquire(accountId: Account['id'], signal: AbortSignal): Promise<ReleaseUploadSlot> {
 		if (signal.aborted) return Promise.reject(new UploadWaitEnded('aborted'));
-		if (this.active < MAX_CONCURRENT_UPLOADS) {
-			this.active++;
-			return Promise.resolve(this.release());
-		}
+		if (this.hasSlotFor(accountId)) return Promise.resolve(this.take(accountId));
 		return new Promise((resolve, reject) => {
-			const grant = () => {
-				stopWaiting();
-				resolve(this.release());
+			const waiter: Waiter = {
+				accountId,
+				grant: () => {
+					stopWaiting();
+					resolve(this.take(accountId));
+				},
 			};
 			const leave = (reason: UploadWaitEnded['reason']) => {
-				const index = this.waiting.indexOf(grant);
+				const index = this.waiting.indexOf(waiter);
 				if (index === -1) return;
 				this.waiting.splice(index, 1);
 				stopWaiting();
@@ -45,18 +49,23 @@ export class BankImportUploadQueue {
 				signal.removeEventListener('abort', onAbort);
 			};
 			signal.addEventListener('abort', onAbort, {once: true});
-			this.waiting.push(grant);
+			this.waiting.push(waiter);
 		});
 	}
 
-	private release(): ReleaseUploadSlot {
+	private hasSlotFor(accountId: Account['id']): boolean {
+		return this.reading.size < MAX_CONCURRENT_UPLOADS && !this.reading.has(accountId);
+	}
+
+	private take(accountId: Account['id']): ReleaseUploadSlot {
+		this.reading.add(accountId);
 		let released = false;
 		return () => {
 			if (released) return;
 			released = true;
-			const next = this.waiting.shift();
-			if (next) next();
-			else this.active--;
+			this.reading.delete(accountId);
+			const next = this.waiting.findIndex((waiter) => this.hasSlotFor(waiter.accountId));
+			if (next !== -1) this.waiting.splice(next, 1)[0].grant();
 		};
 	}
 }

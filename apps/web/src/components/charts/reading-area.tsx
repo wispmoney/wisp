@@ -58,7 +58,7 @@ export function ReadingArea({
   };
   const pick = (area: HTMLElement | null, clientX: number) => onPick(indexUnder(area!, clientX));
   const {point, leave, stop} = usePointing({count, indexUnder, onPoint});
-  const {ref: plot, handlers} = useChartTouch({show: pick});
+  const {ref: plot, handlers} = useChartTouch(pick);
   useImperativeHandle(ref, () => plot.current!);
   const onMouse = (event: PointerEvent<HTMLDivElement>) => {
     const {currentTarget, pointerId, pointerType} = event;

@@ -3,9 +3,6 @@ import type {Locator, Page} from '@playwright/test';
 import {expect} from '../fixtures';
 import {countAfterToasts} from './toasts';
 
-export const overSettings = (page: Page) =>
-  page.getByRole('dialog').or(page.getByRole('alertdialog'));
-
 export async function clickSwitchRowCorner(row: Locator) {
   const box = (await row.boundingBox())!;
   await row.click({position: {x: 4, y: box.height - 6}});

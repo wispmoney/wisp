@@ -24,7 +24,7 @@ import {windowOf} from './window';
 
 const MONTHS_AHEAD = 12;
 
-export type LaterMonth = {month: string; items: MonthItem[]; cents: number | null};
+type LaterMonth = {month: string; items: MonthItem[]; cents: number | null};
 
 export type KindSchedule = {
   paidSince: RecurringSeries[];
@@ -40,7 +40,7 @@ export type KindSchedule = {
 
 export type Schedule = Record<RecurringSeriesDirection, KindSchedule>;
 
-export const KINDS = ['EXPENSE', 'INCOME'] as const satisfies readonly RecurringSeriesDirection[];
+const KINDS = ['EXPENSE', 'INCOME'] as const satisfies readonly RecurringSeriesDirection[];
 
 export const sumCents = (items: readonly MonthItem[]) =>
   items.reduce((total, {cents}) => total + (cents ?? 0), 0);
@@ -53,8 +53,7 @@ const nextPayment = (series: RecurringSeries): MonthItem => ({
   cents: null,
 });
 
-export const isRare = ({cadence}: RecurringSeries) =>
-  cadence === 'QUARTERLY' || cadence === 'YEARLY';
+const isRare = ({cadence}: RecurringSeries) => cadence === 'QUARTERLY' || cadence === 'YEARLY';
 
 function laterItems(lists: RecurringSeriesLists, expected: MonthItem[], after: string) {
   const {month} = lists.expenses.thisMonth;

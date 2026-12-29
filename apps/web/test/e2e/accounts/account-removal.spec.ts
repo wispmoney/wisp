@@ -17,8 +17,10 @@ import {
   expectOnCard,
   expectTheme,
   layoutShifts,
+  pageScroller,
   storeTheme,
   wheelIntoView,
+  wheelPage,
 } from '../../utils/layout';
 import {
   EXAMPLE_IBAN,
@@ -180,7 +182,7 @@ test.describe('removing a bank connection', () => {
     await expect(accounts.removalChoice('Keep accounts and history')).toBeChecked();
     await expect(
       accounts.removal.getByText(
-        'Syncing stops. Your 2 accounts and their transactions stay, and you can add statement files.',
+        'Syncing stops. Your 2 accounts and their transactions stay, and you can add statements.',
       ),
     ).toBeVisible();
     await expect(accounts.confirmRemoval).toHaveText('Remove connection');
@@ -547,8 +549,17 @@ test('closing an account that was hidden from its details focuses the row now in
   await expect(accounts.hiddenList).toBeVisible();
   await accounts.hiddenAccounts.click();
   await expect(accounts.hiddenList).toHaveCount(0);
+  const partlyUnderEdge = 600 - 12;
+  const folded = accounts.hiddenAccounts;
+  await wheelPage(pageScroller(page), (await boxOf(folded)).y - partlyUnderEdge);
+  await expect
+    .poll(async () => Math.abs((await boxOf(folded)).y - partlyUnderEdge))
+    .toBeLessThan(2);
+  const place = (await boxOf(folded)).y;
   await accounts.closePanel.click();
-  await expect(accounts.hiddenAccounts).toBeFocused();
+  await expect(accounts.panel).toHaveCount(0);
+  await expect(folded).toBeFocused();
+  expect(Math.abs((await boxOf(folded)).y - place)).toBeLessThan(1);
 });
 
 test('removes an imported-files account after a plain confirmation of what goes, or hides it instead', async ({

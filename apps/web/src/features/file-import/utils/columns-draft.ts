@@ -183,11 +183,11 @@ function amountProblem(draft: ColumnsDraft) {
 
 function nameProblem(draft: ColumnsDraft) {
   for (const field of ['counterparty', 'counterpartyAccount'] as const) {
-    const missing = (['moneyOut', 'moneyIn'] as const).filter(
+    const [missing, ...others] = (['moneyOut', 'moneyIn'] as const).filter(
       (direction) => !uses(draft, `${field}:${direction}`),
     );
-    if (missing.length === 1)
-      return `Choose a column for "${labelOf(`${field}:${missing[0]}`)}" too.`;
+    if (missing && others.length === 0)
+      return `Choose a column for "${labelOf(`${field}:${missing}`)}" too.`;
   }
   return null;
 }

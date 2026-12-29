@@ -1,10 +1,20 @@
 import {INestApplicationContext, RequestMethod} from '@nestjs/common';
-import {METHOD_METADATA, PATH_METADATA} from '@nestjs/common/constants';
+import {METHOD_METADATA, PATH_METADATA, ROUTE_ARGS_METADATA} from '@nestjs/common/constants';
+import {RouteParamtypes} from '@nestjs/common/enums/route-paramtypes.enum';
 import {DiscoveryService, MetadataScanner, ModulesContainer, Reflector} from '@nestjs/core';
+import {THROTTLER_LIMIT} from '@nestjs/throttler/dist/throttler.constants';
 
+import {MCP_TOKEN_ONLY_KEY} from '@modules/auth/decorators/mcp-token-only.decorator';
 import {IS_PUBLIC_KEY} from '@modules/auth/decorators/public.decorator';
 
-export type RegisteredRoute = {method: string; path: string; isPublic: boolean};
+export type RegisteredRoute = {
+	method: string;
+	path: string;
+	isPublic: boolean;
+	needsSession: boolean;
+	takesFiles: boolean;
+	hasOwnLimit: boolean;
+};
 
 export function registeredRoutes(app: INestApplicationContext): RegisteredRoute[] {
 	const reflector = app.get(Reflector);
@@ -18,6 +28,7 @@ export function registeredRoutes(app: INestApplicationContext): RegisteredRoute[
 			const method = Reflect.getMetadata(METHOD_METADATA, handler) as RequestMethod | undefined;
 			if (method === undefined) return [];
 			const isPublic = reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [handler, metatype]) === true;
+			const isTokenOnly = reflector.getAllAndOverride<boolean>(MCP_TOKEN_ONLY_KEY, [handler, metatype]) === true;
 			const paths = [Reflect.getMetadata(PATH_METADATA, handler) as string | string[]].flat();
 			return prefixes.flatMap((prefix) =>
 				paths.map((path) => ({
@@ -27,10 +38,24 @@ export function registeredRoutes(app: INestApplicationContext): RegisteredRoute[
 						.filter(Boolean)
 						.join('/')}`,
 					isPublic,
+					needsSession: !isPublic && !isTokenOnly,
+					takesFiles: takesFiles(metatype, name),
+					hasOwnLimit: [handler, metatype].some(hasLimit),
 				})),
 			);
 		});
 	});
+}
+
+function takesFiles(controller: object, handlerName: string): boolean {
+	const parameters = (Reflect.getMetadata(ROUTE_ARGS_METADATA, controller, handlerName) ?? {}) as object;
+	return Object.keys(parameters).some((key) =>
+		[RouteParamtypes.FILE, RouteParamtypes.FILES].includes(Number(key.split(':')[0])),
+	);
+}
+
+function hasLimit(target: object): boolean {
+	return Reflect.getMetadataKeys(target).some((key) => String(key).startsWith(THROTTLER_LIMIT));
 }
 
 export function routeFor(routes: readonly RegisteredRoute[], method: string, url: string): RegisteredRoute | undefined {
