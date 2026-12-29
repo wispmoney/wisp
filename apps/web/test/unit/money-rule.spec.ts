@@ -71,7 +71,8 @@ test('the rule covers the source, except the formatters and the sample data', ()
       .map((file) => dirname(`src/${file}`)),
   );
   for (const folder of folders)
-    expect(reportsIn(`${folder}/example.tsx`), folder).toEqual(['money/formatters']);
+    for (const name of ['example.ts', 'example.tsx'])
+      expect(reportsIn(`${folder}/${name}`), `${folder}/${name}`).toEqual(['money/formatters']);
   for (const path of [
     'src/utils/money.ts',
     'src/utils/format-currency.ts',

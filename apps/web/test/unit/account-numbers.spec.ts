@@ -77,6 +77,7 @@ test('every number in a file name gives way while amounts are hidden, and its en
     ['nl91abna0417164300.csv', 'nl••abna••.csv'],
     ['export.0417164300', 'export.••'],
     ['Statement 2026.MT940', 'Statement ••.MT940'],
+    ['Statement １２３.csv', 'Statement ••.csv'],
     ['export.csv', 'export.csv'],
   ];
   hideAmounts(true);
