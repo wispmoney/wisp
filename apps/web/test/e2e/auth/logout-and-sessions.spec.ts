@@ -427,6 +427,31 @@ test('logout clears saved data and the searches a tab keeps for Back, in other o
   for (const tab of [page, other]) expect(await readTabStorage(tab)).not.toContain('coffee');
 });
 
+test('a signed-out tab reloaded offline as the person who logged in elsewhere keeps no search of the one before', async ({
+  page,
+  context,
+  request,
+  freshAccount,
+}) => {
+  const next = await createVerifiedAccount(request);
+  await page.goto('/transactions?search=coffee');
+  await expectSignedInAs(page, freshAccount);
+  await waitForOfflineShell(page);
+  await logOutOnServer(page);
+  await refocus(page);
+  await expect(page).toHaveURL(LOGIN_PAGE);
+  expect(await readTabStorage(page)).toContain('coffee');
+
+  const other = await context.newPage();
+  await loginForm(other).logIn(next.email, next.password);
+  await expectSignedInAs(other, next);
+  await expect.poll(async () => JSON.stringify(await readSavedData(other))).toContain(next.email);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(sidebar(page).navigation).toBeVisible();
+  expect(await readTabStorage(page)).not.toContain('coffee');
+});
+
 test('a signed-out tab that finds a new session signs out again when that session ends, and says so', async ({
   page,
   context,

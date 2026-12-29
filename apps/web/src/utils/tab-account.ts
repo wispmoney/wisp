@@ -1,8 +1,9 @@
+import type {AnyRouter} from '@tanstack/react-router';
 import type {Account} from '@wisp/contracts';
 
-import {forgetConnectingBank} from './connecting-bank';
-import {forgetPagesBefore} from './page-before';
-import {forgetReturnPage, keepTabAccount, tabAccountId} from './return-page';
+import {connectingBank, forgetConnectingBank} from './connecting-bank';
+import {forgetPagesBefore, forgetPagesOfOthers} from './page-before';
+import {forgetReturnPage, forgetReturnPageOfOthers, keepTabAccount} from './return-page';
 
 export function forgetTabVisit() {
   forgetReturnPage();
@@ -10,17 +11,22 @@ export function forgetTabVisit() {
   forgetConnectingBank();
 }
 
-const keepAccount = (account: Account) =>
-  keepTabAccount(account.isEmailVerified ? account.id : null);
+function forgetVisitOfOthers(accountId: string) {
+  forgetReturnPageOfOthers(accountId);
+  forgetPagesOfOthers(accountId);
+  if (!connectingBank(accountId)) forgetConnectingBank();
+}
 
 export function noteTabAccount(account: Account) {
-  const last = tabAccountId();
-  if (last !== null && last !== account.id) forgetTabVisit();
-  keepAccount(account);
+  forgetVisitOfOthers(account.id);
+  keepTabAccount(account.isEmailVerified ? account.id : null);
 }
 
-export function startTabVisit(account: Account) {
-  if (tabAccountId() === account.id) forgetReturnPage();
-  else forgetTabVisit();
-  keepAccount(account);
-}
+export const forgetVisitOfOthersAtEachPage = (
+  router: Pick<AnyRouter, 'subscribe'>,
+  shownAccountId: () => string | undefined,
+) =>
+  router.subscribe('onBeforeLoad', () => {
+    const accountId = shownAccountId();
+    if (accountId) forgetVisitOfOthers(accountId);
+  });

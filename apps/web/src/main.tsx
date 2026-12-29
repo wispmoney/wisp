@@ -5,6 +5,7 @@ import {onlineManager} from '@tanstack/react-query';
 import {PersistQueryClientProvider} from '@tanstack/react-query-persist-client';
 import {CatchBoundary} from '@tanstack/react-router';
 import {isModuleNotFoundError} from '@tanstack/router-core';
+import type {Account} from '@wisp/contracts';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 
@@ -24,9 +25,15 @@ import {ignoreDoublePresses} from './utils/double-press';
 import {drawUnderAndroidGestureBar} from './utils/edge-to-edge';
 import {keepInstallPrompt} from './utils/installed-app';
 import {clearSavedCopies, createOfflinePersistence, hasSavedAccount} from './utils/offline-storage';
+import {rememberPagesBefore} from './utils/page-before';
 import {registerOfflineShellOnceLoaded} from './utils/register-offline-shell';
 import {startFont, withinPageWait, withinTitleWait} from './utils/start-font';
+import {forgetVisitOfOthersAtEachPage} from './utils/tab-account';
 import './utils/zod-messages';
+
+const shownAccountId = () => queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY)?.id;
+forgetVisitOfOthersAtEachPage(router, shownAccountId);
+rememberPagesBefore(router, shownAccountId);
 
 let leaveAttempt: BeforeUnloadEvent | undefined;
 

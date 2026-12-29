@@ -24,9 +24,9 @@ import {
 } from '@/utils/api';
 import {trackRefreshes} from '@/utils/last-refresh';
 import {dropSavedData, isAccountQuery} from '@/utils/offline-storage';
-import {keepPageForLogin} from '@/utils/return-page';
+import {forgetReturnPage, keepPageForLogin} from '@/utils/return-page';
 import {OFFLINE_LIMIT_MS, loadedThisPage} from '@/utils/saved-data';
-import {forgetTabVisit, noteTabAccount, startTabVisit} from '@/utils/tab-account';
+import {forgetTabVisit, noteTabAccount} from '@/utils/tab-account';
 import {confirmSaved} from '@/utils/vibration';
 
 import {router, shownAddress} from './router';
@@ -58,7 +58,8 @@ function rememberPageShown() {
 }
 
 export function signIn(account: Account) {
-  startTabVisit(account);
+  forgetReturnPage();
+  noteTabAccount(account);
   changeAccount(account);
   announceAccountChange(account.id);
 }
