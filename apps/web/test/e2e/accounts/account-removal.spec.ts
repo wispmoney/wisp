@@ -355,7 +355,7 @@ test.describe('removing a bank connection', () => {
         const {open, shown, others, gone, leave} = {
           Home: {
             open: () => go('Home'),
-            shown: home(page).section('Coming up').getByRole('listitem'),
+            shown: home(page).section('Upcoming').getByRole('listitem'),
             gone: 'Example Phone',
             others: ['Example Gym'],
             leave: () => go('Accounts'),

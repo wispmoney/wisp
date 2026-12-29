@@ -4,7 +4,13 @@ import {useCallback, useEffect, useRef} from 'react';
 import {useHistoryStepBack} from '@/hooks/use-history-step-back';
 import {useListedRow} from '@/hooks/use-listed-row';
 import {useShownEntry, withoutOpener} from '@/hooks/use-shown-entry';
-import {holdPageScroll, isPartlyInView, keepInPlace, keepRowInView} from '@/utils/page-scroller';
+import {
+  bringIntoView,
+  holdPageScroll,
+  isPartlyInView,
+  keepInPlace,
+  keepRowInView,
+} from '@/utils/page-scroller';
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
@@ -41,7 +47,7 @@ export function useOpenedAccount({accountId, range, day}: View) {
     const inMix = isFromMix ? buttonOf(mixRow(id)) : null;
     const row = inMix ?? rowOrNearest(accountRow(id));
     row?.focus({preventScroll: true});
-    if (row && (inMix || !isPartlyInView(row))) row.scrollIntoView({block: 'nearest'});
+    if (row && (inMix || !isPartlyInView(row))) bringIntoView(row);
   }, [router, rowOrNearest, buttonOf]);
 
   useEffect(() => {

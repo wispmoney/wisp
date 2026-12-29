@@ -142,6 +142,7 @@ test('closing an account that was hidden from its details focuses the row now in
   const accounts = accountsPage(page);
   await wheelIntoView(page, accounts.account(names[0]));
   await accounts.account(names[0]).click();
+  await animationsSettled(accounts.panel);
   await accounts.hideSwitch.click();
   await expect(accounts.hiddenList.getByRole('listitem')).toHaveCount(1);
   const next = accounts.account(names[1]);
@@ -165,6 +166,7 @@ test('closing an account that was hidden from its details focuses the row now in
     .poll(async () => Math.abs((await boxOf(folded)).y - partlyUnderEdge))
     .toBeLessThan(2);
   const place = (await boxOf(folded)).y;
+  await animationsSettled(accounts.panel);
   await accounts.closePanel.click();
   await expect(accounts.panel).toHaveCount(0);
   await expect(folded).toBeFocused();
