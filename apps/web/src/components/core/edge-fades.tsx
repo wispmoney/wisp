@@ -57,10 +57,11 @@ export function EdgeFades({scroller}: {scroller: RefObject<HTMLElement | null>})
       }
     };
     draw();
-    const sizes = new ResizeObserver(() => {
+    const lookAgain = () => {
       isScroller = scrolls(view);
       draw();
-    });
+    };
+    const sizes = new ResizeObserver(lookAgain);
     const watchContent = () => {
       sizes.disconnect();
       for (const part of [view, ...view.children]) sizes.observe(part);
@@ -69,10 +70,12 @@ export function EdgeFades({scroller}: {scroller: RefObject<HTMLElement | null>})
     const content = new MutationObserver(watchContent);
     content.observe(view, {childList: true});
     view.addEventListener('scroll', draw, {passive: true});
+    window.addEventListener('resize', lookAgain);
     return () => {
       sizes.disconnect();
       content.disconnect();
       view.removeEventListener('scroll', draw);
+      window.removeEventListener('resize', lookAgain);
     };
   }, [scroller]);
   const strip = (edge: Edge) => (

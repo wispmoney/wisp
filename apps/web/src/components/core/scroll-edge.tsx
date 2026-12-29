@@ -134,6 +134,7 @@ export function ScrollEdge({scrollerOf, isAlsoWide = false}: ScrollEdgeProps) {
     const bars = new MutationObserver(ask);
     bars.observe(scroller, {subtree: true, attributeFilter: [PUT_AWAY]});
     scroller.addEventListener('scroll', ask, {passive: true});
+    window.addEventListener('resize', ask);
     document.addEventListener('keydown', keepPressed, {capture: true});
     scroller.addEventListener('keyup', clearFocusOfFade);
     place();
@@ -142,6 +143,7 @@ export function ScrollEdge({scrollerOf, isAlsoWide = false}: ScrollEdgeProps) {
       sizes.disconnect();
       bars.disconnect();
       scroller.removeEventListener('scroll', ask);
+      window.removeEventListener('resize', ask);
       document.removeEventListener('keydown', keepPressed, {capture: true});
       scroller.removeEventListener('keyup', clearFocusOfFade);
     };

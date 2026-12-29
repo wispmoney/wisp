@@ -154,11 +154,22 @@ test('with more contrast, a thin line stands where a step’s buttons cover its 
   expect(line).toEqual({height: '1px', opacity: '1', backgroundImage: 'none'});
 });
 
-test('in a low window, where headings scroll away, the list fades at its top', async ({page}) => {
-  await page.setViewportSize({width: 1440, height: 280});
+test('in a low window, where headings scroll away, the list fades at its top, also when the window becomes low or tall again', async ({
+  page,
+}) => {
+  const low = {width: 1440, height: 280};
+  const fades = () => fadesOf(page, 'fades-pinned');
+  const underHeading = page.locator('[data-sample="fades-pinned"] [data-scroll-edge=under]');
+  await page.setViewportSize(low);
   await openCatalogue(page, {sections: ['lists']});
   await scrollTo(page, 'fades-pinned', MIDDLE);
-  expect(await fadesOf(page, 'fades-pinned')).toEqual({top: 24, bottom: 24});
+  expect(await fades()).toEqual({top: 24, bottom: 24});
+  await page.setViewportSize({width: 1440, height: 844});
+  await expect.poll(fades).toEqual({bottom: 24});
+  await expect(underHeading).toBeVisible();
+  await page.setViewportSize(low);
+  await expect.poll(fades).toEqual({top: 24, bottom: 24});
+  await expect(underHeading).toBeHidden();
 });
 
 test('print shows no fades', async ({page}) => {
