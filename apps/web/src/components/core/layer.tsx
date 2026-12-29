@@ -105,7 +105,6 @@ function Body({
   return (
     <ScrollArea
       data-popup-body
-      hasPinned
       label={title}
       className={cn(
         'under-lid min-h-0 flex-1 rounded-focus whole:flex-none',

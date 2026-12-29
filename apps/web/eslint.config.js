@@ -184,7 +184,7 @@ const SEEDED_EMAILS = [
   ).matchAll(/_EMAIL = '([^']+)'/g),
 ].map(([, email]) => email);
 
-const MAY_SCROLL_BY_THEMSELVES = {
+export const MAY_SCROLL_BY_THEMSELVES = {
   'draws the fades itself': [
     ...['scroll-area', 'menu', 'popup-content', 'tabs'].map(
       (name) => `src/components/core/${name}.tsx`,

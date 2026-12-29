@@ -15,7 +15,6 @@ type ScrollAreaProps = {
   isBesidePage?: boolean;
   isPage?: boolean;
   sideways?: boolean;
-  hasPinned?: boolean;
   'data-popup-body'?: boolean;
   'data-side-scroller'?: string;
   className?: string;
@@ -28,7 +27,6 @@ export function ScrollArea({
   isBesidePage = false,
   isPage = false,
   sideways = false,
-  hasPinned = false,
   className,
   viewportClassName,
   children,
@@ -61,7 +59,7 @@ export function ScrollArea({
         >
           {children}
         </TouchScroller>
-        {!isPage && <EdgeFades scroller={view} hasPinned={hasPinned} />}
+        {!isPage && <EdgeFades scroller={view} />}
       </div>
     );
   return (
@@ -80,7 +78,7 @@ export function ScrollArea({
       >
         {children}
       </BaseScrollArea.Viewport>
-      {!isPage && <EdgeFades scroller={view} hasPinned={hasPinned} />}
+      {!isPage && <EdgeFades scroller={view} />}
       {sideways ? (
         <BaseScrollArea.Scrollbar
           orientation='horizontal'

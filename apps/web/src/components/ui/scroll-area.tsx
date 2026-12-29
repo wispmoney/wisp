@@ -22,6 +22,9 @@ type ScrollAreaProps = React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive
 const isPage = (viewport: ScrollAreaProps['viewportProps']) =>
   viewport?.['data-page-scroller'] !== undefined;
 
+const viewportLook = (viewport: ScrollAreaProps['viewportProps']) =>
+  cn('h-full w-full rounded-[inherit]', !isPage(viewport) && 'scroll-p-fade-room');
+
 const NESTED_BAR =
   '[[data-scroll-outer]:has(>[data-orientation=vertical][data-state=visible])_&]:right-2.5!';
 
@@ -45,7 +48,7 @@ const ScrollArea = React.forwardRef<
       <ScrollAreaPrimitive.Viewport
         ref={view}
         {...viewportProps}
-        className={cn('h-full w-full rounded-[inherit]', viewportProps?.className)}
+        className={cn(viewportLook(viewportProps), viewportProps?.className)}
       >
         {children}
       </ScrollAreaPrimitive.Viewport>
@@ -83,7 +86,7 @@ const NativeScrollArea = React.forwardRef<HTMLDivElement, ScrollAreaProps>(
           ref={view}
           data-radix-scroll-area-viewport=''
           {...viewportProps}
-          className={cn('h-full w-full rounded-[inherit]', viewportProps?.className)}
+          className={cn(viewportLook(viewportProps), viewportProps?.className)}
           style={{
             overflowX: horizontal ? 'auto' : 'hidden',
             overflowY: 'auto',

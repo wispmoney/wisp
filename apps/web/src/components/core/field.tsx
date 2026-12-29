@@ -26,7 +26,7 @@ import {Tooltip} from './tooltip';
 import {useMeasured, widthOf} from './use-measured';
 
 export const FIELD_LOOK =
-  'rounded-field bg-surface px-3 forced-colors:border forced-colors:border-forced-edge';
+  'rounded-field ground-surface px-3 forced-colors:border forced-colors:border-forced-edge';
 const FIELD_BOX = cn(
   FIELD_LOOK,
   'focus-inside field-ring flex min-h-field w-full items-center gap-2.5 font-text text-ink-quiet has-disabled:opacity-50 [&_svg]:size-field-glyph [&_svg]:shrink-0 [&_svg]:icon-stroke',

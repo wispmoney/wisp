@@ -883,8 +883,7 @@
   --spacing-way-mark: 44px;
   --spacing-way: 78px;
   --spacing-step-top: 58px;
-  --spacing-step-foot: max(96px, var(--page-foot, 0px) + var(--spacing-step-fade));
-  --spacing-step-fade: 40px;
+  --spacing-step-foot: max(96px, var(--page-foot, 0px) + var(--spacing-fade-room));
   --spacing-past-row: calc(var(--spacing) * 1.5);
   --spacing-past-option: 10px;
   --spacing-past-choice: 9px;
@@ -1388,8 +1387,8 @@
   padding: 20px var(--spacing-past-pinned) 10px;
   &::before {
     position: absolute;
-    inset: calc(var(--spacing-step-fade) * -1) 0 auto;
-    height: var(--spacing-step-fade);
+    inset: calc(var(--spacing-fade) * -1) 0 auto;
+    height: var(--spacing-fade);
     background: linear-gradient(transparent, var(--color-paper));
     opacity: 0;
     pointer-events: none;

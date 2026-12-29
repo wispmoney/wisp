@@ -1,9 +1,12 @@
 import tsParser from '@typescript-eslint/parser';
 import {ESLint, Linter, RuleTester} from 'eslint';
+import {globSync, readFileSync} from 'node:fs';
+import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {describe, expect, test} from 'vitest';
 
 import design from '../../eslint-rules/design.js';
+import {MAY_SCROLL_BY_THEMSELVES} from '../../eslint.config.js';
 
 RuleTester.describe = (name: string, body: () => void) => describe(name, body);
 RuleTester.it = (name: string, body: () => void) => test(name, body);
@@ -146,6 +149,34 @@ ruleTester.run('design/scrollers', design.rules.scrollers, {
     },
   ],
 });
+
+const WEB = fileURLToPath(new URL('../..', import.meta.url));
+
+test.each(Object.values(MAY_SCROLL_BY_THEMSELVES).flat())(
+  '%s may scroll by itself, and does',
+  (pattern) => {
+    const linter = new Linter({cwd: WEB});
+    const found = globSync(pattern, {cwd: WEB})
+      .filter((file) => file.endsWith('.tsx'))
+      .flatMap((file) =>
+        linter.verify(
+          readFileSync(join(WEB, file), 'utf8'),
+          {
+            files: ['**/*.tsx'],
+            languageOptions: {
+              parser: tsParser,
+              parserOptions: {ecmaFeatures: {jsx: true}},
+            },
+            plugins: {design},
+            rules: {'design/scrollers': 'error'},
+          },
+          file,
+        ),
+      )
+      .filter(({ruleId}) => ruleId === 'design/scrollers');
+    expect(found).not.toEqual([]);
+  },
+);
 
 ruleTester.run('design/bans', design.rules.bans, {
   valid: [

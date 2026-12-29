@@ -90,6 +90,12 @@ test('a row under a fade can be pressed, and a row reached with Tab is clear of 
     const {bottom = 0} = await fadesOf(page, 'fades');
     expect(row.y + row.height).toBeLessThanOrEqual(y + height - bottom);
   }
+  for (let step = 0; step < 6; step++) {
+    await page.keyboard.press('Shift+Tab');
+    const row = (await area.locator('button:focus').boundingBox())!;
+    const {top = 0} = await fadesOf(page, 'fades');
+    expect(row.y).toBeGreaterThanOrEqual(y + top);
+  }
 });
 
 for (const look of [{forcedColors: 'active'}, {contrast: 'more'}] as const)

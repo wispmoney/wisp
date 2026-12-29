@@ -91,7 +91,7 @@ export const FadedLists = () => (
     </div>
     <ShortArea />
     <div data-sample='fades-pinned'>
-      <ScrollArea hasPinned label='Under a heading' className='h-60'>
+      <ScrollArea label='Under a heading' className='h-60'>
         <GroupHeading title='Shops' value='−€42.10' />
         <Shops />
       </ScrollArea>
