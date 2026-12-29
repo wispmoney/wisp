@@ -12,6 +12,7 @@ import {
   signupForm,
   statementImport,
   test,
+  toDo,
   verifyEmailForm,
 } from '../../fixtures';
 import {
@@ -281,6 +282,7 @@ test.describe('an open setup', () => {
       fulfillJson<BankTransactionReviewCounts>(route, {
         ...EMPTY_REVIEW_COUNTS,
         uncategorized: 1,
+        uncategorizedNewestAt: new Date().toISOString(),
         waiting: 1,
         waitingUntil: day,
         waitingLast: day,
@@ -302,10 +304,7 @@ test.describe('an open setup', () => {
     await expect(heading(`${CONNECTING_BANK.name} connected`)).toBeVisible();
     await root.getByRole('button', {name: 'Go to Home'}).or(close).first().click();
     await home(page).arrived();
-    const needs = page.getByRole('region', {name: 'Needs you', exact: true}).getByRole('listitem');
-    await expect(needs).toHaveText([/^1 uncategorized transaction/]);
-    await page.reload();
-    await expect(needs).toHaveCount(2);
+    await expect(toDo(page).button).toHaveAccessibleName('To do, 2 open');
 
     const account = (await (await page.request.get(`${API_URL}/accounts/me`)).json()) as Account;
     expect(account.setupDoneAt).not.toBeNull();

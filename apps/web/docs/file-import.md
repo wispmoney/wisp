@@ -49,7 +49,7 @@ No copy calls import a fallback or assumes a bank is connected.
 - **Waiting steps.** Check before you import, the account question and the columns survive leaving, with what was typed
   and chosen. **Continue** and the buttons on empty pages and Accounts reopen them; **Add a statement** on the start page starts over.
 - **First run.** From the empty Home and in the first setup, the summary shows once the account list has the new accounts, with the filled Home
-  behind it. The notice comes only after leaving. The first Home after it (`src/utils/first-home.ts`) says what was imported, and adds that it is sorted into categories once that is true. It shows one thing under Needs you, never the reminder, which the summary has asked about. Leaving Home or a reload ends it.
+  behind it. The notice comes only after leaving. The first Home after it (`src/utils/first-home.ts`) says what was imported, and adds that it is sorted into categories once that is true. Leaving Home or a reload ends it.
 - **Reading and refusals.** A step stays while its files are read, also after an answer about the account or the columns, and so does a failure, whose button shows the wait. A drop is all or nothing, so whatever stops it
   shows in the drop area's place: what happened, what was kept and one next step. With several files it names the one
   refused and says the others can go without it.

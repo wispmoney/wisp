@@ -1,23 +1,16 @@
 import type {Locator, Page, Route} from '@playwright/test';
 import type {
   Account,
-  BankConnectionAuthorizationResponse,
   BankLogo,
   BankTransactionCategory,
   TestBankDataRequest,
   TestBankTransactionInput,
 } from '@wisp/contracts';
 
-import {
-  HOME_NOW,
-  homeBankData,
-  paid,
-  standingOutHome,
-  toCategorize,
-} from '../../data/home-bank-data.data';
+import {HOME_NOW, homeBankData, paid, standingOutHome} from '../../data/home-bank-data.data';
 import {API_URL, APP_ORIGIN_HEADERS, expect, home, sidebar, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {bankProvider, fulfillJson, holdRequests, mockApi} from '../../utils/api-mocks';
+import {holdRequests, mockApi} from '../../utils/api-mocks';
 import {runClock} from '../../utils/clock';
 import {
   atLargeText,
@@ -47,7 +40,7 @@ const CATEGORIES = [
 
 test.use({timezoneId: 'Europe/Amsterdam', viewport: {width: 1440, height: 1000}});
 
-test('shows the month, what needs the owner, what stands out, what is coming up and the latest transactions, each leading to its page', async ({
+test('shows the month, what stands out, what is coming up and the latest transactions, each leading to its page', async ({
   page,
   bankData,
 }) => {
@@ -67,9 +60,6 @@ test('shows the month, what needs the owner, what stands out, what is coming up 
   await expect(home(page).figure).toHaveText('€1,700.50');
   await expect(home(page).delta).toHaveText('€294.33 more than usual Usual €1,406.17');
   await expect(home(page).balance).toContainText('Total balance€24,300.00Updated 5 Nov');
-  await expect(home(page).section('Needs you').getByRole('listitem')).toHaveText([
-    '3 uncategorized transactionsChoose their categoriesCategorize',
-  ]);
   const standsOut = home(page).section('Stands out this month');
   await expect(standsOut.getByRole('listitem')).toHaveText([
     'Shopping is €423 above usual€480 so far · usually €57 by 5 Nov',
@@ -94,7 +84,6 @@ test('shows the month, what needs the owner, what stands out, what is coming up 
     .poll(() => sectionNames(page))
     .toEqual([
       'Spending',
-      'Needs you',
       'Latest transactions',
       'Total balance',
       'By category',
@@ -244,7 +233,7 @@ test.describe('with the bank logos mocked', () => {
       await expect(page).toHaveURL('/');
       await expect(home(page).figure).toHaveText('€1,200.00');
       expect(await sectionNames(page)).toEqual(
-        expect.arrayContaining(['Spending', 'Needs you', 'Latest transactions', 'Total balance']),
+        expect.arrayContaining(['Spending', 'Latest transactions', 'Total balance']),
       );
     });
 
@@ -433,7 +422,6 @@ for (const {device, viewport, balanceLinks} of [
       [spending.getByRole('link', {name: /^Left over/}), /\/transactions\?/],
       [balanceLinks(balance).first(), /\/accounts$/],
       [balanceLinks(balance).last(), /\/accounts/],
-      [section('Needs you').getByRole('link', {name: 'Categorize'}), /\/transactions\?/],
       [section('Stands out this month').getByRole('link').first(), /\/trends\/categories\//],
       [section('Upcoming').getByRole('link', {name: /^Example Mobile/}), /\/upcoming\?series=/],
       [section('Latest transactions').getByRole('link', {name: 'All'}), /\/transactions\?date=/],
@@ -502,7 +490,7 @@ test('sections someone had moved or hidden stand in their usual order, and that 
     (key) =>
       localStorage.setItem(
         key,
-        JSON.stringify({order: ['latest', 'coming', 'standsOut', 'needs'], hidden: ['coming']}),
+        JSON.stringify({order: ['latest', 'coming', 'standsOut'], hidden: ['coming']}),
       ),
     setting,
   );
@@ -511,94 +499,6 @@ test('sections someone had moved or hidden stand in their usual order, and that 
   await expectLoaded(page);
   expect(await sectionNames(page)).toEqual(usual);
   expect(await page.evaluate((key) => localStorage.getItem(key), setting)).toBeNull();
-});
-
-test('Needs you lists a bank that stopped, then one whose access ends soon, and Reconnect goes to the bank', async ({
-  page,
-  bankData,
-}) => {
-  const endsIn = (days: number) =>
-    new Date(HOME_NOW.getTime() + days * 24 * 60 * 60 * 1000).toISOString();
-  const synced = '2026-11-05T11:00:00.000Z';
-  await bankData({
-    bankName: 'Sample Bank',
-    syncedAt: synced,
-    syncStatus: 'RATE_LIMITED',
-    consentValidUntil: endsIn(3),
-    accounts: [{balance: '100.00'}],
-  });
-  await bankData({
-    bankName: 'Example Bank',
-    syncedAt: synced,
-    syncStatus: 'EXPIRED',
-    consentValidUntil: endsIn(3),
-    accounts: [
-      {
-        balance: '100.00',
-        transactions: [
-          toCategorize('2026-11-02', '-12.00', 'Example Kiosk'),
-          toCategorize('2026-11-03', '-8.00', 'Example Bakery'),
-          toCategorize('2026-11-04', '-5.00', 'Example Stall'),
-        ],
-      },
-    ],
-  });
-  await bankData({
-    bankName: 'Example Later Bank',
-    syncedAt: synced,
-    consentValidUntil: endsIn(10),
-    accounts: [{balance: '100.00'}],
-  });
-  await bankData({
-    bankName: 'Example Evening Bank',
-    syncedAt: synced,
-    consentValidUntil: '2026-11-05T19:00:00.000Z',
-    accounts: [{balance: '100.00'}],
-  });
-  const bank = 'https://bank.example.com/authorize';
-  await bankProvider(page, bank, (route) =>
-    route.fulfill({contentType: 'text/html', body: '<h1>Example Bank</h1>'}),
-  );
-  const started: unknown[] = [];
-  await bankProvider(page, '**/bank-connections/authorize', (route) => {
-    started.push(route.request().postDataJSON());
-    return fulfillJson<BankConnectionAuthorizationResponse>(route, {authorizationUrl: bank}, 201);
-  });
-  const release = await holdRequests(page, '**/bank-connections/authorize');
-  await page.clock.setFixedTime(HOME_NOW);
-  await page.goto('/');
-  const needs = home(page).section('Needs you').getByRole('listitem');
-  await expect(needs).toHaveText([
-    'Reconnect Example BankIts access ended, so it no longer syncsReconnect',
-    'Reconnect Example Evening BankIts access ends todayReconnect',
-    'Reconnect Sample BankIts access ends in 3 daysReconnect',
-    /^3 uncategorized/,
-  ]);
-  const actions = needs.locator('[data-variant="text"]');
-  await expect(actions).toHaveText(['Reconnect', 'Reconnect', 'Reconnect', 'Categorize']);
-  await expectLoaded(page);
-  const places = async () => {
-    const boxes = await Promise.all((await needs.all()).map(boxOf));
-    return boxes.flatMap(({y, height}) => [y, height]);
-  };
-  const before = await places();
-  try {
-    await actions.first().click();
-    await expect(actions.first()).toHaveAccessibleName('Starting…');
-    await expect(actions.first()).toBeFocused();
-    expect(layoutShifts(before, await places())).toEqual([]);
-  } finally {
-    release();
-  }
-  await expect(page).toHaveURL(bank);
-
-  await page.goto('/');
-  await actions.nth(1).click();
-  await expect(page).toHaveURL(bank);
-  expect(started).toEqual([
-    {aspspName: 'Example Bank', aspspCountry: 'NL'},
-    {aspspName: 'Example Evening Bank', aspspCountry: 'NL'},
-  ]);
 });
 
 const BILL_MONTHS = ['2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10'];

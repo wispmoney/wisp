@@ -31,9 +31,7 @@ import {usePickedDay} from '@/hooks/use-picked-day';
 import type {FirstHome} from '@/utils/first-home';
 
 import {useLatestTransactions, useStandsOut} from '../api/use-home-reads';
-import {useNeeds} from '../api/use-needs';
 import {useEmptyHomePeriod} from '../hooks/use-empty-home-period';
-import {useFirstQuestion} from '../hooks/use-first-question';
 import {useFirstVisit} from '../hooks/use-first-visit';
 import type {HomePeriod} from '../hooks/use-home-period';
 import {countedDays, periodDays} from '../utils/counted-days';
@@ -60,7 +58,6 @@ import {FailedSection, HomeSection, LoadingSection, SectionNote} from './home-se
 import {HomeStack} from './home-stack';
 import {KeptRoom} from './kept-room';
 import {AllTransactionsLink, LatestTransactions} from './latest-transactions';
-import {NeedsCount, NeedsYou} from './needs-you';
 import {RememberedRoom} from './remembered-room';
 import {SpendingPanel} from './spending-panel';
 import {StandsOut} from './stands-out';
@@ -118,23 +115,6 @@ export function HomeSections({
   const hasData = Boolean(reading.data?.firstDate);
   const isEmptyKnown = !mayBeEmpty || hasData;
   const isBelieved = (hasAny: boolean) => hasAny || isEmptyKnown;
-  const {
-    needs: allNeeds,
-    failure: needsFailure,
-    remindersFailure,
-    isSorting,
-  } = useNeeds({
-    connections,
-    connectionsRead,
-    connectionsFailed: failure !== undefined && !connections,
-    now,
-  });
-
-  const needs = useFirstQuestion(allNeeds, {
-    isFirstHome: firstHome !== null,
-    isWaiting: isSorting && isVisitInTime,
-  });
-
   useFocusOpener();
   const comingFailure = useHeldFailure(recurring);
   const all = useSpendingReading(today, {...scope, accounts: undefined});
@@ -280,14 +260,12 @@ export function HomeSections({
 
   const loaded: Record<HomeSectionKey, unknown> = {
     categories: pace,
-    needs,
     standsOut,
     coming: due,
     latest: listed,
   };
   const failures: Record<HomeSectionKey, Failure | undefined> = {
     categories: spendingFailure,
-    needs: needsFailure,
     standsOut: standsOutFailure,
     coming: comingFailure,
     latest: latestFailure,
@@ -310,7 +288,6 @@ export function HomeSections({
   });
   const rowsLoading: Record<HomeSectionKey, number> = {
     categories: counts[seen('categories')],
-    needs: hasSectionCounts(['needs']) ? counts.needs : 1,
     standsOut: Math.min(STANDS_OUT_ROWS, counts.standsOut),
     coming: counts.due,
     latest: Math.min(rows, counts[seen('latest')]),
@@ -342,7 +319,6 @@ export function HomeSections({
         )}
       </>
     ),
-    needs: needs && <NeedsYou needs={needs} remindersFailure={remindersFailure} />,
     standsOut: standsOut && <StandsOut standsOut={standsOut} now={now} />,
     coming: due && (
       <ComingUp items={due.shown} more={due.more} today={today} awaited={awaited.of} />
@@ -364,7 +340,6 @@ export function HomeSections({
   };
   const failedTitles: Record<HomeSectionKey, string> = {
     categories: '',
-    needs: "Couldn't load what needs you",
     standsOut: "Couldn't load what stands out",
     coming: "Couldn't load upcoming payments and income",
     latest: "Couldn't load your latest transactions",
@@ -372,7 +347,6 @@ export function HomeSections({
   const heights: Partial<Record<HomeSectionKey, number>> = {
     categories: Math.max(usualRoom, counts[`${seen('categories')}Room`]),
     latest: counts[`${seen('latest')}Room`],
-    needs: counts.needsRoom,
     standsOut: counts.standsOutRoom,
     coming: counts.dueRoom,
   };
@@ -380,13 +354,6 @@ export function HomeSections({
     Record<HomeSectionKey, Omit<ComponentProps<typeof LoadingSection>, 'part' | 'count'>>
   > = {
     categories: {note: <CountedRange isLoading period={period} />},
-    needs: {
-      action: (
-        <ActionBone>
-          <NeedsCount count={rowsLoading.needs} />
-        </ActionBone>
-      ),
-    },
     coming: {
       action: (
         <ActionBone>
@@ -420,10 +387,7 @@ export function HomeSections({
       );
     return <LoadingSection part={key} count={count} height={heights[key]} {...headings[key]} />;
   };
-  const saysFailed = (key: HomeSectionKey) =>
-    loaded[key] === undefined
-      ? Boolean(failures[key])
-      : key === 'needs' && remindersFailure !== undefined;
+  const saysFailed = (key: HomeSectionKey) => loaded[key] === undefined && Boolean(failures[key]);
   const isGone = (key: HomeSectionKey) =>
     empty !== null &&
     (key === 'categories' ||

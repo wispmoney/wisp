@@ -27,6 +27,7 @@ export const PART_IMPORTS = {
   'add-data': ['file-import'],
   notifications: ['file-import', 'install'],
   'quick-search': ['transactions', 'merchants', 'add-data'],
+  'to-do': ['add-data', 'file-import', 'install', 'notifications'],
 };
 
 const NO_ACTIVE_ELEMENT = {

@@ -14,6 +14,7 @@ import {
   Clock3,
   House,
   Inbox,
+  ListTodo,
   ReceiptText,
   RotateCcw,
   Scale,
@@ -67,13 +68,13 @@ import {ShareBar, type SharePart} from '@/components/core/share-bar';
 import {SidePlace} from '@/components/core/side-place';
 import {TitleLine} from '@/components/core/title-line';
 import {SmallCents, Total, TotalBone} from '@/components/core/total';
+import {UrgentDot} from '@/components/core/urgent-dot';
 import {Wordmark} from '@/components/core/wordmark';
 import {AppPhoneHeader, PhoneFrameProvider} from '@/components/shared/layout/phone-frame';
 import {PROFILE, PROFILE_MARK} from '@/components/shared/layout/profile-look';
 import {NavItemContent} from '@/components/shell/nav-item';
 import {NAV, NAV_ITEM} from '@/components/shell/nav-look';
 import {NavSurface} from '@/components/shell/nav-surface';
-import {BankDot} from '@/features/banking/components/bank-dot';
 import {BankMark} from '@/features/banking/components/bank-mark';
 import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
@@ -374,7 +375,7 @@ const SAMPLE_NAV = [
   {
     label: 'Accounts',
     icon: Wallet,
-    badge: {count: null, label: 'a bank needs attention'},
+    badge: null,
     force: undefined,
     sample: undefined,
   },
@@ -1295,13 +1296,20 @@ export function Catalogue() {
               icon={<ArrowLeft />}
             />
           </Specimen>
-          <Specimen state='Link, with a mark'>
+          <Specimen state='Link'>
             <IconLink
               data-sample='icon-link'
               to='/'
-              label='Accounts, a bank needs attention'
+              label='Accounts'
               icon={<Wallet aria-hidden />}
-              mark={<BankDot data-sample='icon-link-mark' className='absolute top-1.5 right-1.5' />}
+            />
+          </Specimen>
+          <Specimen state='With a mark'>
+            <IconButton
+              data-sample='icon-marked'
+              label='To do, 3 open, 1 urgent'
+              icon={<ListTodo aria-hidden />}
+              mark={<UrgentDot data-sample='icon-mark' />}
             />
           </Specimen>
         </Specimens>
