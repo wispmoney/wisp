@@ -193,7 +193,7 @@ export function CategoryReport({
   const choices = firstDate ? periodChoices(period, firstDate, calendar) : undefined;
   const drill = range && {
     ...categoryDrill(category, range.from, range.to),
-    ...chosenAccounts(months!, accounts),
+    ...chosenAccounts(months, accounts),
   };
   const hasUncounted = figures?.isPartUncounted ?? false;
   const uncounted = useUncountedInCategory(listedPeriod, drill ?? {}, hasUncounted);

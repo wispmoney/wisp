@@ -29,6 +29,7 @@ export type ListProps = {
   openId: string | undefined;
   onOpen: (accountId: string) => void;
   onImport?: (event: MouseEvent<HTMLElement>) => void;
+  mayImport: boolean;
   onReview: (connectionId: string) => void;
 };
 
@@ -43,6 +44,7 @@ export function BankSection({
   openId,
   onOpen,
   onImport,
+  mayImport,
   onReview,
 }: ListProps & {
   group: BankGroup;
@@ -118,12 +120,13 @@ export function BankSection({
             data-testid='old-statement'
             icon={<CircleAlert className='text-attention' />}
             action={
-              onImport && (
+              mayImport && (
                 <Button
                   variant='text'
                   icon={<FileUp />}
                   aria-describedby={`${nameId}-${account.id}`}
                   onClick={onImport}
+                  className={onImport ? undefined : 'invisible'}
                 >
                   Add a newer statement
                 </Button>
