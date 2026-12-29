@@ -18,7 +18,7 @@ import {useMerchants, useTagTotals} from '../api/report-reads';
 import {usePrefetchReport} from '../api/use-prefetch-report';
 import {type Grouping, useGrouping} from '../hooks/use-grouping';
 import type {TrendsSearch} from '../types/trends-search';
-import {hasTrendsRows, trendsRows} from '../utils/remembered-rows';
+import {trendsRows} from '../utils/remembered-rows';
 import {flowAgainst} from './report-against';
 import {BreakdownPlace, BreakdownSection, type ReportFigures} from './report-frame';
 import {BreakdownText, PART} from './report-rows';
@@ -89,7 +89,6 @@ export function SpendingBreakdown({
   const wide = useWide();
   const prefetch = usePrefetchReport(today);
   const [remembered] = useState(trendsRows);
-  const [isCountKnown] = useState(() => hasTrendsRows([COUNTS[shownBy]]));
   const readAhead = ({target}: SyntheticEvent) => {
     const tab = (target as HTMLElement).closest<HTMLElement>('[data-grouping]');
     const next = tab?.dataset.grouping;
@@ -114,10 +113,8 @@ export function SpendingBreakdown({
     </BreakdownText>
   );
   const content = () => {
-    if (!isByKnown)
-      return <LoadingRows label='Loading your spending' count={remembered.categories} />;
-    if (isShown && rows[shownBy]) return rows[shownBy];
-    if (isShown && failure) {
+    if (isByKnown && isShown && rows[shownBy]) return rows[shownBy];
+    if (isByKnown && isShown && failure) {
       if (shownBy === 'category' && figures.failure)
         return <BreakdownText>Your categories appear once your spending loads.</BreakdownText>;
       return <FailedLoad title={`Couldn't load your ${THINGS[shownBy]}`} failure={failure} />;
@@ -125,7 +122,11 @@ export function SpendingBreakdown({
     return (
       <>
         {taggedLine}
-        <LoadingRows label={`Loading spending by ${shownBy}`} count={count} marked={isMarked} />
+        <LoadingRows
+          label={isByKnown ? `Loading spending by ${shownBy}` : 'Loading your spending'}
+          count={count}
+          marked={isMarked}
+        />
       </>
     );
   };
@@ -172,7 +173,7 @@ export function SpendingBreakdown({
       columns={columns}
       label={sectionName}
       isTogether={isTogether}
-      count={isCountKnown ? count : remembered.categories}
+      count={count}
       marked={isMarked}
       aboveRows={
         <>

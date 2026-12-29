@@ -12,7 +12,7 @@ import {TRIP, tagged, withRows} from '../../data/spending-bank-data.data';
 import {expect, test} from '../../fixtures';
 import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
-import {runClock} from '../../utils/clock';
+import {pauseInstalledClock, runClock} from '../../utils/clock';
 import {
   animationsSettled,
   boxOf,
@@ -177,6 +177,66 @@ for (const {width, text} of [
           shown: categorySpent(page).amount,
         });
       });
+
+for (const {width, text} of [
+  {width: 320, text: '150%'},
+  {width: 390, text: '100%'},
+  {width: 1440, text: '100%'},
+])
+  test(`at ${width}px and ${text} text, a first visit to Trends by tag keeps its grey rows as they are while the total, the list of tags and their totals come one by one, and the first tag takes the place of the first`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 1000});
+    await openTrends(page, bankData, withTripThisMonth(), '/trends');
+    await setTextSize(page, text);
+    await page.addInitScript(() => localStorage.clear());
+    await page.clock.install({time: HOME_NOW});
+    await pauseInstalledClock(page);
+    const main = page.getByRole('main');
+    const section = (name: string) => main.getByRole('region', {name, exact: true});
+    const greyRows = main.locator('[data-bone-row]');
+    const firstTag = section('By tag').getByRole('listitem').first();
+    const shows = (part: Locator) =>
+      expect
+        .poll(async () => {
+          await page.clock.runFor(20);
+          return part.count();
+        })
+        .toBeGreaterThan(0);
+    const placeOf = async (row: Locator, words: Locator) => ({
+      top: (await boxOf(row)).y,
+      start: (await boxOf(words)).x,
+    });
+    const grey = async () => ({
+      ...(await placeOf(greyRows.first(), greyRows.first().locator('.word-bone').first())),
+      rows: await greyRows.count(),
+    });
+    const [total, tags, tagTotals] = await Promise.all(
+      [TOTAL, /\/tags$/, /\/tags\/spending\?/].map((url) => holdRequests(page, url)),
+    );
+    try {
+      await page.goto('/trends?by=tag');
+      await shows(greyRows);
+      await expect.poll(() => total.held.length).toBeGreaterThan(0);
+      const first = await grey();
+      total();
+      await shows(spent(page).amount);
+      await shows(section('Your spending'));
+      expect.soft(layoutShifts(first, await grey()), 'the total is in').toEqual([]);
+      tags();
+      await shows(section('By tag'));
+      expect.soft(layoutShifts(first, await grey()), 'the list of tags is in').toEqual([]);
+      tagTotals();
+      await shows(firstTag);
+      const {top, start} = first;
+      expect
+        .soft(layoutShifts({top, start}, await placeOf(firstTag, firstTag.locator('bdi').first())))
+        .toEqual([]);
+    } finally {
+      for (const release of [total, tags, tagTotals]) release();
+    }
+  });
 
 test('Trends by tag waits with as many grey rows as the device last showed tags', async ({
   page,
