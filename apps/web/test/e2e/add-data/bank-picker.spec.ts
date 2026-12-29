@@ -15,7 +15,13 @@ import {
   statementImport,
   test,
 } from '../../fixtures';
-import {errorReply, holdRequests, mockApi} from '../../utils/api-mocks';
+import {
+  errorReply,
+  holdRequests,
+  loseConnection,
+  mockApi,
+  rateLimited,
+} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {
   CHECKING,
@@ -601,6 +607,26 @@ test.describe('the bank picker in Add data', () => {
 
     await sheet.getByRole('button', {name: 'Done'}).click();
     await expect(sheet).toBeHidden();
+  });
+
+  test('Tell us your bank says when Wisp cannot be reached or gets too many requests', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await mockFileImport(page, {uploads: [refused({code: 'pdf_not_supported', file: 1})]});
+    await rateLimited(page, `${API_URL}/bank-imports/bank-requests`);
+    await loseConnection(page, `${API_URL}/bank-imports/bank-requests`, {times: 1});
+    await page.goto('/add-data?step=file');
+    const {root, alert} = addDataPage(page);
+    await statementImport(page).fileInput.setInputFiles([statementFile('statement.pdf', 'PDF')]);
+    await root.getByRole('button', {name: 'Tell us your bank'}).click();
+    const name = root.getByLabel('Bank name');
+    await name.fill('Example Regional Bank');
+    await name.press('Enter');
+    await expect(alert).toHaveText("Can't reach Wisp. Try again in a moment.");
+    await name.press('Enter');
+    await expect(alert).toHaveText('Too many requests. Wait 30 seconds.');
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
   });
 
   test('a mouse press in a search field rings only the field, and an arrow key marks the row that Enter takes', async ({

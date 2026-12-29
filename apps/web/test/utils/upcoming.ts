@@ -23,10 +23,11 @@ export const doneThisMonth = (page: Page) =>
 export const calendar = (page: Page) => page.getByRole('group', {name: 'Payment days'});
 export const calendarDay = (page: Page, date: string) =>
   calendar(page).locator(`[data-day="${date}"]`);
+const SERIES_NAME = /^Recurring (payment|income)$/;
 export const detail = (page: Page) =>
   page
-    .getByRole('dialog', {name: 'Recurring payment', exact: true})
-    .or(page.getByRole('complementary', {name: 'Recurring payment', exact: true}))
+    .getByRole('dialog', {name: SERIES_NAME})
+    .or(page.getByRole('complementary', {name: SERIES_NAME}))
     .filter({has: page.getByRole('button', {name: 'Close', exact: true})});
 export const amount = (page: Page) => detail(page).getByRole('paragraph').nth(1);
 export const closeButton = (page: Page) =>

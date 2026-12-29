@@ -1,4 +1,8 @@
-import type {RecurringPriceChange, RecurringSeries} from '@wisp/contracts';
+import type {
+  RecurringPriceChange,
+  RecurringSeries,
+  RecurringSeriesDirection,
+} from '@wisp/contracts';
 import {differenceInCalendarDays, format} from 'date-fns';
 
 import {withoutIbans} from '@/utils/account-numbers';
@@ -61,7 +65,11 @@ export const signed = ({direction}: Pick<RecurringSeries, 'direction'>, text: st
 export const riseTone = ({direction}: Pick<RecurringSeries, 'direction'>) =>
   direction === 'INCOME' ? ('positive' as const) : ('negative' as const);
 
-export const newSeriesTitle = (name: string) => `New recurring payment: ${name}`;
+export const recurringName = (direction: RecurringSeriesDirection) =>
+  direction === 'INCOME' ? 'Recurring income' : 'Recurring payment';
+
+export const newSeriesTitle = (name: string, direction: RecurringSeriesDirection) =>
+  `New ${recurringName(direction).toLowerCase()}: ${name}`;
 
 export type PriceChangeWords = {name: string; change: string};
 

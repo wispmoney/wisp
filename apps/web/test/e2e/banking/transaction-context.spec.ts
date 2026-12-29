@@ -24,6 +24,7 @@ import {
   setTextSize,
 } from '../../utils/layout';
 import {chooseCategory} from '../../utils/transaction-details';
+import {detail} from '../../utils/upcoming';
 
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
@@ -201,7 +202,7 @@ test('a one-off shows its merchant’s payments around it without comparing them
   await expect(page).toHaveURL(/[?&]merchantGroup=/);
 });
 
-test('income that repeats is called recurring income, among the transactions around it', async ({
+test('income that repeats is called recurring income, among the transactions around it and once opened in Upcoming', async ({
   page,
   bankData,
 }) => {
@@ -220,6 +221,9 @@ test('income that repeats is called recurring income, among the transactions aro
   await expect(details.series).toContainText(/^Recurring income.*Next expected \d+ Nov 2026/);
   await expect(details.around).toHaveAccessibleName('Transactions around this one');
   await expect(details.aroundRows.first()).toContainText('This one');
+  await details.series.click();
+  await expect(page).toHaveURL(/\/upcoming\?series=/);
+  await expect(detail(page)).toHaveAccessibleName('Recurring income');
 });
 
 for (const {what, amount, first, title} of [

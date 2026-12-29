@@ -13,7 +13,7 @@ which confirming the email opens; nothing else opens it by itself.
 - **One import at a time.** An earlier import opened from Import history or Settings is looked at beside the one in progress and never replaces it.
 - **Importing off.** **Add a statement** is absent, and an import address leads back. Without bank sync, Connect a bank still shows, and its step says that bank sync isn't available yet.
 
-**Add a statement** on empty pages and **Import a (newer) file** on Accounts open the first step. `/import`, for links in emails, leads there too.
+**Add a statement** on empty pages and **Add a (newer) statement** on Accounts open the first step. `/import`, for links in emails, leads there too.
 No copy calls import a fallback or assumes a bank is connected.
 
 - **Find your bank.** The same list as for connecting a bank

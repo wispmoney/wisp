@@ -1,9 +1,10 @@
+import type {Page} from '@playwright/test';
 import type {BankImportCorrectedLayoutProposal, BankImportLayoutProposal} from '@wisp/contracts';
 
 import {dateExample, layoutProposal} from '../../data/bank-import-layout-proposal.data';
-import {API_URL, expect, test} from '../../fixtures';
+import {API_URL, addDataPage, expect, test} from '../../fixtures';
 import {columnCheck} from '../../parts/column-check';
-import {fulfillError, fulfillJson, holdRequests} from '../../utils/api-mocks';
+import {errorReply, fulfillError, fulfillJson, holdRequests} from '../../utils/api-mocks';
 import {
   TODAY,
   created,
@@ -17,6 +18,7 @@ import {
   statement,
 } from '../../utils/file-import';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const CORRECTED = `${API_URL}/bank-imports/layout-proposals/*/correct`;
 
@@ -101,4 +103,43 @@ test.describe('a date of a file that reads two ways, against a mocked column map
     await importFound(dialog);
     expect(api.confirms).toEqual([{bankName: 'Example Bank', version: 'corrected'}]);
   });
+
+  for (const {what, url, press, says} of [
+    {
+      what: 'a date order',
+      url: CORRECTED,
+      press: (page: Page) => columnCheck(page).dateQuestion.march,
+      says: "Couldn't read your file againTry again.",
+    },
+    {
+      what: 'the columns',
+      url: `${API_URL}/bank-imports/layout-proposals/*/confirm`,
+      press: (page: Page) => columnCheck(page).confirm,
+      says: "Couldn't save these columnsTry again.",
+    },
+  ])
+    test(`${what} that fails after the person moved on is told once, as a message`, async ({
+      page,
+    }) => {
+      await mockFileImport(page, {
+        mapper: true,
+        uploads: [refused({code: 'layout_unknown', file: 1})],
+        proposals: [proposed(layoutProposal(TWO_WAYS))],
+      });
+      await errorReply(page, url);
+      const release = await holdRequests(page, url);
+      await page.goto('/accounts');
+      const dialog = await openImport(page);
+      await dialog.getByTestId('bank-import-file-input').setInputFiles([statement('export.csv')]);
+      await dialog.getByRole('button', {name: 'Work out the columns'}).click();
+      try {
+        await press(page).click();
+        await expect.poll(() => release.held.length).toBe(1);
+        await addDataPage(page).leave();
+      } finally {
+        release();
+      }
+      await expect(toasts(page)).toHaveText(says);
+      expect(await countAfterToasts(page, toasts(page))).toBe(1);
+    });
 });

@@ -25,6 +25,7 @@ import {
   animationsSettled,
   atLargeText,
   boxOf,
+  endOfWords,
   expectLoaded,
   expectNoHorizontalOverflow,
   layoutShifts,
@@ -564,7 +565,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await expect(failed).toHaveCount(0);
   });
 
-  test('lists Added by you under the files Wisp can read, and removes them in place, saying so when that fails', async ({
+  test('lists Added by you under the files Wisp can read, and removes them in place at the end of their rows, saying so when that fails', async ({
     page,
   }) => {
     const api = await mockFileImport(page, {
@@ -591,6 +592,12 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     const removeNext = dialog.getByRole('button', {name: 'Remove Example Savings Bank'});
     await expectLoaded(dialog);
     const nextAt = await boxOf(removeNext);
+    await animationsSettled(dialog);
+    const chevron = await boxOf(
+      dialog.getByRole('button', {name: 'Which files can Wisp read?'}).locator('svg'),
+    );
+    for (const button of [remove, removeNext])
+      expect(await endOfWords(button, 'Remove')).toBeCloseTo(chevron.x + chevron.width, 0);
     await errorReply(page, `${API_URL}/bank-imports/layouts/${LAYOUT_ID}`, {
       method: 'DELETE',
       times: 1,
