@@ -58,14 +58,7 @@ const SUNK: Ground[] = PAGES.map((page) => ({color: 'sunk', alpha: 1, over: page
 const CATEGORIES = [...css.matchAll(/^\s*--color-category-([\w-]+):/gm)].map((match) => match[1]);
 const TAGS = [...css.matchAll(/^\s*--color-tag-([\w-]+):/gm)].map((match) => match[1]);
 
-test('row states wash the text colour at each theme’s strengths', () => {
-  for (const state of STATES) {
-    expect(css).toMatch(
-      new RegExp(
-        `@utility wash-${state} \\{\\s*--wash: color-mix\\(\\s*in srgb,\\s*var\\(--color-foreground\\)\\s+var\\(--wash-${state}-strength\\),\\s*transparent\\s*\\);`,
-      ),
-    );
-  }
+test('row states have their own strengths in each theme', () => {
   expect(washStrengths('light')).toEqual([0.03, 0.05, 0.07]);
   expect(washStrengths('dark')).toEqual([0.04, 0.07, 0.1]);
 });

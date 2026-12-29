@@ -266,7 +266,7 @@ export default [
   },
   {
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/routeTree.gen.ts', 'src/components/ui/**'],
+    ignores: ['src/routeTree.gen.ts', 'src/components/ui/scroll-area.tsx'],
     plugins: {design},
     rules: {'design/values': 'error'},
   },
