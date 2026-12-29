@@ -19,7 +19,7 @@ The phone comes first: one hand, often ten seconds.
 - **Neutrals** are near-white and near-black with a trace of warmth; both themes are finished designs.
 - **Mulberry** means "you can act on this" or "you are here". It never decorates.
 - **Colour never speaks alone.** Direction, status and selection also have a word, sign or icon; incoming money a plus. Problems never use the spending colour.
-- **The attention colour** means that something still works but is late, old, incomplete or ends soon, and that someone can do something about it. **The negative colour** is for what was refused, failed or expired, for destructive actions and for an amount that went the wrong way.
+- **The attention colour** means something still works but is late, old, incomplete or ends soon, and can be acted on. **The negative colour** marks what was refused, failed or expired, destructive actions and an amount that went the wrong way.
 - **Categories** keep one colour and icon everywhere. A logo never replaces the category's name.
 
 Components use the named roles only. A missing role is added there first, for both themes, contrast checked.
@@ -42,7 +42,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes, except for own dates across two years. Every other state takes its room.
 - Every page's content starts at the same height. The page frame (`src/components/core/page-columns.tsx`) owns that room, below 1000 px with the state line's place, and a page adds none. Back stands 12 px before its title.
 - Layout changes once, at 1000 px. Only rows change more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as do a too long amount and a whole detail without room beside the amount; from 1211 px (`roomy`) a transaction's account gets a column. Beside a date (`dated-columns`) amount and category stay whole, the account joins from 1000 px if it fits, the name takes the rest. Two controls side by side may wrap or stack.
-- A column beside the page stays exactly where it starts. Too tall for the window, a title scrolls along, a list by itself, its search line and day headings first.
+- A column beside the page stays exactly where it starts. Too tall for the window, a title scrolls along, a list by itself, search lines and day headings first.
 - From 320 px up, also at 150% text, everything looks right. From 250 px at usual text, everything works and reads; small flaws are fine.
 - In a window under 300 px high (400% zoom), only notices float: dock, selection bar, search line and day headings scroll with the page, a sheet's header, search and buttons with its content. Popovers and sheets with buttons scroll whole when header, buttons and two rows lack room above any keyboard. Currency and time zone pickers keep their title.
 - A name about to go wraps whole.
@@ -81,7 +81,7 @@ A phone sheet and a desktop panel or popover share content and unfinished input.
 
 ## Controls
 
-- A view has one filled button: the action that finishes the task. Its label names the result ("Show 6 transactions"). Once it has done its part, the next step's button leads, without moving. At a layer's foot, equal room below and beside.
+- A view has one filled button: the action that finishes the task. Its label names the result ("Show 6 transactions"). Once done, the next step's button leads, in place. At a layer's foot, equal room below and beside.
 - Light actions (Clear, Reconnect) are coloured text in line with the text around; the press area never covers the next word. A control that can't be used now (offline, busy) keeps place and focus, greyed; a choice that can never apply to this item isn't shown. Icon buttons have a soft fill and spoken name.
 - A control has one place; a chip may show its choice and open it.
 - Rows and options share one neutral hover tint. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, its value stays on its label's line and ends in "…", down to the room of a short word, then the label does; the details may wrap it. Keyboard focus is one uncovered outline.
@@ -139,7 +139,7 @@ Every component and screen handles these, and long content.
 - **Unclear** (the connection dropped during a change): the screen checks whether the change arrived; if it can't, the line says to check, and the button may say "Try again".
 - **Offline** shows saved data with its date and switches off changes, saying why.
 - **The state line** says figures are older: offline, or after a failed refresh. Its place stays free: above a phone's title, or beside the Settings button.
-- **A whole page or window without content** (missing, broken) has a title, a sentence or two and what to do, in the middle.
+- **A whole page or window without content** (missing, broken) has a title, a sentence or two and what to do, centred.
 
 ## Motion, vibration and sound
 
