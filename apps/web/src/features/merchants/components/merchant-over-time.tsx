@@ -20,6 +20,7 @@ const INTERVALS = [
   {value: 'year', label: 'Year'},
 ];
 
+const TITLE = 'Over time';
 const LINK_LABEL = 'Show transactions';
 
 const drawingOf = (merchant: MerchantGroup, {interval}: MerchantPeriodsRead) => ({
@@ -66,7 +67,7 @@ export function MerchantOverTime({
   };
   return (
     <PropertyGroup
-      title='Over time'
+      title={TITLE}
       action={
         <span ref={table} onBlur={releaseOnLeave}>
           <TableButton by={interval} onTable={bars?.length ? onTable : undefined} />
@@ -115,10 +116,7 @@ export function OverTimeBones({
 }) {
   const wide = useWide();
   return (
-    <PropertyGroup
-      title={<WordBone className='w-20' />}
-      action={<TableButton isGrey by={interval} />}
-    >
+    <PropertyGroup title={<WordBone words={TITLE} />} action={<TableButton isGrey by={interval} />}>
       <div className='pb-2.5'>
         <TabsBone />
       </div>

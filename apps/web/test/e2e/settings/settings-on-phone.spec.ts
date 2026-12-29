@@ -68,9 +68,9 @@ test('a double tap on a row opens its sheet and leaves it open, though the secon
   freshAccount: _account,
 }) => {
   await page.clock.install();
-  await page.goto('/settings/preferences');
+  await page.goto('/settings/login');
   const row = settingsDialog(page).root.getByRole('button', {
-    name: /^Month start /,
+    name: /^Email /,
   });
   await row.click({trial: true});
   const {x, y, width, height} = await boxOf(row);
@@ -79,7 +79,7 @@ test('a double tap on a row opens its sheet and leaves it open, though the secon
   await page.touchscreen.tap(atX, atY);
   await page.clock.runFor(150);
   await page.touchscreen.tap(atX, atY);
-  const sheet = page.getByRole('dialog', {name: 'Month start', exact: true});
+  const sheet = page.getByRole('dialog', {name: 'Change email', exact: true});
   await animationsSettled(sheet);
   expect((await boxOf(sheet)).y).toBeGreaterThan(atY);
   await page.clock.runFor(1_000);
