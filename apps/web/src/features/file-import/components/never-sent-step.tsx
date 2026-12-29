@@ -54,7 +54,7 @@ export function NeverSentStep({
 }) {
   const copy = NEVER_SENT_COPY[kind];
   const read = useBankImportNeverSentRows(summary.id);
-  const {addNeverSentRows} = useAddNeverSentRows(summary.id);
+  const {addNeverSentRows} = useAddNeverSentRows(summary.id, kind);
   const isAdding = useIsAddingNeverSentRows(summary.id);
   const isHere = useMounted();
   const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
@@ -97,19 +97,20 @@ export function NeverSentStep({
 
   const add = async () => {
     const report = failure.attempt();
-    let missed = ticked.length;
+    let missed: number | undefined;
     try {
-      const answer = await addNeverSentRows({
+      const left = await addNeverSentRows({
         rowIds: ticked,
-        onAdded: (added) => (missed -= added),
+        onMissed: (count) => (missed = count),
       });
       notice(copy.added(ticked.length));
-      if (answer && neverSentCount(answer, kind) === 0 && isHere.current) onDone();
+      if (left === 0 && isHere.current) onDone();
     } catch (error) {
       if (errorCode(error, ['import_not_found'])) {
         const {title, description} = BANK_IMPORT_REQUEST_ERROR_COPY.import_not_found;
         notice.failure(title, {description, id: `bank-import-gone-${summary.id}`});
-      } else report(error, {said: copy.failed(missed)});
+      } else
+        report(error, missed === undefined ? {away: copy.failedAway} : {said: copy.failed(missed)});
     }
   };
 

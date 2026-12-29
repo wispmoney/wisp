@@ -249,12 +249,12 @@ test.describe('transactions a bank never sent', () => {
       bankData,
       addElsewhere(page),
       (scoped, url) =>
-        rateLimited(scoped, url, {times: 1, body: {statusCode: 429, message: 'Too Many Requests'}}),
+        rateLimited(scoped, url, {times: 2, body: {statusCode: 429, message: 'Too Many Requests'}}),
     );
 
     await expect(page.getByText("Couldn't load these transactions")).toBeVisible();
     await expect(neverSent.add).toHaveCount(0);
-    expect(reads()).toBe(2);
+    expect(reads()).toBe(3);
     await neverSent.again.click();
     await expect(neverSent.rows).toHaveText([/^Example Charge/]);
     await expect(neverSent.add).toHaveText(/^Tick a transaction first/);
@@ -311,25 +311,10 @@ test.describe('transactions a bank never sent, against a mocked API', () => {
   test('a group too large for one request refused partway keeps what is left ticked, and adds it on the next try', async ({
     page,
   }) => {
-    const pocket = Array.from(
-      {length: BANK_IMPORT_MAX_ROWS_PER_ADD + 1},
-      (_, index): BankImportNeverSentRow => ({
-        id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
-        kind: 'not_in_bank',
-        bankAccountId: CHECKING.id,
-        row: {
-          bookingDate: '2026-06-02',
-          valueDate: '2026-06-02',
-          amount: '-0.50',
-          currency: 'EUR',
-          balanceAfter: null,
-          bankReference: null,
-          counterpartyName: 'Example Pocket',
-          description: 'Round-up',
-          remittanceInformation: null,
-        },
-      }),
-    );
+    const pocket = shops(BANK_IMPORT_MAX_ROWS_PER_ADD + 1).map((shop) => ({
+      ...shop,
+      row: {...shop.row, counterpartyName: 'Example Pocket'},
+    }));
     const api = await mockFileImport(page, {
       uploads: [
         created(
@@ -366,7 +351,7 @@ test.describe('transactions a bank never sent, against a mocked API', () => {
     await expect(neverSent.rows).toHaveCount(1);
     await expect(neverSent.tick(/^Example Pocket/)).toBeChecked();
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
-    await expect.poll(() => api.neverSentReads).toBe(2);
+    await expect.poll(() => api.neverSentReads).toBe(3);
     await neverSent.again.click();
     await expect(neverSent.heading).toHaveCount(0);
     await expect(neverSent.way).toHaveCount(0);
@@ -560,6 +545,12 @@ test.describe('transactions a bank never sent, against a mocked API', () => {
     row: fileRow({date: `2026-06-0${index}`, amount: '-5.00', description: name}),
   });
 
+  const shops = (count: number) =>
+    Array.from({length: count}, (_, index) => ({
+      ...missing(1, `Example Shop ${index}`),
+      id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+    }));
+
   test('a list opened again while its transactions are being added waits, and drops the added ones', async ({
     page,
   }) => {
@@ -615,7 +606,14 @@ test.describe('transactions a bank never sent, against a mocked API', () => {
     await neverSent.tick(/^Example Fee/).click();
     listed.push(missing(3, 'Example Shop'));
     api.imports = [{...summary, rowsNotInBank: 3}];
-    await neverSent.add.click();
+    const release = await holdRequests(page, `${API_URL}/bank-imports/*/never-sent-rows`);
+    try {
+      await neverSent.add.click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await expect(page.getByRole('button', {name: 'Adding…'})).toBeDisabled();
+    } finally {
+      release();
+    }
     await expect(alert).toHaveText("Couldn't add 2 transactions. Try again.");
     await expect(neverSent.heading).toHaveText('3 transactions not added');
     await expect(neverSent.tick(/^Example Gift/)).toBeChecked();
@@ -627,7 +625,11 @@ test.describe('transactions a bank never sent, against a mocked API', () => {
     await neverSent.again.click();
     await expect(toasts(page)).toContainText('2 transactions added');
     await expect(neverSent.heading).toHaveText('1 transaction not added');
-    await expect(neverSent.rows).toHaveText([/^Example Market/]);
+    await neverSent.tick(/^Example Market/).click();
+    listed.pop();
+    await loseConnection(page, adds, {times: 1});
+    await neverSent.add.click();
+    await expect(page.getByRole('heading', {name: 'Statements imported'})).toBeVisible();
   });
 
   test('on a phone the list stays where it is when an add makes the title shorter', async ({
@@ -637,10 +639,7 @@ test.describe('transactions a bank never sent, against a mocked API', () => {
     const summary = importSummary({rowsDoubtful: 0, rowsNotInBank: 10});
     await mockFileImport(page, {
       imports: [summary],
-      neverSentRows: Array.from({length: 10}, (_, index) => ({
-        ...missing(1, `Example Shop ${index}`),
-        id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
-      })),
+      neverSentRows: shops(10),
     });
     await page.goto(`/add-data?step=not-added&import=${summary.id}`);
     const {neverSent} = statementImport(page);
@@ -661,10 +660,7 @@ test.describe('transactions a bank never sent, against a mocked API', () => {
     const summary = importSummary({rowsDoubtful: 0, rowsNotInBank: 40});
     await mockFileImport(page, {
       imports: [summary],
-      neverSentRows: Array.from({length: 40}, (_, index) => ({
-        ...missing(1, `Example Shop ${index}`),
-        id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
-      })),
+      neverSentRows: shops(40),
     });
     await page.goto(`/add-data?step=not-added&import=${summary.id}`);
     const {neverSent, sheet} = statementImport(page);

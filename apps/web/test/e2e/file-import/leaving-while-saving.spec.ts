@@ -168,33 +168,42 @@ test.describe('leaving while an import is still saving, against a mocked API', (
       expect(await countAfterToasts(page, toasts(page))).toBe(1);
     });
 
-  test('transactions the bank never sent that are added in part after the person moved on are told by how many are left', async ({
-    page,
-  }) => {
-    const rows = Array.from({length: BANK_IMPORT_MAX_ROWS_PER_ADD + 2}, (_, index) => ({
-      ...missingRow(1),
-      id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
-    }));
-    const api = await mockFileImport(page, {
-      imports: [importSummary({rowsDoubtful: 0, rowsNotInBank: rows.length})],
-      neverSentRows: rows,
-      failAdds: {1: 409},
+  for (const {list, fails, says} of [
+    {list: 'can be read', fails: false, says: "Couldn't add 1 transaction. Try again."},
+    {list: 'cannot be read', fails: true, says: "Couldn't add all ticked transactions"},
+  ])
+    test(`transactions the bank never sent that are added in part after the person moved on are told by what is known when the list ${list}`, async ({
+      page,
+    }) => {
+      const rows = Array.from({length: BANK_IMPORT_MAX_ROWS_PER_ADD + 2}, (_, index) => ({
+        ...missingRow(1),
+        id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+      }));
+      const api = await mockFileImport(page, {
+        imports: [importSummary({rowsDoubtful: 0, rowsNotInBank: rows.length})],
+        neverSentRows: rows,
+        failAdds: {1: 409},
+      });
+      const release = await holdRequests(page, `${API_URL}/bank-imports/*/never-sent-rows/add`);
+      await page.goto(`/add-data?step=summary&import=${importSummary().id}`);
+      const {neverSent, back} = statementImport(page);
+      try {
+        await neverSent.way.click();
+        await neverSent.tick(/^Example Pocket/).click();
+        await neverSent.add.click();
+        await expect.poll(() => release.held.length).toBe(1);
+        await back.click();
+        api.added.add(rows[rows.length - 1].id);
+        await errorReply(page, `${API_URL}/bank-imports/*/never-sent-rows`, {
+          status: 404,
+          when: () => fails,
+        });
+      } finally {
+        release();
+      }
+      await expect(toasts(page)).toContainText(says);
+      expect(api.adds).toHaveLength(2);
     });
-    const release = await holdRequests(page, `${API_URL}/bank-imports/*/never-sent-rows/add`);
-    await page.goto(`/add-data?step=summary&import=${importSummary().id}`);
-    const {neverSent, back} = statementImport(page);
-    try {
-      await neverSent.way.click();
-      await neverSent.tick(/^Example Pocket/).click();
-      await neverSent.add.click();
-      await expect.poll(() => release.held.length).toBe(1);
-      await back.click();
-    } finally {
-      release();
-    }
-    await expect(toasts(page)).toContainText("Couldn't add 2 transactions. Try again.");
-    expect(api.adds).toHaveLength(2);
-  });
 
   test('Back while answers are being saved keeps the question shown, without the ones that are saved or already had an answer', async ({
     page,
