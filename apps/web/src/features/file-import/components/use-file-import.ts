@@ -111,6 +111,7 @@ const CHECK: readonly ImportStep['kind'][] = ['found', 'importing'];
 const checkOf = ({
   files,
   file,
+  fileNumber,
   failure,
   proposal,
   accountLine,
@@ -119,6 +120,7 @@ const checkOf = ({
   kind: 'preview',
   files,
   file,
+  fileNumber,
   failure,
   proposal,
   accountLine,
@@ -475,14 +477,16 @@ export function useFileImport(place: ImportPlace) {
 
   const propose = useCallback(
     async (files: File[], failure: Refused) => {
-      const file = failure.mapFile;
-      if (file === null) return;
+      const {mapFile: fileNumber} = failure;
+      if (fileNumber === null) return;
+      const [file] = files.slice(fileNumber - 1);
+      if (!file) return;
       const controller = new AbortController();
       proposing.current = controller;
       advance({kind: 'proposing', files, file, failure});
       try {
         const proposal = await proposeLayout({
-          file: files[file - 1],
+          file,
           bankId: bankRef.current,
           signal: controller.signal,
         });
@@ -491,6 +495,7 @@ export function useFileImport(place: ImportPlace) {
           kind: 'preview',
           files,
           file,
+          fileNumber,
           failure,
           proposal,
           accountLine: proposal.mapping.accountLine,
@@ -504,7 +509,7 @@ export function useFileImport(place: ImportPlace) {
       } catch (error) {
         if (controller.signal.aborted) return;
         if (error instanceof SessionChangedError) return showFailed(error, files);
-        const next = toFailure(error, {mapper, file});
+        const next = toFailure(error, {mapper, file: fileNumber});
         if (next.kind === 'question') return;
         showFailure(next, files, next.kind === 'failed' || next.mapFile !== null);
       } finally {
@@ -551,12 +556,12 @@ export function useFileImport(place: ImportPlace) {
       step: ChangeColumnsStep | ColumnsStep,
       mapping: CorrectBankImportLayoutProposalRequest,
     ) => {
-      const {files, file, proposal} = step;
+      const {files, file, fileNumber, proposal} = step;
       const answer = startAnswer();
       try {
         const corrected = await correctLayout({
           proposalId: proposal.id,
-          file: files[file - 1],
+          file,
           mapping,
         });
         if (!answer.counts()) return;
@@ -566,7 +571,7 @@ export function useFileImport(place: ImportPlace) {
         advance(read);
       } catch (error) {
         if (!answer.counts()) return;
-        const refused = toFailure(error, {mapper, file});
+        const refused = toFailure(error, {mapper, file: fileNumber});
         if (refused.kind !== 'refused' || refused.code !== 'layout_proposal_expired') throw error;
         showFailure(refused, files, refused.mapFile !== null);
       }
@@ -584,7 +589,7 @@ export function useFileImport(place: ImportPlace) {
 
   const confirmProposal = useCallback(
     async (step: ColumnsStep, request: ConfirmBankImportLayoutProposalRequest) => {
-      const {files, file, proposal} = step;
+      const {files, file, fileNumber, proposal} = step;
       const answer = startAnswer();
       const save = () =>
         confirmLayout({proposalId: proposal.id, ...request, version: proposal.version});
@@ -598,7 +603,7 @@ export function useFileImport(place: ImportPlace) {
           const {mapping} = proposal;
           readAgain = await correctLayout({
             proposalId: proposal.id,
-            file: files[file - 1],
+            file,
             mapping: correctionOf(draftOf(mapping), mapping.accountLine),
           });
           if (!answer.counts() || readAgain.version !== proposal.version) throw error;
@@ -608,7 +613,7 @@ export function useFileImport(place: ImportPlace) {
         if (!answer.counts()) return;
         if (readAgain && readAgain.version !== proposal.version)
           advance({...step, proposal: {...proposal, ...readAgain}});
-        const failure = toFailure(error, {mapper, file});
+        const failure = toFailure(error, {mapper, file: fileNumber});
         if (failure.kind !== 'refused') throw error;
         showFailure(failure, files, failure.mapFile !== null);
         return;

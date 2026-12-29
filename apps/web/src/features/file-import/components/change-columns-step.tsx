@@ -77,9 +77,7 @@ export function ChangeColumnsStep({
   onShow: (mapping: CorrectBankImportLayoutProposalRequest) => Promise<void>;
 }) {
   const formId = useId();
-  const {files} = step;
   const proposal = shownProposal(step.proposal);
-  const file = files.slice(step.file - 1, step.file);
   const draft = step.draft ?? draftOf(proposal.mapping);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string>();
@@ -126,7 +124,7 @@ export function ChangeColumnsStep({
       setupStep={2}
       title={CHANGE_COLUMNS_TITLE}
       art={<ImportBankMark size='way' bank={pickedBank(bankId)} />}
-      description={<FileWords files={file} />}
+      description={<FileWords files={[step.file]} />}
       side={<DateReadings reading={reading} counts={shape !== null && countsDays(shape)} />}
       body={
         <form
@@ -213,7 +211,7 @@ export function ChangeColumnsStep({
             form={formId}
             disabled={problem !== null}
             busy={busy}
-            busyLabel={readingWords(file)}
+            busyLabel={readingWords([step.file])}
           >
             Show transactions
           </Button>

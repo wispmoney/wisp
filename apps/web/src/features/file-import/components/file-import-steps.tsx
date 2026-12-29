@@ -178,11 +178,6 @@ export function FileImportSteps({
         onImport={(names) => void controller.importFound(found, names)}
       />
     );
-  return (
-    <WorkingOutStep
-      file={found.files[found.file - 1]}
-      bankId={bankId}
-      onCancel={controller.cancelProposal}
-    />
-  );
+  if (step.kind !== 'proposing') return null;
+  return <WorkingOutStep file={step.file} bankId={bankId} onCancel={controller.cancelProposal} />;
 }

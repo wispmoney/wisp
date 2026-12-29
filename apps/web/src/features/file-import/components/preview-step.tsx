@@ -133,7 +133,7 @@ export function PreviewStep({
       setupStep={2}
       title={COLUMNS_TITLE}
       art={<ImportBankMark size='way' bank={pickedBank(bankId)} />}
-      description={<FileWords files={[files[step.file - 1]]}>{previewWords(preview)}</FileWords>}
+      description={<FileWords files={[step.file]}>{previewWords(preview)}</FileWords>}
       side={
         <>
           <div className='pb-3'>

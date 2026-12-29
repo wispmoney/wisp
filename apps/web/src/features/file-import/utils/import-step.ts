@@ -42,7 +42,8 @@ type QuestionStep = {
 export type ColumnsStep = {
   kind: 'preview';
   files: File[];
-  file: number;
+  file: File;
+  fileNumber: number;
   failure: Refused;
   proposal: BankImportLayoutProposal;
   accountLine: number | null;
@@ -74,7 +75,7 @@ export type ImportStep =
   | FoundStep
   | {kind: 'importing'; files: File[]; found: FoundStep; fillsHome: boolean}
   | QuestionStep
-  | {kind: 'proposing'; files: File[]; file: number; failure: Refused}
+  | {kind: 'proposing'; files: File[]; file: File; failure: Refused}
   | ColumnsStep
   | ChangeColumnsStep
   | {kind: 'summary'; summary: BankImportSummary; said?: string}
