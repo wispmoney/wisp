@@ -4,13 +4,38 @@ import type {ReactNode} from 'react';
 import {Button} from '@/components/core/button';
 import {FailingLine} from '@/components/core/gives-way';
 import {HoldRoom} from '@/components/core/hold-room';
+import {EmailAddress, addressParts} from '@/components/shared/email-address';
 import {SendAgainLabel} from '@/components/shared/send-again';
 
 import type {ComputerLink} from '../api/use-computer-link';
 import {COMPUTER_LINK} from '../utils/computer-link-copy';
 
+function SentLine({
+  email,
+  isSent,
+  children,
+}: {
+  email: string;
+  isSent: boolean;
+  children: ReactNode;
+}) {
+  const [name, domain] = addressParts(email);
+  return (
+    <HoldRoom as='text' room={[[`${COMPUTER_LINK.sentTo}${name}`, domain]]}>
+      {isSent ? (
+        <>
+          {COMPUTER_LINK.sentTo}
+          <EmailAddress>{email}</EmailAddress>
+        </>
+      ) : (
+        children
+      )}
+    </HoldRoom>
+  );
+}
+
 export function QuietComputerLink({link}: {link: ComputerLink}) {
-  const {send, isPending, failed, failure, sentTo, sentLine, again} = link;
+  const {send, isPending, failed, failure, email, again} = link;
   return (
     <div className='border-t border-rule py-1 font-text'>
       <Button
@@ -26,9 +51,9 @@ export function QuietComputerLink({link}: {link: ComputerLink}) {
       </Button>
       <div role='status' className='pb-2 text-detail text-pretty wrap-anywhere text-ink-quiet'>
         <FailingLine failure={failure}>
-          <HoldRoom as='text' room={[sentLine]}>
-            {sentTo ?? COMPUTER_LINK.opens}
-          </HoldRoom>
+          <SentLine email={email} isSent={again.isSent}>
+            {COMPUTER_LINK.opens}
+          </SentLine>
         </FailingLine>
       </div>
     </div>
@@ -46,7 +71,7 @@ export function LeadingComputerLink({
   line: ReactNode;
   children: ReactNode;
 }) {
-  const {send, isPending, failed, failure, sentTo, sentLine, again} = link;
+  const {send, isPending, failed, failure, email, again} = link;
   return (
     <>
       <div
@@ -54,9 +79,9 @@ export function LeadingComputerLink({
         className='w-full text-center font-text text-detail text-balance wrap-anywhere text-ink-quiet'
       >
         <FailingLine failure={failure}>
-          <HoldRoom as='text' room={[sentLine]}>
-            {sentTo ?? line}
-          </HoldRoom>
+          <SentLine email={email} isSent={again.isSent}>
+            {line}
+          </SentLine>
         </FailingLine>
       </div>
       <Button

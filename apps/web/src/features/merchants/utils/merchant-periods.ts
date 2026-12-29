@@ -31,6 +31,15 @@ export function periodsWindow(interval: MerchantInterval, {today, startDay}: Cal
   return {from: first, to: today};
 }
 
+export const openingInterval = (
+  {lastCountedDate}: Pick<MerchantGroup, 'lastCountedDate'>,
+  calendar: Calendar,
+) =>
+  (['month', 'year'] as const).find(
+    (interval) =>
+      lastCountedDate !== null && lastCountedDate >= periodsWindow(interval, calendar).from,
+  );
+
 export const SPENT = {label: 'Spent', tone: 'out'} as const satisfies BarSeries;
 const RECEIVED = {label: 'Received', tone: 'in'} as const satisfies BarSeries;
 

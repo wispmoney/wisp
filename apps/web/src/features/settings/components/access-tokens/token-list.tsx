@@ -5,6 +5,7 @@ import {useRef} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
+import {HoldRoom} from '@/components/core/hold-room';
 import {WordBone} from '@/components/core/line-bone';
 import {Mark} from '@/components/core/mark';
 import {PropertyGroup} from '@/components/core/property-row';
@@ -61,13 +62,13 @@ export function TokenList({
 
   const content = () => {
     if (!tokens && failure)
-      return <FailedLoad title="Couldn't load access tokens" failure={failure} />;
+      return <FailedLoad size='line' title="Couldn't load access tokens" failure={failure} />;
     if (!tokens)
       return (
         <div role='status'>
           <span className='sr-only'>Loading access tokens</span>
           {size === 0 ? (
-            <p className='text-copy'>
+            <p className='py-3 text-copy'>
               <WordBone words={NO_TOKENS} />
             </p>
           ) : (
@@ -78,7 +79,7 @@ export function TokenList({
     return (
       <>
         {tokens.length === 0 ? (
-          <p className='text-copy text-pretty text-ink-quiet'>{NO_TOKENS}</p>
+          <p className='py-3 text-copy text-pretty text-ink-quiet'>{NO_TOKENS}</p>
         ) : (
           <RowList ref={list}>
             {tokens.map((token, index) => (
@@ -116,7 +117,19 @@ export function TokenList({
           </Button>
         }
       >
-        {content()}
+        <HoldRoom
+          room={[
+            <RowBones
+              key='rows'
+              still
+              look='wrapped'
+              rows={TOKEN_WORDS}
+              count={Math.max(size, 1)}
+            />,
+          ]}
+        >
+          {content()}
+        </HoldRoom>
       </PropertyGroup>
       {asked && <RevokeTokenDialog token={asked} {...dialog} />}
     </>

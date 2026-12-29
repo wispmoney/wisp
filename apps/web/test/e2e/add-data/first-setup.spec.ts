@@ -23,12 +23,14 @@ import {
   holdRequests,
   loseConnection,
   rateLimited,
+  stackSetting,
 } from '../../utils/api-mocks';
 import {CONNECTING_BANK, mockConnect} from '../../utils/bank-connections';
 import {nextFrames} from '../../utils/bank-refresh';
+import {LONG_EMAIL, expectLongEmailFits} from '../../utils/broken-words';
 import {skipClock} from '../../utils/clock';
 import {EmailUtils} from '../../utils/email-utils';
-import {boxOf, setTextSize} from '../../utils/layout';
+import {atLargeText, boxOf, outside, setTextSize} from '../../utils/layout';
 import {camt053, statementFile} from '../../utils/statement-files';
 import {countAfterToasts} from '../../utils/toasts';
 import {authenticatorCode, turnOnThroughApi} from '../../utils/two-factor';
@@ -482,6 +484,57 @@ test.describe('an open setup', () => {
         'true',
       );
       await expect(root.getByText(`Link sent to ${freshAccount.email}`)).toBeVisible();
+    });
+
+    async function emailLinkTo(page: Page, email: string, bank: string) {
+      await stackSetting(page, `${API_URL}/accounts/me`, async (route) => {
+        const response = await route.fetch();
+        const account = (await response.json()) as Account;
+        await fulfillJson<Account>(route, {...account, email}, response);
+      });
+      await page.goto(`/add-data?step=file&bank=${bank}`);
+      await expect(linkButton(page)).toBeVisible();
+      const line = addDataPage(page)
+        .root.getByRole('status')
+        .filter({has: page.locator('[data-words*="Link sent to"]')});
+      const heights = async () => {
+        const usual = (await boxOf(line)).height;
+        let large = 0;
+        await atLargeText(page, async () => {
+          large = (await boxOf(line)).height;
+        });
+        return {usual, large};
+      };
+      const held = await heights();
+      await linkButton(page).click();
+      await expect(line).toHaveText(`Link sent to ${email}`);
+      return {line, held, heights};
+    }
+
+    for (const {where, bank} of [
+      {where: 'leading the page', bank: 'rabobank'},
+      {where: 'beside the computer steps', bank: 'bunq'},
+    ])
+      for (const width of [320, 390])
+        test(`at ${width}px, the line of a sent link ${where} breaks a long email address before its domain, in the room it held`, async ({
+          page,
+          freshAccount: _account,
+        }) => {
+          await page.setViewportSize({width, height: 844});
+          const {line, held, heights} = await emailLinkTo(page, LONG_EMAIL, bank);
+          expect(await heights()).toEqual(held);
+          await expectLongEmailFits(page, line);
+        });
+
+    test('the line of a sent link stays inside its room for a domain wider than the line', async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      await page.setViewportSize({width: 320, height: 844});
+      const email = `firstname.lastname@${'example'.repeat(6)}.example.com`;
+      const {line, held, heights} = await emailLinkTo(page, email, 'bunq');
+      expect(await heights()).toEqual(held);
+      expect((await outside(line, 'span')).filter(Boolean)).toEqual([]);
     });
 
     test('a refused file is the one failure said, also after a link that could not be sent', async ({

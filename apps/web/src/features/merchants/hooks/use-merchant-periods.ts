@@ -10,6 +10,7 @@ import {useGetMerchantPeriods} from '../api/use-get-merchant-periods';
 import {hasPeriods} from '../utils/merchant-facts';
 import {
   type MerchantInterval,
+  openingInterval,
   periodBars,
   periodTotal,
   periodsShown,
@@ -18,15 +19,17 @@ import {
 export function useMerchantPeriods(
   id: string,
   merchant: MerchantGroup | undefined,
-  first: {interval: MerchantInterval; picked: string | null} = {interval: 'month', picked: null},
+  returned: {interval: MerchantInterval; picked: string | null} | undefined,
 ) {
-  const [interval, setInterval] = useState(first.interval);
-  const [pickedStart, setPickedStart] = useState(first.picked);
+  const [chosen, setChosen] = useState(returned?.interval);
+  const [pickedStart, setPickedStart] = useState(returned?.picked ?? null);
   const [pointed, setPointed] = useState<number | null>(null);
   const calendar = useCalendar();
   const wide = useWide();
   const accepted = useFiguresCurrencyAccepted();
-  const isShown = merchant !== undefined && hasPeriods(merchant);
+  const opening = merchant && openingInterval(merchant, calendar);
+  const interval = chosen ?? opening ?? 'month';
+  const isShown = merchant !== undefined && opening !== undefined && hasPeriods(merchant);
   const query = useGetMerchantPeriods(id, interval, calendar, isShown);
   const failure = useHeldFailure(query, {scope: interval});
   const count = periodsShown(interval, wide);
@@ -53,7 +56,7 @@ export function useMerchantPeriods(
       setPickedStart(index === null ? null : (periods?.[index]?.start ?? null)),
     change: (next: MerchantInterval) => {
       setPickedStart(null);
-      setInterval(next);
+      setChosen(next);
     },
   };
 }

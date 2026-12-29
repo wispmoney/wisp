@@ -60,29 +60,7 @@ export function MerchantOverTime({
     if (relatedTarget && !isPart(relatedTarget) && !tabs.current?.contains(relatedTarget))
       release();
   };
-  const {lastCountedDate} = merchant;
-  const instead = () => {
-    if (failure)
-      return <FailedLoad titleAs='h3' title="Couldn't load spending over time" failure={failure} />;
-    if (!isEmpty) return undefined;
-    return (
-      <EmptyChart
-        size='section'
-        title={`No payments in the last ${count} ${interval}s`}
-        detail={
-          lastCountedDate &&
-          `The last one was on ${formatBankTransactionCompactDate(lastCountedDate)}.`
-        }
-        step={
-          interval !== 'year' && (
-            <Button variant='text' onClick={() => change('year')}>
-              Show by year
-            </Button>
-          )
-        }
-      />
-    );
-  };
+  const isEmptyShown = isEmpty && !failure;
   return (
     <PropertyGroup
       title={TITLE}
@@ -102,24 +80,45 @@ export function MerchantOverTime({
         />
       </div>
       <div ref={chart} onBlur={releaseOnLeave}>
-        <ChartStage
-          loading={<LoadingBars tableInHeading {...drawing} count={count} />}
-          loadingLabel='Loading spending over time'
-          instead={instead()}
-        >
-          {bars && (
-            <PeriodBars
-              tableInHeading
-              {...drawing}
-              bars={bars}
-              at={at}
-              isPicked={isPicked}
-              onPick={pick}
-              onPoint={point}
-              label={captionOf(periods)}
-            />
-          )}
-        </ChartStage>
+        {isEmptyShown ? (
+          <EmptyChart
+            size='section'
+            title={`No payments in the last ${count} ${interval}s`}
+            detail={`The last one was on ${formatBankTransactionCompactDate(merchant.lastCountedDate)}.`}
+            step={
+              <Button variant='text' onClick={() => change('year')}>
+                Show by year
+              </Button>
+            }
+          />
+        ) : (
+          <ChartStage
+            loading={<LoadingBars tableInHeading {...drawing} count={count} />}
+            loadingLabel='Loading spending over time'
+            instead={
+              failure && (
+                <FailedLoad
+                  titleAs='h3'
+                  title="Couldn't load spending over time"
+                  failure={failure}
+                />
+              )
+            }
+          >
+            {bars && (
+              <PeriodBars
+                tableInHeading
+                {...drawing}
+                bars={bars}
+                at={at}
+                isPicked={isPicked}
+                onPick={pick}
+                onPoint={point}
+                label={captionOf(periods)}
+              />
+            )}
+          </ChartStage>
+        )}
       </div>
     </PropertyGroup>
   );

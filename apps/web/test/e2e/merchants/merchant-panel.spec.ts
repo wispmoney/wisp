@@ -26,6 +26,7 @@ import {
   boxOf,
   expectNoHorizontalOverflow,
   expectOnLineOf,
+  gapBetween,
   isInScroller,
   layoutShifts,
 } from '../../utils/layout';
@@ -458,21 +459,67 @@ for (const {what, account, overrides, excluded} of [
     ]);
   });
 
-test('a merchant without payments in the last year says so in place of its chart, and its years still show', async ({
+const lastPaidIn = (year: number) =>
+  fetchedToday(
+    [`${year}-08-10`, `${year}-07-10`, `${year}-06-10`].map((day) => burgerPayment(day, '-8.00')),
+  );
+
+for (const {width, weeks} of [
+  {width: 370, weeks: 13},
+  {width: 1480, weeks: 26},
+])
+  for (const {where, open} of [
+    {where: 'its details', open: async (page: Page) => (await openBurger(page)).details},
+    {
+      where: 'a transaction’s details',
+      open: async (page: Page, transactionId: string) => {
+        await page.goto(`/transactions?transactionId=${transactionId}`);
+        const {root, merchant} = transactionDetails(page);
+        await merchant.click();
+        return merchantDetails(root);
+      },
+    },
+  ])
+    test(`at ${width}px, a merchant last paid two years ago opens on its years in ${where}, and weeks or months without payments say so in words alone, with the tabs still`, async ({
+      page,
+      bankData,
+    }) => {
+      await page.setViewportSize({width, height: 812});
+      const {bankAccounts} = await bankData(lastPaidIn(2024));
+      const details = await open(page, bankAccounts[0].transactionIds[0]);
+      const {overTime, interval, chart, reading, transactions, items, root} = details;
+      await expect(interval('Year')).toHaveAttribute('aria-selected', 'true');
+      await expect(chart).toBeVisible();
+      await expect(items).toHaveCount(3);
+      await wheelTo(root, items.last());
+      const place = await boxOf(interval('Year'));
+      const step = overTime.getByRole('button', {name: 'Show by year'});
+      for (const {name, title} of [
+        {name: 'Week', title: `No payments in the last ${weeks} weeks`},
+        {name: 'Month', title: 'No payments in the last 12 months'},
+      ] as const) {
+        await interval(name).click();
+        await expect(overTime.getByText(title)).toBeVisible();
+        await expect(overTime.getByText('The last one was on 10 Aug 2024.')).toBeVisible();
+        await expect(interval(name)).toHaveAttribute('aria-selected', 'true');
+        await expect(chart).toHaveCount(0);
+        expect.soft(await gapBetween(step, transactions), name).toBeLessThan(60);
+        expect.soft((await boxOf(interval('Year'))).y, name).toBeCloseTo(place.y, 0);
+      }
+      await step.click();
+      await chart.press('Home');
+      await expect(reading).toHaveText(/^2024\s*€24\.00\s*some days missing$/);
+      expect((await boxOf(interval('Year'))).y).toBeCloseTo(place.y, 0);
+    });
+
+test('a merchant last paid before the years its chart can show has no chart', async ({
   page,
   bankData,
 }) => {
-  await bankData(
-    fetchedToday(
-      ['2025-06-10', '2025-07-10', '2025-08-10'].map((day) => burgerPayment(day, '-8.00')),
-    ),
-  );
+  await bankData(lastPaidIn(2016));
   const {details} = await openBurger(page);
-  await expect(details.overTime.getByText('No payments in the last 12 months')).toBeVisible();
-  await expect(details.chart).toHaveCount(0);
-  await details.overTime.getByRole('button', {name: 'Show by year'}).click();
-  await details.chart.press('ArrowLeft');
-  await expect(details.reading).toHaveText(/^2025\s*€24\.00\s*some days missing$/);
+  await expect(details.items).toHaveCount(3);
+  await expect(details.overTime).toHaveCount(0);
 });
 
 test('a merchant without transactions shows not found', async ({page, bankData}) => {
