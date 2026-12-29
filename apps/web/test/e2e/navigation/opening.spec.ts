@@ -152,12 +152,12 @@ const PAGES: {
     controls: (page) => ({title: title(page, 'Add data')}),
     figures: () => ({}),
   },
-  ...['/settings', '/settings/login'].map((path) => ({
+  ...['/settings', '/settings/data'].map((path) => ({
     name: path,
     path,
-    loaded: (page: Page) => title(page, /^(Settings|Login and security)$/),
+    loaded: (page: Page) => title(page, /^(Settings|Your data)$/),
     controls: (page: Page) => ({
-      title: title(page, /^(Settings|Login and security)$/),
+      title: title(page, /^(Settings|Your data)$/),
       back: page.getByRole('button', {name: /^(Home|Settings)$/}),
       ...(path === '/settings' && {'first-row': settingsRow(page)}),
     }),
