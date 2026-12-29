@@ -11,6 +11,7 @@ import {
   loginForm,
   loginSettings,
   settingsDialog,
+  sidebar,
   test,
 } from '../../fixtures';
 import {
@@ -83,7 +84,7 @@ async function leaveWisp(page: Page) {
 
 test.use({serviceWorkers: 'block'});
 
-test('Back to Wisp loads it again as the account signed in now, leaving its other tabs alone', async ({
+test('Back to Wisp loads it again on Home as the account signed in now, leaving its other tabs alone', async ({
   context,
   page,
   freshAccount: firstAccount,
@@ -98,6 +99,8 @@ test('Back to Wisp loads it again as the account signed in now, leaving its othe
   await openLogin(otherTab, secondAccount);
 
   await page.goBack({waitUntil: 'commit'});
+  await expect(page).toHaveURL('/');
+  await loginSettings(page).open();
   await expect(loginSettings(page).email).toContainText(secondAccount.email);
   await expect(page.getByText(firstAccount.email)).toHaveCount(0);
   expect(documents).toEqual([loginPath, '/', loginPath]);
@@ -145,11 +148,13 @@ test('Back to Wisp as another account never shows the data saved for the account
   try {
     await page.goBack({waitUntil: 'commit'});
     await askingForSecond;
-    await expect(page.getByRole('heading', {name: 'Accounts', level: 1})).toBeVisible();
+    await expect(page).toHaveURL('/');
+    await expect(sidebar(page).navigation).toBeVisible();
     await expect(page.getByText(firstBankAccount)).toHaveCount(0);
   } finally {
     releaseSecond();
   }
+  await sidebar(page).link('Accounts').click();
   await expect(accountsPage(page).account(secondBankAccount)).toBeVisible();
   await expect(page.getByText(firstBankAccount)).toHaveCount(0);
   expect(afterLeaving[0]).toBe('document /accounts');

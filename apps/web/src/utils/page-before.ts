@@ -36,10 +36,6 @@ function savePages(saved: PagesBefore | null) {
 
 export const forgetPagesBefore = () => savePages(null);
 
-export function forgetPagesOfOthers(accountId: string) {
-  if (savedPages()?.accountId !== accountId) forgetPagesBefore();
-}
-
 function pagesOf(accountId: string | undefined) {
   const saved = savedPages();
   return saved && saved.accountId === accountId ? saved.pages : [];
@@ -55,16 +51,12 @@ export function rememberPagesBefore(
   router: Pick<AnyRouter, 'subscribe'>,
   shownAccountId: () => string | undefined,
 ) {
-  let openedBy: string | undefined;
   router.subscribe('onBeforeLoad', ({fromLocation: from, toLocation: to}) => {
-    const shownId = shownAccountId();
-    const isFromAnother = openedBy !== undefined && openedBy !== shownId;
-    openedBy = shownId;
     const {__TSR_key: entry, __TSR_index: index} = to.state;
     if (!from || !entry || index < from.state.__TSR_index) return;
     const isReplaced = index === from.state.__TSR_index;
-    const accountId = shownId ?? (isReplaced ? savedPages()?.accountId : undefined);
-    if (!accountId || (isFromAnother && !isReplaced)) return;
+    const accountId = shownAccountId() ?? (isReplaced ? savedPages()?.accountId : undefined);
+    if (!accountId) return;
     const pages = pagesOf(accountId);
     if (pageOf(pages, to)) return;
     const before =

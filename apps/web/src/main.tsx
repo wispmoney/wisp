@@ -28,12 +28,12 @@ import {clearSavedCopies, createOfflinePersistence, hasSavedAccount} from './uti
 import {rememberPagesBefore} from './utils/page-before';
 import {registerOfflineShellOnceLoaded} from './utils/register-offline-shell';
 import {startFont, withinPageWait, withinTitleWait} from './utils/start-font';
-import {forgetVisitOfOthersAtEachPage} from './utils/tab-account';
 import './utils/zod-messages';
 
-const shownAccountId = () => queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY)?.id;
-forgetVisitOfOthersAtEachPage(router, shownAccountId);
-rememberPagesBefore(router, shownAccountId);
+rememberPagesBefore(
+  router,
+  () => queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY)?.id,
+);
 
 let leaveAttempt: BeforeUnloadEvent | undefined;
 

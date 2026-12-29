@@ -2,8 +2,9 @@ import type {AnyRouter, ParsedLocation} from '@tanstack/react-router';
 import type {Account} from '@wisp/contracts';
 import {beforeEach, expect, it, vi} from 'vitest';
 
-import {forgetPagesBefore, pageBefore, rememberPagesBefore} from '@/utils/page-before';
-import {noteTabAccount} from '@/utils/tab-account';
+import {pageBefore, rememberPagesBefore} from '@/utils/page-before';
+import {keepPageForLogin} from '@/utils/return-page';
+import {forgetTabVisit, noteTabAccount} from '@/utils/tab-account';
 
 type Move = {fromLocation: ParsedLocation; toLocation: ParsedLocation};
 
@@ -34,9 +35,8 @@ beforeEach(() => {
     },
     removeItem: (key: string) => stored.delete(key),
   });
-  forgetPagesBefore();
+  forgetTabVisit();
   const router = {
-    options: {context: {isAuthenticated: true}},
     subscribe: (_: string, listener: typeof move) => {
       move = listener;
       return () => {};
@@ -64,22 +64,21 @@ it.each([
   },
 );
 
-it('a page opened by one account is never the page before of the next, who may keep its own from there on', () => {
-  move({fromLocation: LOGIN, toLocation: TRENDS});
-  shown = SECOND;
-  move({fromLocation: TRENDS, toLocation: CATEGORY});
-  expect(pageBefore(CATEGORY, SECOND.id)).toBeUndefined();
+it.each([
+  ['with room to save', false],
+  ['without room to save', true],
+])(
+  'a tab %s notices another account, also after a session ended, and drops the page before',
+  (_, full) => {
+    isFull = full;
+    expect(noteTabAccount(FIRST).isAnother).toBe(false);
+    move({fromLocation: TRENDS, toLocation: CATEGORY});
+    expect(noteTabAccount(FIRST).isAnother).toBe(false);
+    expect(pageBefore(CATEGORY, FIRST.id)).toMatchObject(FROM_TRENDS);
 
-  const next = place('/accounts', 2);
-  move({fromLocation: CATEGORY, toLocation: next});
-  expect(pageBefore(next, SECOND.id)).toMatchObject({path: CATEGORY.pathname});
-});
-
-it('the page before is dropped once the tab notices another account, also without room to save', () => {
-  isFull = true;
-  move({fromLocation: TRENDS, toLocation: CATEGORY});
-  noteTabAccount(FIRST);
-  expect(pageBefore(CATEGORY, FIRST.id)).toMatchObject(FROM_TRENDS);
-  noteTabAccount(SECOND);
-  expect(pageBefore(CATEGORY, FIRST.id)).toBeUndefined();
-});
+    keepPageForLogin({href: '/trends'});
+    expect(noteTabAccount(SECOND).isAnother).toBe(true);
+    expect(pageBefore(CATEGORY, FIRST.id)).toBeUndefined();
+    expect(noteTabAccount(SECOND).isAnother).toBe(false);
+  },
+);

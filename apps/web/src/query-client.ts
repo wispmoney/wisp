@@ -53,13 +53,18 @@ function changeAccount(account: Account | null) {
 
 function rememberPageShown() {
   const account = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
-  if (account) noteTabAccount(account);
-  keepPageForLogin({href: shownAddress()});
+  const isOfAnother = !!account && noteTabAccount(account).isAnother;
+  keepPageForLogin({href: isOfAnother ? '/' : shownAddress()});
+}
+
+export function startAfreshForAnother(account: Account) {
+  if (noteTabAccount(account).isAnother)
+    void router.navigate({to: '/', replace: true, ignoreBlocker: true});
 }
 
 export function signIn(account: Account) {
-  forgetReturnPage();
   noteTabAccount(account);
+  forgetReturnPage();
   changeAccount(account);
   announceAccountChange(account.id);
 }
@@ -126,16 +131,17 @@ const handleQueryError = (error: Error, query: Query<unknown, unknown, unknown, 
 const handleQuerySuccess = (data: unknown, query: Query<unknown, unknown, unknown, QueryKey>) => {
   if (!isAccountQuery(query)) return;
   const account = data as Account;
-  noteTabAccount(account);
-  if (router.options.context.isAuthenticated !== false) return;
-  router.update({
-    context: {
-      ...router.options.context,
-      isAuthenticated: true,
-      isEmailVerified: account.isEmailVerified,
-    },
-  });
-  void router.invalidate();
+  if (router.options.context.isAuthenticated === false) {
+    router.update({
+      context: {
+        ...router.options.context,
+        isAuthenticated: true,
+        isEmailVerified: account.isEmailVerified,
+      },
+    });
+    void router.invalidate();
+  }
+  startAfreshForAnother(account);
 };
 
 // apps/web/docs/frontend-conventions.md, "Feedback: one message per event": an awaited rate-limited read gets the
