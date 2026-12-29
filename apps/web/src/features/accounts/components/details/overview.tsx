@@ -61,11 +61,9 @@ export function Overview({
   onImport,
   onOpenImport,
   onEdit,
-  onClose,
 }: AccountContext & {
   entry: AccountEntry;
   onEdit: (part: EditedPart) => void;
-  onClose: () => void;
 }) {
   useLayoutEffect(placeSideScroll, []);
   const {account, connection} = entry;
@@ -138,7 +136,7 @@ export function Overview({
         <PropertyRow label='Currency' value={account.currency} />
       </PropertyGroup>
       <HideSwitch account={account} connection={connection} />
-      <Removal entry={entry} imports={imports} transactions={transactions} onRemoved={onClose} />
+      <Removal entry={entry} imports={imports} transactions={transactions} />
       <RecentTransactions account={account} query={transactions} />
       {importOn && (isImported || !!own?.length) && (
         <AccountImports
@@ -240,12 +238,10 @@ function Removal({
   entry: {account, connection},
   imports,
   transactions,
-  onRemoved,
 }: {
   entry: AccountEntry;
   imports: ReturnType<typeof useBankImports>;
   transactions: ReturnType<typeof useAccountTransactions>;
-  onRemoved: () => void;
 }) {
   const [isAsking, setIsAsking] = useState(false);
   const [asked, setAsked] = useState(connection);
@@ -276,11 +272,10 @@ function Removal({
           account={account}
           imports={imports}
           transactions={transactions}
-          onRemoved={onRemoved}
           {...question}
         />
       ) : (
-        <RemoveConnectionDialog onRemoved={({kept}) => !kept && onRemoved()} {...question} />
+        <RemoveConnectionDialog {...question} />
       )}
     </div>
   );

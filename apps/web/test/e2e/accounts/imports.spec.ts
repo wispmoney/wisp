@@ -14,7 +14,7 @@ import {
   settingsDialog,
   test,
 } from '../../fixtures';
-import {errorReply, holdRequests} from '../../utils/api-mocks';
+import {errorReply, fulfillError, holdRequests} from '../../utils/api-mocks';
 import {skipClock} from '../../utils/clock';
 import {expectCurrencyInside} from '../../utils/file-import';
 import {animationsSettled, expectNoHorizontalOverflow} from '../../utils/layout';
@@ -156,6 +156,44 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(rows.filter({hasText: '2 files · 5 new'})).toHaveCount(0);
   });
 
+  test('an import can be deleted only once what goes with it is read, and a failed read is tried again there', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await importStatements(page.request, [
+      statement('current.xml', {entries: [shopping('2026-10-01'), shopping('2026-10-02')]}),
+    ]);
+    await page.goto('/settings/data');
+    await importRows(page).first().click();
+    const remove = addDataPage(page)
+      .showing('Statement imported')
+      .getByRole('button', {name: 'Delete import'});
+    await expect(remove).toBeVisible();
+    const url = `${API_URL}/bank-imports`;
+    const release = await holdRequests(page, url, {
+      method: 'GET',
+      then: (route) => fulfillError(route, 429),
+    });
+    const question = addDataPage(page).showing('Delete this import?');
+    const confirm = question.getByRole('button', {name: 'Delete import'});
+    const goesToo = question.getByRole('list', {name: 'Deleted too'});
+    try {
+      await remove.click();
+      await expect(question).toContainText('This deletes the … transactions it added');
+      await expect(goesToo).toHaveCount(0);
+      await expect(confirm).toBeDisabled();
+    } finally {
+      release();
+    }
+    await expect(question).toContainText("Couldn't load your imports");
+    await expect(confirm).toBeDisabled();
+    await page.unroute(url);
+    await question.getByRole('button', {name: 'Try again'}).click();
+    await expect(question).toContainText('This deletes the 2 transactions it added');
+    await expect(goesToo.getByRole('listitem')).toHaveCount(1);
+    await expect(confirm).toBeEnabled();
+  });
+
   test('removing an import that is already gone says so and drops it from the list', async ({
     page,
     freshAccount: _account,
@@ -169,11 +207,12 @@ test.describe('imports in Settings and on Accounts', () => {
       .showing('Statement imported')
       .getByRole('button', {name: 'Delete import'})
       .click();
+    const confirm = addDataPage(page).showing('Delete this import?');
+    await expect(confirm.getByRole('button', {name: 'Delete import'})).toBeEnabled();
     const removed = await page.request.delete(`${API_URL}/bank-imports/${gone.id}`, {
       headers: APP_ORIGIN_HEADERS,
     });
     expect(removed.ok()).toBe(true);
-    const confirm = addDataPage(page).showing('Delete this import?');
     await confirm.getByRole('button', {name: 'Delete import'}).click();
 
     const notFound = toasts(page).filter({hasText: "Couldn't find this import"});

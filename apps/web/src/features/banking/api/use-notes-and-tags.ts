@@ -37,7 +37,7 @@ const tagQueryKeys = {all: ['tags'] as const};
 
 const readTags = (options?: {failsInPlace: boolean}) => api.get<TagWithCount[]>('/tags', options);
 
-const tagsQueryOptions = queryOptions({
+export const tagsQueryOptions = queryOptions({
   queryKey: tagQueryKeys.all,
   queryFn: () => readTags(),
 });
@@ -321,5 +321,5 @@ export function useTransactionsWithBoth(tags: readonly [TagWithCount, TagWithCou
       ? Math.max(0, tags[0].transactionCount + tags[1].transactionCount - total.count)
       : undefined;
   const isLoading = !!tags && count === undefined && !failure;
-  return {count, isLoading, isFirstCount: isLoading && data === undefined, failure};
+  return {count, isLoading, failure};
 }

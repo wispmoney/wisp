@@ -13,13 +13,14 @@ export function useRemoveImport() {
   const {removeBankImport, isPending} = useRemoveBankImport();
   const {known} = useKnownAccounts();
 
-  const describe = (summary: BankImportSummary) =>
-    removeDescription(summary, {
-      intoSyncedAccount: summary.accounts.some((account) => known.get(account.id)?.synced),
-    });
+  const describe = (summary: BankImportSummary | undefined) =>
+    removeDescription(
+      {rowsAdded: summary?.rowsAdded},
+      {intoSyncedAccount: !!summary?.accounts.some((account) => known.get(account.id)?.synced)},
+    );
 
-  const removedWith = (summary: BankImportSummary) =>
-    summary.accounts
+  const removedWith = (summary: BankImportSummary | undefined) =>
+    (summary?.accounts ?? [])
       .filter(({removedWithImport}) => removedWithImport)
       .map((account) => ({id: account.id, name: importAccountName(account, known)}));
 

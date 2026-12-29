@@ -3,12 +3,15 @@ import {Check} from 'lucide-react';
 
 import {Button} from '@/components/core/button';
 import {CountStrip} from '@/components/core/count-strip';
+import {FailedLoad} from '@/components/core/failed-load';
 import {FailingLine} from '@/components/core/gives-way';
 import {Mark} from '@/components/core/mark';
 import {RowLine} from '@/components/core/row';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
+import {useFreshAnswer} from '@/hooks/use-fresh-answer';
 import {useMounted} from '@/hooks/use-mounted';
 
+import {bankImportsQueryOptions, useBankImports} from '../api/use-bank-imports';
 import {doneWords, formatDateRange, summaryLine, summaryTitle} from '../utils/import-format';
 import {countsIn} from '../utils/preview-counts';
 import {ImportFrame} from './import-frame';
@@ -88,7 +91,13 @@ export function RemoveStep({
   const {remove, describe, removedWith, isPending} = useRemoveImport();
   const isHere = useMounted();
   const failure = useFailureInPlace(REMOVE_FAILED);
-  const accounts = removedWith(summary);
+  const {answer, failure: readFailure} = useFreshAnswer(useBankImports(), {
+    queryKey: bankImportsQueryOptions.queryKey,
+    open: true,
+    sending: isPending,
+  });
+  const listed = answer?.find(({id}) => id === summary.id);
+  const accounts = removedWith(listed);
 
   const confirm = async () => {
     const report = failure.attempt();
@@ -104,10 +113,13 @@ export function RemoveStep({
   return (
     <ImportFrame
       title='Delete this import?'
-      description={describe(summary)}
+      description={describe(listed)}
       body={
-        accounts.length > 0 && (
-          <>
+        <>
+          {readFailure && (
+            <FailedLoad size='line' title="Couldn't load your imports" failure={readFailure} />
+          )}
+          {accounts.length > 0 && (
             <ul aria-label='Deleted too' className='divide-y divide-rule'>
               {accounts.map(({id, name}) => (
                 <li key={id}>
@@ -119,8 +131,8 @@ export function RemoveStep({
                 </li>
               ))}
             </ul>
-          </>
-        )
+          )}
+        </>
       }
       foot={
         <>
@@ -128,6 +140,7 @@ export function RemoveStep({
             variant='negative'
             busy={isPending}
             busyLabel='Deleting…'
+            disabled={listed === undefined && !isPending}
             failed={failure.failed}
             onClick={() => void confirm()}
           >

@@ -1,4 +1,9 @@
-import {useMutation, useQueryClient} from '@tanstack/react-query';
+import {
+  type MutationStatus,
+  useMutation,
+  useMutationState,
+  useQueryClient,
+} from '@tanstack/react-query';
 import type {
   BankAccount,
   BankAccountRemoveRequest,
@@ -46,7 +51,13 @@ export function useUpdateBankAccount({savesChange = true, failsInPlace = false} 
   return {updateBankAccount: mutateAsync, isPending, variables};
 }
 
-export const REMOVE_BANK_ACCOUNT_KEY = ['remove-bank-account'];
+const REMOVE_BANK_ACCOUNT_KEY = ['remove-bank-account'];
+
+export const useIsAccountRemoval = (accountId: BankAccount['id'], status: MutationStatus) =>
+  useMutationState({
+    filters: {mutationKey: REMOVE_BANK_ACCOUNT_KEY, status},
+    select: ({state}) => (state.variables as AccountRef | undefined)?.accountId,
+  }).includes(accountId);
 
 export function useRemoveBankAccount() {
   const queryClient = useQueryClient();

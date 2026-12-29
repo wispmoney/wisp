@@ -227,6 +227,61 @@ test.describe('removing a bank connection', () => {
     await expect(accounts.bank(BANK).getByRole('listitem')).toHaveCount(2);
   });
 
+  test('a bank can be removed only once its accounts are counted, and a failed count is tried again in the question', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({bankName: BANK, accounts: [checking, savings]});
+    await page.goto('/accounts');
+    const accounts = accountsPage(page);
+    await accounts.account('Example Checking').click();
+    const confirm = accounts.removal.getByRole('button', {name: 'Remove connection'});
+    const url = `${API_URL}/bank-connections`;
+    const release = await holdRequests(page, url, {
+      method: 'GET',
+      then: (route) => fulfillError(route, 500),
+    });
+    try {
+      await accounts.removeBank(BANK).click();
+      await expect(accounts.removal).toContainText('Your … accounts and their transactions stay');
+      await expect(confirm).toBeDisabled();
+    } finally {
+      release();
+    }
+    await expect(accounts.removal).toContainText("Couldn't load your accounts");
+    await expect(confirm).toBeDisabled();
+    await page.unroute(url);
+    await accounts.removal.getByRole('button', {name: 'Try again'}).click();
+    await expect(accounts.removal).toContainText('Your 2 accounts and their transactions stay');
+    await expect(confirm).toBeEnabled();
+  });
+
+  test('a bank deleted while another step of its account is open closes the account', async ({
+    page,
+    bankData,
+  }) => {
+    const {connectionId} = await bankData({bankName: BANK, accounts: [checking, savings]});
+    const release = await holdRequests(page, `${API_URL}/bank-connections/${connectionId}`, {
+      method: 'DELETE',
+    });
+    await page.goto('/accounts');
+    const accounts = await openRemoval(page, 'Example Checking');
+    await chooseDeleteEverything(page);
+    try {
+      await accounts.confirmRemoval.click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await page.keyboard.press('Escape');
+      await expect(accounts.removal).toBeHidden();
+      await accounts.edit('Name').click();
+      await expect(accounts.accountName).toBeVisible();
+    } finally {
+      release();
+    }
+    await expect(page.getByText('Bank connection deleted', {exact: true})).toBeVisible();
+    await expect(accounts.panel).toHaveCount(0);
+    await expect(page).toHaveURL(/\/accounts$/);
+  });
+
   test('a removal opened again from another account of the bank closes that account’s details once it is done', async ({
     page,
     bankData,
