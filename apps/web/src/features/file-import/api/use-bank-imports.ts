@@ -85,7 +85,8 @@ export function updateImports(
   queryClient: QueryClient,
   update: (imports: BankImportSummary[]) => BankImportSummary[],
 ) {
-  queryClient.setQueryData<BankImportList>(bankQueryKeys.imports, (list) =>
-    list ? {...list, imports: update(list.imports)} : list,
+  queryClient.setQueryData<BankImportList>(
+    bankQueryKeys.imports,
+    (list) => list && {imports: update(list.imports), mapper: list.mapper},
   );
 }

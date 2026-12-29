@@ -5,7 +5,7 @@ import {createHookHarness} from '../utils/hook-harness';
 
 const IMPORTS = 'src/features/file-import/api/use-bank-imports.ts';
 
-test('an unreachable API is asked again; a 404 from the import list turns import off after one request, until the API answers there again', async () => {
+test('an unreachable API is asked again; a 404 from the import list turns import off after one request, until the API answers there again or an import succeeds', async () => {
   class HttpError extends Error {
     constructor(
       public status: number,
@@ -32,7 +32,10 @@ test('an unreachable API is asked again; a 404 from the import list turns import
     '@/utils/api': api,
     './api': api,
   });
-  const {bankImportsQueryOptions} = load(IMPORTS) as {bankImportsQueryOptions: FetchQueryOptions};
+  const {bankImportsQueryOptions, storeImportSummary} = load(IMPORTS) as {
+    bankImportsQueryOptions: FetchQueryOptions;
+    storeImportSummary: (queryClient: typeof client, summary: {id: string}) => void;
+  };
   // TanStack Query: a server render of a failed query without data reports it as about to fetch again.
   client.setQueryDefaults(bankImportsQueryOptions.queryKey, {retryOnMount: false});
   const ask = () =>
@@ -54,4 +57,10 @@ test('an unreachable API is asked again; a 404 from the import list turns import
   answer = () => Promise.reject(new HttpError(500, {statusCode: 500, message: 'Failed'}));
   await ask();
   expect(state(), 'the API’s own failure').toBe('on');
+
+  answer = () => Promise.reject(new HttpError(404));
+  await ask();
+  expect(state()).toBe('off');
+  storeImportSummary(client, {id: 'example-import'});
+  expect(state(), 'an import that succeeded').toBe('on');
 });
