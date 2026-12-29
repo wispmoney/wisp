@@ -19,8 +19,8 @@ import {ThemeProvider} from '@/providers/theme.provider';
 import {App} from './app';
 import './assets/fonts/fonts.css';
 import './index.css';
-import {queryClient, signOutHere} from './query-client';
-import {router} from './router';
+import {connectPages, queryClient, signOutHere} from './query-client';
+import {router, shownAddress} from './router';
 import {HttpError, finishLogoutOnRestoredPage, leavePage} from './utils/api';
 import {ignoreDoublePresses} from './utils/double-press';
 import {drawUnderAndroidGestureBar} from './utils/edge-to-edge';
@@ -30,6 +30,8 @@ import {rememberPagesBefore} from './utils/page-before';
 import {registerOfflineShellOnceLoaded} from './utils/register-offline-shell';
 import {startFont, withinPageWait, withinTitleWait} from './utils/start-font';
 import './utils/zod-messages';
+
+connectPages({router, shownAddress});
 
 rememberPagesBefore(
   router,
