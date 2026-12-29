@@ -157,8 +157,9 @@ test('closed tasks move focus to the next row, stay closed on another device, an
   await bankData(ENDED);
   await bankData(FAILING);
   await page.goto('/');
-  const {button, rows, open, panel} = toDo(page);
+  const {button, dot, rows, open, panel} = toDo(page);
   await expect(button).toHaveAccessibleName('To do, 3 open, 2 urgent');
+  await expect(dot).toHaveCSS('background-color', await themeColour(page, 'negative'));
   await expect(button.locator('svg')).toHaveClass(/\blucide-square-check\b/);
   const place = await boxOf(button);
   await open();
@@ -174,6 +175,7 @@ test('closed tasks move focus to the next row, stay closed on another device, an
     );
   await closeOf('Reconnect Example Bank').press('Enter');
   await expect(rows).toHaveCount(2);
+  await expect(dot).toHaveCSS('background-color', await themeColour(page, 'attention'));
   await expect(closeOf("Example Quiet Bank doesn't sync")).toBeFocused();
   await closeOf('3 uncategorized transactions').press('Enter');
   await expect(rows).toHaveText([/^Example Quiet Bank/]);

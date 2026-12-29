@@ -19,7 +19,7 @@ The phone comes first: one hand, often ten seconds.
 - **Neutrals** are near-white and near-black with a trace of warmth; both themes are finished designs.
 - **Mulberry** means "you can act on this" or "you are here". It never decorates.
 - **Colour never speaks alone.** Direction, status and selection also have a word, sign or icon; incoming money a plus. Problems never use the spending colour.
-- **Attention colour:** still works but is late, old, incomplete or ends soon, and can be acted on. **Negative colour:** refused, failed or expired, destructive actions, amounts gone the wrong way.
+- **Attention colour:** works, but late, old, incomplete or ending soon, and can be acted on. **Negative colour:** refused, failed or expired, destructive actions, amounts gone the wrong way.
 - **Categories** keep one colour and icon everywhere. A logo never replaces the category's name.
 
 Components use the named roles only. A missing role is added there first, for both themes, contrast checked.
@@ -70,7 +70,7 @@ A phone sheet and a desktop panel or popover share content and unfinished input.
 - **A searchable list** marks the row Enter would take only once the keyboard is used. Quick search (from 1000 px) starts with its field.
 - **A menu item or tag that leads on** has an arrow and shows its step inside the same layer, with Back to that item. In every layer with steps, Escape and a press outside go one step back, closing it on the first.
 - Settings saved by choosing open at their row, others in the sheet.
-- **To do**'s red dot means only bank access or a failing sync.
+- **To do**'s dot means only bank access or a failing sync, in its tasks' strongest colour.
 - **A switch under a page title** (`PageSwitch`) has one place on every page below 1000 px.
 - A task through many things (Categorize) fills the phone; from 1000 px it is a dialog of one height. Buttons, amount and the line under it keep their place; longer names grow upwards.
 - A short message is one bar in the ink colour, as wide as its text, above the dock or a page's own buttons, from 1000 px at the bottom right. One at a time; a waiting button needs none. Failures, warnings and waits have an icon.
@@ -81,12 +81,12 @@ A phone sheet and a desktop panel or popover share content and unfinished input.
 
 ## Controls
 
-- A view has one filled button: the action that finishes the task. Its label names the result ("Show 6 transactions"). Once done, the next step's button leads, in place. At a layer's foot, equal room below and beside.
-- Light actions (Clear, Reconnect) are coloured text in line with the text around; the press area never covers the next word. What can't be used now (offline, busy) keeps place and focus, greyed; a choice that can never apply isn't shown. Icon buttons have a soft fill and spoken name.
+- A view has one filled button: the action that finishes the task. Its label names the result ("Show 6 transactions"). Once done, the next step's leads, in place. At a layer's foot, equal room below and beside.
+- Light actions (Clear, Reconnect) are coloured text in line with the text around. What can't be used now (offline, busy) keeps place and focus, greyed; one that can never apply isn't shown. Icon buttons have a soft fill and spoken name.
 - A control has one place; a chip may show its choice and open it.
 - Rows and options share one neutral hover tint. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, its value stays on its label's line and ends in "…", down to the room of a short word, then the label does; the details may wrap it. Keyboard focus is one uncovered outline.
 - Pressing, hovering, focusing or loading moves nothing; the dock changes only inside its place.
-- Editable values in details are Mulberry with a faint underline (not tags or a note), the whole row the button. Facts are plain ink, one per row (`PropertyRow`), on one line if it fits. The action beside a section's title is coloured text.
+- Editable values in details are Mulberry with a faint underline (not tags or a note), the whole row the button. Facts are plain ink, one per row (`PropertyRow`), on one line if it fits. A section title's action is coloured text.
 
 ## Marks
 
