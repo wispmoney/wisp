@@ -288,6 +288,26 @@ test('when a check finds another account signed in, Home shows only what that pe
   await expect(firstImport).toHaveCount(0);
 });
 
+test('when a check finds another account signed in, the tab starts afresh on Home and keeps no page of the one before', async ({
+  page,
+  freshAccount: _account,
+  request,
+}) => {
+  const next = await createVerifiedAccount(request);
+  await page.goto('/transactions?search=coffee');
+  await loginSettings(page).open();
+  await logIn(page.request, next);
+  await refocus(page);
+  await home(page).arrived();
+  await expect(page).toHaveURL('/');
+  expect(await page.evaluate(() => JSON.stringify(history.state))).not.toContain('coffee');
+  await expectSignedInAs(page, next);
+  await logOutOnServer(page);
+  await refocus(page);
+  await expect(page).toHaveURL(LOGIN_PAGE);
+  expect(await readTabStorage(page)).not.toContain('coffee');
+});
+
 test('when saved data passes its limit offline, messages go with it', async ({
   page,
   context,
