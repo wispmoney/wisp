@@ -1,5 +1,7 @@
 import tsParser from '@typescript-eslint/parser';
 import {RuleTester} from 'eslint';
+import {readdirSync} from 'node:fs';
+import {dirname} from 'node:path';
 import {describe, expect, test} from 'vitest';
 
 import money from '../../eslint-rules/money.js';
@@ -53,8 +55,14 @@ ruleTester.run('money/formatters', money.rules.formatters, {
 test('the rule covers the source, except the formatters and the sample data', () => {
   const code = "amount.toLocaleString('en', {style: 'currency'});";
   const reportsIn = (path: string) => reportsOf('money/formatters', code, path);
-  for (const path of ['src/features/home/utils/stands-out.ts', 'src/routes/__root.tsx'])
-    expect(reportsIn(path), path).toBe(1);
+  const folders = new Set(
+    readdirSync('src', {recursive: true, encoding: 'utf8'})
+      .filter((file) => /^(?!catalogue\/).*\.tsx?$/.test(file))
+      .map((file) => dirname(`src/${file}`)),
+  );
+  for (const folder of folders)
+    for (const name of ['example.ts', 'example.tsx'])
+      expect(reportsIn(`${folder}/${name}`), `${folder}/${name}`).toBe(1);
   for (const path of [
     'src/utils/money.ts',
     'src/utils/format-currency.ts',
