@@ -22,6 +22,7 @@ import {SettingsFormActions} from '../settings-form-actions';
 import {useFormFailure} from '../use-form-failure';
 import {useReauth} from '../use-reauth';
 import {useSettingsForm, useStepBack} from '../use-settings-form';
+import {EmailAddress} from './email-address';
 
 const CHECK_FAILED = "Couldn't check if an email change is already waiting";
 const LONGEST_CHECK_FAILED = `${CHECK_FAILED}. ${tooManyRequestsMessage(60)}`;
@@ -89,7 +90,9 @@ export function EmailChangeForm({
       <StepMovement step='sent' place={1} className='grid grid-cols-1 gap-4'>
         <div className='grid gap-1 font-text text-copy text-ink-soft'>
           <p>Confirmation link sent to</p>
-          <p className='text-target wrap-anywhere text-ink'>{sentTo}</p>
+          <p className='text-target text-ink'>
+            <EmailAddress>{sentTo}</EmailAddress>
+          </p>
           <p>Your email changes when you open the link.</p>
         </div>
         <SettingsFormActions>
@@ -105,8 +108,11 @@ export function EmailChangeForm({
     <StepMovement step='form' place={0}>
       <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
         <LayerIntro>
-          You get a link at your new address. <span className='text-ink'>{currentEmail}</span> keeps
-          working until you open it.
+          You get a link at your new address.{' '}
+          <span className='text-ink'>
+            <EmailAddress>{currentEmail}</EmailAddress>
+          </span>{' '}
+          keeps working until you open it.
         </LayerIntro>
         <TextField
           {...form.register('newEmail')}

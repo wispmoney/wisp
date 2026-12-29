@@ -10,6 +10,7 @@ import {momentLabel} from '@/utils/day-labels';
 import {offlineReason} from '@/utils/offline-reason';
 
 import {CANCEL_EMAIL_CHANGE_FAILED, useCancelEmailChange} from '../../api/use-pending-email-change';
+import {EmailAddress} from './email-address';
 
 const OFFLINE = offlineReason('cancel');
 
@@ -37,7 +38,7 @@ export function WaitingEmailRow({
   return (
     <div className='@container/rows'>
       <PropertyControl
-        label={email}
+        label={<EmailAddress>{email}</EmailAddress>}
         detail={
           <FailingLine failure={online ? inPlace : {...inPlace, text: undefined}}>
             <HoldRoom as='text' room={[waits, OFFLINE]}>
