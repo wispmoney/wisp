@@ -49,13 +49,14 @@ export function TaskRow({
         </div>
         {(action ?? onClose) && (
           <div className='ml-auto flex items-center gap-4'>
-            {action && <Action {...action} />}
+            {action && <Action {...action} spoken={onClose && spokenAction(action.label, title)} />}
             {onClose && (
               <IconButton
                 ref={closeRef}
-                label='Close'
+                label={typeof title === 'string' ? `Close task: ${title}` : 'Close'}
                 icon={<X />}
                 className='-mr-2.5'
+                data-task-close
                 onClick={onClose}
               />
             )}
@@ -66,11 +67,27 @@ export function TaskRow({
   );
 }
 
-function Action({label, ...kind}: TaskAction) {
-  if ('link' in kind) return <TextLink {...kind.link}>{label}</TextLink>;
+function spokenAction(label: string, title: ReactNode) {
+  if (typeof title !== 'string') return undefined;
+  return title.startsWith(label) ? title : `${label}: ${title}`;
+}
+
+function Action({label, spoken, ...kind}: TaskAction & {spoken: string | undefined}) {
+  if ('link' in kind)
+    return (
+      <TextLink aria-label={spoken} {...kind.link}>
+        {label}
+      </TextLink>
+    );
   if ('press' in kind)
     return (
-      <Button variant='text' bleeds='end' waitsAt='middle' {...kind.press}>
+      <Button
+        variant='text'
+        bleeds='end'
+        waitsAt='middle'
+        aria-label={kind.press.busy ? undefined : spoken}
+        {...kind.press}
+      >
         {label}
       </Button>
     );

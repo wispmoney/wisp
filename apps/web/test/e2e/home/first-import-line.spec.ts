@@ -18,13 +18,7 @@ import {
 } from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {skipClock} from '../../utils/clock';
-import {
-  REVIEW_COUNTS,
-  importedLine,
-  isSortedRows,
-  needRows,
-  sortedRows,
-} from '../../utils/first-import';
+import {REVIEW_COUNTS, importedLine, isSortedRows, sortedRows} from '../../utils/first-import';
 import {EXAMPLE_IBAN, camt053, statementFile} from '../../utils/statement-files';
 
 const STATEMENT = camt053({
@@ -76,8 +70,6 @@ test.describe('What the first import brought', () => {
     const waiting = {waiting: 1, waitingUntil: '2030-01-02', waitingLast: '2030-01-02'};
     counts = {...EMPTY_REVIEW_COUNTS, ...waiting, categorizing: 2};
     countsAfter();
-    const question = [/^1 transaction will be categorized/];
-    await expect(needRows(page)).toHaveText(question);
     await expect(line).toHaveText('3 transactions from 104 months');
     expect(asked).toEqual([]);
 
@@ -86,7 +78,6 @@ test.describe('What the first import brought', () => {
     await skipClock(page, '02:00');
     await (await read).finished();
     await nextFrames(page);
-    await expect(needRows(page)).toHaveText(question);
     expect(asked).toEqual([]);
 
     const firstWords = () =>

@@ -10,6 +10,7 @@ import {
   settingsDialog,
   sidebar,
   test,
+  toDo,
   transactionList,
 } from '../../fixtures';
 import {EMPTY_REVIEW_COUNTS, errorReply, holdRequests, mockApi} from '../../utils/api-mocks';
@@ -86,7 +87,7 @@ test.describe('the top bar', () => {
     await addHistory(page, bankData);
   });
 
-  test('spans the window with the wordmark, every page with the uncategorized count, and Search and Settings at its end', async ({
+  test('spans the window with the wordmark, every page with the uncategorized count, and Search, To do and Settings at its end', async ({
     page,
   }) => {
     await page.goto('/');
@@ -108,8 +109,9 @@ test.describe('the top bar', () => {
     await expect(settings).toHaveCount(1);
     const end = await boxOf(settings);
     expect(end).toMatchObject({x: 1440 - 72 - 34, width: 34, height: 34});
-    const beside = await boxOf(search);
-    expect(beside.x + beside.width).toBe(end.x - 8);
+    const [searchBox, toDoBox] = [await boxOf(search), await boxOf(toDo(page).button)];
+    expect(toDoBox.x + toDoBox.width).toBe(end.x - 12);
+    expect(searchBox.x + searchBox.width).toBe(toDoBox.x - 12);
     await expect(topBar.getByText('owner@example.com')).toHaveCount(0);
   });
 

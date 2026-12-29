@@ -35,6 +35,7 @@ const savedQueryRoots = new Map<unknown, 'kept' | 'recent'>([
   [bankQueryKeys.connectedBankLogos[0], 'kept'],
   [bankQueryKeys.bankLogoRoot[0], 'recent'],
   ['pending-email-change', 'kept'],
+  [bankQueryKeys.closedTasks[0], 'kept'],
   ...savedBankDataRoots,
 ]);
 const SAVE_FAILED_TOAST = 'offline-save-failed';

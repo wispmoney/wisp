@@ -903,8 +903,9 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'icon-link-press', ...PRESS},
     {sample: 'icon-link-press', part: '::after', ...paint('backgroundColor', ROW_HOVER)},
+    {sample: 'icon-marked', part: 'svg', both: {width: 21}, wide: {width: 18}},
     {
-      sample: 'icon-link-mark',
+      sample: 'icon-mark',
       both: {width: 8, height: 8},
       ...paint('backgroundColor', COLOURS.negative),
     },
@@ -1725,6 +1726,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       opener: 'start-open',
       both: {borderRadius: '28px 28px 0px 0px', width: 390},
       wide: {borderRadius: '20px', width: 370},
+    },
+    {
+      sample: SHEET,
+      opener: 'roomy-open',
+      both: {borderRadius: '28px 28px 0px 0px', width: 390},
+      wide: {borderRadius: '20px', width: 460},
     },
     {
       sample: SHEET,

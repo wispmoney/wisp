@@ -30,6 +30,7 @@ import {
   ReportingCurrencySetup,
 } from '@/features/reporting-currency/components/reporting-currency-setup';
 import {useCurrencyNote} from '@/features/reporting-currency/hooks/use-currency-note';
+import {ToDoButton} from '@/features/to-do/components/to-do-button';
 import {useCurrentAccountId} from '@/hooks/use-current-account';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useNow} from '@/hooks/use-now';
@@ -73,6 +74,7 @@ export function HomePage() {
             />
           )}
           <AddDataButton className='ml-auto' />
+          {!wide && <ToDoButton />}
           <ProfileButton
             data-opener-part='title'
             data-report-opener={profile['data-report-opener']}
