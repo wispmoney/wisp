@@ -59,20 +59,27 @@ describe('days without data in the listed accounts', () => {
     expect(daysOf(range('2026-12-21', '2026-12-27'), [...BOTH, 'hidden']).isKnown).toBe(true);
   });
 
-  test('without a first day are only known to be empty before the first transaction', () => {
-    expect(daysOf(range('', '2026-01-31')).isKnown).toBe(false);
-    expect(daysOf(range('', '2026-08-31')).isKnown).toBe(true);
+  test('without a first day may be covered before the days the answer reaches', () => {
+    expect(daysOf(range('', '2026-01-31')).isKnown).toBe(true);
+    expect(daysOf(range('', '2026-11-20'), BOTH, {firstDate: '2026-12-18'}).isKnown).toBe(true);
   });
 
   test('are known where one listed account covers them, also before the first transaction', () => {
     const first = {firstDate: '2026-12-18'};
     expect(daysOf(range('', '2026-12-15'), BOTH, first).isKnown).toBe(true);
     expect(daysOf(range('2026-12-05', '2026-12-15'), BOTH, first).isKnown).toBe(true);
-    expect(daysOf(range('', '2026-11-20'), BOTH, first).isKnown).toBe(false);
   });
 
   test('in a gap before the first transaction don’t count as before the data', () => {
     const days = daysOf(range('2026-12-11', '2026-12-11'), BOTH, {firstDate: '2026-12-18'});
     expect(days).toEqual({firstDate: '2026-11-29', lastCoveredDay: '2026-12-20', isKnown: false});
+  });
+
+  test('before the data name the first covered day, not the first transaction', () => {
+    const days = daysOf(range('2026-12-01', '2026-12-05'), ['card'], {
+      firstDate: '2026-12-18',
+      lastCoveredDay: '2026-12-20',
+    });
+    expect(days).toMatchObject({firstDate: '2026-12-12', isKnown: false});
   });
 });

@@ -25,7 +25,7 @@ export function useDatesWithoutData({dates, accounts, isAsked}: Asked): {
   const to = until > today ? today : until;
   const asked = shownPeriod({interval: 'custom', period: from || to, to}, calendar);
   const isOn = isAsked && dates !== undefined;
-  const isReportable = asked.start === (from || to) && asked.end === to;
+  const isReportable = asked.start === from && asked.end === to;
   const connections = useHeldBankConnections();
   const every = connections.bankConnections?.flatMap(({bankAccounts}) => bankAccounts);
   const listed = accounts ?? every?.map(({id}) => id);
