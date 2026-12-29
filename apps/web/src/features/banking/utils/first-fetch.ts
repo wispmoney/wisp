@@ -25,7 +25,7 @@ export const failedFirstFetch = (connection: BankConnection) =>
 export const hasAnswered = (connection: BankConnection) =>
   isFileConnection(connection) || connection.lastSyncedAt !== null;
 
-export type Arrival = 'awaited' | 'all-hidden' | 'none';
+export type Arrival = 'awaited' | 'none';
 
 export function hasOnlyHiddenAccounts(connections: readonly BankConnection[]) {
   const accounts = connections.flatMap(({bankAccounts}) => bankAccounts);
@@ -38,7 +38,6 @@ export function hasOnlyHiddenAccounts(connections: readonly BankConnection[]) {
 
 export function arrivalOf(connections: readonly BankConnection[] | undefined): Arrival {
   if (!connections) return 'none';
-  if (hasOnlyHiddenAccounts(connections)) return 'all-hidden';
   const isAwaited = connections.some(isOnFirstFetch) || !connections.some(failedFirstFetch);
   return isAwaited ? 'awaited' : 'none';
 }

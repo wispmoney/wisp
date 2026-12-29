@@ -2,6 +2,7 @@ import type {ReportingCurrency} from '@wisp/contracts';
 
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
+import {hasOnlyHiddenAccounts} from '@/features/banking/utils/first-fetch';
 import {type PageFacts, pageStateOf} from '@/features/banking/utils/page-state';
 import {useIsOnline} from '@/hooks/use-connection';
 import {DEVICE_OFFLINE, WISP_UNREACHABLE, useHeldFailure} from '@/hooks/use-held-failure';
@@ -23,6 +24,7 @@ export function usePageState({
     hasData,
     awaitsImportAnswer,
     banks: bankConnections?.filter(isConnectedBank),
+    areAllHidden: bankConnections !== undefined && hasOnlyHiddenAccounts(bankConnections),
     banksFailure,
     offline: isOnline
       ? undefined
