@@ -71,6 +71,14 @@ for (const {width, textSize} of [
     await expect.poll(chartTop).toBeCloseTo(chart.y, 0);
     await expect(section('By category')).toBeVisible();
 
+    await page.goto('/?period=2026-06-01');
+    await expect(figure).toHaveText('€40.00');
+    await expectLoaded(main);
+    const beforeGap = await chartTop();
+    await nextPeriod.click();
+    await expect(spending).toContainText('These days are missing');
+    await expect.poll(chartTop).toBeCloseTo(beforeGap, 0);
+
     await page.goto('/?period=2026-08-01');
     await expect(spending).toContainText(
       'These days are missingYour bank or files gave Wisp no data for them.',
