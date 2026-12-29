@@ -123,8 +123,8 @@ export function AppScroller({
       <BaseScrollArea.Viewport {...page} tabIndex={undefined}>
         <BaseScrollArea.Content className={cn(room, 'min-w-0!')}>{children}</BaseScrollArea.Content>
       </BaseScrollArea.Viewport>
-      <BaseScrollArea.Scrollbar className='group/bar z-30 flex w-scrollbar touch-none justify-end py-px select-none'>
-        <BaseScrollArea.Thumb className='w-scroll-thumb rounded-full bg-scrollbar-thumb transition-[width,background-color] duration-press ease-settle group-hover/bar:w-full group-hover/bar:bg-scrollbar-thumb-held group-active/bar:w-full group-active/bar:bg-scrollbar-thumb-held motion-reduce:transition-none' />
+      <BaseScrollArea.Scrollbar className='group/bar z-30 flex w-2.5 touch-none justify-end py-px select-none'>
+        <BaseScrollArea.Thumb className='w-1.5 rounded-full bg-scrollbar-thumb transition-[width,background-color] duration-press ease-settle group-hover/bar:w-full group-hover/bar:bg-scrollbar-thumb-held group-active/bar:w-full group-active/bar:bg-scrollbar-thumb-held motion-reduce:transition-none' />
       </BaseScrollArea.Scrollbar>
     </BaseScrollArea.Root>
   );

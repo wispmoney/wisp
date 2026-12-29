@@ -259,6 +259,8 @@ test.describe('the top bar', () => {
     await page.mouse.move(strip.x - 200, box.y + box.height / 2);
     await expect.poll(thumbFit).toEqual({bar: 10, thumb: 10, edge: 0});
     await page.mouse.up();
+    await setTextSize(page, '150%');
+    await expect.poll(thumbFit).toEqual({bar: 15, thumb: 9, edge: 0});
   });
 
   test('the mouse wheel scrolls the page column while the window stays at its top', async ({
