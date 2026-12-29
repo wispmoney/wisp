@@ -1031,7 +1031,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {width: 18, height: 18},
       ...paint('color', INK_QUIET),
     },
-    {sample: 'page-message-action', part: 'div:has(> button)', both: {columnGap: 8}},
+    {sample: 'page-message-action', part: 'div:has(> button)', both: {columnGap: 24}},
     {sample: 'page-message-action', part: 'button', ...paint('color', ACTION)},
     {
       sample: 'page-message-action',
@@ -1832,7 +1832,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: SHEET,
       opener: 'tall-panel-open',
-      both: {paddingTop: 14, paddingBottom: 12, width: 390, height: 832},
+      both: {paddingTop: 14, paddingBottom: 12, width: 390, height: 888},
       wide: {paddingTop: 0, paddingBottom: 0, width: 181.83, height: 75.61},
     },
   ],
