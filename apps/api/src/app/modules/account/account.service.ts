@@ -57,6 +57,14 @@ export class AccountService {
 		return result.affected === 1;
 	}
 
+	async replacePassword({id, email, password}: Account, newPassword: Account['password']): Promise<boolean> {
+		const result = await this.accountRepository.update(
+			{id, email, password},
+			{password: newPassword, passwordChangedAt: new Date()},
+		);
+		return result.affected === 1;
+	}
+
 	async confirmEmail(id: Account['id'], checkedPassword: Account['password']): Promise<boolean> {
 		const result = await this.accountRepository.update(
 			{id, password: checkedPassword, isEmailVerified: false},
