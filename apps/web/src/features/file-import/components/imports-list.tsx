@@ -19,6 +19,8 @@ import type {useBankImports} from '../api/use-bank-imports';
 import {formatImportedDay, importHeadline, possibleDuplicates} from '../utils/import-format';
 import {importAccountName, useKnownAccounts} from './use-known-accounts';
 
+export const IMPORTS_FAILED = "Couldn't load your imports";
+
 export const NoImports = () => (
   <EmptyText title='No imports yet' detail='Add a statement from your bank.' />
 );
@@ -39,7 +41,7 @@ export function ImportsList({
   if (failure)
     return (
       <HoldRoom room={[bones]}>
-        <FailedLoad size='line' title="Couldn't load your imports" failure={failure} />
+        <FailedLoad size='line' title={IMPORTS_FAILED} failure={failure} />
       </HoldRoom>
     );
   if (!imports)

@@ -1,7 +1,7 @@
 import {useQuery} from '@tanstack/react-query';
 import {MERCHANT_ERROR_COPY, type MerchantGroup} from '@wisp/contracts';
 import {FileQuestion} from 'lucide-react';
-import type {ComponentProps, MouseEvent} from 'react';
+import {type ComponentProps, type MouseEvent, useState} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {Figure} from '@/components/core/figure';
@@ -29,6 +29,8 @@ import {cn} from '@/utils/cn';
 import {countLabel} from '@/utils/count-label';
 import {longestOf} from '@/utils/figure-text';
 import {formatMoney} from '@/utils/money';
+import {roomToStay} from '@/utils/page-scroller';
+import {scrollerOf} from '@/utils/scroller-of';
 
 import {merchantQueryOptions} from '../api/use-get-merchant';
 import {useGetMerchantTransactions} from '../api/use-get-merchant-transactions';
@@ -74,6 +76,12 @@ export function MerchantDetails({
       (!periods.isShown || periods.bars !== undefined || periods.failure !== undefined),
   );
 
+  const [minHeight, setMinHeight] = useState<number>();
+  const change = (interval: MerchantInterval) => {
+    setMinHeight(roomToStay(root.current, scrollerOf(root.current!)));
+    periods.change(interval);
+  };
+
   if (failure) return <MerchantUnavailable failure={failure} />;
   if (!merchant)
     return (
@@ -96,6 +104,7 @@ export function MerchantDetails({
         <div
           ref={root}
           className='flex flex-col'
+          style={{minHeight}}
           onClickCapture={onPressTransaction ? undefined : leave}
         >
           <MerchantTotal merchant={merchant} read={periods.read} />
@@ -115,7 +124,7 @@ export function MerchantDetails({
           {periods.isShown && (
             <MerchantOverTime
               merchant={merchant}
-              periods={periods}
+              periods={{...periods, change}}
               onTable={onTable && (() => onTable(periods.interval))}
             />
           )}
@@ -173,7 +182,7 @@ function MerchantTotal({
         {read ? `${read.verb} · ${read.name}` : total.caption}
       </HoldRoom>
       <HoldRoom as='text' room={[total.scope]}>
-        {read ? 'All accounts' : total.scope}
+        {read ? 'All accounts and categories' : total.scope}
       </HoldRoom>
     </SteadyIdentity>
   );

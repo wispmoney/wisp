@@ -1,7 +1,7 @@
 import {RotateCcw} from 'lucide-react';
 import {type ReactNode, useRef} from 'react';
 
-import {describeFailure, loadFailureText} from '@/components/shared/load-failure';
+import {LONGEST_LIMIT, describeFailure, loadFailureText} from '@/components/shared/load-failure';
 import type {Failure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
 
@@ -38,6 +38,12 @@ export function FailedLineRoom({title}: {title: string}) {
     </span>
   );
 }
+
+export const FailedLoadRoom = ({title}: {title: string}) => (
+  <div className='py-3.5'>
+    <FailedLineRoom title={`${title}. ${LONGEST_LIMIT}`} />
+  </div>
+);
 
 export function FailedLoad({title, failure, className, ...look}: FailedLoadProps) {
   const root = useRef<HTMLDivElement>(null);

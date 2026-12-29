@@ -11,8 +11,7 @@ export function pageScroller(): HTMLElement | null {
   return document.querySelector<HTMLElement>(PAGE_SCROLLER);
 }
 
-export function roomToStay(area: HTMLElement | null) {
-  const scroller = pageScroller();
+export function roomToStay(area: HTMLElement | null, scroller = pageScroller()) {
   if (!area || !scroller) return 0;
   const {scrollTop, clientHeight, scrollHeight} = scroller;
   const around = scrollHeight - area.getBoundingClientRect().height;

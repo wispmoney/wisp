@@ -8,6 +8,7 @@ import {
   statementNames,
 } from '@/features/merchants/utils/merchant-facts';
 import {
+  openingInterval,
   periodBars,
   periodSeries,
   periodTotal,
@@ -89,7 +90,7 @@ test('the total says what it is, and a merchant outside every total says how man
     text: '€90.40',
     isIncome: false,
     caption: 'Spent across 1,234 payments since Oct 2025',
-    scope: 'All accounts, all time',
+    scope: 'All accounts and categories, all time',
   });
   const uncounted = merchant({
     count: 3,
@@ -108,6 +109,15 @@ test('the total says what it is, and a merchant outside every total says how man
   expect(hasPeriods(uncounted)).toBe(false);
   const excluded = {missingBaseAmount: 0, leftOutOrHidden: 0};
   expect([2, 3].map((count) => hasPeriods(merchant({count, excluded})))).toEqual([false, true]);
+});
+
+test('a merchant opens on months, or on years when its last transaction is older, and on neither past ten years', () => {
+  const calendar = {today: '2026-10-18', startDay: 1};
+  expect(
+    ['2026-10-14', '2025-11-01', '2025-10-31', '2017-01-01', '2016-12-31', null].map((lastDate) =>
+      openingInterval({lastDate}, calendar),
+    ),
+  ).toEqual(['month', 'month', 'year', 'year', undefined, undefined]);
 });
 
 test('statement names come most used first, without an amount where none counts', () => {

@@ -26,7 +26,7 @@ import {
 import {nextFrames} from '../../utils/bank-refresh';
 import {skipClock} from '../../utils/clock';
 import {expectCurrencyInside} from '../../utils/file-import';
-import {animationsSettled, expectNoHorizontalOverflow} from '../../utils/layout';
+import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {sent} from '../../utils/sent-requests';
 import {
   EXAMPLE_IBAN,
@@ -755,5 +755,39 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(page.getByRole('button', {name: 'Reconnect'})).toHaveCount(0);
     await expect(panel.getByRole('button', {name: 'Delete account'})).toBeVisible();
     expect(refreshes.filter((url) => url.includes(card.connectionId))).toEqual([]);
+  });
+
+  test("an account's Imports keeps its place while its transactions load and when they cannot be loaded", async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    test.setTimeout(30_000);
+    await importAs(
+      page,
+      'Example Card',
+      statement('card.xml', {iban: CARD_IBAN, entries: [shopping('2026-10-14')]}),
+    );
+    const release = await holdRequests(page, /\/bank-transactions\?.*bankAccountIds/, {
+      then: (route) => fulfillError(route, 500),
+    });
+    try {
+      await page.goto('/accounts');
+      const accounts = accountsPage(page);
+      await accounts.account('Example Card').click();
+      const imports = accounts.panel.getByRole('region', {name: 'Imports'});
+      const transactions = accounts.panel.getByRole('region', {name: 'Transactions'});
+      await expect(imports).toBeVisible();
+      await expect(transactions.getByText('Loading transactions')).toBeAttached();
+      await animationsSettled(accounts.panel);
+      const distance = async () => (await boxOf(imports)).y - (await boxOf(transactions)).y;
+      const loading = await distance();
+      release();
+      await expect(transactions.getByRole('alert')).toContainText("Couldn't load transactions", {
+        timeout: 15_000,
+      });
+      expect(await distance()).toBe(loading);
+    } finally {
+      release();
+    }
   });
 });

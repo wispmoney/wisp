@@ -1,5 +1,9 @@
-import type {Page} from '@playwright/test';
-import type {BankTransactionReviewCounts, LatestDataExportResponse} from '@wisp/contracts';
+import type {Locator, Page, Route} from '@playwright/test';
+import type {
+  BankTransactionReviewCounts,
+  ErrorResponse,
+  LatestDataExportResponse,
+} from '@wisp/contracts';
 import {readFile} from 'node:fs/promises';
 
 import {HOME_REVIEW_COUNTS} from '../../data/home-history.data';
@@ -7,11 +11,25 @@ import {
   API_URL,
   APP_ORIGIN_HEADERS,
   expect,
+  openQuickSearch,
+  quickSearch,
   settingsDialog,
+  sidebar,
+  statementImport,
   test,
   transactionsMenu,
 } from '../../fixtures';
-import {errorReply, fulfillError, holdRequests, mockApi} from '../../utils/api-mocks';
+import {
+  FILE_IMPORT_OFF,
+  TOO_MANY_REQUESTS,
+  errorReply,
+  fulfillError,
+  fulfillJson,
+  holdRequests,
+  mockApi,
+  mockFileImportOff,
+  rateLimited,
+} from '../../utils/api-mocks';
 import {pastTheRetries} from '../../utils/clock';
 import {chooseByKeyboard} from '../../utils/keyboard';
 import {boxOf, setTextSize} from '../../utils/layout';
@@ -44,9 +62,15 @@ function statement() {
   );
 }
 
+const statementUpload = () => ({
+  name: 'statement.xml',
+  mimeType: 'application/xml',
+  buffer: statement(),
+});
+
 async function importPayments(page: Page) {
   const response = await page.request.post(`${API_URL}/bank-imports`, {
-    multipart: {files: {name: 'statement.xml', mimeType: 'application/xml', buffer: statement()}},
+    multipart: {files: statementUpload()},
     headers: APP_ORIGIN_HEADERS,
   });
   expect(response.status()).toBe(201);
@@ -227,24 +251,55 @@ test.describe('Your data', () => {
     await expect(download).toBeEnabled();
   });
 
-  for (const width of [320, 390, 1440])
-    test(`at ${width}px, Delete Wisp account keeps its place while the export and the imports load, when they cannot be loaded, and once the imports are in`, async ({
+  const tryAgain = (imports: Locator) => imports.getByRole('button', {name: 'Try again'}).click();
+  const serverError = {
+    why: 'an error',
+    offline: false,
+    fail: (route: Route) => fulfillError(route, 500),
+    recover: tryAgain,
+  };
+  const refusal = {
+    why: 'too many requests',
+    offline: false,
+    fail: (route: Route) => fulfillJson<ErrorResponse>(route, TOO_MANY_REQUESTS, 429),
+    recover: tryAgain,
+  };
+  const offline = {
+    why: 'a lost connection',
+    offline: true,
+    fail: (route: Route) => route.abort('internetdisconnected'),
+    recover: (imports: Locator) => imports.page().context().setOffline(false),
+  };
+  for (const {width, text, cause} of [
+    {width: 320, text: '100%', cause: serverError},
+    {width: 390, text: '100%', cause: serverError},
+    {width: 1440, text: '100%', cause: serverError},
+    {width: 390, text: '100%', cause: refusal},
+    {width: 390, text: '150%', cause: refusal},
+    {width: 1280, text: '100%', cause: refusal},
+    {width: 390, text: '100%', cause: offline},
+    {width: 1280, text: '100%', cause: offline},
+  ])
+    test(`at ${width}px and ${text} text, Delete Wisp account keeps its place while the export and the imports load, when ${cause.why} means they cannot load, and once the imports are in`, async ({
       page,
+      context,
       freshAccount: _account,
     }) => {
       test.setTimeout(30_000);
       await page.setViewportSize({width, height: 844});
+      await setTextSize(page, text);
       await importPayments(page);
       const {root} = settingsDialog(page);
       const remove = root.getByRole('button', {name: 'Delete Wisp account'});
       const imports = root.getByRole('region', {name: 'Imports', exact: true});
       const reads = [`${API_URL}/data-exports/latest`, `${API_URL}/bank-imports`];
       const releases = await Promise.all(
-        reads.map((url) => holdRequests(page, url, {then: (route) => fulfillError(route, 500)})),
+        reads.map((url) => holdRequests(page, url, {then: cause.fail})),
       );
       await page.goto('/settings/data');
       await expect(imports.getByText('Loading imports')).toBeAttached();
       const place = await boxOf(remove);
+      await context.setOffline(cause.offline);
       releases.forEach((release) => release());
       await expect(imports.getByRole('alert')).toContainText("Couldn't load your imports", {
         timeout: 15_000,
@@ -253,10 +308,100 @@ test.describe('Your data', () => {
       expect(await boxOf(remove), 'failed').toEqual(place);
 
       for (const url of reads) await page.unroute(url);
-      await imports.getByRole('button', {name: 'Try again'}).click();
+      await cause.recover(imports);
       await expect(imports.getByRole('listitem')).toHaveCount(1);
       expect(await boxOf(remove), 'loaded').toEqual(place);
     });
+
+  test('"imports" finds Your data when too many requests or a lost connection keep the imports away, and the page says so', async ({
+    page,
+    context,
+    freshAccount: _account,
+  }) => {
+    const {field, pages} = quickSearch(page);
+    const imports = page.getByRole('region', {name: 'Imports', exact: true});
+    const openImports = async () => {
+      await field.fill('imports');
+      await expect(pages.getByRole('link')).toHaveText(/Your data/);
+      await pages.getByRole('link').click();
+      await expect(imports.getByRole('alert')).toContainText("Couldn't load your imports");
+    };
+    const release = await holdRequests(page, `${API_URL}/bank-imports`, {
+      then: (route) => route.abort('internetdisconnected'),
+    });
+    try {
+      await page.goto('/settings/data');
+      await expect(imports.getByText('Loading imports')).toBeAttached();
+      await sidebar(page).navigation.getByRole('link', {name: 'Home'}).click();
+      await openQuickSearch(page);
+      await context.setOffline(true);
+    } finally {
+      release();
+    }
+    await openImports();
+    await context.setOffline(false);
+
+    await page.unroute(`${API_URL}/bank-imports`);
+    await rateLimited(page, `${API_URL}/bank-imports`);
+    const answered = page.waitForResponse(`${API_URL}/bank-imports`);
+    await page.goto('/');
+    await answered;
+    await openQuickSearch(page);
+    await openImports();
+  });
+
+  test('after too many requests for the imports, Add a statement still reads a file', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await rateLimited(page, `${API_URL}/bank-imports`);
+    await page.goto('/settings/data');
+    const imports = page.getByRole('region', {name: 'Imports', exact: true});
+    await expect(imports.getByRole('alert')).toContainText("Couldn't load your imports");
+    await imports.getByRole('button', {name: 'Add a statement'}).click();
+    const files = statementImport(page);
+    await files.sheet.getByRole('option', {name: 'Another bank'}).click();
+    await files.fileInput.setInputFiles(statementUpload());
+    await expect(files.checkHeading).toBeVisible();
+  });
+
+  test('with file import switched off, Imports stays away while Wisp asks again and offline', async ({
+    page,
+    context,
+    freshAccount: _account,
+  }) => {
+    const {root} = settingsDialog(page);
+    const remove = root.getByRole('button', {name: 'Delete Wisp account'});
+    const imports = root.getByRole('region', {name: 'Imports', exact: true});
+    const {navigation} = sidebar(page);
+    const comeBack = async () => {
+      await navigation.getByRole('link', {name: 'Home'}).click();
+      await expect(remove).toHaveCount(0);
+      await page.goBack();
+      await expect(remove).toBeVisible();
+    };
+    await mockFileImportOff(page, API_URL);
+    await page.goto('/settings/data');
+    await expect(remove).toBeVisible();
+    await expect(imports).toHaveCount(0);
+    const place = await boxOf(remove);
+
+    const release = await holdRequests(page, `${API_URL}/bank-imports`, {
+      then: (route) => fulfillJson<ErrorResponse>(route, FILE_IMPORT_OFF, 404),
+    });
+    try {
+      const asked = page.waitForRequest(`${API_URL}/bank-imports`);
+      await comeBack();
+      await asked;
+      await expect(imports).toHaveCount(0);
+      expect(await boxOf(remove)).toEqual(place);
+    } finally {
+      release();
+    }
+    await context.setOffline(true);
+    await comeBack();
+    await expect(imports).toHaveCount(0);
+  });
 
   test('an export that could not be prepared says so and can be started again', async ({
     page,

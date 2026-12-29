@@ -2,7 +2,7 @@ import type {Page} from '@playwright/test';
 import type {CreatedPersonalAccessToken, PersonalAccessTokenCreateRequest} from '@wisp/contracts';
 
 import {API_URL, APP_ORIGIN_HEADERS, expect, settingsDialog, test} from '../../fixtures';
-import {holdRequests, rateLimited} from '../../utils/api-mocks';
+import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {recordCopies} from '../../utils/clipboard';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
@@ -63,13 +63,17 @@ test('a signed-in account creates a one-time token with read-only access that is
   expect(await listed.text()).not.toContain(secret);
 });
 
-async function openRevocation(page: Page, password: string) {
-  const createdResponse = await page.request.post(`${API_URL}/personal-access-tokens`, {
-    data: {name: 'Example API integration', password} satisfies PersonalAccessTokenCreateRequest,
+async function createToken(page: Page, password: string, name = 'Example API integration') {
+  const created = await page.request.post(`${API_URL}/personal-access-tokens`, {
+    data: {name, password} satisfies PersonalAccessTokenCreateRequest,
     headers: APP_ORIGIN_HEADERS,
   });
-  expect(createdResponse.status()).toBe(201);
-  const metadata = (await createdResponse.json()) as CreatedPersonalAccessToken;
+  expect(created.status()).toBe(201);
+  return (await created.json()) as CreatedPersonalAccessToken;
+}
+
+async function openRevocation(page: Page, password: string) {
+  const metadata = await createToken(page, password);
   const bearerHeaders = {Authorization: `Bearer ${metadata.token}`};
   expect(
     (await page.request.get(`${API_URL}/bank-connections`, {headers: bearerHeaders})).status(),
@@ -171,8 +175,98 @@ test('while the tokens load again, Connect an AI tool is grey until its place is
   await expect(connect).toBeVisible();
 });
 
+for (const width of [320, 1440])
+  for (const {count, what, arrange} of [
+    {count: 0, what: 'no tokens', arrange: async () => {}},
+    {count: 1, what: 'a token', arrange: createToken},
+  ])
+    test(`at ${width}px with ${what}, Connect an AI tool stays in place while the tokens cannot be loaded and once they are in`, async ({
+      page,
+      freshAccount,
+    }) => {
+      test.setTimeout(30_000);
+      await page.setViewportSize({width, height: 844});
+      await arrange(page, freshAccount.password);
+      await page.goto('/settings/integrations');
+      const connect = page.getByRole('button', {name: 'Connect an AI tool', exact: true});
+      const tokens = page.getByRole('region', {name: 'Access tokens', exact: true});
+      await expect(tokens.getByRole('listitem')).toHaveCount(count);
+      await expect(connect).toBeVisible();
+      const place = await boxOf(connect);
+
+      let answer: 'an error' | 'too many requests' | 'the tokens' = 'an error';
+      const read = `${API_URL}/personal-access-tokens`;
+      await errorReply(page, read, {when: () => answer === 'an error'});
+      await rateLimited(page, read, {
+        body: {
+          statusCode: 429,
+          message: 'Too many requests',
+          retryAfterSeconds: 59 * 60,
+        },
+        when: () => answer === 'too many requests',
+      });
+      await page.reload();
+      await expect(tokens.getByRole('alert')).toContainText("Couldn't load access tokens", {
+        timeout: 15_000,
+      });
+      expect(await boxOf(connect), 'failed').toEqual(place);
+
+      answer = 'too many requests';
+      await tokens.getByRole('button', {name: 'Try again'}).click();
+      await expect(tokens.getByRole('alert')).toHaveText(
+        "Couldn't load access tokens. Too many requests. Try again in about 59 minutes.",
+        {timeout: 15_000},
+      );
+      expect(await boxOf(connect), 'too many requests').toEqual(place);
+
+      answer = 'the tokens';
+      await tokens.getByRole('button', {name: 'Try again'}).click();
+      await expect(tokens.getByRole('alert')).toHaveCount(0);
+      expect(await boxOf(connect), 'loaded').toEqual(place);
+    });
+
 test.describe('on a phone 320 px wide', () => {
   test.use({viewport: {width: 320, height: 700}, hasTouch: true});
+
+  test('a failed refresh is said below Connect an AI tool, which stays in place under tokens with long names', async ({
+    page,
+    freshAccount,
+  }) => {
+    for (const which of ['first', 'second'])
+      await createToken(
+        page,
+        freshAccount.password,
+        `Example integration for the ${which} spreadsheet with a long name`,
+      );
+    let isRefused = false;
+    await rateLimited(page, `${API_URL}/personal-access-tokens`, {
+      body: {statusCode: 429, message: 'Too many requests', retryAfterSeconds: 59 * 60},
+      when: () => isRefused,
+    });
+    await page.goto('/settings/integrations');
+    const {root} = settingsDialog(page);
+    const tokens = root.getByRole('listitem');
+    const connect = root.getByRole('button', {name: 'Connect an AI tool', exact: true});
+    await expect(tokens).toHaveCount(2);
+    await expect(connect).toBeVisible();
+    const place = await boxOf(connect);
+
+    isRefused = true;
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+    const failed = root.getByRole('alert');
+    await expect(failed).toHaveText(
+      "Couldn't refresh access tokens. Too many requests. Try again in about 59 minutes.",
+      {timeout: 15_000},
+    );
+    await expect(tokens).toHaveCount(2);
+    expect(await boxOf(connect), 'refresh failed').toEqual(place);
+    expect((await boxOf(failed)).y).toBeGreaterThan(place.y + place.height);
+
+    isRefused = false;
+    await root.getByRole('button', {name: 'Try again'}).click();
+    await expect(failed).toHaveCount(0);
+    expect(await boxOf(connect), 'refreshed').toEqual(place);
+  });
 
   test('a refused revocation is said in its confirmation without moving a button, and a tap on Try again revokes the token', async ({
     page,
