@@ -142,12 +142,13 @@ test.describe('a bank that needs attention', () => {
       await expect(accounts.main.getByText(label, {exact: true})).toHaveCount(1);
       await expect(region.getByRole('button', {name: 'Reconnect'})).toHaveCount(reconnect ? 1 : 0);
       await expect(accounts.attention).toHaveText('1 bank needs attention');
+      const colour = await themeColour(page, reconnect ? 'negative' : 'attention');
+      await expect(accounts.attention.locator('svg')).toHaveCSS('color', colour);
 
       await page.setViewportSize({width: 1480, height: 900});
       await accounts.account('Example Checking').click();
       const {panel} = accounts;
       await expect(accounts.property('Status')).toHaveText(label);
-      const colour = await themeColour(page, reconnect ? 'negative' : 'attention');
       for (const place of [region, accounts.property('Status')])
         await expect(place.getByText(label, {exact: true})).toHaveCSS('color', colour);
       await expect(panel.getByText(`${label} · ${detail}`)).toBeVisible();

@@ -5,6 +5,7 @@ import {PageTitle} from '@/components/core/page-title';
 import {useWide} from '@/components/core/use-wide';
 import {BackLink} from '@/components/shared/back-link';
 import {AddDataButton} from '@/features/add-data/components/add-data-button';
+import {URGENT_LOOK, type banksInNeed} from '@/features/banking/utils/account-freshness';
 import type {Money} from '@/features/banking/utils/account-groups';
 import {formatCount} from '@/utils/count';
 import {formatMoney} from '@/utils/money';
@@ -22,7 +23,7 @@ export function AccountsTitle({
   total,
   showTotal,
 }: {
-  attention: number;
+  attention: ReturnType<typeof banksInNeed>;
   total: Money | null;
   showTotal: boolean;
 }) {
@@ -35,16 +36,16 @@ export function AccountsTitle({
           <PageTitle besideSign tabIndex={-1} data-details-fallback>
             Accounts
           </PageTitle>
-          {attention > 0 && (
+          {attention.count > 0 && (
             <Button
               variant='text'
               tone='ink'
-              icon={<CircleAlert aria-hidden className='text-attention' />}
+              icon={<CircleAlert aria-hidden className={URGENT_LOOK[attention.tone]} />}
               onClick={showAttention}
             >
-              <span className='@max-sign-count:sr-only'>{formatCount(attention)}</span>
+              <span className='@max-sign-count:sr-only'>{formatCount(attention.count)}</span>
               <span className='max-wide:sr-only'>
-                {attention === 1 ? ' bank needs attention' : ' banks need attention'}
+                {attention.count === 1 ? ' bank needs attention' : ' banks need attention'}
               </span>
             </Button>
           )}
