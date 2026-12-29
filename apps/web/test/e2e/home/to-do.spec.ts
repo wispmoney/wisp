@@ -189,7 +189,10 @@ test('closed tasks move focus to the next row, stay closed on another device, an
     (response) => response.url() === `${API_URL}/closed-tasks` && response.status() === 200,
   );
   await closeOf("Example Quiet Bank doesn't sync").press('Enter');
-  await expect(panel).toContainText('Nothing to do');
+  await expect(panel.getByRole('heading', {name: 'Nothing to do'})).toBeVisible();
+  await expect(panel).toContainText(
+    'Banks to reconnect, statements to import and transactions to categorize show up here.',
+  );
   await expect(panel.locator(':focus')).toBeVisible();
   await saved;
   await page.reload();

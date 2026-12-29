@@ -1,8 +1,11 @@
+import {SquareCheck} from 'lucide-react';
+
 import {FailedLoad} from '@/components/core/failed-load';
 import {HoldRoom} from '@/components/core/hold-room';
 import {Layer} from '@/components/core/layer';
 import {LineBone, WordBone} from '@/components/core/line-bone';
 import {BoneGrid} from '@/components/core/row-bones';
+import {StateBlock} from '@/components/core/state-block';
 import {TaskRow} from '@/components/core/task-row';
 import {LoadingLabel} from '@/components/shared/loading';
 import {useAddData} from '@/features/add-data/use-add-data';
@@ -72,7 +75,11 @@ function ToDoBody({
     <>
       {tasks.length > 0 && <TaskList tasks={tasks} closing={closing} {...actions} />}
       {tasks.length === 0 && !remindersFailure && (
-        <p className='py-5 font-text text-copy text-ink-quiet'>Nothing to do</p>
+        <StateBlock
+          icon={<SquareCheck />}
+          title='Nothing to do'
+          detail='Banks to reconnect, statements to import and transactions to categorize show up here.'
+        />
       )}
       {remindersFailure && (
         <div className='pt-2'>
