@@ -63,7 +63,7 @@ export function BankSection({
     isBehind &&
     accountFreshness({
       connection,
-      coveredThrough: first ? coveredThrough(first) : null,
+      coveredThrough: first && coveredThrough(first),
       now,
       bankSync,
     });

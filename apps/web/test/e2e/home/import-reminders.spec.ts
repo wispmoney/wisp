@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Page, Route} from '@playwright/test';
 import type {
   BankConnection,
   BankConnectionAspsp,
@@ -398,43 +398,126 @@ test('when the list of banks fails, the reminders say so, and Try again shows th
   await expect(emails(page).getByRole('switch')).toHaveCount(3);
 });
 
-test('a reminder whose account is not in the list of banks yet is said to be missing when that list fails, and the shared day waits for it', async ({
+async function listWithout(page: Page, id: string, late: 'account' | 'reminder') {
+  const list = {isWhole: false, fails: false};
+  const without = <Row>(rows: Row[], idOf: (row: Row) => string) =>
+    rows.filter((row) => list.isWhole || idOf(row) !== id);
+  const lists = {
+    account: {
+      path: '/bank-connections',
+      serve: async (route: Route) => {
+        const response = await route.fetch();
+        const banks = (await response.json()) as BankConnection[];
+        const listed = banks.map((bank) => ({
+          ...bank,
+          bankAccounts: without(bank.bankAccounts, (account) => account.id),
+        }));
+        await fulfillJson<BankConnection[]>(route, listed, response);
+      },
+    },
+    reminder: {
+      path: '/import-reminders',
+      serve: async (route: Route) => {
+        const response = await route.fetch();
+        const {reminders} = (await response.json()) as ImportReminderList;
+        const listed = without(reminders, ({bankAccountId}) => bankAccountId);
+        await fulfillJson<ImportReminderList>(route, {reminders: listed}, response);
+      },
+    },
+  };
+  const {path, serve} = lists[late];
+  await stackSetting(page, `${API_URL}${path}`, serve);
+  await rateLimited(page, `${API_URL}${path}`, {
+    body: {statusCode: 429, message: 'Too Many Requests'},
+    when: () => list.fails,
+  });
+  return {list, path};
+}
+
+for (const late of ['account', 'reminder'] as const) {
+  test(`while the ${late} of a new statement is missing from its list, the shared day waits for it, and a list that fails says so`, async ({
+    page,
+    bankData,
+  }) => {
+    const ids = await statementFiles(bankData);
+    await remindOnThe5th(page, ids);
+    const {list, path} = await listWithout(page, ids[0], late);
+    await page.goto('/settings/notifications');
+    const day = sendOn(page).first();
+    await expect(emails(page).getByRole('switch')).toHaveCount(2);
+    await expect(day).toBeEnabled();
+
+    list.fails = true;
+    const release = await holdRequests(page, `${API_URL}${path}`);
+    try {
+      await refocus(page);
+      await expect(day).toBeDisabled();
+    } finally {
+      release();
+    }
+    await expect(emailsFailure(page)).toContainText("Couldn't refresh import reminders");
+    await expect(day).toBeDisabled();
+
+    list.fails = false;
+    list.isWhole = true;
+    await emails(page).getByRole('button', {name: 'Try again', exact: true}).click();
+    await expect(emails(page).getByRole('switch')).toHaveCount(3);
+    await expect(emailsFailure(page)).toHaveCount(0);
+    await expect(day).toBeEnabled();
+  });
+
+  test(`while the ${late} of a new statement is missing from its list, To do names no total, and a list that fails says so`, async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({
+      accounts: [
+        {transactions: [toCategorize(daysAgo(0).slice(0, 10), '-12.00', 'Example Kiosk')]},
+      ],
+    });
+    const ids = await statementFiles(bankData);
+    const {list} = await listWithout(page, ids[0], late);
+    await page.goto('/');
+    const {button, panel, rows, open} = toDo(page);
+    await open();
+    await expect(rows.first()).toContainText('Add your Example Savings statement');
+    await page.keyboard.press('Escape');
+    await expect(button).toHaveAccessibleName('To do');
+
+    list.fails = true;
+    await refocus(page);
+    await open();
+    await expect(panel).toContainText("Couldn't check your last imports");
+    list.fails = false;
+    list.isWhole = true;
+    await panel.getByRole('button', {name: 'Try again'}).click();
+    await expect(rows.first()).toContainText('Add your Example Card statement');
+    const total = await rows.count();
+    await page.keyboard.press('Escape');
+    await expect(button).toHaveAccessibleName(`To do, ${total} open`);
+  });
+}
+
+test('To do says there is nothing to do only once the account of every reminder is listed', async ({
   page,
   bankData,
 }) => {
-  const ids = await statementFiles(bankData);
-  await remindOnThe5th(page, ids);
-  let isKnown = false;
-  let failing = false;
-  await stackSetting(page, `${API_URL}/bank-connections`, async (route) => {
-    const response = await route.fetch();
-    const banks = (await response.json()) as BankConnection[];
-    const listed = banks.map((bank) => ({
-      ...bank,
-      bankAccounts: bank.bankAccounts.filter(({id}) => isKnown || id !== ids[0]),
-    }));
-    await fulfillJson<BankConnection[]>(route, listed, response);
-  });
-  await rateLimited(page, `${API_URL}/bank-connections`, {
-    body: {statusCode: 429, message: 'Too Many Requests'},
-    when: () => failing,
-  });
-  await page.goto('/settings/notifications');
-  const day = sendOn(page).first();
-  await expect(emails(page).getByRole('switch')).toHaveCount(2);
-  await expect(day).toBeEnabled();
-
-  failing = true;
+  const [id] = (
+    await bankData({
+      statementFiles: true,
+      accounts: [{name: 'Example Card', importedAt: daysAgo(3)}],
+    })
+  ).bankAccounts.map((account) => account.id);
+  await remindOnThe5th(page, [id]);
+  const {list} = await listWithout(page, id, 'account');
+  await page.goto('/');
+  const {panel, open} = toDo(page);
+  await open();
+  await expect(panel).toContainText('Loading what to do');
+  await expect(panel).not.toContainText('Nothing to do');
+  list.isWhole = true;
   await refocus(page);
-  await expect(emailsFailure(page)).toContainText("Couldn't refresh import reminders");
-  await expect(day).toBeDisabled();
-
-  failing = false;
-  isKnown = true;
-  await emails(page).getByRole('button', {name: 'Try again', exact: true}).click();
-  await expect(emails(page).getByRole('switch')).toHaveCount(3);
-  await expect(emailsFailure(page)).toHaveCount(0);
-  await expect(day).toBeEnabled();
+  await expect(panel).toContainText('Nothing to do');
 });
 
 test('a stopped reminder says so without a date', async ({page, bankData}) => {

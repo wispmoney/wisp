@@ -30,8 +30,8 @@ import {withoutText} from '@/utils/save-failure';
 
 import {
   type ImportReminderAccount,
+  compareWithAccounts,
   importReminderAccounts,
-  lacksShownAccount,
 } from '../utils/import-reminder-accounts';
 
 const TITLE = 'Emails';
@@ -56,9 +56,7 @@ export function ImportReminders() {
   } = useImportReminders();
   const {bankConnections, ...connections} = useGetAllBankConnections();
   const accounts = listed && bankConnections && importReminderAccounts(listed, bankConnections);
-  const lacksAccount = accounts !== undefined && accounts.length < listed!.length;
-  const lacksReminder = accounts !== undefined && lacksShownAccount(listed!, bankConnections!);
-  const awaitsAccount = lacksAccount && connections.fetchStatus !== 'idle';
+  const {lacksAccount, lacksReminder, differ} = compareWithAccounts(listed, bankConnections);
   const reminders = {
     data: lacksReminder ? undefined : listed,
     isPlaceholderData,
@@ -75,13 +73,16 @@ export function ImportReminders() {
     knowledgeOf(reminders),
     knowledgeOf({...connections, data: bankConnections}, {isOlder: lacksAccount}),
   ];
+  const isReadingLate =
+    (lacksAccount && connections.fetchStatus !== 'idle') ||
+    (lacksReminder && fetchStatus !== 'idle');
   const size = useKnownSize('import-reminders', accounts?.length);
 
   if (accounts && accounts.length > 0)
     return (
       <ReminderGroup
         accounts={accounts}
-        awaitsAccount={awaitsAccount || (lacksAccount && failure !== undefined)}
+        awaitsList={isReadingLate || (differ && failure !== undefined)}
         refreshFailure={failure}
       />
     );
@@ -93,7 +94,7 @@ export function ImportReminders() {
     return (
       <div role='status'>
         <span className='sr-only'>Loading import reminders</span>
-        {size === 0 && !lacksAccount && !lacksReminder ? (
+        {size === 0 && !differ ? (
           <p className='text-copy text-pretty'>
             <WordBone words={NO_ACCOUNTS} />
           </p>
@@ -121,11 +122,11 @@ export function ImportReminders() {
 
 function ReminderGroup({
   accounts,
-  awaitsAccount,
+  awaitsList,
   refreshFailure,
 }: {
   accounts: ImportReminderAccount[];
-  awaitsAccount: boolean;
+  awaitsList: boolean;
   refreshFailure: Failure | undefined;
 }) {
   const online = useIsOnline();
@@ -162,7 +163,7 @@ function ReminderGroup({
           day={sameDay ? day : null}
           saving={asked?.isNewDay === true}
           locked={
-            on.length === 0 || awaitsAccount || !online || (asked !== undefined && !asked.isNewDay)
+            on.length === 0 || awaitsList || !online || (asked !== undefined && !asked.isNewDay)
           }
           onChange={(next) =>
             void save(

@@ -1,6 +1,7 @@
 import type {BankAccount, BankConnection, ImportReminder} from '@wisp/contracts';
 
 import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
+import {compareLists} from '@/utils/knowledge';
 
 export type ImportReminderAccount = {reminder: ImportReminder; account: BankAccount};
 
@@ -17,10 +18,22 @@ export function importReminderAccounts(
   });
 }
 
-export const lacksShownAccount = (reminders: ImportReminder[], connections: BankConnection[]) =>
-  connections
+const NOTHING_LACKS = {lacksReminder: false, lacksAccount: false, differ: false};
+
+export function compareWithAccounts(
+  reminders: ImportReminder[] | undefined,
+  connections: BankConnection[] | undefined,
+) {
+  if (!reminders || !connections) return NOTHING_LACKS;
+  const shownFiles = connections
     .filter(isFileConnection)
-    .flatMap(({bankAccounts}) => bankAccounts)
-    .some(
-      ({id, isHidden}) => !isHidden && !reminders.some(({bankAccountId}) => bankAccountId === id),
-    );
+    .flatMap(({bankAccounts}) => bankAccounts.filter(({isHidden}) => !isHidden));
+  const {isFirstOlder, isSecondOlder, differ} = compareLists(
+    {ids: reminders.map(({bankAccountId}) => bankAccountId)},
+    {
+      ids: connections.flatMap(({bankAccounts}) => bankAccounts.map(({id}) => id)),
+      expected: shownFiles.map(({id}) => id),
+    },
+  );
+  return {lacksReminder: isFirstOlder, lacksAccount: isSecondOlder, differ};
+}
