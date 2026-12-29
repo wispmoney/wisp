@@ -93,6 +93,8 @@ export function ReadingLine({
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const linked = day && lastCoveredPeriod(days, day, periodStart);
   const links = linked && linksOf(linked);
+  const isSaid = linked?.hasNothing && words.nothing !== undefined;
+  const opensDay = linked?.known && !isSaid && (words.only !== undefined || linked.only !== null);
 
   const [points, roomPoints] = useMemo(
     () =>
@@ -178,7 +180,7 @@ export function ReadingLine({
               <div className='flex h-full items-center'>
                 {isLoading && <WordBone className='w-40 text-link' />}
                 {linked?.hasNothing && <NothingOn day={linked} words={words} />}
-                {links && currency && linked?.known && !(linked.hasNothing && words.nothing) && (
+                {opensDay && links && linked && currency && (
                   <TextLink
                     {...linkFrom('only', {to: '/transactions', search: links.only})}
                     data-testid='only-day-link'

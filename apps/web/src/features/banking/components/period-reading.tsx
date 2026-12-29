@@ -4,7 +4,7 @@ import {type ReactNode, useMemo} from 'react';
 
 import {EmptyChart} from '@/components/charts/empty-chart';
 import type {ZeroLine} from '@/components/charts/value-scale';
-import type {EmptyWords} from '@/components/core/empty-text';
+import {EmptyTextRoom, type EmptyWords} from '@/components/core/empty-text';
 import {HoldRoom} from '@/components/core/hold-room';
 import {WordBone} from '@/components/core/line-bone';
 import {Total, TotalBone} from '@/components/core/total';
@@ -19,6 +19,7 @@ import {spokenAmount, useAmountsHidden} from '@/utils/hidden-amounts';
 import {centsMoney} from '@/utils/money';
 
 import {useReadDay} from '../hooks/use-read-day';
+import {LONGEST_EMPTY} from '../utils/empty-period';
 import {type ReadingDay, type ReadingDays, longestFigure} from '../utils/reading-days';
 import type {ShownPeriod} from '../utils/shown-period';
 import type {DayLinks} from './day-by-day';
@@ -58,6 +59,8 @@ type PeriodReadingProps = {
 };
 
 const NO_DAYS: ReadingDay[] = [];
+
+const EMPTY_ROOM = LONGEST_EMPTY.map((words) => <EmptyTextRoom key={words.title} {...words} />);
 
 const datesOf = ({start, end, isRunning}: PeriodReadingProps['period'], today: string) =>
   daysBetween(start, isRunning ? today : end);
@@ -107,7 +110,7 @@ export function PeriodReading({
   );
 
   const head = (
-    <>
+    <HoldRoom room={EMPTY_ROOM}>
       {above &&
         (isRoomKnown ? (
           above(isRead ? day : null)
@@ -137,7 +140,7 @@ export function PeriodReading({
         onReset={pickedDay.reset}
       />
       {delta(day)}
-    </>
+    </HoldRoom>
   );
   if (nothing)
     return (

@@ -2,6 +2,7 @@ import {useQuery} from '@tanstack/react-query';
 import {Repeat} from 'lucide-react';
 import {type ReactNode, useCallback, useEffect, useMemo, useState} from 'react';
 
+import {EmptyText} from '@/components/core/empty-text';
 import {FailedLoad} from '@/components/core/failed-load';
 import {StateBlock} from '@/components/core/state-block';
 import {LoneMessage} from '@/components/shared/lone-message';
@@ -11,9 +12,13 @@ import {AddFirstData} from '@/features/add-data/components/add-first-data';
 import {usePageState} from '@/features/add-data/use-page-state';
 import {dataCoverageQueryOptions} from '@/features/banking/api/data-coverage';
 import {useAwaitedBanks} from '@/features/banking/api/use-awaited-banks';
+import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {useGetRecurringSeries} from '@/features/banking/api/use-get-recurring-series';
-import {FirstFetchFailed} from '@/features/banking/components/first-fetch-failed';
+import {FirstFetchFailedMessage} from '@/features/banking/components/first-fetch-failed';
 import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
+import {OpenAccounts} from '@/features/banking/components/open-accounts';
+import {ALL_HIDDEN} from '@/features/banking/utils/empty-period';
+import {hasOnlyHiddenAccounts} from '@/features/banking/utils/first-fetch';
 import {allSeries} from '@/features/banking/utils/hidden-series';
 import {isMessageAlone} from '@/features/banking/utils/page-state';
 import {
@@ -155,6 +160,7 @@ function Recurring({
     return () => window.clearTimeout(timer);
   }, [isRead]);
 
+  const {bankConnections = []} = useGetAllBankConnections();
   const isFound = all.length > 0;
   const state = usePageState({...currency, hasData: isRead ? isFound : undefined});
   const isShown = isReady && isRead && state.is !== 'unread';
@@ -168,17 +174,24 @@ function Recurring({
     );
   if (state.is === 'bankFailed')
     return (
-      <UpcomingFrame>
-        <FirstFetchFailed connections={state.connections} />
-      </UpcomingFrame>
+      <MessageAlone>
+        <FirstFetchFailedMessage page='upcoming' connections={state.connections} />
+      </MessageAlone>
     );
   if (!opened && isMessageAlone(state) && state.is === 'firstFetch')
     return (
       <MessageAlone>
-        <FirstFetchMessage connections={state.connections} />
+        <FirstFetchMessage page='upcoming' connections={state.connections} />
       </MessageAlone>
     );
-  if (isShown && !isFound && !isAwaited && !recalculating && !opened)
+  const isEmpty = isShown && !isFound && !isAwaited && !recalculating && !opened;
+  if (isEmpty && hasOnlyHiddenAccounts(bankConnections))
+    return (
+      <MessageAlone>
+        <EmptyText size='page' {...ALL_HIDDEN} step={<OpenAccounts />} />
+      </MessageAlone>
+    );
+  if (isEmpty)
     return (
       <UpcomingFrame>
         <StateBlock
@@ -190,7 +203,8 @@ function Recurring({
     );
 
   const message = () => {
-    if (state.is === 'firstFetch') return <FirstFetchMessage connections={state.connections} />;
+    if (state.is === 'firstFetch')
+      return <FirstFetchMessage page='upcoming' connections={state.connections} />;
     return recalculating ? (
       <RecalculatingTotals currency={currency.settings?.currency ?? null} />
     ) : undefined;

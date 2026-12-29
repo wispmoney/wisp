@@ -5,13 +5,15 @@ import {TextLink} from '@/components/core/button';
 import {EmptyText} from '@/components/core/empty-text';
 import {PageColumns} from '@/components/core/page-columns';
 import {useWide} from '@/components/core/use-wide';
+import {MessageAbove} from '@/components/shared/lone-message';
 import {usePageContent} from '@/components/shared/page-status';
 import {useAwaitedBanks} from '@/features/banking/api/use-awaited-banks';
 import {useGetRecurringSeries} from '@/features/banking/api/use-get-recurring-series';
 import {useSpendingNotes} from '@/features/banking/api/use-spending-notes';
 import {useSpendingReading} from '@/features/banking/api/use-spending-reading';
+import {wordsOf} from '@/features/banking/components/empty-period-words';
 import {periodDrill} from '@/features/banking/utils/drill-links';
-import {wordsOf} from '@/features/banking/utils/empty-period';
+import type {Arrival} from '@/features/banking/utils/first-fetch';
 import {hiddenKeys} from '@/features/banking/utils/hidden-series';
 import {periodSearch, shownPeriod} from '@/features/banking/utils/shown-period';
 import type {TransactionsSearch} from '@/features/banking/utils/spending-days';
@@ -55,7 +57,7 @@ import {CountedRange} from './counted-range';
 import {FirstImportLine} from './first-import-line';
 import {ActionBone, HomeBones} from './home-bones';
 import {FailedSection, HomeSection, LoadingSection, SectionNote} from './home-section';
-import {HomeMessage, HomeStack} from './home-stack';
+import {HomeStack} from './home-stack';
 import {KeptRoom} from './kept-room';
 import {AllTransactionsLink, LatestTransactions} from './latest-transactions';
 import {NeedsCount, NeedsYou} from './needs-you';
@@ -75,7 +77,7 @@ export function HomeSections({
   waitsForMessage,
   recalculating,
   message,
-  isAwaited,
+  arrival,
   search,
   chosen,
   mayBeEmpty,
@@ -88,7 +90,7 @@ export function HomeSections({
   waitsForMessage: boolean;
   recalculating: boolean;
   message?: ReactNode;
-  isAwaited: boolean;
+  arrival: Arrival;
   search: HomeSearch;
   chosen: HomePeriod;
   mayBeEmpty: boolean;
@@ -168,7 +170,7 @@ export function HomeSections({
       period,
       isAsked,
       accounts,
-      isAwaited,
+      arrival,
       hasFailed: heldFailure !== undefined,
       isOff: recalculating,
     },
@@ -463,7 +465,7 @@ export function HomeSections({
       sideScrolls
       main={
         <>
-          <HomeMessage>{message}</HomeMessage>
+          <MessageAbove>{message}</MessageAbove>
           <HomeStack sweeps={recalculating} waitsForMessage={waitsForMessage}>
             {firstHome && <FirstImportLine importIds={firstHome.importIds} />}
             <SpendingPanel

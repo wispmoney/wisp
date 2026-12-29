@@ -1635,6 +1635,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'empty-page', part: 'p + p', both: {fontSize: 14.4}, ...paint('color', INK_QUIET)},
     {
+      sample: 'empty-page-room',
+      part: 'p:first-child',
+      both: {fontFamily: NEWSREADER, fontSize: 22.8},
+      wide: {fontSize: 24.8},
+    },
+    {
       sample: 'empty-section',
       part: 'p:first-child',
       both: {fontFamily: GEIST, fontSize: 14.4},

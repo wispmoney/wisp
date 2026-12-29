@@ -17,7 +17,7 @@ import {type ComponentProps, Fragment, type ReactNode, useId, useState} from 're
 
 import {EmptyChart} from '@/components/charts/empty-chart';
 import {Button, ButtonLink, InlineAnchor, InlineLink, TextLink} from '@/components/core/button';
-import {EmptyText} from '@/components/core/empty-text';
+import {EmptyText, EmptyTextRoom} from '@/components/core/empty-text';
 import {FactsList} from '@/components/core/facts-list';
 import {FailedLineRoom, FailedLoad} from '@/components/core/failed-load';
 import {RowField} from '@/components/core/field';
@@ -1110,6 +1110,13 @@ function PageStates() {
             size='page'
             title='No data this far back'
             detail='Your data starts on 11 December 2025.'
+          />
+        </div>
+        <div data-sample='empty-page-room' aria-hidden className='invisible'>
+          <EmptyTextRoom
+            title='No data this far back'
+            detail='Your data starts on 11 December 2025.'
+            step='Show December 2025'
           />
         </div>
         <div data-sample='empty-section'>

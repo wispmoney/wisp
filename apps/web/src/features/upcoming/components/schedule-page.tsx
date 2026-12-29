@@ -7,7 +7,7 @@ import {ScrollArea} from '@/components/core/scroll-area';
 import type {PanelPlace} from '@/components/core/side-place';
 import {Total, TotalBone} from '@/components/core/total';
 import {useWide} from '@/components/core/use-wide';
-import {MessagePlace} from '@/components/shared/message-place';
+import {MessageAbove} from '@/components/shared/lone-message';
 import {Outline} from '@/components/shared/outline';
 import type {MonthItem} from '@/features/banking/utils/recurring-month';
 import {cn} from '@/utils/cn';
@@ -171,7 +171,7 @@ export function SchedulePage({
           )
         }
       >
-        <MessagePlace className='pt-3 pb-8'>{message}</MessagePlace>
+        <MessageAbove>{message}</MessageAbove>
         {drawn(
           <div
             data-sweeps={recalculating || undefined}

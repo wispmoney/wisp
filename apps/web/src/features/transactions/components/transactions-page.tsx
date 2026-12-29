@@ -31,7 +31,7 @@ import {StateBlock} from '@/components/core/state-block';
 import {TitleLine} from '@/components/core/title-line';
 import {useLowAndWide, useWide} from '@/components/core/use-wide';
 import {GroupBones} from '@/components/shared/group-bones';
-import {LoneMessage} from '@/components/shared/lone-message';
+import {LoneMessage, MessageAbove} from '@/components/shared/lone-message';
 import {MessagePlace} from '@/components/shared/message-place';
 import {Outline} from '@/components/shared/outline';
 import {usePageContent} from '@/components/shared/page-status';
@@ -42,7 +42,7 @@ import {toBankTransactionFilter} from '@/features/banking/api/bank-transaction-f
 import {useBankTransactionLedger} from '@/features/banking/api/use-bank-transaction-ledger';
 import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
 import {useHasNoBankAccounts} from '@/features/banking/api/use-has-no-bank-accounts';
-import {FirstFetchFailed} from '@/features/banking/components/first-fetch-failed';
+import {FirstFetchFailedMessage} from '@/features/banking/components/first-fetch-failed';
 import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
 import {MissingAmountsAtEnd} from '@/features/banking/components/missing-amounts';
 import {
@@ -55,6 +55,7 @@ import {
 } from '@/features/banking/use-waiting-note-dismissed';
 import {isDefaultSort, sortLabel} from '@/features/banking/utils/bank-transaction-sort';
 import {countActiveFilters, isFilterSet} from '@/features/banking/utils/drill-filters';
+import {firstFetchFailure} from '@/features/banking/utils/first-fetch';
 import {type PageState, isMessageAlone, withoutCurrency} from '@/features/banking/utils/page-state';
 import {useCurrencyAnswer} from '@/features/reporting-currency/api/use-reporting-currency';
 import {RecalculatingTotals} from '@/features/reporting-currency/components/reporting-currency-setup';
@@ -627,7 +628,7 @@ function Ledger({searchParams: asked}: PageProps) {
 
   const emptyMessage =
     state.is === 'firstFetch' ? (
-      <FirstFetchMessage connections={state.connections} />
+      <FirstFetchMessage page='transactions' connections={state.connections} />
     ) : (
       <AddFirstData page='transactions' />
     );
@@ -659,7 +660,9 @@ function Ledger({searchParams: asked}: PageProps) {
       return (
         <>
           {header}
-          <FirstFetchFailed connections={state.connections} />
+          <LoneMessage>
+            <FirstFetchFailedMessage page='transactions' connections={state.connections} />
+          </LoneMessage>
         </>
       );
     if (isAlone)
@@ -673,7 +676,7 @@ function Ledger({searchParams: asked}: PageProps) {
       return (
         <>
           {header}
-          <MessagePlace className='pt-2 pb-6'>{emptyMessage}</MessagePlace>
+          <MessageAbove>{emptyMessage}</MessageAbove>
           <Outline>
             {searchLine}
             <ListMeta failed={COUNTS_FAILED}>{null}</ListMeta>
@@ -807,6 +810,7 @@ function Ledger({searchParams: asked}: PageProps) {
 function emptyResult(state: PageState) {
   switch (state.is) {
     case 'bankFailed':
+      return firstFetchFailure(state.connections);
     case 'firstFetch':
     case 'failed':
     case 'offline':

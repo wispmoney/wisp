@@ -7,7 +7,7 @@ import {gapBetween} from '../../utils/layout';
 import {placedOn, recordPlaces} from '../../utils/placed';
 import type {BankData} from '../../utils/trends';
 
-const SECTION_SPACE = 32;
+const MESSAGE_SPACE = 8;
 const PHONE_HEADER_LINE = 1;
 
 test.describe('Home while a new bank fetches', () => {
@@ -113,7 +113,7 @@ test.describe('Home while a new bank fetches', () => {
           home(page).section('Example Bank is sending your transactions'),
         ),
       )
-      .toBeCloseTo(SECTION_SPACE + PHONE_HEADER_LINE, 0);
+      .toBeCloseTo(MESSAGE_SPACE + PHONE_HEADER_LINE, 0);
     const addData = page.getByRole('main').getByRole('button', {name: 'Add data'});
     await addData.focus();
 

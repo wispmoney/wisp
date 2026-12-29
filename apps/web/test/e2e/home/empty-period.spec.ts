@@ -1,7 +1,16 @@
 import {HOME_NOW, paid} from '../../data/home-bank-data.data';
-import {API_URL, APP_ORIGIN_HEADERS, expect, home, test, transactionList} from '../../fixtures';
+import {
+  API_URL,
+  APP_ORIGIN_HEADERS,
+  accountsPage,
+  expect,
+  home,
+  test,
+  transactionList,
+} from '../../fixtures';
 import {rateLimited} from '../../utils/api-mocks';
-import {boxOf, expectLoaded} from '../../utils/layout';
+import {boxOf, expectLoaded, setTextSize} from '../../utils/layout';
+import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -25,14 +34,20 @@ const withGap = () => ({
   ],
 });
 
-for (const width of [390, 1440])
-  test(`at ${width}px, a period before, between and after the data says so once, leads to one with data, and moves nothing above the chart`, async ({
+for (const {width, textSize} of [
+  {width: 320, textSize: '150%'},
+  {width: 390, textSize: '100%'},
+  {width: 390, textSize: '150%'},
+  {width: 1440, textSize: '100%'},
+])
+  test(`at ${width}px with text at ${textSize}, a period before, between and after the data says so once, leads to one with data, and moves nothing above the chart`, async ({
     page,
     bankData,
   }) => {
     await bankData(withGap());
     await page.clock.setFixedTime(HOME_NOW);
     await page.setViewportSize({width, height: 900});
+    await setTextSize(page, textSize);
     const main = page.getByRole('main');
     const {spending, latest, figure, nextPeriod, periodButton, previousPeriod, section} =
       home(page);
@@ -202,3 +217,95 @@ for (const width of [390, 1440])
     await expect(main.getByText('These days are missing')).toBeVisible();
     await expect(room).toHaveCount(0);
   });
+
+test('while all accounts are hidden, every report says so and leads to Accounts, which leaves out the chart and its choice', async ({
+  page,
+  bankData,
+}) => {
+  const {connectionId, bankAccounts} = await bankData({
+    accounts: [
+      {
+        name: 'Example Account',
+        balance: '100.00',
+        transactions: [paid('2026-10-12', '-40.00', 'Example Market', 'GROCERIES')],
+      },
+    ],
+  });
+  const hidden = await page.request.patch(
+    `${API_URL}/bank-connections/${connectionId}/accounts/${bankAccounts[0].id}`,
+    {headers: APP_ORIGIN_HEADERS, data: {isHidden: true}},
+  );
+  expect(hidden.status()).toBe(200);
+  await page.clock.setFixedTime(HOME_NOW);
+  const main = page.getByRole('main');
+  for (const path of ['/', '/trends', '/trends?view=income', '/upcoming']) {
+    await page.goto(path);
+    await expect(main.getByText('All your accounts are hidden', {exact: true})).toHaveCount(1);
+    await expect(main.getByText('Show one to see its figures here.')).toBeVisible();
+    await expect(main.getByText(/transactions arrive/)).toHaveCount(0);
+  }
+  await main.getByRole('link', {name: 'Open Accounts'}).click();
+  const {total, balanceRange} = accountsPage(page);
+  await expect(total).toContainText('All your accounts are hidden. Show one to see your total.');
+  await expect(balanceRange(total)).toHaveCount(0);
+  await expect(main.getByRole('button', {name: /Hidden accounts/})).toBeVisible();
+});
+
+test('a month one account has no data for shows what the others spent, on Home and in Trends alike, and names the missing days', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    syncedAt: '2026-10-28T11:00:00.000Z',
+    accounts: [
+      {
+        name: 'Example Current',
+        transactionsFetchedThrough: '2026-10-28',
+        transactions: [
+          paid('2026-08-05', '-12.00', 'Example Shop', 'SHOPPING'),
+          paid('2026-09-05', '-40.00', 'Example Market', 'GROCERIES'),
+          paid('2026-10-05', '-12.00', 'Example Shop', 'SHOPPING'),
+        ],
+      },
+    ],
+  });
+  await importStatements(page.request, [
+    statementFile(
+      'before.xml',
+      camt053({
+        opening: '4000.00',
+        closing: '3501.00',
+        entries: [
+          {amount: '1.00', day: '2026-07-01', info: 'Example Interest'},
+          {amount: '-500.00', day: '2026-08-10', info: 'Example Housing'},
+          {amount: '0.00', day: '2026-08-31', info: 'Example Notice'},
+        ],
+      }),
+    ),
+    statementFile(
+      'after.xml',
+      camt053({
+        opening: '3400.00',
+        closing: '3401.00',
+        entries: [
+          {amount: '0.50', day: '2026-10-01', info: 'Example Interest'},
+          {amount: '0.50', day: '2026-10-28', info: 'Example Interest'},
+        ],
+      }),
+    ),
+  ]);
+  await page.clock.setFixedTime(HOME_NOW);
+  const main = page.getByRole('main');
+  await page.goto('/?period=2026-09-01');
+  const {spending, figure, delta, section} = home(page);
+  await expect(figure).toHaveText('€40.00');
+  await expect(delta).toContainText(/has no data for 1 – 30 Sep/);
+  await expect(spending.getByText(/^No data for/)).toHaveCount(0);
+  await expect(section('By category').getByRole('link', {name: /Groceries/})).toContainText(
+    '€40.00',
+  );
+  await page.goto('/trends?period=2026-09-01');
+  const report = main.getByRole('region', {name: 'Spent in September 2026'});
+  await expect(report).toContainText('€40.00');
+  await expect(report).toContainText(/has no data for 1 – 30 Sep/);
+});

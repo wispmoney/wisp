@@ -38,7 +38,8 @@ function firstStateOf({banks, banksFailure, offline, hasData}: PageFacts): First
   if (!banks && !banksFailure) return {is: 'unread'};
   if (hasData === undefined) return {is: banks && isWithoutData && !offline ? 'unread' : 'data'};
   if (hasData === false && banksFailure && !banks) return {is: 'failed', failure: banksFailure};
-  if (failed.length > 0 && fetching.length === 0 && !offline)
+  const mayHaveOwnData = hasData === 'failed' && banks?.some((one) => !failedFirstFetch(one));
+  if (failed.length > 0 && fetching.length === 0 && !offline && !mayHaveOwnData)
     return {is: 'bankFailed', connections: failed};
   return {is: 'data'};
 }
@@ -60,4 +61,5 @@ export const withoutCurrency = (state: PageState) =>
   'otherwise' in state ? state.otherwise : state;
 
 export const isMessageAlone = (state: PageState) =>
-  state.is === 'nothing' || state.is === 'asking' || (state.is === 'firstFetch' && state.isLate);
+  ['nothing', 'asking', 'bankFailed'].includes(state.is) ||
+  (state.is === 'firstFetch' && state.isLate);

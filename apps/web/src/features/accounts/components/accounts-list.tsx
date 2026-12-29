@@ -18,6 +18,7 @@ import {
 import {failedFirstFetch} from '@/features/banking/utils/first-fetch';
 import {longestOf} from '@/utils/figure-text';
 
+import {useHasBalance} from '../hooks/use-has-balance';
 import {balanceText} from '../utils/row-balance';
 import {TotalSection} from './account-charts';
 import {AccountRow} from './account-row';
@@ -32,6 +33,7 @@ export function AccountsList({
   isAsking,
   recalculating,
   bankFailure,
+  hasNothingYet,
   candidates,
   awaitsCoverage,
   line,
@@ -43,6 +45,7 @@ export function AccountsList({
   isAsking: boolean;
   recalculating: boolean;
   bankFailure: ReactNode;
+  hasNothingYet: boolean;
   candidates: BankAccountJoinCandidate[];
   awaitsCoverage: boolean;
   line: LineOfTotal;
@@ -57,7 +60,11 @@ export function AccountsList({
     ),
   );
 
-  if (isPending)
+  const hasBalance = useHasBalance(connections, {
+    isAsked: !isPending && !isAsking && !hasNothingYet,
+  });
+
+  if (isPending || hasBalance === undefined)
     return (
       <div className='only-bones'>
         <AccountsBones {...line} />
@@ -80,7 +87,8 @@ export function AccountsList({
 
   const frame = {
     sweeps: recalculating,
-    hasTotal: !isAsking || total !== null,
+    hasTotal: !hasNothingYet && (!isAsking || total !== null),
+    hasBalance,
     connections,
     total: recalculating ? (total ?? undefined) : total,
     figureRef: totalRef,

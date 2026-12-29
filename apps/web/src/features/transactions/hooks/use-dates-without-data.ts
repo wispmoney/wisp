@@ -42,7 +42,7 @@ export function useDatesWithoutData({dates, accounts, isAsked}: Asked): {
   if (!isShown || !listed || !coverage.data) return {isReading: false, empty: null};
   const days = listedDays({from, to}, listed, coverage.data, report.data);
   const empty = emptyPeriod(days, {start: from, end: to, interval: 'custom'}, calendar, {
-    isAwaited: false,
+    arrival: 'none',
   });
   return {isReading: false, empty: empty?.goTo ? empty : null};
 }

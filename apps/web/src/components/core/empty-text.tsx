@@ -2,6 +2,8 @@ import type {ReactNode} from 'react';
 
 import {cn} from '@/utils/cn';
 
+import {TEXT_LOOK, TEXT_ROOM} from './text-look';
+
 export type EmptyWords = {title: string; detail?: ReactNode; step?: ReactNode};
 
 type Size = 'page' | 'section';
@@ -11,16 +13,43 @@ const LOOK: Record<Size, {place?: string; title: string; detail: string}> = {
   section: {place: 'pb-3', title: 'text-copy', detail: 'mt-1 text-detail'},
 };
 
-export function EmptyText({title, detail, step, size = 'section'}: EmptyWords & {size?: Size}) {
-  return (
-    <div role='status' className={cn('flex flex-col items-start pt-2 font-text', LOOK[size].place)}>
-      <p className={cn('text-balance wrap-anywhere text-ink', LOOK[size].title)}>{title}</p>
-      {detail && (
-        <p className={cn('text-balance wrap-anywhere text-ink-quiet', LOOK[size].detail)}>
-          {detail}
-        </p>
-      )}
-      {step}
-    </div>
-  );
-}
+type LinesProps = {title: ReactNode; detail?: ReactNode; step?: ReactNode; size: Size};
+
+const Lines = ({title, detail, step, size}: LinesProps) => (
+  <>
+    <p className={cn('text-balance wrap-anywhere text-ink', LOOK[size].title)}>{title}</p>
+    {detail && (
+      <p className={cn('text-balance wrap-anywhere text-ink-quiet', LOOK[size].detail)}>{detail}</p>
+    )}
+    {step}
+  </>
+);
+
+const placeOf = (size: Size) => cn('flex flex-col items-start pt-2 font-text', LOOK[size].place);
+
+export const EmptyText = ({size = 'section', ...words}: EmptyWords & {size?: Size}) => (
+  <div role='status' className={placeOf(size)}>
+    <Lines size={size} {...words} />
+  </div>
+);
+
+const Unsaid = ({words}: {words: string}) => (
+  <span data-words={words} className='after:content-[attr(data-words)]' />
+);
+
+export type LongestEmpty = Record<'title' | 'detail' | 'step', string>;
+
+export const EmptyTextRoom = ({title, detail, step}: LongestEmpty) => (
+  <div className={placeOf('page')}>
+    <Lines
+      size='page'
+      title={<Unsaid words={title} />}
+      detail={<Unsaid words={detail} />}
+      step={
+        <span className={cn('inline-flex items-center', TEXT_LOOK, TEXT_ROOM)}>
+          <Unsaid words={step} />
+        </span>
+      }
+    />
+  </div>
+);

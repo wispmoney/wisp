@@ -5,7 +5,7 @@ import {shownPeriod} from '@/features/banking/utils/shown-period';
 
 const CALENDAR = {today: '2026-12-28', startDay: 1};
 const READ = {firstDate: '2025-12-11', lastCoveredDay: '2026-12-19', isKnown: false};
-const NOW = {isAwaited: false};
+const NOW = {arrival: 'none'} as const;
 
 const week = shownPeriod({interval: 'week', period: '2026-12-21'}, CALENDAR);
 const past = (period: string) => shownPeriod({interval: 'month', period}, CALENDAR);
@@ -55,16 +55,26 @@ describe('a period without data', () => {
       detail: 'They appear here once an account has some.',
     });
     expect(
-      emptyPeriod(none, week, CALENDAR, {isAwaited: true, appears: 'Your income appears'}),
+      emptyPeriod(none, week, CALENDAR, {arrival: 'awaited', appears: 'Your income appears'}),
     ).toEqual({
       title: 'No data yet',
       detail: 'Your income appears here once your transactions arrive.',
     });
   });
 
+  test('while all accounts are hidden says so, whatever the period', () => {
+    const none = {firstDate: null, lastCoveredDay: null, isKnown: false};
+    for (const period of [week, past('2019-03-01')])
+      expect(emptyPeriod(none, period, CALENDAR, {arrival: 'all-hidden'})).toEqual({
+        title: 'All your accounts are hidden',
+        detail: 'Show one to see its figures here.',
+        isAllHidden: true,
+      });
+  });
+
   test('with transactions but no day known to be complete waits for the rest of them', () => {
-    for (const isAwaited of [true, false])
-      expect(emptyPeriod({...READ, lastCoveredDay: null}, week, CALENDAR, {isAwaited})).toEqual({
+    for (const arrival of ['awaited', 'none'] as const)
+      expect(emptyPeriod({...READ, lastCoveredDay: null}, week, CALENDAR, {arrival})).toEqual({
         title: 'No data yet',
         detail: 'Your spending appears here once all your transactions have arrived.',
       });

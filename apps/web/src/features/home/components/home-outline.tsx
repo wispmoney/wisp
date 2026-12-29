@@ -2,6 +2,7 @@ import type {ReactNode} from 'react';
 
 import {PageColumns} from '@/components/core/page-columns';
 import {useWide} from '@/components/core/use-wide';
+import {MessageAbove} from '@/components/shared/lone-message';
 import {Outline} from '@/components/shared/outline';
 import {usePickedDay} from '@/hooks/use-picked-day';
 
@@ -12,7 +13,7 @@ import type {HomeSectionKey} from '../utils/section-names';
 import {BalanceColumn} from './balance-summary';
 import {CountedRange} from './counted-range';
 import {LoadingSection} from './home-section';
-import {HomeMessage, HomeStack} from './home-stack';
+import {HomeStack} from './home-stack';
 import {AllTransactionsLink} from './latest-transactions';
 import {SpendingPanel} from './spending-panel';
 
@@ -45,7 +46,7 @@ export function HomeOutline({message, now, chosen}: OutlineProps) {
       sideLabel={null}
       main={
         <>
-          <HomeMessage>{message}</HomeMessage>
+          <MessageAbove>{message}</MessageAbove>
           <Outline>
             <HomeStack>
               <OutlinedSpending chosen={chosen} />

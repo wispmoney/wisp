@@ -14,10 +14,11 @@ import type {ReportChoice} from '@/features/banking/api/report-scope';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {useSpendingNotes} from '@/features/banking/api/use-spending-notes';
 import {useSpendingReading} from '@/features/banking/api/use-spending-reading';
+import {wordsOf} from '@/features/banking/components/empty-period-words';
 import {SpendingNotes} from '@/features/banking/components/spending-notes';
 import {categoryDrill} from '@/features/banking/utils/drill-links';
-import {emptyPeriod, wordsOf} from '@/features/banking/utils/empty-period';
-import {awaitsTransactions} from '@/features/banking/utils/first-fetch';
+import {emptyPeriod} from '@/features/banking/utils/empty-period';
+import {arrivalOf} from '@/features/banking/utils/first-fetch';
 import {type Calendar, periodSearch, shownPeriod} from '@/features/banking/utils/shown-period';
 import {chosenAccounts} from '@/features/banking/utils/spending-days';
 import {MerchantLayer} from '@/features/merchants/components/merchant-layer';
@@ -89,7 +90,7 @@ export function CategoryReport({
   const reporting = useReportingCurrency();
   const accepted = useFiguresAccepted();
   const connections = useGetAllBankConnections();
-  const isAwaited = awaitsTransactions(connections.bankConnections);
+  const arrival = arrivalOf(connections.bankConnections);
   const isVisitInTime = useIsInTime('visit');
   const [remembered] = useState(trendsRows);
   const reading = useSpendingReading(today, choice);
@@ -159,7 +160,7 @@ export function CategoryReport({
           {...pace, isKnown: Boolean(isPeriodKnown)},
           {...period, interval: period.opened?.interval ?? 'month'},
           calendar,
-          {isAwaited},
+          {arrival},
         )
       : null;
   const {isTogether, names, reachable} = useWaitsForNotes({

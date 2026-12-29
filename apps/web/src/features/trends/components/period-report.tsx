@@ -9,10 +9,11 @@ import type {ReportChoice} from '@/features/banking/api/report-scope';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {useSpendingNotes} from '@/features/banking/api/use-spending-notes';
 import {useSpendingReading} from '@/features/banking/api/use-spending-reading';
+import {wordsOf} from '@/features/banking/components/empty-period-words';
 import {SpendingNotes} from '@/features/banking/components/spending-notes';
 import {SpendingReading} from '@/features/banking/components/spending-reading';
-import {emptyPeriod, wordsOf} from '@/features/banking/utils/empty-period';
-import {awaitsTransactions} from '@/features/banking/utils/first-fetch';
+import {emptyPeriod} from '@/features/banking/utils/empty-period';
+import {arrivalOf} from '@/features/banking/utils/first-fetch';
 import {reportLineRoom} from '@/features/banking/utils/line-room';
 import {noTotal} from '@/features/banking/utils/missing-rates';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
@@ -119,7 +120,7 @@ export function PeriodReport({
   const reporting = useReportingCurrency();
   const accepted = useFiguresAccepted();
   const connections = useGetAllBankConnections();
-  const isAwaited = awaitsTransactions(connections.bankConnections);
+  const arrival = arrivalOf(connections.bankConnections);
   const isVisitInTime = useIsInTime('visit');
   const reading = useSpendingReading(today, choice);
   const all = useSpendingReading(today, {...choice, accounts: undefined});
@@ -175,7 +176,7 @@ export function PeriodReport({
   const read = spending ?? pace;
   const isKnown = spending ? spending.through !== null : pace?.spending !== null;
   const notCovered = read
-    ? emptyPeriod({...read, isKnown}, period, calendar, {isAwaited, appears})
+    ? emptyPeriod({...read, isKnown}, period, calendar, {arrival, appears})
     : null;
   const isPeriodKnown = !isTogether || (read !== undefined && notCovered === null);
   const empty = isTogether ? null : notCovered;

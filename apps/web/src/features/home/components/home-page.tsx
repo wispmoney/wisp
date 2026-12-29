@@ -16,7 +16,7 @@ import {useSpendingReading} from '@/features/banking/api/use-spending-reading';
 import {FirstFetchFailedMessage} from '@/features/banking/components/first-fetch-failed';
 import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
 import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
-import {awaitsTransactions, isArriving} from '@/features/banking/utils/first-fetch';
+import {arrivalOf, isArriving} from '@/features/banking/utils/first-fetch';
 import {type PageState, isMessageAlone} from '@/features/banking/utils/page-state';
 import {
   asksForCurrency,
@@ -54,8 +54,8 @@ export function HomePage() {
   const firstHome = useFirstHome();
   const banks = bankConnections?.filter(isConnectedBank);
   const isArrivingFirst = banks?.some(isArriving) && banks.every(isArriving);
-  const isNothing = start.state.is === 'nothing';
-  const isTitleInRow = isNothing && !wide;
+  const isAlone = isMessageAlone(start.state);
+  const isTitleInRow = isAlone && !wide;
   useForgetSectionLayout();
   return (
     <PageFrame
@@ -82,9 +82,7 @@ export function HomePage() {
         </>
       }
     >
-      {isMessageAlone(start.state)
-        ? !isTitleInRow && <PageTitle>Home</PageTitle>
-        : !isTitleInRow && <h1 className='sr-only'>Home</h1>}
+      {isAlone ? wide && <PageTitle>Home</PageTitle> : <h1 className='sr-only'>Home</h1>}
       <WaitingPage name='Home'>
         <HomeBody start={start} firstHome={firstHome} />
       </WaitingPage>
@@ -150,10 +148,11 @@ function wholeMessage(state: PageState) {
     case 'asking':
       return <ReportingCurrencySetup />;
     case 'firstFetch':
-      return <FirstFetchMessage connections={state.connections} />;
+      return <FirstFetchMessage page='home' connections={state.connections} />;
+    case 'bankFailed':
+      return <FirstFetchFailedMessage page='home' connections={state.connections} />;
     case 'unread':
     case 'recalculating':
-    case 'bankFailed':
     case 'failed':
     case 'offline':
     case 'data':
@@ -175,8 +174,6 @@ function HomeBody({start, firstHome}: {start: Start; firstHome: FirstHome | null
     );
   const recalculating = state.is === 'recalculating';
   const messageOf = () => {
-    if (state.is === 'bankFailed')
-      return <FirstFetchFailedMessage page='home' connections={state.connections} />;
     if (recalculating) return <RecalculatingTotals currency={state.currency} />;
     if (state.is === 'unread' || !settings) return undefined;
     return asksForCurrency(settings) ? (
@@ -196,7 +193,7 @@ function HomeBody({start, firstHome}: {start: Start; firstHome: FirstHome | null
       }
       recalculating={recalculating}
       message={messageOf()}
-      isAwaited={awaitsTransactions(start.connections)}
+      arrival={arrivalOf(start.connections)}
       search={search}
       chosen={chosen}
       mayBeEmpty={start.mayBeEmpty}

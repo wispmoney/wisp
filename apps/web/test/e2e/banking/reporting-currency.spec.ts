@@ -609,6 +609,8 @@ test.describe('choosing the main currency', () => {
     await expect(home(page).spending).toHaveCount(0);
     await expect(home(page).latest).toHaveCount(0);
     const main = page.getByRole('main');
+    const tops: number[] = [];
+    const top = async () => (await boxOf(page.getByRole('region', {name: QUESTION}))).y;
     for (const [path, name] of [
       ['/', 'Home'],
       ['/trends', 'Trends'],
@@ -616,6 +618,7 @@ test.describe('choosing the main currency', () => {
     ]) {
       await page.goto(path);
       await expect(page.getByRole('region', {name: QUESTION})).toBeVisible();
+      tops.push(await top());
       await expect(main.getByRole('heading', {level: 1, name})).toBeVisible();
       await expect(main.locator('[data-outline]')).toHaveCount(0);
       await expect(
@@ -625,6 +628,8 @@ test.describe('choosing the main currency', () => {
     }
     await page.goto('/accounts');
     await expect(page.getByRole('region', {name: QUESTION})).toBeVisible();
+    tops.push(await top());
+    expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(1.5);
     await expect(main.getByRole('button', {name: /NL91|GB29|Example/}).first()).toBeVisible();
     await expect(main.getByRole('region', {name: 'Total balance'})).toHaveCount(0);
     await page.goto('/transactions');

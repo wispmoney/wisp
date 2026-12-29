@@ -3,8 +3,7 @@ import {type Ref, useState} from 'react';
 
 import {GroupTop} from '@/components/core/group-top';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
-import {LoneMessage} from '@/components/shared/lone-message';
-import {MessagePlace} from '@/components/shared/message-place';
+import {LoneMessage, MessageAbove} from '@/components/shared/lone-message';
 import {WaitingPage} from '@/components/shared/waiting-message';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
 import {isMessageAlone} from '@/features/banking/utils/page-state';
@@ -105,7 +104,7 @@ function TrendsReport({
   const currency = useCurrencyAnswer();
   const state = useTrendsState(currency);
   const message = trendsMessage(state);
-  const isOutline = Boolean(message) && state.is !== 'bankFailed';
+  const isOutline = Boolean(message);
   const report = {columns, room, calendar, period, choice, search, onChange, merchantRef};
 
   const header = (
@@ -140,7 +139,7 @@ function TrendsReport({
           {header}
           <GroupTop below={pinned}>
             <div className='[&_:is(a,button,[role=slider])]:scroll-mt-(--group-top)'>
-              <MessagePlace className='pt-2 pb-8'>{message}</MessagePlace>
+              <MessageAbove>{message}</MessageAbove>
               {isOutline ? (
                 <TrendsOutline {...report} />
               ) : (
