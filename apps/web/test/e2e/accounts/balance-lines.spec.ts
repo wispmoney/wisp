@@ -205,12 +205,11 @@ test("an import that ends the total's line early is named under it with its last
     const loading = await places();
     release();
     await expect(chart).toBeVisible();
-    await expect(
-      total
-        .getByRole('paragraph')
-        .filter({hasText: `Example Card has no data after ${shortLabel(lastDay, now)}`}),
-    ).toBeVisible();
-    await expect(total.getByRole('paragraph').locator('svg').first()).toHaveCSS(
+    const late = total
+      .getByRole('paragraph')
+      .filter({hasText: `Example Card has no data after ${shortLabel(lastDay, now)}`});
+    await expect(late).toBeVisible();
+    await expect(late.locator('svg').first()).toHaveCSS(
       'color',
       await themeColour(page, 'attention'),
     );
@@ -310,10 +309,7 @@ test('a picked range goes in the address and draws the line by day for 3 months 
   page,
   bankData,
 }) => {
-  const {accounts, headline, note, chart, range, latest, now} = await totalBalanceLine(
-    page,
-    bankData,
-  );
+  const {accounts, note, chart, range, latest, now} = await totalBalanceLine(page, bankData);
   await page.goto('/accounts');
   await expect(chart).toHaveAttribute('aria-valuemax', '12');
   await chart.focus();
@@ -341,15 +337,23 @@ test('a picked range goes in the address and draws the line by day for 3 months 
   await expect(page).toHaveURL(/\/accounts$/);
   await expect(chart).toHaveAttribute('aria-valuemax', '12');
 
-  const spaceAbove = async (figure: Locator, line: Locator) => {
-    const {y, height} = await boxOf(figure);
-    return Math.round((await boxOf(line)).y - y - height);
-  };
+  const sentenceToLine = async (scope: Locator) =>
+    Math.round(
+      (await boxOf(accounts.balanceLine(scope))).y - (await boxOf(accounts.balanceNote(scope))).y,
+    );
   await accounts.account('Example Checking').click();
   const ownLine = accounts.balanceLine(accounts.panel);
   await expect(ownLine).toHaveAttribute('aria-valuemax', '12');
   await animationsSettled(accounts.panel);
-  expect(await spaceAbove(accounts.panelBalance, ownLine)).toBe(await spaceAbove(headline, chart));
+  expect(await sentenceToLine(accounts.panel)).toBe(await sentenceToLine(accounts.total));
+
+  await page.setViewportSize({width: 430, height: 900});
+  await expect(ownLine).toHaveAttribute('aria-valuemax', '12');
+  await atLargeText(page, async () => {
+    await animationsSettled(accounts.panel);
+    const sentence = await boxOf(accounts.balanceNote(accounts.panel));
+    expect((await boxOf(ownLine)).y).toBeCloseTo(sentence.y + sentence.height, 0);
+  });
 });
 
 test('a failed read of the line says so in its place while the total and the accounts stay where they are, and Try again draws it', async ({
@@ -568,7 +572,12 @@ test.describe('in a fixed time zone', () => {
     const dayRequests: {from: string; to: string}[] = [];
     page.on('request', (request) => {
       const url = new URL(request.url());
-      if (url.pathname.endsWith('/balance-trend') && url.searchParams.get('interval') === 'day')
+      const isOwnLine = [...url.searchParams.values()].includes(bankAccounts[0].id);
+      if (
+        isOwnLine &&
+        url.pathname.endsWith('/balance-trend') &&
+        url.searchParams.get('interval') === 'day'
+      )
         dayRequests.push({from: url.searchParams.get('from')!, to: url.searchParams.get('to')!});
     });
     await page.clock.setFixedTime(new Date());
