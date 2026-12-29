@@ -510,6 +510,7 @@ test('a browser that refuses to store the choice leaves the switch off and says 
   await page.goto('/settings/preferences');
   const hide = page.getByRole('switch', {name: 'Hide amounts'});
   await expect(hide).not.toBeChecked();
+  await hide.scrollIntoViewIfNeeded();
   const place = await boxOf(hide);
   await page.evaluate(() => {
     const store = Reflect.get<Storage, 'setItem'>(Storage.prototype, 'setItem');
