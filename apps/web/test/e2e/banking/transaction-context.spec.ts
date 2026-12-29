@@ -132,6 +132,7 @@ for (const {what, transaction, value, reason} of [
     await details.category.click();
     await expect(details.findCategory).toBeVisible();
     await expect(details.categoryReason).toHaveText(reason);
+    await expect(details.findCategory).toHaveAccessibleDescription(reason.join());
   });
 
 for (const viewport of [
