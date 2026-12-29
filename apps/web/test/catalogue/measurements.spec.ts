@@ -38,20 +38,19 @@ type Theme = (typeof THEMES)[number];
 
 function toHex(value: string) {
   if (value === 'rgba(0, 0, 0, 0)') return 'transparent';
-  const srgb = value.match(/^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)\)$/);
+  const srgb = value.startsWith('color(srgb ') && value.match(/\d[\d.e-]*/g);
   const channels = srgb
-    ? srgb.slice(1).map((channel) => Number(channel) * 255)
+    ? srgb.map((channel) => Number(channel) * 255)
     : (value.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
   return `#${channels.map((channel) => Math.round(channel).toString(16).padStart(2, '0')).join('')}`;
 }
 
+const channel = (hex: string, i: number) => parseInt(hex.slice(i, i + 2) || 'ff', 16);
 const near = (a: string, b: string) =>
   a === b ||
   (a.startsWith('#') &&
     b.startsWith('#') &&
-    [1, 3, 5].every(
-      (i) => Math.abs(parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)) <= 1,
-    ));
+    [1, 3, 5, 7].every((i) => Math.abs(channel(a, i) - channel(b, i)) <= 1));
 
 const located = (sample: string) => (sample.startsWith('[') ? sample : `[data-sample="${sample}"]`);
 

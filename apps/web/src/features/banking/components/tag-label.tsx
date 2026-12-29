@@ -38,7 +38,7 @@ export function TagLabel({
     <span
       data-tag-label
       className={cn(
-        'inline-flex max-w-full min-w-0 items-center rounded-tag bg-label-ground align-top font-text whitespace-nowrap text-ink-soft',
+        'inline-flex max-w-full min-w-0 items-center rounded-tag bg-label-fill align-top font-text whitespace-nowrap text-ink-soft',
         label,
         wraps && 'items-baseline py-1 align-baseline leading-5 whitespace-normal',
       )}
