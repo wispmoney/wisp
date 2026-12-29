@@ -105,7 +105,7 @@ An **own transfer** or a currency exchange: money that moves between an owner's 
 _Avoid_: own transfer (for the pair), money movement; internal movement (in the UI)
 
 **Join**:
-Moving an **imported account** into the **synced account** it is the same as, after the owner connects that bank.
+Moving an **imported account** into the **synced account** it is the same as, after the owner connects that bank. For an hour the owner can undo it; the two are then **kept apart**.
 _Avoid_: link, merge, combine
 
 **Kept apart**:

@@ -36,6 +36,7 @@ import {removalVerb} from '../../utils/connection-removal';
 import {balanceText} from '../../utils/row-balance';
 import {useAccountChart} from '../use-account-chart';
 import {AccountImports, RecentTransactions} from './account-lists';
+import {JoinUndo} from './join-undo';
 import {RemoveAccountDialog} from './remove-account-dialog';
 import {RemoveConnectionDialog} from './remove-connection-dialog';
 
@@ -99,6 +100,7 @@ export function Overview({
         }
       />
       {canReconnect && <Reconnect connection={connection} freshness={freshness} />}
+      <JoinUndo account={account} />
       <div className='pb-4'>{line.chart}</div>
       <PropertyGroup>
         <PropertyRow label='Name' value={name} onClick={() => onEdit('name')} />

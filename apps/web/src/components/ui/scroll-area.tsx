@@ -145,22 +145,4 @@ function NativeScrollBar({orientation}: {orientation: 'vertical' | 'horizontal'}
   return null;
 }
 
-type NativeScrollerProps = React.ComponentPropsWithoutRef<'div'> & {'data-testid'?: string};
-
-function NativeScroller({className, children, ...props}: NativeScrollerProps) {
-  const view = React.useRef<HTMLDivElement>(null);
-  return (
-    <div className={cn('relative isolate flex min-h-0 flex-col', className)}>
-      <div
-        ref={view}
-        className='min-h-0 flex-1 fade-room overflow-y-auto overscroll-contain'
-        {...props}
-      >
-        {children}
-      </div>
-      <EdgeFades scroller={view} />
-    </div>
-  );
-}
-
-export {NativeScroller, ScrollArea, ScrollBar};
+export {ScrollArea, ScrollBar};
