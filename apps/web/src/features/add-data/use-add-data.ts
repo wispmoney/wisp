@@ -1,6 +1,6 @@
 import {createContext, useContext} from 'react';
 
-import type {ImportStep} from '@/features/file-import/components/use-file-import';
+import type {ImportStep} from '@/features/file-import/utils/import-step';
 import type {Opener} from '@/hooks/use-return-focus';
 import type {Connecting} from '@/utils/connecting-bank';
 

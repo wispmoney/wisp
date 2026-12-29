@@ -5,6 +5,7 @@ import {StepHint} from '@/components/core/step-page';
 import {realText} from '@/utils/account-numbers';
 
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
+import {buildingHome} from '../utils/import-step';
 import {pickedBank} from '../utils/picked-bank';
 import {accountQuestionKey} from '../utils/refusal-copy';
 import {ChangeColumnsStep} from './change-columns-step';
@@ -20,7 +21,7 @@ import {OpeningImport} from './opening-import';
 import {PreviewStep} from './preview-step';
 import {QuestionStep} from './question-step';
 import {BankRequestSentStep, TellUsYourBankStep} from './tell-us-your-bank';
-import {type FileImportController, buildingHome} from './use-file-import';
+import {type FileImportController} from './use-file-import';
 import {WorkingOutStep} from './working-out-step';
 
 export function FileImportSteps({

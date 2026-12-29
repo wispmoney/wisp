@@ -10,6 +10,7 @@ import {countLabel} from '@/utils/count-label';
 
 import {namesIn} from '../utils/found-accounts';
 import {fileRowsTitle, formatDateRange} from '../utils/import-format';
+import {FOUND_TITLE, type ImportStep, type LeftList} from '../utils/import-step';
 import {pickedBank} from '../utils/picked-bank';
 import {countsIn, hasNothingNew, totalIn} from '../utils/preview-counts';
 import {LOST_IMPORTS, type ShownFailure, problemWords} from '../utils/refusal-copy';
@@ -19,7 +20,6 @@ import {ImportBankMark} from './import-bank-mark';
 import {ImportButton} from './import-button';
 import {ImportFrame} from './import-frame';
 import {RowsWay} from './rows-page';
-import {FOUND_TITLE, type ImportStep, type LeftList} from './use-file-import';
 
 export function FoundStep({
   step,

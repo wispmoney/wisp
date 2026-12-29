@@ -17,11 +17,8 @@ import {NO_SEARCH} from '@/features/banking/utils/bank-search';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {useIsTellingBank} from '@/features/file-import/api/use-bank-request';
 import {FileImportSteps} from '@/features/file-import/components/file-import-steps';
-import {
-  BUSY,
-  type ImportPlace,
-  useFileImport,
-} from '@/features/file-import/components/use-file-import';
+import {type ImportPlace, useFileImport} from '@/features/file-import/components/use-file-import';
+import {BUSY} from '@/features/file-import/utils/import-step';
 import {addressKey} from '@/features/file-import/utils/step-address';
 import {useCurrentAccountId, useIsInSetup, useStatementBankId} from '@/hooks/use-current-account';
 import {useFailureReport} from '@/hooks/use-failure-report';

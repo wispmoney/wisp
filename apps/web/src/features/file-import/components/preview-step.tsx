@@ -19,6 +19,7 @@ import {currencyOptions} from '@/utils/currency-options';
 import {CURRENCY_SEARCH} from '@/utils/currency-search';
 
 import {readingWords} from '../utils/import-format';
+import {COLUMNS_TITLE, type ImportStep} from '../utils/import-step';
 import {
   END_CHECK_COPY,
   OTHER_BANK,
@@ -39,7 +40,6 @@ import {ImportBankMark} from './import-bank-mark';
 import {ImportFrame} from './import-frame';
 import {LayoutBankField} from './layout-bank-field';
 import {PreviewList, PreviewTotals} from './preview-rows';
-import {COLUMNS_TITLE, type ImportStep} from './use-file-import';
 
 const SAVE_FAILED = "Couldn't save these columns";
 const READ_FAILED = "Couldn't read your file again";

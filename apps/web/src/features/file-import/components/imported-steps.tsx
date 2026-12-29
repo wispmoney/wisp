@@ -3,12 +3,13 @@ import type {BankImportSummary} from '@wisp/contracts';
 import {dropFromFirstHome} from '@/utils/first-home';
 import {doneWords} from '@/utils/place-name';
 
+import type {ImportStep} from '../utils/import-step';
 import {addressKey} from '../utils/step-address';
 import {DuplicatesStep} from './duplicates-step';
 import {ImportedRowsStep} from './imported-rows-step';
 import {NeverSentStep} from './never-sent-step';
 import {RemoveStep, SummaryStep} from './summary-steps';
-import type {FileImportController, ImportStep} from './use-file-import';
+import type {FileImportController} from './use-file-import';
 
 export function ImportedSteps({
   step,

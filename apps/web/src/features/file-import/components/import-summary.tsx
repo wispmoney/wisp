@@ -7,6 +7,7 @@ import {Row} from '@/components/core/row';
 
 import {balanceToAsk} from '../utils/balance-copy';
 import {IMPORTED_ROWS_TITLE, possibleDuplicates} from '../utils/import-format';
+import type {LeftList} from '../utils/import-step';
 import {NEVER_SENT_COPY, NEVER_SENT_KINDS, neverSentCount} from '../utils/never-sent-rows';
 import {BalanceQuestion} from './balance-question';
 import {DecidedMatches} from './decided-matches';
@@ -14,7 +15,6 @@ import {ImportAccounts} from './import-accounts';
 import {MonthlyReminder} from './import-reminder';
 import {RowsWay} from './rows-page';
 import {StatementGaps} from './statement-gaps';
-import type {LeftList} from './use-file-import';
 import type {SummaryReads} from './use-summary-reads';
 
 export function ImportSummaryBody({

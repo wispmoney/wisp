@@ -11,6 +11,7 @@ import {countLabel} from '@/utils/count-label';
 import {useComputerLink} from '../api/use-computer-link';
 import {isOnlyOnWebsite} from '../utils/export-ways';
 import {formatFileSize, readingWords} from '../utils/import-format';
+import type {ImportStep} from '../utils/import-step';
 import {type PickedBankId, pickedBank} from '../utils/picked-bank';
 import {type RefusalCode, type ShownFailure} from '../utils/refusal-copy';
 import {LeadingComputerLink, QuietComputerLink} from './computer-link';
@@ -23,7 +24,6 @@ import {ImportProblem} from './import-failure';
 import {ImportFrame} from './import-frame';
 import {SupportedFiles} from './supported-files';
 import {useFileChoice} from './use-file-choice';
-import {type ImportStep} from './use-file-import';
 
 const KEPT = 'Wisp saves the transactions, not the file.';
 const NAMES_THE_FILES: readonly RefusalCode[] = ['unsupported_format', 'layout_limit_reached'];

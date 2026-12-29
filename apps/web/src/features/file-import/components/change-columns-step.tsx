@@ -31,6 +31,10 @@ import {
   misfitWords,
 } from '../utils/columns-draft';
 import {readingWords} from '../utils/import-format';
+import {
+  CHANGE_COLUMNS_TITLE,
+  type ChangeColumnsStep as ChangeColumnsStepState,
+} from '../utils/import-step';
 import {type ShownProposal, shownProposal} from '../utils/layout-mapping';
 import {type PickedBankId, pickedBank} from '../utils/picked-bank';
 import {layoutRefusal} from '../utils/refusal-copy';
@@ -40,10 +44,6 @@ import {DateReadings} from './date-readings';
 import {FileWords} from './file-words';
 import {ImportBankMark} from './import-bank-mark';
 import {ImportFrame} from './import-frame';
-import {
-  CHANGE_COLUMNS_TITLE,
-  type ChangeColumnsStep as ChangeColumnsStepState,
-} from './use-file-import';
 
 const READ_FAILED = "Couldn't read your file again";
 const LOST = 'The connection was lost while reading your file. Try again.';

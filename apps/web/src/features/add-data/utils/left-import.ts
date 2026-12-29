@@ -4,7 +4,7 @@ import {
   COLUMNS_TITLE,
   FOUND_TITLE,
   type ImportStep,
-} from '@/features/file-import/components/use-file-import';
+} from '@/features/file-import/utils/import-step';
 import {countLabel} from '@/utils/count-label';
 
 const STATES: Partial<Record<ImportStep['kind'], string>> = {

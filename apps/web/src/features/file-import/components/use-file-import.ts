@@ -1,12 +1,8 @@
 import {useQuery, useQueryClient} from '@tanstack/react-query';
 import type {
   BankConnection,
-  BankImportAccountQuestion,
   BankImportCorrectedLayoutProposal,
   BankImportDateFormat,
-  BankImportErrorCode,
-  BankImportLayoutProposal,
-  BankImportNeverSentKind,
   BankImportPreview,
   BankImportSummary,
   ConfirmBankImportLayoutProposalRequest,
@@ -25,11 +21,9 @@ import {hasNoData} from '@/features/banking/utils/first-fetch';
 import {useAwaitedRead} from '@/hooks/use-awaited-read';
 import {isInSetup, useCurrentAccount} from '@/hooks/use-current-account';
 import {useSaveSetup} from '@/hooks/use-first-setup';
-import {ROWS_AT_ONCE} from '@/hooks/use-grown-list';
 import {withoutAccountNumbers} from '@/utils/account-numbers';
 import {
   HttpError,
-  NetworkError,
   SessionChangedError,
   errorCode,
   isReportedElsewhere,
@@ -39,113 +33,37 @@ import {firstHomeOf, keepFirstHome} from '@/utils/first-home';
 
 import {useUpdateBankAccount} from '../api/use-bank-account-settings';
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
-import {LostImportError, useImportFiles} from '../api/use-import-files';
+import {useImportFiles} from '../api/use-import-files';
 import {useConfirmLayout, useCorrectLayout, useProposeLayout} from '../api/use-layout-proposals';
 import {usePreviewFiles} from '../api/use-preview-files';
-import {type ColumnsDraft, correctionOf, draftOf} from '../utils/columns-draft';
-import type {DuplicateAnswers} from '../utils/duplicate-answers';
+import {correctionOf, draftOf} from '../utils/columns-draft';
 import {importedAccountIds, typedAlias} from '../utils/found-accounts';
+import {toFailure} from '../utils/import-failure';
 import {summaryTitle} from '../utils/import-format';
+import {
+  ACCOUNT_QUESTION_TITLE,
+  BUSY,
+  COLUMNS_TITLE,
+  type ChangeColumnsStep,
+  type ColumnsStep,
+  FOUND_TITLE,
+  type ImportStep,
+  type ImportedStep,
+  type LeftList,
+  type OpenedAt,
+  type ReadingFrom,
+  type Refused,
+  type RowsView,
+  buildingHome,
+  isImported,
+  isList,
+  listOf,
+  newRowsView,
+} from '../utils/import-step';
 import {neverSentCount} from '../utils/never-sent-rows';
 import {type PickedBankId, isPickable, likelyPickerCountry} from '../utils/picked-bank';
-import {
-  type ImportFailure,
-  type ShownFailure,
-  describeRefusal,
-  refuseHere,
-  refuseUnread,
-  toBankImportError,
-} from '../utils/refusal-copy';
+import {type ShownFailure, describeRefusal, refuseHere, refuseUnread} from '../utils/refusal-copy';
 import {type ImportAddress, addressKey, importAddress} from '../utils/step-address';
-
-type Refused = Extract<ImportFailure, {kind: 'refused'}>;
-
-type FoundStep = {
-  kind: 'found';
-  files: File[];
-  accountChoices?: Record<string, string>;
-  bankId: PickedBankId;
-  importId: string;
-  preview: BankImportPreview;
-  names?: readonly string[];
-  failure?: ShownFailure;
-};
-type QuestionStep = {
-  kind: 'question';
-  files: File[];
-  code: BankImportErrorCode;
-  questions: BankImportAccountQuestion[];
-  answers?: Record<string, string>;
-};
-
-type ColumnsStep = {
-  kind: 'preview';
-  files: File[];
-  file: number;
-  failure: Refused;
-  proposal: BankImportLayoutProposal;
-  accountLine: number | null;
-  typed?: {bank?: string; otherBankName?: string; currency?: string};
-};
-export type ChangeColumnsStep = Omit<ColumnsStep, 'kind'> & {kind: 'change'; draft?: ColumnsDraft};
-
-type ChooseStep = {
-  kind: 'choose';
-  files: File[];
-  failure: ShownFailure | null;
-  refused?: readonly string[];
-  lost?: boolean;
-};
-
-type ReviewStep = {
-  kind: 'review';
-  summary: BankImportSummary;
-  at: number;
-  answers: DuplicateAnswers;
-};
-
-export type ReadingFrom = {answered?: QuestionStep | ColumnsStep; from?: ChooseStep};
-
-export type ImportStep =
-  | {kind: 'bank'}
-  | ChooseStep
-  | ({kind: 'reading'; files: File[]} & ReadingFrom)
-  | FoundStep
-  | {kind: 'importing'; files: File[]; found: FoundStep; fillsHome: boolean}
-  | QuestionStep
-  | {kind: 'proposing'; files: File[]; file: number; failure: Refused}
-  | ColumnsStep
-  | ChangeColumnsStep
-  | {kind: 'summary'; summary: BankImportSummary; said?: string}
-  | ReviewStep
-  | {kind: 'remove'; summary: BankImportSummary}
-  | {kind: 'listed'; summary: BankImportSummary}
-  | {kind: 'neverSent'; summary: BankImportSummary; list: BankImportNeverSentKind}
-  | {kind: 'tell'; back: ChooseStep}
-  | {kind: 'told'}
-  | {kind: 'opening'; to: OpenedAt; importId: string; question?: number; error?: unknown};
-
-type OpenedAt = 'summary' | 'duplicates' | 'remove' | 'rows' | 'not-added' | 'sync-removed';
-
-export type LeftList = 'rows' | BankImportNeverSentKind;
-
-type ImportedStep = Extract<
-  ImportStep,
-  {kind: 'summary' | 'review' | 'remove' | 'listed' | 'neverSent' | 'opening'}
->;
-
-const isImported = (step: ImportStep): step is ImportedStep =>
-  step.kind === 'opening' || 'summary' in step;
-
-type ListStep = Extract<ImportStep, {kind: 'listed' | 'neverSent'}>;
-
-const isList = (step: ImportStep | null): step is ListStep =>
-  step?.kind === 'listed' || step?.kind === 'neverSent';
-
-const listOf = (step: ImportStep | null, isListing: boolean): LeftList | null => {
-  if (step?.kind === 'neverSent') return step.list;
-  return isListing || step?.kind === 'listed' ? 'rows' : null;
-};
 
 export type ImportPlace = {
   show: (
@@ -157,19 +75,9 @@ export type ImportPlace = {
   isFirstRun: () => boolean;
 };
 
-export type RowsView = {typed: string; count: number; topRef: {current: number}};
-
-const newRowsView = (): RowsView => ({
-  typed: '',
-  count: ROWS_AT_ONCE,
-  topRef: {current: 0},
-});
-
 const START: ImportStep = {kind: 'bank'};
 const FRESH: ImportStep = {kind: 'choose', files: [], failure: null};
 const LOST: ImportStep = {...FRESH, lost: true};
-
-export const BUSY: readonly ImportStep['kind'][] = ['reading', 'importing', 'proposing'];
 
 const WAITING: readonly ImportStep['kind'][] = ['found', 'question', 'preview', 'change'];
 
@@ -181,10 +89,6 @@ const isUnsettled = (step: ImportStep) =>
 const isSameStep = (one: ImportStep, other: ImportStep) =>
   one.kind === other.kind && 'files' in one && 'files' in other && one.files === other.files;
 
-export const ACCOUNT_QUESTION_TITLE = 'Which account is this?';
-export const FOUND_TITLE = 'Check before you import';
-export const COLUMNS_TITLE = 'Check the columns';
-export const CHANGE_COLUMNS_TITLE = 'Change columns';
 const IMPORT_FAILED_TITLE = "Couldn't import these files";
 
 const NOTICE_IDS = {
@@ -193,29 +97,6 @@ const NOTICE_IDS = {
   found: 'bank-import-found',
   columns: 'bank-import-columns',
 };
-
-function toFailure(error: unknown, options: {mapper: boolean; file?: number}): ImportFailure {
-  if (error instanceof LostImportError)
-    return {
-      kind: 'failed',
-      error: error.reason,
-      toasted: false,
-      mayHaveArrived: true,
-    };
-  if (error instanceof HttpError && !(error instanceof NetworkError)) {
-    const refusal = toBankImportError(error.status, error.body);
-    if (refusal)
-      return describeRefusal(
-        options.file === undefined ? refusal : {...refusal, file: options.file},
-        options,
-      );
-  }
-  return {
-    kind: 'failed',
-    error,
-    toasted: error instanceof HttpError && error.toasted,
-  };
-}
 
 const noticeTitle = (failure: ShownFailure) => {
   if (failure.kind === 'refused') return failure.title;
@@ -226,9 +107,6 @@ const isReturn = (step: ImportStep) =>
   step.kind === 'choose' || (step.kind === 'found' && step.failure !== undefined);
 
 const CHECK: readonly ImportStep['kind'][] = ['found', 'importing'];
-
-export const buildingHome = (step: ImportStep, firstRun: boolean) =>
-  firstRun && step.kind === 'importing' && step.fillsHome ? step : null;
 
 const checkOf = ({
   files,
