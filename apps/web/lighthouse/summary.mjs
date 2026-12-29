@@ -5,6 +5,9 @@ const [dir = '.lighthouseci'] = process.argv.slice(2);
 const {assertMatrix} = JSON.parse(
   readFileSync(new URL('./lighthouserc.json', import.meta.url), 'utf8'),
 ).ci.assert;
+const machine = JSON.parse(readFileSync(join(dir, 'machine.json'), 'utf8'));
+// docs/ci-and-images.md, "Lighthouse on any runner": a machine measured too slow makes the check easier.
+const MAX_SPEED_UP_DURING_RUNS = 1.15;
 const METRICS = [
   ['largest-contentful-paint', 'LCP'],
   ['cumulative-layout-shift', 'CLS'],
@@ -33,9 +36,20 @@ for (const file of readdirSync(dir).filter((name) => /^lhr-.*\.json$/.test(name)
     const {pathname, search} = new URL(lhr.finalDisplayedUrl);
     errors.push(`${path} landed on ${pathname}${search}`);
   }
+  const slowdown = lhr.configSettings.throttling.cpuSlowdownMultiplier;
+  if (slowdown !== machine.cpuSlowdownMultiplier)
+    errors.push(`${path} ran with a CPU slowdown of ${slowdown}`);
   if (lhr.runtimeError) errors.push(`${path}: ${lhr.runtimeError.code}`);
   runsByPath.set(path, [...(runsByPath.get(path) ?? []), lhr]);
 }
+
+const indexDuringRuns = median(
+  [...runsByPath.values()].flat().map((lhr) => lhr.environment.benchmarkIndex),
+);
+if (indexDuringRuns > machine.benchmarkIndex * MAX_SPEED_UP_DURING_RUNS)
+  errors.push(
+    `The machine was measured at a benchmark index of ${machine.benchmarkIndex} but ran at ${indexDuringRuns}, so the CPU slowdown was too small. Run the job again.`,
+  );
 
 const rows = [...runsByPath].map(([path, lhrs]) => {
   const {requestedUrl} = lhrs[0];
@@ -64,6 +78,10 @@ const summary = [
   `| Page | Runs | ${METRICS.map(([, name]) => name).join(' | ')} |`,
   `| --- | --- | ${METRICS.map(() => '---').join(' | ')} |`,
   ...rows,
+  '',
+  '| Machine | Benchmark index | During the runs | CPU slowdown |',
+  '| --- | --- | --- | --- |',
+  `| This runner | ${machine.benchmarkIndex} | ${indexDuringRuns} | ${machine.cpuSlowdownMultiplier}x |`,
   ...(warned
     ? [
         '',
