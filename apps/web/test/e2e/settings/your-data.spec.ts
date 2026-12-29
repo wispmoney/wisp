@@ -423,7 +423,15 @@ test.describe('Your data', () => {
     await expect(exported.getByRole('button', {name: 'Export all data'})).toBeEnabled();
   });
 
-  test('the AI categorization switch shows the AI allowance under it while on, turns off at once, and the choice stays after a reload', async ({
+  const belowAiSwitch = async (page: Page) => {
+    const [above, below] = await Promise.all([
+      boxOf(page.getByRole('switch', {name: /Categorize with AI/})),
+      boxOf(page.getByRole('radio', {name: 'Dark'})),
+    ]);
+    return Math.round(below.y - above.y);
+  };
+
+  test('the AI categorization switch shows the AI allowance under it while on, turns off at once with nothing below it moving, and the choice stays after a reload', async ({
     page,
     freshAccount: _account,
   }) => {
@@ -443,28 +451,45 @@ test.describe('Your data', () => {
       'The AI chooses a category for new transactions.',
     );
     await expect(
-      settings.getByText('The AI can categorize 20,000 more transactions. 2,000 waiting', {
+      settings.getByText('The AI can categorize 20,000 more. 2,000 waiting', {
         exact: true,
       }),
     ).toBeVisible();
-    for (const size of [
-      {width: 1480, height: 682},
-      {width: 390, height: 844},
-    ]) {
-      await page.setViewportSize(size);
-      await expect(aiSwitch).toBeInViewport({ratio: 1});
-    }
+    const inEveryView = async () => {
+      const below: number[] = [];
+      for (const size of [
+        {width: 1480, height: 682},
+        {width: 390, height: 844},
+      ]) {
+        await page.setViewportSize(size);
+        await expect(aiSwitch).toBeInViewport({ratio: 1});
+        below.push(await belowAiSwitch(page));
+      }
+      return below;
+    };
+    const whileOn = await inEveryView();
+    const heightOn = (await boxOf(aiSwitch)).height;
     await settings.getByRole('link', {name: '2,000 waiting'}).click();
     await expect(page).toHaveURL(/\/transactions\?waiting=true/);
     await expect(filterChip(page, 'Waiting')).toBeVisible();
     await page.goBack();
 
-    await settings.getByText('Categorize with AI', {exact: true}).click();
-    await expect(aiSwitch).not.toBeChecked();
+    const save = await holdRequests(page, `${API_URL}/accounts/me`, {method: 'PATCH'});
+    try {
+      await settings.getByText('Categorize with AI', {exact: true}).click();
+      await expect(aiSwitch).not.toBeChecked();
+      await expect(aiSwitch).toHaveAccessibleDescription('Saving…');
+      expect(await belowAiSwitch(page)).toBe(whileOn[1]);
+      expect((await boxOf(aiSwitch)).height).toBe(heightOn);
+    } finally {
+      save();
+    }
     await expect(aiSwitch).toHaveAccessibleDescription(
       'Off. New transactions stay uncategorized until you choose their category.',
     );
     await expect(settings.getByRole('link', {name: /waiting$/})).toHaveCount(0);
+    expect(await inEveryView()).toEqual(whileOn);
+    expect((await boxOf(aiSwitch)).height).toBeGreaterThan(heightOn);
     expect(await pageScrollsSideways(page)).toBe(false);
 
     await page.reload();
@@ -473,7 +498,7 @@ test.describe('Your data', () => {
     await expect(page.getByRole('switch', {name: /Categorize with AI/})).toBeChecked();
   });
 
-  test('a failed change of the AI categorization switch goes back and says so, offline it says why it is off, and nothing under the allowance moves while it loads, fails and is loaded again', async ({
+  test('a failed change of the AI categorization switch goes back and says so, offline it says why it is off, and nothing under the allowance moves while the switch saves or the allowance loads, fails and is loaded again', async ({
     page,
     freshAccount: _account,
   }) => {
@@ -488,7 +513,13 @@ test.describe('Your data', () => {
     const settings = settingsDialog(page).root;
     const aiSwitch = page.getByRole('switch', {name: /Categorize with AI/});
     const waiting = settings.getByRole('link', {name: '2,000 waiting'});
-    await expect(settings).toContainText('The AI can categorize 20,000 more transactions.');
+    await expect(settings).toContainText('The AI can categorize 20,000 more.');
+    await expect(waiting).toBeVisible();
+    for (const width of [500, 480, 460, 440, 420, 320]) {
+      await page.setViewportSize({width, height: 852});
+      expect(await waiting.evaluate((link) => link.getClientRects().length)).toBe(1);
+    }
+    const loaded = await belowAiSwitch(page);
     const refuse = await holdRequests(page, `${API_URL}/accounts/me`, {
       method: 'PATCH',
       then: (route) => fulfillError(route, 500),
@@ -496,7 +527,8 @@ test.describe('Your data', () => {
     try {
       await aiSwitch.click();
       await expect(aiSwitch).toHaveAccessibleDescription('Saving…');
-      await expect(settings).toContainText('The AI can categorize 20,000 more transactions.');
+      await expect(settings).toContainText('The AI can categorize 20,000 more.');
+      expect(await belowAiSwitch(page)).toBe(loaded);
     } finally {
       refuse();
     }
@@ -504,19 +536,14 @@ test.describe('Your data', () => {
       "Couldn't save the setting. Try again.",
     );
     await expect(aiSwitch).toBeChecked();
+    expect(await belowAiSwitch(page)).toBe(loaded);
     await page.context().setOffline(true);
     await expect(aiSwitch).toBeDisabled();
     await expect(settings).toContainText(/Offline\s· Connect to save/);
+    expect(await belowAiSwitch(page)).toBe(loaded);
     await page.context().setOffline(false);
     await expect(aiSwitch).toBeEnabled();
 
-    const theme = settings.getByRole('radio', {name: 'Dark'});
-    const belowSwitch = async () => {
-      const [above, below] = await Promise.all([boxOf(aiSwitch), boxOf(theme)]);
-      return Math.round(below.y - above.y);
-    };
-    await expect(waiting).toBeVisible();
-    const loaded = await belowSwitch();
     const release = await holdRequests(page, ALLOWANCE, {
       then: (route) => fulfillError(route, 500),
     });
@@ -526,17 +553,17 @@ test.describe('Your data', () => {
       await page.clock.install({time: Date.now() + 25 * 60 * 60 * 1000});
       await page.reload();
       await expect(settings.getByText('Loading your AI allowance')).toHaveCount(1);
-      expect(await belowSwitch()).toBe(loaded);
+      expect(await belowAiSwitch(page)).toBe(loaded);
     } finally {
       release();
       releaseCounts();
     }
     await pastTheRetries(page, settings.getByText("Couldn't load your AI allowance"));
     await expect(waiting).toBeVisible();
-    expect(await belowSwitch()).toBe(loaded);
+    expect(await belowAiSwitch(page)).toBe(loaded);
     await page.unroute(ALLOWANCE);
     await settings.getByRole('button', {name: 'Try again'}).click();
-    await expect(settings).toContainText('The AI can categorize 20,000 more transactions.');
-    expect(await belowSwitch()).toBe(loaded);
+    await expect(settings).toContainText('The AI can categorize 20,000 more.');
+    expect(await belowAiSwitch(page)).toBe(loaded);
   });
 });

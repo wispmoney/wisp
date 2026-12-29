@@ -1,11 +1,10 @@
-const TYPING =
-  ":is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'], [type='submit'], [type='reset'], [type='file'], [type='color']), textarea, [contenteditable='true']):focus";
+import {focusedTextField} from '@/utils/focused-text-field';
 
 export function marksTyping() {
   const mark = (isTyping: boolean) =>
     document.documentElement.toggleAttribute('data-typing', isTyping);
   const follow = () => {
-    const isTyping = document.querySelector(TYPING) !== null;
+    const isTyping = focusedTextField(document) !== null;
     mark(isTyping);
     if (isTyping) fieldLeaves.observe(document.body, {childList: true, subtree: true});
     else fieldLeaves.disconnect();

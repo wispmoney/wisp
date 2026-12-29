@@ -97,7 +97,7 @@ type Shown = {
 };
 
 const demo: Shown = {
-  allowanceWords: 'The AI can categorize 20,000 more transactions.',
+  allowanceWords: 'The AI can categorize 20,000 more.',
   waitingLinks: 0,
   card: 'Example Card',
 };
@@ -108,8 +108,7 @@ const worstCase = {
     timeZone: 'America/Argentina/Buenos_Aires',
   }),
   allowance: {left: 0, max: 1_000_000, dailyRefill: 25_000} satisfies AiAllowance,
-  allowanceWords:
-    'The AI can categorize 0 more transactions. Every day 25,000 are added, up to 1,000,000.',
+  allowanceWords: 'The AI can categorize 0 more. Every day 25,000 are added, up to 1,000,000.',
   waiting: {waiting: 987_654, waitingUntil: '2026-12-05', waitingLast: '2027-03-14'},
   waitingLinks: 1,
   waitingEmail: {
