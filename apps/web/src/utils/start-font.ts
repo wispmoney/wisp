@@ -1,3 +1,5 @@
+export const TITLE_FONT = 'Newsreader Variable';
+
 export const hasFont = (family: string) => document.fonts.check(`1em "${family}"`);
 
 export const startFont = (family: string) =>

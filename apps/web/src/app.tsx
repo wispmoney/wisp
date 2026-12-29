@@ -2,7 +2,6 @@ import {onlineManager} from '@tanstack/react-query';
 import {RouterProvider} from '@tanstack/react-router';
 import React, {useEffect, useState} from 'react';
 
-import {BrandSymbol} from '@/components/core/brand-symbol';
 import {Notices} from '@/components/core/notices';
 import {CantOpen} from '@/components/shared/layout/cant-open';
 import {useAppOpenBankRefresh} from '@/features/banking/api/use-app-open-bank-refresh';
@@ -18,7 +17,7 @@ import {checkWispAnswers, markSignedIn} from '@/utils/api';
 import {startAfreshForAnother} from './query-client';
 import {router} from './router';
 
-type Shown = {screen: 'splash' | 'inside' | 'outside'} | {screen: 'cant-open'; error: unknown};
+type Shown = {screen: 'waiting' | 'inside' | 'outside'} | {screen: 'cant-open'; error: unknown};
 
 export function App() {
   const isOnline = useConnection();
@@ -42,12 +41,13 @@ export function App() {
     if (isAuthenticated) markSignedIn();
   }, [isAuthenticated]);
 
-  const [last, setLast] = useState<Shown>({screen: 'splash'});
+  const [last, setLast] = useState<Shown>({screen: 'waiting'});
   const next = (): Shown => {
     if (!isAuthenticated && last.screen === 'outside') return last;
     if (isUnavailable || (!isOnline && !isAuthenticated)) return {screen: 'cant-open', error};
-    if (isPending) return last.screen === 'cant-open' ? last : {screen: 'splash'};
-    if (isSavedSessionUnconfirmed && isOnline && !wasSavedSessionShown()) return {screen: 'splash'};
+    if (isPending) return last.screen === 'cant-open' ? last : {screen: 'waiting'};
+    if (isSavedSessionUnconfirmed && isOnline && !wasSavedSessionShown())
+      return {screen: 'waiting'};
     return {screen: isAuthenticated ? 'inside' : 'outside'};
   };
   const shown = next();
@@ -72,9 +72,9 @@ export function App() {
 
   const page = () => {
     if (shown.screen === 'cant-open') return <CantOpen error={shown.error} onTryAgain={tryAgain} />;
-    if (shown.screen === 'splash') return <LoadingScreen />;
+    if (shown.screen === 'waiting') return null;
     return (
-      <React.Suspense fallback={<LoadingScreen />}>
+      <React.Suspense fallback={null}>
         <RouterProvider router={router} context={{isAuthenticated, isEmailVerified}} />
       </React.Suspense>
     );
@@ -85,16 +85,5 @@ export function App() {
       <Notices aboveDock={isAuthenticated && !!isEmailVerified} />
       {page()}
     </>
-  );
-}
-
-function LoadingScreen() {
-  return (
-    <div className='flex h-dvh items-center justify-center bg-paper'>
-      {/* Motion: starts a fade at opacity 0.001, which Chrome counts as the first paint. */}
-      <div className='animate-loading-logo motion-reduce:[animation-duration:0s]'>
-        <BrandSymbol size='splash' />
-      </div>
-    </div>
   );
 }

@@ -2,10 +2,11 @@ import {format} from 'date-fns';
 import {CircleAlert} from 'lucide-react';
 import {type KeyboardEvent, type ReactNode, useRef, useState} from 'react';
 
+import {weekday} from '@/utils/calendar-days';
 import {cn} from '@/utils/cn';
-import {daysAfter, daysBetween} from '@/utils/day-labels';
 import {parseCalendarDate} from '@/utils/month';
 
+import {type CalendarRows, calendarWeeks, weekHeight} from './calendar-weeks';
 import {FittingText, type FittingTexts} from './fitting-text';
 import {type AmountLength, type DayAmount, useAmountLength} from './use-amount-length';
 import {useWide} from './use-wide';
@@ -22,7 +23,6 @@ export type PaymentDay = {
   spoken: string;
   isLate?: boolean;
 };
-export type CalendarRows = {late: readonly string[]; high?: readonly string[]};
 
 type PaymentCalendarProps = {
   label: string;
@@ -38,9 +38,6 @@ type PaymentCalendarProps = {
 };
 
 const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const weekday = (day: string) => (parseCalendarDate(day).getDay() + 6) % 7;
-const mondayOf = (day: string) => daysAfter(day, -weekday(day));
-const weekFrom = (monday: string) => daysBetween(monday, daysAfter(monday, WEEK.length - 1));
 const MOST_MARKS = {wide: 3, compact: 2} as const;
 
 const DAY =
@@ -163,20 +160,10 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
   const box = useRef<HTMLDivElement>(null);
   const [focused, setFocused] = useState<string>();
 
-  const thisWeek = mondayOf(today);
-  const mondays = daysBetween(thisWeek, to).filter((day) => weekday(day) === 0);
-  const lateWeeks = rows.late.map(mondayOf).filter((monday) => monday < thisWeek);
-  const earlier = look === 'wide' ? [...new Set(lateWeeks)].sort() : [];
-  const weeks = [...earlier, ...mondays].map(weekFrom);
+  const {weeks, lowWeeks} = calendarWeeks({rows, to, today, isWide: look === 'wide'});
   const isLate = (day: string) =>
     day < today && (waits ? rows.late.includes(day) : payments.has(day));
   const isShown = (day: string) => (day >= today && day <= to) || isLate(day);
-  const lowWeeks = weeks.filter(
-    (week, index) =>
-      (index === 0 || index === weeks.length - 1) &&
-      rows.high &&
-      !week.some((day) => rows.high!.includes(day)),
-  );
   const lowEndOf = (week: string[]) => {
     if (!lowWeeks.includes(week)) return undefined;
     return week === weeks[0] ? 'first' : 'last';
@@ -188,11 +175,6 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
     .filter((day) => !inLowWeek(day))
     .flatMap((day) => payments.get(day)!.kinds.flatMap(({amount}) => amount ?? []));
   const {ruler, hasRoom, length} = useAmountLength(whole, look, amounts);
-  const heightOf = (week: string[]) => {
-    if (lowWeeks.includes(week)) return 'var(--spacing-day-low)';
-    return hasRoom ? 'var(--spacing-day-full)' : 'var(--spacing-day)';
-  };
-
   const tabStop =
     [focused, chosen].find((day) => day && pressable.includes(day)) ??
     pressable.find((day) => day >= today) ??
@@ -315,22 +297,17 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
 
   return (
     <div ref={whole} className='relative font-text'>
-      <div
-        aria-hidden
-        className='grid grid-cols-7 gap-day-gap py-1.5 text-center text-tick text-ink-quiet wide:pb-3'
-      >
-        {WEEK.map((name, index) => (
-          <span key={name} data-day-room={index === 0 || undefined} className='truncate'>
-            {name}
-          </span>
-        ))}
-      </div>
+      <WeekDays />
       <div
         ref={box}
         role='group'
         aria-label={label}
         aria-busy={waits || undefined}
-        style={{gridTemplateRows: weeks.map(heightOf).join(' ')}}
+        style={{
+          gridTemplateRows: weeks
+            .map((week) => weekHeight(lowWeeks.includes(week), hasRoom))
+            .join(' '),
+        }}
         className='grid grid-cols-7 gap-day-gap text-center max-wide:[--spacing-cell-mark:var(--spacing-day-mark)]'
       >
         {weeks.flatMap((week) => week.map((day) => cell(day, lowEndOf(week))))}
@@ -351,6 +328,22 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
           </span>
         ))}
       </span>
+    </div>
+  );
+}
+
+export function WeekDays() {
+  return (
+    <div
+      aria-hidden
+      data-stands
+      className='grid grid-cols-7 gap-day-gap py-1.5 text-center text-tick text-ink-quiet wide:pb-3'
+    >
+      {WEEK.map((name, index) => (
+        <span key={name} data-day-room={index === 0 || undefined} className='truncate'>
+          {name}
+        </span>
+      ))}
     </div>
   );
 }
