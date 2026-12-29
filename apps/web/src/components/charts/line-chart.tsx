@@ -155,9 +155,11 @@ export function LineChart({
                   mask={`url(#${ids}-veil)`}
                 />
                 {isAlone && count > 1 && (
-                  <path
-                    d={`${line} h0.01`}
-                    fill='none'
+                  <line
+                    x1={start}
+                    x2={start + 0.01}
+                    y1={y(drawn[0].cents)}
+                    y2={y(drawn[0].cents)}
                     stroke='var(--color-paper)'
                     strokeWidth='14'
                     strokeLinecap='round'

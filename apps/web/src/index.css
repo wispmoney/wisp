@@ -1736,7 +1736,7 @@
   column-gap: calc(var(--spacing) * 6);
   @apply text-link;
   &:not(:has([data-variant='soft'])) {
-    margin-block: calc((1lh - var(--spacing-link)) / 2);
+    margin-block: calc((var(--text-row--line-height) * var(--text-row) - var(--spacing-link)) / 2);
   }
 }
 
