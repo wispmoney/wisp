@@ -68,11 +68,11 @@ function AiAllowance() {
   return (
     <div className='border-t border-rule py-3.5 font-text text-detail text-pretty text-ink-quiet'>
       {failure && (
-        <FailedLoad size='line' isInRow title="Couldn't load your allowance" failure={failure} />
+        <FailedLoad size='line' isInRow title="Couldn't load your AI allowance" failure={failure} />
       )}
       {!failure && !data && (
         <>
-          <span className='sr-only'>Loading your allowance</span>
+          <span className='sr-only'>Loading your AI allowance</span>
           <p>
             <WordBone words={ALLOWANCE_ROOM} />
           </p>

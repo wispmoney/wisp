@@ -6,7 +6,7 @@ import {matchesSearch} from '@/utils/text-search';
 export type PickedBankId = string | null;
 
 export const UNTESTED_NOTE =
-  "No file from this bank has been read yet. If one can't be read straight away, you'll be asked to check its columns once.";
+  'No file from this bank has been read before. You may have to check its columns once.';
 
 export function pickedBank(id: PickedBankId): Bank | null {
   return BANK_LIST.find((bank) => bank.id === id) ?? null;

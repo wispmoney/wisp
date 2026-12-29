@@ -18,7 +18,7 @@ import {importAccountName, useKnownAccounts} from './use-known-accounts';
 
 export const NoImports = () => (
   <p className='py-3 font-text text-copy text-pretty text-ink-quiet'>
-    No imports yet. Import a statement file from your bank to add its transactions.
+    No imports yet. Add a statement from your bank.
   </p>
 );
 

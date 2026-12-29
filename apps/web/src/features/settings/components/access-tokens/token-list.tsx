@@ -88,7 +88,7 @@ export function TokenList({
                   leading={<Mark icon={<KeyRound />} />}
                   title={
                     <>
-                      <span className='sr-only'>Revoke </span>
+                      <span className='sr-only'>Delete </span>
                       {token.name}
                     </>
                   }

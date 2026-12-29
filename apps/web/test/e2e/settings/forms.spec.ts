@@ -234,11 +234,11 @@ for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
     field: labelled('New email'),
     typed: 'next@example.com',
     more: withPassword,
-    submit: 'Send verification link',
+    submit: 'Send confirmation link',
     busy: 'Sending…',
     url: `${API_URL}/auth/change-email/request`,
     method: 'POST',
-    said: "Couldn't send a verification link. Try again.",
+    said: "Couldn't send the link. Try again.",
     whyOff: /^Offline\s· Connect to send$/,
   },
   {
@@ -342,9 +342,9 @@ for (const {name, open, start, next, back} of [
     start: async (form: Locator, password: string) => {
       await labelled('New email')(form).fill('next@example.com');
       await withPassword(form, password);
-      await press('Send verification link')(form.page());
+      await press('Send confirmation link')(form.page());
     },
-    next: (form: Locator) => form.getByText('Verification link sent to'),
+    next: (form: Locator) => form.getByText('Confirmation link sent to'),
     back: labelled('New email'),
   },
 ])

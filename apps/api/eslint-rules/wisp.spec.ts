@@ -114,6 +114,8 @@ ruleTester.run('wisp/request-limits', wisp.rules['request-limits'], {
 	invalid: [
 		{code: "import {SlidingWindowLimiter} from '@core/rate-limit/sliding-window-limiter';", errors: 1},
 		{code: "import {SlidingWindowLimiter as Limiter} from '../rate-limit/sliding-window-limiter';", errors: 1},
+		{code: "import {SkipThrottle, Throttle} from '@nestjs/throttler';", errors: 1},
+		{code: "import {SkipThrottle as Unlimited} from '@nestjs/throttler';", errors: 1},
 	],
 });
 

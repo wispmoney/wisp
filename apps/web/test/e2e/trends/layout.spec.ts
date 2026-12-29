@@ -54,6 +54,7 @@ import {
   expectTheme,
   outside,
   storeTheme,
+  unevenWords,
 } from '../../utils/layout';
 import {
   categorySpent,
@@ -61,6 +62,7 @@ import {
   expectPeriodControlsFit,
   merchantIdOf,
   shownPeriod,
+  viewed,
 } from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -412,6 +414,9 @@ async function expectViewsFit(
       expect.soft(await brokenAmounts(page)).toEqual([]);
       await inside();
     });
+    await page.setViewportSize({width: width < 1000 ? 360 : 1480, height: 1000});
+    expect.soft(await unevenWords(viewed(page, view).delta), address).toEqual([]);
+    await page.setViewportSize({width, height: 1000});
   }
   expect(errors).toEqual([]);
 }
@@ -509,7 +514,7 @@ async function expectAllMerchantsFit(page: Page, layout: Layout) {
   await expectLoaded(page);
   await fitsAtBothSizes('closed');
   await line.click();
-  await expect(line).toHaveAccessibleName("Couldn't load them. Try again");
+  await expect(line).toHaveAccessibleName("Couldn't load more. Try again");
   await fitsAtBothSizes('failed');
   failing = false;
   await line.click();

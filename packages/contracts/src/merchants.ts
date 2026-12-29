@@ -9,7 +9,6 @@ import {
 	type BankTransactionCashFlowQuery,
 	type CashFlowInterval,
 	type ComparedSpending,
-	type ListScopeQuery,
 	type PeriodInterval,
 	type PeriodScopable,
 	type ReportPeriodQuery,
@@ -34,8 +33,7 @@ export const MERCHANT_GROUP_ID_PATTERN = '^[bk]_[0-9a-f]{32}$';
  * `BRAND` groups every merchant key identified with one company: its own brands and the products it sells under other
  * names. `MERCHANT` is one merchant key, such as a person.
  */
-export const MERCHANT_GROUP_KINDS = ['BRAND', 'MERCHANT'] as const;
-export type MerchantGroupKind = (typeof MERCHANT_GROUP_KINDS)[number];
+export type MerchantGroupKind = 'BRAND' | 'MERCHANT';
 
 export const MERCHANT_LIST_DEFAULT_LIMIT = 50;
 export const MERCHANT_LIST_MAX_LIMIT = 100;
@@ -90,12 +88,10 @@ export type MerchantGroupsResponse = {
 };
 
 /**
- * `GET /merchants` query with a scope: the groups with rows on the scope's accounts, totalled through its last counted
- * day. When the scope carries a period, the rows are of its days, and `from` and `to` narrow them further.
+ * `GET /merchants` with a scope: the groups with rows on the scope's accounts, totalled through its last counted day; no
+ * merchants when nothing in the days asked for is counted. When the scope carries a period, the rows are of its days,
+ * and `from` and `to` narrow them further.
  */
-export type ScopableMerchantGroupsQuery = MerchantGroupsQuery & ListScopeQuery;
-
-/** `GET /merchants` with a scope; no merchants when nothing in the days asked for is counted. */
 export type ScopedMerchantGroupsResponse = MerchantGroupsResponse & {
 	/** Groups of `total` with net spending, which come first in the list. */
 	totalWithSpending: number;
@@ -149,7 +145,7 @@ export type MerchantGroup = MerchantGroupListItem & {
 /** `GET /merchants/:id/periods` query; the same window rules as cash flow. */
 export type MerchantGroupPeriodsQuery = BankTransactionCashFlowQuery;
 
-export type MerchantGroupPeriod = {
+type MerchantGroupPeriod = {
 	start: string;
 	end: string;
 	complete: boolean;

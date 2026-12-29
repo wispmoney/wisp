@@ -5,6 +5,7 @@ import {
   type ReactNode,
   type RefObject,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -102,6 +103,7 @@ type SearchListProps = Shared &
 export function SearchList(props: SearchListProps) {
   const {label, empty, instead, defaultQuery, maxLength, onQueryChange, multiple = false} = props;
   const {clearable = false, folded, leadsOn = false, off = false, line, answer, ownScroll} = props;
+  const lineId = useId();
   const [fills] = useState(Boolean(answer?.pending || answer?.searches));
   const saves = props.multiple ? undefined : props.saves;
   const [query, setQuery] = useState(defaultQuery ?? '');
@@ -117,7 +119,7 @@ export function SearchList(props: SearchListProps) {
   const showHighlighted = (_: unknown, {reason, index}: Combobox.Root.HighlightEventDetails) => {
     if (reason !== 'keyboard') return;
     const option = list.current!.querySelectorAll('[role="option"]')[index];
-    (option ?? list.current!.querySelector('input')).scrollIntoView({block: 'nearest'});
+    (option ?? list.current!.querySelector('input')!).scrollIntoView({block: 'nearest'});
   };
   const change = (next: SearchItem | SearchItem[] | null) => {
     if (saves || off) return;
@@ -263,6 +265,7 @@ export function SearchList(props: SearchListProps) {
           {line && (
             <div
               ref={keepsLineRoom}
+              id={lineId}
               className='pb-2 font-text text-detail text-pretty text-ink-quiet'
             >
               {line}
@@ -271,7 +274,12 @@ export function SearchList(props: SearchListProps) {
           <SearchField
             label={label}
             maxLength={maxLength}
-            input={<Combobox.Input onKeyDownCapture={clearFirst} />}
+            input={
+              <Combobox.Input
+                aria-describedby={line ? lineId : undefined}
+                onKeyDownCapture={clearFirst}
+              />
+            }
             onClear={clearable && query ? clear : undefined}
             fromRow={wasFolded}
           />
