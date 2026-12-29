@@ -41,6 +41,7 @@ import {
 import {placedOn, recordPlaces} from '../../utils/placed';
 import {waitForOfflineShell} from '../../utils/saved-data';
 import {categoryRows, spentFigure} from '../../utils/trends';
+import {LOGIN_PAGE} from '../../utils/url';
 
 type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
@@ -627,7 +628,7 @@ test('logout removes saved Home data and prevents an offline reload from reopeni
     )
     .toBe(true);
   await settingsDialog(page).logOut();
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(LOGIN_PAGE);
   await page.clock.runFor(1100);
   expect(await readCache(page)).toBe(null);
   expect(await rowCounts()).toEqual([]);

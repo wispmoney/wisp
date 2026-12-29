@@ -4,6 +4,7 @@ import {expect, loginSettings, settingsDialog, sidebar, test} from '../../fixtur
 import {fulfillError, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {OTHER_DEVICE, logInOnOtherDevice} from '../../utils/other-device';
 import {countAfterToasts, toasts} from '../../utils/toasts';
+import {LOGIN_PAGE} from '../../utils/url';
 
 const deviceConfirmation = (page: Page) =>
   page.getByRole('alertdialog', {name: `Log out ${OTHER_DEVICE}?`});
@@ -237,5 +238,5 @@ test('this device can be logged out offline', async ({page, context}) => {
   await expect(loginSettings(page).thisDevice).toBeVisible();
   await context.setOffline(true);
   await loginSettings(page).logOutDevice(loginSettings(page).thisDevice);
-  await expect(page).toHaveURL(/\/login/);
+  await expect(page).toHaveURL(LOGIN_PAGE);
 });

@@ -17,6 +17,7 @@ import {expectSaidOnce, expectUnrecognizedFailures} from '../../utils/access-pag
 import {expectAccessible} from '../../utils/accessibility';
 import {errorReply} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
+import {LOGIN_PAGE} from '../../utils/url';
 
 test.describe('Signup on a touch screen', () => {
   test.use({hasTouch: true, isMobile: true});
@@ -140,7 +141,7 @@ test.describe('Signup', () => {
 
     test('should redirect to login on link click', async ({page}) => {
       await signupForm(page).logIn.click();
-      expect(page.url()).toContain('/login');
+      await expect(page).toHaveURL(LOGIN_PAGE);
     });
   });
 

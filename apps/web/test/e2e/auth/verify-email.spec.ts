@@ -30,7 +30,7 @@ import {
   watchPlaces,
 } from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
-import {withSearchParams} from '../../utils/url';
+import {LOGIN_PAGE, withSearchParams} from '../../utils/url';
 
 const verifyEmailUrl = (params: object) => withSearchParams('/verify-email', params);
 
@@ -374,7 +374,7 @@ test.describe('Email Verification', () => {
       await linkTab.goto(verifyEmailUrl({email, code}));
 
       await expect(verifyEmailForm(linkTab).password).toBeVisible();
-      await expect(page).toHaveURL(/\/login/);
+      await expect(page).toHaveURL(LOGIN_PAGE);
       expect(confirmations()).toBe(0);
     });
 

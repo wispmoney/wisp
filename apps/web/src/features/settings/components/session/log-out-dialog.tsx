@@ -13,14 +13,12 @@ import {deviceState} from '../../utils/device-state';
 import {formatMoment} from '../../utils/format-settings-date';
 import {useClosesWhileBusy} from '../use-closes-while-busy';
 
-type Others = {tokensStay: boolean};
-export type Leaving = Session | Others;
+export type Leaving = Session | 'others';
 
 const DEVICE_FAILED = "Couldn't log out the device. Try again.";
 const OTHERS_FAILED = "Couldn't log out the other devices. Try again.";
 
-const isOthers = (leaving: Leaving): leaving is Others => 'tokensStay' in leaving;
-const keyOf = (leaving: Leaving) => (isOthers(leaving) ? 'others' : leaving.id);
+const keyOf = (leaving: Leaving) => (leaving === 'others' ? leaving : leaving.id);
 
 type Question = {
   title: string;
@@ -47,17 +45,17 @@ const DeviceFacts = ({session}: {session: Session}) => (
   </div>
 );
 
-function useQuestion(leaving: Leaving): Question {
+function useQuestion(leaving: Leaving, tokensStay: boolean): Question {
   const {revokeSession, isLoggingOut} = useRevokeSession();
   const {revokeAllSessions, isPending: areOthersLeaving} = useRevokeAllSessions();
   const {logOut, isPending: isThisLeaving} = useLogOut();
-  if (isOthers(leaving))
+  if (leaving === 'others')
     return {
       title: 'Log out other devices',
       detail: (
         <>
           Log out every device except this one?
-          {leaving.tokensStay && <span className='block'>Access tokens keep working.</span>}
+          {tokensStay && <span className='block'>Access tokens keep working.</span>}
         </>
       ),
       confirm: 'Log out others',
@@ -80,11 +78,13 @@ function useQuestion(leaving: Leaving): Question {
 
 export function LogOutDialog({
   leaving,
+  tokensStay,
   open,
   onClose,
   returnTo,
 }: {
   leaving: Leaving;
+  tokensStay: boolean;
   open: boolean;
   onClose: () => void;
   returnTo: () => HTMLElement | null;
@@ -99,7 +99,7 @@ export function LogOutDialog({
     worksOffline = false,
     failed,
     run,
-  } = useQuestion(leaving);
+  } = useQuestion(leaving, tokensStay);
   const {
     failure,
     close,

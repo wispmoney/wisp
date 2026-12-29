@@ -2,6 +2,7 @@ import {type ParsedLocation, createRouter} from '@tanstack/react-router';
 
 import {BrokenPage} from './components/shared/layout/broken-page';
 import {NotFound} from './components/shared/layout/not-found';
+import {currentAddressOf} from './features/settings/utils/settings-address';
 import {routeTree} from './routeTree.gen';
 import {noticeBrowserMovesBefore} from './utils/browser-moved-page';
 import {followAmountsInOtherTabs} from './utils/hidden-amounts';
@@ -23,6 +24,8 @@ export const router = noticeBrowserMovesBefore(() =>
     scrollToTopSelectors: [PAGE_SCROLLER],
   }),
 );
+
+export const shownAddress = () => currentAddressOf(router.state.location);
 
 keepPageScrollForBack(router);
 followAmountsInOtherTabs();
