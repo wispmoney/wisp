@@ -1,9 +1,4 @@
 {
-  "src/features/banking/components/bank-logo.tsx": {
-    "design/values": {
-      "count": 5
-    }
-  },
   "src/features/banking/utils/bank-transaction-category-meta.ts": {
     "design/values": {
       "count": 69

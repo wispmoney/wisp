@@ -1,4 +1,4 @@
-import type {BankArtwork} from '../components/bank-logo';
+import type {BankArtwork} from '../components/bank-mark';
 
 export type ReportAccount = {
   id: string;

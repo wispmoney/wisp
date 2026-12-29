@@ -144,10 +144,6 @@
   --color-warning-muted: var(--warning-muted);
   --color-scrim: var(--scrim);
 
-  --color-bank-logo-plate: var(--bank-logo-plate);
-  --color-bank-logo-plate-foreground: var(--bank-logo-plate-foreground);
-  --color-bank-logo-plate-border: var(--bank-logo-plate-border);
-
   --color-category-housing: var(--category-housing);
   --color-category-home-improvement: var(--category-home-improvement);
   --color-category-groceries: var(--category-groceries);
@@ -2478,9 +2474,6 @@
     --bgColor-danger-muted: var(--red-3);
     --bgColor-danger-emphasis: var(--red-11);
     --bgColor-backdrop: var(--grey-dark-1);
-    --bgColor-plate: var(--grey-1);
-    --fgColor-onPlate: var(--grey-12);
-    --borderColor-plate: var(--grey-6);
 
     --borderColor-default: var(--grey-5);
     --borderColor-emphasis: var(--grey-10);
@@ -2553,9 +2546,6 @@
     --bgColor-danger-muted: var(--red-dark-3);
     --bgColor-danger-emphasis: var(--red-dark-11);
     --bgColor-backdrop: var(--grey-dark-0);
-    --bgColor-plate: var(--grey-3);
-    --fgColor-onPlate: var(--grey-12);
-    --borderColor-plate: var(--grey-6);
 
     --borderColor-default: var(--grey-dark-5);
     --borderColor-emphasis: var(--grey-dark-10);
@@ -2638,10 +2628,6 @@
     --warning: var(--bgColor-warning-emphasis);
     --warning-muted: var(--bgColor-warning-muted);
     --scrim: var(--bgColor-backdrop);
-
-    --bank-logo-plate: var(--bgColor-plate);
-    --bank-logo-plate-foreground: var(--fgColor-onPlate);
-    --bank-logo-plate-border: var(--borderColor-plate);
 
     --category-housing: var(--categoryColor-housing);
     --category-home-improvement: var(--categoryColor-home-improvement);

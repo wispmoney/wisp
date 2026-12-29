@@ -1,10 +1,10 @@
+import {CreditCard, Landmark, PiggyBank, Wallet} from 'lucide-react';
+
 import {Figure} from '@/components/core/figure';
 import {Mark} from '@/components/core/mark';
 import {Row} from '@/components/core/row';
 import {useAccountName} from '@/features/banking/api/use-account-names';
-import {AccountTypeIcon} from '@/features/banking/components/account-tiles';
-import type {BankArtwork} from '@/features/banking/components/bank-logo';
-import {BankMark} from '@/features/banking/components/bank-mark';
+import {type BankArtwork, BankMark} from '@/features/banking/components/bank-mark';
 import {accountBankName} from '@/features/banking/utils/account-bank-name';
 import type {AccountFreshness} from '@/features/banking/utils/account-freshness';
 import type {AccountEntry} from '@/features/banking/utils/account-groups';
@@ -78,4 +78,13 @@ export function AccountRow({
       />
     </li>
   );
+}
+
+// ISO 20022: cash account type codes, such as SVGS for savings, CARD for a card and CACC for a current account.
+function AccountTypeIcon({type}: {type: string | null}) {
+  const code = type?.toUpperCase();
+  if (code === 'SVGS') return <PiggyBank />;
+  if (code === 'CARD') return <CreditCard />;
+  if (code === 'CACC') return <Wallet />;
+  return <Landmark />;
 }

@@ -1,5 +1,4 @@
-import type {BankArtwork} from './bank-logo';
-import {BankMark} from './bank-mark';
+import {type BankArtwork, BankMark} from './bank-mark';
 
 export function AccountMark({
   account: {bankName, artwork},
