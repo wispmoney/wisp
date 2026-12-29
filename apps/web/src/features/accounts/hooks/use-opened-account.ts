@@ -1,6 +1,7 @@
 import {useNavigate, useRouter} from '@tanstack/react-router';
 import {useCallback, useEffect, useRef} from 'react';
 
+import type {BalanceRange} from '@/features/banking/utils/balance-range';
 import {useHistoryStepBack} from '@/hooks/use-history-step-back';
 import {useListedRow} from '@/hooks/use-listed-row';
 import {useShownEntry, withoutOpener} from '@/hooks/use-shown-entry';
@@ -11,8 +12,6 @@ import {
   keepInPlace,
   keepRowInView,
 } from '@/utils/page-scroller';
-
-import type {BalanceRange} from '../utils/balance-range';
 
 declare module '@tanstack/react-router' {
   interface HistoryState {

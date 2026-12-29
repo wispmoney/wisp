@@ -12,6 +12,6 @@ export const AllHiddenMessage = ({page}: {page: MessagePage}) =>
       size='page'
       title={TITLE}
       detail='Show one to see its figures here.'
-      step={<OpenAccounts page={page} />}
+      step={<OpenAccounts />}
     />
   );
