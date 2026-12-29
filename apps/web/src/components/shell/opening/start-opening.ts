@@ -2,6 +2,7 @@ import {amountsHaveRoom, calendarWeeks, weekHeight} from '@/components/core/cale
 import {WIDEST_STAND_IN, lineFit} from '@/components/core/line-fit';
 import {daysAfter} from '@/utils/calendar-days';
 import {IN_SETUP, LOW_WEEKS, readKnownSizes} from '@/utils/known-sizes';
+import {hasRowCounts} from '@/utils/remembered-counts';
 import {TITLE_FONT, hasFont, startFont} from '@/utils/start-font';
 import {readStorage} from '@/utils/storage';
 import {SAVED_DATA_KEY} from '@/utils/storage-keys';
@@ -63,8 +64,15 @@ function keepRows(section: Element | null, count: number | undefined) {
   for (let at = count ?? rows.length; at < rows.length; at++) rows[at].remove();
 }
 
+const hasHomeCounts = () =>
+  hasRowCounts('home', [
+    ...['categories', 'standsOut', 'due', 'latest'],
+    ...(isInWideWindow() ? ['accounts'] : []),
+  ]);
+
 function keepRooms(frame: HTMLElement, page: OpeningKind) {
   const sizes = readKnownSizes();
+  if (!hasHomeCounts()) frame.querySelectorAll('[data-sized]').forEach((part) => part.remove());
   const hasSameLayout =
     sizes[`${page}.windowWidth`] === innerWidth && sizes[`${page}.textSize`] === textSizeNow();
   keepRows(frame.querySelector('[data-mix]'), sizes.accountMix);
