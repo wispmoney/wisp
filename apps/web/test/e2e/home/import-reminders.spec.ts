@@ -31,6 +31,7 @@ import {
   layoutShifts,
   watchPlaces,
 } from '../../utils/layout';
+import {withPushKey} from '../../utils/push-device';
 import {refocus} from '../../utils/saved-data';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
@@ -501,6 +502,7 @@ test('on a phone, the reminders load in rows as high as the real ones', async ({
   bankData,
 }) => {
   await page.setViewportSize({width: 390, height: 844});
+  await withPushKey(page);
   await statementFiles(bankData);
   await page.goto('/settings/notifications');
   await expect(emails(page).getByRole('switch')).toHaveCount(3);
