@@ -5,9 +5,10 @@ import {
 } from '@wisp/contracts';
 
 import {TextField} from '@/components/core/field';
+import {nameFromBank} from '@/features/banking/utils/bank-account-name';
 import {withoutAccountNumbers} from '@/utils/account-numbers';
 
-import {nameFromBank, useNameEdit} from '../../hooks/use-name-edit';
+import {useNameEdit} from '../../hooks/use-name-edit';
 import {EditStep} from './edit-step';
 
 export function NameStep({

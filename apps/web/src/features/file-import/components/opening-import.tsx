@@ -1,6 +1,7 @@
 import {FailedLoad} from '@/components/core/failed-load';
 import {LineBone} from '@/components/core/line-bone';
 import {RowBones} from '@/components/core/row-bones';
+import {LoadingLabel} from '@/components/shared/loading';
 
 import {ImportFrame} from './import-frame';
 
@@ -10,7 +11,7 @@ const PHONE_BONES = 12;
 export function LoadingImport() {
   return (
     <div role='status'>
-      <span className='sr-only'>Loading your import…</span>
+      <LoadingLabel>Loading your import…</LoadingLabel>
       <RowBones count={FIRST_BONES} />
       <div className='wide:hidden'>
         <RowBones count={PHONE_BONES - FIRST_BONES} />
