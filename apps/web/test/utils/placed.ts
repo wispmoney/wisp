@@ -61,6 +61,24 @@ export const recordPlaces = (page: Page, {outsideRegions = false} = {}) =>
     requestAnimationFrame(look);
   }, outsideRegions);
 
+export async function pinOnArrival(page: Page, heading: string) {
+  const list = await page.evaluateHandle((text) => {
+    const arrived = new Promise<{pin: string; firstSeenAt: number}>((resolve) => {
+      new MutationObserver((_, observer) => {
+        const found = [...document.querySelectorAll('main h2')].find(
+          ({textContent}) => textContent === text,
+        );
+        if (!found) return;
+        observer.disconnect();
+        const pin = getComputedStyle(found.closest('header')!).top;
+        requestAnimationFrame(() => resolve({pin, firstSeenAt: found.getBoundingClientRect().y}));
+      }).observe(document.body, {childList: true, subtree: true});
+    });
+    return {arrived};
+  }, heading);
+  return () => list.evaluate(({arrived}) => arrived);
+}
+
 export async function placedOn(page: Page) {
   await nextFrames(page);
   const placed = await page.evaluate(() => [...window.__placed.values()]);
