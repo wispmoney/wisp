@@ -17,7 +17,7 @@ export function ImportFrame({
   title: string;
   description?: ReactNode;
   body?: ReactNode;
-} & Pick<ComponentProps<typeof StepPage>, 'art' | 'side' | 'foot' | 'holdsFoot'>) {
+} & Pick<ComponentProps<typeof StepPage>, 'art' | 'side' | 'room' | 'foot' | 'holdsFoot'>) {
   const kicker = useKicker(setupStep);
   return (
     <StepPage kicker={kicker} title={title} intro={description} data-testid='import-step' {...page}>
