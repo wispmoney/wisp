@@ -376,7 +376,7 @@ test.describe('What a page says before it has data', () => {
       });
       await page.goto('/transactions?search=bakery');
       await expect(transactionList(page).noMatches).toBeVisible();
-      await page.getByRole('button', {name: 'Clear search', exact: true}).click();
+      await transactionList(page).clearSearch.click();
       await expect(page.getByRole('heading', {name: FAILED})).toBeVisible();
       await expect(page.getByRole('heading', {name: NOTHING})).toHaveCount(0);
       await expect(page.getByRole('status').filter({hasText: /./})).toHaveText([FAILED]);

@@ -64,8 +64,19 @@ export function accountFreshness({
   return {tone: 'ok', label: `Synced ${timeAgo(now - Date.parse(synced))}`, action: null};
 }
 
-export function attentionCount(connections: BankConnection[], now: number, bankSync: boolean) {
-  return connections.filter((connection) => connectionProblem(connection, now, bankSync)).length;
+export type UrgentTone = 'attention' | 'negative';
+
+export const strongestTone = (tones: (UrgentTone | undefined)[]): UrgentTone =>
+  tones.includes('negative') ? 'negative' : 'attention';
+
+export function banksInNeed(connections: BankConnection[], now: number, bankSync: boolean) {
+  const problems = connections.flatMap(
+    (connection) => connectionProblem(connection, now, bankSync) ?? [],
+  );
+  return {
+    count: problems.length,
+    tone: strongestTone(problems.map(({tone}) => (tone === 'expired' ? 'negative' : 'attention'))),
+  };
 }
 
 export function connectionProblem(
@@ -115,9 +126,14 @@ export function connectionProblem(
   return null;
 }
 
+export const URGENT_LOOK: Record<UrgentTone, string> = {
+  attention: 'text-attention',
+  negative: 'text-negative',
+};
+
 export const PROBLEM_LOOK: Partial<Record<AccountFreshness['tone'], string>> = {
-  warning: 'text-attention',
-  expired: 'text-negative',
+  warning: URGENT_LOOK.attention,
+  expired: URGENT_LOOK.negative,
 };
 
 function importedFreshness(

@@ -21,7 +21,7 @@ import {
 import {AllHiddenMessage} from '@/features/banking/components/all-hidden-message';
 import {FirstFetchFailedMessage} from '@/features/banking/components/first-fetch-failed';
 import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
-import {attentionCount, coveredThroughOf} from '@/features/banking/utils/account-freshness';
+import {banksInNeed, coveredThroughOf} from '@/features/banking/utils/account-freshness';
 import {groupAccounts, importedBesideSync} from '@/features/banking/utils/account-groups';
 import type {BalanceRange} from '@/features/banking/utils/balance-range';
 import {isConnectedBank, newestSyncedConnection} from '@/features/banking/utils/bank-sync-status';
@@ -228,7 +228,7 @@ function Accounts({search}: AccountsPageProps) {
   };
   const title = (
     <AccountsTitle
-      attention={attentionCount(connections, now, bankSync)}
+      attention={banksInNeed(connections, now, bankSync)}
       total={total}
       showTotal={pastTotal}
     />

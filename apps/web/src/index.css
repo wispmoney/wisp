@@ -210,6 +210,7 @@
   --color-paper: #fffdfc;
   --color-surface: #f4f0f2;
   --color-rule: #ebe3e6;
+  --color-sheet-edge: transparent;
   --color-action: #98335a;
   --color-on-action: var(--color-paper);
   --color-tint: #f6e8ed;
@@ -218,6 +219,8 @@
   --color-row-selected-hover: color-mix(in srgb, var(--color-ink) 4%, var(--color-row-selected));
   --color-row-selected-press: color-mix(in srgb, var(--color-ink) 8%, var(--color-row-selected));
   --color-label-ground: color-mix(in srgb, var(--color-ink) 7%, var(--color-paper));
+  --color-label-fill: color-mix(in srgb, var(--color-ink) 7%, transparent);
+  --color-label-fill-tinted: var(--color-paper);
   --color-day-lit: color-mix(in srgb, var(--color-ink) 5%, var(--color-surface));
   --color-bone: color-mix(in srgb, var(--color-ink-quiet) 14%, var(--color-paper));
   --color-spending: #c13360;
@@ -875,7 +878,7 @@
   --radius-bar: 26px;
   --radius-bar-action: 24px;
 
-  --shadow-float: 0 12px 58px #0f234323;
+  --shadow-float: 0 12px 58px #0f234323, inset 0 var(--spacing-hairline) var(--color-sheet-edge);
   --shadow-dock: 0 4px 22px #19001121, inset 0 1px 1px #fff3;
   --shadow-bar: 0 10px 42px #24162429, inset 0 1px 0 #ffffff17;
   --blur-dock: 20px;
@@ -2050,6 +2053,7 @@
   }
   @variant tinted-row {
     --row-fill: var(--color-row-selected);
+    --color-label-fill: var(--color-label-fill-tinted);
   }
   &[data-highlighted]:where(:not([data-search-list]:not([data-marks-row]) *)) {
     --row-fill: var(--color-row-hover);
@@ -2078,6 +2082,7 @@
   }
   &:active:is(:enabled, a):not([aria-disabled='true']) {
     --row-fill: var(--color-row-selected);
+    --color-label-fill: var(--color-label-fill-tinted);
   }
   @variant open-row {
     &::before {
@@ -2094,6 +2099,7 @@
   @media (pointer: coarse) {
     [data-presses-row]:active &:enabled:not([aria-disabled='true']) {
       --row-fill: var(--color-row-selected);
+      --color-label-fill: var(--color-label-fill-tinted);
     }
     @variant tinted-row {
       [data-presses-row]:active &:enabled:not([aria-disabled='true']) {
@@ -2789,8 +2795,7 @@
     label {
     cursor: pointer;
   }
-  ::-webkit-calendar-picker-indicator,
-  ::-webkit-search-cancel-button {
+  ::-webkit-calendar-picker-indicator {
     cursor: pointer;
   }
   /* Safari: a text field has no cursor of its own; in Chrome a date field has the arrow. */
@@ -3002,6 +3007,7 @@
     --color-paper: #0d0c0d;
     --color-surface: #211f21;
     --color-rule: #302c2e;
+    --color-sheet-edge: var(--color-rule);
     --color-action: #ffa7be;
     --color-tint: #3c2b32;
     --color-preview-light-paper: #fffdfc;
@@ -3017,6 +3023,8 @@
     --color-ribbon-glint: #ffe1e7;
     --color-row-selected: #241b20;
     --color-label-ground: color-mix(in srgb, var(--color-ink) 11%, var(--color-paper));
+    --color-label-fill: color-mix(in srgb, var(--color-ink) 11%, transparent);
+    --color-label-fill-tinted: var(--color-label-fill);
     --color-spending: #ff93ad;
     --color-usual: #a1919c;
     --bar-tip: 58%;

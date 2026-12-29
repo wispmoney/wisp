@@ -48,7 +48,7 @@ export function TagList() {
       <p
         role='status'
         className={cn(
-          'pt-1 font-text text-copy text-balance wrap-anywhere text-ink-soft',
+          'pt-1 font-text text-copy text-pretty wrap-anywhere text-ink-soft',
           said !== null && 'pinned-paper -top-(--under-lid) z-20 pb-1 short:top-auto',
         )}
       >
