@@ -166,3 +166,68 @@ test('an imported account can be deleted only once its imports are counted, and 
   await expect(facts).toHaveText(['Example Card', '3', '1']);
   await expect(confirm).toBeEnabled();
 });
+
+test('an import shared with a deleted account counts as going with the other one, which waits for that count', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  await importedCard(page);
+  await page.goto('/accounts');
+  const accounts = accountsPage(page);
+  await expect(accounts.accounts).toHaveCount(2);
+  await accounts.accounts.filter({hasNotText: 'Example Card'}).click();
+  await accounts.panel.getByRole('button', {name: 'Delete account'}).click();
+  await accounts.typedDelete.fill('DELETE');
+  const other = page.getByRole('alertdialog').getByRole('button', {name: 'Delete account'});
+  await expect(other).toBeEnabled();
+  const url = `${API_URL}/bank-imports`;
+  const release = await holdRequests(page, url, {
+    method: 'GET',
+    then: (route) => fulfillJson<ErrorResponse>(route, TOO_MANY_REQUESTS, 429),
+  });
+  const dialog = page.getByRole('alertdialog', {name: 'Delete Example Card?'});
+  const confirm = dialog.getByRole('button', {name: 'Delete account'});
+  const facts = dialog.getByRole('definition');
+  try {
+    await other.click();
+    await expect(accounts.panel).toHaveCount(0);
+    await accounts.account('Example Card').click();
+    await accounts.panel.getByRole('button', {name: 'Delete account'}).click();
+    await accounts.typedDelete.fill('DELETE');
+    await expect(facts).toHaveText(['Example Card', '3', '…']);
+    await expect(confirm).toBeDisabled();
+  } finally {
+    release();
+  }
+  await expect(dialog).toContainText("Couldn't load your imports");
+  await expect(confirm).toBeDisabled();
+  await page.unroute(url);
+  await dialog.getByRole('button', {name: 'Try again'}).click();
+  await expect(facts).toHaveText(['Example Card', '3', '2']);
+  await expect(confirm).toBeEnabled();
+});
+
+test('an imported account deleted while another of its steps is open closes the panel', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  await importedCard(page);
+  const {accounts, dialog} = await askToDelete(page);
+  const release = await holdRequests(page, `${API_URL}/bank-connections/*/accounts/*`, {
+    method: 'DELETE',
+  });
+  try {
+    await accounts.typedDelete.fill('DELETE');
+    await dialog.getByRole('button', {name: 'Delete account'}).click();
+    await expect.poll(() => release.held.length).toBe(1);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await accounts.edit('Name').click();
+    await expect(accounts.accountName).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(page.getByText('Example Card deleted with its 3 transactions')).toBeVisible();
+  await expect(accounts.panel).toHaveCount(0);
+  await expect(page).toHaveURL(/\/accounts$/);
+});

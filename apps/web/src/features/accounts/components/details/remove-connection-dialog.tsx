@@ -1,14 +1,20 @@
 import type {BankConnection, BankConnectionRemoveRequest} from '@wisp/contracts';
-import {useEffect, useEffectEvent, useState} from 'react';
+import {useEffect, useState} from 'react';
 
 import {ChoiceRows} from '@/components/core/choice-rows';
 import {Dialog} from '@/components/core/dialog';
+import {FailedLoad} from '@/components/core/failed-load';
 import {notice} from '@/components/core/notice';
 import {useBankRemoval} from '@/features/banking/api/running-bank-removal';
+import {
+  bankConnectionsQueryOptions,
+  useGetAllBankConnections,
+} from '@/features/banking/api/use-get-all-bank-connections';
 import {useBankConnectionRefreshState} from '@/features/banking/api/use-refresh-bank-connection';
 import {isSyncInProgress} from '@/features/banking/utils/bank-sync-status';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureReport} from '@/hooks/use-failure-report';
+import {useFreshAnswer} from '@/hooks/use-fresh-answer';
 import {offlineReason} from '@/utils/offline-reason';
 
 import {useDeleteBankConnection} from '../../api/use-delete-bank-connection';
@@ -40,12 +46,10 @@ export function RemoveConnectionDialog({
   connection,
   open,
   onOpenChange,
-  onRemoved,
 }: {
   connection: BankConnection;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onRemoved: (removal: {kept: boolean}) => void;
 }) {
   const online = useIsOnline();
   const [choice, setChoice] = useState<Choice>('keep');
@@ -66,18 +70,23 @@ export function RemoveConnectionDialog({
   const {deleteBankConnection} = useDeleteBankConnection();
   const running = useBankRemoval(connection.id, 'pending');
   const removed = useBankRemoval(connection.id, 'success');
-  const onGone = useEffectEvent(onRemoved);
-  useEffect(() => {
-    if (removed) onGone({kept: removed.keepAccounts === true});
-  }, [removed]);
   const {isPending: isRefreshing} = useBankConnectionRefreshState(connection.id);
   const isRunning = running !== undefined;
   const chooses = offersKeeping(connection);
   const keeps = chooses && (running ? running.keepAccounts === true : choice === 'keep');
   const words = keeps ? KEEPING : DELETING;
   const syncs = !isRunning && (isRefreshing || isSyncInProgress(connection));
-  const count = connection.bankAccounts.length;
-  const accounts = count === 1 ? 'account and its' : `${count} accounts and their`;
+  const {bankConnections, ...read} = useGetAllBankConnections();
+  const {answer, failure: countFailure} = useFreshAnswer(
+    {...read, data: bankConnections},
+    {
+      queryKey: bankConnectionsQueryOptions.queryKey,
+      open,
+      sending: isRunning || removed !== undefined,
+    },
+  );
+  const count = answer?.find(({id}) => id === connection.id)?.bankAccounts.length;
+  const accounts = count === 1 ? 'account and its' : `${count ?? '…'} accounts and their`;
 
   const remove = async () => {
     const report = failure.attempt(failedIn(words));
@@ -108,7 +117,7 @@ export function RemoveConnectionDialog({
       negative={!keeps}
       busy={isRunning}
       busyLabel={words.pending}
-      blocked={syncs || !(keeps || isDeleteTyped(typed))}
+      blocked={count === undefined || syncs || !(keeps || isDeleteTyped(typed))}
       whyOff={online || isRunning ? undefined : offlineReason('delete')}
       failure={failure.inPlace}
       onConfirm={() => void remove()}
@@ -135,6 +144,9 @@ export function RemoveConnectionDialog({
             },
           ]}
         />
+      )}
+      {countFailure && (
+        <FailedLoad size='line' title="Couldn't load your accounts" failure={countFailure} />
       )}
       {!keeps && (
         <ConfirmDelete

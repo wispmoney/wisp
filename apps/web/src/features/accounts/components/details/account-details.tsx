@@ -1,12 +1,14 @@
 import {BANK_CONNECTION_ERROR_COPY} from '@wisp/contracts';
 import {FileQuestion} from 'lucide-react';
-import {useState} from 'react';
+import {useEffect, useEffectEvent, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {Layer, type LayerProps} from '@/components/core/layer';
 import {StateBlock} from '@/components/core/state-block';
 import {StepMovement} from '@/components/core/step-movement';
+import {useBankRemoval} from '@/features/banking/api/running-bank-removal';
 import type {AccountEntry} from '@/features/banking/utils/account-groups';
+import {useIsAccountRemoval} from '@/features/file-import/api/use-bank-account-settings';
 import {useOpenersIn} from '@/hooks/use-opener';
 
 import {BalanceStep} from './balance-step';
@@ -49,6 +51,7 @@ export function AccountDetails({accountId, entry, alreadyOpen, ...props}: Accoun
   return (
     <Session
       key={shown.accountId}
+      accountId={shown.accountId}
       open={open}
       entry={shown.entry}
       alreadyOpen={shown.alreadyOpen}
@@ -57,7 +60,16 @@ export function AccountDetails({accountId, entry, alreadyOpen, ...props}: Accoun
   );
 }
 
+function useIsDeleted(accountId: string, entry: AccountEntry | undefined) {
+  const [connectionId, setConnectionId] = useState(entry?.connection.id);
+  if (entry && entry.connection.id !== connectionId) setConnectionId(entry.connection.id);
+  const withBank = useBankRemoval(connectionId, 'success');
+  const alone = useIsAccountRemoval(accountId, 'success');
+  return alone || (withBank !== undefined && withBank.keepAccounts !== true);
+}
+
 function Session({
+  accountId,
   open,
   entry,
   banks,
@@ -66,7 +78,12 @@ function Session({
   returnTo,
   onClose,
   ...context
-}: Omit<AccountDetailsProps, 'accountId'> & {open: boolean}) {
+}: AccountDetailsProps & {accountId: string; open: boolean}) {
+  const isDeleted = useIsDeleted(accountId, entry);
+  const close = useEffectEvent(onClose);
+  useEffect(() => {
+    if (isDeleted) close();
+  }, [isDeleted]);
   const [visit, setVisit] = useState<{step: Step}>(DETAILS);
   const {step} = visit;
   const [footer, setFooter] = useState<HTMLDivElement | null>(null);
@@ -95,14 +112,7 @@ function Session({
     const {account, connection} = entry;
     switch (step) {
       case 'details':
-        return (
-          <Overview
-            entry={entry}
-            onEdit={(part) => setVisit({step: part})}
-            onClose={onClose}
-            {...context}
-          />
-        );
+        return <Overview entry={entry} onEdit={(part) => setVisit({step: part})} {...context} />;
       case 'name':
         return <NameStep account={account} connection={connection} footer={footer} onDone={done} />;
       case 'bank':

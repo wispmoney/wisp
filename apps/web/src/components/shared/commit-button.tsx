@@ -20,6 +20,7 @@ export function CommitButton({
   busy,
   busyLabel = 'Saving…',
   disabled = false,
+  locked,
   status,
   failure,
   negative = false,
@@ -33,6 +34,7 @@ export function CommitButton({
   busy: boolean;
   busyLabel?: string;
   disabled?: boolean;
+  locked?: boolean;
   status?: string | null;
   failure: string | null;
   negative?: boolean;
@@ -56,6 +58,7 @@ export function CommitButton({
         busy={busy}
         busyLabel={busyLabel}
         disabled={disabled}
+        locked={locked}
         onClick={onClick}
       >
         {children}

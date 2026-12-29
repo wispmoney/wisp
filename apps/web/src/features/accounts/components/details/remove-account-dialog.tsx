@@ -1,4 +1,3 @@
-import {useIsMutating} from '@tanstack/react-query';
 import type {BankAccount, BankConnection} from '@wisp/contracts';
 import {useEffect, useState} from 'react';
 
@@ -8,18 +7,24 @@ import {FailedLoad} from '@/components/core/failed-load';
 import {notice} from '@/components/core/notice';
 import {useAccountName} from '@/features/banking/api/use-account-names';
 import {
-  REMOVE_BANK_ACCOUNT_KEY,
+  useIsAccountRemoval,
   useRemoveBankAccount,
   useUpdateBankAccount,
 } from '@/features/file-import/api/use-bank-account-settings';
-import type {useBankImports} from '@/features/file-import/api/use-bank-imports';
+import {
+  bankImportsQueryOptions,
+  type useBankImports,
+} from '@/features/file-import/api/use-bank-imports';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureReport} from '@/hooks/use-failure-report';
-import {useHeldFailure} from '@/hooks/use-held-failure';
+import {useFreshAnswer} from '@/hooks/use-fresh-answer';
 import {countLabel} from '@/utils/count-label';
 import {offlineReason} from '@/utils/offline-reason';
 
-import type {useAccountTransactions} from '../../api/use-account-transactions';
+import {
+  accountTransactionsKey,
+  type useAccountTransactions,
+} from '../../api/use-account-transactions';
 import {isDeleteTyped} from '../../utils/delete-word';
 import {ConfirmDelete} from './confirm-delete';
 
@@ -30,7 +35,6 @@ type RemoveAccountDialogProps = {
   transactions: ReturnType<typeof useAccountTransactions>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onRemoved: () => void;
 };
 
 export function RemoveAccountDialog({
@@ -40,7 +44,6 @@ export function RemoveAccountDialog({
   transactions,
   open,
   onOpenChange,
-  onRemoved,
 }: RemoveAccountDialogProps) {
   const name = useAccountName()(account);
   const online = useIsOnline();
@@ -64,20 +67,23 @@ export function RemoveAccountDialog({
   }, [open, trackDeleting, trackHiding]);
   const {removeBankAccount} = useRemoveBankAccount();
   const {updateBankAccount, isPending: isHiding} = useUpdateBankAccount();
-  const isDeleting =
-    useIsMutating({
-      mutationKey: REMOVE_BANK_ACCOUNT_KEY,
-      predicate: ({state}) =>
-        (state.variables as {accountId?: string} | undefined)?.accountId === account.id,
-    }) > 0;
-  const transactionCount = transactions.data?.pages[0]?.total;
-  const importCount = imports.data?.filter(
+  const isDeleting = useIsAccountRemoval(account.id, 'pending');
+  const isDeleted = useIsAccountRemoval(account.id, 'success');
+  const asking = {open, sending: isDeleting || isDeleted};
+  const {answer: counted, failure: transactionFailure} = useFreshAnswer(transactions, {
+    ...asking,
+    queryKey: accountTransactionsKey(account.id),
+  });
+  const {answer: listed, failure: importFailure} = useFreshAnswer(imports, {
+    ...asking,
+    queryKey: bankImportsQueryOptions.queryKey,
+  });
+  const transactionCount = counted?.pages[0]?.total;
+  const importCount = listed?.filter(
     ({accounts}) => accounts.length > 0 && accounts.every(({id}) => id === account.id),
   ).length;
   const countsImports = imports.state !== 'off';
   const isCounted = transactionCount !== undefined && (!countsImports || importCount !== undefined);
-  const transactionFailure = useHeldFailure(transactions);
-  const importFailure = useHeldFailure(imports);
   const ref = {connectionId: connection.id, accountId: account.id};
 
   const remove = async () => {
@@ -96,7 +102,6 @@ export function RemoveAccountDialog({
       {id: `account-removed-${account.id}`},
     );
     onOpenChange(false);
-    onRemoved();
   };
   const hide = async () => {
     deleting.giveWay();
