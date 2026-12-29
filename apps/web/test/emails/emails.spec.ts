@@ -10,6 +10,14 @@ const THEMES = ['light', 'dark', 'outlook dark'] as const;
 const MIN_BUTTON_HEIGHT = 44;
 const GMAIL_STYLE_LIMIT = 16_384;
 const MESSAGE_BYTES_LIMIT = 90_000;
+const TEMPLATES_WITHOUT_BUTTON = [
+  'account-deleted',
+  'email-change-attempt',
+  'email-changed',
+  'password-changed',
+  'two-factor-turned-off',
+  'two-factor-turned-on',
+];
 const TEMPLATES_WITH_COPY_LINK = ['reset-password', 'verify-new-email'];
 
 const MAIL_APPS: Parameters<typeof caniemail>[0]['clients'] = [
@@ -80,10 +88,12 @@ for (const template of templates) {
     openEmail,
   }) => {
     const logo = page.getByRole('img', {name: 'Wisp', exact: true});
+    const buttons = page.locator('.email-button a');
     for (const sample of emails.samples(template)) {
       await openEmail(template, sample);
       await expect(logo).toBeVisible();
       await expect(page.getByRole('heading', {level: 1})).toBeVisible();
+      await expect(buttons).toHaveCount(TEMPLATES_WITHOUT_BUTTON.includes(template) ? 0 : 1);
       for (const [device, width] of Object.entries(WIDTHS)) {
         await page.setViewportSize({width, height: 900});
         const where = `${sample} data on a ${device}`;
@@ -91,7 +101,7 @@ for (const template of templates) {
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
         expect(overflow, `sideways overflow, ${where}`).toBe(0);
-        for (const button of await page.locator('.email-button a').all())
+        for (const button of await buttons.all())
           expect(
             (await button.boundingBox())!.height,
             `button height, ${where}`,

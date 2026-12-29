@@ -17,6 +17,7 @@ import {
 import {cn} from '@/utils/cn';
 
 import {afterFirstFocus} from './after-first-focus';
+import {EdgeFades} from './edge-fades';
 import {Layer, LayerHeader} from './layer';
 import {ignoresNotices} from './notice';
 import {marksLayerOpen} from './page-marks';
@@ -145,7 +146,11 @@ export function Menu({title, trigger, field, children, ...props}: MenuProps) {
             data-layer='menu'
             className={popoverFrame({asWideAsAnchor: Boolean(field)})}
           >
-            <PopupContent whole={whole} onParts={onParts} className='whole:-mx-4.5 whole:px-4.5'>
+            <PopupContent
+              whole={whole}
+              onParts={onParts}
+              className='[--popup-bleed:--spacing(4.5)]'
+            >
               <LayerHeader
                 presentation='popover'
                 title={title}
@@ -153,17 +158,28 @@ export function Menu({title, trigger, field, children, ...props}: MenuProps) {
                 decorative
                 onClose={() => setOpen(false)}
               />
-              <div
-                data-popup-body
-                className='-mx-bleed under-lid min-h-0 flex-1 scroll-pt-(--under-lid) overflow-auto overscroll-contain rounded-focus px-bleed lid-room pb-2 focus-ring focus-inside focus-visible:z-31 whole:flex-none whole:overscroll-auto'
-              >
-                {children}
-              </div>
+              <MenuBody>{children}</MenuBody>
             </PopupContent>
           </BaseMenu.Popup>
         </BaseMenu.Positioner>
       </BaseMenu.Portal>
     </BaseMenu.Root>
+  );
+}
+
+function MenuBody({children}: {children: ReactNode}) {
+  const body = useRef<HTMLDivElement>(null);
+  return (
+    <div className='relative isolate -mx-bleed under-lid flex min-h-0 flex-1 flex-col whole:flex-none'>
+      <div
+        ref={body}
+        data-popup-body
+        className='min-h-0 flex-1 fade-room lid-room overflow-auto overscroll-contain rounded-focus px-bleed pb-2 focus-ring focus-inside focus-visible:z-31 whole:flex-none whole:overscroll-auto'
+      >
+        {children}
+      </div>
+      <EdgeFades scroller={body} />
+    </div>
   );
 }
 

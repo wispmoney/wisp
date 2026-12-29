@@ -16,7 +16,15 @@ import {
   standingOutHome,
 } from '../../data/home-bank-data.data';
 import {TODAY, shopRow} from '../../data/test-bank-data.data';
-import {accountsPage, expect, home, test, transactionList, transactionRow} from '../../fixtures';
+import {
+  accountsPage,
+  expect,
+  home,
+  test,
+  toDo,
+  transactionList,
+  transactionRow,
+} from '../../fixtures';
 import {errorReply, fulfillJson, holdRequests, worstCaseReply} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {skipClock} from '../../utils/clock';
@@ -311,7 +319,7 @@ test.describe('Home and Trends figures while the main currency changes', () => {
     await expect(standsOut).toBeVisible();
     await expect(standsOut).not.toContainText('Example Gym');
     await expect(page.getByText(/^Couldn't load/)).toHaveCount(0);
-    await expect(home(page).section('Needs you')).toContainText('3 uncategorized');
+    await expect(toDo(page).button).toHaveAccessibleName('To do, 1 open');
     await expect(home(page).section('Upcoming')).toContainText('Example Mobile');
     await expect(home(page).section('Latest transactions')).toContainText('Example Gym');
   });

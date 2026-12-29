@@ -102,7 +102,7 @@ test.describe('refreshing banks while the app is used', () => {
     await expect.poll(() => requests).toEqual([removing.connectionId]);
 
     const accounts = accountsPage(page);
-    const dialog = page.getByRole('dialog').filter({hasText: 'Delete everything'});
+    const dialog = page.getByRole('alertdialog').filter({hasText: 'Delete everything'});
     const removal = dialog.getByRole('button', {name: 'Deleting…'});
     await accounts.account(ACCOUNT).click();
     await accounts.removeBank(BANK).click();
@@ -158,7 +158,7 @@ test.describe('refreshing banks while the app is used', () => {
     });
 
     const accounts = accountsPage(page);
-    const dialog = page.getByRole('dialog').filter({hasText: 'Delete everything'});
+    const dialog = page.getByRole('alertdialog').filter({hasText: 'Delete everything'});
     const removal = dialog.getByRole('button', {name: 'Deleting…'});
     await page.goto('/accounts');
     let added: TestBankDataResponse;

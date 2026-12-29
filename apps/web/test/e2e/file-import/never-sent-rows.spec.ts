@@ -18,7 +18,14 @@ import {
   statementImport,
   test,
 } from '../../fixtures';
-import {errorReply, holdRequests, mockBankConnections, rateLimited} from '../../utils/api-mocks';
+import {
+  errorReply,
+  fulfillJson,
+  holdRequests,
+  loseConnection,
+  mockBankConnections,
+  rateLimited,
+} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
 import {
   CHECKING,
@@ -30,7 +37,7 @@ import {
   openImport,
   statement,
 } from '../../utils/file-import';
-import {wheelIntoView} from '../../utils/layout';
+import {boxOf, wheelIntoView} from '../../utils/layout';
 import {EXAMPLE_IBAN, camt053, statementFile} from '../../utils/statement-files';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {LOGIN_PAGE} from '../../utils/url';
@@ -61,7 +68,7 @@ const JUNE = statementFile(
   }),
 );
 
-test.describe('rows a bank never sent', () => {
+test.describe('transactions a bank never sent', () => {
   // Playwright: page.route misses requests a service worker answers.
   test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam'});
 
@@ -99,84 +106,82 @@ test.describe('rows a bank never sent', () => {
       files,
       adds,
       neverSentReads: () => neverSentReads,
-      groups: files.neverSent('Rows not added').groups,
     };
   }
 
-  test('lists the rows a bank never sent by who they went to, behind a closed line on the import summary', async ({
-    page,
-    bankData,
-  }) => {
-    const {files, neverSentReads, groups} = await importJune(page, bankData);
-
-    await expect(files.sheet.getByText('Nothing new', {exact: true})).toBeVisible();
-    await expect(files.sheet.getByRole('button', {name: /possible duplicate/})).toHaveCount(0);
-    const line = files.sheet.getByRole('button', {name: '4 rows not added'});
-    await expect(line).toHaveAttribute('aria-expanded', 'false');
-    expect(neverSentReads()).toBe(0);
-
-    await line.click();
-    await expect(line).toHaveAttribute('aria-expanded', 'true');
-    await expect(
-      files.sheet.getByText(
-        "Your bank's own records for these days don't include these rows, so they weren't added. Add any you know happened.",
-      ),
-    ).toBeVisible();
-    await expect(files.sheet.getByText('4 rows in 2 groups, largest first')).toBeVisible();
-    await expect(groups).toHaveCount(2);
-    await expect(groups.nth(0)).toContainText('Example Pocket');
-    await expect(groups.nth(0)).toContainText('3 rows');
-    await expect(groups.nth(1)).toContainText('Example Fee');
-    await expect(files.sheet.getByRole('button', {name: /^Add all/})).toHaveCount(0);
-    const pocketRows = groups.nth(0).getByRole('listitem');
-    await expect(pocketRows).toHaveCount(3);
-    await expect(pocketRows.nth(0)).toContainText('Round-up');
-    await expect(pocketRows.nth(2)).toContainText('Top-up');
-  });
-
-  test('adds a row the bank never sent, then a whole group, in place on the import summary', async ({
+  test('open from the import on a page of their own, where the ticked ones are added and leave the list', async ({
     page,
     bankData,
   }) => {
     const release = await holdRequests(page, `${API_URL}/bank-imports/*/never-sent-rows/add`);
-    const {files, adds, neverSentReads, groups} = await importJune(page, bankData);
-    await files.sheet.getByRole('button', {name: '4 rows not added'}).click();
-    const pocketRows = groups.nth(0).getByRole('listitem');
+    const {files, adds, neverSentReads} = await importJune(page, bankData);
+    const {neverSent, sheet} = files;
+    await expect(sheet.getByRole('button', {name: /possible duplicate/})).toHaveCount(0);
+    await expect(neverSent.way).toHaveText('4 transactions not addedNot sent by your bank');
+    expect(neverSentReads()).toBe(0);
 
-    const releaseList = await holdRequests(page, `${API_URL}/bank-imports`, {method: 'GET'});
-    const addFee = groups.nth(1).getByRole('button', {name: 'Add Example Fee on 3 Jun'});
+    await neverSent.way.click();
+    await expect(neverSent.heading).toHaveText('4 transactions not added');
+    await expect(
+      sheet
+        .getByText(
+          "These are in your file, but your bank didn't send them to Wisp, so they weren't added. Add any you're missing.",
+        )
+        .filter({visible: true}),
+    ).toBeVisible();
+    await expect(neverSent.rows).toHaveText([
+      'Example Pocket3 transactions',
+      'Round-up2 Jun-€5.00',
+      'Round-up9 Jun-€5.00',
+      'Top-up16 Jun-€10.00',
+      'Example Fee3 Jun-€30.00',
+    ]);
+    await expect(sheet.getByRole('checkbox', {checked: true})).toHaveCount(0);
+    await expect(neverSent.add).toHaveText(/^Tick a transaction first/);
+    await expect(neverSent.add).toBeDisabled();
+
+    await neverSent.tick(/^Example Fee/).click();
+    const addOne = sheet.getByRole('button', {name: 'Add 1 transaction'});
     try {
-      await addFee.click();
-      await expect(groups.nth(1).getByRole('button', {name: 'Adding…'})).toBeDisabled();
-      await expect(
-        groups.nth(0).getByRole('button', {name: 'Add 3 from Example Pocket'}),
-      ).toBeDisabled();
+      await addOne.click();
+      await expect(sheet.getByRole('button', {name: 'Adding…'})).toBeDisabled();
     } finally {
       release();
     }
-    try {
-      await expect(groups.nth(1).getByRole('status')).toHaveText('Added');
-      await expect(groups.nth(1).getByRole('status')).toBeFocused();
-      await expect(files.sheet.getByRole('button', {name: '3 rows not added'})).toBeVisible();
-      await expect(files.sheet.getByText('3 rows in 1 group', {exact: true})).toBeVisible();
-      await expect(files.sheet.getByText('1 transaction', {exact: true})).toBeVisible();
-      await expect.poll(() => releaseList.held.length).toBeGreaterThan(0);
-    } finally {
-      releaseList();
-    }
+    await expect(toasts(page)).toContainText('1 transaction added');
+    await expect(neverSent.heading).toHaveText('3 transactions not added');
+    await expect(neverSent.rows).toHaveCount(4);
+    await expect(neverSent.add).toBeFocused();
 
-    await groups.nth(0).getByRole('button', {name: 'Add 3 from Example Pocket'}).click();
-    await expect(pocketRows.getByRole('status')).toHaveText(['Added', 'Added', 'Added']);
-    await expect(files.sheet.getByRole('button', {name: 'Added every row'})).toBeVisible();
-    await expect(files.sheet.getByText('4 transactions', {exact: true})).toBeVisible();
-    await expect(groups.nth(0).getByText('Example Pocket', {exact: true}).first()).toBeFocused();
-    const fold = files.sheet.getByRole('button', {name: 'Added every row'});
-    await fold.click();
-    await expect(pocketRows).toHaveCount(0);
-    await fold.click();
-    await expect(pocketRows.getByRole('status')).toHaveText(['Added', 'Added', 'Added']);
-    expect(adds).toEqual([1, 3]);
-    expect(neverSentReads()).toBe(1);
+    await files.back.click();
+    await expect(sheet.getByText('1 transaction', {exact: true})).toBeVisible();
+    await expect(neverSent.way).toHaveText(/^3 transactions not added/);
+    await expect(neverSent.way).toBeFocused();
+    expect(adds).toEqual([1]);
+  });
+
+  test('a tick for the whole group follows its rows, and once none are left the import is back', async ({
+    page,
+    bankData,
+  }) => {
+    const {files, adds} = await importJune(page, bankData);
+    const {neverSent, sheet} = files;
+    await neverSent.way.click();
+    const group = neverSent.tick(/^Example Pocket/);
+    await group.click();
+    await expect(sheet.getByRole('checkbox', {checked: true})).toHaveCount(4);
+    await neverSent.tick(/^Top-up/).click();
+    await expect(group).toBeChecked({indeterminate: true});
+    await expect(sheet.getByRole('button', {name: 'Add 2 transactions'})).toBeEnabled();
+    await group.click();
+    await expect(group).toBeChecked();
+    await neverSent.tick(/^Example Fee/).click();
+    await sheet.getByRole('button', {name: 'Add 4 transactions'}).click();
+    await expect(sheet.getByRole('heading', {name: 'Statement imported'})).toBeVisible();
+    await expect(toasts(page)).toContainText('4 transactions added');
+    await expect(sheet.getByText('4 transactions', {exact: true})).toBeVisible();
+    await expect(neverSent.way).toHaveCount(0);
+    expect(adds).toEqual([4]);
 
     await page.goto('/transactions');
     await expect(page.getByRole('main')).toContainText('Example Fee');
@@ -212,9 +217,9 @@ test.describe('rows a bank never sent', () => {
     await files.open();
     await files.fileInput.setInputFiles([FEE_AND_CHARGE]);
     await files.confirm();
-    const list = files.neverSent('Rows not added').rows;
-    await files.sheet.getByRole('button', {name: '2 rows not added'}).click();
-    await expect(list.getByRole('button', {name: 'Add Example Fee on 3 Jun'})).toBeEnabled();
+    const {neverSent, sheet} = files;
+    await neverSent.way.click();
+    await neverSent.tick(/^Example Fee/).click();
     const {imports} = (await (
       await page.request.get(`${API_URL}/bank-imports`)
     ).json()) as BankImportList;
@@ -224,8 +229,8 @@ test.describe('rows a bank never sent', () => {
     const fee = rows.find(({row}) => row.description === 'Example Fee')!;
     await before(imports[0].id, fee.id);
     await reread?.(page, `${API_URL}/bank-imports/*/never-sent-rows`);
-    await list.getByRole('button', {name: 'Add Example Fee on 3 Jun'}).click();
-    return {list, reads: () => reads, adds: () => adds};
+    await sheet.getByRole('button', {name: 'Add 1 transaction'}).click();
+    return {neverSent, reads: () => reads, adds: () => adds};
   }
 
   const addElsewhere = (page: Page) => async (importId: string, feeId: string) => {
@@ -236,35 +241,32 @@ test.describe('rows a bank never sent', () => {
     expect(response.status()).toBe(200);
   };
 
-  test('a refused add whose list cannot be read again leaves the list as it was', async ({
+  test('a refused add whose list cannot be read again says so, and reading it again shows what is left', async ({
     page,
     bankData,
   }) => {
-    const {list, reads, adds} = await refuseAddThenReread(
+    const {neverSent, reads, adds} = await refuseAddThenReread(
       page,
       bankData,
       addElsewhere(page),
       (scoped, url) =>
-        rateLimited(scoped, url, {times: 1, body: {statusCode: 429, message: 'Too Many Requests'}}),
+        rateLimited(scoped, url, {times: 2, body: {statusCode: 429, message: 'Too Many Requests'}}),
     );
 
-    const refused = list.getByRole('listitem').filter({hasText: 'Example Fee'}).last();
-    await expect(refused).toContainText("Couldn't add the transaction. Try again.");
-    await expect(refused.getByRole('button')).toBeFocused();
-    await expect.poll(reads).toBe(2);
-    expect(await countAfterToasts(page, page.getByText("Couldn't add the transaction"))).toBe(1);
-    await expect(
-      list.getByRole('button', {name: 'Try again: Add Example Fee on 3 Jun'}),
-    ).toBeEnabled();
-    await expect(list.getByRole('button', {name: 'Add Example Charge on 3 Jun'})).toBeEnabled();
+    await expect(page.getByText("Couldn't load these transactions")).toBeVisible();
+    await expect(neverSent.add).toHaveCount(0);
+    expect(reads()).toBe(3);
+    await neverSent.again.click();
+    await expect(neverSent.rows).toHaveText([/^Example Charge/]);
+    await expect(neverSent.add).toHaveText(/^Tick a transaction first/);
     expect(adds()).toBe(1);
   });
 
-  test('an add refused because the import is gone does not read the list again and leaves the summary', async ({
+  test('an add refused because the import is gone says so once and leaves the import', async ({
     page,
     bankData,
   }) => {
-    const {list, reads} = await refuseAddThenReread(page, bankData, async (importId) => {
+    const {neverSent} = await refuseAddThenReread(page, bankData, async (importId) => {
       const response = await page.request.delete(`${API_URL}/bank-imports/${importId}`, {
         headers: APP_ORIGIN_HEADERS,
       });
@@ -274,8 +276,7 @@ test.describe('rows a bank never sent', () => {
     const shown = toasts(page);
     await expect(shown).toContainText("Couldn't find this import");
     expect(await countAfterToasts(page, shown)).toBe(1);
-    expect(reads()).toBe(1);
-    await expect(list).toHaveCount(0);
+    await expect(neverSent.rows).toHaveCount(0);
     await expect(page.getByRole('heading', {name: 'Accounts', level: 1})).toBeVisible();
   });
 
@@ -295,7 +296,7 @@ test.describe('rows a bank never sent', () => {
   });
 });
 
-test.describe('rows a bank never sent, against a mocked API', () => {
+test.describe('transactions a bank never sent, against a mocked API', () => {
   test.use({
     storageState: {cookies: [], origins: []},
     serviceWorkers: 'block',
@@ -308,28 +309,13 @@ test.describe('rows a bank never sent, against a mocked API', () => {
     await mockBankConnections(page, [MOCK_CONNECTION]);
   });
 
-  test('a group too large for one request refused partway names what is left and adds it on the next try', async ({
+  test('a group too large for one request refused partway keeps what is left ticked, and adds it on the next try', async ({
     page,
   }) => {
-    const pocket = Array.from(
-      {length: BANK_IMPORT_MAX_ROWS_PER_ADD + 1},
-      (_, index): BankImportNeverSentRow => ({
-        id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
-        kind: 'not_in_bank',
-        bankAccountId: CHECKING.id,
-        row: {
-          bookingDate: '2026-06-02',
-          valueDate: '2026-06-02',
-          amount: '-0.50',
-          currency: 'EUR',
-          balanceAfter: null,
-          bankReference: null,
-          counterpartyName: 'Example Pocket',
-          description: 'Round-up',
-          remittanceInformation: null,
-        },
-      }),
-    );
+    const pocket = shops(BANK_IMPORT_MAX_ROWS_PER_ADD + 1).map((shop) => ({
+      ...shop,
+      row: {...shop.row, counterpartyName: 'Example Pocket'},
+    }));
     const api = await mockFileImport(page, {
       uploads: [
         created(
@@ -352,25 +338,24 @@ test.describe('rows a bank never sent, against a mocked API', () => {
     const dialog = await openImport(page);
     await dialog.getByTestId('bank-import-file-input').setInputFiles([statement('june.xml')]);
     await importFound(dialog);
-    const summaryBody = dialog;
-    await summaryBody.getByRole('button', {name: '501 rows not added'}).click();
-    const group = statementImport(page).neverSent('Rows not added').groups.first();
-
-    await group.getByRole('button', {name: 'Add 501 from Example Pocket'}).click();
+    const {neverSent, alert} = statementImport(page);
+    await neverSent.way.click();
+    await neverSent.tick(/^Example Pocket/).click();
+    await dialog.getByRole('button', {name: 'Add 501 transactions'}).click();
     try {
-      await expect(group.getByRole('listitem').first().getByRole('status')).toHaveText('Added');
-      await expect(group.getByRole('button', {name: 'Adding…'})).toBeDisabled();
+      await expect.poll(() => release.held.length).toBe(1);
+      await expect(dialog.getByRole('button', {name: 'Adding…'})).toBeDisabled();
     } finally {
       release();
     }
-    await expect(group).toContainText("Couldn't add the transaction. Try again.");
-    const again = group.getByRole('button', {name: 'Try again: Add 1 from Example Pocket'});
+    await expect(alert).toHaveText("Couldn't add 1 transaction. Try again.");
+    await expect(neverSent.rows).toHaveCount(1);
+    await expect(neverSent.tick(/^Example Pocket/)).toBeChecked();
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
-    await expect.poll(() => api.neverSentReads).toBe(2);
-    await again.click();
-    await expect(again).toHaveCount(0);
-    await expect(group).not.toContainText("Couldn't add");
-    await expect(group.getByRole('button', {name: /^Add /})).toHaveCount(0);
+    await expect.poll(() => api.neverSentReads).toBe(3);
+    await neverSent.again.click();
+    await expect(neverSent.heading).toHaveCount(0);
+    await expect(neverSent.way).toHaveCount(0);
     expect(api.adds.map(({rowIds}) => rowIds)).toEqual([
       pocket.slice(0, BANK_IMPORT_MAX_ROWS_PER_ADD).map(({id}) => id),
       [last],
@@ -378,7 +363,7 @@ test.describe('rows a bank never sent, against a mocked API', () => {
     ]);
   });
 
-  test('missing rows load further groups while scrolling, and show the ones another tab added', async ({
+  test('a long list grows while scrolling, and drops the ones another tab added', async ({
     page,
   }) => {
     const missing = (index: number, row: Partial<BankImportNeverSentRow['row']>) => ({
@@ -400,31 +385,21 @@ test.describe('rows a bank never sent, against a mocked API', () => {
       failAdds: {0: 409},
     });
     await page.goto(`/add-data?step=summary&import=${summary.id}`);
-    await addDataPage(page).root.getByRole('button', {name: '61 rows not added'}).click();
-    await expect(page.getByText('61 rows in 2 groups, largest first')).toBeVisible();
-    const {rows: list, groups} = statementImport(page).neverSent('Rows not added');
+    const {neverSent, alert} = statementImport(page);
+    await neverSent.way.click();
+    await expect(neverSent.rows).toHaveCount(51);
+    await wheelIntoView(page, neverSent.rows.nth(50));
+    await expect(neverSent.rows).toHaveCount(62);
     api.added.add(pocket[0].id);
     api.added.add(fee.id);
-    await groups.first().getByRole('button', {name: 'Add 60 from Example Pocket'}).click();
-    await expect(
-      groups.first().getByRole('button', {name: 'Try again: Add 59 from Example Pocket'}),
-    ).toBeVisible();
-    await expect(
-      groups
-        .first()
-        .getByRole('alert')
-        .filter({hasText: "Couldn't add 59 transactions. Try again."}),
-    ).toBeVisible();
-    await expect(groups.first().getByRole('status')).toHaveText('Added');
-    await wheelIntoView(page, list.getByRole('listitem').nth(50));
-    await expect(groups).toHaveCount(2);
-    await expect(groups.nth(1).getByRole('status')).toHaveText('Added');
+    await neverSent.tick(/^Example Pocket/).click();
+    await addDataPage(page).root.getByRole('button', {name: 'Add 60 transactions'}).click();
+    await expect(alert).toHaveText("Couldn't add 59 transactions. Try again.");
+    await expect(neverSent.heading).toHaveText('59 transactions not added');
+    await expect(neverSent.tick(/^Example Fee/)).toHaveCount(0);
   });
 
-  test('a row added while offline says so at once and can be tried again', async ({
-    page,
-    context,
-  }) => {
+  test('adding while offline says so at once and can be tried again', async ({page, context}) => {
     const summary = importSummary({rowsDoubtful: 0, rowsNotInBank: 1});
     const row: BankImportNeverSentRow = {
       id: '00000000-0000-4000-8000-000000000951',
@@ -434,23 +409,31 @@ test.describe('rows a bank never sent, against a mocked API', () => {
     };
     await mockFileImport(page, {imports: [summary], neverSentRows: [row]});
     await page.goto(`/add-data?step=summary&import=${summary.id}`);
-    const {root} = addDataPage(page);
-    await root.getByRole('button', {name: '1 row not added'}).click();
-    const add = root.getByRole('button', {name: 'Add Example Fee on 3 Jun'});
-    await expect(add).toBeVisible();
+    const {neverSent, alert} = statementImport(page);
+    await neverSent.way.click();
+    await expect(neverSent.heading).toHaveText('1 transaction not added');
+    await expect(
+      page
+        .getByText(
+          "This is in your file, but your bank didn't send it to Wisp, so it wasn't added. Add it if you're missing it.",
+        )
+        .filter({visible: true}),
+    ).toBeVisible();
+    await neverSent.tick(/^Example Fee/).click();
     await context.setOffline(true);
-    await add.click();
-    const again = root.getByRole('button', {name: 'Try again: Add Example Fee on 3 Jun'});
-    await expect(again).toBeVisible();
-    await expect(again).toBeEnabled();
+    await neverSent.add.click();
+    await expect(alert).toBeVisible();
+    await expect(neverSent.again).toBeEnabled();
+    await neverSent.tick(/^Example Fee/).click();
+    await expect(alert).toBeHidden();
+    await neverSent.tick(/^Example Fee/).click();
     await context.setOffline(false);
-    await again.click();
-    await expect(root.getByRole('list', {name: 'Rows not added'}).getByRole('status')).toHaveText(
-      'Added',
-    );
+    await neverSent.add.click();
+    await expect(toasts(page)).toContainText('1 transaction added');
+    await expect(neverSent.heading).toHaveCount(0);
   });
 
-  test('shows the rows a later sync removed in the import summary only, and adds them back by row or by group', async ({
+  test('the ones a later sync removed show on the import only, and are added back from their own page', async ({
     page,
   }) => {
     const removed = (
@@ -490,14 +473,11 @@ test.describe('rows a bank never sent, against a mocked API', () => {
     await expect(listRow).toContainText('3 files · 209 new');
     await expect(listRow).not.toContainText(/removed|never sent/i);
     await listRow.click();
-    const dialog = addDataPage(page).root;
-    const summaryBody = dialog;
+    const summaryBody = addDataPage(page).root;
     await expect(summaryBody.getByText('Possible duplicates')).toHaveCount(0);
     await expect(summaryBody.getByRole('button', {name: /^Not added/})).toHaveCount(0);
-    const line = summaryBody.getByRole('button', {
-      name: '3 transactions removed',
-    });
-    await expect(line).toHaveAttribute('aria-expanded', 'false');
+    const {neverSent} = statementImport(page);
+    await expect(neverSent.way).toHaveText('3 transactions removedNot sent by your bank');
     expect(api.neverSentReads).toBe(0);
     await expect(summaryBody.getByText(/^209 transactions from/)).toBeVisible();
 
@@ -507,106 +487,311 @@ test.describe('rows a bank never sent, against a mocked API', () => {
       when: () => fails,
       body: {statusCode: 404, message: 'Synthetic failure'},
     });
-    await line.click();
-    await expect(summaryBody.getByText("Couldn't load these rows")).toBeVisible();
+    await neverSent.way.click();
+    await expect(summaryBody.getByText("Couldn't load these transactions")).toBeVisible();
     fails = false;
     await summaryBody.getByRole('button', {name: 'Try again'}).click();
     await expect(
-      summaryBody.getByText(
-        "Your bank's own records for these days don't include these, so the bank sync removed them. Add back any you know happened.",
-      ),
+      summaryBody
+        .getByText(
+          "Your bank didn't send these to Wisp, so they were removed when your account synced. Add back any you're missing.",
+        )
+        .filter({visible: true}),
     ).toBeVisible();
-    const groups = summaryBody.getByRole('listitem').filter({has: page.getByRole('list')});
-    await expect(groups).toHaveCount(2);
-    await expect(groups.nth(0)).toContainText(/^Example Pocket2 transactions/);
-    await expect(summaryBody.getByRole('button', {name: /^Add back all/})).toHaveCount(0);
+    await expect(neverSent.rows).toHaveCount(4);
+    await neverSent.tick(/^Example Fee/).click();
+    await summaryBody.getByRole('button', {name: 'Add back 1 transaction'}).click();
+    await expect(toasts(page)).toContainText('1 transaction added back');
+    await expect(neverSent.heading).toHaveText('2 transactions removed');
 
-    await groups.nth(1).getByRole('button', {name: 'Add back Example Fee on 3 Jun'}).click();
-    await expect(groups.nth(1).getByRole('status')).toHaveText('Added back');
-    await expect(summaryBody.getByRole('button', {name: '2 transactions removed'})).toBeVisible();
-    await expect(statementImport(page).fact('New')).toContainText('210');
-
-    await groups.nth(0).getByRole('button', {name: 'Add back 2 from Example Pocket'}).click();
-    await expect(groups.nth(0).getByRole('listitem').getByRole('status')).toHaveText([
-      'Added back',
-      'Added back',
-    ]);
-    await expect(
-      summaryBody.getByRole('button', {name: 'Added back every removed transaction'}),
-    ).toBeVisible();
+    await neverSent.tick(/^Example Pocket/).click();
+    await summaryBody.getByRole('button', {name: 'Add back 2 transactions'}).click();
+    await expect(summaryBody.getByRole('heading', {name: 'Statements imported'})).toBeVisible();
+    await expect(neverSent.way).toHaveCount(0);
+    await expect(statementImport(page).fact('New')).toContainText('212');
     expect(api.adds).toEqual([{rowIds: [rows[1].id]}, {rowIds: [rows[0].id, rows[2].id]}]);
-    expect(api.neverSentReads).toBe(1);
   });
 
-  test('keeps what was added back when a list folds and opens again while the other list is still adding a row', async ({
-    page,
-  }) => {
-    const row = (
-      id: number,
-      kind: BankImportNeverSentRow['kind'],
-      description: string,
-    ): BankImportNeverSentRow => ({
-      id: `00000000-0000-4000-8000-00000000096${id}`,
-      kind,
+  test('adding goes on after Back, and says so on the import once it is done', async ({page}) => {
+    const row: BankImportNeverSentRow = {
+      id: '00000000-0000-4000-8000-000000000961',
+      kind: 'not_in_bank',
       bankAccountId: CHECKING.id,
-      row: {
-        bookingDate: '2026-06-02',
-        valueDate: '2026-06-02',
-        amount: '-5.00',
-        currency: 'EUR',
-        balanceAfter: null,
-        bankReference: null,
-        counterpartyName: null,
-        description,
-        remittanceInformation: null,
-      },
-    });
-    const rows = [
-      row(1, 'not_in_bank', 'Example Gift'),
-      row(2, 'removed_by_sync', 'Example Fee'),
-      row(3, 'removed_by_sync', 'Example Pocket'),
-    ];
-    const summary = importSummary({rowsDoubtful: 0, rowsNotInBank: 1, rowsRemovedBySync: 2});
-    const api = await mockFileImport(page, {imports: [summary], neverSentRows: rows});
-    await page.goto('/settings/data');
-    await page
-      .getByRole('region', {name: 'Imports'})
-      .getByRole('button', {name: /files? ·/})
-      .filter({hasText: '3 files · 212 new'})
-      .click();
-    const summaryBody = addDataPage(page).root;
-    await summaryBody.getByRole('button', {name: '1 row not added'}).click();
-    const giftList = statementImport(page).neverSent('Rows not added').rows;
-    const release = await holdRequests(page, `${API_URL}/bank-imports/*/never-sent-rows/add`, {
-      times: 1,
-    });
-    await giftList.getByRole('button', {name: 'Add Example Gift on 2 Jun'}).click();
-    const removedList = statementImport(page).neverSent('Removed transactions').rows;
+      row: fileRow({date: '2026-06-02', amount: '-5.00', description: 'Example Gift'}),
+    };
+    const summary = importSummary({rowsDoubtful: 0, rowsNotInBank: 1});
+    await mockFileImport(page, {imports: [summary], neverSentRows: [row]});
+    const release = await holdRequests(page, `${API_URL}/bank-imports/*/never-sent-rows/add`);
+    await page.goto(`/add-data?step=summary&import=${summary.id}`);
+    const {neverSent, back, sheet} = statementImport(page);
+    await neverSent.way.click();
+    await neverSent.tick(/^Example Gift/).click();
     try {
-      const removedLine = summaryBody.getByRole('button', {
-        name: '2 transactions removed',
-      });
-      await removedLine.click();
-      await removedList.getByRole('button', {name: 'Add back Example Fee on 2 Jun'}).click();
-      await expect(removedList.getByRole('status')).toHaveText('Added back');
-
-      const line = summaryBody.getByRole('button', {
-        name: '1 transaction removed',
-      });
-      await line.click();
-      await expect(line).toHaveAttribute('aria-expanded', 'false');
-      await line.click();
-      await expect(removedList.getByRole('status')).toHaveText('Added back');
-      await expect(
-        removedList.getByRole('button', {name: 'Add back Example Fee on 2 Jun'}),
-      ).toHaveCount(0);
+      await neverSent.add.click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await back.click();
+      await expect(neverSent.way).toBeFocused();
     } finally {
       release();
     }
-    await expect(giftList.getByRole('status')).toHaveText('Added');
-    await expect(
-      removedList.getByRole('button', {name: 'Add back Example Pocket on 2 Jun'}),
-    ).toBeEnabled();
-    expect(api.adds).toEqual([{rowIds: [rows[1].id]}, {rowIds: [rows[0].id]}]);
+    await expect(toasts(page)).toContainText('1 transaction added');
+    await expect(neverSent.way).toHaveCount(0);
+    await expect(sheet.getByRole('heading', {name: 'Statements imported'})).toBeVisible();
+  });
+
+  const missing = (index: number, name: string): BankImportNeverSentRow => ({
+    id: `00000000-0000-4000-8000-00000000097${index}`,
+    kind: 'not_in_bank',
+    bankAccountId: CHECKING.id,
+    row: fileRow({date: `2026-06-0${index}`, amount: '-5.00', description: name}),
+  });
+
+  const shops = (count: number) =>
+    Array.from({length: count}, (_, index) => ({
+      ...missing(1, `Example Shop ${index}`),
+      id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+    }));
+
+  test('a list opened again while its transactions are being added waits, and drops the added ones', async ({
+    page,
+  }) => {
+    const summary = importSummary({rowsDoubtful: 0, rowsNotInBank: 2});
+    const api = await mockFileImport(page, {
+      imports: [summary],
+      neverSentRows: [missing(1, 'Example Gift'), missing(2, 'Example Fee')],
+    });
+    const release = await holdRequests(page, `${API_URL}/bank-imports/*/never-sent-rows/add`);
+    await page.goto(`/add-data?step=summary&import=${summary.id}`);
+    const {neverSent, back} = statementImport(page);
+    await neverSent.way.click();
+    await neverSent.tick(/^Example Gift/).click();
+    try {
+      await neverSent.add.click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await back.click();
+      await neverSent.way.click();
+      await expect(neverSent.rows).toHaveCount(2);
+      await expect(neverSent.tick(/^Example Fee/)).toBeDisabled();
+      await expect(neverSent.add).toHaveText(/Adding…/);
+    } finally {
+      release();
+    }
+    await expect(neverSent.heading).toHaveText('1 transaction not added');
+    await expect(neverSent.rows).toHaveText([/^Example Fee/]);
+    await neverSent.tick(/^Example Fee/).click();
+    await neverSent.add.click();
+    await expect(neverSent.way).toHaveCount(0);
+    expect(api.adds).toHaveLength(2);
+  });
+
+  test('transactions that turn up while others are added join the list, ones that went leave it, and a lost answer is looked up', async ({
+    page,
+  }) => {
+    const summary = importSummary({rowsDoubtful: 0, rowsNotInBank: 2});
+    const listed = [missing(1, 'Example Gift'), missing(2, 'Example Fee')];
+    const api = await mockFileImport(page, {
+      imports: [summary],
+      neverSentRows: listed,
+      failAdds: {0: 409},
+    });
+    await page.goto(`/add-data?step=summary&import=${summary.id}`);
+    const {neverSent, alert} = statementImport(page);
+    await neverSent.way.click();
+    const adds = `${API_URL}/bank-imports/*/never-sent-rows/add`;
+    await loseConnection(page, adds, {times: 1});
+    await neverSent.tick(/^Example Gift/).click();
+    await neverSent.add.click();
+    await expect(alert).toHaveText("Couldn't add 1 transaction. Try again.");
+    await expect(neverSent.tick(/^Example Gift/)).toBeChecked();
+
+    await neverSent.tick(/^Example Fee/).click();
+    listed.push(missing(3, 'Example Shop'));
+    api.imports = [{...summary, rowsNotInBank: 3}];
+    const release = await holdRequests(page, `${API_URL}/bank-imports/*/never-sent-rows`);
+    try {
+      await neverSent.add.click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await expect(page.getByRole('button', {name: 'Adding…'})).toBeDisabled();
+    } finally {
+      release();
+    }
+    await expect(alert).toHaveText("Couldn't add 2 transactions. Try again.");
+    await expect(neverSent.heading).toHaveText('3 transactions not added');
+    await expect(neverSent.tick(/^Example Gift/)).toBeChecked();
+    await expect(neverSent.tick(/^Example Fee/)).toBeChecked();
+    await expect(neverSent.tick(/^Example Shop/)).not.toBeChecked();
+
+    listed.splice(0, 3, missing(4, 'Example Market'));
+    await loseConnection(page, adds, {times: 1});
+    await neverSent.again.click();
+    await expect(toasts(page)).toContainText('2 transactions added');
+    await expect(neverSent.heading).toHaveText('1 transaction not added');
+    await neverSent.tick(/^Example Market/).click();
+    listed.pop();
+    await loseConnection(page, adds, {times: 1});
+    await neverSent.add.click();
+    await expect(page.getByRole('heading', {name: 'Statements imported'})).toBeVisible();
+  });
+
+  test('on a phone the list stays where it is when an add makes the title shorter', async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 390, height: 844});
+    const summary = importSummary({rowsDoubtful: 0, rowsNotInBank: 10});
+    await mockFileImport(page, {
+      imports: [summary],
+      neverSentRows: shops(10),
+    });
+    await page.goto(`/add-data?step=not-added&import=${summary.id}`);
+    const {neverSent} = statementImport(page);
+    const listBelowTitle = async () =>
+      (await boxOf(neverSent.rows.first())).y - (await boxOf(neverSent.heading)).y;
+    await expect(neverSent.rows).toHaveCount(10);
+    const before = await listBelowTitle();
+    await neverSent.tick(/^Example Shop 9/).click();
+    await neverSent.add.click();
+    await expect(neverSent.heading).toHaveText('9 transactions not added');
+    expect(await listBelowTitle()).toBeCloseTo(before, 0);
+  });
+
+  test('on a computer a long list ends inside a row, so it reads as one that goes on', async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 1480, height: 1000});
+    const summary = importSummary({rowsDoubtful: 0, rowsNotInBank: 40});
+    await mockFileImport(page, {
+      imports: [summary],
+      neverSentRows: shops(40),
+    });
+    await page.goto(`/add-data?step=not-added&import=${summary.id}`);
+    const {neverSent, sheet} = statementImport(page);
+    await expect(neverSent.rows).toHaveCount(40);
+    const list = await boxOf(sheet.getByRole('group', {name: '40 transactions not added'}));
+    const end = list.y + list.height;
+    const parts = await neverSent.rows.evaluateAll(
+      (rows, bottom) =>
+        rows.map((row) => {
+          const {top, height} = row.getBoundingClientRect();
+          return (bottom - top) / height;
+        }),
+      end,
+    );
+    const last = parts.find((part) => part > 0 && part <= 1.02);
+    expect(last).toBeGreaterThan(0.2);
+    expect(last).toBeLessThan(0.8);
+  });
+
+  test('when the list cannot be read after an add, the page says so, and counts what is left once it can', async ({
+    page,
+  }) => {
+    const summary = importSummary({rowsDoubtful: 0, rowsNotInBank: 3});
+    const shop = missing(3, 'Example Shop');
+    const api = await mockFileImport(page, {
+      imports: [summary],
+      neverSentRows: [missing(1, 'Example Gift'), missing(2, 'Example Fee'), shop],
+      failAdds: {0: 409},
+    });
+    let fails = false;
+    await errorReply(page, `${API_URL}/bank-imports/*/never-sent-rows`, {
+      status: 404,
+      when: () => fails,
+      body: {statusCode: 404, message: 'Synthetic failure'},
+    });
+    await page.goto(`/add-data?step=summary&import=${summary.id}`);
+    const {neverSent, alert, sheet} = statementImport(page);
+    const loadFailed = sheet.getByText("Couldn't load these transactions");
+    await neverSent.way.click();
+    await neverSent.tick(/^Example Gift/).click();
+    await neverSent.tick(/^Example Shop/).click();
+    api.added.add(shop.id);
+    fails = true;
+    await neverSent.add.click();
+    await expect(loadFailed).toBeVisible();
+    fails = false;
+    await neverSent.again.click();
+    await expect(neverSent.rows).toHaveCount(2);
+    await expect(alert).toHaveText("Couldn't add 1 transaction. Try again.");
+    await neverSent.tick(/^Example Gift/).click();
+    for (const {name, left} of [
+      {name: /^Example Gift/, left: '1 transaction not added'},
+      {name: /^Example Fee/, left: 'No transactions left to add'},
+    ]) {
+      await neverSent.tick(name).click();
+      fails = true;
+      await neverSent.add.click();
+      await expect(loadFailed).toBeVisible();
+      await expect(toasts(page)).toContainText('1 transaction added');
+      await expect(neverSent.add).toHaveCount(0);
+      await expect(sheet.getByText('All of them are in Wisp')).toHaveCount(0);
+      fails = false;
+      await neverSent.again.click();
+      await expect(sheet.getByRole('heading', {name: left})).toBeVisible();
+    }
+  });
+
+  test('a connection that drops while the list is read again after an add leaves the page usable', async ({
+    page,
+    context,
+  }) => {
+    const summary = importSummary({rowsDoubtful: 0, rowsNotInBank: 2});
+    await mockFileImport(page, {
+      imports: [summary],
+      neverSentRows: [missing(1, 'Example Gift'), missing(2, 'Example Fee')],
+    });
+    await page.goto(`/add-data?step=not-added&import=${summary.id}`);
+    const {neverSent} = statementImport(page);
+    await neverSent.tick(/^Example Gift/).click();
+    const release = await holdRequests(page, `${API_URL}/bank-imports/*/never-sent-rows`, {
+      then: (route) => route.abort('internetdisconnected'),
+    });
+    try {
+      await neverSent.add.click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await context.setOffline(true);
+    } finally {
+      release();
+    }
+    await expect(toasts(page)).toContainText('1 transaction added');
+    await expect(neverSent.rows).toHaveText([/^Example Fee/]);
+    await neverSent.tick(/^Example Fee/).click();
+    await expect(neverSent.add).toHaveText(/^Add 1 transaction/);
+    await expect(neverSent.add).toBeEnabled();
+  });
+
+  test('an answer about the list from before an add does not bring the added ones back', async ({
+    page,
+  }) => {
+    const summary = importSummary({rowsDoubtful: 0, rowsNotInBank: 2});
+    const rows = [missing(1, 'Example Gift'), missing(2, 'Example Fee')];
+    await mockFileImport(page, {imports: [summary], neverSentRows: rows});
+    await page.goto(`/add-data?step=summary&import=${summary.id}`);
+    const {neverSent, back} = statementImport(page);
+    await neverSent.way.click();
+    const releaseAdd = await holdRequests(page, `${API_URL}/bank-imports/*/never-sent-rows/add`);
+    await neverSent.tick(/^Example Gift/).click();
+    await neverSent.add.click();
+    await expect.poll(() => releaseAdd.held.length).toBe(1);
+    await back.click();
+    let isOld = true;
+    const releaseOld = await holdRequests(page, `${API_URL}/bank-imports/*/never-sent-rows`, {
+      when: () => isOld,
+      then: (route) => fulfillJson<BankImportNeverSentRow[]>(route, rows),
+    });
+    try {
+      await neverSent.way.click();
+      await expect.poll(() => releaseOld.held.length).toBe(1);
+      isOld = false;
+      releaseAdd();
+      await expect(neverSent.rows).toHaveText([/^Example Fee/]);
+      const answered = page.waitForResponse(/\/never-sent-rows$/);
+      releaseOld();
+      await answered;
+    } finally {
+      releaseAdd();
+      releaseOld();
+    }
+    await neverSent.tick(/^Example Fee/).click();
+    await expect(neverSent.add).toHaveText(/Add 1 transaction/);
+    await expect(neverSent.rows).toHaveText([/^Example Fee/]);
   });
 });

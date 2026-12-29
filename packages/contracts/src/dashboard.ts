@@ -394,6 +394,8 @@ export type DataCoverageSource = 'sync' | 'file';
 export type DataCoverageAccount = {
 	bankAccountId: string;
 	source: DataCoverageSource;
+	/** The first day the account's data covers, also when it is before the window; null when nothing covers it yet. */
+	coveredFrom: string | null;
 	/** The newest day the account's data covers, not after `asOf`; null when nothing covers it yet. */
 	coveredThrough: string | null;
 	/** The days of the window the account's data covers, oldest first, apart and not touching. */
@@ -405,8 +407,9 @@ export const DATA_COVERAGE_DAYS = 30;
 
 /**
  * `GET /bank-connections/coverage`: which of the last `DATA_COVERAGE_DAYS` days each account's data covers: from its
- * first transaction through its last covered day, the newer of its last successful transaction fetch and its newest
- * import, without the gaps something recorded (between imported statements, before a reconnect).
+ * first transaction, or the earlier day its sync coverage starts, through its last covered day, the newer of its last
+ * successful transaction fetch and its newest import, without the gaps something recorded (between imported statements,
+ * before a reconnect).
  */
 export type DataCoverage = {
 	/** The window, both days included. */

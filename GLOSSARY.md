@@ -109,7 +109,7 @@ An **own transfer** or a currency exchange: money that moves between an owner's 
 _Avoid_: own transfer (for the pair), money movement; internal movement (in the UI)
 
 **Join**:
-Moving an **imported account** into the **synced account** it is the same as, after the owner connects that bank.
+Moving an **imported account** into the **synced account** it is the same as, after the owner connects that bank. For an hour the owner can undo it; the two are then **kept apart**.
 _Avoid_: link, merge, combine
 
 **Kept apart**:
@@ -245,7 +245,7 @@ A label an owner makes and puts on any of their transactions, across categories,
 _Avoid_: label, group, project
 
 **Task**:
-Something Wisp asks an owner to do, such as reconnecting a bank or importing a newer statement. They can close it, and it shows again only when it changes.
+Something Wisp asks an owner to do, listed in To do, such as reconnecting a bank or importing a newer statement. They can close it, and it shows again only when it changes.
 _Avoid_: notification, alert, to-do item, need
 
 **Trends**:

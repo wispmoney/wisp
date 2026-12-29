@@ -34,8 +34,9 @@ const savedBankDataRoots = new Map<unknown, 'kept' | 'recent'>([
 const savedQueryRoots = new Map<unknown, 'kept' | 'recent'>([
   [CURRENT_ACCOUNT_KEY[0], 'kept'],
   [bankQueryKeys.connectedBankLogos[0], 'kept'],
-  ['bank-logo', 'recent'],
+  [bankQueryKeys.bankLogoRoot[0], 'recent'],
   ['pending-email-change', 'kept'],
+  [bankQueryKeys.closedTasks[0], 'kept'],
   ...savedBankDataRoots,
 ]);
 const SAVE_FAILED_TOAST = 'offline-save-failed';
@@ -221,7 +222,7 @@ export function createOfflinePersistence(
   return {
     persister,
     maxAge: OFFLINE_LIMIT_MS,
-    buster: 'wisp-offline-v11',
+    buster: 'wisp-offline-v12',
     dehydrateOptions: {
       shouldDehydrateMutation: () => false,
       shouldDehydrateQuery: (query) =>

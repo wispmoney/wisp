@@ -88,6 +88,12 @@ const ACTION = {light: '#98335a', dark: '#ffa7be', lightWide: '#97305a', darkWid
 const PAPER = {light: '#fffdfc', dark: '#0d0c0d', lightWide: '#fffefe', darkWide: '#121113'};
 const CARD = {light: '#ffffff', dark: '#1a1a1d', lightWide: '#ffffff', darkWide: '#1a1a1d'};
 const SURFACE = {light: '#f4f0f2', dark: '#211f21', lightWide: '#f4f1f2', darkWide: '#242225'};
+const LABEL_GROUND = {
+  light: '#efeded',
+  dark: '#272627',
+  lightWide: '#f0eeee',
+  darkWide: '#2c2a2c',
+};
 const RULE = {light: '#ebe3e6', dark: '#302c2e', lightWide: '#ebe6e8', darkWide: '#302e31'};
 const DAY_LIT = {light: '#e9e5e7', dark: '#2c2a2c', lightWide: '#e9e6e7', darkWide: '#2f2d30'};
 const ROW_HOVER = {light: '#f6f4f3', dark: '#161516', lightWide: '#f6f5f5', darkWide: '#1b1a1c'};
@@ -471,6 +477,7 @@ const FIGURE_SIZES = [
   ['delta', {rest: 12.32, wide: 13.52, fitted: 12.02}],
   ['link', {rest: 14.8, wide: 13.84, fitted: 12.02}],
   ['detail', {rest: 12.8, wide: 12.8, fitted: 12.02}],
+  ['table-cell', {rest: 15.36, wide: 12.8, fitted: 12.02}],
 ] as const;
 const figureSizes = FIGURE_SIZES.flatMap(([size, {rest, wide, fitted}]): Expectation[] => [
   {sample: `figure-${size}`, both: {fontSize: rest}, wide: {fontSize: wide}},
@@ -669,6 +676,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', ACTION),
     },
     {sample: 'link-text', part: 'svg', both: {width: 16, height: 16}},
+    {sample: 'link-words', part: 'svg', both: {width: 16, height: 16}},
     {
       sample: 'link-text-wrapped',
       part: 'svg',
@@ -895,8 +903,9 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'icon-link-press', ...PRESS},
     {sample: 'icon-link-press', part: '::after', ...paint('backgroundColor', ROW_HOVER)},
+    {sample: 'icon-marked', part: 'svg', both: {width: 21}, wide: {width: 18}},
     {
-      sample: 'icon-link-mark',
+      sample: 'icon-mark',
       both: {width: 8, height: 8},
       ...paint('backgroundColor', COLOURS.negative),
     },
@@ -1012,7 +1021,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   'Message in a page': [
     {
       sample: 'page-message',
-      both: {paddingLeft: 0, paddingTop: 8, columnGap: 10},
+      both: {paddingLeft: 0, paddingTop: 16, columnGap: 10, borderTopWidth: 0},
       ...paint('backgroundColor', TRANSPARENT),
     },
     {
@@ -1030,6 +1039,25 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', INK_QUIET),
     },
     {sample: 'page-message-action', part: 'button', ...paint('color', ACTION)},
+    {
+      sample: 'page-message-action',
+      both: {paddingLeft: 14, paddingTop: 14, paddingBottom: 14, borderRadius: '16px'},
+      wide: {borderRadius: '12px'},
+      ...paint('backgroundColor', TRANSPARENT),
+    },
+    {sample: 'page-message-list', both: {paddingLeft: 14, paddingTop: 14, paddingBottom: 14}},
+    {
+      sample: 'page-message-closable',
+      both: {paddingLeft: 14, paddingTop: 14, paddingRight: 52},
+      wide: {paddingRight: 48},
+    },
+    {
+      sample: 'message-line',
+      both: {paddingLeft: 14, paddingTop: 14, fontSize: 13.44},
+      ...paint('color', INK_QUIET),
+    },
+    {sample: 'message-warning', both: {paddingLeft: 14}, ...paint('borderTopColor', RULE)},
+    {sample: 'message-failure', both: {paddingLeft: 14}, ...paint('borderTopColor', RULE)},
     {sample: 'page-message-failure', part: 'h3', ...paint('color', COLOURS.negative)},
     {sample: 'page-message-failure', part: 'svg', ...paint('color', COLOURS.negative)},
     {sample: 'page-message-warning', part: 'h3', ...paint('color', ATTENTION)},
@@ -1207,10 +1235,9 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'hold-room-text', both: {width: 176, height: 86.44}},
     {
       sample: 'keeps-room',
-      part: '[role=status]',
-      both: {height: 44, fontSize: 12.8},
+      part: ':scope > [inert]',
+      both: {height: 44},
       wide: {height: 34},
-      ...paint('color', COLOURS['ink-quiet']),
     },
     {
       sample: 'hold-room-end',
@@ -1383,7 +1410,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     ...['chart-stage-loading', 'chart-stage-message'].map((sample) => ({
       sample,
       part: ':scope > div',
-      both: {height: 324.31},
+      both: {height: 332.31},
       wide: {height: 334},
     })),
     {
@@ -1405,7 +1432,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: SHEET,
       opener: '[data-bars="Every state"] button',
       part: 'tbody th',
-      both: {fontFamily: GEIST, fontSize: 12.8, fontWeight: '400'},
+      both: {fontFamily: GEIST, fontSize: 15.36, fontWeight: '400'},
+      wide: {fontSize: 12.8},
       ...paint('color', INK),
     },
     {
@@ -1425,7 +1453,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'data-table',
       part: 'tbody th',
-      both: {fontFamily: GEIST, fontSize: 13.44, fontWeight: '400', textAlign: 'left'},
+      both: {fontFamily: GEIST, fontSize: 15.36, fontWeight: '400', textAlign: 'left'},
+      wide: {fontSize: 13.44},
       ...paint('color', INK),
     },
     {
@@ -1436,12 +1465,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'data-table',
       part: 'thead tr',
-      both: {fontSize: 12.8, borderBottomWidth: 1},
+      both: {fontSize: 13.44, borderBottomWidth: 1},
+      wide: {fontSize: 12.8},
       ...paint('color', INK_QUIET),
     },
     {sample: 'data-table-wide', part: 'table', both: {width: 440}, wide: {width: 564}},
-    {sample: 'data-table-short', part: 'tbody tr', both: {height: 37.15}},
-    {sample: 'table-bones', part: '.border-b', both: {height: 37.15}},
+    {sample: 'data-table-short', part: 'tbody tr', both: {height: 36.65}, wide: {height: 37.15}},
+    {sample: 'table-bones', part: '.border-b', both: {height: 36.65}, wide: {height: 37.15}},
   ],
   Meter: [
     {sample: 'meter', part: '[role=meter] > span', both: {height: 5}},
@@ -1504,14 +1534,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
   ],
   'Page before its data': [
-    {sample: 'outline-still', part: '[data-outline] h3', ...paint('color', INK_QUIET)},
-    {
-      sample: 'outline-still',
-      part: '[data-bone-row] .size-mark',
-      both: {width: 39, height: 39},
-      wide: {width: 32, height: 32},
-      ...paint('backgroundColor', TRANSPARENT),
-    },
+    {sample: 'message-alone', part: 'section', ...paint('color', INK)},
     {
       sample: 'outline-sweep',
       part: '[data-bone-row] .size-mark',
@@ -1628,6 +1651,32 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {fontFamily: GEIST, fontSize: 14.4},
       ...paint('color', INK_QUIET),
     },
+    {
+      sample: 'empty-page',
+      part: 'p:first-child',
+      both: {fontFamily: NEWSREADER, fontSize: 22.8},
+      wide: {fontSize: 24.8},
+      ...paint('color', INK),
+    },
+    {sample: 'empty-page', part: 'p + p', both: {fontSize: 14.4}, ...paint('color', INK_QUIET)},
+    {
+      sample: 'empty-page-room',
+      part: 'p:first-child',
+      both: {fontFamily: GEIST, fontSize: 22.8},
+      wide: {fontSize: 24.8},
+    },
+    {
+      sample: 'empty-section',
+      part: 'p:first-child',
+      both: {fontFamily: GEIST, fontSize: 14.4},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'empty-section',
+      part: 'p + p',
+      both: {fontSize: 12.8},
+      ...paint('color', INK_QUIET),
+    },
     {sample: 'empty', part: ':scope > div', both: {paddingTop: 56, paddingBottom: 24}},
     {sample: 'empty', part: 'svg', both: {width: 24, height: 24}, ...paint('color', ACTION)},
     {sample: 'empty', part: 'h2', both: {height: 27.11, fontSize: 22.24}, ...paint('color', INK)},
@@ -1675,6 +1724,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       opener: 'start-open',
       both: {borderRadius: '28px 28px 0px 0px', width: 390},
       wide: {borderRadius: '20px', width: 370},
+    },
+    {
+      sample: SHEET,
+      opener: 'roomy-open',
+      both: {borderRadius: '28px 28px 0px 0px', width: 390},
+      wide: {borderRadius: '20px', width: 460},
     },
     {
       sample: SHEET,
@@ -2075,13 +2130,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'field-hint',
       part: 'div > div + span + span',
-      both: {fontSize: 12.8, textWrapStyle: 'balance'},
+      both: {fontSize: 12.8, textWrapStyle: 'pretty'},
       ...paint('color', INK_QUIET),
     },
     {
       sample: 'field-hint-error',
       part: '[role=alert]',
-      both: {fontSize: 12.8, textWrapStyle: 'balance'},
+      both: {fontSize: 12.8, textWrapStyle: 'pretty'},
       ...paint('color', COLOURS.negative),
     },
     {
@@ -2394,7 +2449,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: '[role=radio]::before',
       ...paint('backgroundColor', ROW_SELECTED),
     },
-    {sample: 'choice-rows-busy', part: '[role=radio]', both: {opacity: '1'}},
+    {sample: 'choice-rows-busy', part: '[role=radio]', both: {opacity: '0.5'}},
+    {sample: 'choice-rows-locked', part: '[role=radio]', both: {opacity: '1'}},
     {sample: 'choice-rows-disabled', part: '[role=radio]', both: {opacity: '0.5'}},
     {
       sample: 'choice-rows-error',
@@ -2452,9 +2508,10 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   'Failure in a sheet': [
     {
       sample: 'switch-failed',
-      part: '[data-gives-way] ~ span:last-child',
+      part: '.text-negative',
       ...paint('color', COLOURS.negative),
     },
+    {sample: 'switch-failure-room', both: {height: 85.19}, wide: {height: 65.88}},
     {sample: 'button-failed', both: {height: 48}, wide: {height: 40}},
     {
       sample: 'fails-line',
@@ -2512,44 +2569,48 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'switch-disabled', both: {opacity: '1'}},
     {sample: 'switch-disabled', part: '[data-switch-track]', both: {opacity: '0.5'}},
-    {sample: 'switch-hover', both: {height: 54}},
+    {sample: 'switch-hover', both: {height: 67.9}, wide: {height: 65.9}},
   ],
   Tabs: [
     {sample: 'page-switch', part: ':scope > div', both: {paddingTop: 8}, wide: {paddingTop: 0}},
+    {sample: 'page-switch', part: '[role="tablist"]', both: {columnGap: 9}, wide: {columnGap: 10}},
     {
       sample: 'tabs-bone',
       part: ':scope > div',
-      both: {height: 50, borderRadius: '16px'},
-      wide: {height: 42, borderRadius: '9px'},
+      both: {width: 192, height: 32, borderRadius: '9px'},
+      wide: {height: 28},
       ...paint('backgroundColor', SURFACE),
     },
     {
       sample: 'tabs-pairs',
       part: '[role="tablist"]',
-      both: {width: 240, height: 94},
-      wide: {height: 78},
+      both: {marginLeft: -13, height: 66},
+      wide: {marginLeft: -12, height: 58},
     },
-    {sample: 'tabs-strip', part: ':scope > div', both: {height: 50}, wide: {height: 42}},
+    {sample: 'tabs-strip', part: ':scope > div', both: {height: 32}, wide: {height: 28}},
     {
       sample: 'tabs-wrap',
       part: '[role="tablist"]',
-      both: {width: 240, height: 94, borderRadius: '16px'},
-      wide: {height: 78, borderRadius: '9px'},
-      ...paint('backgroundColor', SURFACE),
+      both: {marginLeft: -13, height: 66},
+      wide: {marginLeft: -12, height: 58},
     },
     {
       sample: 'tabs',
       part: '[role="tablist"]',
-      both: {height: 50, borderRadius: '16px', paddingTop: 3},
-      wide: {height: 42, borderRadius: '9px'},
-      ...paint('backgroundColor', SURFACE),
+      both: {height: 32, marginLeft: -13},
+      wide: {height: 28, marginLeft: -12},
     },
     {
       sample: 'tabs',
       part: '[role="tab"][aria-selected="true"]',
-      both: {height: 44, fontSize: 13.92, fontWeight: '550', borderRadius: '13px'},
-      wide: {height: 36, borderRadius: '9px'},
+      both: {height: 32, paddingLeft: 13, fontSize: 13.92, fontWeight: '550', borderRadius: '9px'},
+      wide: {height: 28, paddingLeft: 12},
       ...paint('color', INK),
+    },
+    {
+      sample: 'tabs',
+      part: '[role="tablist"] > :last-child',
+      ...paint('backgroundColor', LABEL_GROUND),
     },
     {sample: 'tabs', part: '[role="tab"][aria-selected="false"]', ...paint('color', INK_QUIET)},
     {
@@ -2567,8 +2628,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'tab-focus',
       part: '::after',
       ...FOCUS_INSIDE,
-      both: {...FOCUS_INSIDE.both, borderRadius: '13px'},
-      wide: {...FOCUS_INSIDE.wide, borderRadius: '9px'},
+      both: {...FOCUS_INSIDE.both, borderRadius: '9px'},
+      wide: {...FOCUS_INSIDE.wide},
     },
     {
       sample: 'panel-focus',
@@ -3016,6 +3077,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {fontWeight: '535', textDecorationLine: 'underline'},
       ...paint('color', ACTION),
     },
+    {sample: 'property-icon', both: {height: 46}, wide: {height: 39}},
+    {sample: 'property-icon', part: ':scope > span:last-child > span', both: {paddingLeft: 22}},
     {sample: 'property-one-line', both: {height: 46}, wide: {height: 39}},
     {sample: 'property-action', both: {height: 46}, wide: {height: 39}},
     {sample: 'property-field', both: {height: 46}, wide: {height: 39}},
@@ -3425,6 +3488,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {
       sample: '[data-layer="dialog"]',
+      opener: 'blocked-open',
+      part: 'button:last-child',
+      both: {height: 48, opacity: '0.5'},
+      wide: {height: 40},
+      ...paints(paint('backgroundColor', COLOURS.negative), paint('color', PAPER)),
+    },
+    {
+      sample: '[data-layer="dialog"]',
       opener: 'running-open',
       part: 'button:last-child',
       both: {height: 48},
@@ -3499,10 +3570,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 51, fontSize: 15.36, fontWeight: '490', columnGap: 12},
       wide: {height: 44, fontSize: 14.4},
     },
+    {sample: 'checkbox-pair', both: {height: 52.31}, wide: {height: 50.88}},
     {
       sample: 'checkbox-busy',
       both: {opacity: '0.5'},
     },
+    {sample: 'checkbox-locked', both: {opacity: '1'}},
     {
       sample: 'checkbox',
       part: '[data-tick]',
@@ -3519,6 +3592,30 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {...FOCUS_INSIDE.both, borderRadius: '9px'},
     },
     {sample: 'checkbox-disabled', both: {opacity: '0.5'}},
+  ],
+  'Row checkbox': [
+    {sample: 'row-checkbox', both: {columnGap: 12}, wide: {columnGap: 11}},
+    {
+      sample: 'row-checkbox',
+      part: '[data-tick]',
+      both: {width: 19, height: 19, borderRadius: '6px'},
+      ...paint('backgroundColor', TRANSPARENT),
+    },
+    {
+      sample: 'row-checkbox-group',
+      part: '[data-tick]',
+      ...paints(paint('backgroundColor', ACTION), paint('color', PAPER)),
+    },
+    {sample: 'row-checkbox-part', both: {paddingLeft: 32}},
+    {sample: 'row-checkbox-incoming', part: '[data-value]', ...paint('color', POSITIVE)},
+    {sample: 'row-checkbox-busy', both: {opacity: '0.5'}},
+    {sample: 'row-checkbox', both: {height: 64}, wide: {height: 51}},
+    {sample: 'row-checkbox-bones', part: 'li > *', both: {height: 64}, wide: {height: 51}},
+    {
+      sample: 'row-checkbox-bones',
+      part: '.size-check',
+      both: {width: 19, height: 19, borderRadius: '6px'},
+    },
   ],
   'Date field': [
     {sample: 'date', part: 'label', both: {fontSize: 12.64}, ...paint('color', INK_QUIET)},
@@ -3566,6 +3663,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {fontSize: 14.4, paddingTop: 16},
       ...paint('color', INK_QUIET),
     },
+    {sample: 'search-short-hint', part: 'input', both: {width: 140}},
     {
       sample: 'search-focus',
       part: 'label',
@@ -3817,6 +3915,10 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: '[data-scroll-edge=over]',
       both: {position: 'absolute'},
     },
+    {sample: 'fades', part: '[data-edge-fade=bottom]', both: {position: 'absolute', height: 24}},
+    {sample: 'fades-short', part: '[data-edge-fade=bottom]', both: {position: 'absolute'}},
+    {sample: 'fades-code', part: '[data-edge-fade=right]', both: {position: 'absolute', width: 24}},
+    {sample: 'fades-pinned', part: '[data-scroll-edge=under]', both: {position: 'absolute'}},
     {
       sample: 'page-phone-row',
       part: ':has(> [data-phone-row])',
@@ -3960,9 +4062,15 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'step-hint',
       part: 'p',
-      both: {fontSize: 14.4, paddingBottom: 14, textWrapStyle: 'balance'},
+      both: {fontSize: 14.4, paddingBottom: 14, textWrapStyle: 'pretty'},
     },
     {sample: 'step-action', part: '[data-form-message]', both: {fontSize: 12.8}},
+    {
+      sample: 'step-action-room',
+      part: '[data-form-message]',
+      both: {height: 46.5},
+      wide: {height: 32},
+    },
     {sample: 'step-hint-working', part: 'p', both: {fontSize: 14.4, paddingBottom: 14}},
     {sample: 'step-hint-plain', part: 'p', both: {fontSize: 14.4, paddingBottom: 14}},
     {sample: 'step-hint-room', part: 'p[role=status]', both: {fontSize: 14.4, paddingBottom: 14}},
@@ -4065,13 +4173,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'step-page-scrolls',
       opener: 'step-page-scrolls-open',
       part: '.step-lead h1 + div',
-      both: {textWrapStyle: 'balance'},
+      both: {textWrapStyle: 'pretty'},
     },
     {
       sample: 'step-page-scrolls',
       opener: 'step-page-scrolls-open',
       part: '.step-body p',
-      both: {textWrapStyle: 'balance'},
+      both: {textWrapStyle: 'pretty'},
     },
     {
       sample: 'step-page-side',

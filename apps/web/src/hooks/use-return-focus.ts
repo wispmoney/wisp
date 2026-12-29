@@ -65,9 +65,13 @@ export function useReturnFocus(fallback: string, returnsToOpener: (move: Move) =
 function focusOnceShown({name, nth}: Remembered, fallback: string) {
   const attempt = (isLast: boolean) => {
     const alike = namedAlike(name);
-    const target = alike[nth] ?? (isLast ? (alike[0] ?? namedAlike(fallback)[0]) : undefined);
+    const instead = () =>
+      alike[0] ??
+      namedAlike(fallback)[0] ??
+      document.querySelector<HTMLElement>('main [data-return-fallback]');
+    const target = alike[nth] ?? (isLast ? instead() : undefined);
     target?.focus({preventScroll: true});
-    return target !== undefined;
+    return Boolean(target);
   };
   if (attempt(false)) return undefined;
   const observer = new MutationObserver(() => attempt(false) && stop());

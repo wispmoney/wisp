@@ -144,7 +144,7 @@ export function ChooseStep({
         over={over}
         onClick={browse}
       />
-      <div className='pt-3 font-text text-detail text-balance text-ink-quiet'>{KEPT}</div>
+      <div className='pt-3 font-text text-detail text-pretty text-ink-quiet'>{KEPT}</div>
     </>
   );
 
@@ -165,7 +165,7 @@ export function ChooseStep({
     <ImportFrame
       setupStep={2}
       title={titleOf(bankId)}
-      art={<ImportBankMark large bank={bank} />}
+      art={<ImportBankMark size='way' bank={bank} />}
       side={
         (panel || area) && (
           <div {...dropTarget}>
@@ -181,7 +181,7 @@ export function ChooseStep({
         <>
           {input}
           {step.kind === 'choose' && step.lost && (
-            <p role='status' className='pb-4 font-text text-copy text-balance text-ink-soft'>
+            <p role='status' className='pb-4 font-text text-copy text-pretty text-ink-soft'>
               Choose your file again. The page reloaded, and chosen files aren&apos;t kept.
             </p>
           )}

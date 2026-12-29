@@ -3,7 +3,7 @@ import {type ReactNode, useContext, useLayoutEffect, useRef} from 'react';
 import {moveIn} from '@/components/core/move-in';
 import {hasBrowserMovedPage} from '@/utils/browser-moved-page';
 import {cn} from '@/utils/cn';
-import {guardsOpenedStep} from '@/utils/double-press';
+import {guardsNextPress} from '@/utils/double-press';
 
 import {PageStepContext} from './page-step-context';
 
@@ -12,7 +12,7 @@ export function PageMovement({className, children}: {className?: string; childre
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!step.way || !box.current) return;
-    guardsOpenedStep();
+    guardsNextPress();
     const isStepMoving = box.current.closest('[data-step]')?.getAnimations().length;
     if (!hasBrowserMovedPage() && !isStepMoving) return moveIn(box.current, step.way);
   }, [step]);

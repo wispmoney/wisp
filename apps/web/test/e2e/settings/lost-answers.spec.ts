@@ -11,6 +11,7 @@ import {
   test,
 } from '../../fixtures';
 import {errorReply, holdRequests, loseReplies} from '../../utils/api-mocks';
+import {allOf} from '../../utils/layout';
 import {OTHER_DEVICE, logInOnOtherDevice} from '../../utils/other-device';
 import {toasts} from '../../utils/toasts';
 import {enterAuthenticatorCode} from '../../utils/two-factor';
@@ -205,7 +206,7 @@ for (const {title, path, open, field, url, submit, choose} of [
     await button(page, open).click();
     const form = settingsDialog(page).form(title);
     await form.getByLabel(field, {exact: true}).fill('Example');
-    for (const password of await form.getByLabel('Current password', {exact: true}).all())
+    for (const password of await allOf(form.getByLabel('Current password', {exact: true})))
       await password.fill(freshAccount.password);
     await errorReply(page, url, {method: 'POST'});
     await button(form, submit).click();

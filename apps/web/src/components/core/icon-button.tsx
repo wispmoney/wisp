@@ -28,6 +28,7 @@ type IconButtonProps = Omit<ComponentProps<'button'>, 'children' | 'aria-label'>
   icon: ReactNode;
   variant?: keyof typeof VARIANTS;
   locked?: boolean;
+  mark?: ReactNode;
 };
 
 export function IconButton({
@@ -35,6 +36,7 @@ export function IconButton({
   icon,
   variant = 'bare',
   locked = false,
+  mark,
   className,
   type = 'button',
   onClick,
@@ -50,6 +52,7 @@ export function IconButton({
       {...props}
     >
       {icon}
+      {mark && <span className='absolute top-urgent-dot right-urgent-dot'>{mark}</span>}
     </button>
   );
 }

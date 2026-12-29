@@ -4,7 +4,7 @@ import type {BankImportError, BankImportList} from '@wisp/contracts';
 import {API_URL, expect, statementImport, test} from '../../fixtures';
 import {errorReply, fulfillJson, loseReplies} from '../../utils/api-mocks';
 import {holdUploads, sentForm} from '../../utils/file-import';
-import {boxOf, layoutShifts} from '../../utils/layout';
+import {boxOf, layoutShifts, pageScrollSettled, pageScroller} from '../../utils/layout';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
@@ -54,7 +54,6 @@ test.describe('imports whose reply is lost', () => {
     page,
     freshAccount: _account,
   }) => {
-    await page.setViewportSize({width: 390, height: 844});
     await importStatements(page.request, STATEMENTS);
     await loseReplies(page, `${API_URL}/bank-imports`, {method: 'POST', arrives: false, times: 2});
     const sent = new Set<string>();
@@ -63,6 +62,11 @@ test.describe('imports whose reply is lost', () => {
         sent.add(importIdOf(request));
     });
     const files = await openCheck(page);
+    await page.setViewportSize({width: 320, height: 640});
+    await page.evaluate(() => (document.documentElement.style.fontSize = '150%'));
+    await pageScroller(page).evaluate((card) => card.scrollTo(0, card.scrollHeight));
+    await pageScrollSettled(page);
+    const atRest = await boxOf(files.importButton);
     await files.confirm();
 
     const failure =
@@ -71,6 +75,7 @@ test.describe('imports whose reply is lost', () => {
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     const again = files.sheet.getByRole('button', {name: 'Try again'});
     const place = await boxOf(again);
+    expect(place.y).toBe(atRest.y);
 
     const {release} = await holdUploads(page, accountBusy);
     try {

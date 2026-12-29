@@ -1,14 +1,13 @@
-import {Clock3, X} from 'lucide-react';
+import {Clock3} from 'lucide-react';
 
 import {Button, InlineLink} from '@/components/core/button';
 import {HoldRoom} from '@/components/core/hold-room';
-import {IconButton} from '@/components/core/icon-button';
 import {OpenMessage} from '@/components/core/open-message';
 import {formatWaitingMeanwhile, formatWaitingNote} from '@/features/banking/utils/formatters';
 
 import type {Waiting} from '../hooks/use-note-with-list';
 
-type NoteProps = {waiting: Waiting; onShow?: () => void; onClose?: () => void};
+type NoteProps = {waiting: Waiting; onShow?: () => void; onClose: () => void};
 
 function Note({waiting: {count, until}, onShow, onClose}: NoteProps) {
   return (
@@ -23,15 +22,13 @@ function Note({waiting: {count, until}, onShow, onClose}: NoteProps) {
         </>
       }
       action={
-        <>
-          {onShow && (
-            <Button variant='soft' onClick={onShow}>
-              Show
-            </Button>
-          )}
-          <IconButton label='Close' icon={<X />} onClick={onClose} />
-        </>
+        onShow && (
+          <Button variant='soft' onClick={onShow}>
+            Show
+          </Button>
+        )
       }
+      onClose={onClose}
     />
   );
 }

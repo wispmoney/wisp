@@ -33,7 +33,7 @@ const OFFLINE = offlineReason('save');
 const DeviceNote = ({children}: {children: ReactNode}) => (
   <div className='py-3.5 font-text'>
     <p className='text-row text-ink'>{LABEL}</p>
-    <p role='status' className='mt-0.75 text-detail text-balance text-ink-quiet'>
+    <p role='status' className='mt-0.75 text-detail text-pretty text-ink-quiet'>
       {children}
     </p>
   </div>
@@ -41,8 +41,15 @@ const DeviceNote = ({children}: {children: ReactNode}) => (
 
 const FAILURE_ROOM = {text: undefined, room: FAILURES};
 
-export const BankAlertsLoading = () => (
-  <Switch loading label={LABEL} detail={DETAIL} lineRoom={OFFLINE} failure={FAILURE_ROOM} />
+export const BankAlertsLoading = ({still}: {still?: boolean}) => (
+  <Switch
+    loading
+    still={still}
+    label={LABEL}
+    detail={DETAIL}
+    lineRoom={OFFLINE}
+    failure={FAILURE_ROOM}
+  />
 );
 
 function currentPermission(): NotificationPermission | null {

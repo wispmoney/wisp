@@ -77,6 +77,11 @@ const LINES: {
     at: 4,
     zero: 'when-near',
   },
+  {
+    state: 'One known day, the rest missing',
+    points: daysOf([null, null, null, 42050, null, null]),
+    at: 3,
+  },
   {state: 'Balance far from zero', points: daysOf(wave(31, 9_420_000, 31_000)), zero: 'when-near'},
   {state: 'Balance crossing zero', points: daysOf(wave(31, 20_000, 90_000)), zero: 'when-near'},
   {state: 'Balance below zero', points: daysOf(wave(31, -240_000, 30_000)), zero: 'when-near'},

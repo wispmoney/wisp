@@ -24,7 +24,7 @@ export function QuietComputerLink({link}: {link: ComputerLink}) {
       >
         <SendAgainLabel again={again} first={COMPUTER_LINK.ask} />
       </Button>
-      <div role='status' className='pb-2 text-detail text-balance wrap-anywhere text-ink-quiet'>
+      <div role='status' className='pb-2 text-detail text-pretty wrap-anywhere text-ink-quiet'>
         <FailingLine failure={failure}>
           <HoldRoom as='text' room={[sentLine]}>
             {sentTo ?? COMPUTER_LINK.opens}

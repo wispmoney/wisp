@@ -14,6 +14,7 @@ import {holdRequests, loseConnection, rateLimited, worstCaseReply} from '../../u
 import {LONG_EMAIL, expectLongEmailFits} from '../../utils/broken-words';
 import {EmailUtils} from '../../utils/email-utils';
 import {
+  allOf,
   animationsSettled,
   boxOf,
   expectLoaded,
@@ -134,7 +135,7 @@ async function formPlaces(page: Page) {
   await animationsSettled(page.locator('main'));
   const parts = [
     page.locator('h1'),
-    ...(await form.locator('[data-field]').all()),
+    ...(await allOf(form.locator('[data-field]'))),
     form.locator('button[type=submit]'),
     page.locator('.page-lines').last(),
   ];

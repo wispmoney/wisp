@@ -115,7 +115,7 @@ export function StepFrame({
 
 const TITLE =
   'relative font-display text-step-title text-balance wrap-anywhere outline-none wide:-mr-8';
-const INTRO = 'mt-2.25 max-w-message text-copy text-balance wrap-anywhere text-ink-quiet';
+const INTRO = 'mt-2.25 max-w-message text-copy text-pretty wrap-anywhere text-ink-quiet';
 
 function TitleWords({children}: {children: string}) {
   const words = children.split(' ');
@@ -301,7 +301,7 @@ export function StepPoint({
       </span>
       <div className='min-w-0'>
         <h2 className='text-nav-title text-ink'>{title}</h2>
-        <p className='mt-1 max-w-message text-copy text-balance text-ink-quiet'>{children}</p>
+        <p className='mt-1 max-w-message text-copy text-pretty text-ink-quiet'>{children}</p>
       </div>
     </div>
   );
@@ -312,7 +312,7 @@ type StepHintProps = {id?: string; children: ReactNode} & (
   | {icon?: undefined; working: true; keepsRoomFor?: ReactNode}
 );
 
-const HINT = 'flex gap-2 pb-3.5 font-text text-copy text-balance text-ink-soft';
+const HINT = 'flex gap-2 pb-3.5 font-text text-copy text-pretty text-ink-soft';
 
 export function StepHint({id, icon, working = false, keepsRoomFor, children}: StepHintProps) {
   const mark = working ? <LoaderCircle aria-hidden className='motion-safe:animate-spin' /> : icon;

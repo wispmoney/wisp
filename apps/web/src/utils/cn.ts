@@ -38,7 +38,7 @@ export const AMBIGUOUS_NAMES = {
     ...['bar-more', 'question', 'preview', 'preview-amount', 'bank-mark'],
     ...['tag', 'tag-row', 'tag-choice'],
   ],
-  shadow: ['float', 'dock', 'bar', 'lift', 'tab', 'notice', 'pin', 'chart-dot'],
+  shadow: ['float', 'dock', 'bar', 'lift', 'notice', 'pin', 'chart-dot'],
   'font-weight': ['current'],
 };
 

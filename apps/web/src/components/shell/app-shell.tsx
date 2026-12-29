@@ -8,6 +8,7 @@ import {AppPhoneHeader, Held} from '@/components/shared/layout/phone-frame';
 import {SettingsButton} from '@/components/shared/layout/settings-button';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {SearchButton} from '@/features/quick-search/components/search-button';
+import {ToDoButton} from '@/features/to-do/components/to-do-button';
 import {useIsWide} from '@/hooks/use-is-wide';
 import {useScrolledAbove} from '@/hooks/use-scrolled-above';
 import {pageScroller} from '@/utils/page-scroller';
@@ -22,7 +23,8 @@ export function AppShell({children}: {children: ReactNode}) {
   const [pageStart, isScrolled] = useScrolledAbove();
   const isNavInPage = useNavInPage();
   const isDockless = useIsDockless();
-  const isNavOverPage = !useIsWide() && !isNavInPage && !isDockless;
+  const isWide = useIsWide();
+  const isNavOverPage = !isWide && !isNavInPage && !isDockless;
   return (
     <div
       data-app-shell=''
@@ -37,8 +39,9 @@ export function AppShell({children}: {children: ReactNode}) {
           {!isDockless && <AppNav />}
         </Held>
         <AppStateLine place='bar' className='min-w-0 flex-1 basis-0 max-wide:hidden' />
-        <div className='flex shrink-0 items-center gap-2 max-wide:hidden'>
+        <div className='flex shrink-0 items-center gap-3 max-wide:hidden'>
           <SearchButton />
+          {isWide && <ToDoButton />}
           <SettingsButton />
         </div>
       </header>

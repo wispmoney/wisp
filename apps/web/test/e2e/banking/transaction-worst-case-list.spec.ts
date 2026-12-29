@@ -26,6 +26,7 @@ import {
 } from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
 import {
+  allOf,
   animationsSettled,
   atLargeText,
   boxOf,
@@ -104,13 +105,12 @@ async function openWaitingNote(
   await expect(note).toContainText(WAITING_NOTE_BODY);
   const row = transactionRow(page, CAFE);
   await expect(row.line).toHaveText(/^Waiting( · |$)/);
-  const [line, rowBox, main, noteBox, close, show, linkLines] = await Promise.all([
+  const [line, rowBox, main, noteBox, close, linkLines] = await Promise.all([
     boxOf(row.line.locator('xpath=ancestor-or-self::*[contains(@class, "truncate")][1]')),
     boxOf(row.root),
     boxOf(page.getByRole('main')),
     boxOf(note),
     boxOf(note.getByRole('button', {name: 'Close'})),
-    boxOf(note.getByRole('button', {name: 'Show'})),
     note.getByRole('link', {name: 'AI allowance'}).evaluate((element) => {
       const lineHeight = parseFloat(getComputedStyle(element.parentElement!).lineHeight);
       return [...element.getClientRects()].map((part) => part.height - lineHeight);
@@ -130,7 +130,8 @@ async function openWaitingNote(
   expect(close.x + close.width, 'Close at the right end').toBeGreaterThanOrEqual(
     noteBox.x + noteBox.width - 24,
   );
-  return {closeOffShow: Math.abs(close.y + close.height / 2 - (show.y + show.height / 2))};
+  const [above, beside] = [close.y - noteBox.y, noteBox.x + noteBox.width - close.x - close.width];
+  expect(Math.abs(above - beside), 'Close in the top right corner').toBeLessThanOrEqual(1);
 }
 
 test('fits the waiting note and keeps a row’s Waiting label inside its row at 150% text at 1440px', async ({
@@ -138,8 +139,7 @@ test('fits the waiting note and keeps a row’s Waiting label inside its row at 
   bankData,
 }) => {
   test.slow();
-  const {closeOffShow} = await openWaitingNote(page, bankData, 1440);
-  expect(closeOffShow, 'Close beside Show').toBeLessThanOrEqual(1);
+  await openWaitingNote(page, bankData, 1440);
   await expectNoHorizontalOverflow(page);
 });
 
@@ -148,15 +148,14 @@ test('fits the waiting note and keeps a row’s Waiting label inside its row at 
   bankData,
 }) => {
   test.slow();
-  const {closeOffShow} = await openWaitingNote(page, bankData, 320);
-  expect(closeOffShow, 'Close beside Show').toBeLessThanOrEqual(1);
+  await openWaitingNote(page, bankData, 320);
   await expectNoHorizontalOverflow(page);
 });
 
 async function expectColumnsAligned(page: Page, accounts: string) {
   const list = transactionList(page);
   const boxes = await Promise.all(
-    (await list.rows.all()).map(async (row) => {
+    (await allOf(list.rows)).map(async (row) => {
       const {line, amount} = rowParts(row);
       const [category, figure] = await Promise.all([boxOf(line), boxOf(amount)]);
       return {category, figure};
