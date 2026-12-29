@@ -1,4 +1,4 @@
-import {skipToken, useQuery, useQueryClient} from '@tanstack/react-query';
+import {queryOptions, skipToken, useQuery, useQueryClient} from '@tanstack/react-query';
 import type {BankConnectionAspsp} from '@wisp/contracts';
 import {useEffect, useMemo} from 'react';
 
@@ -8,6 +8,11 @@ import {bankConnectionsQueryOptions} from './use-get-all-bank-connections';
 import {useGetSupportedBanks} from './use-get-supported-banks';
 
 export type BankLogos = Record<string, Pick<BankConnectionAspsp, 'logoUrl' | 'logo'>>;
+
+const connectedBankLogosQueryOptions = queryOptions<BankLogos>({
+  queryKey: bankQueryKeys.connectedBankLogos,
+  queryFn: skipToken,
+});
 
 export function bankLogoKey(name: string, country: string) {
   return `${country.trim().toUpperCase()}:${name.trim().toLowerCase()}`;
@@ -23,10 +28,7 @@ export const useBankLogos = (enabled: boolean) => {
     (connection) => !connection.logo && !isFileConnection(connection),
   );
   const {supportedBanks} = useGetSupportedBanks(enabled && lacksLogo, {asArtwork: true});
-  const {data: savedLogos} = useQuery<BankLogos>({
-    queryKey: bankQueryKeys.connectedBankLogos,
-    queryFn: skipToken,
-  });
+  const {data: savedLogos} = useQuery(connectedBankLogosQueryOptions);
 
   const logos = useMemo(() => {
     if (!connections) return undefined;
@@ -48,7 +50,7 @@ export const useBankLogos = (enabled: boolean) => {
   }, [supportedBanks, connections, lacksLogo]);
 
   useEffect(() => {
-    if (logos) queryClient.setQueryData(bankQueryKeys.connectedBankLogos, logos);
+    if (logos) queryClient.setQueryData(connectedBankLogosQueryOptions.queryKey, logos);
   }, [logos, dataUpdatedAt, queryClient]);
 
   return logos ?? savedLogos ?? {};

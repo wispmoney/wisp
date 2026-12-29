@@ -55,7 +55,7 @@ const testMerchantInputSchema = z.object({
 /** A payee identified as a business. Rows naming the same brand share its logo. */
 export type TestMerchantInput = z.output<typeof testMerchantInputSchema>;
 
-export const testBankTransactionInputSchema = z
+const testBankTransactionInputSchema = z
 	.object({
 		amount: z.string().regex(AMOUNT),
 		/**
@@ -119,7 +119,7 @@ export const testBankTransactionInputSchema = z
  */
 export type TestBankTransactionInput = z.output<typeof testBankTransactionInputSchema>;
 
-export const testBankAccountInputSchema = z.object({
+const testBankAccountInputSchema = z.object({
 	name: optionalText(255),
 	/** The bank's own description of the account, such as `Joint savings`. */
 	details: optionalText(255),

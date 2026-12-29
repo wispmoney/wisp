@@ -26,7 +26,7 @@ import {
   useCorrectionAttempt,
 } from './use-correction-attempt';
 
-export const categoryImpactQueryOptions = (
+const categoryImpactQueryOptions = (
   id: BankTransaction['id'],
   category: BankTransactionCategory,
 ) => ({

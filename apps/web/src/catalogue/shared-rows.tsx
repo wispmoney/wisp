@@ -144,14 +144,6 @@ function PropertyRows() {
             onClick={nothing}
           />
           <PropertyRow
-            data-sample='property-reason'
-            label='Category'
-            mark={<Mark size='cell' icon={<ShoppingBasket />} />}
-            value='Groceries'
-            detail='Suggested by AI'
-            onClick={nothing}
-          />
-          <PropertyRow
             data-sample='property-one-line'
             label='Note'
             value={LONG_NAME}
@@ -739,7 +731,7 @@ function LinkRows() {
       </Specimen>
       <Specimen state='Links in text and as a button'>
         <p className='font-text text-copy text-ink'>
-          Import a statement, or{' '}
+          Add a statement, or{' '}
           <InlineLink data-sample='link-inline' to='/'>
             connect a bank
           </InlineLink>{' '}
@@ -773,7 +765,7 @@ function LinkRows() {
         {(['hover', 'focus', 'press'] as const).map((force) => (
           <div key={force} className='pb-6'>
             <p className='pb-6 font-text text-copy text-ink'>
-              Import a statement, or{' '}
+              Add a statement, or{' '}
               <InlineLink
                 data-sample={`link-inline-${force}`}
                 data-force={force === 'press' ? 'hover press' : force}
@@ -1099,10 +1091,10 @@ function PageStates() {
           <StateBlock
             icon={<Inbox />}
             title='No transactions yet'
-            detail='Import a statement file to see them here.'
+            detail='Add a statement to see them here.'
             action={
               <>
-                <Button width='content'>Import statement</Button>
+                <Button width='content'>Add a statement</Button>
                 <Button variant='text'>Connect a bank</Button>
               </>
             }
@@ -1114,7 +1106,7 @@ function PageStates() {
           <StateBlock
             icon={<Inbox />}
             title='No transactions yet'
-            action={<Button width='content'>Import a statement file</Button>}
+            action={<Button width='content'>Continue to Example Bank</Button>}
           />
         </div>
       </Specimen>

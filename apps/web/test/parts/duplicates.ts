@@ -5,7 +5,7 @@ import {addDataPage} from './add-data-page';
 export function duplicates(page: Page) {
   const {root, heading} = addDataPage(page);
   return {
-    question: heading('Is this the same payment?'),
+    question: heading('Is this the same transaction?'),
     inFile: root
       .locator('div')
       .filter({has: page.getByRole('heading', {name: /^In the file/})})
@@ -14,7 +14,7 @@ export function duplicates(page: Page) {
     onlyMatch: root.getByRole('group', {name: /^(Already in Wisp|Your bank also sent)$/}),
     matches: root.getByRole('radio'),
     match: (name: string | RegExp) => root.getByRole('radio', {name}),
-    same: root.getByRole('button', {name: 'Yes, same payment'}),
+    same: root.getByRole('button', {name: 'Yes, the same'}),
     separate: root.getByRole('button', {name: /^(No, it's another one|Add separately|Keep it)$/}),
     previous: root.getByRole('button', {name: 'Previous'}),
     later: root.getByRole('button', {name: 'Check later'}),
@@ -30,7 +30,7 @@ export function duplicates(page: Page) {
         .filter({hasText: 'possible duplicate'})
         .click();
       await root.getByRole('button', {name: new RegExp(`^${count} possible duplicates?`)}).click();
-      await heading('Is this the same payment?').waitFor();
+      await heading('Is this the same transaction?').waitFor();
     },
   };
 }

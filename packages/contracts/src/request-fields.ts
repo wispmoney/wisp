@@ -4,7 +4,7 @@ const PRESENTATION_SEQUENCE = /[^\uFE0F\uFE0E][\uFE0F\uFE0E]/g;
 const SURROGATE_PAIR = /[\uD800-\uDBFF][\uDC00-\uDFFF]/g;
 
 /** Characters as people count them: one written with two UTF-16 units, or followed by a variation selector, counts once. */
-export const characterCount = (value: string) =>
+const characterCount = (value: string) =>
 	value.length - (value.match(PRESENTATION_SEQUENCE)?.length ?? 0) - (value.match(SURROGATE_PAIR)?.length ?? 0);
 
 /** Text of `min` to `max` characters, counted by {@link characterCount}. */

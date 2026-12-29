@@ -9,6 +9,7 @@ import {TextField} from '@/components/core/field';
 import {HoldRoom} from '@/components/core/hold-room';
 import {StepMovement} from '@/components/core/step-movement';
 import type {Failure} from '@/hooks/use-held-failure';
+import {normalizeEmail} from '@/utils/normalize-email';
 import {twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {EMAIL_CHANGE_FAILED, useChangeEmailRequest} from '../../api/use-change-email-request';
@@ -19,8 +20,6 @@ import {SettingsFormActions} from '../settings-form-actions';
 import {useFormFailure} from '../use-form-failure';
 import {useReauth} from '../use-reauth';
 import {useSettingsForm, useStepBack} from '../use-settings-form';
-
-const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
 const CHECK_FAILED = "Couldn't check if an email change is already waiting";
 const LONGEST_CHECK_FAILED = `${CHECK_FAILED}. ${tooManyRequestsMessage(60)}`;
@@ -87,7 +86,7 @@ export function EmailChangeForm({
     return (
       <StepMovement step='sent' place={1} className='grid grid-cols-1 gap-4'>
         <div className='grid gap-1 font-text text-copy text-ink-soft'>
-          <p>Verification link sent to</p>
+          <p>Confirmation link sent to</p>
           <p className='text-target wrap-anywhere text-ink'>{sentTo}</p>
           <p>Your email changes when you open the link.</p>
         </div>
@@ -105,9 +104,9 @@ export function EmailChangeForm({
   const {errors} = form.formState;
   const whatHappens = (
     <>
-      Wisp sends a verification link to your new address. Your current email,{' '}
-      <span className='wrap-anywhere text-ink'>{currentEmail}</span>, stays active until you
-      confirm.
+      You get a link at your new address.{' '}
+      <span className='wrap-anywhere text-ink'>{currentEmail}</span> keeps working until you open
+      it.
     </>
   );
   return (
@@ -150,7 +149,7 @@ export function EmailChangeForm({
           }
           busy={isPending}
           busyLabel='Sending…'
-          submit='Send verification link'
+          submit='Send confirmation link'
           action='send'
         />
       </form>

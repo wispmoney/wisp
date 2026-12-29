@@ -59,8 +59,10 @@ const BALANCE_SIDES = [
 function dateCell({fileColumns}: ShownProposal, draft: ColumnsDraft): DateCell | null {
   const column = columnOf(draft, 'date');
   if (column === null) return null;
-  const cell = fileColumns[column - 1];
-  return cell.example === null ? null : {...cell, written: cell.example};
+  const found = fileColumns[column - 1];
+  if (!found || found.example === null) return null;
+  const {example, ...cell} = found;
+  return {...cell, written: example};
 }
 
 export function ChangeColumnsStep({
@@ -77,7 +79,7 @@ export function ChangeColumnsStep({
   const formId = useId();
   const {files} = step;
   const proposal = shownProposal(step.proposal);
-  const file = files[step.file - 1];
+  const file = files.slice(step.file - 1, step.file);
   const draft = step.draft ?? draftOf(proposal.mapping);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string>();
@@ -124,7 +126,7 @@ export function ChangeColumnsStep({
       setupStep={2}
       title={CHANGE_COLUMNS_TITLE}
       art={<ImportBankMark large bank={pickedBank(bankId)} />}
-      description={<FileWords files={[file]} />}
+      description={<FileWords files={file} />}
       side={<DateReadings reading={reading} counts={shape !== null && countsDays(shape)} />}
       body={
         <form
@@ -211,7 +213,7 @@ export function ChangeColumnsStep({
             form={formId}
             disabled={problem !== null}
             busy={busy}
-            busyLabel={readingWords([file])}
+            busyLabel={readingWords(file)}
           >
             Show transactions
           </Button>

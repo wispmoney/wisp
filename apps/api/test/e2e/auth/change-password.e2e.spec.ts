@@ -3,6 +3,7 @@ import {Server} from 'node:net';
 import request from 'supertest';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {passwordResetAccountKey} from '@modules/account/auth-secret-keys';
 import {PASSWORD_CHANGED_SUBJECT} from '@modules/account/security-email.service';
 
 import {getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
@@ -15,6 +16,7 @@ import {
 import {EmailUtils, FIREFOX_ON_LINUX, MAILPIT_API_URL, SECURITY_EMAIL_TIME_ZONE} from '../../utils/email-utils';
 import {ORIGIN} from '../../utils/origin';
 import {createOwner} from '../../utils/owner';
+import {failRedisWrites} from '../../utils/redis-hold';
 
 describe('AuthController - Change password', () => {
 	let httpServer: Server;
@@ -94,6 +96,61 @@ describe('AuthController - Change password', () => {
 				.set('Origin', webOrigin())
 				.send({email, password: newPassword})
 				.expect(200);
+		});
+
+		it('ends a reset link sent before, and tells the owner, also when ending the sessions or the link fails', async () => {
+			const config = getApp().get(ConfigurationService);
+			const isSessionScan = (written: string) =>
+				written.includes('MATCH') && written.includes(`${config.get('SESSION_REDIS_KEY')}:*`);
+			const isLinkOf = (id: string) => (written: string) =>
+				written === passwordResetAccountKey(config.get('PASSWORD_RESET_REDIS_KEY'), id);
+			for (const failing of [() => isSessionScan, isLinkOf]) {
+				const {agent, id, credentials} = await createOwner();
+				const {email, password} = credentials;
+				const requestAnonymously = (path: string, body: object) =>
+					request(httpServer).post(path).set('Origin', webOrigin()).send(body);
+				await requestAnonymously('/auth/reset-password/request', {email}).expect(204);
+				const token = await EmailUtils.getToken(email, MAILPIT_API_URL);
+
+				const redis = failRedisWrites(failing(id));
+				try {
+					await agent
+						.post('/auth/change-password')
+						.send({currentPassword: password, newPassword: uniquePassword()})
+						.expect(500);
+				} finally {
+					redis.restore();
+				}
+
+				const refused = await requestAnonymously('/auth/reset-password/verify', {
+					token,
+					newPassword: uniquePassword(),
+				}).expect(400);
+				expect(refused.body.code).toBe('invalid_token');
+				expect(
+					await EmailUtils.findEmailByRecipient(email, MAILPIT_API_URL, PASSWORD_CHANGED_SUBJECT),
+				).toBeDefined();
+			}
+		});
+
+		it('ends the other sessions also when the reset link cannot be revoked', async () => {
+			const {agent, id, credentials} = await createOwner();
+			const {email, password} = credentials;
+			const otherAgent = await loginAgent(httpServer, email, password);
+			const prefix = getApp().get(ConfigurationService).get('PASSWORD_RESET_REDIS_KEY');
+
+			const redis = failRedisWrites((written) => written === passwordResetAccountKey(prefix, id));
+			try {
+				await agent
+					.post('/auth/change-password')
+					.send({currentPassword: password, newPassword: uniquePassword()})
+					.expect(500);
+			} finally {
+				redis.restore();
+			}
+
+			await otherAgent.get('/accounts/me').expect(401);
+			await agent.get('/accounts/me').expect(200);
 		});
 
 		it('should fail with 401 Unauthorized if current password is incorrect', async () => {

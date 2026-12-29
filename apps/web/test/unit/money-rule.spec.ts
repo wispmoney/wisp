@@ -1,11 +1,11 @@
 import tsParser from '@typescript-eslint/parser';
-import {ESLint, Linter, RuleTester} from 'eslint';
+import {RuleTester} from 'eslint';
 import {readdirSync} from 'node:fs';
-import {dirname, resolve} from 'node:path';
+import {dirname} from 'node:path';
 import {describe, expect, test} from 'vitest';
 
 import money from '../../eslint-rules/money.js';
-import config from '../../eslint.config.js';
+import {reportsOf, typedReports} from './app-lint-config';
 
 RuleTester.describe = (name: string, body: () => void) => describe(name, body);
 RuleTester.it = (name: string, body: () => void) => test(name, body);
@@ -53,18 +53,8 @@ ruleTester.run('money/formatters', money.rules.formatters, {
 });
 
 test('the rule covers the source, except the formatters and the sample data', () => {
-  const linter = new Linter();
-  const scope = config.flatMap(({rules, ...entry}) => {
-    const formatters = rules?.['money/formatters'];
-    if (formatters !== undefined) return {...entry, rules: {'money/formatters': formatters}};
-    return !rules && entry.ignores && !entry.files && !entry.plugins ? entry : [];
-  });
-  const reportsIn = (filename: string) =>
-    linter
-      .verify("amount.toLocaleString('en', {style: 'currency'});", scope, {
-        filename: resolve(filename),
-      })
-      .map(({ruleId}) => ruleId);
+  const code = "amount.toLocaleString('en', {style: 'currency'});";
+  const reportsIn = (path: string) => reportsOf('money/formatters', code, path);
   const folders = new Set(
     readdirSync('src', {recursive: true, encoding: 'utf8'})
       .filter((file) => /^(?!catalogue\/).*\.tsx?$/.test(file))
@@ -72,13 +62,13 @@ test('the rule covers the source, except the formatters and the sample data', ()
   );
   for (const folder of folders)
     for (const name of ['example.ts', 'example.tsx'])
-      expect(reportsIn(`${folder}/${name}`), `${folder}/${name}`).toEqual(['money/formatters']);
+      expect(reportsIn(`${folder}/${name}`), `${folder}/${name}`).toBe(1);
   for (const path of [
     'src/utils/money.ts',
     'src/utils/format-currency.ts',
     'src/catalogue/recurring-parts.tsx',
   ])
-    expect(reportsIn(path), path).not.toContain('money/formatters');
+    expect(reportsIn(path), path).toBe(0);
 });
 
 const TYPED = `
@@ -88,36 +78,27 @@ const TYPED = `
   declare const series: RecurringSeries;
   declare const tag: Tag;
 `;
+const HIDDEN_OR_NOT_PERSONAL = [
+  'export const shown = withoutIbans(series.name);',
+  "export const shown = withoutIbans(merchant?.name ?? '');",
+  'export const key = realText(series.name).toLowerCase();',
+  'export const isSame = series.name === merchant?.name;',
+  'export const shown = tag.name;',
+  "export const shown = new Error('Example').name;",
+];
+const SHOWN_AS_IT_IS = [
+  'export const shown = `Linked with ${series.continuation!.previousName}`;',
+  "export const shown = merchant?.name ?? 'One merchant';",
+  'export const {name} = series;',
+  'export const nameOf = ({name}: RecurringSeries) => name;',
+  'export const title = series.name.trim();',
+];
 
-test("a name or the bank's text is read only through the function that hides account numbers, or as the real text", async () => {
-  const eslint = new ESLint({
-    ruleFilter: ({ruleId}) => ruleId === 'money/personal-text',
-    // typescript-eslint: in CI it takes the types from the file on disk instead of the given code.
-    overrideConfig: {
-      languageOptions: {parserOptions: {disallowAutomaticSingleRunInference: true}},
-    },
-  });
-  const reportsIn = async (code: string) => {
-    const [{messages}] = await eslint.lintText(`${TYPED}\n${code}`, {
-      filePath: 'src/utils/account-numbers.ts',
-    });
-    return messages.filter(({ruleId}) => ruleId === 'money/personal-text').length;
-  };
-  for (const code of [
-    'export const shown = withoutIbans(series.name);',
-    "export const shown = withoutIbans(merchant?.name ?? '');",
-    'export const key = realText(series.name).toLowerCase();',
-    'export const isSame = series.name === merchant?.name;',
-    'export const shown = tag.name;',
-    "export const shown = new Error('Example').name;",
-  ])
-    expect(await reportsIn(code), code).toBe(0);
-  for (const code of [
-    'export const shown = `Linked with ${series.continuation!.previousName}`;',
-    "export const shown = merchant?.name ?? 'One merchant';",
-    'export const {name} = series;',
-    'export const nameOf = ({name}: RecurringSeries) => name;',
-    'export const title = series.name.trim();',
-  ])
-    expect(await reportsIn(code), code).toBe(1);
-}, 60_000);
+test("a name or the bank's text is read only through the function that hides account numbers, or as the real text", () => {
+  const reportsIn = typedReports(
+    'money/personal-text',
+    [...HIDDEN_OR_NOT_PERSONAL, ...SHOWN_AS_IT_IS].map((code) => TYPED + code),
+  );
+  for (const code of HIDDEN_OR_NOT_PERSONAL) expect(reportsIn(TYPED + code), code).toBe(0);
+  for (const code of SHOWN_AS_IT_IS) expect(reportsIn(TYPED + code), code).toBe(1);
+});
