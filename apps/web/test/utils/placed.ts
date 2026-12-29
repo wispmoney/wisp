@@ -63,14 +63,15 @@ export const recordPlaces = (page: Page, {outsideRegions = false} = {}) =>
 
 export async function pinOnArrival(page: Page, heading: string) {
   const list = await page.evaluateHandle((text) => {
-    const arrived = new Promise<string>((resolve) => {
+    const arrived = new Promise<{pin: string; firstSeenAt: number}>((resolve) => {
       new MutationObserver((_, observer) => {
         const found = [...document.querySelectorAll('main h2')].find(
           ({textContent}) => textContent === text,
         );
         if (!found) return;
         observer.disconnect();
-        resolve(getComputedStyle(found.closest('header')!).top);
+        const pin = getComputedStyle(found.closest('header')!).top;
+        requestAnimationFrame(() => resolve({pin, firstSeenAt: found.getBoundingClientRect().y}));
       }).observe(document.body, {childList: true, subtree: true});
     });
     return {arrived};

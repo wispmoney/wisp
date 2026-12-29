@@ -460,7 +460,9 @@ for (const width of [1000, 1440])
     expect(await scrollTop()).toBe(0);
     const arrival = await pinOnArrival(page, name);
     await page.goBack();
-    expect(await arrival()).toBe(pin);
+    const arrived = await arrival();
+    expect(arrived.pin).toBe(pin);
+    expect(arrived.firstSeenAt).toBeCloseTo(pinnedAt, 0);
     await expect(totals).toBeVisible();
     await expect.poll(scrollTop).toBe(left);
     expect((await boxOf(day)).y).toBeCloseTo(pinnedAt, 0);
