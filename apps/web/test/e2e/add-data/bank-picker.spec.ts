@@ -17,7 +17,14 @@ import {
 } from '../../fixtures';
 import {errorReply, holdRequests, mockApi} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
-import {TODAY, CHECKING, importSummary, mockFileImport, refused, sentForm} from '../../utils/file-import';
+import {
+  CHECKING,
+  TODAY,
+  importSummary,
+  mockFileImport,
+  refused,
+  sentForm,
+} from '../../utils/file-import';
 import {animationsSettled, boxOf, layoutShifts, setTextSize} from '../../utils/layout';
 import {
   UNKNOWN_TABLE,

@@ -15,15 +15,7 @@ import {dropForm} from './use-import-files';
 
 export function useProposeLayout() {
   const {mutateAsync} = useMutation({
-    mutationFn: ({
-      file,
-      bankId,
-      signal,
-    }: {
-      file: File;
-      bankId: PickedBankId;
-      signal: AbortSignal;
-    }) =>
+    mutationFn: ({file, bankId, signal}: {file: File; bankId: PickedBankId; signal: AbortSignal}) =>
       api.post<BankImportLayoutProposal>(
         '/bank-imports/layout-proposals',
         dropForm({files: [file], bankId}),

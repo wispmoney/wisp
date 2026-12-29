@@ -219,7 +219,9 @@ function outcomeOf(failure: ShownFailure, count: number, kept: 'files' | 'names'
   const isOneOfSeveral = failure.kind === 'refused' && failure.file !== null && count > 1;
   if (isOneOfSeveral) {
     const none =
-      count === 2 ? 'Neither file was imported.' : `None of the ${formatCount(count)} files was imported.`;
+      count === 2
+        ? 'Neither file was imported.'
+        : `None of the ${formatCount(count)} files was imported.`;
     if (kept !== null) return none;
     return `${none} You can import the other ${count === 2 ? 'one' : formatCount(count - 1)} without it.`;
   }

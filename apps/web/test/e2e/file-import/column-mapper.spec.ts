@@ -121,7 +121,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     const {rows} = check;
     await expect(check.heading).toBeFocused();
     expect(sentForm(api.proposals[0]).files).toEqual(['export-example.csv']);
-    await expect(dialog.getByText('9 transactions · 2 – 10 Mar')).toBeVisible();
+    await expect(dialog.getByText('9 transactions · 2 – 10 Mar', {exact: true})).toBeVisible();
     await expect(check.dates.getByRole('row').last()).toHaveText('02.03.20262 March 2026');
     await expect(rows).toHaveCount(7);
     await expect(rows.first()).toContainText('Card payment Example Shop');

@@ -87,7 +87,10 @@ export function RemoveConnectionDialog({
     },
   );
   const count = answer?.find(({id}) => id === connection.id)?.bankAccounts.length;
-  const accounts = count === 1 ? 'account and its' : `${count === undefined ? '…' : formatCount(count)} accounts and their`;
+  const accounts =
+    count === 1
+      ? 'account and its'
+      : `${count === undefined ? '…' : formatCount(count)} accounts and their`;
 
   const remove = async () => {
     const report = failure.attempt(failedIn(words));

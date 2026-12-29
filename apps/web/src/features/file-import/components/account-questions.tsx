@@ -81,10 +81,7 @@ export function AccountQuestions({
               title: nameOf(candidate),
               detail: candidateDetail(candidate, nameOf(candidate)),
               mark: (
-                <BankMark
-                  name={candidate.bankName}
-                  artwork={artwork(candidate.bankAccountId)}
-                />
+                <BankMark name={candidate.bankName} artwork={artwork(candidate.bankAccountId)} />
               ),
             })),
             ...(question.newAccount

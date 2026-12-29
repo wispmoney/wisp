@@ -35,9 +35,7 @@ export function useAccountChart(account: BankAccount) {
     range,
     onRange: (next) => void keep(keptWith(next)),
     pickedDay,
-    now: balance
-      ? {cents: toCents(balance.amount), currency: balance.currency}
-      : undefined,
+    now: balance ? {cents: toCents(balance.amount), currency: balance.currency} : undefined,
     counted: [{id: account.id, currency: account.currency, amountNow: balance?.amount ?? null}],
     onlyAccount: account.id,
   });
