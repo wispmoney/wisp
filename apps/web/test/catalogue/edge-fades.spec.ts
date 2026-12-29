@@ -1,6 +1,7 @@
 import {type Page, expect, test} from '@playwright/test';
 
 import {openCatalogue} from '../utils/catalogue';
+import {coloursIn, isLike, tokenOf} from '../utils/pixels';
 
 const MIDDLE = 0.5;
 
@@ -8,7 +9,7 @@ type Fades = Partial<Record<'top' | 'bottom' | 'left' | 'right', number>>;
 
 async function openAt(page: Page, width: number) {
   await page.setViewportSize({width, height: 844});
-  await openCatalogue(page, {sections: ['lists']});
+  await openCatalogue(page, {sections: ['lists', 'tabs']});
 }
 
 const areaOf = (page: Page, sample: string) =>
@@ -45,6 +46,7 @@ for (const width of [390, 1440]) {
       ['fades', 24, 'top', 'bottom'],
       ['fades-short', 16, 'top', 'bottom'],
       ['fades-sideways', 24, 'left', 'right'],
+      ['fades-code', 24, 'left', 'right'],
     ] as const) {
       expect(await fadesOf(page, sample)).toEqual({[after]: depth});
       await scrollTo(page, sample, MIDDLE);
@@ -54,6 +56,19 @@ for (const width of [390, 1440]) {
     }
     for (const sample of ['scroll-beside', 'fades-none'])
       expect(await fadesOf(page, sample)).toEqual({});
+  });
+
+  test(`at ${width} px, a code block's fades keep its corners round`, async ({page}) => {
+    await openAt(page, width);
+    await scrollTo(page, 'fades-code', MIDDLE);
+    const block = page.locator('[data-sample="fades-code"]').getByRole('figure');
+    await block.getByRole('button').hover();
+    const {x, y, width: across, height} = (await block.boundingBox())!;
+    const paper = await tokenOf(page, 'paper');
+    const bottom = Math.floor(y + height) - 2;
+    for (const left of [Math.ceil(x), Math.floor(x + across) - 2])
+      for (const colour of await coloursIn(page, {x: left, y: bottom, width: 2, height: 2}))
+        expect(isLike(colour, paper)).toBe(true);
   });
 
   test(`at ${width} px, the fade starts under a pinned heading`, async ({page}) => {
@@ -96,6 +111,23 @@ test('a row under a fade can be pressed, and a row reached with Tab is clear of 
     const {top = 0} = await fadesOf(page, 'fades');
     expect(row.y).toBeGreaterThanOrEqual(y + top);
   }
+});
+
+test('a tab reached with an arrow key is clear of both fades', async ({page}) => {
+  await openAt(page, 390);
+  const strip = page.locator('[data-sample="tabs-strip"]');
+  const row = strip.locator(':scope > div > div').first();
+  const {x, width} = (await row.boundingBox())!;
+  await strip.getByRole('tab', {selected: true}).focus();
+  for (const key of ['ArrowRight', 'ArrowLeft'])
+    for (let step = 0; step < 6; step++) {
+      await page.keyboard.press(key);
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+      const tab = (await strip.locator('[role=tab]:focus').boundingBox())!;
+      const {left = 0, right = 0} = await fadesOf(page, 'tabs-strip');
+      expect(tab.x).toBeGreaterThanOrEqual(x + left);
+      expect(tab.x + tab.width).toBeLessThanOrEqual(x + width - right);
+    }
 });
 
 for (const look of [{forcedColors: 'active'}, {contrast: 'more'}] as const)

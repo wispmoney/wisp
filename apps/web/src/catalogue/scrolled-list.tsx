@@ -1,5 +1,6 @@
 import {useLayoutEffect, useRef} from 'react';
 
+import {CodeBlock} from '@/components/core/code-block';
 import {EdgeFades} from '@/components/core/edge-fades';
 import {GroupHeading} from '@/components/core/group-heading';
 import {ScrollArea} from '@/components/core/scroll-area';
@@ -109,6 +110,9 @@ export const FadedLists = () => (
       <ScrollArea sideways label='Wide line'>
         <p className='w-500 py-4 font-text text-row'>{SHOPS.join(', ')}</p>
       </ScrollArea>
+    </div>
+    <div data-sample='fades-code'>
+      <CodeBlock label='Long command' code={SHOPS.join(' && ')} />
     </div>
   </div>
 );

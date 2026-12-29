@@ -3777,6 +3777,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'fades', part: '[data-edge-fade=bottom]', both: {position: 'absolute', height: 24}},
     {sample: 'fades-short', part: '[data-edge-fade=bottom]', both: {position: 'absolute'}},
+    {sample: 'fades-code', part: '[data-edge-fade=right]', both: {position: 'absolute', width: 24}},
     {sample: 'fades-pinned', part: '[data-scroll-edge=under]', both: {position: 'absolute'}},
     {
       sample: 'page-phone-row',

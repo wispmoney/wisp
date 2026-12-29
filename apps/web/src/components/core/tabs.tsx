@@ -1,6 +1,6 @@
 import {Tabs as BaseTabs} from '@base-ui/react/tabs';
 import {CircleAlert} from 'lucide-react';
-import {type ReactNode, useLayoutEffect, useRef} from 'react';
+import {type FocusEvent, type ReactNode, useLayoutEffect, useRef} from 'react';
 
 import {cn} from '@/utils/cn';
 
@@ -73,6 +73,11 @@ function TabRow({
   );
 }
 
+const showFocused = ({target}: FocusEvent<HTMLElement>) => {
+  if (target.matches(':focus-visible'))
+    target.scrollIntoView({block: 'nearest', inline: 'nearest'});
+};
+
 export function TabStrip(props: Omit<TabsProps, 'wraps' | 'children'>) {
   const strip = useRef<HTMLDivElement>(null);
   const {value, items} = props;
@@ -87,6 +92,7 @@ export function TabStrip(props: Omit<TabsProps, 'wraps' | 'children'>) {
     <div className='relative max-wide:-mx-edge pointer-coarse:-my-1'>
       <div
         ref={strip}
+        onFocus={showFocused}
         className='scroll-px-fade-room [scrollbar-width:none] overflow-x-auto overscroll-x-contain max-wide:px-edge pointer-coarse:py-1'
       >
         <TabRow scrolls {...props} />
