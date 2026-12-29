@@ -257,6 +257,7 @@ function Accounts({search}: AccountsPageProps) {
         openId={panelOpen ? shownId : undefined}
         onOpen={openAccount}
         onImport={importOn ? addData.openImport : undefined}
+        mayImport={!addData.isImportOff}
         candidates={bankSync ? candidates : []}
         onReview={(connectionId) => void review(connectionId)}
         line={line}
