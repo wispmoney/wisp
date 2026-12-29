@@ -11,7 +11,7 @@ import {
   transactionList,
 } from '../../fixtures';
 import {rateLimited} from '../../utils/api-mocks';
-import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
+import {allOf, animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
 import {BREAKDOWN_URL, type BankData, NOW, payment, row} from '../../utils/transaction-correction';
 import {chooseCategory} from '../../utils/transaction-details';
 import {filterChip} from '../../utils/transaction-filters';
@@ -48,7 +48,7 @@ async function reviewEverySimilar(
   const details = transactionDetails(page);
   await chooseCategory(page, 'Groceries');
   await expect(details.similar).toBeVisible();
-  for (const similar of await details.similar.getByRole('checkbox').all()) await similar.click();
+  for (const similar of await allOf(details.similar.getByRole('checkbox'))) await similar.click();
   return details;
 }
 
