@@ -236,9 +236,11 @@ export async function scrolledToEnd(inside: Locator) {
   await expect
     .poll(() =>
       inside.evaluate((el) => {
+        const scrolls = (box: Element) =>
+          /auto|scroll/.test(getComputedStyle(box).overflowY) &&
+          box.scrollHeight > box.clientHeight + 1;
         let scroller = el.parentElement;
-        while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY))
-          scroller = scroller.parentElement;
+        while (scroller && !scrolls(scroller)) scroller = scroller.parentElement;
         return scroller
           ? scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop
           : Infinity;
