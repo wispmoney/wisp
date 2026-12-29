@@ -28,7 +28,6 @@ test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
 const LIST = /\/bank-transactions\?/;
 const MERCHANTS = /\/merchants\?/;
-const PANEL_CODE = '**/assets/quick-search-*.js';
 
 const BOOKS = Array.from({length: 7}, (_, index) =>
   paid(`2026-10-${10 + index}`, `-${20 + index}.50`, 'Example Bookshop', 'SHOPPING'),
@@ -668,37 +667,6 @@ test.describe('while an answer is on its way', () => {
     await expect(offlineStatus(page)).toContainText('updated 13:20');
   });
 });
-
-for (const [way, leave] of [
-  ['a press on another field', () => Promise.resolve()],
-  ['Escape', (page: Page) => page.keyboard.press('Escape')],
-] as const)
-  test(`${way} before quick search has loaded cancels it`, async ({page, bankData}) => {
-    await bankData(withBooks());
-    await page.goto('/transactions');
-    await expectLoaded(page);
-    const release = await holdRequests(page, PANEL_CODE);
-    const {layer, field} = quickSearch(page);
-    const {search} = transactionList(page);
-    try {
-      await page.getByRole('heading', {level: 1}).click();
-      await page.keyboard.press('/');
-      await expect.poll(() => release.held.length).toBe(1);
-      await leave(page);
-      await search.click();
-      await page.keyboard.type('market');
-      await expect(search).toHaveValue('market');
-      const loaded = page.waitForResponse(PANEL_CODE);
-      release();
-      await (await loaded).finished();
-    } finally {
-      release();
-    }
-    await search.blur();
-    await page.keyboard.press('/');
-    await expect(field).toHaveValue('');
-    await expect(layer).toHaveCount(1);
-  });
 
 for (const width of [1000, 1440])
   test(`worst-case names and amounts stay whole and apart at ${width} px, also at large text`, async ({

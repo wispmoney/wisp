@@ -16,7 +16,7 @@ import {
   holdRequests,
   rateLimited,
 } from '../../utils/api-mocks';
-import {nextFrames} from '../../utils/bank-refresh';
+import {codeSettled} from '../../utils/bank-refresh';
 import {
   animationsSettled,
   atLargeText,
@@ -29,10 +29,6 @@ import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const PANEL_CODE = '**/assets/to-do-panel-*.js';
 
-const codeSettled = async (page: Page, url: string) => {
-  await page.evaluate((code) => import(code).catch(() => undefined), url);
-  await nextFrames(page);
-};
 const SYNCED = '2026-11-05T11:00:00.000Z';
 const endsIn = (days: number) =>
   new Date(HOME_NOW.getTime() + days * 24 * 60 * 60 * 1000).toISOString();

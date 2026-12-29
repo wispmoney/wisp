@@ -42,3 +42,8 @@ export function nextFrames(page: Page) {
       ),
   );
 }
+
+export async function codeSettled(page: Page, url: string) {
+  await page.evaluate((code) => import(code).catch(() => undefined), url);
+  await nextFrames(page);
+}
