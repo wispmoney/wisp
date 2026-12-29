@@ -515,7 +515,7 @@ for (const {code, why, status} of [
     bankData,
   }) => {
     const {accounts, offer, undo} = await joinedCard(page, bankData);
-    await errorReply(page, UNDO_URL, {body: {statusCode: status, message: why, code}});
+    await errorReply(page, UNDO_URL, {status, body: {statusCode: status, message: why, code}});
     await undo.click();
     await expect(accounts.panel.getByRole('alert').filter({hasText: /./})).toHaveText(why);
     await expect(offer).toHaveCount(0);
@@ -557,9 +557,10 @@ test('two imports joined into one account are undone one after the other, the ne
   await accounts.account('Example Checking').click();
   const undo = accounts.panel.getByRole('button', {name: 'Undo join'});
   await undo.click();
-  await expect(accounts.accounts).toHaveCount(2);
+  await expect(accounts.account('Example Pot')).toBeVisible();
+  await expect(accounts.account('Example Current')).toHaveCount(0);
   await undo.click();
-  await expect(accounts.accounts).toHaveCount(3);
+  await expect(accounts.account('Example Current')).toBeVisible();
   await expect(undo).toHaveCount(0);
 });
 
@@ -577,7 +578,7 @@ test('a join is offered for undoing until Wisp says its hour is over, also on a 
 }) => {
   await page.clock.install({time: Date.now() + 2 * 3_600_000});
   const {accounts, offer} = await joinedCard(page, bankData);
-  await skipClock(page, '61:00');
+  await skipClock(page, '01:01:00');
   await expect(offer).toBeVisible();
   await withoutUndo(page);
   await skipClock(page, '01:00');
@@ -590,7 +591,7 @@ test("details opened after a join's hour never offer to undo it", async ({page, 
   const {accounts, offer} = await joinedCard(page, bankData);
   await accounts.closePanel.click();
   await expect(accounts.panel).toHaveCount(0);
-  await skipClock(page, '61:00');
+  await skipClock(page, '01:01:00');
   const release = await holdRequests(page, `${API_URL}/bank-connections`, {method: 'GET'});
   try {
     await accounts.account('Example Checking').click();
