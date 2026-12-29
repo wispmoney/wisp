@@ -4,10 +4,11 @@ import {useEffect, useRef, useState} from 'react';
 import {IconButton} from '@/components/core/icon-button';
 import {notice} from '@/components/core/notice';
 import {UrgentDot} from '@/components/core/urgent-dot';
+import {strongestTone} from '@/features/banking/utils/account-freshness';
 import {useLateOpening} from '@/hooks/use-late-opening';
 
 import {useTasks} from '../api/use-tasks';
-import {strongestTone} from '../utils/tasks';
+import {taskTone} from '../utils/tasks';
 
 const AFTER_FIRST_VIEW_MS = 1000;
 
@@ -55,7 +56,7 @@ export function ToDoButton() {
           .filter(Boolean)
           .join(', ')}
         icon={<SquareCheck aria-hidden />}
-        mark={urgent > 0 && <UrgentDot tone={strongestTone(todo.urgent)} />}
+        mark={urgent > 0 && <UrgentDot tone={strongestTone(todo.urgent.map(taskTone))} />}
         aria-haspopup='dialog'
         aria-expanded={isOpen}
         data-opener-part='to-do'

@@ -21,7 +21,7 @@ import {
 import {AllHiddenMessage} from '@/features/banking/components/all-hidden-message';
 import {FirstFetchFailedMessage} from '@/features/banking/components/first-fetch-failed';
 import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
-import {attentionCount, coveredThroughOf} from '@/features/banking/utils/account-freshness';
+import {banksInNeed, coveredThroughOf} from '@/features/banking/utils/account-freshness';
 import {groupAccounts, importedBesideSync} from '@/features/banking/utils/account-groups';
 import type {BalanceRange} from '@/features/banking/utils/balance-range';
 import {isConnectedBank, newestSyncedConnection} from '@/features/banking/utils/bank-sync-status';
@@ -98,6 +98,7 @@ function Accounts({search}: AccountsPageProps) {
   const awaitsCoverage = useIsInTime(isCoverageLoading ? today : null) && isCoverageLoading;
   const wide = useWide();
   const {connectReturned, bankSync} = addData;
+  const [holdsImportRoom] = useState(!addData.isImportOff);
   const connections = useMemo(() => bankConnections ?? [], [bankConnections]);
   const pairs = useJoinCandidates(bankSync);
   const candidates = useMemo(() => pairs ?? [], [pairs]);
@@ -228,7 +229,7 @@ function Accounts({search}: AccountsPageProps) {
   };
   const title = (
     <AccountsTitle
-      attention={attentionCount(connections, now, bankSync)}
+      attention={banksInNeed(connections, now, bankSync)}
       total={total}
       showTotal={pastTotal}
     />
@@ -257,6 +258,7 @@ function Accounts({search}: AccountsPageProps) {
         openId={panelOpen ? shownId : undefined}
         onOpen={openAccount}
         onImport={importOn ? addData.openImport : undefined}
+        holdsImportRoom={holdsImportRoom}
         candidates={bankSync ? candidates : []}
         onReview={(connectionId) => void review(connectionId)}
         line={line}

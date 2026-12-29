@@ -2,7 +2,7 @@ import type {BankConnection} from '@wisp/contracts';
 import {mock} from 'node:test';
 import {expect, test} from 'vitest';
 
-import {accountFreshness} from '../../src/features/banking/utils/account-freshness';
+import {accountFreshness, banksInNeed} from '../../src/features/banking/utils/account-freshness';
 import {MOCK_CONNECTION} from '../data/bank-connection.data';
 
 const HOUR = 60 * 60_000;
@@ -134,6 +134,14 @@ test('a connection in trouble shows its reason, with Reconnect when reconnecting
     detail: 'no updates since 19 Nov · Wisp tries again on its own',
     action: null,
   });
+});
+
+test('banks in need are counted, in the strongest colour among them', () => {
+  const synced = {...MOCK_CONNECTION, lastSuccessfulSyncAt: '2026-11-19T10:00:00.000Z'};
+  const failing: BankConnection = {...synced, syncStatus: 'FAILED'};
+  const ended: BankConnection = {...synced, status: 'EXPIRED'};
+  expect(banksInNeed([files, failing], NOW, true)).toEqual({count: 1, tone: 'attention'});
+  expect(banksInNeed([failing, ended, failing], NOW, true)).toEqual({count: 3, tone: 'negative'});
 });
 
 test('access that ends within a week asks to reconnect before it stops', () => {

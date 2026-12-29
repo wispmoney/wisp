@@ -9,6 +9,7 @@ import {
   css,
   designBlocks,
   designColour,
+  designLookup,
   lookup,
   mixOklab,
   mixed,
@@ -311,7 +312,6 @@ const designPairs: {fg: string; on: string[]; min: 4.5 | 3; job: string}[] = [
     min: TEXT,
     job: 'second lines, captions and a disabled text button',
   },
-  {fg: 'ink-soft', on: ['label-ground'], min: TEXT, job: 'a tag’s name'},
   {fg: 'action', on: GROUNDS, min: TEXT, job: 'text buttons, badges and editable values'},
   {fg: 'positive', on: GROUNDS, min: TEXT, job: 'money in'},
   {
@@ -416,21 +416,42 @@ test('no colour shares its name with a text size, because both would claim the s
 });
 
 for (const context of CONTEXTS) {
-  test(`every tag's colour stands out on its label, the page and every tinted row: ${contextName(context)}`, () => {
-    const failures = TAGS.flatMap((tag) =>
-      ['label-ground', 'paper', 'row-hover', 'row-selected', 'row-selected-hover'].flatMap(
-        (ground) => {
-          const ratio = contrast(
-            utility(`tag-${tag}`, context.theme),
-            designColour(ground, context),
-          );
-          return ratio < GRAPHIC
-            ? [`${tag} on ${ground}: ${ratio.toFixed(2)}:1, needs ${GRAPHIC}:1`]
-            : [];
-        },
+  const tagGrounds = (['paper', 'row-hover', 'row-selected', 'row-selected-hover'] as const).map(
+    (name) => {
+      const row = designColour(name, context);
+      const tint = name.startsWith('row-selected') ? 'label-fill-tinted' : 'label-fill';
+      const value = designLookup(`--color-${tint}`, context);
+      const own = value === 'var(--color-label-fill)' ? '--color-label-fill' : `--color-${tint}`;
+      const mix = translucent(designLookup(own, context));
+      const label = mix
+        ? over(designColour(mix.scale.replace('--color-', ''), context), mix.alpha, row)
+        : designColour(tint, context);
+      return {name, row, label};
+    },
+  );
+
+  test(`every tag's name and colour stand out on its label, and its colour on the page and every tinted row: ${contextName(context)}`, () => {
+    const failures = tagGrounds.flatMap(({name, row, label}) => [
+      ...TAGS.flatMap((tag) =>
+        [row, label].map((ground) => ({
+          what: `${tag} on ${ground === row ? '' : 'its label on '}${name}`,
+          ratio: contrast(utility(`tag-${tag}`, context.theme), ground),
+          min: GRAPHIC,
+        })),
       ),
-    );
-    expect(failures).toEqual([]);
+      {
+        what: `a name on ${name}`,
+        ratio: contrast(designColour('ink-soft', context), label),
+        min: TEXT,
+      },
+    ]);
+    expect(failures.filter(({ratio, min}) => ratio < min)).toEqual([]);
+  });
+
+  test(`a tag's label is as strong on every tinted row as on the page: ${contextName(context)}`, () => {
+    const strengths = tagGrounds.map(({name, row, label}) => ({name, by: contrast(label, row)}));
+    const onPage = strengths[0].by;
+    expect(strengths.filter(({by}) => by < onPage - 0.01)).toEqual([]);
   });
 
   test(`every tag's colour stands out in a tooltip, whose ground is the text colour: ${contextName(context)}`, () => {
