@@ -35,6 +35,8 @@ import {useAccountTransactions} from '../../api/use-account-transactions';
 import {accountDetail} from '../../utils/account-labels';
 import {removalVerb} from '../../utils/connection-removal';
 import {balanceText} from '../../utils/row-balance';
+import {LineWords} from '../line-words';
+import {problemLine} from '../problem-line';
 import {useAccountChart} from '../use-account-chart';
 import {AccountImports, RecentTransactions} from './account-lists';
 import {JoinUndo} from './join-undo';
@@ -173,10 +175,10 @@ const Status = ({freshness: {tone, label, short = label}}: {freshness: AccountFr
 
 type BankProblemProps = {connection: BankConnection; freshness: AccountFreshness};
 
-function BankProblem({connection, freshness: {label, detail, action}}: BankProblemProps) {
-  if (!detail) return null;
-  const words = <span className='text-detail text-ink-quiet'>{`${label} · ${detail}`}</span>;
-  if (action !== 'reconnect') return <p className='pb-4 font-text text-pretty'>{words}</p>;
+function BankProblem({connection, freshness}: BankProblemProps) {
+  if (!freshness.detail) return null;
+  const words = <LineWords {...problemLine(freshness)} />;
+  if (freshness.action !== 'reconnect') return <div className='pb-4'>{words}</div>;
   return <Reconnect connection={connection}>{words}</Reconnect>;
 }
 

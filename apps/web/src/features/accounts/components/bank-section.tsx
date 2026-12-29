@@ -7,7 +7,6 @@ import {useConnectBank} from '@/features/add-data/api/use-connect-bank';
 import {useAccountName} from '@/features/banking/api/use-account-names';
 import type {BankArtworkLookup} from '@/features/banking/api/use-bank-artwork';
 import {
-  PROBLEM_LOOK,
   accountFreshness,
   connectionProblem,
   shortDate,
@@ -20,6 +19,7 @@ import {AccountRow} from './account-row';
 import {BankLabel} from './bank-label';
 import {BankLine} from './bank-line';
 import {JoinReviewLine} from './join-review-line';
+import {problemLine} from './problem-line';
 
 export type ListProps = {
   artwork: BankArtworkLookup;
@@ -29,6 +29,7 @@ export type ListProps = {
   openId: string | undefined;
   onOpen: (accountId: string) => void;
   onImport?: (event: MouseEvent<HTMLElement>) => void;
+  holdsImportRoom: boolean;
   onReview: (connectionId: string) => void;
 };
 
@@ -43,6 +44,7 @@ export function BankSection({
   openId,
   onOpen,
   onImport,
+  holdsImportRoom,
   onReview,
 }: ListProps & {
   group: BankGroup;
@@ -83,7 +85,7 @@ export function BankSection({
       {problem && (
         <BankLine
           data-testid='bank-problem'
-          icon={<CircleAlert className={PROBLEM_LOOK[problem.tone]} />}
+          {...problemLine(problem)}
           action={
             problem.action === 'reconnect' && (
               <Button
@@ -97,10 +99,7 @@ export function BankSection({
               </Button>
             )
           }
-        >
-          <span className={PROBLEM_LOOK[problem.tone]}>{problem.label}</span>
-          {problem.detail && `\u00a0· ${problem.detail}`}
-        </BankLine>
+        />
       )}
       {isBehind && (
         <BankLine data-testid='bank-behind' icon={<Clock3 />}>
@@ -121,12 +120,13 @@ export function BankSection({
             data-testid='old-statement'
             icon={<CircleAlert className='text-attention' />}
             action={
-              onImport && (
+              (onImport || holdsImportRoom) && (
                 <Button
                   variant='text'
                   icon={<FileUp />}
                   aria-describedby={`${nameId}-${account.id}`}
                   onClick={onImport}
+                  className={onImport ? undefined : 'invisible'}
                 >
                   Add a newer statement
                 </Button>

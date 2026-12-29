@@ -13,7 +13,13 @@ import {API_URL, APP_ORIGIN_HEADERS, accountsPage, addDataPage, expect, test} fr
 import {expectAccessible} from '../../utils/accessibility';
 import {fulfillError, holdRequests, mockApi, mockBankRefresh} from '../../utils/api-mocks';
 import {mockBankLogos} from '../../utils/bank-connections';
-import {animationsSettled, boxOf, heightsOf} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectNoHorizontalOverflow,
+  heightsOf,
+  setTextSize,
+} from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
 
 const BANK = 'Example Bank';
@@ -114,6 +120,41 @@ test('lists imported accounts under their bank or Unknown bank, says how far an 
   await expect(addDataPage(page).heading('Find your bank')).toBeFocused();
   await addDataPage(page).root.getByRole('button', {name: 'Accounts', exact: true}).click();
   await expect(addNewer(oldLines[1])).toBeFocused();
+});
+
+test('the action for an old imported account stands beside its words on a computer, and whole below them on a phone', async ({
+  page,
+  bankData,
+}) => {
+  const longName = 'Example Purse for shared household costs';
+  await importedAccounts(page, bankData, [longName]);
+  await page.setViewportSize({width: 1280, height: 900});
+  await page.goto('/accounts');
+  const ing = accountsPage(page).bank('ING');
+  const lines = [longName, 'Example Wallet'].map((name) => {
+    const words = ing.getByText(`${name} · nothing after`);
+    return {words, action: words.locator('xpath=ancestor::*[.//button][1]').getByRole('button')};
+  });
+  const middleOf = ({y, height}: {y: number; height: number}) => y + height / 2;
+  for (const {words, action} of lines)
+    expect(middleOf(await boxOf(action))).toBeCloseTo(middleOf(await boxOf(words)), 0);
+
+  for (const {width, text, mayStartEarlier} of [
+    {width: 390, text: 100, mayStartEarlier: 0.5},
+    {width: 320, text: 100, mayStartEarlier: 0.5},
+    {width: 320, text: 150, mayStartEarlier: 51},
+  ]) {
+    await page.setViewportSize({width, height: 900});
+    await setTextSize(page, `${text}%`);
+    for (const {words, action} of lines) {
+      const [wordsBox, box] = [await boxOf(words), await boxOf(action)];
+      const {x} = await boxOf(action.locator('svg'));
+      expect(box.y, `${width}px, ${text}%`).toBeGreaterThanOrEqual(wordsBox.y + wordsBox.height);
+      expect(Math.abs(wordsBox.x - x)).toBeLessThanOrEqual(mayStartEarlier);
+      expect(box.height, 'its label stays on one line').toBeLessThan(60);
+    }
+    await expectNoHorizontalOverflow(page);
+  }
 });
 
 test('an account’s details say on one line how far its statements run, in the attention colour once that is long ago', async ({

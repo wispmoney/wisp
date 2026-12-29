@@ -5,7 +5,7 @@ import type {
   DataCoverageAccount,
 } from '@wisp/contracts';
 
-import {daysUntil} from '@/features/banking/utils/account-freshness';
+import {type UrgentTone, daysUntil} from '@/features/banking/utils/account-freshness';
 import {
   getAutomaticSyncProblem,
   isConnectedBank,
@@ -121,10 +121,7 @@ export function taskKey({kind, open}: Task) {
   return open && 'bankAccountId' in open ? `${kind} ${open.bankAccountId}` : kind;
 }
 
-export const strongestTone = (tasks: Task[]) =>
-  tasks.some((task) => taskTone(task) === 'negative') ? 'negative' : 'attention';
-
-export function taskTone(task: Task): 'attention' | 'negative' | undefined {
+export function taskTone(task: Task): UrgentTone | undefined {
   if (task.kind === 'bankAccess') return task.ends ? 'attention' : 'negative';
   return task.kind === 'syncFailing' ? 'attention' : undefined;
 }

@@ -14,6 +14,11 @@ export function transactionList(page: Page) {
   const days = main.getByRole('region').filter({has: row});
   const totals = main.getByRole('region', {name: 'In this view', exact: true});
   const filters = main.getByRole('button', {name: /^Filters/});
+  const search = page.getByRole('searchbox', {name: 'Search transactions'});
+  const noMatches = main
+    .getByRole('paragraph')
+    .filter({has: page.locator('span', {hasText: /^No (matches for|transactions match)/})})
+    .locator('xpath=..');
   return {
     title,
     header: title.locator('xpath=..'),
@@ -37,12 +42,10 @@ export function transactionList(page: Page) {
       .locator('section')
       .filter({has: page.getByRole('heading', {level: 3, name: /will be categorized from/})}),
     categorize: page.getByRole('button', {name: 'Categorize', exact: true}),
-    search: page.getByRole('searchbox', {name: 'Search transactions'}),
-    clearSearch: main.getByRole('button', {name: 'Clear search', exact: true}),
-    noMatches: main
-      .getByRole('paragraph')
-      .filter({has: page.locator('span', {hasText: /^No (matches for|transactions match)/})})
-      .locator('xpath=..'),
+    search,
+    clearField: search.locator('xpath=..').getByRole('button', {name: 'Clear search'}),
+    clearSearch: noMatches.getByRole('button', {name: 'Clear search', exact: true}),
+    noMatches,
     chips: page.getByRole('group', {name: 'Filters in force'}).locator('[data-filter-chip]'),
     clearAll: main.getByRole('button', {name: 'Clear all', exact: true}),
     loadRows: async (count: number) => {

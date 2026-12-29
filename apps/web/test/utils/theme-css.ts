@@ -49,7 +49,7 @@ export const designBlocks = {
 
 export type Context = {theme: Theme; wide: boolean};
 
-function designLookup(property: string, {theme, wide}: Context) {
+export function designLookup(property: string, {theme, wide}: Context) {
   const layers = [
     wide && theme === 'dark' ? designBlocks.darkWide : undefined,
     theme === 'dark' ? designBlocks.dark : undefined,
