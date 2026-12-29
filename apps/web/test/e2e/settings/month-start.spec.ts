@@ -160,7 +160,7 @@ test('on a short phone an arrow key brings a day clear of the fade, and a key th
   await expect.poll(roomUnderFade).toBeCloseTo(-8, 0);
   await page.keyboard.press('ArrowUp');
   await expect(first).toBeFocused();
-  await expect.poll(roomUnderFade).toBeGreaterThanOrEqual(4);
+  await expect.poll(roomUnderFade).toBeCloseTo(4, 0);
 
   await bringUnderFade();
   await expect.poll(roomUnderFade).toBeCloseTo(-8, 0);
