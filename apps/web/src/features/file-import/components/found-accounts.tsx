@@ -5,6 +5,7 @@ import {Badge} from '@/components/core/badge';
 import {TextField} from '@/components/core/field';
 import {useNameField} from '@/features/banking/hooks/use-name-field';
 import {accountSubline} from '@/features/banking/utils/bank-account-name';
+import {formatCount} from '@/utils/count';
 import {countLabel} from '@/utils/count-label';
 
 import {formatDateRange} from '../utils/import-format';
@@ -45,7 +46,11 @@ export function FoundAccounts({
       {accounts.map((account, index) => (
         <li key={account.id ?? `new-${index}`} className='py-4.5 first:pt-0'>
           <NameField
-            aria-label={areSeveral ? `${NAME}, ${index + 1} of ${accounts.length}` : undefined}
+            aria-label={
+              areSeveral
+                ? `${NAME}, ${formatCount(index + 1)} of ${formatCount(accounts.length)}`
+                : undefined
+            }
             name={names[index] ?? ''}
             busy={busy}
             onChange={(event) => onName(index, event.target.value)}
