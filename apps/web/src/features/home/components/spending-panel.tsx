@@ -248,7 +248,9 @@ function Stats({
   const money = (cents: number | null | undefined) =>
     cents == null || !currency ? null : centsMoney(cents, currency);
   const income = periodDays?.income ?? [];
-  const leftOver = income.map((cents, index) => cents - (periodDays!.days[index].through ?? 0));
+  const leftOver = (periodDays?.days ?? []).flatMap(({day, through}) =>
+    income.slice(day - 1, day).map((cents) => cents - (through ?? 0)),
+  );
   const flows = currency ? [...ends(income), ...ends(leftOver)] : [];
   const longest = longestOf(flows.map((cents) => ({text: money(cents)!})));
   const nines = ninesOver([...comparedCents(room), ...flows]);

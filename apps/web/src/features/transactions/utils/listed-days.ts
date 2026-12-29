@@ -19,12 +19,12 @@ export function listedDays(
         ? [{coveredFrom, coveredThrough, ranges}]
         : [],
   );
-  if (listed.length === 0 || accounts.length < listed.length) return KNOWN;
-  const firstDate = accounts.map(({coveredFrom}) => coveredFrom).sort()[0];
+  const [firstDate] = accounts.map(({coveredFrom}) => coveredFrom).sort();
   const [lastCoveredDay] = accounts
     .map(({coveredThrough}) => coveredThrough)
     .sort()
     .reverse();
+  if (!firstDate || !lastCoveredDay || accounts.length < listed.length) return KNOWN;
   const missing = {firstDate, lastCoveredDay, isKnown: false};
   if (to < firstDate || from > lastCoveredDay) return missing;
   if (from <= firstDate || !report?.lastCoveredDay || report.spending !== null) return KNOWN;
