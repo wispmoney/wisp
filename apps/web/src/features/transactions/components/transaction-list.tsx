@@ -1,7 +1,7 @@
 import {deepEqual} from '@tanstack/react-router';
 import type {BankTransaction, BankTransactionDayTotal} from '@wisp/contracts';
 import {parseISO} from 'date-fns';
-import {memo, useLayoutEffect, useRef, useState} from 'react';
+import {type ComponentProps, memo, useLayoutEffect, useRef, useState} from 'react';
 
 import {FigureRoom} from '@/components/core/figure';
 import {GroupHeading} from '@/components/core/group-heading';
@@ -9,6 +9,7 @@ import {type ListedTransaction, useListedAmounts} from '@/features/banking/api/u
 import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {cn} from '@/utils/cn';
 import {netAmount} from '@/utils/format-currency';
+import {useAmountsHidden} from '@/utils/hidden-amounts';
 
 import {dayName, dayTitle} from '../utils/lines';
 import {DatedRoom} from './dated-room';
@@ -32,7 +33,11 @@ type TransactionListProps = {
 
 const LIST = 'flex flex-col [&_button]:scroll-below-group';
 
-const ListedRow = memo(TransactionRow, deepEqual);
+type ListedRowProps = {row: ComponentProps<typeof TransactionRow>; areAmountsHidden: boolean};
+
+const ListedRow = memo(function ListedRow({row}: ListedRowProps) {
+  return <TransactionRow {...row} />;
+}, deepEqual);
 
 function useSteadyActions(actions: RowActions) {
   const latest = useRef(actions);
@@ -58,6 +63,7 @@ export function TransactionList({
 }: TransactionListProps) {
   const {items, longest} = useListedAmounts(transactions, useKnownCurrency());
   const {open, toggle} = useSteadyActions({open: onOpen, toggle: picking?.toggle});
+  const areAmountsHidden = useAmountsHidden();
   const now = parseISO(today);
   const clearOfBar = picking?.active && '[&_button]:scroll-mb-(--bar-room)';
   const row = (
@@ -67,13 +73,16 @@ export function TransactionList({
   ) => (
     <ListedRow
       key={transaction.id}
-      transaction={transaction}
-      {...drawn}
-      dated={byDay ? false : {withYear}}
-      open={transaction.id === openId}
-      picking={picking && {...picking, isPicked: picking.isPicked(transaction.id), toggle}}
-      isNextPicked={index + 1 < rows.length && picking?.isPicked(rows[index + 1].transaction.id)}
-      onOpen={open}
+      areAmountsHidden={areAmountsHidden}
+      row={{
+        transaction,
+        ...drawn,
+        dated: byDay ? false : {withYear},
+        open: transaction.id === openId,
+        picking: picking && {...picking, isPicked: picking.isPicked(transaction.id), toggle},
+        isNextPicked: index + 1 < rows.length && picking?.isPicked(rows[index + 1].transaction.id),
+        onOpen: open,
+      }}
     />
   );
 

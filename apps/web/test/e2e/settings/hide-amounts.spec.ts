@@ -308,6 +308,30 @@ test('a notice that stands goes, and a failure that stands shows only the end of
   await expectNoAmounts(page);
 });
 
+test('the rows of Transactions show and hide amounts and account numbers with another tab', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(
+    withIbans(
+      fetchedThrough('2026-11-05', [paid('2026-11-02', '-35.00', 'Example Bookshop', 'SHOPPING')]),
+    ),
+  );
+  await page.clock.setFixedTime(HOME_NOW);
+  await page.goto('/transactions');
+  const row = transactionList(page).rows.filter({hasText: 'Example Bookshop'});
+  await expect(row).toContainText('€35.00');
+  await hideAmountsElsewhere(page);
+  await expect(row).toContainText('Example Bookshop ••4300');
+  await expectNoAmounts(page);
+
+  await page.reload();
+  await expect(row).toContainText('Example Bookshop ••4300');
+  await showAmountsElsewhere(page);
+  await expect(row).toContainText('€35.00');
+  await expect(row).toContainText(withIban('Example Bookshop'));
+});
+
 test("a merchant's first payment names it with only the end of its account number", async ({
   page,
   bankData,
