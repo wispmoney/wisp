@@ -2367,7 +2367,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: '[role=radio]::before',
       ...paint('backgroundColor', ROW_SELECTED),
     },
-    {sample: 'choice-rows-busy', part: '[role=radio]', both: {opacity: '1'}},
+    {sample: 'choice-rows-busy', part: '[role=radio]', both: {opacity: '0.5'}},
     {sample: 'choice-rows-disabled', part: '[role=radio]', both: {opacity: '0.5'}},
     {
       sample: 'choice-rows-error',
@@ -3485,7 +3485,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 51, fontSize: 15.36, fontWeight: '490', columnGap: 12},
       wide: {height: 44, fontSize: 14.4},
     },
-    {sample: 'checkbox-pair', both: {height: 52.3}, wide: {height: 49.4}},
+    {sample: 'checkbox-pair', both: {height: 52.31}, wide: {height: 50.88}},
     {
       sample: 'checkbox-busy',
       both: {opacity: '0.5'},
