@@ -30,7 +30,7 @@ function TabRow({
     <BaseTabs.Root
       value={value}
       onValueChange={(next: string) => onValueChange(next)}
-      className={cn(scrolls && 'w-max')}
+      className={cn(scrolls && 'w-max pr-px')}
     >
       <BaseTabs.List
         aria-label={label}
