@@ -477,7 +477,7 @@ export function SearchField({
   const [fits, setFits] = useState(true);
   useMeasured(
     wholeHint,
-    shortHint === undefined ? null : label,
+    shortHint === undefined ? null : `${label}${Boolean(onClear)}`,
     (hint) => [hint.parentElement!],
     (hint, [room]) => setFits(widthOf(hint) <= widthOf(room)),
   );

@@ -414,6 +414,18 @@ test.describe('quick search', () => {
         await field.fill('bookshop');
         await expect(transactions.getByRole('link')).toHaveCount(5);
         await animationsSettled(layer);
+        const nextHint = field.evaluate(
+          (input: HTMLInputElement) =>
+            new Promise((painted) => {
+              const look = () =>
+                input.value ? requestAnimationFrame(look) : painted(input.placeholder);
+              look();
+            }),
+        );
+        await layer.getByRole('button', {name: 'Clear search'}).click();
+        expect(await nextHint).toBe(hint);
+        await field.fill('bookshop');
+        await expect(transactions.getByRole('link')).toHaveCount(5);
         const {x, width: wide} = await boxOf(layer);
         expect(x).toBeGreaterThanOrEqual(0);
         expect(x + wide).toBeLessThanOrEqual(width);
