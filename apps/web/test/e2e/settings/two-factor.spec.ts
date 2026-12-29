@@ -297,7 +297,9 @@ test.describe('Settings: two-factor authentication', () => {
     const file = await download;
     expect(file.suggestedFilename()).toBe('wisp-backup-codes.txt');
     expect(await readFile(await file.path(), 'utf8')).toBe(`${backupCodes.join('\n')}\n`);
-    await saved.getByRole('button', {name: 'Done', exact: true}).click();
+    const done = setup.getByRole('button', {name: 'Done', exact: true});
+    await expect(done).toBeInViewport({ratio: 1});
+    await done.click();
     await expect(setup).toBeHidden();
     await expect(twoFactor).toHaveAccessibleName('Two-factor authentication On');
     await expect(twoFactor).toBeFocused();
