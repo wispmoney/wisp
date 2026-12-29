@@ -18,8 +18,8 @@ export function LayerIntro({children}: {children: ReactNode}) {
       id={id}
       data-layer-intro
       className={cn(
-        'mb-2 font-text text-copy text-balance wrap-anywhere text-ink-soft',
-        centred && 'text-center',
+        'mb-2 font-text text-copy wrap-anywhere text-ink-soft',
+        centred ? 'text-center text-balance' : 'text-pretty',
       )}
     >
       {children}

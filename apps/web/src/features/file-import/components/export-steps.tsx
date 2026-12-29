@@ -92,7 +92,7 @@ export function FileHints({
         <StepHint icon={<Info aria-hidden />}>{ONLY_ON_WEBSITE}</StepHint>
       )}
       {isUntested && (
-        <p className='pb-3.5 font-text text-detail text-balance text-ink-quiet'>{UNTESTED_NOTE}</p>
+        <p className='pb-3.5 font-text text-detail text-pretty text-ink-quiet'>{UNTESTED_NOTE}</p>
       )}
       <SupportedFiles fold={fold} />
     </>

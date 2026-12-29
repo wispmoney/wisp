@@ -1,3 +1,5 @@
+import type {Locator} from '@playwright/test';
+
 import {TODAY} from '../../data/test-bank-data.data';
 import {
   CAFE,
@@ -15,6 +17,7 @@ import {
   brokenAmounts,
   expectLoaded,
   expectNoHorizontalOverflow,
+  layoutShifts,
 } from '../../utils/layout';
 import {openBankDetails} from '../../utils/transaction-details';
 import {openWorstDays} from '../../utils/worst-case';
@@ -43,6 +46,19 @@ async function expectWhole(details: Details) {
   expect(await spills(details)).toEqual([]);
   await expectNoHorizontalOverflow(details.root.page());
 }
+
+const besideIcon = (row: Locator) =>
+  row.evaluate((element) => {
+    const icon = element.querySelector('[aria-hidden]')!.getBoundingClientRect();
+    const value = element.lastElementChild!;
+    const words = document.createRange();
+    const firstText = document.createTreeWalker(value, NodeFilter.SHOW_TEXT).nextNode()!;
+    words.selectNodeContents(firstText);
+    return {
+      before: icon.left - value.firstElementChild!.getBoundingClientRect().left,
+      after: words.getClientRects()[0].left - icon.right,
+    };
+  });
 
 for (const {what, title, amount, category, around, aliases} of [
   {
@@ -95,34 +111,72 @@ for (const {what, title, amount, category, around, aliases} of [
     });
 
 for (const width of [1440, 390, 320])
-  test(`at ${width}px, a suggested category with the longest name has a row as high as the others`, async ({
+  test(`at ${width}px, a suggested category with a long name has a row as high as the others and its icon directly before its first word, at 150% text too`, async ({
     page,
     bankData,
   }) => {
     await page.setViewportSize({width, height: 844});
+    const suggested = [
+      {category: 'HOUSING_AND_UTILITIES', name: 'Housing and utilities'},
+      {category: 'TAXES_AND_GOVERNMENT', name: 'Taxes and government'},
+    ] as const;
     const {bankAccounts} = await bankData({
       accounts: [
         {
-          transactions: [
-            {
-              amount: '-10.00',
-              bookingDate: '2026-10-14',
-              description: 'Example Shop',
-              category: 'HOUSING_AND_UTILITIES',
-              categorySource: 'AI',
-            },
-          ],
+          transactions: suggested.map(({category}) => ({
+            amount: '-10.00',
+            bookingDate: '2026-10-14',
+            description: 'Example Shop',
+            category,
+            categorySource: 'AI',
+          })),
         },
       ],
     });
-    await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
     const details = transactionDetails(page);
-    await expect(details.category).toContainText('Housing and utilities');
-    await animationsSettled(details.root);
     const {category, tags, note, inTotals} = details;
-    const rows = await Promise.all([category, tags, note, inTotals].map(boxOf));
-    expect(new Set(rows.map(({height}) => height)).size).toBe(1);
+    for (const [index, {name}] of suggested.entries()) {
+      await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[index]}`);
+      await expect(category).toContainText(name);
+      await animationsSettled(details.root);
+      const rows = await Promise.all([category, tags, note, inTotals].map(boxOf));
+      expect(new Set(rows.map(({height}) => height)).size).toBe(1);
+      await atUsualText(page, async () =>
+        expect((await besideIcon(category)).after).toBeCloseTo(6, 1),
+      );
+      await atLargeText(page, async () =>
+        expect.soft((await besideIcon(category)).after, name).toBeCloseTo(9, 1),
+      );
+    }
   });
+
+test('the icon of a payment left out of totals takes no more room in its row than its own width', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  const {bankAccounts} = await bankData({
+    accounts: [
+      {
+        transactions: [
+          {
+            amount: '-10.00',
+            bookingDate: '2026-10-14',
+            description: 'Example Shop',
+            category: 'GROCERIES',
+            categorySource: 'AI',
+            leftOutOfTotals: true,
+          },
+        ],
+      },
+    ],
+  });
+  await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
+  const {root, inTotals} = transactionDetails(page);
+  await expect(inTotals).toContainText('Left out');
+  await animationsSettled(root);
+  expect(layoutShifts({before: 0, after: 6}, await besideIcon(inTotals))).toEqual([]);
+});
 
 test('on a 320 px phone, an exchange between accounts with unbreakable names keeps its other side whole', async ({
   page,

@@ -37,7 +37,7 @@ export function ConnectAiTool() {
     <section aria-label={TITLE}>
       <Fold title={TITLE}>
         <div className='flex flex-col gap-5 pt-1'>
-          <p className='text-copy text-balance text-ink-quiet'>
+          <p className='text-copy text-pretty text-ink-quiet'>
             Any tool that accepts an access token works.
           </p>
           <SelectField

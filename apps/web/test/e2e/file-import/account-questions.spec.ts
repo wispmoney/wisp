@@ -21,7 +21,7 @@ import {
   sentForm,
   statement,
 } from '../../utils/file-import';
-import {animationsSettled, expectNoHorizontalOverflow, gapBetween} from '../../utils/layout';
+import {allOf, animationsSettled, expectNoHorizontalOverflow, gapBetween} from '../../utils/layout';
 import {
   EXAMPLE_IBAN,
   OTHER_IBAN,
@@ -189,7 +189,7 @@ test.describe('which account a statement is', () => {
     ).toBeVisible();
     const radios = question.getByRole('radio');
     await expect(radios).toHaveCount(4);
-    for (const radio of await radios.all()) await expect(radio).not.toBeChecked();
+    for (const radio of await allOf(radios)) await expect(radio).not.toBeChecked();
     const holderRow = question.getByRole('radio', {name: 'Example Holder', exact: true});
     await expect(holderRow).toHaveAccessibleDescription('Current account · ••4300 · Rabobank');
     const savings = question.getByRole('radio', {name: 'Rainy day'});

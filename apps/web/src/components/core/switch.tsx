@@ -4,19 +4,19 @@ import {type ReactNode, useId, useState} from 'react';
 import {cn} from '@/utils/cn';
 import {withoutText} from '@/utils/save-failure';
 
-import {type FailureInPlace, GivesWay} from './gives-way';
+import {type FailureInPlace, FailureWords, GivesWay} from './gives-way';
 import {HoldRoom} from './hold-room';
 import {LineBone} from './line-bone';
 
 type SwitchProps = {[data: `data-${string}`]: string | undefined} & {
   label: ReactNode;
-  detail?: string;
-  waitsFor?: string;
   mark?: ReactNode;
   action?: ReactNode;
   failure?: FailureInPlace;
+  holdsFailureRoom?: boolean;
   lineRoom?: string;
-} & (
+} & ({detail: string; waitsFor?: string} | {detail?: undefined; waitsFor: string}) &
+  (
     | {
         loading: true;
         checked?: undefined;
@@ -35,8 +35,15 @@ type SwitchProps = {[data: `data-${string}`]: string | undefined} & {
       }
   );
 
-const ROW = 'flex w-full items-center gap-2.5 text-left font-text text-ink';
-const TRACK = 'h-switch-height w-switch-width shrink-0 rounded-full';
+const ROW =
+  'grid w-full grid-rows-[auto_var(--spacing-switch-line)_auto] gap-x-2.5 text-left font-text text-ink [&_svg]:icon-stroke';
+const COLUMNS = {
+  marked: 'grid-cols-[auto_minmax(0,1fr)_auto]',
+  plain: 'grid-cols-[minmax(0,1fr)_auto]',
+};
+const WORDS = '-col-start-3 wrap-anywhere';
+const BESIDE = 'row-start-1 row-end-3 self-center';
+const TRACK = cn('-col-start-2 h-switch-height w-switch-width rounded-full', BESIDE);
 
 const DIMMED_WHILE_OFF = 'group-disabled/switch:opacity-50 group-aria-disabled/switch:opacity-50';
 
@@ -61,7 +68,8 @@ export function Switch({
   waitsFor,
   mark,
   action,
-  failure: ownFailure,
+  failure,
+  holdsFailureRoom = false,
   loading = false,
   checked,
   onCheckedChange,
@@ -74,8 +82,7 @@ export function Switch({
   const id = useId();
   const labelId = useId();
   const detailId = useId();
-  const failureId = useId();
-  const failure = ownFailure && whyOff ? withoutText(ownFailure) : ownFailure;
+  const failed = saving || whyOff !== undefined ? undefined : failure?.text;
   const changed = useChanged(detail, loading);
   const loadingLine = waitsFor && (
     <>
@@ -85,47 +92,52 @@ export function Switch({
       </span>
     </>
   );
+  const shownLine = () => {
+    if (saving) return SAVING;
+    if (failed === undefined) return whyOff ?? detail;
+    return (
+      <span className='text-negative'>
+        <FailureWords text={failed} />
+      </span>
+    );
+  };
   const line = (
     <HoldRoom as='text' room={[detail, lineRoom].filter((words) => words !== undefined)}>
-      {loadingLine ?? (saving ? SAVING : (whyOff ?? detail))}
+      {loadingLine ?? shownLine()}
     </HoldRoom>
   );
-  const name = (
-    <span id={labelId} className={DIMMED_WHILE_OFF}>
-      {label}
-    </span>
-  );
-  const hasLine = Boolean(waitsFor ?? detail ?? whyOff) || saving;
-  const described = [hasLine && detailId, failure?.text && failureId].filter(Boolean).join(' ');
   const words = (
     <>
-      {mark && <span className={DIMMED_WHILE_OFF}>{mark}</span>}
-      <span className='min-w-0 flex-1'>
-        <span className='block text-row text-balance wrap-anywhere'>
-          {failure ? (
-            <GivesWay failure={failure} id={failureId} announced={false} className='items-end'>
-              {name}
-            </GivesWay>
-          ) : (
-            name
-          )}
-        </span>
-        {hasLine && (
-          <span
-            id={detailId}
-            className='mt-0.75 block text-detail text-balance wrap-anywhere text-ink-quiet'
-          >
+      {mark && <span className={cn('col-start-1', BESIDE, DIMMED_WHILE_OFF)}>{mark}</span>}
+      <span
+        id={labelId}
+        className={cn(WORDS, 'row-start-1 text-row text-balance', DIMMED_WHILE_OFF)}
+      >
+        {label}
+      </span>
+      <span
+        id={detailId}
+        className={cn(
+          WORDS,
+          'row-start-2 row-end-4 pt-0.75 text-detail text-pretty text-ink-quiet',
+        )}
+      >
+        {failed !== undefined && <span className='sr-only'>{detail} </span>}
+        {holdsFailureRoom && failure ? (
+          <GivesWay failure={withoutText(failure)} announced={false} className='items-start'>
             {line}
-          </span>
+          </GivesWay>
+        ) : (
+          line
         )}
       </span>
     </>
   );
-  const padding = action ? 'pt-3.5' : 'py-3.5';
+  const room = cn(ROW, mark ? COLUMNS.marked : COLUMNS.plain, action ? 'pt-3.5' : 'py-3.5');
   const row = () => {
     if (loading)
       return (
-        <div aria-busy className={cn(ROW, padding)} {...data}>
+        <div aria-busy className={room} {...data}>
           {words}
           <span data-switch-bone className={cn(TRACK, 'bg-bone motion-safe:animate-breathe')} />
         </div>
@@ -141,9 +153,9 @@ export function Switch({
         nativeButton
         render={<button type='button' />}
         aria-labelledby={labelId}
-        aria-describedby={described || undefined}
+        aria-describedby={detailId}
         {...data}
-        className={cn('group/switch row-surface outline-none', ROW, padding)}
+        className={cn('group/switch row-surface outline-none', room)}
       >
         {words}
         <span
@@ -186,7 +198,7 @@ export function Switch({
       </span>
       {failure && (
         <span role='alert' className='sr-only font-text'>
-          {failure.text}
+          {failed}
         </span>
       )}
     </>

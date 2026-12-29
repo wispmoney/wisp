@@ -2,12 +2,19 @@ import {TAG_ERROR_MESSAGES, type Tag} from '@wisp/contracts';
 import {useEffect, useEffectEvent, useState} from 'react';
 
 import {notice} from '@/components/core/notice';
-import {tagIsGone, useGetTags, useTagChanging} from '@/features/banking/api/use-notes-and-tags';
+import {
+  tagIsGone,
+  tagsQueryOptions,
+  useGetTags,
+  useTagChanging,
+} from '@/features/banking/api/use-notes-and-tags';
 import type {useFormFailure} from '@/hooks/use-form-failure';
+import {useFreshAnswer} from '@/hooks/use-fresh-answer';
 
 import {useOrganizeForm} from './organize-form';
 
 export const NOT_FOUND = TAG_ERROR_MESSAGES.tag_not_found;
+export const TAGS_FAILED = "Couldn't load your tags";
 
 export const failureTextOf = (otherFailure: string) => (error: unknown) =>
   tagIsGone(error) ? NOT_FOUND : otherFailure;
@@ -22,6 +29,16 @@ export function useWhenGone(id: Tag['id'], leave: () => void, {waits = false} = 
   useEffect(() => {
     if (isGone) onGone();
   }, [isGone]);
+}
+
+export function useFreshTags(sending: boolean) {
+  const {tags, ...read} = useGetTags();
+  const {answer, failure} = useFreshAnswer(
+    {...read, data: tags},
+    {queryKey: tagsQueryOptions.queryKey, open: true, sending},
+  );
+  const countOf = (id: Tag['id']) => answer?.find((tag) => tag.id === id)?.transactionCount;
+  return {countOf, failure};
 }
 
 export function useTagWrite({

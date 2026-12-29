@@ -3,12 +3,15 @@ import {type FocusEvent, useRef} from 'react';
 
 import {LoadingBars, TableButton} from '@/components/charts/bars-frame';
 import {ChartStage} from '@/components/charts/chart-stage';
+import {EmptyChart} from '@/components/charts/empty-chart';
 import {BarsTable, PeriodBars} from '@/components/charts/period-bars';
+import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {WordBone} from '@/components/core/line-bone';
 import {PropertyGroup} from '@/components/core/property-row';
 import {Tabs, TabsBone} from '@/components/core/tabs';
 import {useWide} from '@/components/core/use-wide';
+import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {usePinRelease} from '@/hooks/use-chart-touch';
 
 import type {MerchantPeriodsRead} from '../hooks/use-merchant-periods';
@@ -30,10 +33,10 @@ const drawingOf = (merchant: MerchantGroup, {interval}: MerchantPeriodsRead) => 
   linkLabel: LINK_LABEL,
 });
 
-const captionOf = ({interval, bars = []}: MerchantPeriodsRead) =>
-  bars.length === 0
-    ? `By ${interval}`
-    : `By ${interval}, ${bars[0].name} to ${bars[bars.length - 1].name}`;
+function captionOf({interval, bars = []}: MerchantPeriodsRead) {
+  const [first, last] = [bars[0], bars[bars.length - 1]];
+  return first && last ? `By ${interval}, ${first.name} to ${last.name}` : `By ${interval}`;
+}
 
 export function MerchantOverTime({
   merchant,
@@ -57,14 +60,27 @@ export function MerchantOverTime({
     if (relatedTarget && !isPart(relatedTarget) && !tabs.current?.contains(relatedTarget))
       release();
   };
+  const {lastCountedDate} = merchant;
   const instead = () => {
     if (failure)
       return <FailedLoad titleAs='h3' title="Couldn't load spending over time" failure={failure} />;
     if (!isEmpty) return undefined;
     return (
-      <p className='py-3 text-detail text-ink-quiet'>
-        Nothing in the last {count} {interval}s.
-      </p>
+      <EmptyChart
+        size='section'
+        title={`No payments in the last ${count} ${interval}s`}
+        detail={
+          lastCountedDate &&
+          `The last one was on ${formatBankTransactionCompactDate(lastCountedDate)}.`
+        }
+        step={
+          interval !== 'year' && (
+            <Button variant='text' onClick={() => change('year')}>
+              Show by year
+            </Button>
+          )
+        }
+      />
     );
   };
   return (

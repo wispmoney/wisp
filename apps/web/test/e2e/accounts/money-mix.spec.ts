@@ -109,6 +109,7 @@ test('beside the list, each account has its share of the total, and opening one 
   await page.keyboard.press('Enter');
   await expect(panel.getByRole('heading', {name: 'Example Current'})).toBeVisible();
   await expect(mix).toBeHidden();
+  await animationsSettled(panel);
   expect(await Promise.all((await accounts.all()).map(boxOf))).toEqual(listed);
 
   await closePanel.click();

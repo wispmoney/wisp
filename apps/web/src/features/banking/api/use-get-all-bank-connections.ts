@@ -1,5 +1,5 @@
-import {queryOptions, useQuery} from '@tanstack/react-query';
-import {BankConnection} from '@wisp/contracts';
+import {type QueryClient, queryOptions, useQuery} from '@tanstack/react-query';
+import type {BankAccount, BankConnection} from '@wisp/contracts';
 
 import {isSyncInProgress} from '@/features/banking/utils/bank-sync-status';
 import {api} from '@/utils/api';
@@ -26,7 +26,21 @@ export function hasSyncAdvanced(
   });
 }
 
-export const readBankConnections = () => api.get<BankConnection[]>('/bank-connections');
+function onThisClock(account: BankAccount): BankAccount {
+  const {joinUndo} = account;
+  if (joinUndo?.undoableForMs === undefined) return account;
+  const {undoableForMs, ...undo} = joinUndo;
+  const undoableUntil = new Date(Date.now() + undoableForMs).toISOString();
+  return {...account, joinUndo: {...undo, undoableUntil}};
+}
+
+export async function readBankConnections() {
+  const connections = await api.get<BankConnection[]>('/bank-connections');
+  return connections.map((connection) => ({
+    ...connection,
+    bankAccounts: connection.bankAccounts.map(onThisClock),
+  }));
+}
 
 export const bankConnectionsQueryOptions = queryOptions({
   queryKey: bankQueryKeys.connections,
@@ -38,6 +52,28 @@ export const bankConnectionsQueryOptions = queryOptions({
   },
   retry: false,
 });
+
+function updateStoredAccounts(client: QueryClient, update: (account: BankAccount) => BankAccount) {
+  client.setQueryData(
+    bankConnectionsQueryOptions.queryKey,
+    (connections) =>
+      connections?.map((connection) => ({
+        ...connection,
+        bankAccounts: connection.bankAccounts.map(update),
+      })),
+    {updatedAt: client.getQueryState(bankConnectionsQueryOptions.queryKey)?.dataUpdatedAt},
+  );
+}
+
+export function storeBankAccount(client: QueryClient, answer: BankAccount) {
+  const account = onThisClock(answer);
+  updateStoredAccounts(client, (existing) => (existing.id === account.id ? account : existing));
+}
+
+export const dropJoinUndo = (client: QueryClient, undoId: string) =>
+  updateStoredAccounts(client, (account) =>
+    account.joinUndo?.undoId === undoId ? {...account, joinUndo: null} : account,
+  );
 
 export const useGetAllBankConnections = ({
   isIncomplete,

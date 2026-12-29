@@ -1,4 +1,8 @@
-import type {BankBalanceTrend} from '@wisp/contracts';
+import type {Page} from '@playwright/test';
+import type {BankBalanceTrend, BankConnection, ScopedBankBalanceTrend} from '@wisp/contracts';
+
+import {API_URL} from '../fixtures';
+import {fulfillJson, worstCaseReply} from './api-mocks';
 
 export function balanceTrend(
   accounts: {id: string; start: number; step: number; rate?: number}[],
@@ -26,3 +30,20 @@ export function balanceTrend(
   });
   return {baseCurrency: 'EUR', interval: 'month', periods};
 }
+
+export const loseDollarRate = (page: Page) =>
+  worstCaseReply(page, '**/bank-transactions/balance-trend?**', async (route) => {
+    const response = await route.fetch();
+    const trend = (await response.json()) as ScopedBankBalanceTrend;
+    const read = await page.request.get(`${API_URL}/bank-connections`);
+    const counted = ((await read.json()) as BankConnection[]).flatMap((one) => one.bankAccounts);
+    const line = balanceTrend(counted.map(({id}) => ({id, start: 10, step: 0})));
+    const periods = line.periods.map((period, index) => {
+      if (index < 10) return {...period, total: '30.00'};
+      const accounts = period.accounts.map((account, at) =>
+        counted[at].currency === 'USD' ? {...account, balance: null} : account,
+      );
+      return {...period, accounts};
+    });
+    await fulfillJson<ScopedBankBalanceTrend>(route, {...trend, periods}, response);
+  });

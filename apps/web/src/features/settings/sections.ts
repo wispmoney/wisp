@@ -23,32 +23,57 @@ export type SettingsSection = {
   to: `/settings/${SettingsSectionKey}`;
   label: string;
   icon: LucideIcon;
+  alsoFoundBy: readonly string[];
 };
 
-const section = (key: SettingsSectionKey, label: string, icon: LucideIcon): SettingsSection => ({
+const section = (
+  key: SettingsSectionKey,
+  label: string,
+  icon: LucideIcon,
+  alsoFoundBy: readonly string[] = [],
+): SettingsSection => ({
   key,
   to: `/settings/${key}`,
   label,
   icon,
+  alsoFoundBy,
 });
 
-export const PROFILE_SECTION = section('profile', 'Profile', UserRound);
+export const IMPORTS_WORD = 'Imports';
+
+export const PROFILE_SECTION = section('profile', 'Profile', UserRound, [
+  'Email',
+  'Main currency',
+  'Month start',
+  'Time zone',
+]);
 
 export const SETTINGS_GROUPS: readonly {label: string; sections: readonly SettingsSection[]}[] = [
   {
     label: 'Account',
     sections: [
-      section('security', 'Security', ShieldCheck),
-      section('data', 'Your data', Database),
+      section('security', 'Security', ShieldCheck, [
+        'Password',
+        'Two-factor',
+        'Devices',
+        'Sessions',
+        'Log out other devices',
+      ]),
+      section('data', 'Your data', Database, ['Export', 'Delete account', IMPORTS_WORD]),
     ],
   },
   {
     label: 'App',
     sections: [
-      section('appearance', 'Appearance', SunMoon),
+      section('appearance', 'Appearance', SunMoon, ['Theme', 'Dark mode', 'Hide amounts']),
       section('notifications', 'Notifications', Bell),
-      section('categorization', 'Categorization', Shapes),
-      section('integrations', 'Connected apps', Blocks),
+      section('categorization', 'Categorization', Shapes, ['AI']),
+      section('integrations', 'Connected apps', Blocks, [
+        'Access token',
+        'Claude',
+        'ChatGPT',
+        'AI tool',
+      ]),
     ],
   },
 ];

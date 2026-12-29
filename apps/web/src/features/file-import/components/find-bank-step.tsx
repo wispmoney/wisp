@@ -60,7 +60,7 @@ function YourBanks({onPick}: Pick<FindBankStepProps, 'onPick'>) {
             <Row
               key={bank.id}
               look='way'
-              leading={<ImportBankMark large bank={bank} />}
+              leading={<ImportBankMark size='way' bank={bank} />}
               title={bankShortName(bank)}
               detail={lastImported(importedAt)}
               onClick={() => onPick(bank.id)}

@@ -28,7 +28,7 @@ export function QuestionStep({
     <ImportFrame
       setupStep={2}
       title={ACCOUNT_QUESTION_TITLE}
-      art={<ImportBankMark large bank={pickedBank(bankId)} />}
+      art={<ImportBankMark size='way' bank={pickedBank(bankId)} />}
       description={<FileWords files={step.files} />}
       body={
         <>

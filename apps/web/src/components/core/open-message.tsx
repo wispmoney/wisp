@@ -2,6 +2,7 @@ import type {ComponentProps, ReactNode, Ref} from 'react';
 
 import {cn} from '@/utils/cn';
 
+import {MessageFrame} from './message-frame';
 import {MESSAGE_KINDS, type MessageKind} from './message-kinds';
 
 type OpenMessageProps = Omit<ComponentProps<'section'>, 'title'> & {
@@ -10,7 +11,9 @@ type OpenMessageProps = Omit<ComponentProps<'section'>, 'title'> & {
   title: ReactNode;
   titleRef?: Ref<HTMLHeadingElement>;
   detail?: ReactNode;
+  children?: ReactNode;
   action?: ReactNode;
+  onClose?: () => void;
 };
 
 export function OpenMessage({
@@ -19,45 +22,55 @@ export function OpenMessage({
   title,
   titleRef,
   detail,
+  children,
   action,
+  onClose,
   className,
   ...props
 }: OpenMessageProps) {
   const {icon: Icon, tone, titleTone} = MESSAGE_KINDS[kind];
-  const isTitleBesideButton = Boolean(action) && !detail;
+  const isBeside = Boolean(action) && !children;
+  const mark = (
+    <span
+      className={cn('flex h-lh shrink-0 items-center [&_svg]:size-4.5 [&_svg]:icon-stroke', tone)}
+    >
+      {icon ?? <Icon aria-hidden />}
+    </span>
+  );
+  const words = (
+    <div className={cn('min-w-0', isBeside ? 'grow basis-3/5 wide:basis-auto' : 'flex-1')}>
+      <h3
+        ref={titleRef}
+        tabIndex={titleRef ? -1 : undefined}
+        className={cn('font-text text-row text-balance wrap-anywhere outline-none', titleTone)}
+      >
+        {title}
+      </h3>
+      {detail && (
+        <p className='mt-1 text-detail text-pretty wrap-anywhere text-ink-quiet'>{detail}</p>
+      )}
+    </div>
+  );
+  if (!action && !onClose)
+    return (
+      <section className={cn('flex gap-x-2.5 py-4 font-text text-row', className)} {...props}>
+        {mark}
+        {words}
+      </section>
+    );
   return (
-    <section className={cn('flex items-center gap-x-2.5 py-2 font-text', className)} {...props}>
-      <span
+    <MessageFrame kind={kind} onClose={onClose} className={className} {...props}>
+      {mark}
+      <div
         className={cn(
-          'mt-2 flex h-lh shrink-0 items-center self-start text-row [&_svg]:size-4.5 [&_svg]:icon-stroke',
-          isTitleBesideButton && 'mt-link-line',
-          tone,
+          'flex min-w-0 flex-1 gap-x-6 gap-y-2',
+          children ? 'flex-col' : 'flex-wrap items-center',
         )}
       >
-        {icon ?? <Icon aria-hidden />}
-      </span>
-      <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5'>
-        <div
-          className={cn(
-            'min-w-0 grow-999 basis-3/5 py-2 text-row',
-            isTitleBesideButton && 'py-link-line',
-          )}
-        >
-          <h3
-            ref={titleRef}
-            tabIndex={titleRef ? -1 : undefined}
-            className={cn('font-text text-row text-balance wrap-anywhere outline-none', titleTone)}
-          >
-            {title}
-          </h3>
-          {detail && (
-            <p className='mt-1 text-detail text-balance wrap-anywhere text-ink-quiet'>{detail}</p>
-          )}
-        </div>
-        {action && (
-          <div className='flex grow flex-wrap items-center justify-between gap-x-6'>{action}</div>
-        )}
+        {words}
+        {children}
+        {action && <div className='message-actions'>{action}</div>}
       </div>
-    </section>
+    </MessageFrame>
   );
 }

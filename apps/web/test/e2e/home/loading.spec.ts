@@ -144,7 +144,6 @@ for (const {width, text} of [
     await page.addInitScript(() => localStorage.removeItem('wisp-offline-cache'));
     await page.goto('/');
     await expect(home(page).section('Upcoming')).toContainText('Example Mobile');
-    await expect(home(page).section('Needs you')).toContainText('1,240 transactions');
     await expectLoaded(page.getByRole('main'));
 
     const staggered = await staggerHome(page, STAGGER);
@@ -167,10 +166,10 @@ for (const {width, text} of [
       staggered.release();
     }
     const loading = await sections();
-    const wide = ['Needs you', 'Latest transactions', 'Total balance', 'By category', ...MONTH];
+    const wide = ['Latest transactions', 'Total balance', 'By category', ...MONTH];
     expect(loading.map(({name}) => name)).toEqual([
       'Spending',
-      ...(width >= 1000 ? wide : ['By category', 'Needs you', ...MONTH, 'Latest transactions']),
+      ...(width >= 1000 ? wide : ['By category', ...MONTH, 'Latest transactions']),
     ]);
     await expect(home(page).figure).toHaveText('€2,940.50');
     await expect(home(page).section('Upcoming')).toContainText('Example Mobile');
@@ -185,7 +184,7 @@ for (const {width, text} of [
   });
 }
 
-const LOWER = ['By category', 'Needs you', ...MONTH, 'Latest transactions'];
+const LOWER = ['By category', ...MONTH, 'Latest transactions'];
 
 for (const {when, latest, isLate, width} of [
   {when: 'answers within two seconds', latest: 900, isLate: false, width: 1440},
@@ -200,7 +199,6 @@ for (const {when, latest, isLate, width} of [
     await recordPlaces(page);
     const staggered = await staggerHome(page, [
       ['**/recurring-series?**', 200],
-      ['**/bank-transactions/review-counts', 600],
       ['**/bank-transactions/stands-out?**', 400],
       ['**/bank-transactions?**', latest],
     ]);
@@ -216,7 +214,7 @@ for (const {when, latest, isLate, width} of [
     const headings = LOWER.map((name) => placed.find(({what}) => what === `${name}: h2 ${name}`));
     expect(new Set(headings.map((heading) => heading?.frame)).size).toBe(1);
     const firstRow = placed.find(({what}) => what.startsWith('Latest transactions: li'));
-    expect(firstRow!.frame > headings[4]!.frame).toBe(isLate);
+    expect(firstRow!.frame > headings[3]!.frame).toBe(isLate);
     expect(placed.filter(({places}) => places.length > 1)).toEqual([]);
   });
 
@@ -335,7 +333,6 @@ test('a repeat visit to Home shows each section as soon as its own data arrives'
 const SECTIONS = {
   Spending: '€1,700.50',
   'Total balance': '€24,300.00',
-  'Needs you': '3 uncategorized',
   'By category': 'Shopping',
   'Stands out this month': 'Example Mobile went up',
   Upcoming: 'Example Mobile',
@@ -356,13 +353,6 @@ for (const {read, url, section, failed, loaded} of [
     section: 'Total balance',
     failed: "Couldn't load your balance",
     loaded: '€24,300.00',
-  },
-  {
-    read: 'what needs the owner',
-    url: '**/bank-transactions/review-counts',
-    section: 'Needs you',
-    failed: "Couldn't load what needs you",
-    loaded: '3 uncategorized',
   },
   {
     read: 'what stands out',
@@ -461,8 +451,8 @@ for (const width of [390, 1440])
     await page.goto('/');
     const {figure, section, spending} = home(page);
     await expect(spending.getByRole('alert')).toContainText("Couldn't load your spending");
-    const below = section('Needs you');
-    await expect(below).toContainText('3 uncategorized');
+    const below = section('Latest transactions');
+    await expect(below).toContainText('Example Furniture');
     await expectLoaded(page);
     const {y} = await boxOf(below);
     failing = false;
@@ -473,7 +463,6 @@ for (const width of [390, 1440])
 
 for (const {url, name} of [
   {url: '**/bank-connections', name: 'Total balance'},
-  {url: '**/bank-transactions/review-counts', name: 'Needs you'},
   {url: '**/bank-transactions/stands-out?**', name: 'Stands out this month'},
   {url: '**/recurring-series?**', name: 'Upcoming'},
 ])

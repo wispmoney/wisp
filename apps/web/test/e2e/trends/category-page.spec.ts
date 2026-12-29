@@ -70,7 +70,7 @@ for (const width of [390, 1440])
     await expect(average).toHaveText('Average month €500.00');
     await expect(page.getByRole('main')).toContainText('1 Dec 2024 – 5 Nov 2026');
     await expect(chosen).toBeInViewport({ratio: 1});
-    const [last, content] = [await boxOf(chosen), await boxOf(region)];
+    const [last, content] = [await boxOf(chosen.locator('span')), await boxOf(region)];
     expect(last.x + last.width).toBeLessThanOrEqual(content.x + content.width);
     await expect(bars).toHaveAttribute(
       'aria-valuetext',
@@ -298,9 +298,9 @@ test('the chosen accounts come along from Trends, and transactions without an ex
 
   await page.goto(`/trends/categories/SHOPPING?span=month&${chosen}`);
   await expect(
-    page.getByText('No Shopping transactions count in totals in this period.'),
+    page.getByText('No Shopping transactions count in totals in this period'),
   ).toBeVisible();
-  await expect(page.getByText('No merchants count in totals in this period.')).toBeVisible();
+  await expect(page.getByText('No merchants count in totals in this period')).toBeVisible();
   const missing = page.getByRole('link', {name: "1 transaction isn't in EUR totals"});
   await missing.click();
   await expect(page.getByText('Example Travel Shop')).toBeVisible();
@@ -345,7 +345,7 @@ test('a month whose only payment has no exchange rate never says it has none whi
   await expect(none).toHaveCount(0);
   failing = false;
   await transactions.getByRole('button', {name: 'Try again'}).click();
-  await expect(none).toHaveText('No Shopping transactions count in totals in this period.');
+  await expect(none).toHaveText('No Shopping transactions count in totals in this period');
   await expect(transactions.getByRole('alert')).toHaveCount(0);
 });
 
@@ -431,8 +431,8 @@ test('merchants and transactions that cannot load say so on their own, and an un
   );
 
   await page.goto(`${GROCERIES}?span=month`);
-  await expect(merchants).toContainText('No merchants in this period.');
-  await expect(transactions).toContainText('No Groceries transactions in this period.');
+  await expect(merchants).toContainText('No merchants in this period');
+  await expect(transactions).toContainText('No Groceries transactions in this period');
 
   await page.goto('/trends/categories/NO_SUCH');
   await expect(page.getByRole('heading', {level: 1})).toHaveText("Couldn't find this category");

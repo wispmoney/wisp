@@ -97,7 +97,7 @@ ruleTester.run('layers/imports', layers.rules.imports, {
     },
     {
       name: 'a screen reads another screen',
-      filename: inSrc('features/home/utils/needs.ts'),
+      filename: inSrc('features/home/utils/sections.ts'),
       code: `import {ownerBanks} from '@/features/accounts/utils/account-labels';`,
       errors: [{messageId: 'screens', data: {from: 'home', to: 'accounts'}}],
     },

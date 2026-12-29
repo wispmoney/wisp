@@ -25,7 +25,8 @@ test('Trends asks for a statement file before there is any data, at 320px', asyn
   await page.goto('/trends');
 
   await expect(page.getByRole('heading', {name: 'No data yet'})).toBeVisible();
-  await expect(page.locator('[data-outline=still]').first()).toContainText('Spent');
+  await expect(page.getByRole('tab')).toHaveCount(0);
+  await expect(page.locator('[data-outline]')).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
   await page.getByRole('main').getByRole('button', {name: 'Add a statement'}).click();
   await expect(addDataPage(page).root.getByRole('heading', {name: 'Find your bank'})).toBeVisible();
@@ -52,7 +53,7 @@ test('a bank’s first fetch shows a message over a sweeping outline until its t
   await expect(
     page.getByRole('region', {name: 'Example Bank is sending your transactions'}),
   ).toBeVisible();
-  await expect(page.locator('[data-outline=sweep]').filter({hasText: 'By category'})).toBeVisible();
+  await expect(page.locator('[data-outline]').filter({hasText: 'By category'})).toBeVisible();
   await expect(page.getByRole('region', {name: 'Spent in November 2026'})).toHaveCount(0);
 
   await bankData(homeBankData());

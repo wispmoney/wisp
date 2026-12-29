@@ -1,6 +1,5 @@
 import type {BankConnection, ReportingCurrency} from '@wisp/contracts';
 
-import type {OutlineLook} from '@/components/shared/use-outline';
 import type {Failure} from '@/hooks/use-held-failure';
 
 import {failedFirstFetch, hasNoData, isArriving, isOnFirstFetch} from './first-fetch';
@@ -39,7 +38,8 @@ function firstStateOf({banks, banksFailure, offline, hasData}: PageFacts): First
   if (!banks && !banksFailure) return {is: 'unread'};
   if (hasData === undefined) return {is: banks && isWithoutData && !offline ? 'unread' : 'data'};
   if (hasData === false && banksFailure && !banks) return {is: 'failed', failure: banksFailure};
-  if (failed.length > 0 && fetching.length === 0 && !offline)
+  const mayHaveOwnData = hasData === 'failed' && banks?.some((one) => !failedFirstFetch(one));
+  if (failed.length > 0 && fetching.length === 0 && !offline && !mayHaveOwnData)
     return {is: 'bankFailed', connections: failed};
   return {is: 'data'};
 }
@@ -60,9 +60,6 @@ export function pageStateOf(facts: PageFacts): PageState {
 export const withoutCurrency = (state: PageState) =>
   'otherwise' in state ? state.otherwise : state;
 
-export const outlineLookOf = (state: PageState): OutlineLook =>
-  state.is === 'unread' ||
-  state.is === 'recalculating' ||
-  (state.is === 'firstFetch' && !state.isLate)
-    ? 'sweep'
-    : 'still';
+export const isMessageAlone = (state: PageState) =>
+  ['nothing', 'asking', 'bankFailed'].includes(state.is) ||
+  (state.is === 'firstFetch' && state.isLate);

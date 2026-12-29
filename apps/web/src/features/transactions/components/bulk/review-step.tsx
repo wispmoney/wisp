@@ -54,8 +54,9 @@ export function BulkReviewStep({
         >
           <Switch
             label='Include similar transactions'
-            detail={preview.isPending ? undefined : similarDetail(similar, total)}
-            waitsFor={preview.isPending ? 'Looking for them' : undefined}
+            {...(preview.isPending
+              ? {waitsFor: 'Looking for them'}
+              : {detail: similarDetail(similar, total)})}
             checked={draft.includesSimilar && (preview.isPending || similar.length > 0)}
             disabled={preview.isPending || similar.length === 0}
             onCheckedChange={onIncludeSimilar}

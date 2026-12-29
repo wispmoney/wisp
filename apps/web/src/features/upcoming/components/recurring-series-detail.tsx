@@ -32,6 +32,7 @@ import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-
 import type {Failure} from '@/hooks/use-held-failure';
 import {withoutIbans} from '@/utils/account-numbers';
 import {cn} from '@/utils/cn';
+import {dayLabelSeenFrom} from '@/utils/day-labels';
 import {longestOf} from '@/utils/figure-text';
 import {unlessHidden} from '@/utils/hidden-amounts';
 import {centsMoney, formatMoney, formatWholeMoney, toCents} from '@/utils/money';
@@ -42,7 +43,7 @@ import {scrollerOf} from '@/utils/scroller-of';
 import type {SeriesUpdates} from '../api/use-update-recurring-series';
 import {paidSince, paidSinceSentence} from '../utils/cancelling';
 import {type PaymentPoint, chartTitle, drawingOf, pointsShown} from '../utils/payment-points';
-import {monthYear, paymentsLabel, shortDay} from '../utils/words';
+import {monthYear, paymentsLabel} from '../utils/words';
 import {CancelledAnswers} from './cancelled-answers';
 import type {PaymentChart} from './payment-chart';
 import {SeriesSwitches} from './series-switches';
@@ -222,7 +223,7 @@ export function RecurringSeriesDetail({
 const cancelledOn = (day: string) => ({on: day, paidSince: [], answered: []});
 
 function captionOf({cadence, category, status, cancellation}: RecurringSeries, asOf: string) {
-  const ended = cancellation ? `Cancelled ${shortDay(cancellation.on, asOf)}` : 'Ended';
+  const ended = cancellation ? `Cancelled ${dayLabelSeenFrom(cancellation.on, asOf)}` : 'Ended';
   return [
     RECURRING_CADENCE_LABELS[cadence],
     categoryLabel(category ?? ''),

@@ -270,7 +270,7 @@ describe('Spending pace and data coverage', () => {
 	describe('coverage', () => {
 		const statement = (days: string[]) => Buffer.from(camt053([{entries: days.map(debit)}]));
 
-		it('lists each account’s covered days in the last 30, from its first row through its last fetch or import', async () => {
+		it('lists each account’s covered days in the last 30, and its first and last covered day, the first also from before them', async () => {
 			const {agent, bankData} = await syncedOwner(
 				{syncCoveredFrom: '2026-10-05', syncCoveredThrough: '2026-10-15'},
 				{syncCoveredFrom: '2026-10-01', syncCoveredThrough: '2026-10-10'},
@@ -294,18 +294,21 @@ describe('Spending pace and data coverage', () => {
 					{
 						bankAccountId: synced.id,
 						source: 'sync',
+						coveredFrom: '2026-10-05',
 						coveredThrough: '2026-10-15',
 						ranges: [{from: '2026-10-05', to: '2026-10-15'}],
 					},
 					{
 						bankAccountId: skipped.id,
 						source: 'sync',
+						coveredFrom: '2026-10-01',
 						coveredThrough: '2026-10-10',
 						ranges: [{from: '2026-10-01', to: '2026-10-10'}],
 					},
 					{
 						bankAccountId: file,
 						source: 'file',
+						coveredFrom: '2026-09-25',
 						coveredThrough: '2026-10-09',
 						ranges: [{from: '2026-09-25', to: '2026-10-09'}],
 					},
@@ -326,6 +329,7 @@ describe('Spending pace and data coverage', () => {
 				accounts: [
 					{
 						bankAccountId: other.bankData[0].bankAccounts[0].id,
+						coveredFrom: '2026-09-02',
 						coveredThrough: '2026-10-17',
 						ranges: [{from: '2026-09-19', to: '2026-10-17'}],
 					},
@@ -347,6 +351,7 @@ describe('Spending pace and data coverage', () => {
 			expect(body.accounts.find(({bankAccountId}) => bankAccountId === file)).toEqual({
 				bankAccountId: file,
 				source: 'file',
+				coveredFrom: '2026-09-25',
 				coveredThrough: '2026-09-28',
 				ranges: [{from: '2026-09-25', to: '2026-09-28'}],
 			});
@@ -397,7 +402,11 @@ describe('Spending pace and data coverage', () => {
 			expect(body.accounts.find(({bankAccountId}) => bankAccountId === second)?.coveredThrough).toBe(
 				'2026-10-02',
 			);
-			expect(rangesOf(empty)).toEqual([]);
+			expect(body.accounts.find(({bankAccountId}) => bankAccountId === empty)).toMatchObject({
+				coveredFrom: null,
+				coveredThrough: null,
+				ranges: [],
+			});
 			expect(rangesOf(kept.id)).toEqual([{from: '2026-09-26', to: '2026-10-03'}]);
 		});
 

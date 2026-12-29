@@ -249,6 +249,7 @@ export function DetailsStep({
             <PropertyRow
               label='In totals'
               mark={notCountedMark(transaction)}
+              markSize='icon'
               value={inTotalsLabel(transaction)}
               {...totals}
             />

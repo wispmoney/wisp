@@ -11,6 +11,8 @@ type CheckboxProps = {[data: `data-${string}`]: string | undefined} & {
   mark?: ReactNode;
   disabled?: boolean;
   busy?: boolean;
+  locked?: boolean;
+  tickBeside?: 'all' | 'first-line';
   children: ReactNode;
 };
 
@@ -20,14 +22,16 @@ export function Checkbox({
   mark,
   disabled,
   busy = false,
+  locked = false,
+  tickBeside = 'all',
   children,
   ...props
 }: CheckboxProps) {
   return (
     <BaseCheckbox.Root
       checked={checked}
-      onCheckedChange={(next: boolean) => !busy && onCheckedChange(next)}
-      aria-disabled={busy || undefined}
+      onCheckedChange={(next: boolean) => !busy && !locked && onCheckedChange(next)}
+      aria-disabled={busy || locked || undefined}
       disabled={disabled}
       nativeButton
       render={<button type='button' />}
@@ -37,7 +41,14 @@ export function Checkbox({
       <ChoiceLabel mark={mark} checked={checked}>
         {children}
       </ChoiceLabel>
-      <Tick checked={checked} />
+      <span
+        className={cn(
+          'ml-auto flex shrink-0 items-center',
+          tickBeside === 'first-line' && 'h-lh self-start',
+        )}
+      >
+        <Tick checked={checked} />
+      </span>
     </BaseCheckbox.Root>
   );
 }

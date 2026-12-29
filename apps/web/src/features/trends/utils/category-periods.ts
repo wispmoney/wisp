@@ -72,6 +72,16 @@ export function categoryPeriod(search: CategorySearch, calendar: Calendar): Cate
   return {...long, start: first.start};
 }
 
+export function monthsOf({start, end}: Pick<CategoryPeriod, 'start' | 'end'>, calendar: Calendar) {
+  const months: ShownPeriod[] = [];
+  let month = shownPeriod({interval: 'month', period: start}, calendar);
+  while (month.start <= end) {
+    months.push(month);
+    month = besidePeriod(month, 1, calendar);
+  }
+  return months;
+}
+
 export function periodChoices(
   {key, opened}: CategoryPeriod,
   firstDate: string,

@@ -22,7 +22,7 @@ export function BankLine({
         <MarkColumn aria-hidden className='[&_svg]:size-4.5 [&_svg]:icon-stroke'>
           {icon}
         </MarkColumn>
-        <span className='min-w-0 flex-1 text-balance wrap-anywhere'>{children}</span>
+        <span className='min-w-0 flex-1 text-pretty wrap-anywhere'>{children}</span>
       </span>
       {action && <span className='ml-auto flex'>{action}</span>}
     </div>
