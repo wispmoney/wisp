@@ -199,6 +199,8 @@ test.describe('logging in again after the session expired', () => {
   }) => {
     const other = await createVerifiedAccount(request);
     const {bankAccounts} = await bankData(COFFEE);
+    await page.goto('/transactions?search=coffee');
+    await settingsDialog(page).open();
     await openTransaction(page, bankAccounts[0].transactionIds[0]);
     await expire(page);
     await loginForm(page).submitWith(other.email, other.password);

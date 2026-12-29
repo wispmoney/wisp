@@ -5,6 +5,7 @@ import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
 import {pageHead} from '@/utils/page-title';
 
 export const Route = createFileRoute('/add-data')({
+  staticData: {screen: 'add-data'},
   head: pageHead('Add data'),
   component: () => null,
   validateSearch: addDataSearchSchema,

@@ -53,6 +53,8 @@ function storedReturnPage() {
   }
 }
 
+export const isReturning = (accountId: string) => storedReturnPage()?.accountId === accountId;
+
 export function returnAddressOf(accountId: string) {
   const settingsPath = readStorage('session', SETTINGS_PATH_KEY) ?? undefined;
   const stored = storedReturnPage();

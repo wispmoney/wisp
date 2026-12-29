@@ -28,6 +28,7 @@ import {
   logOutOnServer,
   offlineStatus,
   readSavedData,
+  readTabStorage,
   refocus,
   serverSessionStatus,
   unreachableHeading,
@@ -404,18 +405,26 @@ test('a save finishing after logout and a new login does not sign out the new ac
   expect(await serverSessionStatus(page)).toBe(200);
 });
 
-test('logout clears saved data in other open tabs too', async ({page, context, freshAccount}) => {
-  await page.goto('/');
+test('logout clears saved data and the searches a tab keeps for Back, in other open tabs too', async ({
+  page,
+  context,
+  freshAccount,
+}) => {
+  await page.goto('/transactions?search=coffee');
   await expectSignedInAs(page, freshAccount);
   await expect.poll(() => readSavedData(page)).not.toBe(null);
   const other = await context.newPage();
-  await other.goto('/');
+  await other.goto('/transactions?search=coffee');
   await expectSignedInAs(other, freshAccount);
+  await other.goBack();
+  await expect(other).toHaveURL('/transactions?search=coffee');
+  for (const tab of [page, other]) expect(await readTabStorage(tab)).toContain('coffee');
   await settingsDialog(page).logOut();
   await expect(page).toHaveURL(LOGIN_PAGE);
   await expect(sidebar(other).navigation).toBeHidden();
   await expect.poll(() => readSavedData(other)).toBe(null);
   await expect(other).toHaveURL(LOGIN_PAGE);
+  for (const tab of [page, other]) expect(await readTabStorage(tab)).not.toContain('coffee');
 });
 
 test('a signed-out tab that finds a new session signs out again when that session ends, and says so', async ({

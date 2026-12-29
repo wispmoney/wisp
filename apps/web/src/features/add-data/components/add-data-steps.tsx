@@ -12,6 +12,7 @@ import {
 
 import {notice} from '@/components/core/notice';
 import {StepFrame} from '@/components/core/step-page';
+import {PageMovement} from '@/components/shared/layout/page-movement';
 import {NO_SEARCH} from '@/features/banking/utils/bank-search';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {useIsTellingBank} from '@/features/file-import/api/use-bank-request';
@@ -326,7 +327,7 @@ export function AddDataSteps({
             locked={isStarting || isTellingBank}
             quiet={search.step !== 'rows' && yourData}
           >
-            {shownStep()}
+            <PageMovement className='flex flex-1 flex-col'>{shownStep()}</PageMovement>
           </StepFrame>
         )}
       </YourData>

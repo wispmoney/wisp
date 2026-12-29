@@ -7,6 +7,7 @@ import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
 import {pageHead} from '@/utils/page-title';
 
 export const Route = createFileRoute('/settings')({
+  staticData: {screen: 'settings'},
   head: pageHead('Settings'),
   component: SettingsScreen,
   validateSearch: settingsSearchSchema,
