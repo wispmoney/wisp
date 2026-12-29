@@ -1,9 +1,4 @@
 {
-  "src/features/banking/utils/bank-transaction-category-meta.ts": {
-    "design/values": {
-      "count": 69
-    }
-  },
   "src/query-client.ts": {
     "layers/imports": {
       "count": 1
