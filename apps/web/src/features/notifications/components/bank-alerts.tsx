@@ -41,8 +41,15 @@ const DeviceNote = ({children}: {children: ReactNode}) => (
 
 const FAILURE_ROOM = {text: undefined, room: FAILURES};
 
-export const BankAlertsLoading = () => (
-  <Switch loading label={LABEL} detail={DETAIL} lineRoom={OFFLINE} failure={FAILURE_ROOM} />
+export const BankAlertsLoading = ({still}: {still?: boolean}) => (
+  <Switch
+    loading
+    still={still}
+    label={LABEL}
+    detail={DETAIL}
+    lineRoom={OFFLINE}
+    failure={FAILURE_ROOM}
+  />
 );
 
 function currentPermission(): NotificationPermission | null {
