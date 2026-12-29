@@ -12,13 +12,16 @@ export function useRowSelection(listedIds: readonly string[], key: string, limit
   const current = selection?.key === key ? selection : null;
   const allMatching = current?.allMatching ?? false;
   const isSelected = (id: string) => allMatching || (current?.ids.has(id) ?? false);
+  const selectedIds = listedIds.filter(isSelected);
+  const hasLostAll = Boolean(current?.ids.size) && selectedIds.length === 0;
+  if (hasLostAll) setSelection(null);
   const select = (ids: ReadonlySet<string>, anchor: string | null = null) =>
     setSelection({key, ids, anchor, allMatching: false});
 
   const toggle = (id: string, {range = false}: {range?: boolean} = {}) => {
     const from = current?.anchor ? listedIds.indexOf(current.anchor) : -1;
     const to = listedIds.indexOf(id);
-    const ids = new Set(allMatching ? listedIds : current?.ids);
+    const ids = new Set(selectedIds);
     if (range && from >= 0 && to >= 0) {
       for (const rangeId of listedIds.slice(Math.min(from, to), Math.max(from, to) + 1))
         ids.add(rangeId);
@@ -31,9 +34,9 @@ export function useRowSelection(listedIds: readonly string[], key: string, limit
   };
 
   return {
-    isActive: current !== null,
+    isActive: current !== null && !hasLostAll,
     allMatching,
-    selectedIds: listedIds.filter(isSelected),
+    selectedIds,
     isSelected,
     toggle,
     startEmpty: () => select(new Set()),

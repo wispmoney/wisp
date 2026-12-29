@@ -2,6 +2,7 @@ import {useNavigate, useRouter, useRouterState} from '@tanstack/react-router';
 import {useEffect, useEffectEvent, useRef} from 'react';
 
 import {holdPageScroll} from '@/utils/page-scroller';
+import {readStorage, writeStorage} from '@/utils/storage';
 
 import {withoutOpener} from './use-shown-entry';
 
@@ -10,6 +11,9 @@ declare module '@tanstack/react-router' {
     backSteps?: number;
   }
 }
+
+const LEFT_ENTRIES = 'wisp-left-entries';
+const leftEntries = () => readStorage('session', LEFT_ENTRIES)?.split(' ') ?? [];
 
 type BackSteps = {
   open: number;
@@ -21,19 +25,27 @@ export function useBackSteps({open, isWaiting, closeTo}: BackSteps) {
   const {history} = useRouter();
   const navigate = useNavigate();
   const entry = useRouterState({select: ({location}) => location.state.__TSR_key});
+  const page = useRef(history.location.pathname);
   const inHistory = useRef(0);
   const isMoving = useRef(false);
+  const shown = useRef(history.location.state);
+  const isGoingForward = useRef(false);
 
   useEffect(
     () =>
       history.subscribe(({action}) => {
+        isGoingForward.current = action.type === 'FORWARD';
         if (action.type === 'BACK' && inHistory.current > 0) holdPageScroll();
+        const {backSteps, __TSR_key: key} = shown.current;
+        if (action.type === 'PUSH' && backSteps && key)
+          writeStorage('session', LEFT_ENTRIES, [...leftEntries(), key].join(' '));
       }),
     [history],
   );
 
   const follow = useEffectEvent(() => {
-    const {backSteps: steps = 0} = history.location.state;
+    if (history.location.pathname !== page.current) return;
+    const {backSteps: steps = 0, __TSR_key: key = ''} = history.location.state;
     const wentBack = steps < inHistory.current;
     inHistory.current = steps;
     if (wentBack && steps < open && closeTo(steps) === 'closed') return;
@@ -41,6 +53,10 @@ export function useBackSteps({open, isWaiting, closeTo}: BackSteps) {
     isMoving.current = true;
     if (steps > open) {
       inHistory.current = open;
+      if (isGoingForward.current && leftEntries().includes(key)) {
+        history.forward();
+        return;
+      }
       holdPageScroll();
       history.go(open - steps);
       return;
@@ -55,7 +71,8 @@ export function useBackSteps({open, isWaiting, closeTo}: BackSteps) {
   });
   useEffect(() => {
     isMoving.current = false;
-  }, [entry]);
+    shown.current = history.location.state;
+  }, [entry, history]);
   useEffect(() => {
     if (!isWaiting && !isMoving.current) follow();
   }, [entry, open, isWaiting]);

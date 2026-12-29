@@ -7,6 +7,7 @@ import {
 
 import {
   API_URL,
+  APP_ORIGIN_HEADERS,
   bulkEditing,
   expect,
   messages,
@@ -133,6 +134,37 @@ test('Back closes the open sheet, then ends selecting, then returns to the filte
   await expect(bulk.count).toHaveText('0 selected');
   await expect(bulk.sheet).toHaveCount(0);
   expect(writes).toEqual([]);
+});
+
+test('a selected transaction that gets a category elsewhere leaves the count with the list, and dropping the other one ends selecting', async ({
+  page,
+  bankData,
+}) => {
+  const {bankAccounts} = await withTransactions(
+    bankData,
+    payments(3, 'Example Cafe', () => ({category: null, categoryStatus: 'FAILED'})),
+  );
+  await page.goto(`/transactions?categories=${encodeURIComponent('["UNCATEGORIZED"]')}`);
+  const {rows} = transactionList(page);
+  const bulk = bulkEditing(page);
+  await expect(rows).toHaveCount(3);
+  for (const index of [0, 1]) {
+    await rows.nth(index).hover();
+    await rowParts(rows.nth(index)).select.click();
+  }
+  await expect(bulk.count).toHaveText('2 selected');
+  const [{transactionIds}] = bankAccounts;
+  const elsewhere = await page.request.patch(
+    `${API_URL}/bank-transactions/${transactionIds[0]}/category`,
+    {data: {category: 'GROCERIES'}, headers: APP_ORIGIN_HEADERS},
+  );
+  expect(elsewhere.status()).toBe(200);
+  await readListAgain(page);
+  await expect(rows).toHaveCount(2);
+  await expect(bulk.count).toHaveText('1 selected');
+  await rowParts(rows.first()).open.click();
+  await expect(bulk.bar).toHaveCount(0);
+  await expect(bulk.ended).toBeAttached();
 });
 
 test('a sheet for everything that matches counts a transaction that arrives while it is open', async ({

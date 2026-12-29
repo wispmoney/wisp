@@ -38,9 +38,6 @@ test.use({timezoneId: 'Europe/Amsterdam'});
 
 const BY_AMOUNT = `/transactions?sort=${encodeURIComponent('{"by":"amount","order":"DESC"}')}`;
 
-const selectingEnded = (page: Page) =>
-  page.getByRole('status').filter({hasText: /^Selection ended$/});
-
 async function openHistory(page: Page, bankData: BankData) {
   await bankData({accounts: [{transactions: history()}]});
   await page.clock.install({time: TODAY});
@@ -132,9 +129,35 @@ test.describe('on a computer', () => {
     await expect(row(99).select).toBeChecked();
     await bulk.clear.click();
     await expect(bulk.bar).toHaveCount(0);
-    await expect(selectingEnded(page)).toBeAttached();
+    await expect(bulk.ended).toBeAttached();
     await expect(row(0).open).toBeFocused();
     await expect(page.getByRole('checkbox', {checked: true})).toHaveCount(0);
+  });
+
+  test('leaving for Home while selecting ends it: Back returns to the list with nothing selected, and Forward to Home', async ({
+    page,
+    bankData,
+  }) => {
+    const {bulk, row} = await openHistory(page, bankData);
+    await row(0).root.hover();
+    await row(0).select.click();
+    await expect(bulk.count).toHaveText('1 selected');
+    const home = page.getByRole('navigation', {name: 'Primary'}).getByRole('link', {name: 'Home'});
+    await home.click();
+    const title = page.getByRole('heading', {level: 1});
+    await expect(title).not.toHaveText('Transactions');
+    const address = page.url();
+    for (const visit of ['first', 'second']) {
+      await page.goBack();
+      await expect(title).toHaveText('Transactions');
+      await expect(row(0).open).toBeVisible();
+      await nextFrames(page);
+      await expect(bulk.bar).toHaveCount(0);
+      await page.goForward();
+      await expect(page, visit).toHaveURL(address);
+      await nextFrames(page);
+      expect(page.url(), visit).toBe(address);
+    }
   });
 
   test('by keyboard, Shift+Space picks the focused row, Space and Shift+Space pick more, and Escape or dropping the last one ends it on that row', async ({
@@ -427,7 +450,7 @@ test.describe('on a phone', () => {
       await expect(row(6).select).toHaveCount(0);
       const expectEndedInPlace = async () => {
         await expect(bulk.bar).toHaveCount(0);
-        await expect(selectingEnded(page)).toBeAttached();
+        await expect(bulk.ended).toBeAttached();
         await expect(dock).toBeVisible();
         await expect(row(6).open).toBeFocused();
         await nextFrames(page);
@@ -542,7 +565,7 @@ test.describe('on a phone', () => {
     await finger.up();
   });
 
-  test('closing a sheet keeps the picked rows and the place in the list', async ({
+  test('closing a sheet keeps the picked rows and the place in the list, and Forward after selecting ended opens neither again', async ({
     page,
     bankData,
   }) => {
@@ -559,6 +582,13 @@ test.describe('on a phone', () => {
     await expect(bulk.sheet).toHaveCount(0);
     expect(await scrollTop()).toBe(300);
     await expect(bulk.count).toHaveText('2 selected');
+    await bulk.cancel.tap();
+    await expect(bulk.bar).toHaveCount(0);
+    await page.goForward();
+    await nextFrames(page);
+    await expect(bulk.sheet).toHaveCount(0);
+    await expect(bulk.bar).toHaveCount(0);
+    expect(await scrollTop()).toBe(300);
   });
 
   test('a sheet keeps its search box in view while the on-screen keyboard opens over it and changes height', async ({
