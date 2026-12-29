@@ -21,8 +21,10 @@ import {
 	webOrigin,
 	withRequestLimitsE2e,
 } from '../../setup/e2e.setup';
-import {clearSignUpCounts, createAccountCredentials, uniquePassword} from '../../utils/auth-utils';
+import {clearSignUpCounts, createAccountCredentials, uniqueEmail, uniquePassword} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+import {holdEmails} from '../../utils/held-emails';
+import {createOwner} from '../../utils/owner';
 
 enableOperatorAlertsE2e();
 
@@ -72,9 +74,57 @@ describe('Sign-up limits', () => {
 		for (let index = 0; index < count; index++) await signUp().expect(204);
 	}
 
-	it('refuses a sixth sign-up from one address within an hour and a twenty-first within a day, counting the address only under a keyed hash', () =>
-		withRequestLimitsE2e(async () => {
+	async function signUpTimesEachMinute(count: number) {
+		for (let sent = 0; sent < count; sent += 5) {
+			await endRequestWindowsE2e(DEFAULT_WINDOW);
 			await signUpTimes(5);
+		}
+	}
+
+	it('refuses a sixth sign-up with one email address within 24 hours, alike with and without an account, counting only those that send an email', async () => {
+		const {credentials: owner} = await createOwner();
+		await clearSignUpCounts();
+		await withRequestLimitsE2e(async () => {
+			const refusals = [];
+			for (const email of [uniqueEmail(), owner.email]) {
+				await endRequestWindowsE2e(DEFAULT_WINDOW, SIGN_UP_HOUR_WINDOW);
+				for (let sent = 0; sent < 5; sent++) await signUp({email, password: 'short'}).expect(400);
+				await setDailyThreshold(0);
+				await endRequestWindowsE2e(DEFAULT_WINDOW, SIGN_UP_HOUR_WINDOW);
+				for (let sent = 0; sent < 5; sent++) await signUp({email, password: uniquePassword()}).expect(503);
+				await setDailyThreshold(100);
+				await endRequestWindowsE2e(DEFAULT_WINDOW, SIGN_UP_HOUR_WINDOW);
+				for (let sent = 0; sent < 5; sent++) await signUp({email, password: uniquePassword()}).expect(204);
+				await endRequestWindowsE2e(DEFAULT_WINDOW);
+				const {body} = await signUp({email: email.toUpperCase(), password: uniquePassword()}).expect(429);
+				refusals.push(body.message);
+			}
+			expect(refusals).toEqual(Array(2).fill('Too many requests. Try again in about 24 hours.'));
+
+			clockOffsetMs = 24 * HOUR_MS + 1000;
+			await endRequestWindowsE2e(DEFAULT_WINDOW);
+			await signUp({email: owner.email, password: uniquePassword()}).expect(204);
+		});
+	});
+
+	it('gives the place of an email address back when the day fills up during its sign-up', async () => {
+		clockOffsetMs = 3 * 24 * HOUR_MS;
+		await setDailyThreshold(1);
+		await withRequestLimitsE2e(async () => {
+			const both = [createAccountCredentials(), createAccountCredentials()];
+			const answers = await Promise.all(both.map((credentials) => signUp(credentials)));
+			expect(answers.map(({status}) => status).sort()).toEqual([204, 503]);
+			const refused = both[answers.findIndex(({status}) => status === 503)];
+
+			await setDailyThreshold(100);
+			await endRequestWindowsE2e(DEFAULT_WINDOW);
+			for (let sent = 0; sent < 5; sent++) await signUp(refused).expect(204);
+		});
+	});
+
+	it('refuses an eleventh sign-up from one address within an hour and a fifty-first within a day, counting the address only under a keyed hash', () =>
+		withRequestLimitsE2e(async () => {
+			await signUpTimesEachMinute(10);
 
 			const credentials = createAccountCredentials();
 			const hourly = await signUp(credentials).expect(429);
@@ -93,9 +143,9 @@ describe('Sign-up limits', () => {
 				expect(keys.filter((key) => key.includes(plainForm))).toEqual([]);
 			}
 
-			for (let hour = 1; hour <= 3; hour++) {
+			for (let hour = 1; hour <= 4; hour++) {
 				await endRequestWindowsE2e(DEFAULT_WINDOW, SIGN_UP_HOUR_WINDOW);
-				await signUpTimes(5);
+				await signUpTimesEachMinute(10);
 			}
 
 			await endRequestWindowsE2e(DEFAULT_WINDOW, SIGN_UP_HOUR_WINDOW);
@@ -149,6 +199,16 @@ describe('Sign-up limits', () => {
 
 		clockOffsetMs = msUntilNextAmsterdamDay() + 1000;
 		await signUp().expect(204);
+	});
+
+	it("answers the day's last sign-up without waiting for the email to the operator", async () => {
+		await setDailyThreshold(1);
+		const emails = holdEmails();
+		try {
+			await signUp().expect(204);
+		} finally {
+			emails.fail();
+		}
 	});
 
 	it('refuses every sign-up while the threshold is 0, without alerting the operator', async () => {

@@ -62,13 +62,13 @@ function YourBanks({onPick}: Pick<FindBankStepProps, 'onPick'>) {
               look='way'
               leading={<ImportBankMark large bank={bank} />}
               title={bankShortName(bank)}
-              detail={`Last imported ${format(parseISO(importedAt), 'd MMM yyyy')}`}
+              detail={lastImported(importedAt)}
               onClick={() => onPick(bank.id)}
             />
           ))}
           <div className={cn(own && 'invisible')}>
             {Array.from({length: rest}, (_, index) => (
-              <WayBone key={index} />
+              <WayBone key={index} title='Example Bank' detail={lastImported('2026-09-28')} />
             ))}
           </div>
         </div>
@@ -76,6 +76,8 @@ function YourBanks({onPick}: Pick<FindBankStepProps, 'onPick'>) {
     </section>
   );
 }
+
+const lastImported = (at: string) => `Last imported ${format(parseISO(at), 'd MMM yyyy')}`;
 
 function AllBanks({country, onCountry, search, onSearch, onPick}: FindBankStepProps) {
   const everywhere = searchesEverywhere(search);

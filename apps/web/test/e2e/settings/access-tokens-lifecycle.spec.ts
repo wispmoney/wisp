@@ -4,7 +4,7 @@ import type {CreatedPersonalAccessToken, PersonalAccessTokenCreateRequest} from 
 import {API_URL, APP_ORIGIN_HEADERS, expect, settingsDialog, test} from '../../fixtures';
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {recordCopies} from '../../utils/clipboard';
-import {animationsSettled, boxOf} from '../../utils/layout';
+import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 test('a signed-in account creates a one-time token with read-only access that is shown only once', async ({
@@ -79,8 +79,8 @@ async function openRevocation(page: Page, password: string) {
   const row = settings
     .getByRole('region', {name: 'Access tokens', exact: true})
     .getByRole('listitem');
-  await row.getByRole('button', {name: 'Revoke Example API integration'}).click();
-  const confirmation = page.getByRole('alertdialog', {name: 'Revoke Example API integration?'});
+  await row.getByRole('button', {name: 'Delete Example API integration'}).click();
+  const confirmation = page.getByRole('alertdialog', {name: 'Delete Example API integration?'});
   return {metadata, bearerHeaders, settings, row, confirmation};
 }
 
@@ -106,16 +106,26 @@ test("a confirmed revocation ends the token's access", async ({page, freshAccoun
     page,
     freshAccount.password,
   );
+  const deletions: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'DELETE') deletions.push(request.url());
+  });
   const revokedResponse = page.waitForResponse(
     (response) =>
       response.url() === `${API_URL}/personal-access-tokens/${metadata.id}` &&
       response.request().method() === 'DELETE',
   );
-  await confirmation.getByRole('button', {name: 'Revoke token', exact: true}).click();
+  await confirmation.getByRole('button', {name: 'Delete token', exact: true}).click();
   expect((await revokedResponse).status()).toBe(204);
   await expect(row).toHaveCount(0);
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({width, height: 900});
+    await expect(settings.getByText('No access tokens yet.')).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+  }
   await page.reload();
   await expect(settings.getByText('No access tokens yet.')).toBeVisible();
+  expect(deletions).toHaveLength(1);
   expect(await (await page.request.get(`${API_URL}/personal-access-tokens`)).json()).toEqual([]);
   expect(
     (await page.request.get(`${API_URL}/bank-connections`, {headers: bearerHeaders})).status(),
@@ -133,7 +143,7 @@ test('a token already revoked on another device leaves the list at once, and its
   expect(gone.status()).toBe(204);
   const release = await holdRequests(page, `${API_URL}/personal-access-tokens`);
   try {
-    await confirmation.getByRole('button', {name: 'Revoke token', exact: true}).click();
+    await confirmation.getByRole('button', {name: 'Delete token', exact: true}).click();
     await expect(confirmation).toBeHidden();
     await expect(row).toHaveCount(0);
     expect(await countAfterToasts(page, toasts(page))).toBe(1);
@@ -179,7 +189,7 @@ test.describe('on a phone 320 px wide', () => {
     const cancel = confirmation.getByRole('button', {name: 'Cancel', exact: true});
     const before = await boxOf(cancel);
 
-    await confirmation.getByRole('button', {name: 'Revoke token', exact: true}).tap();
+    await confirmation.getByRole('button', {name: 'Delete token', exact: true}).tap();
     await expect(confirmation.getByRole('alert')).toHaveText(
       'Too many requests. Try again in a moment.',
     );

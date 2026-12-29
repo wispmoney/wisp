@@ -8,7 +8,7 @@ import {type FigureText, measured} from '@/utils/figure-text';
 
 import type {ChartLink} from './chart-link';
 
-export type ReportCell = {text: string; link?: ChartLink} | null;
+type ReportCell = {text: string; link?: ChartLink} | null;
 
 export type ReportRow = {
   key: string;

@@ -1,10 +1,8 @@
 import type {ReactNode} from 'react';
 
-import {FailedLoad} from '@/components/core/failed-load';
 import {WordBone} from '@/components/core/line-bone';
 import {RowBones} from '@/components/core/row-bones';
 import {SectionHeading} from '@/components/core/section-heading';
-import type {Failure} from '@/hooks/use-held-failure';
 
 import {LoadingLabel} from './loading';
 import {useIsOutline} from './use-outline';
@@ -54,24 +52,6 @@ export function LoadingRows({
   );
 }
 
-export function LoadingList({
-  title,
-  part,
-  action,
-  count,
-  isPlaced = true,
-  ...rows
-}: SectionProps & Omit<LoadingRowsProps, 'label'> & {isPlaced?: boolean}) {
-  if (count === 0) return null;
-  const label = `Loading ${title.toLowerCase()}`;
-  if (!isPlaced) return <LoadingTogether label={label} counts={[count]} />;
-  return (
-    <ListSection {...{title, part, action}}>
-      <LoadingRows label={label} count={count} {...rows} />
-    </ListSection>
-  );
-}
-
 export function LoadingTogether({
   label,
   counts,
@@ -96,18 +76,5 @@ export function LoadingTogether({
         ))}
       </div>
     </div>
-  );
-}
-
-export function FailedList({
-  title,
-  part,
-  failedTitle,
-  failure,
-}: Omit<SectionProps, 'action'> & {failedTitle: string; failure: Failure}) {
-  return (
-    <ListSection title={title} part={part}>
-      <FailedLoad title={failedTitle} failure={failure} />
-    </ListSection>
   );
 }

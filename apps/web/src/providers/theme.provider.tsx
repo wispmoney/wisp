@@ -1,6 +1,6 @@
 import {ReactNode, useLayoutEffect, useState} from 'react';
 
-import {useIsWide} from '@/hooks/use-is-wide';
+import {useWide} from '@/components/core/use-wide';
 import {Theme, ThemeContext} from '@/providers/theme-context';
 import {readStorage, writeStorage} from '@/utils/storage';
 
@@ -19,7 +19,7 @@ export function ThemeProvider({
     () => (readStorage('local', storageKey) as Theme) || defaultTheme,
   );
 
-  const isWide = useIsWide();
+  const isWide = useWide();
 
   useLayoutEffect(() => {
     const root = window.document.documentElement;

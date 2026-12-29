@@ -82,17 +82,19 @@ export function RowLine({
   detail,
   value,
   over,
+  wholeTitle,
 }: {
-  look?: 'list' | 'wrapped' | 'ruled';
+  look?: 'list' | 'wrapped' | 'ruled' | 'way';
   leading?: ReactNode;
   title: ReactNode;
   detail?: ReactNode;
   value?: ReactNode;
   over?: ReactNode;
+  wholeTitle?: boolean;
 }) {
   if (look !== 'list') {
-    const icon = look === 'ruled' && <ChevronRight className='invisible' />;
-    const line = drawFree({look, leading, title, detail, value, icon});
+    const icon = look !== 'wrapped' && <ChevronRight className='invisible' />;
+    const line = drawFree({look, leading, title, detail, value, icon, wholeTitle});
     if (!over) return <div {...line} />;
     return (
       <div
@@ -133,7 +135,7 @@ const FREE = 'flex w-full items-center text-left font-text text-ink';
 const FREE_LOOKS = {
   wrapped: cn('min-h-row text-row tabular-nums', ROW_ROOM),
   ruled: 'border-t border-rule py-3.5 text-nav-title',
-  way: cn('way-rule text-nav-title', WAY_ROOM),
+  way: cn('relative way-rule text-nav-title', WAY_ROOM),
   place: cn(
     'min-h-13.5 py-2 text-nav-title wide:min-h-touch wide:py-1.5 wide:pointer-fine:min-h-10.5 aria-[current=page]:text-action',
     '[&>svg]:size-4.5 [&>svg]:shrink-0 [&>svg]:icon-stroke [&>svg]:text-ink-soft aria-[current=page]:[&>svg]:text-action',
@@ -304,15 +306,20 @@ function drawFree({
   icon,
   iconTone = 'quiet',
   attention = false,
-}: Drawing & {look: keyof typeof FREE_LOOKS}): Drawn {
+  wholeTitle = false,
+}: Drawing & {look: keyof typeof FREE_LOOKS; wholeTitle?: boolean}): Drawn {
   const gap = FREE_GAPS[look];
+  const titleBeside =
+    look === 'wrapped' && typeof title === 'string'
+      ? {flexBasis: `max(var(--spacing-title-room), ${Math.ceil(title.length / 2)}ch)`}
+      : undefined;
   const text = (
     <>
       {leading}
       <span className='min-w-0 flex-1'>
         <span
           className={cn(
-            look === 'place' ? 'block' : 'line-clamp-3',
+            look === 'place' || wholeTitle ? 'block' : 'line-clamp-3',
             'text-pretty wrap-anywhere',
             attention && 'text-attention',
           )}
@@ -345,6 +352,7 @@ function drawFree({
         {amount ? (
           <span className={cn('flex min-w-0 flex-1 flex-wrap items-center', gap)}>
             <span
+              style={leading ? undefined : titleBeside}
               className={cn(
                 'flex min-w-0 items-center',
                 gap,

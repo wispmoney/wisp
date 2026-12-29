@@ -22,6 +22,7 @@ import {
 import {boxOf, expectLoaded, layoutShifts} from '../../utils/layout';
 import {EXAMPLE_IBAN, camt053, statementFile} from '../../utils/statement-files';
 import {toasts} from '../../utils/toasts';
+import {chooseCategory} from '../../utils/transaction-details';
 import {type BankData, merchantIdOf} from '../../utils/trends';
 import {cancelSwitch, detail, openSeries} from '../../utils/upcoming';
 
@@ -347,6 +348,54 @@ test("a merchant's first payment names it with only the end of its account numbe
   await expect(transactionDetails(page).around).toContainText(
     'First payment to Example Bookshop ••4300.',
   );
+  await expectNoAmounts(page);
+});
+
+test("a transaction's details hide the amounts around it, in its bank details and in the effect of a new category", async ({
+  page,
+  bankData,
+}) => {
+  const {bankAccounts} = await bankData(
+    withIbans(
+      fetchedThrough(
+        '2026-11-05',
+        payments(
+          'Example Motion',
+          'HEALTH',
+          [
+            ['2026-10-29', '-12.99'],
+            ['2026-09-29', '-11.49'],
+            ['2026-08-29', '-12.99'],
+            ['2026-07-29', '-12.99'],
+            ['2026-06-29', '-12.99'],
+          ],
+          {instructedAmount: '15.00', instructedCurrency: 'USD'},
+        ),
+      ),
+    ),
+  );
+  await page.clock.setFixedTime(HOME_NOW);
+  await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
+  const details = transactionDetails(page);
+  await expect(details.aroundRows.first()).toContainText('€1.50 more than before');
+  await expect(details.merchant).toContainText(withIban('Example Motion'));
+  await details.bankDetails.click();
+  await expect(details.bankFact('Original amount')).toHaveText('15.00 USD');
+
+  await hideAmountsElsewhere(page);
+  await expect(details.amount).toHaveText('-€••••');
+  await expect(details.aroundRows).toHaveText([
+    '29 OctThis payment · More than before-€••••Original amount -$••••',
+    '29 SepLess than before-€••••Original amount -$••••',
+    '29 Aug-€••••Original amount -$••••',
+  ]);
+  await expect(details.merchant).toContainText('Example Motion ••4300');
+  await expect(details.bankFact('Original amount')).toHaveText('•••• USD');
+  await expectNoAmounts(page);
+
+  await chooseCategory(page, 'Groceries');
+  await expect(details.effect).toContainText('€•••• becomes €••••');
+  await expect(details.similar).toContainText('-€••••');
   await expectNoAmounts(page);
 });
 

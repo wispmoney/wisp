@@ -45,5 +45,3 @@ export function useRowSelection(listedIds: readonly string[], key: string, limit
     end: () => setSelection(null),
   };
 }
-
-export type RowSelection = ReturnType<typeof useRowSelection>;

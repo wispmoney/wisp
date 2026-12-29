@@ -1,3 +1,5 @@
+import type {BankSyncRun} from '@wisp/contracts';
+
 import type {BankConnection} from '../bank-connection.entity';
 import {
 	BANKING_TRANSIENT_RETRY_BASE_MS,
@@ -28,13 +30,12 @@ export type SyncRunEvidence = {
 	fetchError?: unknown;
 };
 
-export type SyncRateLimit = {
+type SyncRateLimit = {
 	source: 'enable-banking';
 	retryAfterSeconds: number;
 };
 
-type SyncRunStatus =
-	typeof BANK_SYNC_STATUSES.SUCCEEDED | typeof BANK_SYNC_STATUSES.PARTIAL | typeof BANK_SYNC_STATUSES.FAILED;
+type SyncRunStatus = BankSyncRun['status'];
 
 export type PreviousSyncState = Pick<
 	BankConnection,
