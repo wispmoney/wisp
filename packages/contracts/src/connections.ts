@@ -224,8 +224,11 @@ export type BankAccountJoinUndo = {
 	undoId: string;
 	importedAccountId: string;
 	undoableUntil: string;
-	/** What is left until `undoableUntil` when the API answers, for a device whose clock is wrong. */
-	undoableForMs: number;
+	/**
+	 * What is left until `undoableUntil` when the API answers, in every answer. The web app counts it from the answer's arrival, for a
+	 * device whose clock is wrong, and keeps only that moment.
+	 */
+	undoableForMs?: number;
 };
 
 /**

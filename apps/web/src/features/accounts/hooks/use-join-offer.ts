@@ -8,13 +8,13 @@ import {useNow} from '@/hooks/use-now';
 export type JoinOffer = Pick<BankAccountJoinUndo, 'undoId' | 'importedAccountId'> & {until: number};
 
 export function useJoinOffer(undo: BankAccountJoinUndo | null | undefined): JoinOffer | null {
-  const now = useNow();
-  const {dataUpdatedAt, refetch} = useQuery({...bankConnectionsQueryOptions, enabled: false});
-  const until = undo ? dataUpdatedAt + undo.undoableForMs : 0;
-  const isOver = undo && now >= until;
+  const until = undo ? Date.parse(undo.undoableUntil) : undefined;
+  const now = useNow(until);
+  const {refetch} = useQuery({...bankConnectionsQueryOptions, enabled: false});
+  const isOver = until !== undefined && now >= until;
   useEffect(() => {
     if (isOver) void refetch();
   }, [isOver, now, refetch]);
-  if (!undo || !(now < until)) return null;
+  if (!undo || until === undefined || isOver) return null;
   return {undoId: undo.undoId, importedAccountId: undo.importedAccountId, until};
 }

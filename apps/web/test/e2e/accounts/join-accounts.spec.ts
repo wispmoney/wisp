@@ -17,9 +17,11 @@ import {
   holdRequests,
   loseReplies,
   mockBankRefresh,
+  rateLimited,
   transformBankConnections,
+  transformSavedAccount,
 } from '../../utils/api-mocks';
-import {requestsAnswered, skipClock} from '../../utils/clock';
+import {requestsAnswered, runClock, skipClock} from '../../utils/clock';
 import {
   animationsSettled,
   boxOf,
@@ -402,8 +404,6 @@ test('with large text on a small phone, both answers have one text size and each
   expect(Math.abs(tick.y + tick.height / 2 - (name.y + name.height / 2))).toBeLessThanOrEqual(1);
 });
 
-test('a join that stopped halfway keeps asking about the accounts that are left', async ({
-  page,
 test('the question counts the accounts again before they can be joined, and a failed count is tried again there', async ({
   page,
   bankData,
@@ -431,6 +431,8 @@ test('the question counts the accounts again before they can be joined, and a fa
   await expect(confirm).toBeEnabled();
 });
 
+test('a join that stopped halfway keeps asking about the accounts that are left', async ({
+  page,
   bankData,
 }) => {
   await bankWithImportedAccounts(page, bankData);
@@ -694,7 +696,7 @@ test('a join is offered no longer than Wisp still allows, on a device whose cloc
   page,
   bankData,
 }) => {
-  const left = 5 * 60_000;
+  const left = 5.5 * 60_000;
   await transformBankConnections(page, (connections) =>
     connections.map((connection) => ({
       ...connection,
@@ -713,12 +715,33 @@ test('a join is offered no longer than Wisp still allows, on a device whose cloc
   await requestsAnswered(page);
   const release = await holdRequests(page, `${API_URL}/bank-connections`, {method: 'GET'});
   try {
-    await skipClock(page, '06:00');
+    await runClock(page, left + 1_000);
     await expect(offer).toHaveCount(0);
     await expect(accounts.hideSwitch).toBeVisible();
   } finally {
     release();
   }
+});
+
+test('hiding the joined account leaves the time to undo as Wisp answers it, while the list can’t be read again', async ({
+  page,
+  bankData,
+}) => {
+  await page.clock.install();
+  const {accounts, offer} = await joinedCard(page, bankData);
+  await skipClock(page, '40:00');
+  await transformSavedAccount(page, (account) => ({
+    ...account,
+    joinUndo: account.joinUndo && {...account.joinUndo, undoableForMs: 20 * 60_000},
+  }));
+  await rateLimited(page, `${API_URL}/bank-connections`, {method: 'GET'});
+  await accounts.hideSwitch.click();
+  await expect(accounts.hideSwitch).toBeChecked();
+  await expect(offer).toBeVisible();
+  await skipClock(page, '19:00');
+  await expect(offer).toBeVisible();
+  await skipClock(page, '01:01');
+  await expect(offer).toHaveCount(0);
 });
 
 test("details opened after a join's hour never offer to undo it", async ({page, bankData}) => {

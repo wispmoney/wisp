@@ -26,7 +26,21 @@ export function hasSyncAdvanced(
   });
 }
 
-export const readBankConnections = () => api.get<BankConnection[]>('/bank-connections');
+function onThisClock(account: BankAccount): BankAccount {
+  const {joinUndo} = account;
+  if (joinUndo?.undoableForMs === undefined) return account;
+  const {undoableForMs, ...undo} = joinUndo;
+  const undoableUntil = new Date(Date.now() + undoableForMs).toISOString();
+  return {...account, joinUndo: {...undo, undoableUntil}};
+}
+
+export async function readBankConnections() {
+  const connections = await api.get<BankConnection[]>('/bank-connections');
+  return connections.map((connection) => ({
+    ...connection,
+    bankAccounts: connection.bankAccounts.map(onThisClock),
+  }));
+}
 
 export const bankConnectionsQueryOptions = queryOptions({
   queryKey: bankQueryKeys.connections,
@@ -39,7 +53,8 @@ export const bankConnectionsQueryOptions = queryOptions({
   retry: false,
 });
 
-export function storeBankAccount(client: QueryClient, account: BankAccount) {
+export function storeBankAccount(client: QueryClient, answer: BankAccount) {
+  const account = onThisClock(answer);
   client.setQueryData(
     bankConnectionsQueryOptions.queryKey,
     (connections) =>
