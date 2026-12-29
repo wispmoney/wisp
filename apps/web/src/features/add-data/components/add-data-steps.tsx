@@ -63,7 +63,7 @@ export function AddDataSteps({
   ref,
   firstRunRef,
   importOn,
-  importSettled,
+  isImportOff,
   awaitsImportAnswer,
   bankSync,
   onConnect,
@@ -73,7 +73,7 @@ export function AddDataSteps({
   ref: Ref<StepsHandle>;
   firstRunRef: RefObject<boolean>;
   importOn: boolean;
-  importSettled: boolean;
+  isImportOff: boolean;
   awaitsImportAnswer: boolean;
   bankSync: boolean;
   onConnect: (bank: ConnectingBank, from: Origin | null) => Promise<void>;
@@ -138,11 +138,11 @@ export function AddDataSteps({
     onLeft: () => setOpen(false),
   });
 
-  const isImportOff = importSettled && !importOn;
   const showsImport = search !== undefined && isImportAddress(search);
+  const showsHistory = search?.step === 'history';
   useEffect(() => {
-    if (showsImport && isImportOff) close();
-  }, [close, isImportOff, showsImport]);
+    if (isImportOff && (showsImport || showsHistory)) close();
+  }, [close, isImportOff, showsHistory, showsImport]);
 
   const busy = BUSY.includes(current.kind);
   useEffect(() => onState({open: isOpen, busy}), [busy, onState, isOpen]);
@@ -197,7 +197,7 @@ export function AddDataSteps({
   const importState = () => {
     if (importOn) return 'on';
     if (awaitsImportAnswer) return 'waiting';
-    return imports.state === 'off' ? 'off' : 'unknown';
+    return isImportOff ? 'off' : 'unknown';
   };
 
   const shownStep = () => {

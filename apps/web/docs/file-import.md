@@ -64,8 +64,8 @@ No copy calls import a fallback or assumes a bank is connected.
 - **Imports list.** In Settings › Your data (every import), and in an account's details for the
   imports that wrote to it. Removing an import, or a connection it wrote to, deletes the import, so
   it leaves the list. Your data keeps the group, with the failure in it, while the list can't be
-  loaded; it is away, and so is "Imports" in search, only with file import off or an answer that
-  leaves that open (a proxy's error page).
+  loaded, whatever the reason; it is away, and so is "Imports" in search, only once Wisp has heard that
+  file import is off, which it remembers while it asks again (`src/features/file-import/api/use-bank-imports.ts`).
 - **Check the columns.** A layout's bank is one of the owner's own banks, or
   **Other** with a "Bank name" input. An answer counts only while the step it was asked from is current.
   A date question's answer is sent as a correction.

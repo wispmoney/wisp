@@ -32,6 +32,6 @@ const PAGES_WITHOUT_IMPORTS = PAGES.map((page) => ({
 }));
 
 export function QuickSearch(props: SearchPanelProps) {
-  const {areImportsHidden} = useAddData();
-  return <SearchPanel {...props} pages={areImportsHidden ? PAGES_WITHOUT_IMPORTS : PAGES} />;
+  const {isImportOff} = useAddData();
+  return <SearchPanel {...props} pages={isImportOff ? PAGES_WITHOUT_IMPORTS : PAGES} />;
 }

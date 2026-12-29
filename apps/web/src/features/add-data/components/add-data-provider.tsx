@@ -37,6 +37,7 @@ const IMPORT_ANSWER_WAIT_MS = 1800;
 export function AddDataProvider({children}: {children: ReactNode}) {
   const imports = useBankImports();
   const importOn = imports.state === 'on';
+  const isImportOff = imports.state === 'off';
   const importSettled = imports.state !== 'unknown' || imports.isError;
   const [isWaitOver, setIsWaitOver] = useState(false);
   useEffect(() => {
@@ -95,12 +96,12 @@ export function AddDataProvider({children}: {children: ReactNode}) {
       ...actions,
       dropEnabled: !steps.open && !steps.busy,
       importOn,
-      areImportsHidden: imports.isHidden,
+      isImportOff,
       awaitsImportAnswer,
       bankSync,
       isStarting,
     }),
-    [actions, awaitsImportAnswer, bankSync, importOn, imports.isHidden, isStarting, steps],
+    [actions, awaitsImportAnswer, bankSync, importOn, isImportOff, isStarting, steps],
   );
 
   return (
@@ -112,7 +113,7 @@ export function AddDataProvider({children}: {children: ReactNode}) {
             ref={attach}
             firstRunRef={firstRunRef}
             importOn={importOn}
-            importSettled={importSettled}
+            isImportOff={isImportOff}
             awaitsImportAnswer={awaitsImportAnswer}
             bankSync={bankSync}
             onConnect={connect}

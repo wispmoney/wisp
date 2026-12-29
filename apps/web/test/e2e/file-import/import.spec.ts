@@ -161,43 +161,37 @@ test.describe('importing statement files', () => {
     };
   }
 
-  test("shows file import while its route answers with the API's own error", async ({
-    page,
-    freshAccount: _account,
-  }) => {
-    await page.clock.install();
-    await errorReply(page, `${API_URL}/bank-imports`, {
-      body: {statusCode: 500, message: 'Internal server error'},
+  for (const {who, answer} of [
+    {
+      who: 'the API answers its route with an error',
+      answer: (page: Page) =>
+        errorReply(page, `${API_URL}/bank-imports`, {
+          body: {statusCode: 500, message: 'Internal server error'},
+        }),
+    },
+    {
+      who: 'a proxy answers its route',
+      answer: (page: Page) =>
+        outsideService(page, `${API_URL}/bank-imports`, (route) =>
+          route.fulfill({status: 502, contentType: 'text/html', body: '<h1>502 Bad Gateway</h1>'}),
+        ),
+    },
+  ])
+    test(`Your data says the imports couldn't load while ${who}`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      await page.clock.install();
+      await answer(page);
+      const waitOutRetries = importRetries(page);
+
+      await page.goto('/settings/data');
+      await waitOutRetries();
+
+      await expect(
+        page.getByRole('region', {name: 'Imports'}).getByText("Couldn't load your imports"),
+      ).toBeVisible();
     });
-    const waitOutRetries = importRetries(page);
-
-    await page.goto('/settings/data');
-    await waitOutRetries();
-
-    await expect(
-      page.getByRole('region', {name: 'Imports'}).getByText("Couldn't load your imports"),
-    ).toBeVisible();
-  });
-
-  test('shows nothing of file import while a proxy answers its route', async ({
-    page,
-    freshAccount: _account,
-  }) => {
-    await page.clock.install();
-    await outsideService(page, `${API_URL}/bank-imports`, (route) =>
-      route.fulfill({status: 502, contentType: 'text/html', body: '<h1>502 Bad Gateway</h1>'}),
-    );
-    const waitOutRetries = importRetries(page);
-
-    await page.goto('/settings/data');
-    const answered = await waitOutRetries();
-    await page.clock.resume();
-    await expect(page.getByRole('heading', {name: 'Data', level: 2})).toBeVisible();
-    await nextFrames(page);
-
-    expect(answered).toBe(4);
-    await expect(page.getByRole('region', {name: 'Imports'})).toHaveCount(0);
-  });
 
   test('reads chosen files and lists the account they go to for renaming, before importing anything', async ({
     page,

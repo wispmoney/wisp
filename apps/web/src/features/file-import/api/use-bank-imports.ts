@@ -21,11 +21,22 @@ export const bankImportQueryKeys = {
 const isImportSwitchedOff = (error: unknown) =>
   error instanceof HttpError && !(error instanceof NetworkError) && error.status === 404;
 
+type KnownImports = BankImportList & {isOff?: true};
+const SWITCHED_OFF: KnownImports = {imports: [], mapper: false, isOff: true};
+
+async function readImports(): Promise<KnownImports> {
+  try {
+    return await api.get<BankImportList>('/bank-imports');
+  } catch (error) {
+    if (isImportSwitchedOff(error)) return SWITCHED_OFF;
+    throw error;
+  }
+}
+
 export const bankImportsQueryOptions = queryOptions({
   queryKey: bankImportQueryKeys.list,
-  queryFn: () => api.get<BankImportList>('/bank-imports'),
+  queryFn: readImports,
   retry: (failureCount, error) =>
-    !isImportSwitchedOff(error) &&
     !isAuthError(error) &&
     !(error instanceof SessionChangedError) &&
     !isRateLimited(error) &&
@@ -42,10 +53,8 @@ export function useBankImports() {
     fetchStatus,
     refetch,
   } = useQuery(bankImportsQueryOptions);
-  const data = list?.imports;
-  const state = importState(data !== undefined, error);
-  const isHidden =
-    state === 'off' || (state === 'unknown' && fetchStatus === 'idle' && !isUnanswered(error));
+  const data = list?.isOff ? undefined : list?.imports;
+  const state = importState(list, error);
   const mapper = list?.mapper ?? false;
   return {
     data,
@@ -56,16 +65,12 @@ export function useBankImports() {
     fetchStatus,
     refetch,
     state,
-    isHidden,
     mapper,
   };
 }
 
-const isUnanswered = (error: unknown) => error instanceof NetworkError || isRateLimited(error);
-
-function importState(loaded: boolean, error: unknown): 'on' | 'off' | 'unknown' {
-  if (loaded) return 'on';
-  if (isImportSwitchedOff(error)) return 'off';
+function importState(list: KnownImports | undefined, error: unknown): 'on' | 'off' | 'unknown' {
+  if (list) return list.isOff ? 'off' : 'on';
   if (error instanceof HttpError && isApiServerError(error.status, error.body)) return 'on';
   return 'unknown';
 }

@@ -23,7 +23,7 @@ export function ImportsSettings({
   onOpen: ComponentProps<typeof ImportsList>['onOpen'];
 }) {
   const imports = useBankImports();
-  if (imports.isHidden) return null;
+  if (imports.state === 'off') return null;
   return (
     <PropertyGroup
       pinned

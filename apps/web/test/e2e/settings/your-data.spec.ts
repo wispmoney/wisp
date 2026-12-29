@@ -15,16 +15,19 @@ import {
   quickSearch,
   settingsDialog,
   sidebar,
+  statementImport,
   test,
   transactionsMenu,
 } from '../../fixtures';
 import {
+  FILE_IMPORT_OFF,
   TOO_MANY_REQUESTS,
   errorReply,
   fulfillError,
   fulfillJson,
   holdRequests,
   mockApi,
+  mockFileImportOff,
   rateLimited,
 } from '../../utils/api-mocks';
 import {pastTheRetries} from '../../utils/clock';
@@ -59,9 +62,15 @@ function statement() {
   );
 }
 
+const statementUpload = () => ({
+  name: 'statement.xml',
+  mimeType: 'application/xml',
+  buffer: statement(),
+});
+
 async function importPayments(page: Page) {
   const response = await page.request.post(`${API_URL}/bank-imports`, {
-    multipart: {files: {name: 'statement.xml', mimeType: 'application/xml', buffer: statement()}},
+    multipart: {files: statementUpload()},
     headers: APP_ORIGIN_HEADERS,
   });
   expect(response.status()).toBe(201);
@@ -339,6 +348,59 @@ test.describe('Your data', () => {
     await answered;
     await openQuickSearch(page);
     await openImports();
+  });
+
+  test('after too many requests for the imports, Add a statement still reads a file', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await rateLimited(page, `${API_URL}/bank-imports`);
+    await page.goto('/settings/data');
+    const imports = page.getByRole('region', {name: 'Imports', exact: true});
+    await expect(imports.getByRole('alert')).toContainText("Couldn't load your imports");
+    await imports.getByRole('button', {name: 'Add a statement'}).click();
+    const files = statementImport(page);
+    await files.sheet.getByRole('option', {name: 'Another bank'}).click();
+    await files.fileInput.setInputFiles(statementUpload());
+    await expect(files.checkHeading).toBeVisible();
+  });
+
+  test('with file import switched off, Imports stays away while Wisp asks again and offline', async ({
+    page,
+    context,
+    freshAccount: _account,
+  }) => {
+    const {root} = settingsDialog(page);
+    const remove = root.getByRole('button', {name: 'Delete Wisp account'});
+    const imports = root.getByRole('region', {name: 'Imports', exact: true});
+    const {navigation} = sidebar(page);
+    const comeBack = async () => {
+      await navigation.getByRole('link', {name: 'Home'}).click();
+      await expect(remove).toHaveCount(0);
+      await page.goBack();
+      await expect(remove).toBeVisible();
+    };
+    await mockFileImportOff(page, API_URL);
+    await page.goto('/settings/data');
+    await expect(remove).toBeVisible();
+    await expect(imports).toHaveCount(0);
+    const place = await boxOf(remove);
+
+    const release = await holdRequests(page, `${API_URL}/bank-imports`, {
+      then: (route) => fulfillJson<ErrorResponse>(route, FILE_IMPORT_OFF, 404),
+    });
+    try {
+      const asked = page.waitForRequest(`${API_URL}/bank-imports`);
+      await comeBack();
+      await asked;
+      await expect(imports).toHaveCount(0);
+      expect(await boxOf(remove)).toEqual(place);
+    } finally {
+      release();
+    }
+    await context.setOffline(true);
+    await comeBack();
+    await expect(imports).toHaveCount(0);
   });
 
   test('an export that could not be prepared says so and can be started again', async ({

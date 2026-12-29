@@ -808,8 +808,8 @@ export function useFileImport(place: ImportPlace) {
       putImported(opening);
       const isWaiting = () => importedRef.current === opening;
       try {
-        const {imports} = await queryClient.ensureQueryData(bankImportsQueryOptions);
-        if (!isWaiting()) return;
+        const {imports, isOff} = await queryClient.ensureQueryData(bankImportsQueryOptions);
+        if (!isWaiting() || isOff) return;
         const summary = imports.find(({id}) => id === importId);
         if (!summary) return miss();
         if (to === 'remove') return putImported({kind: 'remove', summary});
