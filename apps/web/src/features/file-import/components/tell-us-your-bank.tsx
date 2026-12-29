@@ -9,8 +9,8 @@ import {useId, useState} from 'react';
 import {Button} from '@/components/core/button';
 import {Checkbox} from '@/components/core/checkbox';
 import {TextField} from '@/components/core/field';
-import {FormMessage} from '@/components/core/form-message';
 import {SelectField} from '@/components/core/select-field';
+import {StepAction} from '@/components/core/step-form';
 import {countryOptions} from '@/features/banking/utils/country-options';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {NetworkError} from '@/utils/api';
@@ -126,11 +126,10 @@ export function TellUsYourBankStep({bankId, onSent}: {bankId: PickedBankId; onSe
         </form>
       }
       foot={
-        <div className='w-full'>
-          <FormMessage
-            message={failed ? {kind: 'failure', text: inPlace.text} : null}
-            room={inPlace.room}
-          />
+        <StepAction
+          message={failed ? {kind: 'failure', text: inPlace.text} : null}
+          room={inPlace.room}
+        >
           <Button
             type='submit'
             form={formId}
@@ -141,7 +140,7 @@ export function TellUsYourBankStep({bankId, onSent}: {bankId: PickedBankId; onSe
           >
             Send
           </Button>
-        </div>
+        </StepAction>
       }
     />
   );
