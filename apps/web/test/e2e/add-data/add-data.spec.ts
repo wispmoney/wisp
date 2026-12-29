@@ -170,7 +170,7 @@ test.describe('Add data', () => {
     const accounts = accountsPage(page);
     await expect(accounts.accounts).toHaveCount(1);
     await expect(accounts.main.getByText('Imported · up to 10 Mar')).toBeVisible();
-    await expect(accounts.main.getByRole('button', {name: 'Import a newer file'})).toBeVisible();
+    await expect(accounts.main.getByRole('button', {name: 'Add a newer statement'})).toBeVisible();
   });
 
   test("an imported statement's import shows in Settings › Data with what it added", async ({

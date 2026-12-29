@@ -528,7 +528,7 @@ async function importedAccounts(page: Page, bankData: BankData) {
   return {pocketId: pocket.id};
 }
 
-test('lists imported accounts under their bank or Unknown bank, and offers a newer file for a stale one', async ({
+test('lists imported accounts under their bank or Unknown bank, and offers to add a newer statement to a stale one', async ({
   page,
   bankData,
 }) => {
@@ -546,7 +546,7 @@ test('lists imported accounts under their bank or Unknown bank, and offers a new
       visible: true,
     });
   await expect(oldImport).toHaveAttribute('data-tone', 'quiet');
-  await expect(example.getByRole('button', {name: 'Import a newer file'})).toHaveCount(0);
+  await expect(example.getByRole('button', {name: 'Add a newer statement'})).toHaveCount(0);
   const ing = accounts.bank('ING');
   await expect(ing.getByTestId('account-bank-logo').locator('img:visible')).toHaveAttribute(
     'src',
@@ -559,10 +559,10 @@ test('lists imported accounts under their bank or Unknown bank, and offers a new
   await expect(accounts.banks.last()).toHaveAccessibleName('Unknown bank');
   await expect(accounts.attention).toHaveCount(0);
 
-  await ing.getByRole('button', {name: 'Import a newer file'}).click();
+  await ing.getByRole('button', {name: 'Add a newer statement'}).click();
   await expect(addDataPage(page).heading('Find your bank')).toBeFocused();
   await addDataPage(page).root.getByRole('button', {name: 'Accounts', exact: true}).click();
-  await expect(ing.getByRole('button', {name: 'Import a newer file'})).toBeFocused();
+  await expect(ing.getByRole('button', {name: 'Add a newer statement'})).toBeFocused();
 });
 
 test('changes an imported account’s bank from its panel, which moves it under that bank', async ({
@@ -600,7 +600,7 @@ test('changes an imported account’s bank from its panel, which moves it under 
   await choice('ING').click();
   await expect(ing.getByRole('button', {name: /^Example Pocket/})).toBeVisible();
   await expect(staleLine).toBeVisible();
-  await expect(ing.getByRole('button', {name: 'Import a newer file'})).toBeVisible();
+  await expect(ing.getByRole('button', {name: 'Add a newer statement'})).toBeVisible();
   const rowFreshness = (name: string) =>
     accounts
       .account(name)

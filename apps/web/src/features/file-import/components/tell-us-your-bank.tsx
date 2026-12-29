@@ -126,9 +126,7 @@ export function TellUsYourBankStep({bankId, onSent}: {bankId: PickedBankId; onSe
       foot={
         <div className='w-full'>
           <FormMessage
-            message={
-              failed ? {kind: 'failure', text: "Couldn't send this. Try again in a moment."} : null
-            }
+            message={failed ? {kind: 'failure', text: "Couldn't send this. Try again."} : null}
           />
           <Button
             type='submit'

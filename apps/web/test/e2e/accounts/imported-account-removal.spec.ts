@@ -127,7 +127,7 @@ test('deletes an imported account once DELETE is typed, which a failure keeps an
   const before = await boxOf(confirm);
   await confirm.click();
   const failure = dialog.getByRole('alert');
-  await expect(failure).toContainText("Couldn't delete Example Card");
+  await expect(failure).toContainText("Couldn't delete Example Card. Try again.");
   const line = await boxOf(failure);
   expect(line.y + line.height).toBeLessThanOrEqual(before.y);
   expect(layoutShifts(before, await boxOf(confirm))).toEqual([]);

@@ -559,7 +559,7 @@ test.describe('the bank picker in Add data', () => {
 
     const name = sheet.getByLabel('Bank name');
     await name.press('Enter');
-    await expect(addDataPage(page).alert).toContainText("Couldn't send this");
+    await expect(addDataPage(page).alert).toContainText("Couldn't send this. Try again.");
     await expect(name).toBeFocused();
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await fileTypes.getByRole('checkbox', {name: 'Excel'}).click();

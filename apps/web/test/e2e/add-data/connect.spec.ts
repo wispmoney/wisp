@@ -50,8 +50,8 @@ async function backFromBank(page: Page, result: 'cancelled' | 'no_accounts') {
   return addDataPage(page);
 }
 
-const START_FAILED = "Couldn't add the bank connection. Try again in a moment.";
-const RECONNECT_FAILED = "Couldn't reconnect the bank. Try again in a moment.";
+const START_FAILED = "Couldn't add the bank connection. Try again.";
+const RECONNECT_FAILED = "Couldn't reconnect the bank. Try again.";
 
 test.describe('Connect a bank from Add data', () => {
   // Playwright: page.route misses requests a service worker answers.
@@ -675,6 +675,6 @@ test.describe('Connect a bank from Add data', () => {
       release();
     }
     const failed = toasts(page).filter({hasText: "Couldn't add the bank connection"});
-    await expect(failed).toHaveText("Couldn't add the bank connectionTry again in a moment.");
+    await expect(failed).toHaveText("Couldn't add the bank connectionTry again.");
   });
 });

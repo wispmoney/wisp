@@ -298,7 +298,7 @@ for (const width of [1440, 390]) {
     await option('••1234').click();
     await expect(confirm).toHaveAccessibleName('Join 2 accounts');
     await confirm.click();
-    await expect(dialog.getByRole('alert')).toContainText("Couldn't join the accounts");
+    await expect(dialog.getByRole('alert')).toContainText("Couldn't join the accounts. Try again.");
     await confirm.click();
     await expect(dialog).toBeHidden();
     const pair = (importedAccountId: string, syncedAccountId: string) => ({
@@ -460,7 +460,7 @@ test('a join that stopped halfway keeps asking about the accounts that are left'
   } finally {
     release();
   }
-  await expect(dialog.getByRole('alert')).toContainText("Couldn't join the accounts");
+  await expect(dialog.getByRole('alert')).toContainText("Couldn't join the accounts. Try again.");
   await expect(entries).toHaveCount(2);
   await expect(entries.first()).toContainText('Example Wallet');
   await dialog.getByRole('button', {name: 'Try again'}).click();
@@ -683,7 +683,7 @@ test('a review of another bank, opened while a join is sent, has its own answer 
   } finally {
     release();
   }
-  await expect(toasts(page)).toContainText("Couldn't join the accounts");
+  await expect(toasts(page)).toContainText("Couldn't join the accounts. Try again.");
   await expect(dialog.getByRole('alert').filter({hasText: /./})).toHaveCount(0);
   await expect(dialog.getByRole('button', {name: 'Keep all apart'})).toBeEnabled();
 });

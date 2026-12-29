@@ -488,7 +488,9 @@ for (const {width, theme} of CASES) {
         accounts.main.getByText(/^You may already import \d+ of these accounts/),
       ).toBeVisible();
       await expect(accounts.bank('Unknown bank')).toBeVisible();
-      await expect(accounts.main.getByRole('button', {name: 'Import a newer file'})).toHaveCount(2);
+      await expect(accounts.main.getByRole('button', {name: 'Add a newer statement'})).toHaveCount(
+        2,
+      );
       await expectRowsWhole(page, width, 0);
       await expect(accounts.totalFigure).toHaveCount(0);
       await expectNoHorizontalOverflow(page);

@@ -134,7 +134,7 @@ export function BankSection({
     if (problem || !onImport) return undefined;
     return (
       <Button variant='text' icon={<FileUp />} onClick={onImport}>
-        Import a newer file
+        Add a newer statement
       </Button>
     );
   };

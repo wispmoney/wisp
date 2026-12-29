@@ -58,10 +58,10 @@ export function RemoveAccountDialog({
     setWasOpen(open);
     if (open) setTyped('');
   }
-  const deleting = useFailureReport(`Couldn't delete ${name}. Try again in a moment.`, {
+  const deleting = useFailureReport(`Couldn't delete ${name}. Try again.`, {
     toastId: `account-remove-failed-${account.id}`,
   });
-  const hiding = useFailureReport(`Couldn't hide ${name}. Try again in a moment.`, {
+  const hiding = useFailureReport(`Couldn't hide ${name}. Try again.`, {
     toastId: `account-hidden-failed-${account.id}`,
   });
   const {trackOpen: trackDeleting} = deleting;

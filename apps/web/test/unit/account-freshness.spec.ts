@@ -29,7 +29,7 @@ test('an imported account runs up to its own last covered day', () => {
   expect(freshness(files, '2025-12-31')).toMatchObject({label: 'Imported · up to 31 Dec 2025'});
 });
 
-test('an imported account covered more than 35 days ago turns amber and offers a newer file, unless its bank also syncs', () => {
+test('an imported account covered more than 35 days ago turns amber and offers a newer statement, unless its bank also syncs', () => {
   expect(freshness(files, '2026-10-22')).toMatchObject({tone: 'ok', action: null});
   expect(freshness(files, '2026-10-21')).toEqual({
     tone: 'warning',

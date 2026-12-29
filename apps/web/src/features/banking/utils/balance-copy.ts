@@ -40,7 +40,7 @@ function describeBalanceFailure(error: unknown) {
   if (refusal) return {kind: 'refused', copy: BANK_CONNECTION_ERROR_COPY[refusal]} as const;
   return {
     kind: 'failed',
-    copy: {title: "Couldn't save the balance", description: 'Try again in a moment.'},
+    copy: {title: "Couldn't save the balance", description: 'Try again.'},
   } as const;
 }
 

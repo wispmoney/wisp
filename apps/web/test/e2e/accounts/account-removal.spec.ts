@@ -34,7 +34,7 @@ import {countAfterToasts, swipeToastAway, toasts} from '../../utils/toasts';
 const BANK = 'Example Bank';
 const SYNC_IN_PROGRESS_REMOVAL =
   'Bank sync is in progress. Wait for it to finish before removing this connection.';
-const REMOVAL_FAILED = "Couldn't delete the bank connection. Try again in a moment.";
+const REMOVAL_FAILED = "Couldn't delete the bank connection. Try again.";
 
 const checking: TestBankAccountInput = {
   name: 'Example Checking',
@@ -465,9 +465,7 @@ test.describe('removing a bank connection', () => {
       releaseThird();
     }
     const failedToast = toasts(page).filter({hasText: "Couldn't delete the bank connection"});
-    await expect(failedToast).toHaveText(
-      "Couldn't delete the bank connectionTry again in a moment.",
-    );
+    await expect(failedToast).toHaveText("Couldn't delete the bank connectionTry again.");
     expect(await countAfterToasts(page, failedToast)).toBe(1);
 
     const secondFailure = page.waitForResponse(

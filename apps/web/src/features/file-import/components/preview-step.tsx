@@ -73,7 +73,7 @@ export function PreviewStep({
   const [refusal, setRefusal] = useState<string>();
   const {inPlace, giveWay, attempt} = useFailureInPlace(`${SAVE_FAILED}. Try again.`, {
     toastId: 'bank-import-layout-confirm-failed',
-    toast: {title: SAVE_FAILED, description: 'Try again in a moment.'},
+    toast: {title: SAVE_FAILED, description: 'Try again.'},
   });
   const [isRereading, setIsRereading] = useState(false);
   const reread = useRereadFailure();

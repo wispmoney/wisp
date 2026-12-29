@@ -7,15 +7,15 @@ import {useCurrentAccountId} from '@/hooks/use-current-account';
 import {reportedAsOfflineOrRateLimit, wasToasted} from '@/utils/api';
 import {type ConnectingBank, type Origin, keepConnectingBank} from '@/utils/connecting-bank';
 
-export const CONNECT_START_FAILED = "Couldn't add the bank connection. Try again in a moment.";
+export const CONNECT_START_FAILED = "Couldn't add the bank connection. Try again.";
 export const CONNECT_START_FAILED_TOAST = {
   title: "Couldn't add the bank connection",
-  description: 'Try again in a moment.',
+  description: 'Try again.',
 };
-export const RECONNECT_START_FAILED = "Couldn't reconnect the bank. Try again in a moment.";
+export const RECONNECT_START_FAILED = "Couldn't reconnect the bank. Try again.";
 export const RECONNECT_START_FAILED_TOAST = {
   title: "Couldn't reconnect the bank",
-  description: 'Try again in a moment.',
+  description: 'Try again.',
 };
 
 export function useConnectBank() {
