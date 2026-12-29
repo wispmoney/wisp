@@ -464,7 +464,7 @@ test('a first visit checks the session once, loads only the figures of the serif
 
   try {
     await page.goto('/');
-    for (const font of [/inter-latin-wght/, /newsreader-figures/])
+    for (const font of [/geist-latin-wght/, /newsreader-figures/])
       await expect.poll(() => requested(font), `${font} starts before Home shows`).toBe(1);
     expect(requested(/newsreader-latin/), 'the whole serif waits for Home').toBe(0);
     showHome();
