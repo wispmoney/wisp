@@ -13,15 +13,26 @@ export const NOT_FOUND = TAG_ERROR_MESSAGES.tag_not_found;
 export const failureTextOf = (otherFailure: string) => (error: unknown) =>
   tagIsGone(error) ? NOT_FOUND : otherFailure;
 
-export function useWhenGone(id: Tag['id'], leave: () => void, {waits = false} = {}) {
+export function useWhenGone(
+  id: Tag['id'],
+  leave: () => void,
+  {
+    waits = false,
+    mayBeDone = () => false,
+    finish,
+  }: {waits?: boolean; mayBeDone?: () => boolean; finish?: () => Promise<void>} = {},
+) {
   const {isLive} = useOrganizeForm();
   const {tags} = useGetTags();
   const isGone = !waits && tags !== undefined && !tags.some((tag) => tag.id === id);
-  const onGone = useEffectEvent(() => {
+  const onGone = useEffectEvent(async () => {
+    if (!isLive()) return;
+    if (finish && mayBeDone()) return finish();
+    await pageLanded();
     if (isLive()) leave();
   });
   useEffect(() => {
-    if (isGone) onGone();
+    if (isGone) void onGone();
   }, [isGone]);
 }
 
@@ -30,7 +41,7 @@ export function useTagWrite({
   action,
   failure,
   said,
-  mayBeDone = () => false,
+  mayBeDone,
 }: {
   id: Tag['id'];
   action: 'update' | 'merge' | 'delete';
@@ -44,11 +55,12 @@ export function useTagWrite({
   const [sending, setSending] = useState(false);
   const waits = isWriting || sending;
   const finish = async () => {
+    failure.attempt();
     await pageLanded();
     if (isLive()) toTags(said);
     else if (said) notice(said);
   };
-  useWhenGone(id, () => (mayBeDone() ? void finish() : toTags(NOT_FOUND)), {waits});
+  useWhenGone(id, () => toTags(NOT_FOUND), {waits, mayBeDone, finish});
 
   const send = async (write: () => Promise<unknown>) => {
     const reportFailure = failure.attempt();

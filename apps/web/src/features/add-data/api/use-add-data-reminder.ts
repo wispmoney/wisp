@@ -18,6 +18,6 @@ export function useAddDataReminder() {
     mutationFn: (wanted: boolean) =>
       wanted
         ? api.put<Account>(PATH, undefined, {failsInPlace: true})
-        : api.delete<Account>(PATH, {failsInPlace: true}),
+        : api.delete<Account>(PATH, undefined, {failsInPlace: true}),
   });
 }

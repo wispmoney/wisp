@@ -19,6 +19,7 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
+import {sidebar} from '../../parts/sidebar';
 import {expectAccessible} from '../../utils/accessibility';
 import {
   errorReply,
@@ -27,13 +28,14 @@ import {
   loseReplies,
   rateLimited,
 } from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {pastTheRetries} from '../../utils/clock';
 import {animationsSettled, boxOf} from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
 import {refocus} from '../../utils/saved-data';
 import {slowStepsBack} from '../../utils/slow-history';
 import {watchSteps} from '../../utils/steps';
-import {countAfterToasts, toasts} from '../../utils/toasts';
+import {countAfterToasts, shownAndWaitingToasts, toasts} from '../../utils/toasts';
 import {filterChip} from '../../utils/transaction-filters';
 
 test.use({serviceWorkers: 'block'});
@@ -616,6 +618,61 @@ test('a merge whose answer got lost ends as merged, without a second one', async
   await expect(sheet.step('Tags')).toContainText('Merged Rome trip into Italy');
   await expect(sheet.row('Italy')).toHaveAccessibleName('Italy 3 transactions');
   expect(merges).toHaveLength(1);
+});
+
+test.describe('while the page that Back leads to is still loading', () => {
+  const openDeleteAfterAccounts = async (page: Page) => {
+    const accounts = await holdRequests(page, '**/assets/accounts-*.js');
+    await page.goto('/');
+    await sidebar(page).link('Accounts').click();
+    await expect(page).toHaveURL(/\/accounts$/);
+    await sidebar(page).link('Transactions').click();
+    await openDelete(page, 'Rome trip');
+    return accounts;
+  };
+  const backToAccounts = async (page: Page) => {
+    await page.evaluate(() => history.go(1 - (history.state as {__TSR_index: number}).__TSR_index));
+    await expect(page).toHaveURL(/\/accounts$/);
+  };
+
+  test('a deletion whose answer got lost is told once, as deleted', async ({page, bankData}) => {
+    await bankData(travels());
+    const accounts = await openDeleteAfterAccounts(page);
+    await loseReplies(page, ONE_TAG, {method: 'DELETE'});
+    const release = await holdRequests(page, ONE_TAG, {method: 'DELETE'});
+    try {
+      await organizeSheet(page).commit.click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await backToAccounts(page);
+      const read = page.waitForResponse(TAGS);
+      release();
+      await (await read).finished();
+      await nextFrames(page);
+    } finally {
+      release();
+      accounts();
+    }
+    await expect(toasts(page)).toHaveText('Deleted Rome trip');
+    await nextFrames(page);
+    await expect(shownAndWaitingToasts(page)).toHaveText(['Deleted Rome trip']);
+  });
+
+  test('a tag that another device deleted keeps nobody from leaving', async ({page, bankData}) => {
+    await bankData(travels());
+    const accounts = await openDeleteAfterAccounts(page);
+    try {
+      await backToAccounts(page);
+      await deleteElsewhere(page, await tagNamed(page, 'Rome trip'));
+      const read = page.waitForResponse(TAGS);
+      await refocus(page);
+      await (await read).finished();
+      await nextFrames(page);
+    } finally {
+      accounts();
+    }
+    await expect(page.getByRole('heading', {level: 1, name: 'Accounts'})).toBeVisible();
+    await expect(page).toHaveURL(/\/accounts$/);
+  });
 });
 
 test('on a phone, Edit tag opens without the keyboard and New tag opens ready to type', async ({
