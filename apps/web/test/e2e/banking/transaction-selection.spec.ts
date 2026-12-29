@@ -29,6 +29,7 @@ import {
   layoutShifts,
   pageScroller,
 } from '../../utils/layout';
+import {themeColour} from '../../utils/panel-chart';
 import {countAfterToasts} from '../../utils/toasts';
 
 type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
@@ -314,11 +315,11 @@ test.describe('on a computer', () => {
     });
 });
 
-const isPressed = (row: Locator) =>
-  row.evaluate((element) => {
-    const look = getComputedStyle(element);
-    return look.getPropertyValue('--row-fill') === look.getPropertyValue('--color-row-selected');
-  });
+const fillWhilePressed = (row: Locator) =>
+  row.evaluate(
+    (element) =>
+      !element.hasAttribute('data-picked') && getComputedStyle(element, '::before').backgroundColor,
+  );
 
 async function fingerOn(page: Page) {
   const cdp = await page.context().newCDPSession(page);
@@ -374,11 +375,16 @@ test.describe('on a phone', () => {
     await bulk.cancel.tap();
     await expect(dock).toBeVisible();
 
-    await finger.down(await finger.middleOf(row(3).tile));
-    await expect.poll(() => isPressed(row(3).open)).toBe(true);
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+    const logo = await finger.middleOf(row(3).tile);
+    await finger.down(logo);
+    await expect
+      .poll(() => fillWhilePressed(row(3).open))
+      .toBe(await themeColour(page, 'row-selected'));
+    await finger.move({x: logo.x + 40, y: logo.y});
     await finger.up();
-    await expect(bulk.count).toHaveText('1 selected');
-    await bulk.cancel.tap();
+    await page.clock.resume();
+    await expect(bulk.bar).toHaveCount(0);
     await row(2).open.tap();
     await expect(details.root).toBeVisible();
   });
@@ -471,6 +477,8 @@ test.describe('on a phone', () => {
     await expect(rows).toHaveCount(100);
     await toEnd();
     await expect(rows).toHaveCount(120);
+    await toEnd();
+    await nextFrames(page);
     await tapLogo(117);
     await toEnd();
     await nextFrames(page);
