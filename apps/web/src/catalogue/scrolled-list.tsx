@@ -3,6 +3,7 @@ import {useLayoutEffect, useRef} from 'react';
 import {CodeBlock} from '@/components/core/code-block';
 import {EdgeFades} from '@/components/core/edge-fades';
 import {GroupHeading} from '@/components/core/group-heading';
+import {Row} from '@/components/core/row';
 import {ScrollArea} from '@/components/core/scroll-area';
 import {ScrollEdge} from '@/components/core/scroll-edge';
 
@@ -51,15 +52,20 @@ export function ScrolledList({sample, scrolledBy}: ScrolledListProps) {
 const SHOPS = Array.from({length: 20}, (_, index) => `Example Shop ${index + 1}`);
 
 const Shops = () => (
-  <ul>
+  <ul className='font-text text-row'>
     {SHOPS.map((name) => (
-      <li key={name}>
-        <button
-          type='button'
-          className='flex h-12 w-full items-center text-left font-text text-row focus-ring focus-inside'
-        >
-          {name}
-        </button>
+      <li key={name} className='flex h-12 items-center'>
+        {name}
+      </li>
+    ))}
+  </ul>
+);
+
+const ShopRows = () => (
+  <ul data-passes-under className='px-bleed'>
+    {SHOPS.map((name) => (
+      <li key={name} className='@container/rows min-h-row'>
+        <Row title={name} onClick={() => undefined} />
       </li>
     ))}
   </ul>
@@ -87,7 +93,7 @@ export const FadedLists = () => (
   <div className='flex flex-col gap-6'>
     <div data-sample='fades'>
       <ScrollArea label='Long list' className='h-60'>
-        <Shops />
+        <ShopRows />
       </ScrollArea>
     </div>
     <ShortArea />
