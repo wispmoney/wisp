@@ -37,7 +37,7 @@ function TabRow({
         className={cn(
           'relative isolate -mx-segment-side flex w-fit gap-y-0.5 font-text pointer-coarse:my-[calc(var(--spacing-segment-gap)/2)] pointer-coarse:gap-y-segment-gap',
           canAlert
-            ? 'gap-x-[calc(var(--spacing-tab-sign)+1px-var(--spacing-segment-side))]'
+            ? 'gap-x-[calc(var(--spacing-tab-sign-gap)+var(--spacing-tab-sign)+1px-var(--spacing-segment-side))]'
             : 'gap-x-0.5',
           !scrolls && 'flex-wrap',
         )}
@@ -51,13 +51,13 @@ function TabRow({
             className='hit-area min-h-segment min-w-touch press rounded-segment px-segment-side text-segment whitespace-nowrap text-ink-quiet transition-[color,scale,opacity] duration-press focus-inside hover:text-ink-soft data-active:text-ink'
           >
             <span className='relative'>
+              {name}
               {alert && (
                 <CircleAlert
                   aria-hidden
-                  className='absolute inset-y-0 right-full my-auto size-tab-sign icon-stroke text-attention'
+                  className='absolute inset-y-0 left-full my-auto ml-tab-sign-gap size-tab-sign icon-stroke text-attention'
                 />
               )}
-              {name}
             </span>
           </BaseTabs.Tab>
         ))}

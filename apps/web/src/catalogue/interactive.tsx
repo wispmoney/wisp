@@ -1253,11 +1253,11 @@ function TabsDemo() {
           <Tabs
             label='Kind with something late'
             canAlert
-            value='bills'
+            value='income'
             onValueChange={() => undefined}
             items={[
-              {value: 'bills', label: 'Bills'},
-              {value: 'income', label: 'Income', alert: '1 late'},
+              {value: 'bills', label: 'Bills', alert: '1 late'},
+              {value: 'income', label: 'Income'},
             ]}
           />
         </div>
