@@ -10,7 +10,7 @@ import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-
 import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {useOffersHomeScreen} from '@/features/install/use-install';
-import {compareWithAccounts} from '@/features/notifications/utils/import-reminder-accounts';
+import {remindersDiffer} from '@/features/notifications/utils/import-reminder-accounts';
 import {useBankSync, useImportReminderStep} from '@/hooks/use-current-account';
 import {type Failure, type Read, useHeldFailure} from '@/hooks/use-held-failure';
 import {useIsMobile} from '@/hooks/use-is-mobile';
@@ -41,14 +41,14 @@ export function useTasks() {
   const covered = hasOutOfDate ? coverage.data?.accounts : NONE_COVERED;
   const isListed =
     knowledgeOf(reminders) === 'known' && (!hasOutOfDate || knowledgeOf(coverage) === 'known');
-  const {differ, lacksReminder} = compareWithAccounts(list, connections);
+  const differ = remindersDiffer(list, connections);
   const bankSync = useBankSync();
   const reminderStep = useImportReminderStep();
   const offersHomeScreen = useOffersHomeScreen(useIsMobile());
 
   const remindersFailure = useRemindersFailure(imports, reminders, {
-    lacksReminder,
-    isMissing: covered === undefined || differ,
+    differ,
+    isMissing: covered === undefined,
     reads: [coverage, connectionsRead],
   });
   const noReminders = imports.state === 'off' || remindersFailure !== undefined;
@@ -97,11 +97,11 @@ export function useTasks() {
 function useRemindersFailure(
   imports: ReturnType<typeof useBankImports>,
   reminders: ReturnType<typeof useImportReminders>,
-  others: {lacksReminder: boolean; isMissing: boolean; reads: Read[]},
+  others: {differ: boolean; isMissing: boolean; reads: Read[]},
 ): Failure | undefined {
   const {data, isPlaceholderData, isError, error, fetchStatus, refetch} = reminders;
   const own = {
-    data: others.lacksReminder ? undefined : data,
+    data: others.differ ? undefined : data,
     isPlaceholderData,
     isError,
     error,
@@ -112,7 +112,7 @@ function useRemindersFailure(
   const failure = useHeldFailure(read, {
     countsFailedRefresh: true,
     section: {
-      missing: !reminders.isSuccess || others.isMissing,
+      missing: !reminders.isSuccess || others.differ || others.isMissing,
       reads: [other, ...others.reads],
     },
   });

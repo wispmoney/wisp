@@ -30,8 +30,8 @@ import {withoutText} from '@/utils/save-failure';
 
 import {
   type ImportReminderAccount,
-  compareWithAccounts,
   importReminderAccounts,
+  remindersDiffer,
 } from '../utils/import-reminder-accounts';
 
 const TITLE = 'Emails';
@@ -56,9 +56,9 @@ export function ImportReminders() {
   } = useImportReminders();
   const {bankConnections, ...connections} = useGetAllBankConnections();
   const accounts = listed && bankConnections && importReminderAccounts(listed, bankConnections);
-  const {lacksAccount, lacksReminder, differ} = compareWithAccounts(listed, bankConnections);
+  const differ = remindersDiffer(listed, bankConnections);
   const reminders = {
-    data: lacksReminder ? undefined : listed,
+    data: differ ? undefined : listed,
     isPlaceholderData,
     isError,
     error,
@@ -67,22 +67,20 @@ export function ImportReminders() {
   };
   const failure = useHeldFailure(reminders, {
     countsFailedRefresh: true,
-    section: {missing: !bankConnections || lacksAccount, reads: [connections]},
+    section: {missing: !bankConnections || differ, reads: [connections]},
   });
   const knowledge = [
     knowledgeOf(reminders),
-    knowledgeOf({...connections, data: bankConnections}, {isOlder: lacksAccount}),
+    knowledgeOf({...connections, data: bankConnections}, {isOlder: differ}),
   ];
-  const isReadingLate =
-    (lacksAccount && connections.fetchStatus !== 'idle') ||
-    (lacksReminder && fetchStatus !== 'idle');
+  const isReading = connections.fetchStatus !== 'idle' || fetchStatus !== 'idle';
   const size = useKnownSize('import-reminders', accounts?.length);
 
   if (accounts && accounts.length > 0)
     return (
       <ReminderGroup
         accounts={accounts}
-        awaitsList={isReadingLate || (differ && failure !== undefined)}
+        awaitsList={differ && (isReading || failure !== undefined)}
         refreshFailure={failure}
       />
     );

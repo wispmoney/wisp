@@ -160,6 +160,7 @@ Every text follows the repository's `docs/wording.md`.
 
 - A request's options are defined once with `queryOptions`, in its feature's `api` folder, or in `src/features/banking/api` when several features read it. Refresh by key group (`bankQueryKeys`, `merchantQueryKeys`).
 - `invalidateBankDerivedData` (`src/features/banking/api/invalidate-bank-derived-data.ts`) lists every cache derived from bank transactions; a new derived query goes under one of its roots. Empty answers from before the first transactions are dropped: a section would stay closed until its new one lands.
+- A change that adds, removes, hides, shows, joins or separates accounts refreshes through `invalidateAfterImportChange`: import reminders list the same accounts as the connections, and To do waits while the two differ.
 - A finished sync marks that data stale only when a connection leaves its in-progress status or its `lastSyncedAt` advances (`hasSyncAdvanced`), never on a first read or an unchanged poll.
 - Spending's reads on Home and Trends poll on `HOME_REFRESH_INTERVAL_MS`: categorization and currency conversion finish without a signal.
 - `src/utils/saved-data.ts` alone says whether data is from this page load or within the offline limit; the current account says whose it is; `useCurrentAccountId` keys per-person browser state (unfinished corrections). `src/utils/storage.ts` reads and writes browser storage, which may be refused; only the offline persister writes directly.

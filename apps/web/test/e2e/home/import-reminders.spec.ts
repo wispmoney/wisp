@@ -7,10 +7,19 @@ import type {
   ImportReminderUpdate,
   TestBankDataRequest,
   TestBankDataResponse,
+  UpdateBankAccountRequest,
 } from '@wisp/contracts';
 
 import {toCategorize} from '../../data/home-bank-data.data';
-import {API_URL, APP_ORIGIN_HEADERS, addDataPage, expect, test, toDo} from '../../fixtures';
+import {
+  API_URL,
+  APP_ORIGIN_HEADERS,
+  accountsPage,
+  addDataPage,
+  expect,
+  test,
+  toDo,
+} from '../../fixtures';
 import {expectSaidOnce, failureAtButton} from '../../utils/access-pages';
 import {expectAccessible} from '../../utils/accessibility';
 import {
@@ -38,15 +47,17 @@ import {countAfterToasts, toasts} from '../../utils/toasts';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS).toISOString();
 
+const STATEMENT_FILES: TestBankDataRequest = {
+  statementFiles: true,
+  accounts: [
+    {name: 'Example Card', importedAt: daysAgo(40)},
+    {name: 'Example Savings', importedAt: daysAgo(36)},
+    {name: 'Example Joint Account', importedAt: daysAgo(3)},
+  ],
+};
+
 const statementFiles = (bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>) =>
-  bankData({
-    statementFiles: true,
-    accounts: [
-      {name: 'Example Card', importedAt: daysAgo(40)},
-      {name: 'Example Savings', importedAt: daysAgo(36)},
-      {name: 'Example Joint Account', importedAt: daysAgo(3)},
-    ],
-  }).then(({bankAccounts}) => bankAccounts.map(({id}) => id));
+  bankData(STATEMENT_FILES).then(({bankAccounts}) => bankAccounts.map(({id}) => id));
 
 const REMINDER = `${API_URL}/import-reminders/*`;
 
@@ -442,6 +453,7 @@ for (const late of ['account', 'reminder'] as const) {
     const ids = await statementFiles(bankData);
     await remindOnThe5th(page, ids);
     const {list, path} = await listWithout(page, ids[0], late);
+    const saves = recordSaves(page);
     await page.goto('/settings/notifications');
     const day = sendOn(page).first();
     await expect(emails(page).getByRole('switch')).toHaveCount(2);
@@ -450,8 +462,17 @@ for (const late of ['account', 'reminder'] as const) {
     list.fails = true;
     const release = await holdRequests(page, `${API_URL}${path}`);
     try {
+      await day.click();
+      const days = page.getByRole('dialog', {name: 'Day of the month'});
+      const twelfth = days.getByRole('radio', {name: '12th', exact: true});
+      await expect(twelfth).toBeEnabled();
       await refocus(page);
+      await expect(twelfth).toBeDisabled();
+      await twelfth.press('Enter');
+      await expect(days).toBeVisible();
+      await page.keyboard.press('Escape');
       await expect(day).toBeDisabled();
+      expect(saves).toEqual([]);
     } finally {
       release();
     }
@@ -497,6 +518,47 @@ for (const late of ['account', 'reminder'] as const) {
     await expect(button).toHaveAccessibleName(`To do, ${total} open`);
   });
 }
+
+for (const {change, wasHidden, before, after, first} of [
+  {
+    change: 'hidden',
+    wasHidden: false,
+    before: 'To do, 3 open',
+    after: 'To do, 2 open',
+    first: 'Add your Example Savings statement',
+  },
+  {
+    change: 'shown again',
+    wasHidden: true,
+    before: 'To do, 2 open',
+    after: 'To do, 3 open',
+    first: 'Add your Example Card statement',
+  },
+])
+  test(`once an imported account is ${change} on Accounts, To do counts its statement with the accounts shown`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width: 1440, height: 900});
+    const {connectionId, bankAccounts} = await bankData(STATEMENT_FILES);
+    const [{id}] = bankAccounts;
+    const saved = await page.request.patch(
+      `${API_URL}/bank-connections/${connectionId}/accounts/${id}`,
+      {
+        data: {isHidden: wasHidden} satisfies UpdateBankAccountRequest,
+        headers: APP_ORIGIN_HEADERS,
+      },
+    );
+    expect(saved.ok()).toBe(true);
+    await page.goto(`/accounts?accountId=${id}`);
+    const {button, panel, rows, open} = toDo(page);
+    await expect(button).toHaveAccessibleName(before);
+    await accountsPage(page).hideSwitch.click();
+    await expect(button).toHaveAccessibleName(after);
+    await open();
+    await expect(rows.first()).toContainText(first);
+    await expect(panel).not.toContainText('Loading what to do');
+  });
 
 test('To do says there is nothing to do only once the account of every reminder is listed', async ({
   page,

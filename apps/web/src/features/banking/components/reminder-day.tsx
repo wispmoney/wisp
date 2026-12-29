@@ -50,7 +50,7 @@ export function ReminderDay({
         <div className='pt-2'>
           <DayGrid
             arrowsOnlyMove
-            busy={!online}
+            busy={locked || !online}
             label='Day of the month'
             last={IMPORT_REMINDER_LAST_DAY}
             value={day}
