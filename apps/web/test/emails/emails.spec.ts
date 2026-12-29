@@ -3,6 +3,7 @@ import {caniemail} from 'caniemail';
 import {HtmlValidate} from 'html-validate';
 
 import {expectAccessible} from '../utils/accessibility';
+import {allOf} from '../utils/layout';
 import {templates, test} from './rendered-emails';
 
 const WIDTHS = {phone: 320, desktop: 1280};
@@ -91,7 +92,7 @@ for (const template of templates) {
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
         expect(overflow, `sideways overflow, ${where}`).toBe(0);
-        for (const button of await page.locator('.email-button a').all())
+        for (const button of await allOf(page.locator('.email-button a')))
           expect(
             (await button.boundingBox())!.height,
             `button height, ${where}`,

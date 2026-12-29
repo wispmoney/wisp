@@ -115,7 +115,18 @@ export const textFits = (element: Locator) =>
  * fails where nothing moved.
  */
 export function layoutShifts(before: unknown, after: unknown): string[] {
-  return shifts(before, after, 'value');
+  return isMeasured(before) ? shifts(before, after, 'value') : ['nothing was measured'];
+}
+
+const isMeasured = (value: unknown): boolean =>
+  typeof value === 'object' && value !== null
+    ? Object.values(value).some(isMeasured)
+    : value !== null && value !== undefined;
+
+// Playwright: Locator.all() answers an empty list at once instead of waiting for an element.
+export async function allOf(parts: Locator) {
+  await expect(parts).not.toHaveCount(0);
+  return parts.all();
 }
 
 function shifts(before: unknown, after: unknown, path: string): string[] {
@@ -722,9 +733,12 @@ export const SEARCH_LINE = {
 };
 
 export const smallTargets = (scope: Locator) =>
-  scope.evaluate((root) =>
-    Array.from(root.querySelectorAll<HTMLElement>('a, button'))
-      .filter((element) => element.checkVisibility({visibilityProperty: true}))
+  scope.evaluate((root) => {
+    const targets = Array.from(root.querySelectorAll<HTMLElement>('a, button')).filter((element) =>
+      element.checkVisibility({visibilityProperty: true}),
+    );
+    if (targets.length === 0) return ['no link or button was measured'];
+    return targets
       .filter((element) => {
         const box = element.getBoundingClientRect();
         const after = getComputedStyle(element, '::after');
@@ -733,8 +747,8 @@ export const smallTargets = (scope: Locator) =>
           Math.max(own, around ? parseFloat(added) || 0 : 0);
         return size(box.height, after.height) < 43.5 || size(box.width, after.width) < 43.5;
       })
-      .map((element) => element.getAttribute('aria-label') ?? element.textContent?.trim()),
-  );
+      .map((element) => element.getAttribute('aria-label') ?? element.textContent?.trim());
+  });
 
 export const marksInTheWay = (navigation: Locator) =>
   navigation.getByRole('link').evaluateAll((links) =>
@@ -751,8 +765,11 @@ export const marksInTheWay = (navigation: Locator) =>
 export const outside = (root: Locator, selector: string) =>
   root.evaluate((element, inner) => {
     const box = element.getBoundingClientRect();
-    return Array.from(element.querySelectorAll<HTMLElement>(inner))
-      .filter((child) => child.getClientRects().length > 0)
+    const parts = Array.from(element.querySelectorAll<HTMLElement>(inner)).filter(
+      (child) => child.getClientRects().length > 0,
+    );
+    if (parts.length === 0) return [`nothing was measured for ${inner}`];
+    return parts
       .filter((child) => {
         const rect = child.getBoundingClientRect();
         return rect.left < box.left - 0.5 || rect.right > box.right + 0.5;

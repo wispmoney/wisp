@@ -20,6 +20,7 @@ import {
 import {fulfillError, holdRequests} from '../../utils/api-mocks';
 import {expectGreyRowsInPlace} from '../../utils/grey-rows';
 import {
+  allOf,
   animationsSettled,
   atLargeText,
   atUsualText,
@@ -43,7 +44,7 @@ const BY_AMOUNT = `/transactions?sort=${encodeURIComponent('{"by":"amount","orde
 
 const placesOf = async (page: Page) => {
   const places = await Promise.all(
-    (await transactionList(page).rows.all()).map(async (row) => {
+    (await allOf(transactionList(page).rows)).map(async (row) => {
       const {open, tile} = rowParts(row);
       const [icon, name] = await Promise.all([
         boxOf(tile),
@@ -195,7 +196,7 @@ test('a row names its account before the accounts have loaded, so its tag stays 
   const lines = rowParts(rows).line;
   const named = [/^Groceries · Example Current$/, /^Groceries · Example Savings$/];
   const tags = lines.locator('[data-sign=tags]');
-  const tagPlaces = async () => Promise.all((await tags.all()).map(boxOf));
+  const tagPlaces = async () => Promise.all((await allOf(tags)).map(boxOf));
   let loading;
   const release = await holdRequests(page, /\/bank-connections$/);
   try {
@@ -414,7 +415,7 @@ test('a payment in another currency shows a second amount under its own, and onl
       const [row, detail, ...figures] = await Promise.all([
         boxOf(open),
         boxOf(line),
-        ...(await amounts.all()).map(boxOf),
+        ...(await allOf(amounts)).map(boxOf),
       ]);
       expect(detail.width, `${where}: the category stays readable`).toBeGreaterThanOrEqual(
         at === atLargeText && path === BY_AMOUNT ? 80 : 30,
@@ -525,7 +526,7 @@ test('the totals beside the list are grey until they arrive, and stand where the
   const release = await holdRequests(page, /\/bank-transactions\/totals(\?|$)/);
   const {totals, rows} = transactionList(page);
   const grey = totals.locator('.word-bone');
-  const places = async () => Promise.all((await totals.getByRole('listitem').all()).map(boxOf));
+  const places = async () => Promise.all((await allOf(totals.getByRole('listitem'))).map(boxOf));
   let loading;
   try {
     await page.goto('/transactions');
