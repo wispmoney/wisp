@@ -29,7 +29,7 @@ import {POPOVER_FRAME, SCREEN_EDGE_GAP} from './popup';
 import {PopupContent} from './popup-content';
 import {ScrollArea} from './scroll-area';
 import {ScrollEdge} from './scroll-edge';
-import {KEEPS_SIDE, usePopupPlace} from './use-popup-place';
+import {KEEPS_SIDE, usePopupPlace, useSheetFit} from './use-popup-place';
 import {useStepFocus} from './use-step-focus';
 import {useWide} from './use-wide';
 
@@ -380,11 +380,10 @@ export function Layer({
   });
   usePressBeside(popupOpen && presentation === 'sheet' ? container : undefined, onBack ?? onClose);
   usePressOnOpener(popupOpen && presentation === 'popover', opener, onClose);
-  const {side, whole, gap, onParts} = usePopupPlace(
-    popupOpen,
-    openerOf(opener),
-    above ? 'top' : 'bottom',
-  );
+  const popover = usePopupPlace(popupOpen, openerOf(opener), above ? 'top' : 'bottom');
+  const sheet = useSheetFit();
+  const fits = {popover, sheet: footer ? sheet : undefined, panel: undefined, dialog: undefined};
+  const fit = fits[presentation];
   const settled = (isOpen: boolean) => {
     if (isOpen) return;
     detach();
@@ -408,8 +407,8 @@ export function Layer({
   );
   const content = (
     <PopupContent
-      whole={presentation === 'popover' && whole}
-      onParts={attached ? onParts : undefined}
+      whole={fit?.whole ?? false}
+      onParts={attached ? fit?.onParts : undefined}
       className={cn(BLEED[presentation].whole, introId !== undefined && OVER_INTRO[presentation])}
     >
       {header}
@@ -492,10 +491,10 @@ export function Layer({
           <Popover.Portal container={container} className={container && 'absolute'}>
             <Popover.Positioner
               anchor={anchor}
-              side={side}
+              side={popover.side}
               collisionAvoidance={KEEPS_SIDE}
               align={above ? 'center' : 'end'}
-              sideOffset={gap}
+              sideOffset={popover.gap}
               collisionPadding={SCREEN_EDGE_GAP}
               positionMethod='fixed'
               className='z-40'

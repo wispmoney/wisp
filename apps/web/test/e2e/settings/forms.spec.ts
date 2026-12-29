@@ -10,8 +10,21 @@ import {
   sidebar,
   test,
 } from '../../fixtures';
-import {TOO_MANY_REQUESTS, fulfillError, fulfillJson, holdRequests} from '../../utils/api-mocks';
-import {animationsSettled, atLargeText, boxOf, layoutShifts} from '../../utils/layout';
+import {
+  TOO_MANY_REQUESTS,
+  errorReply,
+  fulfillError,
+  fulfillJson,
+  holdRequests,
+} from '../../utils/api-mocks';
+import {
+  animationsSettled,
+  atLargeText,
+  boxOf,
+  layoutShifts,
+  openPhoneKeyboard,
+  outOfReach,
+} from '../../utils/layout';
 import {watchSteps} from '../../utils/steps';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {enterAuthenticatorCode} from '../../utils/two-factor';
@@ -273,7 +286,7 @@ for (const {title, intro, path, open, field, typed, more, whyOff, ...sends} of [
     said: "Couldn't start setting up two-factor authentication. Try again.",
     whyOff: OFFLINE,
   },
-])
+]) {
   for (const width of [390, 1440])
     test(`at ${width}px, "${title}" says what it does under its title, and keeps its place and what was typed while it sends, fails for any reason or is offline, and says why only there`, async ({
       page,
@@ -315,6 +328,37 @@ for (const {title, intro, path, open, field, typed, more, whyOff, ...sends} of [
       await expectRefusalsInPlace(page, failing);
       await expectNoAnswerInPlace(page, failing);
     });
+
+  test(`above a phone's keyboard with 150% text, each field of "${title}" stays in view under a failure, and its button can be reached`, async ({
+    page,
+    freshAccount,
+  }) => {
+    await page.setViewportSize({width: 320, height: 850});
+    await page.goto(path);
+    await open(page);
+    const form = settingsDialog(page).form(title);
+    await field(form).fill(typed);
+    await more(form, freshAccount.password);
+    await errorReply(page, sends.url, {status: 500});
+    await atLargeText(page, async () => {
+      await form.getByRole('button', {name: sends.submit}).click();
+      const failure = form.getByRole('alert').filter({hasText: /./});
+      await expect(failure).toHaveText(sends.said);
+      await openPhoneKeyboard(page, 200);
+      const inView = async (part: Locator) => {
+        const {y, height} = await boxOf(part);
+        return y >= 0 && y + height <= 200 && (await outOfReach(part)).length === 0;
+      };
+      for (const input of await form.locator('input:visible').all()) {
+        await input.focus();
+        await expect.poll(() => inView(input)).toBe(true);
+      }
+      const again = form.getByRole('button', {name: 'Try again'});
+      await again.hover();
+      await expect.poll(() => inView(again)).toBe(true);
+    });
+  });
+}
 
 for (const {width, failure, expectInPlace} of [390, 1440].flatMap((width) => [
   {
