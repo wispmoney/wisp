@@ -33,3 +33,8 @@ export function datedRangeLabel(from: string, to: string, today: string) {
     return `${format(parseISO(from), 'd MMM yyyy')} – ${format(parseISO(to), 'd MMM yyyy')}`;
   return ends === year ? rangeLabel(from, to) : `${rangeLabel(from, to)} ${ends}`;
 }
+
+export const wrappedRangeLabel = (from: string, to: string, today: string) =>
+  datedRangeLabel(from, to, today)
+    .replace(/ /g, '\u00a0')
+    .replace(/(?<=\w{3}\u00a0–)\u00a0/, ' ');
