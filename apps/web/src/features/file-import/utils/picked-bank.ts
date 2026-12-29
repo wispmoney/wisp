@@ -60,8 +60,8 @@ export const PICKER_BANK_COUNTS = PICKER_COUNTRIES.map(
   (code) => [code, BANK_LIST.filter((bank) => bank.country === code).length] as const,
 );
 
-const [FIRST_COUNTRY] = [...PICKER_COUNTRIES].sort((left, right) =>
-  countryName(left).localeCompare(countryName(right)),
+const FIRST_COUNTRY = PICKER_COUNTRIES.reduce((first, code) =>
+  countryName(code).localeCompare(countryName(first)) < 0 ? code : first,
 );
 
 const TIME_ZONE_COUNTRIES: Record<string, (typeof PICKER_COUNTRIES)[number]> = {
