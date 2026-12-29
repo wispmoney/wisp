@@ -17,8 +17,8 @@ export function useJoinedInto(accountId: string | undefined, connections: BankCo
   if (joined) return joined.id;
   const answer = sent
     .flat()
-    .filter(({importedAccountId}) => importedAccountId === accountId)
-    .at(-1);
+    .reverse()
+    .find(({importedAccountId}) => importedAccountId === accountId);
   if (!answer) return undefined;
   return accounts.some(({id}) => id === answer.syncedAccountId) ? answer.syncedAccountId : null;
 }
