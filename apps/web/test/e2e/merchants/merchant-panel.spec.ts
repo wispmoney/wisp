@@ -339,8 +339,8 @@ for (const {what, overrides, facts} of [
     await expect(details.overTime).toHaveCount(0);
     await details.foldNames.click();
     await expect(details.names).toHaveText([
-      `${BURGER_NL}2 payments · last 12 Oct`,
-      `${BURGER_ONLINE}1 payment · last 14 Aug`,
+      `${BURGER_NL}2 transactions · last 12 Oct`,
+      `${BURGER_ONLINE}1 transaction · last 14 Aug`,
     ]);
   });
 
@@ -457,8 +457,8 @@ for (const {what, account, overrides, excluded} of [
     await expect(details.overTime).toHaveCount(0);
     await details.foldNames.click();
     await expect(details.names).toHaveText([
-      `${BURGER_ONLINE}2 payments · last 12 Oct`,
-      `${BURGER_NL}1 payment · last 14 Oct+€12.00`,
+      `${BURGER_ONLINE}2 transactions · last 12 Oct`,
+      `${BURGER_NL}1 transaction · last 14 Oct+€12.00`,
     ]);
   });
 

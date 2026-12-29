@@ -98,7 +98,8 @@ export function merchantFacts(merchant: MerchantGroup): MerchantFact[] {
 
 export function statementNames(merchant: MerchantGroup) {
   const {baseCurrency} = merchant;
-  const isRefundOnly = merchantSummary(merchant).kind === 'refund';
+  const {kind} = merchantSummary(merchant);
+  const isRefundOnly = kind === 'refund';
   return [...merchant.variants]
     .sort((a, b) => b.count - a.count)
     .map(({key, count, counted, spent, received, lastDate, ...variant}) => {
@@ -112,7 +113,7 @@ export function statementNames(merchant: MerchantGroup) {
       return {
         key,
         name: withoutIbans(variant.name),
-        count,
+        count: countLabel(count, kind === 'spending' && !isIncome ? 'payment' : 'transaction'),
         lastDate,
         isIncome,
         amount: counted > 0 ? text : null,
