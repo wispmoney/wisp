@@ -2017,6 +2017,16 @@
       --row-fill: var(--color-row-selected-press);
     }
   }
+  @media (pointer: coarse) {
+    [data-presses-row]:active &:enabled:not([aria-disabled='true']) {
+      --row-fill: var(--color-row-selected);
+    }
+    @variant tinted-row {
+      [data-presses-row]:active &:enabled:not([aria-disabled='true']) {
+        --row-fill: var(--color-row-selected-press);
+      }
+    }
+  }
 }
 
 @utility scroll-lid-* {

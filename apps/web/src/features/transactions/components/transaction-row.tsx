@@ -136,6 +136,7 @@ export function TransactionRow({
     <li
       data-testid={`bank-transaction-row-${transaction.id}`}
       data-picked-row={picked || undefined}
+      data-presses-row={picking && ''}
       className={cn(
         'group/item @container/rows relative min-h-row data-picked-row:has-[+_[data-picked-row]]:[--fill-radius-bottom:0px] [[data-picked-row]+&]:data-picked-row:[--fill-radius-top:0px]',
         picking && 'pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]',

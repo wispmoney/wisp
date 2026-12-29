@@ -206,7 +206,7 @@ test.describe('on a computer', () => {
       await bulk.cancel.focus();
       await page.keyboard.press('Enter');
       await expect(bulk.bar).toHaveCount(0);
-      await expect(menu.more).toBeFocused();
+      await expect(menu.more.and(page.locator(':focus-visible'))).toBeFocused();
       expect(layoutShifts(before, await places())).toEqual([]);
     });
 
@@ -314,6 +314,12 @@ test.describe('on a computer', () => {
     });
 });
 
+const isPressed = (row: Locator) =>
+  row.evaluate((element) => {
+    const look = getComputedStyle(element);
+    return look.getPropertyValue('--row-fill') === look.getPropertyValue('--color-row-selected');
+  });
+
 async function fingerOn(page: Page) {
   const cdp = await page.context().newCDPSession(page);
   type Point = {x: number; y: number};
@@ -367,6 +373,12 @@ test.describe('on a phone', () => {
     await expect(bulk.count).toHaveText('2 selected');
     await bulk.cancel.tap();
     await expect(dock).toBeVisible();
+
+    await finger.down(await finger.middleOf(row(3).tile));
+    await expect.poll(() => isPressed(row(3).open)).toBe(true);
+    await finger.up();
+    await expect(bulk.count).toHaveText('1 selected');
+    await bulk.cancel.tap();
     await row(2).open.tap();
     await expect(details.root).toBeVisible();
   });
@@ -435,20 +447,40 @@ test.describe('on a phone', () => {
       await expect(page).toHaveURL(/\/accounts$/);
     });
 
-  test('a reload while selecting ends it, and the next Back leaves the page', async ({
+  test('a reload while selecting ends it, then Back ends it at the end of the list without moving a row or ringing it, and the next Back leaves the page', async ({
     page,
     bankData,
   }) => {
-    const {bulk, row} = await openHistory(page, bankData);
+    const {bulk, row, rows} = await openHistory(page, bankData);
     await page.goto('/accounts');
     await page.goto('/transactions');
+    const tapLogo = async (index: number) => {
+      const {x, y, width, height} = await boxOf(row(index).tile);
+      await page.touchscreen.tap(x + width / 2, y + height / 2);
+      await expect(bulk.count).toHaveText('1 selected');
+    };
     await expect(row(2).tile).toBeVisible();
-    const {x, y, width, height} = await boxOf(row(2).tile);
-    await page.touchscreen.tap(x + width / 2, y + height / 2);
-    await expect(bulk.count).toHaveText('1 selected');
+    await tapLogo(2);
     await page.reload();
     await expect(row(2).tile).toBeVisible();
     await expect(bulk.bar).toHaveCount(0);
+
+    const toEnd = () =>
+      pageScroller(page).evaluate((scroller) => scroller.scrollTo(0, scroller.scrollHeight));
+    await toEnd();
+    await expect(rows).toHaveCount(100);
+    await toEnd();
+    await expect(rows).toHaveCount(120);
+    await tapLogo(117);
+    await toEnd();
+    await nextFrames(page);
+    const place = await boxOf(row(117).root);
+    await page.goBack();
+    await expect(bulk.bar).toHaveCount(0);
+    await expect(row(117).open).toBeFocused();
+    await nextFrames(page);
+    expect(layoutShifts(place, await boxOf(row(117).root))).toEqual([]);
+    await expect(row(117).open.and(page.locator(':focus-visible'))).toHaveCount(0);
     await page.goBack();
     await expect(page).toHaveURL(/\/accounts$/);
   });

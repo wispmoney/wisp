@@ -161,9 +161,11 @@ function Ledger({searchParams: asked}: PageProps) {
   const [bulkSheet, setBulkSheet] = useState<BulkSheetState | null>(null);
   const pickingFrom = useRef<HTMLElement | null>(null);
   const cancelPicking = useRef<HTMLButtonElement>(null);
+  const endedWithoutRing = useRef(false);
   const [hasEndedPicking, setHasEndedPicking] = useState(false);
   const closeBulkSheet = () => setBulkSheet((sheet) => sheet && {...sheet, open: false});
   const endPicking = () => {
+    endedWithoutRing.current = !document.querySelector(':focus-visible');
     closeBulkSheet();
     selection.end();
     setHasEndedPicking(true);
@@ -188,9 +190,13 @@ function Ledger({searchParams: asked}: PageProps) {
       const origin = pickingFrom.current;
       const fallback = document.querySelector<HTMLElement>('main [data-details-fallback]');
       const canReturn = canTakeFocusBack(origin) && !origin.matches(':disabled');
-      (canReturn ? origin : fallback)?.focus({preventScroll: !showsReturn.current});
+      (canReturn ? origin : fallback)?.focus({
+        preventScroll: !showsReturn.current,
+        ...(endedWithoutRing.current && !showsReturn.current && {focusVisible: false}),
+      });
     }
     showsReturn.current = false;
+    endedWithoutRing.current = false;
     wasPicking.current = picking;
   }, [picking]);
   const pickNone = (from: HTMLElement | null) => {
@@ -566,7 +572,7 @@ function Ledger({searchParams: asked}: PageProps) {
     return (
       <div
         className={cn(
-          'transition-opacity duration-200',
+          'pb-(--bar-room) transition-opacity duration-200 bar-room',
           pages.isPlaceholderData && 'opacity-50 delay-150',
         )}
         aria-busy={pages.isPlaceholderData || undefined}
