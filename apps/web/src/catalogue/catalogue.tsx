@@ -14,7 +14,6 @@ import {
   Clock3,
   House,
   Inbox,
-  ListTodo,
   ReceiptText,
   RotateCcw,
   Scale,
@@ -23,6 +22,7 @@ import {
   Shapes,
   ShoppingBasket,
   SlidersHorizontal,
+  SquareCheck,
   Tag,
   TrainFront,
   Wallet,
@@ -1315,7 +1315,7 @@ export function Catalogue() {
             <IconButton
               data-sample='icon-marked'
               label='To do, 3 open, 1 urgent'
-              icon={<ListTodo aria-hidden />}
+              icon={<SquareCheck aria-hidden />}
               mark={<UrgentDot data-sample='icon-mark' />}
             />
           </Specimen>

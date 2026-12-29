@@ -1,4 +1,4 @@
-import {ListTodo} from 'lucide-react';
+import {SquareCheck} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
 
 import {IconButton} from '@/components/core/icon-button';
@@ -53,7 +53,7 @@ export function ToDoButton() {
         label={['To do', count > 0 && `${count} open`, urgent > 0 && `${urgent} urgent`]
           .filter(Boolean)
           .join(', ')}
-        icon={<ListTodo aria-hidden />}
+        icon={<SquareCheck aria-hidden />}
         mark={urgent > 0 && <UrgentDot />}
         aria-haspopup='dialog'
         aria-expanded={isOpen}

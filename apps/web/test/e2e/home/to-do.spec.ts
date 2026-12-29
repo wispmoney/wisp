@@ -158,6 +158,7 @@ test('closed tasks move focus to the next row, stay closed on another device, an
   await page.goto('/');
   const {button, rows, open, panel} = toDo(page);
   await expect(button).toHaveAccessibleName('To do, 3 open, 2 urgent');
+  await expect(button.locator('svg')).toHaveClass(/\blucide-square-check\b/);
   const place = await boxOf(button);
   await open();
   const closeOf = (title: string) =>
