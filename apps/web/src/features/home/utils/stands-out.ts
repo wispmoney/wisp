@@ -53,7 +53,7 @@ export function standsOutWords(
     }
     case 'NEW_SERIES':
       return {
-        title: newSeriesTitle(withoutIbans(item.series.name)),
+        title: newSeriesTitle(withoutIbans(item.series.name), item.series.direction),
         detail: unlessHidden(
           `${formatAmount(item.series)} · first on ${shortDate(item.firstDate, now)}`,
           `First on ${shortDate(item.firstDate, now)}`,

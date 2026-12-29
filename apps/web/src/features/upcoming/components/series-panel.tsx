@@ -15,6 +15,7 @@ import {KeepsFolds} from '@/components/core/fold';
 import {StepMovement} from '@/components/core/step-movement';
 import {useListedTransactions} from '@/features/banking/api/use-listed-transactions';
 import {usePanelPayments} from '@/features/banking/api/use-panel-payments';
+import {recurringName} from '@/features/banking/utils/recurring-format';
 import {scrollerOf} from '@/utils/scroller-of';
 
 import {useGetRecurringPayments} from '../api/use-get-recurring-payments';
@@ -103,7 +104,7 @@ export function SeriesPanel({
   if (!last.shown && !last.view) return null;
   const opener = last.view ? allOpener : seriesOpener;
   const back = last.view && last.shown ? onBack : undefined;
-  const title = last.shown ? 'Recurring payment' : 'All recurring';
+  const title = last.shown ? recurringName(last.shown.series.direction) : 'All recurring';
   const points =
     last.shown?.series.amountKind === 'VARIABLE' ? paymentPoints(last.shown.series, loaded) : [];
   const tableTitle = isTable ? chartTitle(points.length) : undefined;
@@ -252,7 +253,7 @@ function Session({
         id={payment.id}
         open={open}
         slot={slot}
-        seriesKey={series.key}
+        series={series}
         loading={loading}
         headerRef={headerRef}
         onBack={() => onPayment(null)}

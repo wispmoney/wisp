@@ -1,5 +1,10 @@
 import {useQuery} from '@tanstack/react-query';
-import {BANK_TRANSACTION_ERROR_COPY, type BankTransaction} from '@wisp/contracts';
+import {
+  BANK_TRANSACTION_ERROR_COPY,
+  type BankTransaction,
+  type RecurringSeries,
+  type RecurringSeriesDirection,
+} from '@wisp/contracts';
 import {CircleSlash2, Clock, EyeOff, FileQuestion} from 'lucide-react';
 import {useEffect, useState} from 'react';
 
@@ -27,6 +32,7 @@ import {
   isPendingBankTransaction,
   resolveBankTransactionDisplayTitle,
 } from '@/features/banking/utils/formatters';
+import {recurringName} from '@/features/banking/utils/recurring-format';
 import {PENDING_SIGN} from '@/features/banking/utils/spoken-signs';
 import {merchantQueryOptions} from '@/features/merchants/api/use-get-merchant';
 import {useIsOnline} from '@/hooks/use-connection';
@@ -311,7 +317,7 @@ function OtherSide({
   );
 }
 
-export type SeriesInView = {key: string; onBack: () => void};
+export type SeriesInView = Pick<RecurringSeries, 'key' | 'direction'> & {onBack: () => void};
 
 function RecurringRow({
   transaction,
@@ -324,7 +330,7 @@ function RecurringRow({
   const reading = useGetBankTransactionRecurring(transaction, asOf);
   const failure = useHeldFailure(reading);
   const {data: series} = reading;
-  const title = transaction.direction === 'INCOME' ? 'Recurring income' : RECURRING_ROOM.title;
+  const title = recurringName(transaction.direction);
   if (series)
     return (
       <RowLink
@@ -447,10 +453,10 @@ function BankDetails({transaction}: {transaction: BankTransaction}) {
 
 export function DetailsUnavailable({
   failure,
-  isRecurring,
+  recurring,
 }: {
   failure: Failure | undefined;
-  isRecurring: boolean;
+  recurring: RecurringSeriesDirection | undefined;
 }) {
   const refusal = errorCode(failure?.error, ['transaction_not_found']);
   if (refusal)
@@ -471,5 +477,5 @@ export function DetailsUnavailable({
         failure={failure}
       />
     );
-  return <DetailsBones isRecurring={isRecurring} />;
+  return <DetailsBones recurring={recurring} />;
 }
