@@ -68,7 +68,7 @@ test('a double tap on a row opens its sheet and leaves it open, though the secon
   freshAccount: _account,
 }) => {
   await page.clock.install();
-  await page.goto('/settings/preferences');
+  await page.goto('/settings/login');
   const row = settingsDialog(page).root.getByRole('button', {
     name: /^Email /,
   });
