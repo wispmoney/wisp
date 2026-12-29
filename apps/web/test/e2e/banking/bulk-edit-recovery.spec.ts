@@ -360,6 +360,9 @@ test.describe('failures', () => {
       await expect(bulk.category).toBeDisabled();
       await expect(bulk.totals).toBeDisabled();
       await expect(bulk.cancel).toBeDisabled();
+      await page.goBack();
+      await nextFrames(page);
+      await expect(bulk.state).toHaveAccessibleName('Saving…');
     } finally {
       release();
     }
