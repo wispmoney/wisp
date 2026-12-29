@@ -47,8 +47,8 @@ export function MerchantOverTime({
   periods: MerchantPeriodsRead;
   onTable?: () => void;
 }) {
-  const {interval, count, bars, failure, hasNoPeriods, isEmpty, at, isPicked, pick, point, change} =
-    periods;
+  const {interval, count, bars, failure, hasNoPeriods, isEmpty, lastBefore} = periods;
+  const {at, isPicked, pick, point, change} = periods;
   const drawing = drawingOf(merchant, periods);
   const chart = useRef<HTMLDivElement>(null);
   const table = useRef<HTMLSpanElement>(null);
@@ -67,12 +67,16 @@ export function MerchantOverTime({
     if (!isEmpty) return undefined;
     return (
       <EmptyText
-        title={`No transactions in the last ${count} ${interval}s`}
-        detail={`The last one was on ${formatBankTransactionCompactDate(merchant.lastShownDate)}.`}
+        title={`No transactions ${lastBefore ? '' : 'to show '}in the last ${count} ${interval}s`}
+        detail={
+          lastBefore && `The last one was on ${formatBankTransactionCompactDate(lastBefore)}.`
+        }
         step={
-          <Button variant='text' onClick={() => change('year')}>
-            Show by year
-          </Button>
+          interval !== 'year' && (
+            <Button variant='text' onClick={() => change('year')}>
+              Show by year
+            </Button>
+          )
         }
       />
     );

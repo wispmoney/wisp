@@ -35,7 +35,6 @@ const merchant = (overrides: Partial<MerchantGroup> = {}): MerchantGroup => ({
   lastPaymentDate: '2026-10-14',
   firstCountedDate: '2025-10-20',
   lastCountedDate: '2026-10-14',
-  lastShownDate: '2026-10-14',
   excluded: {missingBaseAmount: 2, leftOutOrHidden: 0},
   variants: [],
   ...overrides,
@@ -115,8 +114,8 @@ test('the total says what it is, and a merchant outside every total says how man
 test('a merchant opens on months, or on years when its last transaction is older, and on neither past ten years', () => {
   const calendar = {today: '2026-10-18', startDay: 1};
   expect(
-    ['2026-10-14', '2025-11-01', '2025-10-31', '2017-01-01', '2016-12-31', null].map(
-      (lastShownDate) => openingInterval({lastShownDate}, calendar),
+    ['2026-10-14', '2025-11-01', '2025-10-31', '2017-01-01', '2016-12-31', null].map((lastDate) =>
+      openingInterval({lastDate}, calendar),
     ),
   ).toEqual(['month', 'month', 'year', 'year', undefined, undefined]);
 });

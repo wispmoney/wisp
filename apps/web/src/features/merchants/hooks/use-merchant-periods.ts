@@ -1,4 +1,4 @@
-import type {MerchantGroup} from '@wisp/contracts';
+import type {MerchantGroup, ScopedMerchantGroupPeriod} from '@wisp/contracts';
 import {useState} from 'react';
 
 import {useWide} from '@/components/core/use-wide';
@@ -16,6 +16,9 @@ import {
   periodsShown,
 } from '../utils/merchant-periods';
 
+const hasTransactions = (periods: ScopedMerchantGroupPeriod[]) =>
+  periods.some(({count}) => count > 0);
+
 export function useMerchantPeriods(
   id: string,
   merchant: MerchantGroup | undefined,
@@ -27,9 +30,12 @@ export function useMerchantPeriods(
   const calendar = useCalendar();
   const wide = useWide();
   const accepted = useFiguresCurrencyAccepted();
-  const opening = merchant && openingInterval(merchant, calendar);
+  const newest = merchant && openingInterval(merchant, calendar);
+  const isShown = merchant !== undefined && newest !== undefined && hasPeriods(merchant);
+  const isAsking = isShown && chosen === undefined && newest === 'month';
+  const months = useGetMerchantPeriods(id, 'month', calendar, isAsking).data?.periods;
+  const opening = isAsking && months && !hasTransactions(months) ? 'year' : newest;
   const interval = chosen ?? opening ?? 'month';
-  const isShown = merchant !== undefined && opening !== undefined && hasPeriods(merchant);
   const query = useGetMerchantPeriods(id, interval, calendar, isShown);
   const failure = useHeldFailure(query, {scope: interval});
   const count = periodsShown(interval, wide);
@@ -48,9 +54,11 @@ export function useMerchantPeriods(
     bars,
     failure,
     hasNoPeriods: periods?.length === 0,
-    isEmpty: Boolean(
-      periods?.length && merchant?.lastShownDate && merchant.lastShownDate < periods[0].start,
-    ),
+    isEmpty: periods !== undefined && !hasTransactions(periods),
+    lastBefore:
+      merchant?.lastDate && periods?.[0] && merchant.lastDate < periods[0].start
+        ? merchant.lastDate
+        : undefined,
     at: at < 0 ? Math.max(0, (bars?.length ?? 0) - 1) : at,
     isPicked: picked !== undefined,
     read: merchant && read && {...periodTotal(merchant, read), name},

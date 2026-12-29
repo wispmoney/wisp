@@ -373,7 +373,6 @@ describe('Merchant spending', () => {
 			lastPaymentDate: '2026-10-12',
 			firstCountedDate: '2026-09-10',
 			lastCountedDate: '2026-10-12',
-			lastShownDate: '2026-10-14',
 			excluded: {missingBaseAmount: 0, leftOutOrHidden: 0},
 			variants: [
 				{
@@ -480,7 +479,6 @@ describe('Merchant spending', () => {
 			firstPaymentDate: '2026-08-20',
 			firstCountedDate: '2026-10-05',
 			lastCountedDate: '2026-10-05',
-			lastShownDate: '2026-10-05',
 			excluded: {missingBaseAmount: 1, leftOutOrHidden: 4},
 			variants: [{key: 'example bakery', count: 7, counted: 2}],
 		});
@@ -492,7 +490,6 @@ describe('Merchant spending', () => {
 			firstDate: '2026-10-07',
 			firstCountedDate: null,
 			lastCountedDate: null,
-			lastShownDate: '2026-10-07',
 			excluded: {missingBaseAmount: 0, leftOutOrHidden: 1},
 			variants: [{key: 'example florist', count: 1, counted: 0}],
 		});
@@ -506,7 +503,6 @@ describe('Merchant spending', () => {
 			lastDate: '2026-10-11',
 			firstCountedDate: '2026-10-08',
 			lastCountedDate: '2026-10-10',
-			lastShownDate: '2026-10-10',
 			excluded: {missingBaseAmount: 0, leftOutOrHidden: 2},
 		});
 	});

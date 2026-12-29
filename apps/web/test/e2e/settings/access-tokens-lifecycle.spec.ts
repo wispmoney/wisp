@@ -223,6 +223,20 @@ for (const width of [320, 1440])
       await tokens.getByRole('button', {name: 'Try again'}).click();
       await expect(tokens.getByRole('alert')).toHaveCount(0);
       expect(await boxOf(connect), 'loaded').toEqual(place);
+
+      answer = 'too many requests';
+      await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+      await expect(tokens.getByRole('alert')).toHaveText(
+        "Couldn't refresh access tokens. Too many requests. Try again in about 59 minutes.",
+        {timeout: 15_000},
+      );
+      await expect(tokens.getByRole('listitem')).toHaveCount(count);
+      expect(await boxOf(connect), 'refresh failed').toEqual(place);
+
+      answer = 'the tokens';
+      await tokens.getByRole('button', {name: 'Try again'}).click();
+      await expect(tokens.getByRole('alert')).toHaveCount(0);
+      expect(await boxOf(connect), 'refreshed').toEqual(place);
     });
 
 test.describe('on a phone 320 px wide', () => {

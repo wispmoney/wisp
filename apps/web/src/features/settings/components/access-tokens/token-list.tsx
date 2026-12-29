@@ -21,7 +21,7 @@ import {RevokeTokenDialog} from './revoke-token-dialog';
 import {useOpenCreateToken} from './use-open-create-token';
 
 const EXPIRES_SOON_DAYS = 14;
-const LOAD_FAILED = "Couldn't load access tokens";
+const REFRESH_FAILED = "Couldn't refresh access tokens";
 const NO_TOKENS = 'No access tokens yet.';
 const TOKEN_WORDS = [{title: 'Example integration', detail: 'Last used yesterday'}];
 
@@ -62,7 +62,8 @@ export function TokenList({
   const {list, asked, ask, dialog} = useRowQuestion<PersonalAccessToken>(create);
 
   const content = () => {
-    if (!tokens && failure) return <FailedLoad size='line' title={LOAD_FAILED} failure={failure} />;
+    if (!tokens && failure)
+      return <FailedLoad size='line' title="Couldn't load access tokens" failure={failure} />;
     if (!tokens)
       return (
         <div role='status'>
@@ -100,9 +101,7 @@ export function TokenList({
             ))}
           </RowList>
         )}
-        {failure && (
-          <FailedLoad size='line' title="Couldn't refresh access tokens" failure={failure} />
-        )}
+        {failure && <FailedLoad size='line' title={REFRESH_FAILED} failure={failure} />}
       </>
     );
   };
@@ -119,14 +118,10 @@ export function TokenList({
       >
         <HoldRoom
           room={[
-            <RowBones
-              key='rows'
-              still
-              look='wrapped'
-              rows={TOKEN_WORDS}
-              count={Math.max(size, 1)}
-            />,
-            <FailedLoadRoom key='failed' title={LOAD_FAILED} />,
+            <div key='rows'>
+              <RowBones still look='wrapped' rows={TOKEN_WORDS} count={Math.max(size, 1)} />
+              <FailedLoadRoom title={REFRESH_FAILED} />
+            </div>,
           ]}
         >
           {content()}

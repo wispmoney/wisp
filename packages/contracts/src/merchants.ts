@@ -134,11 +134,6 @@ export type MerchantGroup = MerchantGroupListItem & {
 	firstCountedDate: string | null;
 	lastCountedDate: string | null;
 	/**
-	 * The latest day `GET /merchants/:id/periods` can have a transaction on: of any row on an account that isn't hidden,
-	 * rows left out of totals and money received included. Null when every row is on a hidden account.
-	 */
-	lastShownDate: string | null;
-	/**
 	 * Rows of `count`, refunds and money received included, that are in no total, each under one reason:
 	 * `leftOutOrHidden` when the owner left them out of totals or hid their account, else `missingBaseAmount`.
 	 */
