@@ -15,6 +15,7 @@ import {useWide} from '@/components/core/use-wide';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
 import {useCurrentAccountId} from '@/hooks/use-current-account';
 import {useHeldFailure} from '@/hooks/use-held-failure';
+import {formatCount} from '@/utils/count';
 import {countLabel} from '@/utils/count-label';
 
 import {type CategorizeList, transactionsToCategorize} from '../../api/every-transaction';
@@ -232,7 +233,7 @@ function CategorizeVisit({
     if (!step || !ticked) return '';
     const name = resolveBankTransactionDisplayTitle(step.payments[0]);
     const extra = ticked.length > step.payments.length ? ticked.length : step.payments.length;
-    return `${countLabel(left, 'payment')} left. ${name}, ${ticked.length} of ${countLabel(extra, 'payment')} ticked.`;
+    return `${countLabel(left, 'payment')} left. ${name}, ${formatCount(ticked.length)} of ${countLabel(extra, 'payment')} ticked.`;
   };
   const footer = () => {
     if (isFinished) return <Button onClick={onClose}>Back to Transactions</Button>;
@@ -283,7 +284,7 @@ function CategorizeVisit({
       action={
         left > 0 && (
           <span className='text-detail text-ink-quiet tabular-nums'>
-            {left.toLocaleString()}
+            {formatCount(left)}
             <span className='sr-only'> {left === 1 ? 'payment' : 'payments'}</span> left
           </span>
         )

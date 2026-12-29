@@ -2,6 +2,7 @@ import type {RecurringPriceChange, RecurringSeries} from '@wisp/contracts';
 import {differenceInCalendarDays, format} from 'date-fns';
 
 import {withoutIbans} from '@/utils/account-numbers';
+import {countLabel} from '@/utils/count-label';
 import {unlessHidden} from '@/utils/hidden-amounts';
 import {formatMoney, formatWholeMoney} from '@/utils/money';
 import {parseCalendarDate} from '@/utils/month';
@@ -9,22 +10,16 @@ import {parseCalendarDate} from '@/utils/month';
 export const isCounted = (series: Pick<RecurringSeries, 'hidden' | 'status'>) =>
   !series.hidden && series.status === 'ACTIVE';
 
-export function formatMonthlyEquivalent(series: RecurringSeries, baseCurrency: string | null) {
-  if (series.monthlyEquivalent === null) return null;
-  if (series.cadence === 'MONTHLY' && series.currency === baseCurrency) return null;
-  return `${formatMoney(series.monthlyEquivalent, baseCurrency)} a month`;
-}
-
 function daysUntil(date: string, asOf: string) {
   return differenceInCalendarDays(parseCalendarDate(date), parseCalendarDate(asOf));
 }
 
 export function formatRelativeDays(date: string, asOf: string) {
   const days = daysUntil(date, asOf);
-  if (days < 0) return `${-days} ${days === -1 ? 'day' : 'days'} late`;
+  if (days < 0) return `${countLabel(-days, 'day')} late`;
   if (days === 0) return 'today';
   if (days === 1) return 'tomorrow';
-  return `in ${days} days`;
+  return `in ${countLabel(days, 'day')}`;
 }
 
 function dayInMonth(year: number, monthIndex: number, day: number) {

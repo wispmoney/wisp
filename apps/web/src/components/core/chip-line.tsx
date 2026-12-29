@@ -16,8 +16,8 @@ export function ChipLine({settings, chipsRef, children}: ChipLineProps) {
     const before = shown.current;
     shown.current = settings;
     const changed = Object.keys(settings).findIndex((key) => settings[key] !== before[key]);
-    if (changed >= 0)
-      bringIntoLine(view.current!, chipsRef.current!.querySelectorAll(CHIP)[changed]);
+    const chip = chipsRef.current!.querySelectorAll(CHIP)[changed];
+    if (chip) bringIntoLine(view.current!, chip);
   }, [settings, chipsRef]);
   return (
     <ScrollArea.Root className='-my-1 min-w-0 flex-1'>
@@ -48,7 +48,8 @@ const roomBeside = (view: HTMLElement) => parseFloat(getComputedStyle(view).scro
 
 function bringIntoLine(view: HTMLElement, chip: Element) {
   const room = roomBeside(view);
-  const [line, box] = [view, chip].map((one) => one.getBoundingClientRect());
+  const line = view.getBoundingClientRect();
+  const box = chip.getBoundingClientRect();
   const before = box.left - line.left - room;
   const after = box.right - line.right + room;
   const left = before < 0 ? before : Math.min(before, Math.max(after, 0));

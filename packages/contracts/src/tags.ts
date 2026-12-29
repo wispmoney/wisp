@@ -50,7 +50,7 @@ export type TagUpdateRequest = {name?: string; color?: TagColor};
 export type TagMergeRequest = {intoTagId: string};
 
 /** A tag's spending in a period: the total of the list filtered to the tag, spending, and `start` to `through`. */
-export type TagSpendingItem = Tag & {
+type TagSpendingItem = Tag & {
 	/** Nothing with this tag was spent before this period. */
 	isNew: boolean;
 } & ComparedSpending;

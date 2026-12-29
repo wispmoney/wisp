@@ -28,7 +28,8 @@ export function FittingText({texts, wraps = false, keepsLast = false}: FittingTe
     },
   );
   const full = texts[0].text;
-  const shown = texts[Math.min(at, texts.length - 1)].text;
+  const least = (texts[texts.length - 1] ?? texts[0]).text;
+  const shown = texts[at]?.text ?? least;
   const isWrapped = wraps && at === texts.length;
   return (
     <span
@@ -52,7 +53,7 @@ export function FittingText({texts, wraps = false, keepsLast = false}: FittingTe
       {keepsLast && (
         <span
           aria-hidden
-          data-least={texts[texts.length - 1].text}
+          data-least={least}
           className='invisible block h-0 whitespace-nowrap after:content-[attr(data-least)]'
         />
       )}
