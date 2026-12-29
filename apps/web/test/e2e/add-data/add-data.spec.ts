@@ -379,6 +379,7 @@ test.describe('Add data', () => {
     await mockFileImport(page, {imports: []});
     const doubleMoves = await countDoubleMoves(page);
     await page.reload();
+    await expect(sidebar(page).addData).toBeVisible();
     await expectLoaded(page);
     await page.evaluate((count) => history.go(count), steps);
     await expect(heading('Add data')).toBeVisible();

@@ -13,11 +13,15 @@ export async function recordPageMoves(page: Page) {
   await page.addInitScript(() => {
     const moves: Side[] = [];
     window.pageMoves = moves;
-    document.addEventListener('animationstart', ({target}) => {
-      if (!(target instanceof Element) || !target.matches('[data-page-movement]')) return;
-      const {m41} = new DOMMatrix(getComputedStyle(target).transform);
-      moves.push(m41 > 0 ? 'from the right' : 'from the left');
-    });
+    const record = (target: Element) => {
+      if (!target.getAnimations().length) return;
+      const isFromRight = target.matches('[class*="slide-in-from-right"]');
+      moves.push(isFromRight ? 'from the right' : 'from the left');
+    };
+    new MutationObserver((changes) => {
+      const changed = new Set(changes.map(({target}) => target as Element));
+      [...changed].filter((part) => part.matches('[data-page-movement]')).forEach(record);
+    }).observe(document, {subtree: true, attributeFilter: ['class']});
   });
   return () =>
     page.evaluate(
