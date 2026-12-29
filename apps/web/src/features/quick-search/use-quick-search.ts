@@ -1,7 +1,7 @@
 import {createContext, use} from 'react';
 
 type QuickSearch = {
-  open: (opener: HTMLElement | null) => void;
+  open: (button: HTMLElement) => void;
   preload: () => void;
 };
 

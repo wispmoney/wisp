@@ -50,9 +50,9 @@ test.describe('while the code of quick search is still loading', () => {
     ['/', (page: Page) => page.keyboard.press('/')],
     ['Control+K', (page: Page) => page.keyboard.press('Control+k')],
   ] as const) {
-    const openAnd = async (page: Page, act: () => Promise<unknown>) => {
+    const openAnd = async (page: Page, act: () => Promise<unknown>, address = '/transactions') => {
       const release = await holdRequests(page, PANEL_CODE);
-      await page.goto('/transactions');
+      await page.goto(address);
       await expect(quickSearch(page).button).toBeVisible();
       await expectLoaded(page);
       try {
@@ -65,14 +65,26 @@ test.describe('while the code of quick search is still loading', () => {
       await codeSettled(page, release.held[0].url());
     };
 
-    test(`a press on an empty part of the page takes back an opening with ${way}`, async ({
+    test(`a press on an empty part of the page or on the control in focus takes back an opening with ${way}`, async ({
       page,
       bankData,
     }) => {
-      await bankData(cashFlowBankData());
-      await openAnd(page, () => page.mouse.click(4, 400));
+      await bankData({
+        accounts: [{name: 'Example Current'}, {name: 'Example Savings', hidden: true}],
+      });
+      const hiddenAccounts = page.getByRole('button', {name: /^Hidden accounts/});
+      await openAnd(
+        page,
+        async () => {
+          await page.mouse.click(4, 400);
+          await hiddenAccounts.focus();
+          await open(page);
+          await hiddenAccounts.click();
+        },
+        '/accounts',
+      );
       await expect(quickSearch(page).layer).toHaveCount(0);
-      await expect(page).toHaveURL(/\/transactions$/);
+      await expect(hiddenAccounts).toHaveAttribute('aria-expanded', 'true');
     });
 
     test(`letters typed after opening with ${way} stand in the field once it shows`, async ({

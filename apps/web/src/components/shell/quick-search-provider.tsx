@@ -28,16 +28,16 @@ export function QuickSearchProvider({children}: {children: ReactNode}) {
     if (asked?.open) setAsked({...asked, open: false});
   }
   if (!wide && asked?.open) setAsked({...asked, open: false});
-  const lateOpener = useRef<HTMLElement>(null);
-  const opening = useLateOpening(lateOpener, isEscape);
+  const lateButton = useRef<HTMLElement>(null);
+  const opening = useLateOpening(lateButton, isEscape);
   const typed = useRef('');
   const isChordOurs = useRef(false);
 
   const actions = useMemo(() => {
-    const open = async (opener: HTMLElement | null) => {
+    const open = async (opener: HTMLElement | null, searchButton: HTMLElement | null) => {
       if (opening.isWaiting()) return;
       const isWanted = opening.start();
-      lateOpener.current = opener;
+      lateButton.current = searchButton;
       typed.current = '';
       try {
         const {QuickSearch} = await loadPanel();
@@ -61,7 +61,8 @@ export function QuickSearchProvider({children}: {children: ReactNode}) {
       }
     };
     return {
-      open: (opener: HTMLElement | null) => void open(opener),
+      open: (button: HTMLElement) => void open(button, button),
+      openByKey: (focused: HTMLElement | null) => void open(focused, null),
       preload: () => void loadPanel().catch(() => undefined),
     };
   }, [opening]);
@@ -93,7 +94,7 @@ export function QuickSearchProvider({children}: {children: ReactNode}) {
     const {target} = event;
     const isOpener =
       target instanceof HTMLElement && target !== document.body && !isInClosingLayer(target);
-    actions.open(isOpener ? target : null);
+    actions.openByKey(isOpener ? target : null);
   });
   useEffect(() => {
     const press = (event: KeyboardEvent) => pressKey(event);
