@@ -272,10 +272,14 @@ test('a join is offered for undoing until Wisp says its hour is over, also on a 
   page,
   bankData,
 }) => {
-  await page.clock.install({time: Date.now() + 2 * 3_600_000});
+  const lateTomorrow = new Date();
+  lateTomorrow.setDate(lateTomorrow.getDate() + 1);
+  lateTomorrow.setHours(22, 30, 0, 0);
+  await page.clock.install({time: lateTomorrow});
   const {accounts, offer} = await joinedCard(page, bankData);
+  await expect(offer).toContainText(/until 23:\d{2}\.$/);
   await skipClock(page, '01:01:00');
-  await expect(offer).toBeVisible();
+  await expect(offer).toContainText(/until \d{1,2} [A-Z][a-z]{2}, 00:\d{2}\.$/);
   await withoutUndo(page);
   await skipClock(page, '01:01:00');
   await expect(offer).toHaveCount(0);
