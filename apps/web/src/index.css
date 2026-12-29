@@ -676,6 +676,7 @@
   --spacing-sheet-foot: min(var(--spacing) * 3, var(--spacing-edge));
   --spacing-focus-room: 0.75rem;
   --spacing-fade: 24px;
+  --spacing-fade-room: calc(var(--spacing-fade) + 4px);
   --spacing-past-fade: calc(var(--spacing-fade) + 4px - var(--spacing-focus-room));
   --spacing-bleed: min(
     0.75rem,
@@ -781,8 +782,7 @@
   --spacing-chip: 40px;
   --spacing-chip-text: max(var(--spacing-chip), 1lh + var(--spacing) + 8px);
   --spacing-chip-glyph: 15px;
-  --spacing-line-fade: 28px;
-  --spacing-chip-in-line: calc(100cqw - 2 * var(--spacing-line-fade));
+  --spacing-chip-in-line: calc(100cqw - 2 * var(--spacing-fade-room));
   --spacing-group-head: 46px;
   --spacing-meta: 47px;
   --spacing-summary: calc(var(--text-meta) * var(--text-meta--line-height));
@@ -861,8 +861,7 @@
   --spacing-way-mark: 44px;
   --spacing-way: 78px;
   --spacing-step-top: 58px;
-  --spacing-step-foot: max(96px, var(--page-foot, 0px) + var(--spacing-step-fade));
-  --spacing-step-fade: 40px;
+  --spacing-step-foot: max(96px, var(--page-foot, 0px) + var(--spacing-fade-room));
   --spacing-past-row: calc(var(--spacing) * 1.5);
   --spacing-past-option: 10px;
   --spacing-past-choice: 9px;
@@ -994,6 +993,7 @@
   --icon-stroke-current: 2;
   --icon-stroke-small: 2.1;
   --under-lid: 0px;
+  --surface: var(--color-paper);
   --focus-width: 2.5px;
   --press-scale: 0.97;
   --dock-small: 0.9;
@@ -1373,7 +1373,8 @@
   }
   &[data-fills-page] .list-room-view {
     padding-inline: var(--spacing-past-pinned);
-    scroll-padding-block: var(--spacing-focus-room);
+    scroll-padding-block: var(--spacing-fade-room);
+    --room-above: var(--spacing-fade-room);
   }
 }
 
@@ -1389,12 +1390,21 @@
   padding: 20px var(--spacing-past-pinned) 10px;
   &::before {
     position: absolute;
-    inset: calc(var(--spacing-step-fade) * -1) 0 auto;
-    height: var(--spacing-step-fade);
+    inset: calc(var(--spacing-fade) * -1) 0 auto;
+    height: var(--spacing-fade);
     background: linear-gradient(transparent, var(--color-paper));
     opacity: 0;
     pointer-events: none;
     content: '';
+    @media (forced-colors: active) or (prefers-reduced-transparency: reduce) or (prefers-contrast: more) {
+      inset-block-start: calc(var(--spacing-hairline) * -1);
+      height: var(--spacing-hairline);
+      background: var(--color-rule);
+    }
+    @media (forced-colors: active) {
+      background: CanvasText;
+      forced-color-adjust: none;
+    }
   }
   &[data-scrolled]::before {
     transition: opacity var(--transition-duration-fade-in);
@@ -1848,16 +1858,18 @@
   transform-origin: top;
   pointer-events: none;
   background-image: linear-gradient(
-    var(--color-paper),
-    var(--color-fade-near) 30%,
-    var(--color-fade-far) 64%,
+    var(--surface),
+    color-mix(in srgb, var(--surface) 74%, transparent) 30%,
+    color-mix(in srgb, var(--surface) 30%, transparent) 64%,
     transparent
   );
   &:not([data-on]) {
     visibility: hidden;
   }
-  @media (width >= 1000px) {
-    display: none;
+  &:not(.also-wide) {
+    @media (width >= 1000px) {
+      display: none;
+    }
   }
   @media (forced-colors: active) or (prefers-reduced-transparency: reduce) or (prefers-contrast: more) {
     z-index: 32 !important;
@@ -1866,7 +1878,92 @@
     background: none;
     scale: 1 !important;
   }
-  @variant short {
+  @media print {
+    display: none;
+  }
+  &:not(.also-wide) {
+    @variant short {
+      display: none;
+    }
+  }
+}
+
+/* Safari: inherits Base UI's overflow lengths, so each scrolled pixel restyles every row. */
+@utility overflow-lengths-stay {
+  & > * {
+    --scroll-area-overflow-x-start: 0px;
+    --scroll-area-overflow-x-end: 0px;
+    --scroll-area-overflow-y-start: 0px;
+    --scroll-area-overflow-y-end: 0px;
+  }
+}
+
+@utility ground-* {
+  --surface: --value(--color-*);
+  background-color: var(--surface);
+}
+
+@utility edge-fade {
+  --fade-near: color-mix(in srgb, var(--surface) 74%, transparent);
+  --fade-far: color-mix(in srgb, var(--surface) 30%, transparent);
+  position: absolute;
+  z-index: 19;
+  pointer-events: none;
+  background-image: linear-gradient(
+    var(--fade-to),
+    var(--surface),
+    var(--fade-near) 30%,
+    var(--fade-far) 64%,
+    transparent
+  );
+  &:not([data-on]) {
+    visibility: hidden;
+  }
+  &:is([data-edge-fade='top'], [data-edge-fade='bottom']) {
+    inset-inline: 0;
+    height: var(--spacing-fade);
+    scale: 1 var(--fade-part, 0);
+  }
+  &:is([data-edge-fade='left'], [data-edge-fade='right']) {
+    inset-block: 0;
+    width: var(--spacing-fade);
+    scale: var(--fade-part, 0) 1;
+  }
+  &[data-edge-fade='top'] {
+    --fade-to: to bottom;
+    top: var(--under-lid);
+    transform-origin: top;
+  }
+  &[data-edge-fade='bottom'] {
+    --fade-to: to top;
+    bottom: 0;
+    transform-origin: bottom;
+  }
+  &[data-edge-fade='left'] {
+    --fade-to: to right;
+    left: var(--pinned-column, 0px);
+    transform-origin: left;
+  }
+  &[data-edge-fade='right'] {
+    --fade-to: to left;
+    right: 0;
+    transform-origin: right;
+  }
+  @media (forced-colors: active) or (prefers-reduced-transparency: reduce) or (prefers-contrast: more) {
+    scale: 1;
+    background: var(--color-rule);
+    &:is([data-edge-fade='top'], [data-edge-fade='bottom']) {
+      height: var(--spacing-hairline);
+    }
+    &:is([data-edge-fade='left'], [data-edge-fade='right']) {
+      width: var(--spacing-hairline);
+    }
+  }
+  @media (forced-colors: active) {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+  @media print {
     display: none;
   }
 }
@@ -2097,14 +2194,25 @@
   margin-top: calc(var(--under-lid) * -1);
 }
 
+@utility fade-room {
+  scroll-padding: var(--spacing-fade-room);
+  --room-above: var(--spacing-fade-room);
+}
+
 @utility lid-room {
   padding-top: var(--under-lid);
+  scroll-padding-top: calc(var(--under-lid) + var(--spacing-fade-room));
 }
 
 @utility pinned-* {
   --pinned-on: --value(--color-*);
   --pinned-cover: var(--pinned-past, var(--spacing-past-pinned));
   --pinned-by: var(--pinned-rise, calc(var(--spacing-hairline) * -1));
+  :where(a, button, input) {
+    @media (height >= 300px) {
+      scroll-margin-top: calc(var(--room-above, 0px) * -1);
+    }
+  }
   position: sticky;
   background-color: var(--pinned-on);
   box-shadow:
@@ -2169,14 +2277,7 @@
 
 @utility chip-line {
   container-type: inline-size;
-  scroll-padding-inline: var(--spacing-line-fade);
-  mask-image: linear-gradient(
-    to right,
-    transparent,
-    black min(var(--spacing-line-fade), var(--scroll-area-overflow-x-start, 0px)),
-    black calc(100% - min(var(--spacing-line-fade), var(--scroll-area-overflow-x-end, 0px))),
-    transparent
-  );
+  scroll-padding-inline: var(--spacing-fade-room);
 }
 
 @utility focus-inside {

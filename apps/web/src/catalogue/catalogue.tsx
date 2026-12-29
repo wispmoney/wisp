@@ -97,7 +97,7 @@ import {
 import {PictureChoices} from './picture-choices';
 import {RecurringParts} from './recurring-parts';
 import {ReportParts} from './report-parts';
-import {ScrolledList} from './scrolled-list';
+import {FadedLists, ScrolledList} from './scrolled-list';
 import {SharedRows} from './shared-rows';
 import {SignParts} from './sign-parts';
 import {StepParts} from './step-parts';
@@ -2070,6 +2070,9 @@ export function Catalogue() {
               <ScrolledList sample='scroll-edge' scrolledBy={120} />
               <ScrolledList sample='scroll-edge-pushed' scrolledBy={278} />
             </div>
+          </Specimen>
+          <Specimen state='What scrolls fades at each edge where more follows'>
+            <FadedLists />
           </Specimen>
           <Specimen state="Page columns: the phone's row, up to 1000 px">
             <div data-sample='page-phone-row'>

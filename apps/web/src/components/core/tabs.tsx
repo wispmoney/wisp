@@ -1,8 +1,10 @@
 import {Tabs as BaseTabs} from '@base-ui/react/tabs';
 import {CircleAlert} from 'lucide-react';
-import {type ReactNode, useLayoutEffect, useRef} from 'react';
+import {type FocusEvent, type ReactNode, useLayoutEffect, useRef} from 'react';
 
 import {cn} from '@/utils/cn';
+
+import {EdgeFades} from './edge-fades';
 
 type TabsProps = {
   label: string;
@@ -68,6 +70,11 @@ function TabRow({
   );
 }
 
+const showFocused = ({target}: FocusEvent<HTMLElement>) => {
+  if (target.matches(':focus-visible'))
+    target.scrollIntoView({block: 'nearest', inline: 'nearest'});
+};
+
 export function TabStrip(props: Omit<TabsProps, 'children'>) {
   const strip = useRef<HTMLDivElement>(null);
   const {value, items} = props;
@@ -79,11 +86,15 @@ export function TabStrip(props: Omit<TabsProps, 'children'>) {
     area.scrollLeft += tab.left + tab.width / 2 - (room.left + room.width / 2);
   }, [value, items.length]);
   return (
-    <div
-      ref={strip}
-      className='scroll-px-edge [scrollbar-width:none] overflow-x-auto overscroll-x-contain max-wide:-mx-edge max-wide:px-edge wide:-mx-segment-side wide:px-segment-side'
-    >
-      <TabRow scrolls {...props} />
+    <div className='relative isolate max-wide:-mx-edge wide:-mx-segment-side'>
+      <div
+        ref={strip}
+        onFocus={showFocused}
+        className='scroll-px-fade-room [scrollbar-width:none] overflow-x-auto overscroll-x-contain max-wide:px-edge wide:px-segment-side'
+      >
+        <TabRow scrolls {...props} />
+      </div>
+      <EdgeFades scroller={strip} />
     </div>
   );
 }

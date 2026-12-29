@@ -399,6 +399,8 @@ for (const [width, size, atSize, income] of [
         await expect(details.chart).toBeVisible();
         await animationsSettled(details.root);
         await wheelTo(details.root, details.interval('Week'), 200);
+        // Playwright: a click first scrolls its target clear of the scroll padding, which a mouse doesn't.
+        await details.interval('Week').click({trial: true});
         const byMonth = await places();
         for (const interval of ['Week', 'Year', 'Month'] as const) {
           await details.interval(interval).click();

@@ -545,4 +545,23 @@ const exceptions = {
   },
 };
 
-export default {rules: {tokens, exceptions, bans, values, restyle}};
+/** @type {import('eslint').Rule.RuleModule} */
+const scrollers = {
+  meta: {
+    type: 'problem',
+    docs: {description: 'What scrolls goes through a shared part, which fades its edges.'},
+    schema: [],
+    messages: {
+      own: 'Own scrolling box \'{{value}}\': use ScrollArea (src/components/core/scroll-area.tsx), which fades where more follows (apps/web/DESIGN.md, "Layout").',
+    },
+  },
+  create(context) {
+    return stringVisitors((node, text) => {
+      for (const token of text.split(/\s+/))
+        if (/^overflow-(?:[xy]-)?(?:auto|scroll)$/.test(utilityOf(token)))
+          context.report({node, messageId: 'own', data: {value: token}});
+    });
+  },
+};
+
+export default {rules: {tokens, exceptions, bans, values, restyle, scrollers}};

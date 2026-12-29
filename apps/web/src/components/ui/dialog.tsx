@@ -62,7 +62,7 @@ const DialogContent = React.forwardRef<
         onInteractOutside={keepOpenForLayers}
         onEscapeKeyDown={keepOpenForNotices}
         className={cn(
-          'overlay-motion fixed top-[50%] left-[50%] z-50 max-h-[calc(100dvh-(--spacing(8)))] w-[calc(100%-(--spacing(8)))] max-w-lg translate-x-[-50%] translate-y-[-50%] rounded-lg border bg-card text-card-foreground shadow-lg data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
+          'overlay-motion fixed top-[50%] left-[50%] z-50 max-h-[calc(100dvh-(--spacing(8)))] w-[calc(100%-(--spacing(8)))] max-w-lg translate-x-[-50%] translate-y-[-50%] rounded-lg border ground-card text-card-foreground shadow-lg data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
           ownScroll ? 'grid gap-4 p-6' : 'flex flex-col overflow-hidden',
           fullScreenOnPhone &&
             'max-md:inset-0 max-md:h-dvh max-md:max-h-none max-md:w-full max-md:max-w-none max-md:translate-0 max-md:rounded-none max-md:border-0',
