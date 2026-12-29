@@ -1,6 +1,7 @@
 import {APIRequestContext, type Page, test as base, expect} from '@playwright/test';
 import type {
   AccountUpdateRequest,
+  ClosedTaskList,
   EmailVerifyRequest,
   ImportReminderList,
   LatestDataExportResponse,
@@ -81,6 +82,7 @@ export async function mockDefaultApi(page: Page) {
   });
   await mockApi<TagWithCount[]>(page, `${API_URL}/tags`, []);
   await mockApi<ImportReminderList>(page, `${API_URL}/import-reminders`, {reminders: []});
+  await mockApi<ClosedTaskList>(page, `${API_URL}/closed-tasks`, {tasks: []});
   await mockApi<SupportBanner>(page, `${API_URL}/support-banner`, {text: null});
   await mockApi<LatestDataExportResponse>(page, `${API_URL}/data-exports/latest`, {export: null});
 }
