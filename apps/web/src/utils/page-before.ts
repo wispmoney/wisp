@@ -14,7 +14,10 @@ type PageBefore = z.infer<typeof pagesBeforeSchema>[number];
 
 const pathOf = ({pathname}: ParsedLocation) => pathname.replace(/(.)\/$/, '$1');
 
+let unsaved: PageBefore[] | null = null;
+
 function savedPages(): PageBefore[] {
+  if (unsaved) return unsaved;
   try {
     return pagesBeforeSchema.parse(JSON.parse(readStorage('session', PAGES_BEFORE_KEY) ?? '[]'));
   } catch {
@@ -27,7 +30,12 @@ const pageOf = (pages: PageBefore[], {state}: ParsedLocation) =>
 
 export const pageBefore = (shown: ParsedLocation) => pageOf(savedPages(), shown);
 
-export const forgetPagesBefore = () => writeStorage('session', PAGES_BEFORE_KEY, null);
+function savePages(pages: PageBefore[] | null) {
+  const isSaved = writeStorage('session', PAGES_BEFORE_KEY, pages && JSON.stringify(pages));
+  unsaved = isSaved ? null : pages;
+}
+
+export const forgetPagesBefore = () => savePages(null);
 
 export function rememberPagesBefore(router: {
   subscribe: AnyRouter['subscribe'];
@@ -46,6 +54,6 @@ export function rememberPagesBefore(router: {
     if (!before) return;
     const kept = isReplaced ? pages.filter((page) => page !== before) : pages;
     const next = [...kept, {...before, entry}].slice(-ENTRIES_KEPT);
-    writeStorage('session', PAGES_BEFORE_KEY, JSON.stringify(next));
+    savePages(next);
   });
 }
