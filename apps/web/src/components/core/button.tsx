@@ -2,6 +2,7 @@ import {Link, type LinkComponentProps} from '@tanstack/react-router';
 import {LoaderCircle} from 'lucide-react';
 import type {ComponentProps, MouseEvent, ReactNode} from 'react';
 
+import {useIgnoresPressBegunWhile} from '@/hooks/use-press-while-locked';
 import {cn} from '@/utils/cn';
 
 import {MoneyWords} from './figure';
@@ -310,6 +311,8 @@ export function Button({
 }: ButtonProps) {
   const reason = busy ? undefined : whyOff;
   const isOff = disabled || reason !== undefined;
+  const isUnavailable = isOff || busy || locked || String(props['aria-disabled']) === 'true';
+  const ignoresLockedPress = useIgnoresPressBegunWhile(isUnavailable);
   const waitingLabel = busyLabel || undefined;
   const retries = failed === true && !busy && !locked && !isOff;
   const spinner = <LoaderCircle aria-hidden className='motion-safe:animate-spin' />;
@@ -401,6 +404,7 @@ export function Button({
         BLEEDS[bleeds],
         className,
       )}
+      {...ignoresLockedPress}
       {...props}
     >
       {waitsAt ? inPlace : stacked}

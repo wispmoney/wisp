@@ -41,8 +41,9 @@ async function countTimesOff(button: Locator) {
   const times = await button.evaluateHandle((element) => {
     const seen = {off: 0};
     new MutationObserver(() => {
-      if ((element as HTMLButtonElement).disabled) seen.off += 1;
-    }).observe(element, {attributeFilter: ['disabled']});
+      if (element.matches(":disabled, [aria-disabled='true']:not([aria-busy='true'])"))
+        seen.off += 1;
+    }).observe(element, {attributeFilter: ['disabled', 'aria-disabled', 'aria-busy']});
     return seen;
   });
   return () => times.evaluate(({off}) => off);
