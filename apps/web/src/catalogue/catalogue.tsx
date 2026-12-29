@@ -2079,7 +2079,7 @@ export function Catalogue() {
             </div>
           </Specimen>
           <Specimen state='Mark of a bank: initials, a logo, in a row, no name'>
-            <div className='flex gap-3'>
+            <div className='flex items-start gap-3'>
               <span data-sample='bank-mark-initials'>
                 <BankMark name='Wide Mwsample' />
               </span>
