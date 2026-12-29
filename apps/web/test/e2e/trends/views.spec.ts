@@ -1,4 +1,4 @@
-import type {Page, Request} from '@playwright/test';
+import type {Locator, Page, Request} from '@playwright/test';
 import type {BankConnection, ScopedBankBalanceTrend} from '@wisp/contracts';
 
 import {HOME_NOW, USUAL_SPENDING, cashFlowBankData, paid} from '../../data/home-bank-data.data';
@@ -253,8 +253,8 @@ test('data that stops inside an ended period says so, and dates the balance', as
     /^€1,990\.00 less than on 31 Aug/,
   ]);
   await page.goto('/trends?view=balance');
-  await expect(page.getByRole('region', {name: 'No data for November 2026 yet'})).toContainText(
-    'Your data ends on 20 September 2026.',
+  await expect(page.getByRole('region', {name: 'Balance in November 2026'})).toContainText(
+    'No data yetYour data ends on 20 September 2026.Show September 2026',
   );
 });
 
@@ -478,6 +478,17 @@ test('when the banks can’t be read, every view still shows its figures, and an
   await expect(rows.last()).toContainText('€900.00');
 });
 
+const gapAfterChevron = (line: Locator) =>
+  line.locator('button svg').evaluate((icon) => {
+    const words = document.createTreeWalker(icon.closest('p')!, NodeFilter.SHOW_TEXT);
+    words.currentNode = icon;
+    const next = document.createRange();
+    next.setStart(words.nextNode()!, 0);
+    next.setEnd(next.startContainer, 1);
+    const drawn = icon.firstElementChild!.getBoundingClientRect();
+    return next.getBoundingClientRect().left - drawn.right;
+  });
+
 test('days between two statements have no balance and break the line, balances on both sides of them are compared, and an unfinished left over names them, also when spending cannot load', async ({
   page,
   freshAccount: _account,
@@ -521,6 +532,7 @@ test('days between two statements have no balance and break the line, balances o
   await page.goto('/trends?view=balance&interval=custom&period=2026-10-07&to=2026-10-14');
   const balance = viewed(page, 'balance');
   await expect(balance.delta).toHaveText(`Not compared with 6 Oct. ${gap} 6 Oct`);
+  expect(await gapAfterChevron(balance.delta)).toBeLessThan(1);
   await expect(breakdownRows(page, 'By account')).toContainText('€906.50');
 
   await page.goto('/trends?view=balance&interval=custom&period=2026-10-01&to=2026-10-05');
@@ -570,21 +582,21 @@ for (const {view, choice, against, before} of [
     await expect(compareWith(page)).toBeFocused();
   });
 
-for (const {view, nothing, title} of [
+for (const {view, nothing, name} of [
   {
     view: 'income',
-    nothing: 'Your income appears here once your first transactions arrive.',
-    title: 'No income for March 2020',
+    nothing: 'Your income appears here once your transactions arrive.',
+    name: 'Income',
   },
   {
     view: 'left-over',
-    nothing: 'What is left over appears here once your first transactions arrive.',
-    title: 'No data for March 2020',
+    nothing: 'What is left over appears here once your transactions arrive.',
+    name: 'Left over',
   },
   {
     view: 'balance',
-    nothing: 'Your balance appears here once your first transactions arrive.',
-    title: 'No balance for March 2020',
+    nothing: 'Your balance appears here once your transactions arrive.',
+    name: 'Balance',
   },
 ] as const)
   test(`${view} without any history says so, and before it says when it starts`, async ({
@@ -592,11 +604,13 @@ for (const {view, nothing, title} of [
     bankData,
   }) => {
     await openTrends(page, bankData, {accounts: [{}]}, `/trends?view=${view}`);
-    await expect(page.getByRole('region', {name: 'No history yet'})).toContainText(nothing);
+    await expect(page.getByRole('region', {name: `${name} in `})).toContainText(
+      `No data yet${nothing}`,
+    );
     await bankData(cashFlowBankData());
     await page.goto(`/trends?view=${view}&period=2020-03-01`);
-    await expect(page.getByRole('region', {name: title})).toContainText(
-      'Your data starts on 1 December 2024.',
+    await expect(page.getByRole('region', {name: `${name} in March 2020`})).toContainText(
+      'No data this far backYour data starts on 1 December 2024.',
     );
   });
 
@@ -680,7 +694,9 @@ test('past midnight into a new month, no figure of the month before stands under
   } finally {
     release();
   }
-  await expect(page.getByRole('region', {name: 'No data for December 2026 yet'})).toBeVisible();
+  await expect(page.getByRole('region', {name: 'Left over in December 2026'})).toContainText(
+    'No data yet',
+  );
 });
 
 for (const {which, isEarlierOne, failed} of [

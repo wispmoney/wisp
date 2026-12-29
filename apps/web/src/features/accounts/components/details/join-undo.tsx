@@ -57,7 +57,7 @@ export function JoinUndo({account}: {account: BankAccount}) {
   return (
     <div className='flex flex-col gap-1.5 pb-4 text-detail text-ink-quiet'>
       {refused && (
-        <p role='alert' className='text-balance'>
+        <p role='alert' className='text-pretty'>
           {refused.why}
         </p>
       )}

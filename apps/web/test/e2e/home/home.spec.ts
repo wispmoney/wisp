@@ -1,5 +1,4 @@
 import type {Locator, Page} from '@playwright/test';
-import type {TestBankDataRequest} from '@wisp/contracts';
 
 import {
   HOME_NOW,
@@ -9,9 +8,8 @@ import {
   inLargeForints,
   lateSavingsHome,
   toCategorize,
-  waitingToCategorize,
 } from '../../data/home-bank-data.data';
-import {API_URL, expect, home, sidebar, test} from '../../fixtures';
+import {API_URL, expect, home, sidebar, test, toDo} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {holdRequests} from '../../utils/api-mocks';
 import {
@@ -23,6 +21,7 @@ import {
   expectLoaded,
   expectNoHorizontalOverflow,
   layoutShifts,
+  outside,
 } from '../../utils/layout';
 
 test('Home ignores connections that never finished authorizing', async ({page, bankData}) => {
@@ -39,7 +38,7 @@ test.describe('Home', () => {
     for (const bank of lateSavingsHome()) await bankData(bank);
   });
 
-  test('shows the month against the usual up to the last day every account covers, the dated balance, and what to categorize', async ({
+  test('shows the month against the usual up to the last day every account covers, the dated balance, and how much there is to do', async ({
     page,
   }) => {
     await page.clock.setFixedTime(OCTOBER_NOW);
@@ -51,11 +50,14 @@ test.describe('Home', () => {
     await expect(home(page).delta).toHaveText('€15.00 more than usual Usual €950.00');
     await expect(home(page).balance).toContainText('Total balance€7,584.60Updated 2 Oct');
 
-    const needs = home(page).section('Needs you');
-    await expect(needs).toContainText('2 uncategorized');
     await expectAccessible(page);
-    await needs.getByRole('link', {name: 'Categorize'}).click();
-    await expect(page).toHaveURL(/\/transactions\?uncategorized=true$/);
+    await expect(toDo(page).button).toHaveAccessibleName('To do, 3 open');
+    await toDo(page).open();
+    await expect(toDo(page).rows).toHaveText([
+      /^Import your Savings statement/,
+      /^2 uncategorized transactions/,
+      /^Set an import reminder/,
+    ]);
   });
 
   test('a month the data has not reached opens Home on the month that holds the last day every account covers', async ({
@@ -360,88 +362,8 @@ test.describe('Home on a phone', () => {
         .last();
       const [room, words] = await date.evaluate((el) => [el.clientWidth, el.scrollWidth]);
       expect(words).toBeLessThanOrEqual(room);
-      const [dateBox, button] = [await boxOf(date), await boxOf(home(page).phoneBalance)];
-      expect(dateBox.x + dateBox.width).toBeLessThanOrEqual(button.x + button.width);
+      expect(await outside(home(page).phoneBalance, 'small span')).toEqual([]);
       await expectNoHorizontalOverflow(page);
     });
-  });
-
-  async function openWaitingHome(
-    page: Page,
-    bankData: (data: TestBankDataRequest) => Promise<unknown>,
-  ) {
-    await bankData({
-      syncedAt: '2026-11-05T11:00:00.000Z',
-      accounts: [
-        {
-          transactions: [
-            toCategorize('2026-11-02', '-12.00', 'Example Kiosk'),
-            toCategorize('2026-11-03', '-8.00', 'Example Bakery'),
-          ],
-        },
-      ],
-    });
-    for (const part of waitingToCategorize()) await bankData(part);
-    await page.goto('/');
-    return home(page)
-      .section('Needs you')
-      .getByRole('listitem')
-      .filter({hasText: 'will be categorized'});
-  }
-
-  test('Needs you says how many transactions wait to be categorized and from which day, and opens them', async ({
-    page,
-    bankData,
-  }) => {
-    const waiting = await openWaitingHome(page, bankData);
-    for (const width of [390, 1440]) {
-      await page.setViewportSize({width, height: 844});
-      await expect(waiting).toContainText('1,240 transactions will be categorized from 3 Dec');
-      await expect(waiting).toContainText('You can choose their categories yourself now');
-      await expectNoHorizontalOverflow(page);
-    }
-    await waiting.getByRole('link', {name: 'Show'}).click();
-    await expect(page).toHaveURL(/\/transactions\?waiting=true/);
-  });
-
-  test('the note about waiting transactions stays closed after a reload', async ({
-    page,
-    bankData,
-  }) => {
-    const waiting = await openWaitingHome(page, bankData);
-    await waiting.getByRole('button', {name: 'Close'}).click();
-    await expect(waiting).toHaveCount(0);
-    await page.reload();
-    await expect(home(page).section('Needs you')).toContainText('2 uncategorized');
-    await expect(waiting).toHaveCount(0);
-  });
-
-  test('Needs you offers to choose the category of the one transaction that waits', async ({
-    page,
-    bankData,
-  }) => {
-    await bankData({
-      syncedAt: '2026-11-05T11:00:00.000Z',
-      accounts: [
-        {
-          transactions: [
-            {
-              amount: '-1.00',
-              bookingDate: '2026-11-04',
-              counterpartyName: 'Example Shop',
-              categoryStatus: 'PENDING',
-              categoryWaitingUntil: '2026-12-03',
-            },
-          ],
-        },
-      ],
-    });
-    await page.goto('/');
-    const waiting = home(page)
-      .section('Needs you')
-      .getByRole('listitem')
-      .filter({hasText: 'will be categorized'});
-    await expect(waiting).toContainText('1 transaction will be categorized from 3 Dec');
-    await expect(waiting).toContainText('You can choose its category yourself now');
   });
 });

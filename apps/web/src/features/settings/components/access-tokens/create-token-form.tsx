@@ -58,7 +58,7 @@ export function CreateTokenForm({
     return (
       <StepMovement step='token' place={1}>
         <div className='grid grid-cols-1 gap-4 font-text'>
-          <p className='text-copy text-balance text-ink-soft'>
+          <p className='text-copy text-pretty text-ink-soft'>
             Copy your access token now. You won&apos;t see it again.
           </p>
           <CopyField label='Access token' value={secret} copyLabel='Copy token' />

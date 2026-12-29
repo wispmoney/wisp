@@ -429,6 +429,8 @@ test('at 320px and 150% text, a review of seven categories shows every large amo
   await expect(all).toHaveAccessibleName(/€1,234,629\.89 in October$/);
   await expectTextInside(details.similar);
   const places = () => Promise.all([all, details.update, details.effect].map(boxOf));
+  // Playwright: a click first scrolls its target clear of the scroll padding, which a mouse doesn't.
+  await all.click({trial: true});
   const before = await places();
   await all.click();
   await expect(all).toHaveAccessibleName(/€1,234,629\.89 becomes €50\.00 in October$/);

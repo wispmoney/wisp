@@ -6,7 +6,7 @@ import {FailedLoad} from '@/components/core/failed-load';
 import {PageColumns, PageFrame, UnderTitleRow} from '@/components/core/page-columns';
 import {SidePlace} from '@/components/core/side-place';
 import {useWide} from '@/components/core/use-wide';
-import {MessagePlace} from '@/components/shared/message-place';
+import {LoneMessage, MessageAbove} from '@/components/shared/lone-message';
 import {Outline} from '@/components/shared/outline';
 import {usePageContent} from '@/components/shared/page-status';
 import {WaitingPage} from '@/components/shared/waiting-message';
@@ -23,8 +23,8 @@ import {FirstFetchMessage} from '@/features/banking/components/first-fetch-messa
 import {attentionCount, coveredThroughOf} from '@/features/banking/utils/account-freshness';
 import {groupAccounts, importedBesideSync} from '@/features/banking/utils/account-groups';
 import {isConnectedBank, isFileConnection} from '@/features/banking/utils/bank-sync-status';
-import {failedFirstFetch, isArriving} from '@/features/banking/utils/first-fetch';
-import {outlineLookOf, withoutCurrency} from '@/features/banking/utils/page-state';
+import {failedFirstFetch, hasAnswered} from '@/features/banking/utils/first-fetch';
+import {isMessageAlone, withoutCurrency} from '@/features/banking/utils/page-state';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {
   asksForCurrency,
@@ -148,14 +148,12 @@ function Accounts({search}: AccountsPageProps) {
   const {groups, hidden, total: sum} = groupAccounts(connections, now, bankSync);
   const total = isRead ? sum : null;
   const isBlank = isRead && groups.length === 0 && hidden.length === 0;
-  const isAwaited =
-    connections.some(isArriving) &&
-    entries.every(
-      ({account, connection}) => isArriving(connection) && account.currentBalanceAmount === null,
-    );
+  const hasReceived = entries.some(
+    ({account, connection}) => hasAnswered(connection) || account.currentBalanceAmount !== null,
+  );
   const state = usePageState({
     ...currency,
-    hasData: isRead ? !isBlank && !isAwaited : undefined,
+    hasData: isRead ? hasReceived : undefined,
   });
   const waits = isPending || (isRead && state.is === 'unread');
   const recalculating = state.is === 'recalculating';
@@ -163,18 +161,26 @@ function Accounts({search}: AccountsPageProps) {
   const failed = connections.filter((one) => isConnectedBank(one) && failedFirstFetch(one));
   const isFailureNamed =
     failed.length > 0 && ['data', 'bankFailed'].includes(withoutCurrency(state).is);
-  const isOutline = isFirstFetch || (isBlank && !waits);
-  usePageContent(isRead && !waits && !isOutline && !recalculating);
+  const isMainMessage = !waits && (isMessageAlone(state) || (isBlank && !isFirstFetch));
+  const isAlone = isMainMessage && isBlank;
+  const isOutline = isFirstFetch && !isMainMessage;
+  const isAsking = Boolean(currency.settings && asksForCurrency(currency.settings));
+  usePageContent(
+    isRead && !waits && (!isMainMessage || isAsking) && !isAlone && !isOutline && !recalculating,
+  );
   const bankFailure = isFailureNamed && (
     <FirstFetchFailedMessage page='accounts' connections={failed} />
   );
-  const {settings} = currency;
   const message = () => {
     if (waits) return undefined;
-    if (state.is === 'firstFetch') return <FirstFetchMessage connections={state.connections} />;
-    if (isBlank) return isFailureNamed ? bankFailure : <AddFirstData page='accounts' />;
+    if (state.is === 'firstFetch')
+      return <FirstFetchMessage page='accounts' connections={state.connections} />;
+    if (state.is === 'bankFailed')
+      return <FirstFetchFailedMessage page='accounts' connections={state.connections} />;
+    if (isBlank && isFailureNamed) return bankFailure;
+    if (isBlank || state.is === 'nothing') return <AddFirstData page='accounts' />;
     if (recalculating) return <RecalculatingTotals currency={state.currency} />;
-    if (settings && asksForCurrency(settings)) return <ReportingCurrencySetup />;
+    if (isAsking) return <ReportingCurrencySetup />;
     return currencyNote && <CurrencyNote {...currencyNote} />;
   };
   const entry = accountId ? entries.find(({account}) => account.id === accountId) : undefined;
@@ -193,8 +199,7 @@ function Accounts({search}: AccountsPageProps) {
       resetScroll: false,
     });
 
-  const isMixRead =
-    isRead && !waits && !isOutline && !recalculating && !(settings && asksForCurrency(settings));
+  const isMixRead = isRead && !waits && !isOutline && !recalculating && !isAsking;
   const mix = isMixRead ? accountMix(shownAccounts(connections)) : null;
   const mixRows = mix ? mix.counted.length + mix.left.length : 0;
   const mixSize = useKnownSize('accountMix', isMixRead ? mixRows : undefined);
@@ -229,14 +234,17 @@ function Accounts({search}: AccountsPageProps) {
     if (failure) return <FailedLoad size='page' title="Couldn't load accounts" failure={failure} />;
     if (isOutline)
       return (
-        <Outline look={outlineLookOf(state)}>
+        <Outline>
           <AccountsBones {...line} />
         </Outline>
       );
     return (
       <AccountsList
+        isAsking={isAsking}
         recalculating={recalculating}
-        bankFailure={bankFailure}
+        bankFailure={state.is !== 'bankFailed' && bankFailure}
+        isFailureNamed={isFailureNamed}
+        hasNothingYet={!hasReceived}
         connections={connections}
         isPending={waits}
         awaitsCoverage={awaitsCoverage}
@@ -261,8 +269,12 @@ function Accounts({search}: AccountsPageProps) {
         <PageColumns
           main={
             <UnderTitleRow title={title}>
-              <MessagePlace className='pt-2 pb-6'>{message()}</MessagePlace>
-              {list()}
+              {isMainMessage ? (
+                <LoneMessage>{message()}</LoneMessage>
+              ) : (
+                <MessageAbove>{message()}</MessageAbove>
+              )}
+              {!isAlone && list()}
             </UnderTitleRow>
           }
           side={

@@ -1,6 +1,6 @@
 import {IMPORT_REMINDER_LAST_DAY} from '@wisp/contracts';
 import {ChevronDown} from 'lucide-react';
-import {useState} from 'react';
+import {type Ref, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {DayGrid} from '@/components/core/day-grid';
@@ -14,11 +14,13 @@ export function ReminderDay({
   saving,
   locked,
   onChange,
+  ref,
 }: {
   day: number | null;
   saving: boolean;
   locked: boolean;
   onChange: (day: number) => void;
+  ref?: Ref<HTMLButtonElement>;
 }) {
   const online = useIsOnline();
   const [open, setOpen] = useState(false);
@@ -26,6 +28,7 @@ export function ReminderDay({
   return (
     <>
       <Button
+        ref={ref}
         variant='text'
         trailingIcon={<ChevronDown aria-hidden />}
         busy={saving}

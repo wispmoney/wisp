@@ -9,7 +9,11 @@ import {
   decidedWords,
   questionAfter,
 } from '../../src/features/file-import/utils/duplicate-answers';
-import {firstRowsOf, neverSentGroups} from '../../src/features/file-import/utils/never-sent-rows';
+import {
+  firstRowsOf,
+  neverSentGroups,
+  neverSentRowTitle,
+} from '../../src/features/file-import/utils/never-sent-rows';
 import {candidate} from '../data/bank-import-doubtful-row.data';
 import {fileRow} from '../data/bank-import-file-row.data';
 import {hideAmounts} from './amounts-switch';
@@ -97,6 +101,30 @@ test('rows a bank never sent are grouped biggest first, and a page of them ends 
   expect(shownAt(9)).toEqual([
     ['Example Shop', ['2', '3', '4']],
     ['Example Fee', ['1']],
+  ]);
+});
+
+test('a row a bank never sent is named after its payee, and under a heading with that name by its description', () => {
+  const neverSent = (id: string, counterpartyName: string | null): BankImportNeverSentRow => ({
+    id,
+    kind: 'not_in_bank',
+    bankAccountId: 'account',
+    row: {...fileRow({...payment, description: 'Card payment'}), counterpartyName},
+  });
+  const groups = neverSentGroups([
+    neverSent('1', 'Example Shop'),
+    neverSent('2', 'Example Market'),
+    neverSent('3', null),
+    neverSent('4', 'Example Pocket'),
+    neverSent('5', 'Example Pocket'),
+  ]);
+  expect(
+    groups.map((group) => [group.label, group.rows.map((row) => neverSentRowTitle(row, group))]),
+  ).toEqual([
+    ['Example Pocket', ['Card payment', 'Card payment']],
+    ['Card payment', ['Card payment']],
+    ['Example Market', ['Example Market']],
+    ['Example Shop', ['Example Shop']],
   ]);
 });
 

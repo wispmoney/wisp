@@ -18,6 +18,7 @@ import {
   routeBankConnectionsApi,
 } from '../../utils/api-mocks';
 import {
+  allOf,
   animationsSettled,
   atDoubleText,
   atLargeText,
@@ -547,7 +548,7 @@ test.describe('on a phone', () => {
       'TagsAny',
       'Category sourceAny',
     ]);
-    for (const facet of await sheet.facets.all())
+    for (const facet of await allOf(sheet.facets))
       expect((await boxOf(facet)).height).toBeGreaterThanOrEqual(44);
     await expect(sheet.show).toHaveText('Show 4 transactions');
     await sheet.open('Type');

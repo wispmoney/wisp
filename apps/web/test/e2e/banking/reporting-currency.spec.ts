@@ -32,6 +32,7 @@ import {chooseDeleteEverything} from '../../utils/bank-connections';
 import {nextFrames, reopenTab, watchConnections} from '../../utils/bank-refresh';
 import {expectHomeOpensInPlace} from '../../utils/grey-rows';
 import {
+  allOf,
   boxOf,
   expectLoaded,
   expectNoHorizontalOverflow,
@@ -579,13 +580,13 @@ test.describe('choosing the main currency', () => {
       const setup = page.getByRole('region', {name: QUESTION});
       await expect(currencyPicker(setup)).toHaveText('CZK · Czech Koruna');
       await expectNoHorizontalOverflow(page);
-      for (const button of await setup.getByRole('button').all()) {
+      for (const button of await allOf(setup.getByRole('button'))) {
         expect((await boxOf(button)).height).toBeGreaterThanOrEqual(44);
       }
     });
   }
 
-  test('before a main currency is chosen, Home and Upcoming ask for one over their outline, and Transactions lists its rows without totals', async ({
+  test('before a main currency is chosen, Home, Trends and Upcoming show the question under their title alone, Accounts lists its accounts without a total, and Transactions lists its rows without totals', async ({
     page,
     freshAccount: _account,
   }) => {
@@ -608,10 +609,30 @@ test.describe('choosing the main currency', () => {
     await expect(page.getByRole('region', {name: QUESTION})).toContainText('EUR and GBP');
     await expect(home(page).spending).toHaveCount(0);
     await expect(home(page).latest).toHaveCount(0);
-    await expect(home(page).outline).toHaveAttribute('data-outline', 'still');
-    await page.goto('/upcoming');
+    const main = page.getByRole('main');
+    const tops: number[] = [];
+    const top = async () => (await boxOf(page.getByRole('region', {name: QUESTION}))).y;
+    for (const [path, name] of [
+      ['/', 'Home'],
+      ['/trends', 'Trends'],
+      ['/upcoming', 'Upcoming'],
+    ]) {
+      await page.goto(path);
+      await expect(page.getByRole('region', {name: QUESTION})).toBeVisible();
+      tops.push(await top());
+      await expect(main.getByRole('heading', {level: 1, name})).toBeVisible();
+      await expect(main.locator('[data-outline]')).toHaveCount(0);
+      await expect(
+        main.getByRole('button', {name: /^(Period|Accounts|All recurring)/}),
+      ).toHaveCount(0);
+      await expect(main.getByRole('tab').or(main.getByRole('radio'))).toHaveCount(0);
+    }
+    await page.goto('/accounts');
     await expect(page.getByRole('region', {name: QUESTION})).toBeVisible();
-    await expect(page.locator('[data-outline=still]').first()).toBeVisible();
+    tops.push(await top());
+    expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(1.5);
+    await expect(main.getByRole('button', {name: /NL91|GB29|Example/}).first()).toBeVisible();
+    await expect(main.getByRole('region', {name: 'Total balance'})).toHaveCount(0);
     await page.goto('/transactions');
     await expect
       .poll(() => visibleText(transactionList(page).totals))

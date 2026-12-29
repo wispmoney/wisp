@@ -4,6 +4,7 @@ import type {ComponentProps, MouseEvent, ReactNode} from 'react';
 
 import {cn} from '@/utils/cn';
 
+import {MoneyWords} from './figure';
 import {
   IN_SENTENCE,
   LIST_LOOK,
@@ -102,7 +103,10 @@ const BLEEDS = {
   both: undefined,
   start: 'mr-0',
   end: 'ml-0',
-  words: cn('-mx-0.75 min-h-0 px-0.75 leading-[inherit] max-wide:hit-touch', IN_SENTENCE),
+  words: cn(
+    '-mx-0.75 min-h-0 px-0.75 leading-[inherit] max-wide:hit-touch [&>svg:last-child]:-mr-1',
+    IN_SENTENCE,
+  ),
 } as const;
 type FilledWidth = {width?: keyof typeof WIDTHS};
 
@@ -119,17 +123,36 @@ const LINK_LOOKS = {
   quiet: QUIET_LOOK,
 } as const;
 
+type LinkText = string | readonly (string | number)[];
+type LinkWordsProps = {trailingIcon?: ReactNode; children: LinkText};
+
+export function LinkWords({trailingIcon, children}: LinkWordsProps) {
+  const words = [children].flat().join('');
+  const lastWord = trailingIcon ? words.lastIndexOf(' ') + 1 : words.length;
+  return (
+    <span className='min-w-0 font-text'>
+      <MoneyWords size='link'>{words.slice(0, lastWord)}</MoneyWords>
+      {trailingIcon && (
+        <span className='whitespace-nowrap [&_svg]:ml-link-gap [&_svg]:inline [&_svg]:align-[-0.19em]'>
+          <MoneyWords size='link'>{words.slice(lastWord)}</MoneyWords>
+          {trailingIcon}
+        </span>
+      )}
+    </span>
+  );
+}
+
 export function TextLink({
   look = 'action',
   height = 'row',
   className,
+  trailingIcon,
   children,
   ...props
 }: Omit<LinkComponentProps<'a'>, 'children'> & {
   look?: keyof typeof LINK_LOOKS;
   height?: keyof typeof LINK_HEIGHTS;
-  children: ReactNode;
-}) {
+} & LinkWordsProps) {
   return (
     <Link
       data-variant={look === 'action' ? 'text' : undefined}
@@ -141,7 +164,7 @@ export function TextLink({
       )}
       {...props}
     >
-      <span className='flex min-w-0 items-center [gap:inherit]'>{children}</span>
+      <LinkWords trailingIcon={trailingIcon}>{children}</LinkWords>
     </Link>
   );
 }
@@ -215,15 +238,6 @@ export function InlineAnchor({
     <a {...INLINE_LINK} {...props}>
       <span>{children}</span>
     </a>
-  );
-}
-
-export function LinkEnd({icon, children}: {icon: ReactNode; children: ReactNode}) {
-  return (
-    <span className='whitespace-nowrap [&_svg]:ml-link-gap [&_svg]:inline [&_svg]:align-[-0.19em]'>
-      {children}
-      {icon}
-    </span>
   );
 }
 

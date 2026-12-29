@@ -17,11 +17,13 @@ import {
   accountsPage,
   addDataPage,
   expect,
+  home,
   sidebar,
   test,
   transactionList,
 } from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
+import {loseDollarRate} from '../../utils/accounts';
 import {
   bankProvider,
   fulfillError,
@@ -43,6 +45,8 @@ import {
   storeTheme,
   wheelPage,
 } from '../../utils/layout';
+import {coloursIn} from '../../utils/pixels';
+import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
 import {countAfterToasts} from '../../utils/toasts';
 
 const BANK = 'Example Bank';
@@ -202,6 +206,26 @@ test('opens an account in the panel without moving its row, and closing it by it
   await expect(page).toHaveURL('/');
 });
 
+test('the close button of an open account stays whole while its details scroll under it', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 500});
+  const accountId = await dailySpending(page, bankData);
+  await page.goto(`/accounts?accountId=${accountId}`);
+  const {panel, closePanel} = accountsPage(page);
+  await expect(panel.getByRole('region', {name: 'Transactions'})).toBeVisible();
+  await animationsSettled(panel);
+  const {x, y, width} = await boxOf(closePanel);
+  const topOfButton = () => coloursIn(page, {x: x + width / 2 - 3, y: y + 2, width: 6, height: 6});
+  const before = await topOfButton();
+  await panel.getByRole('heading', {name: 'Daily spending'}).hover();
+  await page.mouse.wheel(0, 60);
+  await expect(panel.locator('[data-edge-fade="top"][data-on]')).toBeAttached();
+  await animationsSettled(panel);
+  expect(await topOfButton()).toEqual(before);
+});
+
 test('with 3 months picked, an account’s panel lists all its transactions on Transactions', async ({
   page,
   bankData,
@@ -250,11 +274,12 @@ test.describe('the Accounts total on a 320px phone', () => {
       await expect(accounts.totalFigure).toHaveText(total);
     });
 
-  for (const {name, accountsShown, reason} of [
+  for (const {name, accountsShown, reason, hasRange} of [
     {
       name: 'names both currencies when neither can be converted into a main one',
       accountsShown: [checking, {...savings, currency: 'USD'}],
       reason: /^No total, because an exchange rate for EUR and USD is missing$/,
+      hasRange: true,
     },
     {
       name: 'says that no balance is known instead of a total',
@@ -263,12 +288,15 @@ test.describe('the Accounts total on a 320px phone', () => {
         {...savings, balance: undefined},
       ],
       reason: /^No balance known for \d/,
+      hasRange: false,
     },
   ])
     test(name, async ({page, bankData}) => {
+      expect((await chooseCurrencyElsewhere(page, 'GBP')).status()).toBe(200);
       const accounts = await show(page, bankData, accountsShown);
       await expect(accounts.total.getByRole('paragraph').filter({hasText: reason})).toBeVisible();
       await expect(accounts.totalFigure).toHaveCount(0);
+      await expect(accounts.balanceRange(accounts.total)).toHaveCount(hasRange ? 1 : 0);
     });
 
   test('shows zero balances and their total as €0.00', async ({page, bankData}) => {
@@ -295,6 +323,7 @@ test.describe('the Accounts total on a 320px phone', () => {
     bankData: BankData,
     balance: string,
     inEuros: string | null,
+    euros = [checking, savings],
   ) {
     await routeBankConnectionsApi(page, async (route) => {
       const response = await route.fetch();
@@ -318,8 +347,7 @@ test.describe('the Accounts total on a 320px phone', () => {
     });
     expect(chosen.ok()).toBe(true);
     const accounts = await show(page, bankData, [
-      checking,
-      savings,
+      ...euros,
       {name: 'Example Dollars', currency: 'USD', cashAccountType: 'CACC', balance},
     ]);
     return {accounts, usd: accounts.account('Example Dollars')};
@@ -354,16 +382,44 @@ test.describe('the Accounts total on a 320px phone', () => {
     await expect(accounts.totalFigure).toHaveText('€1,335.00');
   });
 
-  test('names the currency without an exchange rate instead of a total', async ({
+  test('names the currency without an exchange rate instead of a total, on Accounts, under its line since the last day with a total, and on Home', async ({
     page,
     bankData,
   }) => {
+    await loseDollarRate(page);
     const {accounts} = await showDollars(page, bankData, '50.00', null);
-    await expect(
-      accounts.total.getByText('No total, because an exchange rate for USD is missing'),
-    ).toBeVisible();
-    await expect(accounts.total.getByText(/^No /)).toHaveCount(1);
+    const reason = 'No total, because an exchange rate for USD is missing';
+    const said = accounts.total.getByText(/^No /).filter({visible: true});
+    await expect(said).toHaveText([
+      reason,
+      /^No total after \d+ \w+( \d{4})?, because an exchange rate for USD is missing$/,
+    ]);
     await expect(accounts.totalFigure).toHaveCount(0);
+    await expect(accounts.total.getByRole('slider')).toHaveAttribute('aria-valuetext', /€30\.00/);
+
+    await page.setViewportSize({width: 1280, height: 800});
+    await page.goto('/');
+    const {balance} = home(page);
+    await expect(balance).toContainText('—');
+    await expect(balance.getByText(reason)).toBeVisible();
+    await page.setViewportSize({width: 390, height: 844});
+    await expect(balance.getByText('No rate for USD', {exact: true})).toBeVisible();
+    await expect(balance).toHaveAccessibleName(new RegExp(`^${reason}`));
+    await expectNoHorizontalOverflow(page);
+  });
+
+  test('says why the line stops when only dollars without an exchange rate are left, beside their total', async ({
+    page,
+    bankData,
+  }) => {
+    await loseDollarRate(page);
+    const emptied = [checking, savings].map((account) => ({...account, balance: '0.00'}));
+    const {accounts} = await showDollars(page, bankData, '50.00', null, emptied);
+    await expect(accounts.totalFigure).toHaveText('$50.00');
+    await expect(accounts.total.getByText(/^No /).filter({visible: true})).toHaveText([
+      /^No total after \d+ \w+( \d{4})?, because an exchange rate for USD is missing$/,
+    ]);
+    await expect(accounts.total.getByRole('slider')).toHaveAttribute('aria-valuetext', /€30\.00/);
   });
 
   test('takes a negative dollar balance off the euro total by its converted amount', async ({

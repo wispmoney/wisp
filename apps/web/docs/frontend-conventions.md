@@ -6,13 +6,13 @@ Rules the frontend code follows but does not state. What screens show: `PRODUCT.
 
 Code imports only from its own folder and from lower layers.
 
-| Layer        | Holds                                                                                                                                                         |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Shared    | Components, charts, hooks and utilities that know no feature                                                                                                  |
-| 2. `banking` | Bank data every screen needs: requests, saved-data keys and refreshing, account and category names, logos                                                     |
-| 3. Parts     | What several screens use: `transactions`, `merchants`, `file-import`, `add-data`, `reporting-currency`, `notifications`, `support`, `install`, `quick-search` |
-| 4. Screens   | `home`, `trends`, `upcoming`, `accounts`, `settings`, `auth`, `operator`, each named after what the screen is called. They don't import each other            |
-| 5. App       | Navigation (`src/components/shell`) and routes                                                                                                                |
+| Layer        | Holds                                                                                                                                                                  |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Shared    | Components, charts, hooks and utilities that know no feature                                                                                                           |
+| 2. `banking` | Bank data every screen needs: requests, saved-data keys and refreshing, account and category names, logos                                                              |
+| 3. Parts     | What several screens use: `transactions`, `merchants`, `file-import`, `add-data`, `reporting-currency`, `notifications`, `support`, `install`, `quick-search`, `to-do` |
+| 4. Screens   | `home`, `trends`, `upcoming`, `accounts`, `settings`, `auth`, `operator`, each named after what the screen is called. They don't import each other                     |
+| 5. App       | Navigation (`src/components/shell`) and routes                                                                                                                         |
 
 - `eslint-rules/layers.js` places every folder. New code goes in the folders of this table. The catalogue may import anything.
 - A part imports another part only as `PART_IMPORTS` in `eslint.config.js` lists, one way and without loops. Move what both need to a lower layer before adding a pair.
@@ -86,14 +86,15 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 
 ## Phone layouts
 
-- On an upright Android phone, Wisp draws edge to edge (`src/utils/edge-to-edge.ts`), so the phone reports the strip under its gesture bar as `env(safe-area-inset-bottom)` instead of painting it light. Held sideways it does not: an installed app would run under the side camera cutout. Anything fixed to its bottom pads with that inset. iPhones keep the default and fill the home-indicator strip with the page background.
+- On an upright Android phone, Wisp draws edge to edge (`src/utils/edge-to-edge.ts`), so `env(safe-area-inset-bottom)` is the strip under its gesture bar, not painted light. Held sideways it does not: an installed app would run under the side camera cutout. Anything fixed to its bottom pads with that inset. iPhones keep the default and fill the home-indicator strip with the page background.
 - Touch targets inside composite controls still need 44px on phones; `DESIGN.md` names the one exception.
 - Phones cannot hover: no information only in a `title`.
-- Ordinary dialogs and drawers scroll all their content once the window is too short. A dialog that scrolls its own parts (a fixed header over a scrolling body) passes `ownScroll`.
+- Ordinary dialogs and drawers scroll whole once the window is too short; one that scrolls only its body, under a fixed header, passes `ownScroll`.
 
 ## Scrolling and secondary disclosures
 
-- Use the shared `ScrollArea` for scrollable content, the page scroller included: a gutterless bar for a mouse, a native scroller on touch screens (`pointer: coarse`). Signed in, the shell scrolls, never the window; on phones `src/components/shared/layout/phone-frame.tsx` holds what stays put. Native scrollers also stay for a list in a vaul drawer, which tells scroll from swipe only natively. Never add `::-webkit-scrollbar` rules: they make macOS Safari's overlay scrollbar permanent.
+- Use the shared `ScrollArea` for scrollable content, the page scroller included: a gutterless bar for a mouse, a native scroller on touch screens (`pointer: coarse`). Signed in, the shell scrolls, never the window; on phones `src/components/shared/layout/phone-frame.tsx` holds what stays put. Never add `::-webkit-scrollbar` rules: they make macOS Safari's overlay scrollbar permanent. A surface that scrolls names its colour with `ground-*`. Note fields don't fade: it would cover the line being typed.
+- Don't match a scrolling list with `:has()`: in Chromium, ticking a row then restyles the whole list.
 - A content-sized dialog with a maximum height constrains its ScrollArea with a `minmax(0,1fr)` grid row. Verify that wheel and touch reach the final action.
 - A long list asks for more rows before its end, where a failed page can be retried. One loaded whole uses `LoadedListEnd` with `useGrownList`; opened lists too. A failed first page shows the error state.
 - A long picker on a phone is one sheet with the likely value chosen. Never focus a search field yourself on touch screens. Weeks start Monday.
@@ -159,7 +160,7 @@ Every text a person reads follows the repository's `docs/wording.md`.
 - `invalidateBankDerivedData` (`src/features/banking/api/invalidate-bank-derived-data.ts`) lists every cache derived from bank transactions; a new derived query goes under one of its roots. Empty answers from before the first transactions are dropped: a section would stay closed until its new one lands.
 - A finished sync marks that data stale only when a connection leaves its in-progress status or its `lastSyncedAt` advances (`hasSyncAdvanced`), never on a first read or an unchanged poll.
 - Spending's reads on Home and Trends poll on `HOME_REFRESH_INTERVAL_MS`: categorization and currency conversion finish without a signal.
-- `src/utils/saved-data.ts` alone says whether data is from this page load or within the offline limit; the current account says whose it is; `useCurrentAccountId` keys per-person browser state (the waiting note, unfinished corrections). `src/utils/storage.ts` reads and writes browser storage, which may be refused; only the offline persister writes directly.
+- `src/utils/saved-data.ts` alone says whether data is from this page load or within the offline limit; the current account says whose it is; `useCurrentAccountId` keys per-person browser state (unfinished corrections). `src/utils/storage.ts` reads and writes browser storage, which may be refused; only the offline persister writes directly.
 - A changed reporting currency, from any tab or device, or its amounts becoming ready drops every cached money figure (`resetMoneyFigures`): old figures would be added to new ones under the new name. A money response naming another currency, or none, reads the settings again; one landing meanwhile is checked after it. The chooser checks the noted and the cached currency: a read can cache the new one before a choice's answer.
 - Figures by the owner's month, a merchant's included, are read with `readScoped` (Upcoming keeps calendar months): an answer with another start day than the account's waits for an account read. A changed day drops them (`watchMonthStart`).
 - Categorize reads under its own root, one key per opening: only a changed currency drops them.

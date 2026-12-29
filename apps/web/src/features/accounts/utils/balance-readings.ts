@@ -1,6 +1,11 @@
 import type {BankBalanceTrendPeriod, ScopedBankBalanceTrend} from '@wisp/contracts';
 
-import {knowsSameAccounts, unknownIn, withoutRate} from '@/features/banking/utils/known-accounts';
+import {
+  balancesOf,
+  knowsSameAccounts,
+  unknownIn,
+  withoutRate,
+} from '@/features/banking/utils/known-accounts';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
 import {toCents} from '@/utils/money';
 
@@ -87,8 +92,9 @@ export function balanceReadings(
     ? lineCurrency(trend, counted, now)
     : {currency: null, isOwn: false};
   const startOf = trend && historyStarts(trend);
+  const countedIds = counted.map(({id}) => id);
   const all = (trend?.periods ?? []).map((period): Point => {
-    const accounts = period.accounts.filter(({id}) => counted.some((one) => one.id === id));
+    const accounts = balancesOf(period, countedIds);
     const hasGap = accounts.some(({id, ownBalance}) => {
       const start = startOf?.(id);
       return ownBalance === null && start !== undefined && start <= period.end;
@@ -135,6 +141,15 @@ export function balanceReadings(
   const change = (compared: number | null) =>
     compared === null || !start ? undefined : {cents: compared, since: start.day.date};
 
+  const sinceLatest = latest ? points.slice(points.indexOf(latest) + 1).map(({day}) => day) : [];
+  const noRateAfter =
+    latest && sinceLatest.length > 0 && sinceLatest.every(({lacksRate}) => lacksRate)
+      ? {
+          date: latest.day.date,
+          accounts: sinceLatest[sinceLatest.length - 1].accountsWithoutRate,
+        }
+      : undefined;
+
   const last = points[points.length - 1];
   const isNowOnLine =
     now !== undefined && now.currency === currency && !!last && countsAllOf(counted, last);
@@ -148,6 +163,7 @@ export function balanceReadings(
     currency,
     days,
     since: start?.day.date,
+    noRateAfter,
     atRest,
     on: ({date, through, compared, carriedFrom}: BalanceLineDay): BalanceReading => ({
       date: carriedFrom ?? date,

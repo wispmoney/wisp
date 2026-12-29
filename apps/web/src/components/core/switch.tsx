@@ -41,7 +41,7 @@ const COLUMNS = {
   marked: 'grid-cols-[auto_minmax(0,1fr)_auto]',
   plain: 'grid-cols-[minmax(0,1fr)_auto]',
 };
-const WORDS = '-col-start-3 text-balance wrap-anywhere';
+const WORDS = '-col-start-3 wrap-anywhere';
 const BESIDE = 'row-start-1 row-end-3 self-center';
 const TRACK = cn('-col-start-2 h-switch-height w-switch-width rounded-full', BESIDE);
 
@@ -109,12 +109,18 @@ export function Switch({
   const words = (
     <>
       {mark && <span className={cn('col-start-1', BESIDE, DIMMED_WHILE_OFF)}>{mark}</span>}
-      <span id={labelId} className={cn(WORDS, 'row-start-1 text-row', DIMMED_WHILE_OFF)}>
+      <span
+        id={labelId}
+        className={cn(WORDS, 'row-start-1 text-row text-balance', DIMMED_WHILE_OFF)}
+      >
         {label}
       </span>
       <span
         id={detailId}
-        className={cn(WORDS, 'row-start-2 row-end-4 pt-0.75 text-detail text-ink-quiet')}
+        className={cn(
+          WORDS,
+          'row-start-2 row-end-4 pt-0.75 text-detail text-pretty text-ink-quiet',
+        )}
       >
         {failed !== undefined && <span className='sr-only'>{detail} </span>}
         {holdsFailureRoom && failure ? (

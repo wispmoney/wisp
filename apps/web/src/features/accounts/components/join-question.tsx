@@ -155,7 +155,7 @@ function Question({
       onClose={onClose}
       footer={
         <div className='flex w-full flex-col gap-2'>
-          <p className='text-detail text-balance text-ink-quiet'>
+          <p className='text-detail text-pretty text-ink-quiet'>
             <FailingLine failure={failure.inPlace}>{null}</FailingLine>
           </p>
           <CommitButton
@@ -172,7 +172,7 @@ function Question({
       }
       {...layer}
     >
-      <p className='pb-4 text-copy text-balance wrap-anywhere text-ink-soft'>
+      <p className='pb-4 text-copy text-pretty wrap-anywhere text-ink-soft'>
         {`Joining turns the two into one account. Your imported transactions stay, and new ones come from ${connection.aspspName}. For days in both, the bank's transactions are kept, with your categories, notes and tags. You can undo joining for an hour. Accounts you undo or leave unticked stay apart, and you won't be asked again.`}
       </p>
       {readFailure && (
@@ -235,7 +235,7 @@ function Imported({
   return (
     <span className='block text-ink'>
       <span className='block text-choice wrap-anywhere'>{name}</span>
-      <span className='block text-detail text-balance text-ink-quiet'>
+      <span className='block text-detail text-pretty text-ink-quiet'>
         <HoldRoom as='text' room={[line]}>
           {isRead ? line : 'Imported · … transactions'}
         </HoldRoom>
@@ -252,7 +252,7 @@ function Into({mark, title, detail, match}: Side & Pick<BankAccountJoinCandidate
       {mark}
       <span className='min-w-0'>
         <span className='block text-choice wrap-anywhere'>{title}</span>
-        <span className='block text-detail text-balance text-ink-quiet'>{detail}</span>
+        <span className='block text-detail text-pretty text-ink-quiet'>{detail}</span>
         <span className='block text-detail text-ink-quiet'>
           {match === 'iban' ? 'Same IBAN' : 'Same bank and currency'}
         </span>

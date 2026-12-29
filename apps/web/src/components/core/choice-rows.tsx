@@ -121,7 +121,7 @@ function RowChoice<Value extends string>({
           {title}
         </span>
         {detail && (
-          <span id={detailId} className='block text-detail text-balance text-ink-quiet'>
+          <span id={detailId} className='block text-detail text-pretty text-ink-quiet'>
             {detail}
           </span>
         )}

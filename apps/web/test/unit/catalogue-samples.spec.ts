@@ -41,7 +41,9 @@ const EXCEPTIONS = {
     Row: ['FittingText wraps'],
     WayBone: ['RowLine look=way'],
     DataTable: ['ScrollArea sideways'],
+    ScrollArea: ['ScrollEdge isAlsoWide'],
     Meter: ['ShareBar tone=problem'],
+    StepAction: ['FormMessage room'],
   },
 };
 const PROGRAM = {timeout: 60_000};

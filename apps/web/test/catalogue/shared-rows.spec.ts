@@ -3,6 +3,7 @@ import {type Locator, type Page, expect, test} from '@playwright/test';
 import {nextFrames} from '../utils/bank-refresh';
 import {openCatalogue as openSections} from '../utils/catalogue';
 import {
+  allOf,
   animationsSettled,
   atLargeText,
   atUsualText,
@@ -414,7 +415,7 @@ test('Try again on a page stands in its middle, and in every block 24 px from an
     const [first, second] = [await wordsAt(pair, 'Try again'), await wordsAt(pair, beside)];
     expect(second.left - first.right, name).toBeCloseTo(24, 0);
     const [retry, other] = await Promise.all(
-      (await pair.getByRole('button').all()).map((button) => pressArea(button)),
+      (await allOf(pair.getByRole('button'))).map((button) => pressArea(button)),
     );
     expect(other.left, name).toBeGreaterThanOrEqual(retry.right - 0.1);
   }
