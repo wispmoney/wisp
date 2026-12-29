@@ -10,7 +10,7 @@ import {opensNewTab} from '@/utils/opens-new-tab';
 
 import {barLabels} from './bar-labels';
 import {Bar} from './bar-marks';
-import {barPlaces} from './bar-shapes';
+import {barPlacer} from './bar-shapes';
 import {BarsFrame} from './bars-frame';
 import type {ChartLink} from './chart-link';
 import {ChartPin} from './chart-pin';
@@ -25,6 +25,7 @@ import {
   isKnown,
   nameOf,
   stateOf,
+  valuesBySeries,
   wordsOf,
 } from './period-bar';
 import {ChartRoom, GridLines, MissingPattern, PlotFrame} from './plot-frame';
@@ -176,12 +177,15 @@ function BarsPlot({
     height,
     places: labels,
   } = useRowPlaces(row, bars.map(({tick}) => tick).join('|'), barLabels);
-  const tickAt = (at: number) => bars[labels[at]?.index]?.tick;
+  const tickAt = (at: number) => {
+    const label = labels[at];
+    return label && bars[label.index]?.tick;
+  };
   const isNamed = (at: number) =>
-    at >= 0 && !(namesOnce && [tickAt(at - 1), bars[shown]?.tick].includes(tickAt(at)));
+    !(namesOnce && [tickAt(at - 1), bars[shown]?.tick].includes(tickAt(at)));
   const down = (cents: number) => (y(cents) / PLOT_HEIGHT) * height;
-  const [top, bottom] = [down(ticks[ticks.length - 1]), down(ticks[0])];
-  const places = barPlaces(width, bars.length, series.length);
+  const [top, bottom] = [down(Math.max(...ticks)), down(Math.min(...ticks))];
+  const placeOf = barPlacer(width, bars.length, series.length);
   const slot = width / Math.max(1, bars.length);
   const hatch = `url(#${ids}-hatch)`;
   const line = usual && usual.cents !== null ? down(usual.cents) : null;
@@ -207,13 +211,13 @@ function BarsPlot({
         )}
         {bars.map((bar, index) =>
           isKnown(bar) ? (
-            bar.values.map((cents, i) => (
+            valuesBySeries(bar, series).map(({series: one, value: cents}, i) => (
               <Bar
-                key={`${bar.key}-${series[i].tone}`}
-                series={series[i]}
+                key={`${bar.key}-${one.tone}`}
+                series={one}
                 state={bar.state}
                 isChosen={index === shown}
-                place={places[index][i]}
+                place={placeOf(index, i)}
                 base={down(0)}
                 end={down(cents)}
               />
@@ -253,7 +257,8 @@ function BarsPlot({
       >
         {bars.map(({key, tick}, index) => {
           const at = labels.findIndex((label) => label.index === index);
-          const placed = isNamed(at) && !covers(labels[at]) ? labels[at] : undefined;
+          const label = labels[at];
+          const placed = label && isNamed(at) && !covers(label) ? label : undefined;
           return (
             <span
               key={key}
@@ -333,9 +338,7 @@ export function BarsTable({
           cells: [
             <DetailedName key='name' name={bar.tick} detail={stateOf(bar)} />,
             ...(isKnown(bar)
-              ? [...bar.values, ...beside.map(({values}) => values[at])].map((value) =>
-                  wordsOf(value, null),
-                )
+              ? figuresOf(bar, {series, beside, at, currency}).map(({words}) => words)
               : ['No data']),
           ],
         }))}
