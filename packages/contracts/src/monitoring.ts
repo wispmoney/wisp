@@ -18,7 +18,7 @@ const KEPT_ROUTE_SEGMENT = /^(\$[A-Za-z]+|[a-z]+(-[a-z]+)*)$/;
  */
 export function routeTemplate(path: string): string {
 	const segments = path
-		.split(/[?#]/, 1)[0]
+		.replace(/[?#].*$/s, '')
 		.split('/')
 		.filter((segment) => segment !== '')
 		.map((segment) => (KEPT_ROUTE_SEGMENT.test(segment) ? segment : '$id'));
