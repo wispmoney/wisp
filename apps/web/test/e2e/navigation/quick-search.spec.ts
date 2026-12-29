@@ -658,9 +658,11 @@ test.describe('while an answer is on its way', () => {
       [...query.values()].includes('bookshop'),
     );
     const {field, layer} = await openQuickSearch(page);
+    await stopTimers(page);
     await field.fill('bookshop');
     await layer.getByRole('button', {name: 'Close'}).click();
     await page.clock.runFor(2000);
+    await page.clock.resume();
     await expect(layer).toHaveCount(0);
     await refocus(page);
     await openQuickSearch(page);
