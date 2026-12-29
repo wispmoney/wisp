@@ -33,8 +33,6 @@ import {camt053, statementFile} from '../../utils/statement-files';
 import {countAfterToasts} from '../../utils/toasts';
 import {authenticatorCode, turnOnThroughApi} from '../../utils/two-factor';
 
-const READ_ONLY = "Wisp can only read your accounts. It can't move money.";
-
 test('a new owner signs up, confirms, imports a first statement and ends on a filled Home', async ({
   page,
 }) => {
@@ -44,12 +42,13 @@ test('a new owner signs up, confirms, imports a first statement and ends on a fi
   await verifyEmailForm(page).heading.waitFor();
   await verifyEmailForm(page).enterCode(await EmailUtils.getVerificationCode(email));
 
-  const {root, skip, importStatements, setup} = addDataPage(page);
+  const {root, skip, connect, importStatements, setup} = addDataPage(page);
   await addDataPage(page).setupArrived();
   await expect(setup).toBeFocused();
   await expect(skip).toBeVisible();
   await expect(root.getByRole('link', {name: 'Wisp home'})).toBeVisible();
-  await expect(root.getByText(READ_ONLY)).toBeVisible();
+  await expect(connect).toContainText('New transactions arrive by themselves');
+  expect((await boxOf(connect)).height).toBeCloseTo((await boxOf(importStatements)).height, 0);
 
   await importStatements.click();
   await expect(root.getByText('Step 1 of 3', {exact: true})).toBeVisible();
@@ -269,6 +268,44 @@ test.describe('an open setup', () => {
 
     await page.goto('/add-data');
     await expect(start).toBeVisible();
+  });
+
+  test('before any data, "What happens with your data" opens the AI switch and the export in Settings in a new tab, and AI stays off once turned off', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const {root, setup} = addDataPage(page);
+    await page.goto('/add-data');
+    await root.getByRole('button', {name: 'What happens with your data'}).click();
+    const sheet = page.getByRole('dialog', {name: 'What happens with your data'});
+    const openSettings = async (sentence: string) => {
+      const opened = page.waitForEvent('popup');
+      await sheet
+        .getByRole('definition')
+        .filter({hasText: sentence})
+        .getByRole('link', {name: 'Settings'})
+        .click();
+      return opened;
+    };
+
+    const data = await openSettings('export your data');
+    await expect(data).toHaveURL(/\/settings\/data$/);
+    await expect(data.getByRole('button', {name: 'Export all data'})).toBeVisible();
+    await data.close();
+
+    const categorization = await openSettings('turn categorizing off');
+    await expect(categorization).toHaveURL(/\/settings\/categorization$/);
+    const aiSwitch = categorization.getByRole('switch', {name: /Categorize with AI/});
+    await expect(aiSwitch).toBeChecked();
+    await aiSwitch.click();
+    await expect(aiSwitch).toHaveAccessibleDescription(/^Off\./);
+    await categorization.reload();
+    await expect(aiSwitch).not.toBeChecked();
+    await categorization.close();
+
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(setup).toBeVisible();
   });
 
   test('a cancelled bank goes back into the setup, and a connected one ends it on Home', async ({

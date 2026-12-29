@@ -54,7 +54,18 @@ export function PopupContent({whole, onParts, className, children}: PopupContent
     onParts?.(partsOf(content.current!));
   }, [onParts, children]);
   useEffect(() => {
+    const foot = content.current!.querySelector(':scope > footer');
+    if (!onParts || !foot) return;
+    const sizes = new ResizeObserver(() => onParts(partsOf(content.current!)));
+    sizes.observe(foot);
+    return () => sizes.disconnect();
+  }, [onParts]);
+  const wasWhole = useRef(whole);
+  useEffect(() => {
     const scroller = content.current!;
+    const isPinnedAgain = wasWhole.current && !whole;
+    wasWhole.current = whole;
+    if (isPinnedAgain) scroller.querySelector('input:focus')?.scrollIntoView({block: 'nearest'});
     if (!whole) return;
     const keepTypingInView = () => {
       const field = scroller.querySelector('input:focus');

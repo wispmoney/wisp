@@ -1,6 +1,9 @@
 import type {ReactNode} from 'react';
+import {createPortal} from 'react-dom';
 
 import {FailingLine, type FailureInPlace} from '@/components/core/gives-way';
+
+import {useSettingsFormFoot} from './use-settings-form';
 
 export function SettingsFormActions({
   failure,
@@ -11,16 +14,19 @@ export function SettingsFormActions({
   line?: ReactNode;
   children: ReactNode;
 }) {
+  const {foot} = useSettingsFormFoot();
   return (
-    <div className='grid grid-cols-1 gap-2'>
-      {failure && (
-        <div className='text-copy text-pretty text-ink-soft'>
-          <FailingLine failure={failure}>{line}</FailingLine>
-        </div>
-      )}
-      <div className='flex flex-col gap-2 pt-1 md:flex-row-reverse md:*:only:w-full'>
-        {children}
-      </div>
-    </div>
+    foot &&
+    createPortal(
+      <div className='grid grid-cols-1 gap-2 font-text'>
+        {failure && (
+          <div className='text-copy text-pretty text-ink-soft'>
+            <FailingLine failure={failure}>{line}</FailingLine>
+          </div>
+        )}
+        <div className='flex flex-col gap-2 md:flex-row-reverse md:*:only:w-full'>{children}</div>
+      </div>,
+      foot,
+    )
   );
 }

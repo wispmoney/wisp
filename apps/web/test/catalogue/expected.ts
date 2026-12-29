@@ -1812,6 +1812,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {
       sample: SHEET,
+      opener: 'centred-open',
+      part: 'p',
+      both: {fontSize: 14.4, textAlign: 'center'},
+      ...paint('color', INK_SOFT),
+    },
+    {
+      sample: SHEET,
       opener: 'locked-layer-open',
       closedBy: 'The answer arrives',
       part: 'header button',

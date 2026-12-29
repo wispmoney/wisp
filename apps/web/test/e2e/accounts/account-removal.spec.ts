@@ -13,7 +13,14 @@ import {
 } from '../../utils/api-mocks';
 import {reopenTab, watchConnections} from '../../utils/bank-refresh';
 import {pauseInstalledClock} from '../../utils/clock';
-import {animationsSettled, boxOf, expectOnPaper, expectTheme, storeTheme} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectOnPaper,
+  expectTheme,
+  layoutShifts,
+  storeTheme,
+} from '../../utils/layout';
 import {sent} from '../../utils/sent-requests';
 import {
   EXAMPLE_IBAN,
@@ -434,8 +441,11 @@ test.describe('removing a bank connection', () => {
     await chooseDeleteEverything(page);
     const confirm = accounts.confirmRemoval;
     const failed = page.getByText(REMOVAL_FAILED);
+    await animationsSettled(accounts.removal);
+    const place = await boxOf(confirm);
     await confirm.click();
     await expect(accounts.removal.getByRole('alert')).toHaveText(REMOVAL_FAILED);
+    expect(layoutShifts(place, await boxOf(confirm))).toEqual([]);
     expect(await countAfterToasts(page, failed)).toBe(1);
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
 

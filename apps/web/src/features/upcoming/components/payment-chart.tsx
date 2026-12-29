@@ -23,15 +23,14 @@ export function PaymentChart({
   picked,
   onPick,
   onPoint,
-  onTable,
 }: ChartProps & {
   picked: number | null;
   onPick: (index: number | null) => void;
   onPoint: (index: number | null) => void;
-  onTable: () => void;
 }) {
   return (
     <PeriodBars
+      tableInHeading
       {...drawingOf(series)}
       bars={barsOf(points)}
       at={picked ?? points.length - 1}
@@ -39,7 +38,6 @@ export function PaymentChart({
       onPick={onPick}
       onPoint={onPoint}
       label={chartSummary(series, points)}
-      onTable={onTable}
     />
   );
 }

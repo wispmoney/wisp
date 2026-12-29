@@ -5,7 +5,7 @@ import {expect, home, monthStart, test} from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {runClock} from '../../utils/clock';
-import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
+import {animationsSettled, atLargeText, boxOf, layoutShifts} from '../../utils/layout';
 import {refocus} from '../../utils/saved-data';
 import {countAfterToasts, swipeToastAway, toasts} from '../../utils/toasts';
 import {shownPeriod, startMonthOn} from '../../utils/trends';
@@ -50,10 +50,16 @@ test('a chosen day shows the month it makes, and Home and Trends then count that
   await expect(row).toContainText('1st');
   await row.click();
   await expect(day('1st')).toBeChecked();
+  await expect(sheet).toHaveAccessibleDescription(
+    'Months of spending and income run from this day.',
+  );
   await expect(sheet).toContainText('1 – 31 Oct');
+  await animationsSettled(sheet);
+  const saveBefore = await boxOf(save);
   await day('31st').click();
   await expect(sheet).toContainText('30 Sep – 30 Oct');
   await expect(sheet).toContainText('A shorter month starts on its last day.');
+  expect(layoutShifts(saveBefore, await boxOf(save))).toEqual([]);
   await day('25th').click();
   await expect(sheet).toContainText('25 Sep – 24 Oct');
   await expect(sheet).not.toContainText('A shorter month');
@@ -71,15 +77,25 @@ test('a chosen day shows the month it makes, and Home and Trends then count that
   await expect(row).toContainText('25th');
 });
 
-for (const width of [320, 1440])
+for (const {width, height} of [
+  {width: 320, height: 844},
+  {width: 1440, height: 900},
+])
   test(`at ${width}px a save that fails or can't be sent keeps the old day, says why in the sheet and moves nothing`, async ({
     page,
     freshAccount: _account,
   }) => {
-    await page.setViewportSize({width, height: 900});
+    await page.setViewportSize({width, height});
     await page.goto('/settings/profile');
     const {row, sheet, day, save, submit} = monthStart(page);
     await row.click();
+    await atLargeText(page, async () => {
+      await animationsSettled(sheet);
+      const large = await boxOf(sheet);
+      await day('31st').click();
+      expect(layoutShifts(large, await boxOf(sheet))).toEqual([]);
+      await expect(save).toBeInViewport({ratio: 1});
+    });
     await day('10th').click();
     await animationsSettled(sheet);
     const places = async () => ({
@@ -135,23 +151,25 @@ test('on a short phone an arrow key brings a day clear of the fade, and a key th
       let scroller = element.parentElement!;
       while (!/auto|scroll/.test(getComputedStyle(scroller).overflowY))
         scroller = scroller.parentElement!;
-      scroller.scrollBy(
-        0,
-        element.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 16,
-      );
+      const placeInView = () =>
+        element.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+      // Safari: scrolls to whole pixels only and cuts off the rest, so the day has to stand on one.
+      const place = scroller.scrollTop + placeInView();
+      const {paddingTop} = getComputedStyle(scroller);
+      scroller.style.paddingTop = `${parseFloat(paddingTop) + Math.ceil(place) - place}px`;
+      scroller.scrollBy(0, placeInView() - 16);
     });
   await bringUnderFade();
-  await expect.poll(roomUnderFade).toBeLessThan(0);
+  await expect.poll(roomUnderFade).toBeCloseTo(-8, 1);
   await page.keyboard.press('ArrowUp');
   await expect(first).toBeFocused();
-  await expect.poll(roomUnderFade).toBeGreaterThanOrEqual(4);
+  await expect.poll(roomUnderFade).toBeCloseTo(4, 1);
 
   await bringUnderFade();
-  await expect.poll(roomUnderFade).toBeLessThan(0);
-  const under = await roomUnderFade();
+  await expect.poll(roomUnderFade).toBeCloseTo(-8, 1);
   await page.keyboard.press('Space');
   await nextFrames(page);
-  expect(await roomUnderFade()).toBeCloseTo(under, 0);
+  expect(await roomUnderFade()).toBeCloseTo(-8, 1);
 });
 
 test('a day chosen on another device reaches the open Home with its figures, and the old name never stands over them', async ({

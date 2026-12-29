@@ -15,13 +15,30 @@ const POINTS = [
   ["Where it's stored", 'In the EU.'],
   [
     'What an AI service does',
-    "It sorts transactions into categories, partly in the United States. Email addresses, IBANs and card numbers are removed first, but a name in a payment's text is sent with it. The service doesn't train its models on your data. You can turn categorizing off in Settings. Finding merchants and reading unknown files still use AI.",
+    <>
+      It sorts transactions into categories, partly in the United States. Email addresses, IBANs and
+      card numbers are removed first, but a name in a payment&apos;s text is sent with it. The
+      service doesn&apos;t train its models on your data. You can turn categorizing off in{' '}
+      <SettingsLink to='/settings/categorization' />. Finding merchants and reading unknown files
+      still use AI.
+    </>,
   ],
   [
     'How to take it or delete it',
-    'You can export your data and delete your account yourself in Settings. Backups are deleted within 45 days.',
+    <>
+      You can export your data and delete your account yourself in{' '}
+      <SettingsLink to='/settings/data' />. Backups are deleted within 45 days.
+    </>,
   ],
 ] as const;
+
+function SettingsLink({to}: {to: '/settings/categorization' | '/settings/data'}) {
+  return (
+    <InlineLink to={to} target='_blank'>
+      Settings
+    </InlineLink>
+  );
+}
 
 export function YourData({
   onOpen,

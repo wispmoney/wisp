@@ -4,7 +4,6 @@ import {longDayLabel} from '@/utils/day-labels';
 
 export const SETUP_TITLE = 'Your accounts in one place';
 export const SKIP_SETUP = 'Skip for now';
-export const READ_ONLY = "Wisp can only read your accounts. It can't move money.";
 export const OTHER_WAYS = 'Other ways to add data';
 
 const nameOf = (bankId: string) => {

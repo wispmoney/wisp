@@ -145,6 +145,12 @@ function shifts(before: unknown, after: unknown, path: string): string[] {
   return Object.is(before, after) ? [] : [`${path}: ${String(before)} → ${String(after)}`];
 }
 
+export async function expectOnLineOf(heading: Locator, control: Locator) {
+  const [title, action] = [await boxOf(heading), await boxOf(control)];
+  expect(action.y + action.height / 2).toBeCloseTo(title.y + title.height / 2, 0);
+  expect(action.x).toBeGreaterThanOrEqual(title.x + title.width);
+}
+
 export async function expectLoaded(scope: Page | Locator) {
   if (!('goto' in scope)) {
     await expect(scope).toBeVisible();
@@ -191,6 +197,12 @@ export async function pastTheCover(inside: Locator, rows: Locator) {
     cover,
   );
 }
+
+export const isUncovered = (part: Locator) =>
+  part.evaluate((element) => {
+    const {x, y, width, height} = element.getBoundingClientRect();
+    return element.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+  });
 
 /** WebKit: scrolls to what took focus some frames later. */
 export const outOfReach = (controls: Locator) =>
@@ -911,4 +923,15 @@ export async function expectTextInside(part: Locator) {
     return Math.max(...past);
   });
   expect(past).toBeLessThanOrEqual(0.5);
+}
+
+/** Playwright: has no on-screen keyboard, so this gives the page the lower view one leaves. */
+export async function openPhoneKeyboard(page: Page, heightAbove: number) {
+  await page.evaluate((height) => {
+    Object.defineProperty(VisualViewport.prototype, 'height', {
+      configurable: true,
+      get: () => height,
+    });
+    window.visualViewport!.dispatchEvent(new Event('resize'));
+  }, heightAbove);
 }

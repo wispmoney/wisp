@@ -21,6 +21,19 @@ const timeZoneList = (page: Page) => page.getByRole('dialog', {name: 'Time zone'
 const timeZoneSearch = (page: Page) =>
   timeZoneList(page).getByRole('combobox', {name: 'Search by city or region'});
 
+async function expectIntroUnderTitle(page: Page) {
+  const list = timeZoneList(page);
+  const [title, intro, search] = await Promise.all(
+    [
+      list.getByRole('heading', {name: 'Time zone'}),
+      list.getByRole('paragraph').filter({hasText: /follow this time zone\.$/}),
+      timeZoneSearch(page),
+    ].map(boxOf),
+  );
+  expect(intro.y - title.y - title.height).toBeCloseTo(8, 0);
+  expect(search.y - intro.y - intro.height).toBeGreaterThanOrEqual(16);
+}
+
 test.describe('Account Settings: Time zone', () => {
   test.describe('a new account', () => {
     test.use({timezoneId: 'Europe/Lisbon'});
@@ -55,9 +68,13 @@ test.describe('Account Settings: Time zone', () => {
       await timeZone.click();
       const list = timeZoneList(page);
       await expect(list).toHaveAttribute('data-layer', 'popover');
-      await expect(list).toContainText(
-        'Reminders, notifications and the times in emails follow this time zone.',
-      );
+      const follows = 'Reminders, notifications and the times in emails follow this time zone.';
+      await expect(list).toHaveAccessibleDescription(follows);
+      await animationsSettled(list);
+      await expectIntroUnderTitle(page);
+      await expect(list.getByRole('paragraph').filter({hasText: follows})).toBeInViewport({
+        ratio: 1,
+      });
       await expect(list.getByRole('option', {name: 'Europe/Amsterdam'})).toBeInViewport({ratio: 1});
       await expect(list.getByRole('option', {selected: true})).toHaveText(/^Europe\/Amsterdam/);
     });
@@ -177,6 +194,7 @@ test.describe('Account Settings: Time zone', () => {
         await expect(current).toBeInViewport();
         await expect(timeZoneSearch(page)).not.toBeFocused();
         await animationsSettled(list);
+        await expectIntroUnderTitle(page);
 
         await list.getByRole('button', {name: 'Close'}).tap();
         await expect(list).toBeHidden();
