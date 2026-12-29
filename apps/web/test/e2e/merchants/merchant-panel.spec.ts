@@ -137,7 +137,7 @@ test.describe('a merchant opened from its category on a phone', () => {
     await expect(name).toBeVisible();
     await expect(details.total).toHaveText('€90.40');
     await expect(details.caption).toHaveText('Spent across 9 payments since Oct 2025');
-    await expect(details.identity).toContainText('All accounts, all time');
+    await expect(details.identity).toContainText('All accounts and categories, all time');
     await expect(details.facts).toHaveText([
       'Average€11.16',
       'How oftenAbout monthly',
@@ -185,6 +185,7 @@ test.describe('a merchant opened from its category on a phone', () => {
     await pressBar(details, 9);
     await expect(details.total).toHaveText('€40.00');
     await expect(details.caption).toHaveText('Spent · August 2026');
+    await expect(details.identity).toContainText('All accounts and categories');
     await expect(reading).toHaveText(/^August 2026\s*€40\.00$/);
     expect(layoutShifts(place, await boxOf(details.chart))).toEqual([]);
     await details.overTime.getByRole('heading', {name: 'Over time'}).click();
