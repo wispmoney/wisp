@@ -3467,6 +3467,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: ':scope > span',
       both: {fontSize: 12.8},
     },
+    {
+      sample: 'failed-load-room',
+      part: ':scope > div',
+      both: {height: 71.61, paddingTop: 14, paddingBottom: 14},
+      wide: {height: 50},
+    },
     {sample: 'failed-line-in-form', part: 'div', both: {paddingTop: 0, fontSize: 12.8}},
     {sample: 'failed-line-in-row', part: 'div', both: {height: 22, paddingTop: 0, fontSize: 12.8}},
   ],

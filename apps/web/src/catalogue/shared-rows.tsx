@@ -21,7 +21,7 @@ import {EmptyChart} from '@/components/charts/empty-chart';
 import {Button, ButtonLink, InlineAnchor, InlineLink} from '@/components/core/button';
 import {EmptyText, EmptyTextRoom} from '@/components/core/empty-text';
 import {FactsList} from '@/components/core/facts-list';
-import {FailedLineRoom, FailedLoad} from '@/components/core/failed-load';
+import {FailedLineRoom, FailedLoad, FailedLoadRoom} from '@/components/core/failed-load';
 import {RowField} from '@/components/core/field';
 import {Figure, FigureRoom} from '@/components/core/figure';
 import {FittingText} from '@/components/core/fitting-text';
@@ -1051,6 +1051,9 @@ function FailedLoads() {
       <Specimen state='The room a failed line needs, before it is known to fail'>
         <div data-sample='failed-line-room'>
           <FailedLineRoom title="Couldn't load the totals" />
+        </div>
+        <div data-sample='failed-load-room'>
+          <FailedLoadRoom title="Couldn't load your imports" />
         </div>
       </Specimen>
       <Specimen state='In a section'>
