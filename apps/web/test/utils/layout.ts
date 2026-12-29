@@ -682,6 +682,7 @@ const SCROLLER = [
   '[data-fills-page] [role="group"]',
   '[data-popup-body] [role="group"]',
   '[data-popup-body]',
+  '[data-side-scroller] > [role="group"]',
   '[data-radix-scroll-area-viewport]',
   '[data-page-scroller]',
 ].join(', ');
