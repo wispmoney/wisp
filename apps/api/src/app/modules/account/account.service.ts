@@ -18,6 +18,11 @@ export function isUniqueViolation(error: unknown): boolean {
 	return error instanceof QueryFailedError && (error.driverError as {code?: string}).code === '23505';
 }
 
+// PostgreSQL: `23503` is `foreign_key_violation`, another request deleted the row this one refers to.
+export function isForeignKeyViolation(error: unknown): boolean {
+	return error instanceof QueryFailedError && (error.driverError as {code?: string}).code === '23503';
+}
+
 @Injectable()
 export class AccountService {
 	constructor(
@@ -53,6 +58,14 @@ export class AccountService {
 		const result = await this.accountRepository.update(
 			{id, isEmailVerified: false},
 			{password, passwordChangedAt: new Date()},
+		);
+		return result.affected === 1;
+	}
+
+	async replacePassword({id, email, password}: Account, newPassword: Account['password']): Promise<boolean> {
+		const result = await this.accountRepository.update(
+			{id, email, password},
+			{password: newPassword, passwordChangedAt: new Date()},
 		);
 		return result.affected === 1;
 	}

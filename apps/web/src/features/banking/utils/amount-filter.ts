@@ -6,7 +6,7 @@ export type AmountRange = NonNullable<BankTransactionFilterParams['amount']>;
 
 type Money = (bound: string) => string;
 
-export const formatAmountBound = (bound: string, currency: string | null | undefined) =>
+const formatAmountBound = (bound: string, currency: string | null | undefined) =>
   formatTypedAmount(Number(bound), currency ?? null);
 
 export function toAmountBound(text: string) {
@@ -38,7 +38,7 @@ const sameAmountRange = (a: AmountRange, b: AmountRange) =>
 
 export const isExactAmount = ({min, max}: AmountRange) => min !== undefined && sameBound(min, max);
 
-export const amountPresetOf = (range: AmountRange) =>
+const amountPresetOf = (range: AmountRange) =>
   AMOUNT_FILTER_PRESETS.find((preset) => sameAmountRange(preset.range, range));
 
 export function amountFilterLabel(range: AmountRange, currency: string | null | undefined) {

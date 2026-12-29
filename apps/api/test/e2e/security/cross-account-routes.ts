@@ -143,6 +143,7 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 	{route: 'get /mcp', request: () => ({path: '/mcp', bearer: true}), status: 405},
 	{route: 'delete /mcp', request: () => ({path: '/mcp', bearer: true}), status: 405},
 
+	{route: 'get /auth/change-email', request: () => ({path: '/auth/change-email'}), status: 200},
 	{
 		route: 'post /auth/change-email/request',
 		request: (a, b) => ({
@@ -151,7 +152,6 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		}),
 		status: 204,
 	},
-	{route: 'get /auth/change-email', request: () => ({path: '/auth/change-email'}), status: 200},
 	{route: 'delete /auth/change-email', request: () => ({path: '/auth/change-email'}), status: 204},
 	{
 		route: 'post /auth/change-email/verify',
@@ -665,6 +665,19 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		route: 'post /accounts/me/computer-link',
 		request: () => ({path: '/accounts/me/computer-link', body: {bankId: OTHER_BANK_ID}}),
 		status: 204,
+	},
+	{route: 'get /closed-tasks', request: () => ({path: '/closed-tasks'}), status: 200},
+	{
+		route: 'put /closed-tasks',
+		request: (a) => ({
+			path: '/closed-tasks',
+			body: {
+				kind: 'statement',
+				bankAccountId: a.fileBankAccountId,
+				coveredThrough: null,
+			},
+		}),
+		status: 404,
 	},
 	{route: 'get /import-reminders', request: () => ({path: '/import-reminders'}), status: 200},
 	{

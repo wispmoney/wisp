@@ -6,6 +6,7 @@ import {cn} from '@/utils/cn';
 
 import {MoneyWords} from './figure';
 import {
+  IN_SENTENCE,
   LIST_LOOK,
   NOTE_LOOK,
   PRESSABLE,
@@ -62,7 +63,8 @@ const VARIANTS = {
     'min-h-link gap-1.5 text-left text-meta [&_svg]:size-4',
   ),
   inline: cn(
-    'focus-inside -mx-1.5 min-h-inline-action gap-link-gap rounded-focus px-1.5 text-link leading-snug text-action underline-offset-3',
+    'focus-inside -mx-1.5 min-h-inline-action gap-link-gap rounded-focus px-1.5 leading-snug text-action underline-offset-3',
+    IN_SENTENCE,
     TEXT_STATES,
     'focus-ring [&_svg]:size-4',
   ),
@@ -97,7 +99,12 @@ const TONES = {
   negative: 'text-negative',
   ink: 'text-ink aria-disabled:not-aria-busy:text-ink aria-disabled:opacity-50',
 } as const;
-const BLEEDS = {both: undefined, start: 'mr-0', end: 'ml-0', words: '-mx-0.75 px-0.75'} as const;
+const BLEEDS = {
+  both: undefined,
+  start: 'mr-0',
+  end: 'ml-0',
+  words: cn('-mx-0.75 min-h-0 px-0.75 leading-[inherit] max-wide:hit-touch', IN_SENTENCE),
+} as const;
 type FilledWidth = {width?: keyof typeof WIDTHS};
 
 const TEXT_LINK = cn(

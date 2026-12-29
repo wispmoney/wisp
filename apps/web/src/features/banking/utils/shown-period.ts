@@ -76,18 +76,20 @@ export function shortName(period: ShownPeriod) {
 
 export function phoneName(period: ShownPeriod) {
   const {start, end} = period;
-  const [year, lastYear] = [start, end].map((day) => Number(day.slice(0, 4)));
-  if (year === lastYear) return shortName(period);
-  const isUnderAYear = daysAfter(end, 1) < `${year + 1}${start.slice(4)}`;
+  const yearOf = (day: string) => Number(day.slice(0, 4));
+  if (yearOf(start) === yearOf(end)) return shortName(period);
+  const isUnderAYear = daysAfter(end, 1) < `${yearOf(start) + 1}${start.slice(4)}`;
   const [from, to] = isUnderAYear ? ['d MMM', 'd MMM yyyy'] : ["d MMM ''yy", "d MMM ''yy"];
   return `${format(parseISO(start), from)} – ${format(parseISO(end), to)}`;
 }
 
-function comparisonsOf({interval}: ShownPeriod): readonly SpendingComparison[] {
+function comparisonsOf({
+  interval,
+}: ShownPeriod): readonly [SpendingComparison, ...SpendingComparison[]] {
   if (interval === 'custom') return ['previous'];
-  return SPENDING_COMPARISONS.filter(
-    (value) => value !== 'lastYear' || interval === 'month' || interval === 'quarter',
-  );
+  return interval === 'month' || interval === 'quarter'
+    ? SPENDING_COMPARISONS
+    : ['usual', 'previous'];
 }
 
 export function comparisonOf(compare: SpendingComparison | undefined, period: ShownPeriod) {

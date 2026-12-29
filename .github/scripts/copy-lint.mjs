@@ -29,6 +29,8 @@ const TERMS = [
   },
   { avoid: /\btry again later\b/i, use: "Try again in a moment" },
   { avoid: /\boverdue\b/i, use: "late" },
+  { avoid: /\bautomatic updates\b/i, use: "bank sync" },
+  { avoid: /\bverification links?\b/i, use: "confirmation link" },
   { avoid: /\bAI providers?\b/i, use: "AI service" },
 ];
 

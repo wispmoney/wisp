@@ -11,6 +11,7 @@ import {
   animationsSettled,
   atLargeText,
   atUsualText,
+  boxOf,
   brokenAmounts,
   expectLoaded,
   expectNoHorizontalOverflow,
@@ -64,7 +65,7 @@ for (const {what, title, amount, category, around, aliases} of [
     what: 'a payment without its amount in the main currency',
     title: UNCONVERTED,
     amount: '-CHF 12,345,678.90',
-    category: 'Choose category',
+    category: 'Choose a category',
     around: 3,
     aliases: 1,
   },
@@ -92,6 +93,36 @@ for (const {what, title, amount, category, around, aliases} of [
       await atUsualText(page, () => expectWhole(details));
       await atLargeText(page, () => expectWhole(details));
     });
+
+for (const width of [1440, 390, 320])
+  test(`at ${width}px, a suggested category with the longest name has a row as high as the others`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 844});
+    const {bankAccounts} = await bankData({
+      accounts: [
+        {
+          transactions: [
+            {
+              amount: '-10.00',
+              bookingDate: '2026-10-14',
+              description: 'Example Shop',
+              category: 'HOUSING_AND_UTILITIES',
+              categorySource: 'AI',
+            },
+          ],
+        },
+      ],
+    });
+    await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
+    const details = transactionDetails(page);
+    await expect(details.category).toContainText('Housing and utilities');
+    await animationsSettled(details.root);
+    const {category, tags, note, inTotals} = details;
+    const rows = await Promise.all([category, tags, note, inTotals].map(boxOf));
+    expect(new Set(rows.map(({height}) => height)).size).toBe(1);
+  });
 
 test('on a 320 px phone, an exchange between accounts with unbreakable names keeps its other side whole', async ({
   page,

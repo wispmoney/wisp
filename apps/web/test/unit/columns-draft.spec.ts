@@ -175,6 +175,7 @@ test('says what is missing before anything is sent', () => {
 test('a date is said as its format reads it, and one the format cannot read does not fit', () => {
   const cell = {
     written: '03/04/2026',
+    hasDigits: true,
     readAs: {'DD/MM/YYYY': '2026-04-03', 'MM/DD/YYYY': '2026-03-04'},
     isDayCount: false,
   };
@@ -184,12 +185,12 @@ test('a date is said as its format reads it, and one the format cannot read does
     fits: true,
   });
   expect(readDate(cell, 'YYYY-MM-DD')).toMatchObject({read: null, fits: false});
-  const word = {written: 'offen', readAs: {}, isDayCount: false};
+  const word = {written: 'offen', hasDigits: false, readAs: {}, isDayCount: false};
   expect(readDate(word, 'DD.MM.YYYY')).toEqual({written: 'offen', read: null, fits: true});
 });
 
 test('a day count is shown as its date only, also under a heading that names no date', () => {
-  const cell = {written: '46083', ...dayCount('2026-03-02')};
+  const cell = {written: '46083', hasDigits: true, ...dayCount('2026-03-02')};
   const asDate = {written: null, read: '2 March 2026', fits: true};
   expect(readDate(cell, 'DD.MM.YYYY')).toEqual(asDate);
   expect(readDate({...cell, isDayCount: false}, 'DD.MM.YYYY')).toEqual(asDate);

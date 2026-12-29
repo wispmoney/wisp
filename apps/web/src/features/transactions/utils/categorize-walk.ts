@@ -27,7 +27,7 @@ const isOpen = ({answers, skipped}: Walk, {id}: CategorizeStep) =>
 
 export const isDecided = (walk: Walk, step: CategorizeStep) => !isOpen(walk, step);
 
-export const hasOpenSteps = (walk: Walk) => walk.steps.some((step) => isOpen(walk, step));
+const hasOpenSteps = (walk: Walk) => walk.steps.some((step) => isOpen(walk, step));
 
 function moveOn(walk: Walk): Walk {
   const later = walk.steps.findIndex((step, index) => index > walk.at && isOpen(walk, step));
@@ -62,8 +62,10 @@ export const notFiledIn = (walk: Walk, category: BankTransactionCategory, paymen
   );
 
 export function answer(walk: Walk, category: BankTransactionCategory, ticked: string[]): Walk {
-  const {id} = walk.steps[walk.at];
-  const wasDecided = !isOpen(walk, walk.steps[walk.at]);
+  const step = walk.steps[walk.at];
+  if (!step) return walk;
+  const {id} = step;
+  const wasDecided = !isOpen(walk, step);
   const answered = {
     ...file(walk, category, ticked),
     answers: {...walk.answers, [id]: {category, ticked}},
@@ -74,6 +76,7 @@ export function answer(walk: Walk, category: BankTransactionCategory, ticked: st
 
 export function pass(walk: Walk): Walk {
   const step = walk.steps[walk.at];
+  if (!step) return walk;
   if (!isOpen(walk, step)) return toNext(walk);
   return moveOn({...walk, skipped: [...walk.skipped, step.id]});
 }

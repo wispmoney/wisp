@@ -76,12 +76,12 @@ function useFitsBeside({label, beside, text}: Beside) {
     row,
     beside === undefined ? null : [label, text, fits.beside].join('\n'),
     (element) => {
-      const [name, ...others] = element.querySelector('[data-copies]')!.children;
+      const copies = [...element.querySelector('[data-copies]')!.children];
       const action = element.parentElement!.querySelector('[data-beside]');
-      return action ? [name, action, ...others] : [name, ...others];
+      return action ? [...copies.slice(0, 1), action, ...copies.slice(1)] : copies;
     },
     (element, parts) => {
-      const [name, other, failure = 0] = parts.map(widthOf);
+      const [name = 0, other = 0, failure = 0] = parts.map(widthOf);
       const room = widthOf(element);
       const taken = other + parseFloat(getComputedStyle(element).columnGap);
       const hasRoom = name + taken <= room;
