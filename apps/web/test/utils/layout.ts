@@ -844,9 +844,9 @@ export async function expectPressableAcross44px(scope: Locator) {
 
 export const setTextSize = (page: Page, text: string) =>
   page.addInitScript((size) => {
-    document.addEventListener('DOMContentLoaded', () => {
-      document.documentElement.style.fontSize = size;
-    });
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(`html { font-size: ${size}; }`);
+    document.adoptedStyleSheets = [sheet];
   }, text);
 
 export const HOME_INDICATOR = 34;

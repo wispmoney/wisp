@@ -22,6 +22,7 @@ import {DELTA, DeltaBone, DeltaRoom} from '@/features/banking/components/spendin
 import {againstOf} from '@/features/banking/utils/against';
 import {noTotal} from '@/features/banking/utils/missing-rates';
 import {comparisonOf, shortName, shownPeriod} from '@/features/banking/utils/shown-period';
+import {STAT, StatPair, StatParts, StatRoom} from '@/features/home/components/stat-parts';
 import {LeftOverRoom} from '@/features/trends/components/in-and-out';
 import {ReportDelta} from '@/features/trends/components/report-frame';
 import {missingRateRooms} from '@/features/trends/utils/missing-rate-rooms';
@@ -219,17 +220,23 @@ export const Balance = () => (
   </FigureRoom>
 );
 
-export const Stat = () => (
-  <div>
-    <span className='flex h-full min-h-stat flex-col justify-end font-text @stat:flex-row @stat:items-center @stat:justify-start @stat:gap-x-3.5'>
-      <span className='text-control'>
-        <WordBone className='w-24' />
-      </span>
-      <Figure size='stat' longest={{text: '€10,000.00'}} className='mt-1.5 @stat:mt-0'>
+const STAT_ROOM = {text: '€10,000.00'};
+
+const Stat = () => (
+  <StatRoom icon={<span className='size-4 shrink-0' />} widest={STAT_ROOM}>
+    <span data-part='stat' className={STAT}>
+      <StatParts label={<WordBone className='w-24' />} longest={STAT_ROOM}>
         <WordBone className='w-[4em]' />
-      </Figure>
+      </StatParts>
     </span>
-  </div>
+  </StatRoom>
+);
+
+export const StatBones = () => (
+  <StatPair longest={STAT_ROOM}>
+    <Stat />
+    <Stat />
+  </StatPair>
 );
 
 export const FieldBones = ({words, action}: {words: string; action?: string}) => (

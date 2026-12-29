@@ -6,6 +6,12 @@ import {monthsAfter, ownerMonthStart} from '@/features/banking/utils/owner-month
 export const BALANCE_RANGES = ['3m', '1y', 'all'] as const;
 export type BalanceRange = (typeof BALANCE_RANGES)[number];
 
+export const RANGE_TABS = [
+  {value: '3m', label: '3M', spokenLabel: '3M, 3 months'},
+  {value: '1y', label: '1Y', spokenLabel: '1Y, 1 year'},
+  {value: 'all', label: 'All', spokenLabel: 'All time'},
+] satisfies {value: BalanceRange; label: string; spokenLabel: string}[];
+
 export function trendWindow(
   range: BalanceRange,
   today: string,

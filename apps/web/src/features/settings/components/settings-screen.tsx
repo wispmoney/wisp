@@ -9,11 +9,12 @@ import {ScrollArea} from '@/components/core/scroll-area';
 import {SupportBanner} from '@/features/support/components/support-banner';
 import {useEscape} from '@/hooks/use-escape';
 import {useIsWide} from '@/hooks/use-is-wide';
+import {cn} from '@/utils/cn';
 import {pinsWhereItStarts} from '@/utils/pins-where-it-starts';
 import {placeName} from '@/utils/place-name';
 
 import {sectionAt} from '../sections';
-import {SECTION_COLUMN, SETTINGS_COLUMNS} from '../settings-look';
+import {BESIDE_SECTION, SECTION_COLUMN, SETTINGS_COLUMNS, UNDER_TITLE} from '../settings-look';
 import {SIGNING_IN, useSettingsMoves} from '../utils/settings-address';
 import {FormSheet} from './form-sheet';
 import {SectionList} from './section-list';
@@ -98,12 +99,12 @@ export function SettingsScreen() {
                     label='Settings'
                     isBesidePage
                     className='not-short:pinned-height'
-                    viewportClassName='pr-columns pl-3'
+                    viewportClassName={cn(BESIDE_SECTION, 'pl-3')}
                   >
                     <PageTitle ref={title} tabIndex={-1}>
                       Settings
                     </PageTitle>
-                    <div className='mt-2 pb-4'>
+                    <div className={UNDER_TITLE}>
                       <SectionList ref={list} current={section?.key} />
                     </div>
                   </ScrollArea>
@@ -128,7 +129,7 @@ export function SettingsScreen() {
               <PageTitle ref={title} tabIndex={-1}>
                 {section?.label ?? 'Settings'}
               </PageTitle>
-              <div className='mt-3'>
+              <div className={UNDER_TITLE}>
                 <SupportBanner className='mb-6' />
                 {content ?? <SectionList ref={list} current={undefined} />}
               </div>

@@ -171,7 +171,7 @@ export function UnfinishedNote({text, missing}: {text: string; missing: string})
   );
 }
 
-export function ReadingLabel({children, note}: {children: string; note?: ReactNode}) {
+export function ReadingLabel({children, note}: {children: ReactNode; note?: ReactNode}) {
   const wide = useWide();
   return (
     <div className='flex justify-between gap-x-4 font-text text-delta text-ink-quiet'>

@@ -58,6 +58,7 @@ function markCurrent(frame: HTMLElement, kind: OpeningKind) {
 
 function keepRooms(frame: HTMLElement) {
   const sizes = readKnownSizes();
+  if (sizes['home.needs'] === 0) frame.querySelector('[data-needs]')?.remove();
   if (sizes['home.windowWidth'] !== innerWidth || sizes['home.textSize'] !== textSizeNow()) return;
   for (const room of frame.querySelectorAll<HTMLElement>('[data-room]')) {
     const height = sizes[`home.${room.dataset.room}`];

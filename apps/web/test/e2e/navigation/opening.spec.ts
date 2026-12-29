@@ -4,14 +4,23 @@ import type {ScopedRecurringSeriesLists} from '@wisp/contracts';
 import {dueBill} from '../../data/due-bill.data';
 import {HOME_NOW, homeBankData} from '../../data/home-bank-data.data';
 import {recurringLists} from '../../data/recurring.data';
-import {API_URL, expect, home, loginForm, sidebar, test} from '../../fixtures';
+import {
+  API_URL,
+  accountsPage,
+  expect,
+  home,
+  loginForm,
+  sidebar,
+  test,
+  transactionList,
+} from '../../fixtures';
 import {holdRequests, mockApi} from '../../utils/api-mocks';
+import {expectLoaded, setTextSize} from '../../utils/layout';
 import {
   MAIN_CODE,
   openBeforeCode,
   openingFrame,
   saveAccountOnDevice,
-  startWithTextSize,
   takesPlaceOf,
 } from '../../utils/opening';
 import {calendarDay} from '../../utils/upcoming';
@@ -21,10 +30,12 @@ const REPORTING_CURRENCY = `${API_URL}/reporting-currency`;
 
 const DUE = '2026-11-20';
 
-const title = (page: Page, name: string) => page.getByRole('heading', {level: 1, name});
+const title = (page: Page, name: string | RegExp) => page.getByRole('heading', {level: 1, name});
 const tabs = (page: Page, name: string) => page.getByRole('tablist', {name});
 
 const groupHeading = (page: Page) => page.locator('[data-group-heading]').first();
+const settingsRow = (page: Page) =>
+  page.getByRole('navigation', {name: 'Settings sections'}).getByRole('link').first();
 const chart = (page: Page) => page.locator('[data-chart-axis]').first();
 
 type Parts = Record<string, Locator>;
@@ -32,21 +43,35 @@ type Parts = Record<string, Locator>;
 const PAGES: {
   name: string;
   path: string;
+  tab?: string;
+  phoneTab?: string;
+  loaded: (page: Page) => Locator;
   controls: (page: Page) => Parts;
   figures: (page: Page) => Parts;
 }[] = [
   {
     name: 'Home',
     path: '/',
+    tab: 'Home',
+    loaded: (page) => home(page).flow('Income'),
     controls: (page) => ({
       nav: sidebar(page).navigation,
       previous: page.getByRole('button', {name: /^Previous /}),
     }),
-    figures: (page) => ({'chart-axis': chart(page), days: home(page).dayByDay}),
+    figures: (page) => ({
+      'chart-axis': chart(page),
+      days: home(page).dayByDay,
+      stat: home(page).flow('Income'),
+      section: home(page)
+        .section(/^(By category|Latest transactions)$/)
+        .first(),
+    }),
   },
   {
     name: 'Transactions',
     path: '/transactions',
+    tab: 'Transactions',
+    loaded: (page) => transactionList(page).rows.first(),
     controls: (page) => ({
       nav: sidebar(page).navigation,
       title: title(page, 'Transactions'),
@@ -58,6 +83,8 @@ const PAGES: {
   {
     name: 'Trends',
     path: '/trends',
+    tab: 'Trends',
+    loaded: (page) => page.getByRole('main').getByText(/^Spent so far, to /),
     controls: (page) => ({
       nav: sidebar(page).navigation,
       title: title(page, 'Trends'),
@@ -71,6 +98,8 @@ const PAGES: {
   {
     name: 'Upcoming',
     path: '/upcoming',
+    tab: 'Upcoming',
+    loaded: (page) => page.getByRole('main').getByText('Example Phone').first(),
     controls: (page) => ({
       nav: sidebar(page).navigation,
       title: title(page, 'Upcoming'),
@@ -84,6 +113,9 @@ const PAGES: {
   {
     name: 'Accounts',
     path: '/accounts',
+    tab: 'Accounts',
+    phoneTab: 'Home',
+    loaded: (page) => accountsPage(page).account('Example Savings'),
     controls: (page) => ({
       nav: sidebar(page).navigation,
       title: title(page, 'Accounts'),
@@ -99,19 +131,26 @@ const PAGES: {
   {
     name: 'Transactions with a search',
     path: '/transactions?search=example',
+    tab: 'Transactions',
+    loaded: (page) => transactionList(page).rows.first(),
     controls: (page) => ({nav: sidebar(page).navigation}),
     figures: () => ({}),
   },
   ...['/settings', '/settings/security'].map((path) => ({
     name: path,
     path,
+    loaded: (page: Page) => title(page, /^(Settings|Security)$/),
     controls: (page: Page) => ({
-      title: page.getByRole('heading', {level: 1, name: /^(Settings|Security)$/}),
+      title: title(page, /^(Settings|Security)$/),
       back: page.getByRole('button', {name: /^(Home|Settings)$/}),
+      ...(path === '/settings' && {'first-row': settingsRow(page)}),
     }),
     figures: () => ({}),
   })),
 ];
+
+const markedTabs = ({tab, phoneTab = tab}: (typeof PAGES)[number], width: number) =>
+  [width >= 1000 ? tab : phoneTab].flatMap((name) => (name ? [new RegExp(name)] : []));
 
 const SIZES = [
   {name: 'a small phone', width: 320, height: 640},
@@ -134,7 +173,7 @@ test.describe('before the app code runs', () => {
     }) => {
       test.setTimeout(60_000);
       await page.setViewportSize(viewport);
-      await startWithTextSize(page, textSize);
+      await setTextSize(page, textSize);
       await page.clock.setFixedTime(HOME_NOW);
       const history = homeBankData();
       const main = {...history.accounts[0], balance: '500.00'};
@@ -145,6 +184,7 @@ test.describe('before the app code runs', () => {
       });
       await saveAccountOnDevice(page);
       await expect(home(page).dayByDay).toBeVisible();
+      await expectLoaded(page.getByRole('main'));
       const bill = dueBill(1, 'Example Phone', DUE);
       await mockApi<ScopedRecurringSeriesLists>(
         page,
@@ -153,8 +193,9 @@ test.describe('before the app code runs', () => {
       );
       await page.goto('/upcoming');
       await expect(calendarDay(page, DUE)).toBeEnabled();
-      for (const {name: opened, path, controls, figures} of PAGES)
-        await test.step(opened, async () => {
+      for (const opened of PAGES)
+        await test.step(opened.name, async () => {
+          const {path, loaded, controls, figures} = opened;
           const answer = await holdRequests(page, REPORTING_CURRENCY);
           const release = await openBeforeCode(page, path);
           try {
@@ -166,14 +207,15 @@ test.describe('before the app code runs', () => {
             const real = {...controls(page), ...figures(page)};
             const drawn = Object.fromEntries(Object.keys(real).map((one) => [one, part(one)]));
             const expectSamePlaces = await takesPlaceOf(drawn, real);
-            const marked = await part('nav').locator('[aria-current=page]').allTextContents();
+            const marked = markedTabs(opened, viewport.width);
+            await expect(part('nav').locator('[aria-current=page]')).toHaveText(marked);
             release();
             await expect(frame).toHaveCount(0);
-            await expect(sidebar(page).navigation.locator('[aria-current=page]')).toContainText(
-              marked,
-            );
+            await expect(sidebar(page).current).toHaveText(marked);
             await expectSamePlaces(Object.keys(controls(page)));
             answer();
+            await expect(loaded(page)).toBeVisible();
+            await expectLoaded(page.getByRole('main'));
             await expectSamePlaces();
           } finally {
             release();
@@ -211,7 +253,7 @@ test.describe('before the app code runs', () => {
         if (/newsreader-latin/.test(request.url())) titleFonts.push(request.url());
       });
       await page.setViewportSize(viewport);
-      await startWithTextSize(page, textSize);
+      await setTextSize(page, textSize);
       const heading = page.getByRole('heading', {level: 1});
       const field = page.locator('[data-field]').first();
       for (const [path, parts] of Object.entries<Record<string, Locator>>({
@@ -221,6 +263,7 @@ test.describe('before the app code runs', () => {
         '/help': {title: heading},
       }))
         await test.step(path, async () => {
+          titleFonts.length = 0;
           const release = await openBeforeCode(page, path);
           const {frame, part} = openingFrame(page);
           try {

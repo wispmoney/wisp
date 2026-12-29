@@ -19,16 +19,10 @@ import {useFocusOpener} from '@/hooks/use-opener';
 import type {PickedDay} from '@/hooks/use-picked-day';
 import {datedRangeLabel} from '@/utils/day-labels';
 
-import {type BalanceRange, trendWindow} from '../utils/balance-range';
+import {type BalanceRange, RANGE_TABS, trendWindow} from '../utils/balance-range';
 import {type BalanceNow, type CountedAccount, balanceReadings} from '../utils/balance-readings';
 import {BalanceChange, BalanceChangeRoom} from './balance-change';
 import {HeldBackLine} from './held-back-line';
-
-const RANGES = [
-  {value: '3m', label: '3M', spokenLabel: '3M, 3 months'},
-  {value: '1y', label: '1Y', spokenLabel: '1Y, 1 year'},
-  {value: 'all', label: 'All', spokenLabel: 'All time'},
-] satisfies {value: BalanceRange; label: string; spokenLabel: string}[];
 
 const FAILED = "Couldn't load your earlier balances";
 
@@ -169,7 +163,7 @@ export function useBalanceOverTime({
               pickedDay.read(undefined);
               onRange(next as BalanceRange);
             }}
-            items={RANGES}
+            items={RANGE_TABS}
           />
         </div>
         {!onlyAccount && <HeldBackLine scope={isKnownAtAll ? trend?.scope : undefined} />}

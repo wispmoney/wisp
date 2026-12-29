@@ -33,7 +33,7 @@ export async function openBeforeCode(page: Page, address: string) {
 }
 
 const MOST_MOVED = 1;
-const AS_HIGH_AS_THEIR_WORDS = ['bone-row', 'group-heading'];
+const AS_HIGH_AS_THEIR_WORDS = ['bone-row', 'group-heading', 'section', 'first-row'];
 
 export async function takesPlaceOf(drawn: Record<string, Locator>, real: Record<string, Locator>) {
   const boxesOf = async (parts: Record<string, Locator>) =>
@@ -57,10 +57,3 @@ export async function takesPlaceOf(drawn: Record<string, Locator>, real: Record<
     expect(moved.map((name) => ({name, drawn: before[name], real: after[name]}))).toEqual([]);
   };
 }
-
-export const startWithTextSize = (page: Page, size: string) =>
-  page.addInitScript((fontSize) => {
-    const sheet = new CSSStyleSheet();
-    sheet.replaceSync(`html { font-size: ${fontSize}; }`);
-    document.adoptedStyleSheets = [sheet];
-  }, size);

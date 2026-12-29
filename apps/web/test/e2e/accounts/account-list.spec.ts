@@ -36,6 +36,7 @@ import {
 import {expectLogoPlate} from '../../utils/bank-connections';
 import {
   animationsSettled,
+  atDoubleText,
   boxOf,
   expectNoHorizontalOverflow,
   expectTheme,
@@ -423,20 +424,19 @@ test('keeps the account list usable at phone widths and with enlarged text', asy
   expect(tabBox.height).toBeGreaterThanOrEqual(44);
   await expectNoHorizontalOverflow(page);
 
-  await page.evaluate(() => {
-    document.documentElement.style.fontSize = '200%';
-  });
-  await expect(row).toBeVisible();
-  await expectNoHorizontalOverflow(page);
+  await atDoubleText(page, async () => {
+    await expect(row).toBeVisible();
+    await expectNoHorizontalOverflow(page);
 
-  await accounts.main.getByRole('link', {name: 'Back to Home'}).click();
-  await expect(page).toHaveURL('/');
-  await page.getByRole('link', {name: /^(Accounts|\d+ accounts?)/}).click();
-  await expect(row).toBeVisible();
-  await accounts.main.getByRole('link', {name: 'Back to Home'}).click();
-  await expect(page).toHaveURL('/');
-  await page.goForward();
-  await expect(row).toBeVisible();
+    await accounts.main.getByRole('link', {name: 'Back to Home'}).click();
+    await expect(page).toHaveURL('/');
+    await page.getByRole('link', {name: /^(Accounts|\d+ accounts?)/}).click();
+    await expect(row).toBeVisible();
+    await accounts.main.getByRole('link', {name: 'Back to Home'}).click();
+    await expect(page).toHaveURL('/');
+    await page.goForward();
+    await expect(row).toBeVisible();
+  });
 });
 
 async function importedAccounts(page: Page, bankData: BankData) {

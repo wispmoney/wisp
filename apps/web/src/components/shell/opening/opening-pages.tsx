@@ -4,7 +4,7 @@ import type {ReactNode} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FIELD_LOOK} from '@/components/core/field';
-import {Figure, FigureRoom} from '@/components/core/figure';
+import {Figure} from '@/components/core/figure';
 import {FormMessage} from '@/components/core/form-message';
 import {IconButton} from '@/components/core/icon-button';
 import {LineBone, WordBone} from '@/components/core/line-bone';
@@ -16,6 +16,7 @@ import {WeekDays} from '@/components/core/payment-calendar';
 import {Ribbon} from '@/components/core/ribbon';
 import {Row} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
+import {SectionHeading} from '@/components/core/section-heading';
 import {STEP_TITLE, StepSheet} from '@/components/core/step-page';
 import {Tabs} from '@/components/core/tabs';
 import {QUIET_LOOK, TEXT_ROOM} from '@/components/core/text-look';
@@ -25,13 +26,19 @@ import {WordmarkPicture} from '@/components/core/wordmark';
 import {GroupBones} from '@/components/shared/group-bones';
 import {BalanceChangeRoom} from '@/features/accounts/components/balance-change';
 import {BankBones} from '@/features/accounts/components/bank-bones';
+import {TotalLabel} from '@/features/accounts/components/total-label';
+import {RANGE_TABS} from '@/features/accounts/utils/balance-range';
 import {balancesLineRoom, reportLineRoom} from '@/features/banking/utils/line-room';
+import {SectionRowBones} from '@/features/home/components/home-bones';
+import {HOME_SECTIONS} from '@/features/home/utils/section-names';
 import {SETTINGS_GROUPS} from '@/features/settings/sections';
 import {
+  BESIDE_SECTION,
   SECTIONS,
   SECTIONS_NAME,
   SECTION_COLUMN,
   SETTINGS_COLUMNS,
+  UNDER_TITLE,
 } from '@/features/settings/settings-look';
 import {
   DOCUMENTS,
@@ -44,6 +51,8 @@ import {
   DOCUMENT_TITLE,
 } from '@/features/support/document-look';
 import {COUNTS_FAILED, ListMeta} from '@/features/transactions/components/list-meta';
+import {ReadingLabel} from '@/features/trends/components/report-frame';
+import {TRENDS_TABS} from '@/features/trends/trends-tabs';
 import {
   KIND_PLACE,
   NOTE_PLACE,
@@ -69,7 +78,7 @@ import {
   ReportTotal,
   Section,
   SpendingDeltaRoom,
-  Stat,
+  StatBones,
   StepperBones,
   TabletRow,
   TitleBone,
@@ -116,19 +125,18 @@ const home: OpeningPage = {
               </div>
               <ChartBones />
               <DayLineBones title='Day by day' />
-              <FigureRoom
-                as='pair'
-                longest={{text: '€10,000.00'}}
-                className='mt-1.5 border-b border-rule pt-1.75 pb-4.5'
-              >
-                <Stat />
-                <Stat />
-              </FigureRoom>
+              <StatBones />
             </div>
-            <div className='wide:hidden'>
+            <div data-part='section' className='wide:hidden'>
               <Section words='By category' rows={3} hasBar />
             </div>
-            <div className='max-wide:hidden'>
+            <div data-needs className='max-wide:hidden'>
+              <SectionHeading title={<WordBone words={HOME_SECTIONS.needs} />} />
+              <div data-room='needsRoom' className='overflow-hidden'>
+                <SectionRowBones part='needs' count={1} />
+              </div>
+            </div>
+            <div data-part='section' className='max-wide:hidden'>
               <Section words='Latest transactions' rows={4} />
             </div>
           </div>
@@ -196,8 +204,6 @@ const transactions: OpeningPage = {
   ),
 };
 
-const TRENDS_TABS = ['Spending', 'Income', 'Left over', 'Balance'];
-
 const tabsOf = (labels: string[]) => labels.map((label) => ({value: label, label}));
 
 const trends: OpeningPage = {
@@ -221,15 +227,15 @@ const trends: OpeningPage = {
               </div>
               <PageSwitch
                 label='Show'
-                value='Spending'
+                value='spending'
                 onValueChange={nothing}
-                items={tabsOf(TRENDS_TABS)}
+                items={TRENDS_TABS}
               />
             </div>
             <div className='@container'>
-              <div className='flex min-h-link items-center font-text text-delta'>
+              <ReadingLabel>
                 <WordBone className='w-24' />
-              </div>
+              </ReadingLabel>
               <ReportTotal />
               <ReportDeltaBones />
               <ChartBones />
@@ -320,8 +326,6 @@ const accountsTitle = (
   </>
 );
 
-const RANGES = ['3M', '1Y', 'All'];
-
 const accounts: OpeningPage = {
   phoneHeader: accountsTitle,
   content: (
@@ -331,14 +335,14 @@ const accounts: OpeningPage = {
           <>
             <TitleInPage>{accountsTitle}</TitleInPage>
             <div className='@container'>
-              <div className='flex min-h-link items-center font-text text-delta'>
+              <TotalLabel>
                 <WordBone words='Total balance' />
-              </div>
+              </TotalLabel>
               <Total />
               <Delta room={<BalanceChangeRoom currency='EUR' />} />
               <ChartBones />
               <DayLineBones title='Month by month' {...balancesLineRoom(CALENDAR)} />
-              <Tabs label='Range' value='1Y' onValueChange={nothing} items={tabsOf(RANGES)} />
+              <Tabs label='Range' value='1y' onValueChange={nothing} items={RANGE_TABS} />
             </div>
             <BankBones />
           </>
@@ -363,8 +367,12 @@ const EMAIL = 'user@example.com';
 
 const settingsList = (
   <>
-    <div className='wide:hidden'>{placeRow(EMAIL, 'size-avatar')}</div>
-    <div className='max-wide:hidden'>{placeRow(EMAIL, 'size-avatar', 'Profile')}</div>
+    <div data-part='first-row' className='wide:hidden'>
+      {placeRow(EMAIL, 'size-avatar')}
+    </div>
+    <div data-part='first-row' className='max-wide:hidden'>
+      {placeRow(EMAIL, 'size-avatar', 'Profile')}
+    </div>
     {SETTINGS_GROUPS.map(({label, sections}) => (
       <div key={label} className={SECTIONS}>
         <div className={SECTIONS_NAME}>
@@ -389,9 +397,9 @@ const settingsPage = (isSection: boolean): OpeningPage => ({
       <TabletRow>{back}</TabletRow>
       <div className='max-wide:hidden'>{back}</div>
       <div className={cn(SETTINGS_COLUMNS, 'max-wide:mt-0 max-wide:block')}>
-        <div className={cn('wide:pr-columns', isSection && 'max-wide:hidden')}>
+        <div className={cn(BESIDE_SECTION, isSection && 'max-wide:hidden')}>
           <TitleBone words='Settings' />
-          <div className='mt-3 wide:mt-2 wide:pb-4'>{settingsList}</div>
+          <div className={UNDER_TITLE}>{settingsList}</div>
         </div>
         <div
           className={cn(

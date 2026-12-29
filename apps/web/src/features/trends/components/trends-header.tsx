@@ -8,15 +8,9 @@ import {OutlineControls} from '@/components/shared/outline';
 import {PeriodStepper} from '@/features/banking/components/period-stepper';
 import type {ShownPeriod} from '@/features/banking/utils/shown-period';
 
+import {TRENDS_TABS} from '../trends-tabs';
 import type {TrendsSearch, TrendsView} from '../types/trends-search';
 import {AccountsButton} from './accounts-button';
-
-const TABS = [
-  {value: 'spending', label: 'Spending'},
-  {value: 'income', label: 'Income'},
-  {value: 'left-over', label: 'Left over'},
-  {value: 'balance', label: 'Balance'},
-] satisfies {value: TrendsView; label: string}[];
 
 export const TrendsTitle = () => <PageTitle>Trends</PageTitle>;
 
@@ -76,7 +70,7 @@ export function TrendsHeader({
         onValueChange={(next) =>
           onView(next === 'spending' ? undefined : (next as TrendsSearch['view']))
         }
-        items={TABS}
+        items={TRENDS_TABS}
       />
     </div>
   );
