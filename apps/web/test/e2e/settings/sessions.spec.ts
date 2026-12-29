@@ -7,10 +7,8 @@ import {
   expect,
   home,
   loginForm,
-  profileSettings,
-  securitySettings,
+  loginSettings,
   settingsDialog,
-  sidebar,
   test,
 } from '../../fixtures';
 import {errorReply, fulfillJson, holdRequests, mockApi} from '../../utils/api-mocks';
@@ -50,12 +48,11 @@ test.describe('Account Settings: Sessions', () => {
     page2 = await context2.newPage();
     await loginForm(page2).logIn(freshAccount.email, freshAccount.password);
     await home(page2).arrived();
-    await sidebar(page2).settings.click();
-    await expect(page2).toHaveURL(/\/settings\/profile$/);
-    await expect(profileSettings(page2).email).toContainText(freshAccount.email);
+    await loginSettings(page2).open();
+    await expect(loginSettings(page2).email).toContainText(freshAccount.email);
 
-    await untilTokensRead(page, () => page.goto('/settings/security'));
-    await expect(securitySettings(page).devices).toHaveCount(2);
+    await untilTokensRead(page, () => page.goto('/settings/login'));
+    await expect(loginSettings(page).devices).toHaveCount(2);
   });
 
   test.afterEach(async () => {
@@ -66,7 +63,7 @@ test.describe('Account Settings: Sessions', () => {
   test('logs another device out after a confirmation over Settings that shows which device it is, ending it on that device', async ({
     page,
   }) => {
-    const otherSessionCard = securitySettings(page).otherDevices.first();
+    const otherSessionCard = loginSettings(page).otherDevices.first();
     await expect(otherSessionCard).toContainText(/ on .*Active /);
     await otherSessionCard.getByRole('button', {name: /^Log out .+ on .+/}).click();
     const dialog = confirmation(page);
@@ -91,18 +88,18 @@ test.describe('Account Settings: Sessions', () => {
     await settingsDialog(page2).logOut();
     await expect(page2).toHaveURL('/login');
 
-    await securitySettings(page).logOutDevice(securitySettings(page).otherDevices.first());
+    await loginSettings(page).logOutDevice(loginSettings(page).otherDevices.first());
 
     const notFound = toasts(page).filter({hasText: "Couldn't find that device"});
     await expect(notFound).toContainText('It may already be logged out.');
     expect(await countAfterToasts(page, notFound)).toBe(1);
-    await expect(securitySettings(page).devices).toHaveCount(1);
+    await expect(loginSettings(page).devices).toHaveCount(1);
   });
 
   test('lists this device first and logs out every other device after a confirmation', async ({
     page: page1,
   }) => {
-    const security = securitySettings(page1);
+    const security = loginSettings(page1);
     await expect(security.devices).toHaveCount(2);
     await expect(security.devices.first()).toContainText('This device');
 
@@ -145,7 +142,7 @@ test.describe('Account Settings: Sessions', () => {
     }) => {
       await reply(page);
       await untilTokensRead(page, () => page.reload());
-      await securitySettings(page).logOutOthers.click();
+      await loginSettings(page).logOutOthers.click();
       await expect(confirmation(page)).toHaveAccessibleDescription(
         `Log out every device except this one?${says}`,
       );
@@ -156,15 +153,15 @@ test.describe('Account Settings: Sessions', () => {
     freshAccount,
   }) => {
     const {section} = settingsDialog(page);
-    const {logOutOthers} = securitySettings(page);
+    const {logOutOthers} = loginSettings(page);
     const question = confirmation(page);
     const asks = 'Log out every device except this one?';
     const warns = `${asks} Access tokens keep working.`;
     const askWhileReading = async () => {
-      await section('Profile').click();
+      await section('Preferences').click();
       await expect(logOutOthers).toBeHidden();
       const release = await holdRequests(page, tokensUrl, {method: 'GET', times: 1});
-      await section('Security').click();
+      await section('Login and security').click();
       await logOutOthers.click();
       await expect.poll(() => release.held.length).toBe(1);
       await expect(question).toHaveAccessibleDescription(warns);
@@ -189,7 +186,7 @@ test.describe('Account Settings: Sessions', () => {
 
   test('logs this device out after its confirmation', async ({page}) => {
     const expectNoSessionWarning = watchSessionWarning(page);
-    await securitySettings(page).logOutDevice(securitySettings(page).thisDevice);
+    await loginSettings(page).logOutDevice(loginSettings(page).thisDevice);
 
     await expect(page).toHaveURL('/login');
     await expect(loginForm(page).email).toBeVisible();
@@ -246,7 +243,7 @@ for (const count of [1, 2])
     const release = await holdRequests(page, '**/auth/sessions', {
       then: (route) => fulfillJson<Session[]>(route, LONG_DEVICES.slice(0, count)),
     });
-    await page.goto('/settings/security');
+    await page.goto('/settings/login');
     const devices = settingsDialog(page).root.getByRole('region', {name: 'Logged-in devices'});
     await expect(devices.getByText('Loading devices')).toBeAttached();
     await atLargeText(page, async () => {

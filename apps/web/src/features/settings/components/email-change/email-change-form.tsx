@@ -9,6 +9,7 @@ import {TextField} from '@/components/core/field';
 import {HoldRoom} from '@/components/core/hold-room';
 import {LayerIntro} from '@/components/core/layer-intro';
 import {StepMovement} from '@/components/core/step-movement';
+import {EmailAddress} from '@/components/shared/email-address';
 import type {Failure} from '@/hooks/use-held-failure';
 import {normalizeEmail} from '@/utils/normalize-email';
 import {twoFactorCodeOrNothing} from '@/utils/reauth';
@@ -87,9 +88,11 @@ export function EmailChangeForm({
   if (sentTo)
     return (
       <StepMovement step='sent' place={1} className='grid grid-cols-1 gap-4'>
-        <div className='grid gap-1 font-text text-copy text-ink-soft'>
+        <div className='grid grid-cols-1 gap-1 font-text text-copy text-ink-soft'>
           <p>Confirmation link sent to</p>
-          <p className='text-target wrap-anywhere text-ink'>{sentTo}</p>
+          <p className='text-target text-ink'>
+            <EmailAddress>{sentTo}</EmailAddress>
+          </p>
           <p>Your email changes when you open the link.</p>
         </div>
         <SettingsFormActions>
@@ -105,8 +108,11 @@ export function EmailChangeForm({
     <StepMovement step='form' place={0}>
       <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
         <LayerIntro>
-          You get a link at your new address. <span className='text-ink'>{currentEmail}</span> keeps
-          working until you open it.
+          You get a link at your new address.{' '}
+          <span className='text-ink'>
+            <EmailAddress>{currentEmail}</EmailAddress>
+          </span>{' '}
+          keeps working until you open it.
         </LayerIntro>
         <TextField
           {...form.register('newEmail')}

@@ -29,7 +29,7 @@ import {forgetReturnPage, keepPageForLogin, keepTabAccount} from '@/utils/return
 import {OFFLINE_LIMIT_MS, loadedThisPage} from '@/utils/saved-data';
 import {confirmSaved} from '@/utils/vibration';
 
-import {router} from './router';
+import {router, shownAddress} from './router';
 
 declare module '@tanstack/react-query' {
   interface Register {
@@ -57,7 +57,7 @@ function changeAccount(account: Account | null) {
 function rememberPageShown() {
   const account = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
   if (account) noteTabAccount(account);
-  keepPageForLogin(router.state.location);
+  keepPageForLogin({href: shownAddress()});
 }
 
 export function signIn(account: Account) {

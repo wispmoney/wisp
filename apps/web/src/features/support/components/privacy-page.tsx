@@ -81,7 +81,7 @@ const SECTIONS: DocumentSection[] = [
           <li>
             Your sessions: for each device you log in on, its IP address, browser and device, an
             approximate location worked out on Wisp&apos;s own server, and when it was last used.
-            You see them in <InlineLink to='/settings/security'>Security</InlineLink>.
+            You see them in <InlineLink to='/settings/login'>Login and security</InlineLink>.
           </li>
           <li>
             Your access tokens and notifications: each token&apos;s name, dates and first

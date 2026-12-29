@@ -5,8 +5,8 @@ import {
   API_URL,
   APP_ORIGIN_HEADERS,
   expect,
+  loginSettings,
   monthStart,
-  securitySettings,
   settingsDialog,
   test,
 } from '../../fixtures';
@@ -46,8 +46,8 @@ test('two-factor authentication whose answer got lost shows as on, and starting 
   page,
   freshAccount,
 }) => {
-  await page.goto('/settings/security');
-  await securitySettings(page).twoFactor.click();
+  await page.goto('/settings/login');
+  await loginSettings(page).twoFactor.click();
   const form = settingsDialog(page).form('Two-factor authentication');
   const password = form.getByLabel('Current password', {exact: true});
   await password.fill(freshAccount.password);
@@ -65,16 +65,14 @@ test('two-factor authentication whose answer got lost shows as on, and starting 
   await button(form, 'Continue').click();
   await expect(reason(form)).toHaveText(isOn);
   await button(form, 'Close').click();
-  await expect(securitySettings(page).twoFactor).toHaveAccessibleName(
-    'Two-factor authentication On',
-  );
+  await expect(loginSettings(page).twoFactor).toHaveAccessibleName('Two-factor authentication On');
 });
 
 test('a month start whose answer got lost is kept, and the old day can be saved again', async ({
   page,
   freshAccount: _account,
 }) => {
-  await page.goto('/settings/profile');
+  await page.goto('/settings/preferences');
   const {row, sheet, day, save} = monthStart(page);
   const savedDay = async () =>
     ((await (await page.request.get(`${API_URL}/accounts/me`)).json()) as Account).monthStartDay;
@@ -94,7 +92,7 @@ test('a month start read after a lost answer, and slower than the next save, lea
   page,
   freshAccount: _account,
 }) => {
-  await page.goto('/settings/profile');
+  await page.goto('/settings/preferences');
   const {row, sheet, day, save} = monthStart(page);
   const reads = `${API_URL}/accounts/me*`;
   const release = await holdRequests(page, reads, {method: 'GET', serverFirst: true, times: 1});
@@ -123,10 +121,10 @@ test('a new password whose answer got lost takes the other devices off the list'
   freshAccount,
 }) => {
   await logInOnOtherDevice(playwright, freshAccount);
-  await page.goto('/settings/security');
-  const otherDevice = securitySettings(page).otherDevices.filter({hasText: OTHER_DEVICE});
+  await page.goto('/settings/login');
+  const otherDevice = loginSettings(page).otherDevices.filter({hasText: OTHER_DEVICE});
   await expect(otherDevice).toHaveCount(1);
-  await securitySettings(page).changePassword.click();
+  await loginSettings(page).changePassword.click();
   const form = settingsDialog(page).form('Change password');
   await form.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
   await form.getByLabel('New password', {exact: true}).fill('another-example-password');
@@ -150,7 +148,7 @@ test('a new password whose answer got lost leaves no ended token in a list read 
   });
   expect(created.status()).toBe(201);
   const firstRead = page.waitForResponse(tokens);
-  await page.goto('/settings/security');
+  await page.goto('/settings/login');
   await firstRead;
   const releaseRead = await holdRequests(page, tokens, {
     method: 'GET',
@@ -165,7 +163,7 @@ test('a new password whose answer got lost leaves no ended token in a list read 
     },
   });
   try {
-    await securitySettings(page).changePassword.click();
+    await loginSettings(page).changePassword.click();
     const settings = settingsDialog(page);
     const form = settings.form('Change password');
     await form.getByLabel('Current password', {exact: true}).fill(freshAccount.password);

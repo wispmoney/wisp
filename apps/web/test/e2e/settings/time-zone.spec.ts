@@ -4,7 +4,7 @@ import {
   addDataPage,
   expect,
   home,
-  profileSettings,
+  preferencesSettings,
   settingsDialog,
   sidebar,
   signupForm,
@@ -48,22 +48,21 @@ test.describe('Account Settings: Time zone', () => {
       await addDataPage(page).skip.click();
       await home(page).arrived();
       await sidebar(page).settings.click();
-      await expect(page).toHaveURL(/\/settings\/profile$/);
-      await expect(profileSettings(page).email).toBeVisible();
-      await expect(profileSettings(page).timeZone).toContainText('Europe/Lisbon');
+      await expect(page).toHaveURL(/\/settings\/preferences$/);
+      await expect(preferencesSettings(page).timeZone).toContainText('Europe/Lisbon');
     });
   });
 
   test.describe('changing it', () => {
-    test.beforeEach(async ({page, freshAccount}) => {
-      await page.goto('/settings/profile');
-      await expect(profileSettings(page).email).toContainText(freshAccount.email);
+    test.beforeEach(async ({page, freshAccount: _account}) => {
+      await page.goto('/settings/preferences');
+      await expect(preferencesSettings(page).timeZone).toContainText('Europe/Amsterdam');
     });
 
     test('opens at its row on the current zone, checked, under what follows the zone', async ({
       page,
     }) => {
-      const {timeZone} = profileSettings(page);
+      const {timeZone} = preferencesSettings(page);
       await expect(timeZone).toContainText('Europe/Amsterdam');
       await timeZone.click();
       const list = timeZoneList(page);
@@ -84,7 +83,7 @@ test.describe('Account Settings: Time zone', () => {
         page,
       }) => {
         await page.setViewportSize({width: 1480, height});
-        await profileSettings(page).timeZone.click();
+        await preferencesSettings(page).timeZone.click();
         const list = timeZoneList(page);
         await animationsSettled(list);
         const opened = await boxOf(list);
@@ -98,7 +97,7 @@ test.describe('Account Settings: Time zone', () => {
         expect(layoutShifts({x: opened.x, y: opened.y}, {x, y})).toEqual([]);
         await list.getByRole('button', {name: 'Close'}).click();
         await expect(list).toBeHidden();
-        await expect(profileSettings(page).timeZone).toBeFocused();
+        await expect(preferencesSettings(page).timeZone).toBeFocused();
       });
 
     for (const pointer of ['mouse', 'touch'] as const)
@@ -108,7 +107,7 @@ test.describe('Account Settings: Time zone', () => {
         test(`a double press on its button opens the list over it and chooses nothing, by ${pointer}`, async ({
           page,
         }) => {
-          const {timeZone} = profileSettings(page);
+          const {timeZone} = preferencesSettings(page);
           const {x, y, width, height} = await boxOf(timeZone);
           const [atX, atY] = [x + width / 2, y + height / 2];
           const pressTwice = {
@@ -134,7 +133,7 @@ test.describe('Account Settings: Time zone', () => {
     test('a search shows its results from the top, one with no match says so, and Escape clears the search, then closes the list with the zone as it was', async ({
       page,
     }) => {
-      await profileSettings(page).timeZone.click();
+      await preferencesSettings(page).timeZone.click();
       const list = timeZoneList(page);
       await timeZoneSearch(page).fill('america');
       await expect(list.getByRole('option').first()).toBeInViewport();
@@ -149,18 +148,18 @@ test.describe('Account Settings: Time zone', () => {
       await page.keyboard.press('Escape');
       await expect(list).toBeHidden();
       await expect(settingsDialog(page).root).toBeVisible();
-      await expect(profileSettings(page).timeZone).toBeFocused();
-      await expect(profileSettings(page).timeZone).toContainText('Europe/Amsterdam');
+      await expect(preferencesSettings(page).timeZone).toBeFocused();
+      await expect(preferencesSettings(page).timeZone).toContainText('Europe/Amsterdam');
     });
 
     test('a chosen zone is saved and kept after a reload', async ({page}) => {
-      await profileSettings(page).chooseTimeZone('new york', 'America/New York');
+      await preferencesSettings(page).chooseTimeZone('new york', 'America/New York');
       await expect(timeZoneList(page)).toBeHidden();
-      await expect(profileSettings(page).timeZone).toContainText('America/New York');
+      await expect(preferencesSettings(page).timeZone).toContainText('America/New York');
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
 
       await page.reload();
-      await expect(profileSettings(page).timeZone).toContainText('America/New York');
+      await expect(preferencesSettings(page).timeZone).toContainText('America/New York');
     });
 
     test("India's zone is found by its current name whichever name the browser lists, saved under that name, then listed once, found by its old name and marked as the current zone", async ({
@@ -169,13 +168,13 @@ test.describe('Account Settings: Time zone', () => {
       const list = timeZoneList(page);
       const search = timeZoneSearch(page);
       const india = /^Asia\/(Kolkata|Calcutta) /;
-      await profileSettings(page).timeZone.click();
+      await preferencesSettings(page).timeZone.click();
       await search.fill('Kolkata');
       await expect(list.getByRole('option')).toHaveCount(1);
       await list.getByRole('option', {name: india}).click();
       await expect(list).toBeHidden();
-      await expect(profileSettings(page).timeZone).toContainText('Asia/Kolkata');
-      await profileSettings(page).timeZone.click();
+      await expect(preferencesSettings(page).timeZone).toContainText('Asia/Kolkata');
+      await preferencesSettings(page).timeZone.click();
       await search.fill('Calcutta');
       const listed = list.getByRole('option', {name: india});
       await expect(listed).toHaveCount(1);
@@ -187,7 +186,7 @@ test.describe('Account Settings: Time zone', () => {
       test.use({viewport: {width: 390, height: 844}, hasTouch: true});
 
       test('opens a sheet on the current zone without focusing the search', async ({page}) => {
-        await profileSettings(page).timeZone.tap();
+        await preferencesSettings(page).timeZone.tap();
 
         const list = timeZoneList(page);
         const current = list.getByRole('option', {name: 'Europe/Amsterdam'});
@@ -199,26 +198,26 @@ test.describe('Account Settings: Time zone', () => {
         await list.getByRole('button', {name: 'Close'}).tap();
         await expect(list).toBeHidden();
         await expect(settingsDialog(page).root).toBeVisible();
-        await expect(profileSettings(page).timeZone).toContainText('Europe/Amsterdam');
+        await expect(preferencesSettings(page).timeZone).toContainText('Europe/Amsterdam');
       });
     });
 
     test('offline the list says why above the search field, however far down it opens, and saves nothing', async ({
       page,
     }) => {
-      await profileSettings(page).chooseTimeZone('new york', 'America/New York');
+      await preferencesSettings(page).chooseTimeZone('new york', 'America/New York');
       const list = timeZoneList(page);
       await expect(list).toBeHidden();
-      await expect(profileSettings(page).timeZone).toContainText('America/New York');
+      await expect(preferencesSettings(page).timeZone).toContainText('America/New York');
       await page.context().setOffline(true);
-      await profileSettings(page).timeZone.click();
+      await preferencesSettings(page).timeZone.click();
       const current = list.getByRole('option', {name: 'America/New York'});
       await expect(current).toBeInViewport({ratio: 1});
       const reason = list.getByRole('status').filter({hasText: /^Offline\s· Connect to save$/});
       await expect(reason).toBeInViewport({ratio: 1});
       await expect(current).toBeDisabled();
       await page.keyboard.press('Escape');
-      await expect(profileSettings(page).timeZone).toContainText('America/New York');
+      await expect(preferencesSettings(page).timeZone).toContainText('America/New York');
     });
 
     test('a saving zone reads Saving… in its field without moving the row, keeps its list shut, and a failed save is reported once as a toast', async ({
@@ -233,13 +232,13 @@ test.describe('Account Settings: Time zone', () => {
       const label = row.getByText('Time zone', {exact: true});
       const before = {row: await row.boundingBox(), label: await label.boundingBox()};
       try {
-        await profileSettings(page).chooseTimeZone('helsinki', 'Europe/Helsinki');
+        await preferencesSettings(page).chooseTimeZone('helsinki', 'Europe/Helsinki');
         await expect(timeZoneList(page)).toBeHidden();
-        await expect(profileSettings(page).timeZone).toContainText('Saving…');
+        await expect(preferencesSettings(page).timeZone).toContainText('Saving…');
         expect(
           layoutShifts(before, {row: await row.boundingBox(), label: await label.boundingBox()}),
         ).toEqual([]);
-        await expect(profileSettings(page).timeZone).toHaveAttribute('aria-disabled', 'true');
+        await expect(preferencesSettings(page).timeZone).toHaveAttribute('aria-disabled', 'true');
       } finally {
         release();
       }
@@ -247,7 +246,7 @@ test.describe('Account Settings: Time zone', () => {
       expect(
         await countAfterToasts(page, page.getByText("Couldn't save your time zone. Try again.")),
       ).toBe(1);
-      await expect(profileSettings(page).timeZone).toContainText('Europe/Amsterdam');
+      await expect(preferencesSettings(page).timeZone).toContainText('Europe/Amsterdam');
     });
   });
 });

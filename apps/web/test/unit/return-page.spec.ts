@@ -62,9 +62,9 @@ describe('the page to return to after an expired login', () => {
   });
 
   it('is the Settings page a signed-out tab asked for last, whoever logs in', () => {
-    for (const href of ['/settings/data', '/settings/security?form=change-password'])
+    for (const href of ['/settings/data', '/settings/login?form=change-password'])
       keepPageForLogin({href});
-    expect(returnAddressOf('first')).toBe('/settings/security');
+    expect(returnAddressOf('first')).toBe('/settings/login');
     keepPageForLogin({href: '/trends'});
     expect(stored.size).toBe(0);
   });

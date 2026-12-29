@@ -3,11 +3,11 @@ import {z} from 'zod';
 import type {SettingsSectionKey} from '../sections';
 
 const FORM_SECTIONS = {
-  'change-email': 'profile',
-  'change-month-start': 'profile',
-  'change-password': 'security',
-  'two-factor': 'security',
-  'two-factor-off': 'security',
+  'change-email': 'login',
+  'change-month-start': 'preferences',
+  'change-password': 'login',
+  'two-factor': 'login',
+  'two-factor-off': 'login',
   'export-data': 'data',
   'delete-account': 'data',
   'new-token': 'integrations',
@@ -31,3 +31,6 @@ export const openedForm = (
   section: SettingsSectionKey | undefined,
 ): OpenedForm | undefined =>
   form && FORM_SECTIONS[form] === section ? {form, ...search} : undefined;
+
+export const homeOfForm = (form: SettingsFormName | undefined) =>
+  form === undefined ? undefined : (`/settings/${FORM_SECTIONS[form]}` as const);

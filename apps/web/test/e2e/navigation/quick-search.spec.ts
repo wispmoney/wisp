@@ -147,7 +147,7 @@ test.describe('quick search', () => {
 
     await openQuickSearch(page);
     await page.keyboard.type('secur');
-    await expect(pages.getByRole('link')).toHaveText(/Security/);
+    await expect(pages.getByRole('link')).toHaveText(/Login and security/);
     await page.keyboard.press('ArrowDown');
     await page.keyboard.type('i');
     await expect(field).toHaveValue('securi');
@@ -155,7 +155,7 @@ test.describe('quick search', () => {
     await expect(status).toHaveText('1 page');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/settings\/security/);
+    await expect(page).toHaveURL(/\/settings\/login/);
     await page.goBack();
     await expect(page).toHaveURL(/\/trends\?merchant=/);
   });
@@ -166,13 +166,13 @@ test.describe('quick search', () => {
     const {field, pages} = await openQuickSearch(page);
     for (const [typed, name] of [
       ['ai', 'Categorization'],
-      ['main', 'Profile'],
-      ['currency', 'Profile'],
-      ['two-factor', 'Security'],
-      ['other devices', 'Security'],
-      ['chatgpt', 'Integrations'],
+      ['main', 'Preferences'],
+      ['currency', 'Preferences'],
+      ['two-factor', 'Login and security'],
+      ['other devices', 'Login and security'],
+      ['chatgpt', 'Connected apps'],
       ['imports', 'Your data'],
-      ['dark', 'Appearance'],
+      ['dark', 'Preferences'],
     ]) {
       await field.fill(typed);
       await expect(pages.getByRole('link', {name: new RegExp(`^${name}`)}), typed).toBeVisible();
@@ -264,8 +264,8 @@ test.describe('quick search', () => {
     await page.goto('/add-data');
     await expect(page.getByRole('heading', {level: 1})).toBeVisible();
     await page.keyboard.press('/');
-    await page.goto('/settings/appearance');
-    await expect(page.getByRole('heading', {name: 'Appearance'})).toBeVisible();
+    await page.goto('/settings/preferences');
+    await expect(page.getByRole('heading', {name: 'Preferences'})).toBeVisible();
     await openQuickSearch(page);
   });
 

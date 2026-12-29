@@ -5,7 +5,7 @@ import {
   API_URL,
   expect,
   filterPanel,
-  securitySettings,
+  loginSettings,
   sidebar,
   test,
   transactionRow,
@@ -32,6 +32,7 @@ import {
 } from '../../utils/saved-data';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {saveNote} from '../../utils/transaction-details';
+import {LOGIN_PAGE} from '../../utils/url';
 
 const COFFEE: TestBankDataRequest = {
   accounts: [
@@ -453,7 +454,7 @@ test.describe('saved app', () => {
     expect(
       saved?.clientState.queries.filter((query) => query.state.dataUpdatedAt <= savedAt) ?? [],
     ).toEqual([]);
-    await expect(online).not.toHaveURL(/\/login$/);
+    await expect(online).not.toHaveURL(LOGIN_PAGE);
     await expect(sidebar(online).navigation).toBeVisible();
     await expect(offlineStatus(online)).toBeHidden();
   });
@@ -488,8 +489,8 @@ test.describe('saved app', () => {
     page.on('response', (response) => {
       if (response.url().endsWith('/auth/sessions')) sessionsLoadedAt = Date.now();
     });
-    await page.goto('/settings/security');
-    await expect(securitySettings(page).thisDevice).toBeVisible();
+    await page.goto('/settings/login');
+    await expect(loginSettings(page).thisDevice).toBeVisible();
     await expect
       .poll(async () => ((await readSavedData(page))?.timestamp ?? 0) > sessionsLoadedAt)
       .toBe(true);

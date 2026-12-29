@@ -141,7 +141,7 @@ Every component and screen handles these and long content.
 - **Failed in an open sheet**, panel, popover or confirmation: the failure replaces text already there, so nothing moves. A row that saves at once gives its label. A switch goes back and gives the line under its name; among others, long ones may add one. While saving, that line says "Saving…", the focus stays, and no switch there works. A field gives the line under it, else its label. Beside an action or another field, keep an empty line under both. For a button it is the line above it, and the button becomes "Try again". Else the longer text's room is kept. It has the negative colour and an icon, until the next try, a change to what failed, or reopening. Once the sheet is closed, it is a message.
 - **Unclear** (the connection dropped during a change): the screen checks whether the change arrived; if it can't, the line says to check, and the button may say "Try again".
 - **Offline** shows saved data with its date and switches off changes, saying why.
-- **The state line** says figures are older: offline, or after a failed refresh. Its place stays free: above a phone's title, or beside the profile button.
+- **The state line** says figures are older: offline, or after a failed refresh. Its place stays free: above a phone's title, or beside the Settings button.
 - **A whole page or window without content** (missing, broken, can't open) has a title, a sentence or two and what to do, in the middle.
 
 ## Motion, vibration and sound
