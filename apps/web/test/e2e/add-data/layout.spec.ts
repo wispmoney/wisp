@@ -199,6 +199,7 @@ test.describe('Add data', () => {
       test.setTimeout(45_000);
       await page.setViewportSize({width, height: 800});
       await storeTheme(page, theme);
+      await mockBankConnections(page, () => [longConnection(null)]);
       await page.goto('/accounts');
       await expectTheme(page, theme);
       await sidebar(page).addData.click();

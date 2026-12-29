@@ -255,7 +255,7 @@ for (const width of [390, 1280]) {
       `/trends/categories/EATING_OUT?interval=month&period=2026-07-01&merchant=${merchant}`,
     );
     await expect(details.name(BURGER)).toBeVisible();
-    await expect(page.getByText('No data for July 2026')).toBeAttached();
+    await expect(page.getByText('No data this far back')).toBeAttached();
     await rateLimited(page, /\/bank-transactions\/breakdown\?/, {
       body: {statusCode: 429, message: 'Too Many Requests'},
     });

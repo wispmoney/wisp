@@ -97,10 +97,8 @@ export function reachableNotes(
 }
 
 export const startedInWindow = ({from, accounts}: DataCoverage): ReportScope['newAccounts'] =>
-  accounts.flatMap(({bankAccountId, ranges}) =>
-    ranges.length > 0 && ranges[0].from > from
-      ? [{bankAccountId, coveredFrom: ranges[0].from}]
-      : [],
+  accounts.flatMap(({bankAccountId, coveredFrom}) =>
+    coveredFrom && coveredFrom > from ? [{bankAccountId, coveredFrom}] : [],
   );
 
 type Names = (id: string) => string;

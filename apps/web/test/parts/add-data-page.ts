@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import {type Locator, type Page, expect} from '@playwright/test';
 
 import {sidebar} from './sidebar';
 
@@ -33,10 +33,24 @@ export function addDataPage(page: Page) {
       await root.waitFor({state: 'hidden'});
     },
     async openConnect() {
-      await sidebar(page).addData.click();
-      await root.getByRole('button', {name: /^Connect a bank/}).click();
+      await openStep(page, 'Connect a bank', root.getByRole('button', {name: /^Connect a bank/}));
       await heading('Find your bank').waitFor();
       return root;
     },
   };
 }
+
+async function openStep(page: Page, withoutData: string, step: Locator) {
+  const {addData} = sidebar(page);
+  const direct = page.getByRole('main').getByRole('button', {name: withoutData, exact: true});
+  await expect(addData.or(direct)).toBeVisible();
+  if (await direct.isVisible()) return direct.click();
+  await addData.click();
+  await step.click();
+}
+
+export const openStatementStep = (page: Page) =>
+  openStep(page, 'Add a statement', addDataPage(page).importStatements);
+
+export const reopenStatementStep = (page: Page) =>
+  openStep(page, 'Add a statement', addDataPage(page).goesOn);

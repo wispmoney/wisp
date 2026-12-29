@@ -217,7 +217,6 @@ test.describe('an open setup', () => {
 
     const {x, width} = await boxOf(reminder);
     expect(x + width / 2).toBeCloseTo(195, 0);
-    const {y: listAt} = await boxOf(home(page).outline);
 
     await errorReply(page, `${API_URL}/accounts/me/add-data-reminder`, {times: 1});
     await reminder.click();
@@ -228,7 +227,6 @@ test.describe('an open setup', () => {
     const asked = page.getByRole('status').filter({hasText: `You get one email on ${day}.`});
     await expect(asked).toBeVisible();
     await expect(reminder).toHaveCount(0);
-    expect((await boxOf(home(page).outline)).y).toBeCloseTo(listAt, 0);
     await page.reload();
     await expect(asked).toBeVisible();
 

@@ -53,7 +53,7 @@ export function PlotFrame({
       <div
         aria-hidden
         data-chart-axis=''
-        className='relative text-axis text-ink-quiet tabular-nums outline-axis'
+        className='relative text-axis text-ink-quiet tabular-nums'
       >
         <span className='invisible block h-0 overflow-hidden whitespace-pre-line'>
           {room.join('\n')}

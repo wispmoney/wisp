@@ -4,9 +4,11 @@ import type {
 } from '@wisp/contracts';
 import {type ReactNode, useState} from 'react';
 
-import {LoadingBars} from '@/components/charts/bars-frame';
+import {BarReadingRoom, LoadingBars} from '@/components/charts/bars-frame';
+import {EmptyChart} from '@/components/charts/empty-chart';
 import type {BarSeries, LinkLabel, PeriodBar} from '@/components/charts/period-bar';
 import {PeriodBars} from '@/components/charts/period-bars';
+import type {EmptyWords} from '@/components/core/empty-text';
 import {MoneyWords} from '@/components/core/figure';
 import {WordBone} from '@/components/core/line-bone';
 import {Total, TotalBone} from '@/components/core/total';
@@ -27,12 +29,14 @@ import {
 import type {TransactionsSearch} from '@/features/banking/utils/spending-days';
 import {type PageLink, useOpenerLinks} from '@/hooks/use-opener';
 import {useShownEntry} from '@/hooks/use-shown-entry';
+import {cn} from '@/utils/cn';
 import {dayLabel} from '@/utils/day-labels';
 import {centsMoney} from '@/utils/money';
+import {formatMonth} from '@/utils/month';
 
 import type {CategorySearch} from '../types/trends-search';
 import {type CategoryBar, type CategoryFigures, mayHaveBars} from '../utils/category-figures';
-import type {CategoryPeriod} from '../utils/category-periods';
+import {type CategoryPeriod, monthsOf} from '../utils/category-periods';
 import {PART, ReadingLabel} from './report-frame';
 import {UncountedLink} from './uncounted-note';
 
@@ -105,6 +109,42 @@ export function LoadingCategorySpending({
         </div>
       )}
     </div>
+  );
+}
+
+export function EmptyCategorySpending({
+  period,
+  calendar,
+  currency,
+  words,
+}: {
+  period: CategoryPeriod;
+  calendar: Calendar;
+  currency: string;
+  words: EmptyWords;
+}) {
+  const hasBars = mayHaveBars(period);
+  return (
+    <EmptyChart
+      {...words}
+      hasNoChart={!hasBars}
+      room={
+        <>
+          <Head label={<ReadingLabel>Spent</ReadingLabel>} total={<TotalBone />}>
+            {hasBars && AVERAGE}
+          </Head>
+          {hasBars && (
+            <div className={cn(ABOVE_BARS, '@container font-text')}>
+              <BarReadingRoom series={[SPENT]} currency={currency} by='month' />
+            </div>
+          )}
+        </>
+      }
+      dates={monthsOf(period, calendar).map(({start}) => ({
+        key: start,
+        label: formatMonth(start.slice(0, 7), 'MMM yyyy'),
+      }))}
+    />
   );
 }
 

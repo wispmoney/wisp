@@ -28,6 +28,7 @@ import {useBankSync} from '@/hooks/use-current-account';
 import type {Failure} from '@/hooks/use-held-failure';
 import {type OpenerLink, useOpenerLinks} from '@/hooks/use-opener';
 import {cn} from '@/utils/cn';
+import {countLabel} from '@/utils/count-label';
 import {type FigureText, smallCents} from '@/utils/figure-text';
 import {formatMoney} from '@/utils/money';
 
@@ -108,7 +109,9 @@ function BalanceLink({now, ...read}: Omit<BalanceProps, 'failure'>) {
         <small className='flex text-detail text-ink-quiet'>
           {balance ? (
             <>
-              <span className='truncate'>{count === 1 ? '1 account' : `${count} accounts`}</span>
+              <span className='truncate'>
+                {count > 0 ? countLabel(count, 'account') : 'Total balance'}
+              </span>
               {balance.day && (
                 <span className='shrink-0 whitespace-pre'> · {shortDate(balance.day, now)}</span>
               )}

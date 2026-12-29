@@ -602,7 +602,7 @@ for (const {width, at, text} of [
     }
   });
 
-test('an account without transactions says none are here yet once the list has loaded, and offers a statement or a bank over the outline of the list', async ({
+test('an account without transactions says none are here yet once the list has loaded, and offers a statement or a bank', async ({
   page,
   freshAccount: _account,
 }) => {
@@ -627,10 +627,8 @@ test('an account without transactions says none are here yet once the list has l
   }
   await expect(empty).toBeVisible();
   const main = page.getByRole('main');
-  await expect(page.locator('[data-outline=still]').first()).toBeVisible();
-  await expect(page.locator('[data-outline=still]').filter({hasText: 'In this view'})).toHaveText(
-    'In this viewSpendingIncomeLeft over',
-  );
+  await expect(main.getByRole('searchbox')).toHaveCount(0);
+  await expect(main.getByText('In this view')).toHaveCount(0);
   await expect(main.getByRole('button', {name: 'Add a statement'})).toBeVisible();
   await main.getByRole('button', {name: 'Connect a bank'}).click();
   await expect(addDataPage(page).heading('Find your bank')).toBeVisible();

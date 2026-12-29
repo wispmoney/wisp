@@ -15,7 +15,6 @@ import {
   addDataPage,
   duplicates,
   expect,
-  sidebar,
   statementImport,
   test,
 } from '../../fixtures';
@@ -151,7 +150,7 @@ test.describe('statement file uploads on Accounts', () => {
       await files.confirm();
       await expect(files.importing).toBeVisible();
       await files.leave();
-      await expect(sidebar(page).addData).toBeFocused();
+      await expect(page.getByRole('button', {name: 'Add your file'})).toBeFocused();
     } finally {
       release();
     }
