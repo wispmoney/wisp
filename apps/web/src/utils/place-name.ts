@@ -15,3 +15,6 @@ export function placeName(href: string) {
   const {pathname} = new URL(href, window.location.origin);
   return PLACES.find(([path]) => pathname.startsWith(path))?.[1] ?? 'Home';
 }
+
+export const doneWords = (originName: string) =>
+  originName === 'Home' ? 'Go to Home' : `Back to ${originName}`;

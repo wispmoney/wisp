@@ -7,6 +7,7 @@ import {FigureRoom} from '@/components/core/figure';
 import {PropertyGroup} from '@/components/core/property-row';
 import {RowLink} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
+import {LoadingLabel} from '@/components/shared/loading';
 import {useListedAmounts} from '@/features/banking/api/use-listed-amounts';
 import {PaymentMark} from '@/features/banking/components/merchant-mark';
 import {drawTransaction} from '@/features/banking/components/transaction-drawing';
@@ -38,7 +39,7 @@ export function RecentTransactions({
     if (!rows)
       return (
         <div role='status'>
-          <span className='sr-only'>Loading transactions</span>
+          <LoadingLabel>Loading transactions</LoadingLabel>
           <RowBones count={RECENT_TRANSACTIONS} />
         </div>
       );

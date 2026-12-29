@@ -1,5 +1,4 @@
 import {IMPORT_REMINDER_FIRST_DAY, type ImportReminder} from '@wisp/contracts';
-import {format, parseISO} from 'date-fns';
 import {useRef, useState} from 'react';
 
 import {Button} from '@/components/core/button';
@@ -14,6 +13,7 @@ import {useHeldFailure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
 import {formatCount} from '@/utils/count';
 import {countLabel} from '@/utils/count-label';
+import {longDayLabel} from '@/utils/day-labels';
 
 import {type SummaryReads, lacksReminder} from './use-summary-reads';
 
@@ -22,7 +22,7 @@ const OFF = 'By email, off';
 const SAVE_FAILED = "Couldn't save the reminder. Try again.";
 
 const nextEmail = (date: string | null) =>
-  date ? `Next email on ${format(parseISO(date), 'd MMMM')}` : 'By email, on';
+  date ? `Next email on ${longDayLabel(date)}` : 'By email, on';
 
 const isOn = ({day}: ImportReminder) => day !== null;
 

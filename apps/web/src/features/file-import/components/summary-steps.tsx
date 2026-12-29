@@ -14,9 +14,10 @@ import {
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {useFreshAnswer} from '@/hooks/use-fresh-answer';
 import {useMounted} from '@/hooks/use-mounted';
+import {doneWords} from '@/utils/place-name';
 
 import {bankImportsQueryOptions, useBankImports} from '../api/use-bank-imports';
-import {doneWords, formatDateRange, summaryLine, summaryTitle} from '../utils/import-format';
+import {formatDateRange, summaryLine, summaryTitle} from '../utils/import-format';
 import {countsIn} from '../utils/preview-counts';
 import {ImportFrame} from './import-frame';
 import {ImportSummaryBody} from './import-summary';
