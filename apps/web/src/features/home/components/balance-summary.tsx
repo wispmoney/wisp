@@ -41,7 +41,6 @@ type BalanceProps = {
   now: number;
 };
 
-const FROM_HOME = {isFromHome: true};
 const USUAL_TOTAL = {amount: 10_000, currency: 'EUR'};
 
 function totalText(balance: ReturnType<typeof useBalance>): FigureText {
@@ -99,7 +98,7 @@ function BalanceLink({now, ...read}: Omit<BalanceProps, 'failure'>) {
   return (
     <FigureRoom longest={total} className='flex [--figure-beside:--spacing(3)]'>
       <Link
-        {...linkFrom('total', {to: '/accounts', state: FROM_HOME})}
+        {...linkFrom('total', {to: '/accounts'})}
         data-opener-part='balance'
         data-testid='balance'
         className='hit-area relative flex min-h-control min-w-0 flex-col justify-center rounded-focus pr-3 font-text focus-inside hit-side'
@@ -230,7 +229,7 @@ function BalanceDetail({
     <>
       <div className='flex items-start gap-3'>
         <Link
-          {...linkFrom('total', {to: '/accounts', state: FROM_HOME})}
+          {...linkFrom('total', {to: '/accounts'})}
           className='group @container hit-area block min-w-0 flex-1 rounded-focus focus-inside hit-side'
         >
           <h2 className='flex min-h-control items-center gap-1 font-text text-context text-ink-soft group-hover:text-action'>
@@ -284,7 +283,6 @@ function BalanceDetail({
               link={linkFrom(account.id, {
                 to: '/accounts',
                 search: {accountId: account.id},
-                state: FROM_HOME,
               })}
               mark={<BankMark name={bank.name} artwork={artwork(bank.name, bank.connection)} />}
               name={names.get(account.id)}
@@ -293,7 +291,7 @@ function BalanceDetail({
           ))}
           {rest.length > 0 && (
             <AccountRow
-              link={linkFrom('more', {to: '/accounts', state: FROM_HOME})}
+              link={linkFrom('more', {to: '/accounts'})}
               mark={<Mark size='bank' icon={<Ellipsis />} />}
               name={`${rest.length} more`}
               amount={

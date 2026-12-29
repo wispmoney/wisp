@@ -16,11 +16,16 @@ export function moveIn(part: HTMLElement, way: Way) {
   const stop = () => {
     part.classList.remove(...classes);
     part.removeEventListener('animationend', end);
+    part.removeEventListener('animationcancel', cancelled);
   };
   const end = ({target}: AnimationEvent) => {
     if (target === part) stop();
   };
+  const cancelled = ({target}: AnimationEvent) => {
+    if (target === part && part.getAnimations().length === 0) stop();
+  };
   part.addEventListener('animationend', end);
+  part.addEventListener('animationcancel', cancelled);
   const isStill = part.getAnimations().length === 0;
   if (isStill) stop();
   return stop;

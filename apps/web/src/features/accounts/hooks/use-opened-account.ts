@@ -9,7 +9,6 @@ import {holdPageScroll, keepInPlace, keepRowInView} from '@/utils/page-scroller'
 declare module '@tanstack/react-router' {
   interface HistoryState {
     accountOpenedAt?: number;
-    isFromHome?: boolean;
   }
 }
 

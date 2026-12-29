@@ -5,6 +5,7 @@ type Side = 'from the right' | 'from the left';
 declare global {
   interface Window {
     pageMoves?: Side[];
+    stepMoves?: Side[];
     doubleMoves?: number;
   }
 }
@@ -34,6 +35,28 @@ export async function recordPageMoves(page: Page) {
         }),
     );
 }
+
+export async function recordStepMoves(page: Page) {
+  await page.addInitScript(() => {
+    window.stepMoves = [];
+    document.addEventListener('animationstart', ({target}) => {
+      if (!(target instanceof Element) || !target.matches('[data-step]')) return;
+      const isFromRight = target.matches('[class*="slide-in-from-right"]');
+      window.stepMoves!.push(isFromRight ? 'from the right' : 'from the left');
+    });
+  });
+  return () => page.evaluate(() => window.stepMoves!.splice(0));
+}
+
+export const browserMovesPages = (page: Page, value: boolean) =>
+  page.evaluate(
+    (moves) =>
+      Object.defineProperty(PopStateEvent.prototype, 'hasUAVisualTransition', {
+        value: moves,
+        configurable: true,
+      }),
+    value,
+  );
 
 export async function countDoubleMoves(page: Page) {
   await page.addInitScript(() => {

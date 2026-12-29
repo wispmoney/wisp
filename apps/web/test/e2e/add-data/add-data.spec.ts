@@ -34,7 +34,12 @@ import {
   expectLoaded,
   setBottomInset,
 } from '../../utils/layout';
-import {countDoubleMoves, recordPageMoves} from '../../utils/page-moves';
+import {
+  browserMovesPages,
+  countDoubleMoves,
+  recordPageMoves,
+  recordStepMoves,
+} from '../../utils/page-moves';
 import {importStatements, statementFile} from '../../utils/statement-files';
 import {watchSteps} from '../../utils/steps';
 import {toasts} from '../../utils/toasts';
@@ -355,7 +360,7 @@ test.describe('Add data', () => {
     await expect(words).toBeHidden();
   });
 
-  test('Forward to an import deleted since then opens the start of Add data, which moves in once', async ({
+  test('a step moves in once, not when the browser moved it back itself, and Forward to an import deleted since then opens the start of Add data, which moves in once too', async ({
     page,
     freshAccount: _account,
   }) => {
@@ -363,12 +368,26 @@ test.describe('Add data', () => {
     const summary = importSummary();
     await mockBankConnections(page, [MOCK_CONNECTION]);
     await mockFileImport(page, {imports: [summary]});
+    const stepMoves = await recordStepMoves(page);
     await page.goto('/accounts');
     await sidebar(page).addData.click();
     const {root, heading} = addDataPage(page);
+    const imported = root.getByRole('button', {name: /212 new/});
     await root.getByRole('button', {name: 'Import history'}).click();
-    await root.getByRole('button', {name: /212 new/}).click();
+    await imported.click();
     await expect(root.getByRole('button', {name: 'Delete import'})).toBeVisible();
+    await nextFrames(page);
+    expect(await stepMoves()).toEqual(['from the right', 'from the right']);
+    await browserMovesPages(page, true);
+    await page.goBack();
+    await expect(imported).toBeVisible();
+    await nextFrames(page);
+    expect(await stepMoves()).toEqual([]);
+    await browserMovesPages(page, false);
+    await imported.click();
+    await expect(root.getByRole('button', {name: 'Delete import'})).toBeVisible();
+    await nextFrames(page);
+    expect(await stepMoves()).toEqual(['from the right']);
     const steps = await page.evaluate(() => {
       const {__TSR_index: index} = history.state as {__TSR_index: number};
       history.go(-index);

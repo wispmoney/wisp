@@ -12,13 +12,7 @@ import {firstFetchAdvice, firstFetchFailure} from '../utils/first-fetch';
 
 type FailedProps = {connections: readonly BankConnection[]};
 
-function OpenAccounts({isFromHome}: {isFromHome?: boolean}) {
-  return (
-    <TextLink to='/accounts' state={{isFromHome}}>
-      Open Accounts
-    </TextLink>
-  );
-}
+const OpenAccounts = () => <TextLink to='/accounts'>Open Accounts</TextLink>;
 
 const NO_BANK_SYNC = "Bank sync isn't available yet.";
 
@@ -62,7 +56,7 @@ export function FirstFetchFailedMessage({
           {advice}
           {!isInAccounts && (
             <span className='mt-1 block'>
-              <OpenAccounts isFromHome={page === 'home'} />
+              <OpenAccounts />
             </span>
           )}
         </>

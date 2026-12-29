@@ -19,6 +19,7 @@ import {
   boxOf,
   expectLoaded,
   layoutShifts,
+  pageScroller,
   setTextSize,
   wheelIntoView,
   wheelPage,
@@ -275,6 +276,43 @@ test('scrolling loads every transaction once, a failed page keeps the rows, and 
 
   await categoryPeriods(page).getByRole('tab', {name: '2025'}).click();
   await expect(rows).toHaveCount(12);
+});
+
+test('Back to Trends returns to the row it was opened from, also after another span, and opens the period chosen on the page', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 600});
+  await openTrends(page, bankData, cashFlowBankData(), '/trends?period=2026-06-01');
+  const row = categoryRows(page).filter({hasText: 'Groceries'}).getByRole('link');
+  const back = page.getByRole('link', {name: 'Back to Trends'});
+  const periods = categoryPeriods(page);
+  await expect(row).toBeVisible();
+  await expectLoaded(page);
+  await wheelPage(page.getByRole('main'), (await boxOf(row)).y - 250);
+  const {y} = await boxOf(row);
+  expect(await pageScroller(page).evaluate(({scrollTop}) => scrollTop)).toBeGreaterThan(60);
+  const stay = () => expect(periods).toBeVisible();
+  const chooseSpan = () => periods.getByRole('tab', {name: '12 months'}).click();
+  for (const look of [stay, chooseSpan]) {
+    await row.click();
+    await look();
+    await expect(categorySpent(page).amount).toBeVisible();
+    await back.click();
+    await expect(page).toHaveURL('/trends?period=2026-06-01');
+    await expect(row).toBeFocused();
+    expect((await boxOf(row)).y).toBeCloseTo(y, 0);
+  }
+
+  await row.click();
+  await periods.getByRole('tab', {name: '2025'}).click();
+  await expect(categorySpent(page).amount).toBeVisible();
+  await back.click();
+  await expect(page).toHaveURL(/\/trends\?interval=year&period=2025/);
+
+  await page.goto(GROCERIES);
+  await back.click();
+  await expect(page).toHaveURL('/trends');
 });
 
 test('the chosen accounts come along from Trends, and transactions without an exchange rate are named beside the total, and after the list on a phone', async ({

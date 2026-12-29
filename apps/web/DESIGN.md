@@ -145,7 +145,7 @@ Every component and screen handles these states and long content.
 
 ## Motion, vibration and sound
 
-Motion says where something came from or that a press was felt. It is short, in named timings. The next step, or a screen over another, fades in from the right; going back, from the left. Navigation places don't slide. With reduced motion nothing moves; a press only dims. Figures don't count up. Vibration is off until turned on, then marks only a saved change. No sound.
+Motion says where something came from or that a press was felt. The next step, or a screen over another, fades in from the right; going back, from the left, also by its place in the navigation. Places don't slide. With reduced motion nothing moves; a press only dims. Figures don't count up. Vibration is off until turned on, then marks only a saved change. No sound.
 
 ## Words
 

@@ -1,16 +1,20 @@
+import type {RouterHistory} from '@tanstack/react-router';
+
 let hasMoved = false;
 
 export const hasBrowserMovedPage = () => hasMoved;
 
-type WithHistory = {
-  history: {subscribe: (listen: (change: {action: {type: string}}) => void) => unknown};
-};
-
-export function noticeBrowserMovesBefore<Router extends WithHistory>(start: () => Router) {
+export function noticeBrowserMovesBefore<Router>(start: () => Router) {
   window.addEventListener('popstate', (event) => (hasMoved = event.hasUAVisualTransition), true);
-  const router = start();
+  return start();
+}
+
+export function forgetBrowserMoveAtNextStep(router: {
+  history: RouterHistory;
+  state: {status: 'pending' | 'idle'};
+}) {
   router.history.subscribe(({action}) => {
-    if (action.type === 'PUSH') hasMoved = false;
+    const isLoading = router.state.status === 'pending';
+    if (action.type === 'PUSH' || (action.type === 'REPLACE' && !isLoading)) hasMoved = false;
   });
-  return router;
 }

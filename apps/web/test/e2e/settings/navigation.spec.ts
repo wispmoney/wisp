@@ -21,7 +21,7 @@ import {
 import {slowReplies} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {boxOf, layoutShifts, pageScroller} from '../../utils/layout';
-import {recordPageMoves} from '../../utils/page-moves';
+import {browserMovesPages, recordPageMoves} from '../../utils/page-moves';
 import {authenticatorCode, turnOnThroughApi} from '../../utils/two-factor';
 import {LOGIN_PAGE} from '../../utils/url';
 
@@ -220,7 +220,7 @@ test.describe('Settings over a page', () => {
     expect(await moves()).toEqual([IN, IN, OUT, OUT]);
   });
 
-  test('nothing moves with reduced motion, nor when the browser moved the page back itself', async ({
+  test('nothing moves with reduced motion, also when it is turned on during a movement, nor when the browser moved the page back itself', async ({
     page,
   }) => {
     await page.setViewportSize(PHONE);
@@ -239,15 +239,22 @@ test.describe('Settings over a page', () => {
     await gear.click();
     await expect(settings.title('Settings')).toBeVisible();
     expect(await moves()).toEqual([IN]);
-    await page.evaluate(() =>
-      Object.defineProperty(PopStateEvent.prototype, 'hasUAVisualTransition', {value: true}),
-    );
+    await browserMovesPages(page, true);
     await page.goBack();
     await expect(gear).toBeFocused();
     expect(await moves()).toEqual([]);
+    await page.addStyleTag({content: '[data-page-movement] {animation-duration: 20s !important}'});
     await gear.click();
     await expect(settings.title('Settings')).toBeVisible();
     expect(await moves()).toEqual([IN]);
+    const moved = page.locator('[data-page-movement]');
+    const running = () => moved.evaluate((part) => part.getAnimations().length);
+    expect(await running()).toBe(1);
+    await page.emulateMedia({reducedMotion: 'reduce'});
+    await expect(moved).not.toHaveClass(/slide-in/);
+    await page.emulateMedia({reducedMotion: 'no-preference'});
+    await nextFrames(page);
+    expect(await running()).toBe(0);
   });
 
   for (const {stays, isBusy} of [

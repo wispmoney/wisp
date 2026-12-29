@@ -1,5 +1,6 @@
 import {type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 
+import {hasBrowserMovedPage} from '@/utils/browser-moved-page';
 import {cn} from '@/utils/cn';
 import {guardsOpenedStep} from '@/utils/double-press';
 import {scrollerOf} from '@/utils/scroller-of';
@@ -10,6 +11,7 @@ type StepMovementProps = {
   step: string;
   place: number;
   placesItself?: boolean;
+  isInAddress?: boolean;
   className?: string;
   children: ReactNode;
 };
@@ -36,6 +38,7 @@ export function StepMovement({
   step,
   place,
   placesItself = false,
+  isInAddress = false,
   className,
   children,
 }: StepMovementProps) {
@@ -43,9 +46,16 @@ export function StepMovement({
     step: string;
     place: number;
     way: Way | null;
-  }>({step, place, way: null});
-  if (shown.step !== step) setShown({step, place, way: place < shown.place ? 'back' : 'on'});
-  const {way} = shown;
+    isMovedByBrowser: boolean;
+  }>({step, place, way: null, isMovedByBrowser: false});
+  if (shown.step !== step)
+    setShown({
+      step,
+      place,
+      way: place < shown.place ? 'back' : 'on',
+      isMovedByBrowser: isInAddress && hasBrowserMovedPage(),
+    });
+  const {way, isMovedByBrowser} = shown;
   const box = useRef<HTMLElement>(null);
   const view = useRef<HTMLElement>(null);
   const tops = useRef(new Map<string, number>());
@@ -78,7 +88,11 @@ export function StepMovement({
       key={step}
       ref={placed}
       data-step
-      className={cn('min-w-0 grid-cols-1 [&_:is(h2,h3,h4)]:outline-none', movesIn(way), className)}
+      className={cn(
+        'min-w-0 grid-cols-1 [&_:is(h2,h3,h4)]:outline-none',
+        movesIn(isMovedByBrowser ? null : way),
+        className,
+      )}
     >
       {children}
     </div>

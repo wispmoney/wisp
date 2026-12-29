@@ -4,8 +4,9 @@ import {BrokenPage} from './components/shared/layout/broken-page';
 import {NotFound} from './components/shared/layout/not-found';
 import {currentAddressOf} from './features/settings/utils/settings-address';
 import {routeTree} from './routeTree.gen';
-import {noticeBrowserMovesBefore} from './utils/browser-moved-page';
+import {forgetBrowserMoveAtNextStep, noticeBrowserMovesBefore} from './utils/browser-moved-page';
 import {followAmountsInOtherTabs} from './utils/hidden-amounts';
+import {rememberPages} from './utils/page-before';
 import {PAGE_SCROLLER, keepPageScrollForBack} from './utils/page-scroller';
 import {redrawPagesWithAmounts} from './utils/redraw-pages';
 
@@ -27,7 +28,9 @@ export const router = noticeBrowserMovesBefore(() =>
 
 export const shownAddress = () => currentAddressOf(router.state.location);
 
+forgetBrowserMoveAtNextStep(router);
 keepPageScrollForBack(router);
+rememberPages(router);
 followAmountsInOtherTabs();
 redrawPagesWithAmounts(router);
 

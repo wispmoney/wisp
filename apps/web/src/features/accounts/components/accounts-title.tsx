@@ -1,14 +1,12 @@
-import {useRouter} from '@tanstack/react-router';
-import {ArrowLeft, CircleAlert} from 'lucide-react';
+import {CircleAlert} from 'lucide-react';
 
 import {Button} from '@/components/core/button';
-import {IconLink} from '@/components/core/icon-button';
 import {PageTitle} from '@/components/core/page-title';
 import {useWide} from '@/components/core/use-wide';
+import {BackLink} from '@/components/shared/back-link';
 import {AddDataButton} from '@/features/add-data/components/add-data-button';
 import type {Money} from '@/features/banking/utils/account-groups';
 import {formatMoney} from '@/utils/money';
-import {opensNewTab} from '@/utils/opens-new-tab';
 
 export const ATTENTION_ID = 'accounts-attention';
 
@@ -17,23 +15,6 @@ const showAttention = () =>
     behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
     block: 'start',
   });
-
-function BackToHome() {
-  const {history} = useRouter();
-  return (
-    <IconLink
-      variant='soft'
-      label='Back to Home'
-      icon={<ArrowLeft />}
-      to='/'
-      onClick={(event) => {
-        if (opensNewTab(event) || !history.location.state.isFromHome) return;
-        event.preventDefault();
-        history.back();
-      }}
-    />
-  );
-}
 
 export function AccountsTitle({
   attention,
@@ -47,7 +28,7 @@ export function AccountsTitle({
   const wide = useWide();
   return (
     <>
-      {!wide && <BackToHome />}
+      {!wide && <BackLink label='Back to Home' to='/' />}
       <div className='min-w-0 max-wide:@container max-wide:flex-1'>
         <div className='flex items-center gap-row-gap'>
           <PageTitle besideSign tabIndex={-1} data-details-fallback>

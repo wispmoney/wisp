@@ -1,19 +1,19 @@
-import {useNavigate} from '@tanstack/react-router';
-import {ArrowLeft, FileQuestion} from 'lucide-react';
+import {deepEqual, useNavigate} from '@tanstack/react-router';
+import {FileQuestion} from 'lucide-react';
 
 import {ButtonLink} from '@/components/core/button';
-import {IconLink} from '@/components/core/icon-button';
 import {PageFrame, TitleRow, UnderTitleRow} from '@/components/core/page-columns';
 import {LongPageTitle} from '@/components/core/page-title';
 import {StateBlock} from '@/components/core/state-block';
 import {TitleLine} from '@/components/core/title-line';
 import {useWide} from '@/components/core/use-wide';
+import {BackLink} from '@/components/shared/back-link';
 import {useCalendar} from '@/features/banking/hooks/use-calendar';
 import {isBankTransactionCategoryFilterValue} from '@/features/banking/types/bank-transaction';
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
 import {type Calendar, periodSearch} from '@/features/banking/utils/shown-period';
 
-import type {CategorySearch, TrendsSearch} from '../types/trends-search';
+import {type CategorySearch, type TrendsSearch, trendsSearchSchema} from '../types/trends-search';
 import {categoryPeriod} from '../utils/category-periods';
 import {AccountsButton} from './accounts-button';
 import {CategoryReport} from './category-report';
@@ -40,9 +40,15 @@ export function CategoryPage({category, search}: {category: string; search: Cate
   const calendar = useCalendar();
   const isCategory = isBankTransactionCategoryFilterValue(category);
   const trends = {to: '/trends', search: trendsOf(search, calendar)} as const;
+  const isTrendsAsAsked = (before: unknown) => {
+    const was = trendsOf(trendsSearchSchema.parse(before), calendar);
+    const namesPeriod = categoryPeriod(search, calendar).opened !== undefined;
+    const {accounts, compare} = was;
+    return deepEqual(namesPeriod ? was : {accounts, compare}, trends.search);
+  };
   const title = (
     <TitleLine
-      lead={<IconLink variant='soft' label='Back to Trends' icon={<ArrowLeft />} {...trends} />}
+      lead={<BackLink label='Back to Trends' leadsTo={isTrendsAsAsked} {...trends} />}
       tools={
         isCategory && (
           <div className='-mr-1.5'>
