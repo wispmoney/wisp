@@ -55,20 +55,21 @@ export function JoinUndo({account}: {account: BankAccount}) {
   };
 
   const label = failure.failed ? 'Try again' : 'Undo join';
+  const why = refused?.why ?? (!offered && failure.failed ? NOT_FOUND : undefined);
 
-  if (!offered && !refused) return null;
+  if (!offered && !why) return null;
   return (
     <div className='flex flex-col gap-1.5 pb-4 text-detail text-ink-quiet'>
-      {refused && (
+      {why && (
         <p role='alert' className='text-balance'>
-          {refused.why}
+          {why}
         </p>
       )}
       {offered && (
         <>
           <FailingLine failure={failure.inPlace}>
             Joined with an account you imported. You can undo this until{' '}
-            {momentLabel(offered.deadline)}.
+            {momentLabel(offered.until)}.
           </FailingLine>
           <Button
             variant='soft'

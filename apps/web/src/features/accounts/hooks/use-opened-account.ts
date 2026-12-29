@@ -17,7 +17,7 @@ export const accountRow = (accountId: string) => `account-row-${accountId}`;
 
 const ROWS = 'main [data-testid^="account-row-"]';
 
-type View = {accountId?: string; range?: '3m' | 'all'; day?: string};
+type View = {accountId?: string; join?: string; range?: '3m' | 'all'; day?: string};
 
 const accountIn = (location: {search: View} | undefined) => location?.search.accountId;
 
@@ -32,7 +32,7 @@ export function useOpenedAccount({accountId, range, day}: View) {
   const returnFocus = useCallback(() => {
     const id = lastOpened.current;
     const {location} = router.state;
-    const isPanelTaken = accountIn(location) !== undefined || location.state.joinFor;
+    const isPanelTaken = accountIn(location) !== undefined || location.search.join;
     if (id && !isPanelTaken) rowOrNearest(accountRow(id))?.focus({preventScroll: true});
   }, [router, rowOrNearest]);
 
@@ -69,7 +69,7 @@ export function useOpenedAccount({accountId, range, day}: View) {
     if (button) keepInPlace(button);
     const {__TSR_index: index} = router.history.location.state;
     void navigate({
-      search: (prev) => ({...prev, accountId: id}),
+      search: (prev) => ({...prev, accountId: id, join: undefined}),
       state: accountId ? withoutOpener : {accountOpenedAt: index + 1},
       replace: Boolean(accountId),
       resetScroll: false,

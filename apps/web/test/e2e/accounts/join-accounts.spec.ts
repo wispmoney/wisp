@@ -11,8 +11,15 @@ import {
 
 import {API_URL, APP_ORIGIN_HEADERS, accountsPage, addDataPage, expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {errorReply, mockBankRefresh} from '../../utils/api-mocks';
-import {skipClock} from '../../utils/clock';
+import {
+  errorReply,
+  fulfillError,
+  holdRequests,
+  loseReplies,
+  mockBankRefresh,
+  transformBankConnections,
+} from '../../utils/api-mocks';
+import {requestsAnswered, skipClock} from '../../utils/clock';
 import {
   animationsSettled,
   boxOf,
@@ -68,6 +75,8 @@ async function scrollList(page: Page, list: Locator, dialog: Locator, width: num
   await dragFingerDown(page, middle, -box.height * 0.4);
 }
 
+const JOIN_URL = `${API_URL}/bank-connections/join`;
+
 test.use({serviceWorkers: 'block'});
 
 test.beforeEach(async ({page}) => {
@@ -112,7 +121,7 @@ async function bankWithImportedAccounts(
 function recordJoinAnswers(page: Page) {
   const answers: unknown[] = [];
   page.on('request', (request) => {
-    if (request.url() === `${API_URL}/bank-connections/join`) answers.push(request.postDataJSON());
+    if (request.url() === JOIN_URL) answers.push(request.postDataJSON());
   });
   return answers;
 }
@@ -197,6 +206,10 @@ for (const width of [1440, 390]) {
       () => page.goBack(),
       () => page.keyboard.press('Escape'),
       () => dialog.getByRole('button', {name: 'Close'}).click(),
+      async () => {
+        await page.reload();
+        await dialog.getByRole('button', {name: 'Not now'}).click();
+      },
     ]) {
       await review.click();
       await expect(dialog.getByRole('heading', {name: QUESTION})).toBeFocused();
@@ -299,6 +312,32 @@ for (const width of [1440, 390]) {
     await expectAccessible(page);
   });
 
+  test(`a refused join says why in the question and keeps the choices, and offline nothing can be joined, at ${width}px`, async ({
+    page,
+    context,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await bankWithImportedAccounts(page, bankData);
+    await page.goto('/accounts');
+    await accountsPage(page).bank(BANK).getByRole('button', {name: 'Review'}).click();
+    const {dialog, entries} = joinDialog(page);
+    await entries.nth(1).getByRole('checkbox').click();
+    const confirm = dialog.getByRole('button', {name: /^Join|^Try again/});
+    for (const [code, why, next] of [
+      ['sync_running', 'Bank sync is in progress. Try again in a moment.', 'Try again'],
+      ['join_unavailable', 'Some of these accounts can no longer be joined.', 'Join 2 accounts'],
+    ]) {
+      await errorReply(page, JOIN_URL, {times: 1, body: {statusCode: 409, message: why, code}});
+      await confirm.click();
+      await expect(dialog.getByRole('alert')).toHaveText(why);
+      await expect(confirm).toHaveAccessibleName(next);
+      await expect(entries.nth(1).getByRole('checkbox')).toBeChecked();
+    }
+    await context.setOffline(true);
+    await expect(dialog.getByRole('button', {name: /^Offline/})).toBeDisabled();
+  });
+
   test(`with many imported accounts to ask about, keeps the question and its answer in view and scrolls the list, at ${width}px`, async ({
     page,
     bankData,
@@ -340,6 +379,65 @@ for (const width of [1440, 390]) {
     for (const part of inView) await expect(part).toBeInViewport({ratio: 1});
   });
 }
+
+test('a join that stopped halfway keeps asking about the accounts that are left', async ({
+  page,
+  bankData,
+}) => {
+  await bankWithImportedAccounts(page, bankData);
+  const release = await holdRequests(page, JOIN_URL, {
+    method: 'POST',
+    times: 1,
+    then: async (route) => {
+      const {join} = route.request().postDataJSON() as BankAccountJoinRequest;
+      await route.fetch({postData: {join: join.slice(0, 1), keepApart: []}});
+      await fulfillError(route, 500);
+    },
+  });
+  await page.goto('/accounts');
+  const accounts = accountsPage(page);
+  await accounts.bank(BANK).getByRole('button', {name: 'Review'}).click();
+  const {dialog, entries} = joinDialog(page);
+  await entries.nth(1).getByRole('checkbox').click();
+  try {
+    await dialog.getByRole('button', {name: 'Join 2 accounts'}).click();
+    await expect.poll(() => release.held.length).toBe(1);
+  } finally {
+    release();
+  }
+  await expect(dialog.getByRole('alert')).toContainText("Couldn't join the accounts");
+  await expect(entries).toHaveCount(2);
+  await expect(entries.first()).toContainText('Example Wallet');
+  await dialog.getByRole('button', {name: 'Try again'}).click();
+  await expect(dialog).toBeHidden();
+  await expect(accounts.account('Example Current')).toHaveCount(0);
+  await expect(accounts.account('Example Wallet')).toHaveCount(0);
+  await expect(accounts.account('Example Pot')).toBeVisible();
+});
+
+test('a join that finishes after the owner went to another page leaves them there', async ({
+  page,
+  bankData,
+}) => {
+  await bankWithImportedAccounts(page, bankData);
+  await page.goto('/accounts');
+  await accountsPage(page).bank(BANK).getByRole('button', {name: 'Review'}).click();
+  const release = await holdRequests(page, JOIN_URL, {method: 'POST', times: 1});
+  try {
+    await joinDialog(page).dialog.getByRole('button', {name: 'Join 1 account'}).click();
+    await expect.poll(() => release.held.length).toBe(1);
+    await page
+      .getByRole('navigation', {name: 'Primary'})
+      .getByRole('link', {name: 'Transactions'})
+      .click();
+    await expect(page.getByRole('heading', {name: 'Transactions', level: 1})).toBeVisible();
+  } finally {
+    release();
+  }
+  await requestsAnswered(page);
+  await animationsSettled(page.locator('main'));
+  await expect(page).toHaveURL(/\/transactions/);
+});
 
 async function joinedCard(
   page: Page,
@@ -386,10 +484,16 @@ for (const width of [1440, 390])
       body: {statusCode: 500, message: 'Internal server error'},
     });
     await undo.click();
-    await expect(accounts.panel.getByRole('alert').filter({hasText: /./})).toHaveText(
-      "Couldn't undo. Try again.",
-    );
-    await accounts.panel.getByRole('button', {name: 'Try again'}).click();
+    const said = accounts.panel.getByRole('alert').filter({hasText: /./});
+    const again = accounts.panel.getByRole('button', {name: 'Try again'});
+    await expect(said).toHaveText("Couldn't undo. Try again.");
+    await errorReply(page, UNDO_URL, {
+      times: 1,
+      body: {statusCode: 409, message: 'This bank is syncing right now.', code: 'sync_running'},
+    });
+    await again.click();
+    await expect(said).toHaveText('Bank sync is in progress. Try again in a moment.');
+    await again.click();
     await expect(offer).toHaveCount(0);
     await expect(page.getByText('The accounts are separate again', {exact: true})).toHaveCount(1);
     await accounts.closePanel.click();
@@ -398,25 +502,101 @@ for (const width of [1440, 390])
     await expect(accounts.bank(BANK).getByRole('button', {name: 'Review'})).toHaveCount(0);
   });
 
-for (const [code, why] of Object.entries(BANK_ACCOUNT_JOIN_UNDO_ERROR_MESSAGES))
+for (const {code, why, status} of [
+  ...Object.entries(BANK_ACCOUNT_JOIN_UNDO_ERROR_MESSAGES).map(([code, why]) => ({
+    code,
+    why,
+    status: 410,
+  })),
+  {code: 'join_not_found', why: "This join can't be undone any more.", status: 404},
+])
   test(`a join that can't be undone (${code}) says why and is no longer offered`, async ({
     page,
     bankData,
   }) => {
     const {accounts, offer, undo} = await joinedCard(page, bankData);
-    await errorReply(page, UNDO_URL, {body: {statusCode: 410, message: why, code}});
+    await errorReply(page, UNDO_URL, {body: {statusCode: status, message: why, code}});
     await undo.click();
     await expect(accounts.panel.getByRole('alert').filter({hasText: /./})).toHaveText(why);
     await expect(offer).toHaveCount(0);
     await expect(undo).toHaveCount(0);
   });
 
-test('a join is offered for undoing until its hour ends', async ({page, bankData}) => {
-  await page.clock.install();
+test('undoing is sent again when its answer is lost, and is switched off while offline', async ({
+  page,
+  context,
+  bankData,
+}) => {
+  const {accounts, offer, undo} = await joinedCard(page, bankData);
+  await context.setOffline(true);
+  await expect(accounts.panel.getByRole('button', {name: /Connect to undo/})).toBeDisabled();
+  await context.setOffline(false);
+  const lost = await loseReplies(page, UNDO_URL, {times: 1});
+  await undo.click();
+  await expect(page.getByText('The accounts are separate again', {exact: true})).toHaveCount(1);
+  expect(lost).toHaveLength(1);
+  await expect(offer).toHaveCount(0);
+});
+
+test('two imports joined into one account are undone one after the other, the newest first', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({bankName: BANK, accounts: [{name: 'Example Checking'}]});
+  await importedAtBank(page, bankData, [
+    {name: 'Example Current', transactions: rows(3, '2025-01-03', '2025-02-28')},
+    {name: 'Example Pot', transactions: rows(2, '2025-03-02', '2025-04-30')},
+  ]);
+  await page.goto('/accounts');
+  const accounts = accountsPage(page);
+  await accounts.bank(BANK).getByRole('button', {name: 'Review'}).click();
+  const {dialog, entries} = joinDialog(page);
+  for (const entry of await entries.all()) await entry.getByRole('checkbox').click();
+  await dialog.getByRole('button', {name: 'Join 2 accounts'}).click();
+  await expect(dialog).toBeHidden();
+  await accounts.account('Example Checking').click();
+  const undo = accounts.panel.getByRole('button', {name: 'Undo join'});
+  await undo.click();
+  await expect(accounts.accounts).toHaveCount(2);
+  await undo.click();
+  await expect(accounts.accounts).toHaveCount(3);
+  await expect(undo).toHaveCount(0);
+});
+
+const withoutUndo = (page: Page) =>
+  transformBankConnections(page, (connections) =>
+    connections.map((connection) => ({
+      ...connection,
+      bankAccounts: connection.bankAccounts.map((account) => ({...account, joinUndo: null})),
+    })),
+  );
+
+test('a join is offered for undoing until Wisp says its hour is over, also on a device whose clock is wrong', async ({
+  page,
+  bankData,
+}) => {
+  await page.clock.install({time: Date.now() + 2 * 3_600_000});
   const {accounts, offer} = await joinedCard(page, bankData);
-  await skipClock(page, '59:00');
+  await skipClock(page, '61:00');
   await expect(offer).toBeVisible();
-  await skipClock(page, '02:00');
+  await withoutUndo(page);
+  await skipClock(page, '01:00');
   await expect(offer).toHaveCount(0);
   await expect(accounts.hideSwitch).toBeVisible();
+});
+
+test("details opened after a join's hour never offer to undo it", async ({page, bankData}) => {
+  await page.clock.install();
+  const {accounts, offer} = await joinedCard(page, bankData);
+  await accounts.closePanel.click();
+  await expect(accounts.panel).toHaveCount(0);
+  await skipClock(page, '61:00');
+  const release = await holdRequests(page, `${API_URL}/bank-connections`, {method: 'GET'});
+  try {
+    await accounts.account('Example Checking').click();
+    await expect(accounts.hideSwitch).toBeVisible();
+    await expect(offer).toHaveCount(0);
+  } finally {
+    release();
+  }
 });

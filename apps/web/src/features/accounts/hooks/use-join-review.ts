@@ -1,5 +1,5 @@
-import {useNavigate, useRouter, useRouterState} from '@tanstack/react-router';
-import {useRef} from 'react';
+import {useNavigate, useRouter} from '@tanstack/react-router';
+import {useEffect, useRef} from 'react';
 
 import {useHistoryStepBack} from '@/hooks/use-history-step-back';
 import {withoutOpener} from '@/hooks/use-shown-entry';
@@ -8,34 +8,37 @@ import {accountRow} from './use-opened-account';
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
-    joinFor?: string;
     joinOpenedAt?: number;
   }
 }
 
-export function useJoinReview() {
+export function useJoinReview(joinFor: string | undefined) {
   const navigate = useNavigate({from: '/accounts/'});
   const router = useRouter();
-  const joinFor = useRouterState({select: ({location}) => location.state.joinFor});
   const asked = useRef<string>(undefined);
   const {stepBackBefore} = useHistoryStepBack();
+  useEffect(() => {
+    if (joinFor) asked.current = joinFor;
+  }, [joinFor]);
 
   const review = (connectionId: string) => {
-    asked.current = connectionId;
-    const {__TSR_index: index} = router.history.location.state;
+    const {__TSR_index: index, joinOpenedAt} = router.history.location.state;
     return navigate({
-      search: (prev) => ({...prev, accountId: undefined}),
-      state: {joinFor: connectionId, joinOpenedAt: index + 1},
+      search: (prev) => ({...prev, accountId: undefined, join: connectionId}),
+      state: {joinOpenedAt: joinFor ? joinOpenedAt : index + 1},
+      replace: Boolean(joinFor),
       resetScroll: false,
     });
   };
 
   const leaveReview = () => {
-    const {joinOpenedAt} = router.state.location.state;
+    const {location} = router.state;
+    if (!joinFor || location.search.join !== joinFor) return;
+    const {joinOpenedAt} = location.state;
     if (joinOpenedAt !== undefined) return stepBackBefore(joinOpenedAt);
     void navigate({
-      search: (prev) => prev,
-      state: (prev) => ({...withoutOpener(prev), joinFor: undefined}),
+      search: (prev) => ({...prev, join: undefined}),
+      state: withoutOpener,
       replace: true,
       resetScroll: false,
     });
@@ -53,5 +56,5 @@ export function useJoinReview() {
     return line ?? rows.find((row) => row !== null) ?? null;
   };
 
-  return {joinFor, review, leaveReview, reviewOpener};
+  return {review, leaveReview, reviewOpener};
 }

@@ -20,9 +20,8 @@ export function joinEntries(candidates: BankAccountJoinCandidate[]) {
 
 export function chosenIn({importedAccountId, candidates}: JoinEntry, choices: JoinChoices) {
   const chosen = choices[importedAccountId];
-  if (chosen !== undefined && candidates.some((one) => one.syncedAccountId === chosen))
-    return chosen;
-  if (chosen === null) return null;
+  if (chosen !== undefined)
+    return candidates.some((one) => one.syncedAccountId === chosen) ? chosen : null;
   return candidates.find(({match}) => match === 'iban')?.syncedAccountId ?? null;
 }
 

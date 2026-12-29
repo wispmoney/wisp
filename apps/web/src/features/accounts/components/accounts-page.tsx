@@ -58,6 +58,7 @@ type AccountsPageProps = {
   search: {
     result?: ConnectResult;
     accountId?: string;
+    join?: string;
     range?: Exclude<BalanceRange, '1y'>;
     day?: string;
   };
@@ -72,7 +73,7 @@ export function AccountsPage(props: AccountsPageProps) {
 }
 
 function Accounts({search}: AccountsPageProps) {
-  const {result, accountId, day} = search;
+  const {result, accountId, join: joinFor, day} = search;
   const range: BalanceRange = search.range ?? '1y';
   const navigate = useNavigate({from: '/accounts/'});
   const router = useRouter();
@@ -93,7 +94,7 @@ function Accounts({search}: AccountsPageProps) {
   const connections = useMemo(() => bankConnections ?? [], [bankConnections]);
   const pairs = useJoinCandidates(bankSync);
   const candidates = useMemo(() => pairs ?? [], [pairs]);
-  const {joinFor, review, leaveReview, reviewOpener} = useJoinReview();
+  const {review, leaveReview, reviewOpener} = useJoinReview(joinFor);
   const askToJoin = useEffectEvent(review);
 
   const handled = useRef<typeof result>(undefined);

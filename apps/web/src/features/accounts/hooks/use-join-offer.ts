@@ -1,34 +1,23 @@
-import type {BankAccountJoinUndo} from '@wisp/contracts';
+import {useQuery} from '@tanstack/react-query';
+import {BANK_TRANSACTION_UNDO_WINDOW_MS, type BankAccountJoinUndo} from '@wisp/contracts';
 import {useEffect, useState} from 'react';
 
-import {undoDeadline} from '@/features/banking/api/undo-reference';
-
-const deadlines = new Map<string, number>();
-
-function deadlineOf({undoId, undoableUntil}: BankAccountJoinUndo) {
-  const known = deadlines.get(undoId) ?? undoDeadline(undoableUntil);
-  deadlines.set(undoId, known);
-  return known;
-}
+import {bankConnectionsQueryOptions} from '@/features/banking/api/use-get-all-bank-connections';
+import {useNow} from '@/hooks/use-now';
 
 export function useJoinOffer(undo: BankAccountJoinUndo | null | undefined) {
-  const [endedId, setEndedId] = useState<string>();
+  const now = useNow();
+  const [openedAt] = useState(now);
+  const [shownId, setShownId] = useState<string>();
+  const {dataUpdatedAt, refetch} = useQuery({...bankConnectionsQueryOptions, enabled: false});
   const undoId = undo?.undoId;
-  const deadline = undo ? deadlineOf(undo) : null;
+  const until = undo ? Date.parse(undo.undoableUntil) : 0;
+  const seemsOver = now >= until || now >= openedAt + BANK_TRANSACTION_UNDO_WINDOW_MS;
   useEffect(() => {
-    if (undoId === undefined || deadline === null) return;
-    const endIfOver = () => {
-      if (Date.now() >= deadline) setEndedId(undoId);
-    };
-    const timer = window.setTimeout(endIfOver, Math.max(0, deadline - Date.now()));
-    // Browsers: a sleeping page's timers run late.
-    document.addEventListener('visibilitychange', endIfOver);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener('visibilitychange', endIfOver);
-    };
-  }, [undoId, deadline]);
-  return undoId === undefined || deadline === null || undoId === endedId
-    ? null
-    : {undoId, deadline};
+    if (undoId !== undefined && seemsOver) void refetch();
+  }, [undoId, seemsOver, now, refetch]);
+  const isOffered =
+    undoId !== undefined && (!seemsOver || undoId === shownId || dataUpdatedAt >= until);
+  if (isOffered && undoId !== shownId) setShownId(undoId);
+  return isOffered ? {undoId, until} : null;
 }
