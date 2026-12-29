@@ -22,6 +22,7 @@ export type PushStub = {
   subscribeCalls: number;
   subscribeKeyLength: number | null;
   subscriptionReads: number;
+  readsFail: boolean;
   badges: number[];
 };
 
@@ -40,6 +41,7 @@ export async function stubPush(page: Page, initial: Partial<PushStub> = {}) {
         subscribeCalls: 0,
         subscribeKeyLength: null,
         subscriptionReads: 0,
+        readsFail: false,
         badges: [],
         ...initial,
         ...(JSON.parse(sessionStorage.getItem('push-stub') ?? '{}') as Partial<PushStub>),
@@ -67,6 +69,7 @@ export async function stubPush(page: Page, initial: Partial<PushStub> = {}) {
       const pushManager = {
         getSubscription: () => {
           state.subscriptionReads++;
+          if (state.readsFail) return Promise.reject(new DOMException('Example', 'AbortError'));
           return Promise.resolve(state.subscribed ? subscription : null);
         },
         subscribe: async ({applicationServerKey}: {applicationServerKey: Uint8Array}) => {
@@ -121,6 +124,12 @@ export const setPushOnLoad = (page: Page, values: Partial<PushStub>) =>
 
 export const pushState = (page: Page) =>
   page.evaluate(() => (window as unknown as {__push: PushStub}).__push);
+
+export const setPush = (page: Page, values: Partial<PushStub>) =>
+  page.evaluate(
+    (values) => void Object.assign((window as unknown as {__push: PushStub}).__push, values),
+    values,
+  );
 
 export async function serveWithPushKey(route: Route) {
   const response = await route.fetch();

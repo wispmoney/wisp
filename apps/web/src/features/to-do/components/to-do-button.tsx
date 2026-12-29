@@ -24,7 +24,6 @@ export function ToDoButton() {
   const [isOpen, setOpen] = useState(false);
   const [Panel, setPanel] = useState<Panel>();
   const urgent = todo.urgent.length;
-  const count = todo.tasks?.length ?? (todo.failure ? urgent : 0);
   useEffect(() => {
     const timer = window.setTimeout(preloadPanel, AFTER_FIRST_VIEW_MS);
     return () => window.clearTimeout(timer);
@@ -52,7 +51,7 @@ export function ToDoButton() {
     <>
       <IconButton
         ref={button}
-        label={['To do', count > 0 && `${count} open`, urgent > 0 && `${urgent} urgent`]
+        label={['To do', todo.total && `${todo.total} open`, urgent > 0 && `${urgent} urgent`]
           .filter(Boolean)
           .join(', ')}
         icon={<SquareCheck aria-hidden />}

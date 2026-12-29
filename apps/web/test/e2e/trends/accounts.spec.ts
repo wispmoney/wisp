@@ -1,11 +1,17 @@
 import type {Page} from '@playwright/test';
-import type {TestBankTransactionInput} from '@wisp/contracts';
+import type {Account, TestBankTransactionInput} from '@wisp/contracts';
 
 import {OCTOBER_NOW, lateSavingsHome, paid} from '../../data/home-bank-data.data';
 import {TRIP, periodListsBankData, tagged} from '../../data/spending-bank-data.data';
 import {expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {holdRequests, staggerHome} from '../../utils/api-mocks';
+import {
+  fulfillJson,
+  holdRequests,
+  rateLimited,
+  stackSetting,
+  staggerHome,
+} from '../../utils/api-mocks';
 import {boxOf, expectLoaded, layoutShifts, setTextSize} from '../../utils/layout';
 import {movedPlaces, placedOn, recordPlaces} from '../../utils/placed';
 import {
@@ -84,7 +90,7 @@ for (const width of [390, 1440])
     expect(chosenIn(page)).toEqual([current]);
   });
 
-test('the account chooser says how far an imported account runs only once that is known', async ({
+test('the account chooser says how far an account runs only once that is known, and nothing when it failed to load', async ({
   page,
   bankData,
 }) => {
@@ -92,17 +98,37 @@ test('the account chooser says how far an imported account runs only once that i
     statementFiles: true,
     accounts: [{alias: 'Example Card', transactionsFetchedThrough: '2026-10-01', balance: '10.00'}],
   });
+  await bankData({
+    bankName: 'Example Synced Bank',
+    syncedAt: '2026-10-10T11:00:00.000Z',
+    accounts: [{alias: 'Example Checking', balance: '10.00'}],
+  });
+  await stackSetting(page, '**/accounts/me', async (route) => {
+    const response = await route.fetch();
+    const account = (await response.json()) as Account;
+    await fulfillJson<Account>(route, {...account, bankSyncEnabled: false}, response);
+  });
+  let failing = true;
+  await rateLimited(page, '**/bank-connections/coverage?**', {when: () => failing});
   const release = await holdRequests(page, '**/bank-connections/coverage?**');
   try {
     await page.goto('/trends');
     await chooser(page).click();
-    const card = page
-      .getByRole('dialog', {name: 'Accounts'})
-      .getByRole('button', {name: /Example Card/});
+    const choices = page.getByRole('dialog', {name: 'Accounts'});
+    const card = choices.getByRole('button', {name: /Example Card/});
+    const synced = choices.getByRole('button', {name: /^Example Checking/});
     await expect(card).toBeVisible();
     await expect(card).not.toContainText('Imported');
     release();
     await expect(card).toContainText('Imported');
+    await expect(synced).toContainText('Example Synced Bank');
+    await expect(choices).not.toContainText(/Up to|No transactions yet/i);
+
+    failing = false;
+    await page.reload();
+    await chooser(page).click();
+    await expect(card).toContainText('Imported · up to 1 Oct');
+    await expect(synced).toContainText('Example Synced Bank · Up to 10 Oct');
   } finally {
     release();
   }

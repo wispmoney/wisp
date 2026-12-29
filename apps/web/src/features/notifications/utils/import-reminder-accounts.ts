@@ -1,5 +1,7 @@
 import type {BankAccount, BankConnection, ImportReminder} from '@wisp/contracts';
 
+import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
+
 export type ImportReminderAccount = {reminder: ImportReminder; account: BankAccount};
 
 export function importReminderAccounts(
@@ -14,3 +16,11 @@ export function importReminderAccounts(
     return account ? [{reminder, account}] : [];
   });
 }
+
+export const lacksShownAccount = (reminders: ImportReminder[], connections: BankConnection[]) =>
+  connections
+    .filter(isFileConnection)
+    .flatMap(({bankAccounts}) => bankAccounts)
+    .some(
+      ({id, isHidden}) => !isHidden && !reminders.some(({bankAccountId}) => bankAccountId === id),
+    );

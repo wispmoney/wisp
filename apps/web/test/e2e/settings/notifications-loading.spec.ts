@@ -1,9 +1,9 @@
 import type {Page} from '@playwright/test';
 
 import {API_URL, expect, settingsDialog, test} from '../../fixtures';
-import {holdRequests} from '../../utils/api-mocks';
+import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {boxOf} from '../../utils/layout';
-import {stubPush, withPushKey} from '../../utils/push-device';
+import {pushState, setPush, stubPush, withPushKey} from '../../utils/push-device';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 
 test.use({serviceWorkers: 'block'});
@@ -65,28 +65,60 @@ test('a browser that blocks notifications is told so from remembered settings, a
   await expect(deviceNote(page)).toHaveText(/^Notifications are blocked\./);
 });
 
-test('Emails asks for no first statement while the account of a new one is still loading', async ({
+test('the switch waits until this browser says whether it gets notifications, and a failed answer says so with Try again', async ({
   page,
 }) => {
-  await page.setViewportSize({width: 1440, height: 844});
+  test.setTimeout(30_000);
+  await stubPush(page, {permission: 'granted', subscribed: true, readsFail: true});
+  await withPushKey(page);
   await page.goto('/settings/notifications');
-  await expect(emails(page)).toContainText('After you add a statement');
-  const settings = settingsDialog(page);
-  await settings.section('Preferences').click();
-  await importStatements(page.request, [
-    statementFile(
-      'statement.xml',
-      camt053({entries: [{amount: '-23.40', day: '2026-10-01', info: 'Example Grocer'}]}),
-    ),
-  ]);
-  const release = await holdRequests(page, `${API_URL}/bank-connections`);
-  try {
-    await settings.section('Notifications').click();
-    await expect.poll(() => release.held.length).toBeGreaterThan(0);
-    await expect(emails(page)).toContainText('Loading import reminders');
-    release();
-    await expect(emails(page).getByRole('switch')).toBeEnabled();
-  } finally {
-    release();
-  }
+  await expect.poll(async () => (await pushState(page)).subscriptionReads).toBeGreaterThan(0);
+  await expectOnlyLoading(page);
+  const place = await boxOf(emails(page));
+  await expect(deviceGroup(page).getByRole('alert')).toContainText(
+    "Couldn't load notification settings",
+    {timeout: 15_000},
+  );
+  await expect(deviceGroup(page).getByRole('switch')).toHaveCount(0);
+  expect(await boxOf(emails(page))).toEqual(place);
+  await setPush(page, {readsFail: false});
+  await deviceGroup(page).getByRole('button', {name: 'Try again'}).click();
+  await expect(deviceGroup(page).getByRole('switch')).toBeChecked();
+  expect(await boxOf(emails(page))).toEqual(place);
 });
+
+for (const {late, path} of [
+  {late: 'account', path: '/bank-connections'},
+  {late: 'reminder', path: '/import-reminders'},
+])
+  test(`Emails asks for no first statement while the ${late} of a new one is loading or can't be loaded`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 1440, height: 844});
+    await page.goto('/settings/notifications');
+    await expect(emails(page)).toContainText('After you add a statement');
+    const settings = settingsDialog(page);
+    await settings.section('Preferences').click();
+    await importStatements(page.request, [
+      statementFile(
+        'statement.xml',
+        camt053({entries: [{amount: '-23.40', day: '2026-10-01', info: 'Example Grocer'}]}),
+      ),
+    ]);
+    let failing = true;
+    await rateLimited(page, `${API_URL}${path}`, {when: () => failing});
+    const release = await holdRequests(page, `${API_URL}${path}`);
+    try {
+      await settings.section('Notifications').click();
+      await expect.poll(() => release.held.length).toBeGreaterThan(0);
+      await expect(emails(page)).toContainText('Loading import reminders');
+      release();
+      await expect(emails(page)).toContainText("Couldn't load import reminders");
+      await expect(emails(page)).not.toContainText('After you add a statement');
+    } finally {
+      release();
+    }
+    failing = false;
+    await emails(page).getByRole('button', {name: 'Try again'}).click();
+    await expect(emails(page).getByRole('switch')).toBeEnabled();
+  });

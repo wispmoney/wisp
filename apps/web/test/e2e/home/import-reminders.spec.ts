@@ -128,11 +128,14 @@ test('when the reminders fail to load, To do lists the rest and Try again adds t
   });
   await page.goto('/');
 
-  const {panel: section, rows} = toDo(page);
+  const {button, panel: section, rows} = toDo(page);
   await toDo(page).open();
   await expect(rows).toHaveText([/uncategorized/]);
   await expect(section).toContainText("Couldn't check your last imports");
   expect(await countAfterToasts(page, page.getByText("Couldn't check your last imports"))).toBe(1);
+  await page.keyboard.press('Escape');
+  await expect(button).toHaveAccessibleName('To do');
+  await toDo(page).open();
   failing = false;
   const release = await holdRequests(page, `${API_URL}/import-reminders`);
   const retry = section.getByRole('button', {name: /^Try/});
@@ -149,6 +152,10 @@ test('when the reminders fail to load, To do lists the rest and Try again adds t
   }
   await expect(rows.first()).toContainText('Add your Example Card statement');
   await expect(section.getByRole('alert')).toHaveCount(0);
+  const total = await rows.count();
+  await page.keyboard.press('Escape');
+  await expect(button).toHaveAccessibleName(`To do, ${total} open`);
+  await toDo(page).open();
 
   failing = true;
   await refocus(page);

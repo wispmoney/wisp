@@ -1,4 +1,4 @@
-import {type BankAccountJoinCandidate, UNKNOWN_BANK} from '@wisp/contracts';
+import {type BankAccount, type BankAccountJoinCandidate, UNKNOWN_BANK} from '@wisp/contracts';
 import {CircleAlert, Clock3, FileUp, RefreshCw} from 'lucide-react';
 import {type MouseEvent, useId} from 'react';
 
@@ -23,7 +23,7 @@ import {problemLine} from './problem-line';
 
 export type ListProps = {
   artwork: BankArtworkLookup;
-  coveredThrough: (accountId: string) => string | null | undefined;
+  coveredThrough: (account: BankAccount) => string | null | undefined;
   bankSync: boolean;
   now: number;
   openId: string | undefined;
@@ -58,16 +58,27 @@ export function BankSection({
   const hasSeveral = accounts.length > 1;
   const problem = connection && connectionProblem(connection, now, bankSync);
   const isBehind = connection && !problem && isSyncBroken(connection, now);
+  const first = connection?.bankAccounts.find(({isHidden}) => !isHidden);
+  const behind =
+    isBehind &&
+    accountFreshness({
+      connection,
+      coveredThrough: first ? coveredThrough(first) : null,
+      now,
+      bankSync,
+    });
   const old = accounts.flatMap(({account, connection: files}) => {
     if (!isFileConnection(files)) return [];
-    const through = coveredThrough(account.id);
-    const {tone, label} = accountFreshness({
+    const through = coveredThrough(account);
+    const freshness = accountFreshness({
       connection: files,
       coveredThrough: through,
       now,
       bankSync,
     });
-    return through && tone === 'warning' ? {account, through, label} : [];
+    return through && freshness?.tone === 'warning'
+      ? {account, through, label: freshness.label}
+      : [];
   });
 
   return (
@@ -101,16 +112,9 @@ export function BankSection({
           }
         />
       )}
-      {isBehind && (
+      {behind && (
         <BankLine data-testid='bank-behind' icon={<Clock3 />}>
-          {
-            accountFreshness({
-              connection,
-              coveredThrough: coveredThrough(connection.bankAccounts[0]?.id ?? ''),
-              now,
-              bankSync,
-            }).label
-          }
+          {behind.label}
         </BankLine>
       )}
       {!connection &&

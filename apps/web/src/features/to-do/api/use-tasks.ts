@@ -15,6 +15,7 @@ import {type Failure, type Read, useHeldFailure} from '@/hooks/use-held-failure'
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
+import {knowledgeOf} from '@/utils/knowledge';
 
 import {reminderToDos} from '../utils/reminder-to-dos';
 import {type Task, openTasks, urgentTasks} from '../utils/tasks';
@@ -37,6 +38,8 @@ export function useTasks() {
   const hasOutOfDate = list?.some(({outOfDate}) => outOfDate) ?? false;
   const coverage = useQuery({...dataCoverageQueryOptions(useLocalDate()), enabled: hasOutOfDate});
   const covered = hasOutOfDate ? coverage.data?.accounts : NONE_COVERED;
+  const isListed =
+    knowledgeOf(reminders) === 'known' && (!hasOutOfDate || knowledgeOf(coverage) === 'known');
   const bankSync = useBankSync();
   const reminderStep = useImportReminderStep();
   const offersHomeScreen = useOffersHomeScreen(useIsMobile());
@@ -53,12 +56,11 @@ export function useTasks() {
   );
   const tasks = useMemo(() => {
     if (!reviewCounts || !connections || !closedTasks) return undefined;
-    const isListed = list !== undefined && covered !== undefined;
     if (!isListed && !noReminders) return undefined;
     return openTasks({
       urgent,
       now,
-      reminders: isListed ? reminderToDos(list, connections, now, names) : NO_REMINDERS,
+      reminders: isListed ? reminderToDos(list!, connections, now, names) : NO_REMINDERS,
       coverage: covered ?? NONE_COVERED,
       counts: reviewCounts,
       reminderStep,
@@ -69,6 +71,7 @@ export function useTasks() {
     connections,
     closedTasks,
     reviewCounts,
+    isListed,
     list,
     covered,
     noReminders,
@@ -83,7 +86,8 @@ export function useTasks() {
     {...countsRead, data: reviewCounts},
     {section: {missing: !tasks, reads: [connectionsRead, closedRead, ...importReads]}},
   );
-  return {tasks, urgent, failure, remindersFailure};
+  const total = isListed || imports.state === 'off' ? tasks?.length : undefined;
+  return {tasks, total, urgent, failure, remindersFailure};
 }
 
 function useRemindersFailure(
