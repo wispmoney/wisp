@@ -19,7 +19,7 @@ import {cn} from '@/utils/cn';
 
 import {type SummaryReads, lacksReminder} from './use-summary-reads';
 
-const LABEL = 'Remind me every month to add the next file';
+const LABEL = 'Remind me every month to add the next statement';
 const OFF = 'By email, off';
 const SAVE_FAILED = "Couldn't save the reminder. Try again.";
 
