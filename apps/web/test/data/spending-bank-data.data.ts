@@ -48,9 +48,9 @@ const monthly = (
     paid(`${month}-${String(day).padStart(2, '0')}`, amount, payee, category),
   );
 
-export const MOBILE = 'Example Mobile';
-export const STREAMING = 'Example Streaming and Television';
-export const GYM = 'Example Gym';
+const MOBILE = 'Example Mobile';
+const STREAMING = 'Example Streaming and Television';
+const GYM = 'Example Gym';
 
 export function periodListsBankData() {
   const data = cashFlowBankData({

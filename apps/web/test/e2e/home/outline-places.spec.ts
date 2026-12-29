@@ -12,7 +12,7 @@ const PAGES = {
       'Spending',
       'By category',
       'Stands out this month',
-      'Coming up',
+      'Upcoming',
       'Latest transactions',
     ],
     parts: ['[data-opener-part=spending] [data-chart-labels]'],
