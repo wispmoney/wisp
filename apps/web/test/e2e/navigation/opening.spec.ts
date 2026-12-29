@@ -1,7 +1,7 @@
 import type {Locator, Page, Route} from '@playwright/test';
 import type {ScopedRecurringSeriesLists} from '@wisp/contracts';
 
-import {dueBill} from '../../data/due-bill.data';
+import {DUE_BILL_TODAY, dueBill} from '../../data/due-bill.data';
 import {HOME_NOW, homeBankData} from '../../data/home-bank-data.data';
 import {recurringLists} from '../../data/recurring.data';
 import {
@@ -9,6 +9,7 @@ import {
   accountsPage,
   expect,
   home,
+  logIn,
   loginForm,
   sidebar,
   test,
@@ -304,26 +305,45 @@ test.describe('before the app code runs', () => {
     });
   });
 
-  test('a person whose session has ended sees the login page once the check answers', async ({
-    page,
-    freshAccount: _account,
-  }) => {
-    await saveAccountOnDevice(page);
-    await page.goto('about:blank');
-    await page.context().clearCookies();
-    const answer = await holdRequests(page, SESSION, {serverFirst: true});
-    const release = await openBeforeCode(page, '/transactions');
-    const {frame, part} = openingFrame(page);
-    try {
-      await expect(part('nav')).toBeVisible();
-    } finally {
-      release();
-      answer();
-    }
-    await expect(loginForm(page).submit).toBeVisible();
-    await expect(frame).toHaveCount(0);
-    await expect(page.getByRole('navigation')).toHaveCount(0);
-  });
+  for (const {width, height} of [SIZES[1], SIZES[3]])
+    test(`at ${width}px, once a session has ended the frame is the same with and without a late payment, and gives way to the login page`, async ({
+      page,
+      freshAccount,
+      bankData,
+    }) => {
+      await page.setViewportSize({width, height});
+      await page.clock.setFixedTime(`${DUE_BILL_TODAY}T10:00:00Z`);
+      await bankData({accounts: [{balance: '100.00'}]});
+      const frames: string[] = [];
+      for (const dates of [['2026-10-20'], ['2026-09-28', '2026-10-20', '2026-10-13']]) {
+        await logIn(page.request, freshAccount);
+        await mockApi<ScopedRecurringSeriesLists>(
+          page,
+          '**/recurring-series?**',
+          recurringLists(dates.map((date, index) => dueBill(index, 'Example Phone', date))),
+        );
+        await page.goto('/upcoming');
+        await expect(calendarDay(page, dates[dates.length - 1])).toBeEnabled();
+        await page.goto('about:blank');
+        await page.context().clearCookies();
+        const answer = await holdRequests(page, SESSION, {serverFirst: true});
+        const release = await openBeforeCode(page, '/upcoming');
+        const {frame, part} = openingFrame(page);
+        try {
+          await expect(part('calendar')).toBeVisible();
+          frames.push(await frame.evaluate((element) => element.outerHTML));
+        } finally {
+          release();
+          answer();
+        }
+        await expect(loginForm(page).submit).toBeVisible();
+        await expect(frame).toHaveCount(0);
+        await expect(page.getByRole('navigation')).toHaveCount(0);
+        await page.unroute(MAIN_CODE);
+        await page.unroute(SESSION);
+      }
+      expect(frames[1]).toBe(frames[0]);
+    });
 
   for (const {name, textSize, theme, ...viewport} of VIEWS)
     test(`a visitor sees a frame of the page they get on ${name}`, async ({page}) => {
@@ -417,4 +437,26 @@ test.describe('before the app code runs', () => {
       }
       await expect(frame).toHaveCount(0);
     });
+
+  test('a frame that breaks while it is laid out goes, and the page opens', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await saveAccountOnDevice(page);
+    await page.addInitScript(() => {
+      Element.prototype.replaceChildren = () => {
+        throw new Error('Broken');
+      };
+    });
+    const release = await holdRequests(page, MAIN_CODE);
+    try {
+      await page.goto('/upcoming', {waitUntil: 'commit'});
+      await expect.poll(() => release.held.length).toBeGreaterThan(0);
+      await expect(page.locator('#root')).toBeAttached();
+      await expect(openingFrame(page).frame).toHaveCount(0);
+    } finally {
+      release();
+    }
+    await expect(title(page, 'Upcoming')).toBeVisible();
+  });
 });

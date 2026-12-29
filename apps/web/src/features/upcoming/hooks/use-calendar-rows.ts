@@ -1,6 +1,7 @@
 import {useEffect, useMemo, useState} from 'react';
 
-import type {CalendarRows} from '@/components/core/calendar-weeks';
+import {type CalendarRows, calendarWeeks} from '@/components/core/calendar-weeks';
+import {LOW_WEEKS, saveKnownSize} from '@/utils/known-sizes';
 
 import {
   type PaymentDays,
@@ -20,12 +21,21 @@ const rowsAtOpening = (days: PaymentDays | undefined, today: string) => {
   };
 };
 
+function rememberLowWeeks({late, due, knownTo}: PaymentDays, today: string) {
+  const {to} = windowOf(today);
+  const coming = due.filter((day) => !late.includes(day));
+  const rows = {late: [], high: mayHavePayments({late: [], due: coming, knownTo}, to)};
+  saveKnownSize(LOW_WEEKS, calendarWeeks({rows, to, today, isWide: false}).lowWeeks.length);
+}
+
 export function useCalendarRows(schedule: Schedule | undefined, today: string): CalendarRows {
   const days = useMemo(() => schedule && paymentDaysOf(schedule, today), [schedule, today]);
   const [rows, setRows] = useState(() => rowsAtOpening(days, today));
   if (rows.today !== today) setRows(rowsAtOpening(days, today));
   useEffect(() => {
-    if (days) rememberPaymentDays(days, today);
+    if (!days) return;
+    rememberPaymentDays(days, today);
+    rememberLowWeeks(days, today);
   }, [days, today]);
   return rows;
 }

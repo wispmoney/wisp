@@ -1,8 +1,7 @@
 import {amountsHaveRoom, calendarWeeks, weekHeight} from '@/components/core/calendar-weeks';
 import {WIDEST_STAND_IN, lineFit} from '@/components/core/line-fit';
-import {mayHavePayments, rememberedPaymentDays} from '@/features/upcoming/utils/payment-days';
 import {daysAfter} from '@/utils/calendar-days';
-import {IN_SETUP, readKnownSizes} from '@/utils/known-sizes';
+import {IN_SETUP, LOW_WEEKS, readKnownSizes} from '@/utils/known-sizes';
 import {TITLE_FONT, hasFont, startFont} from '@/utils/start-font';
 import {readStorage} from '@/utils/storage';
 import {SAVED_DATA_KEY} from '@/utils/storage-keys';
@@ -85,22 +84,21 @@ function placeDays(frame: HTMLElement) {
     .toISOString()
     .slice(0, 10);
   const to = daysAfter(today, Number(calendar.dataset.days) - 1);
-  const known = rememberedPaymentDays(today);
-  const rows = {late: known?.late ?? [], high: known && mayHavePayments(known, to)};
   const isWide = isInWideWindow();
-  const {weeks, lowWeeks} = calendarWeeks({rows, to, today, isWide});
+  const {weeks} = calendarWeeks({rows: {late: []}, to, today, isWide});
+  const lowWeeks = readKnownSizes()[LOW_WEEKS] ?? 0;
   const hasRoom = amountsHaveRoom(
     frame.querySelector('[data-day-room]')!.getBoundingClientRect().width,
     isWide,
   );
-  calendar.style.gridTemplateRows = weeks
-    .map((week) => weekHeight(lowWeeks.includes(week), hasRoom))
-    .join(' ');
+  const heights = weeks.map((_, index) => weekHeight(index < lowWeeks, hasRoom));
+  calendar.style.height = `calc(${heights.join(' + ')} + ${weeks.length - 1} * var(--spacing-day-gap))`;
+  calendar.style.gridAutoRows = '1fr';
   const empty = calendar.firstElementChild!;
   calendar.replaceChildren(
     ...weeks.flat().map((day) => {
       const cell = empty.cloneNode() as Element;
-      const isShown = day <= to && (day >= today || rows.late.includes(day));
+      const isShown = day >= today && day <= to;
       cell.classList.toggle('invisible', !isShown);
       return cell;
     }),
@@ -158,12 +156,6 @@ function draw(
     markCurrent(frame, tab);
   }
   if (isGuessed) skipTitleFont(frame);
-  keepRooms(frame);
-  root.after(frame);
-  placeDays(frame);
-  placePills(frame);
-  fitTitle(frame);
-
   const watch = new MutationObserver(() => {
     if (root.querySelector('main')) end();
   });
@@ -177,6 +169,16 @@ function draw(
   };
   watch.observe(root, {childList: true, subtree: true});
   addEventListener('error', endWithoutCode, true);
+
+  try {
+    keepRooms(frame);
+    root.after(frame);
+    placeDays(frame);
+    placePills(frame);
+    fitTitle(frame);
+  } catch {
+    end();
+  }
 }
 
 function startFonts(kind: OpeningKind, isGuessed: boolean) {
