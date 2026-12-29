@@ -148,7 +148,7 @@ test.describe('the transaction list and its details', () => {
     await expect(page.getByText('Try a merchant, note, date or exact amount.')).toBeVisible();
     await expect(list.totals).toHaveCount(0);
 
-    await page.getByRole('button', {name: 'Clear search', exact: true}).click();
+    await list.clearSearch.click();
     await expect(coffee.root).toBeVisible();
   });
 

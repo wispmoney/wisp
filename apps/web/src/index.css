@@ -2789,8 +2789,7 @@
     label {
     cursor: pointer;
   }
-  ::-webkit-calendar-picker-indicator,
-  ::-webkit-search-cancel-button {
+  ::-webkit-calendar-picker-indicator {
     cursor: pointer;
   }
   /* Safari: a text field has no cursor of its own; in Chrome a date field has the arrow. */

@@ -23,7 +23,7 @@ test('searches with a long description and restores it from the URL', async ({
 }) => {
   const description = '€'.repeat(1000);
   const searches = recordQueries(page, /\/bank-transactions$/);
-  const {search, noMatches, more} = transactionList(page);
+  const {search, noMatches, clearSearch, more} = transactionList(page);
   await page.goto('/transactions?search=initial&pageIndex=2');
   await search.fill(description);
   await expect.poll(() => searches.last()?.get('filter[search]')).toBe(description);
@@ -43,7 +43,7 @@ test('searches with a long description and restores it from the URL', async ({
       /\/bank-transactions\?/.test(response.url()) &&
       !new URL(response.url()).searchParams.has('filter[search]'),
   );
-  await page.getByRole('button', {name: 'Clear search', exact: true}).click();
+  await clearSearch.click();
   expect(((await (await unfiltered).json()) as BankTransactionsResponse).total).toBe(0);
   await expect(
     page.getByRole('main').getByRole('heading', {name: 'No transactions yet'}),
@@ -52,21 +52,29 @@ test('searches with a long description and restores it from the URL', async ({
   expect(searchParam(page).has('search')).toBe(false);
 });
 
-test('emptying the search box, or Escape in it, takes the search out of the address and keeps the other filters', async ({
+test('emptying the search box, its clear button or Escape in it takes the search out of the address and keeps the other filters', async ({
   page,
   freshAccount: _account,
 }) => {
-  const {search} = transactionList(page);
+  const {search, clearField} = transactionList(page);
   await page.goto('/transactions?uncategorized=true&search=bakery');
   await expect(search).toHaveValue('bakery');
-  await search.fill('');
-  await expect(search).toBeFocused();
-  await expect.poll(() => searchParam(page).has('search')).toBe(false);
-  await search.fill('bakery');
-  await expect.poll(() => searchParam(page).get('search')).toBe('bakery');
-  await search.press('Escape');
-  await expect(search).toHaveValue('');
-  await expect.poll(() => searchParam(page).has('search')).toBe(false);
+  const field = await boxOf(search.locator('xpath=..'));
+  for (const empty of [
+    () => search.fill(''),
+    () => clearField.click(),
+    () => search.press('Escape'),
+  ]) {
+    await search.fill('bakery');
+    await expect.poll(() => searchParam(page).get('search')).toBe('bakery');
+    await expect(clearField).toBeVisible();
+    await empty();
+    await expect(search).toHaveValue('');
+    await expect(search).toBeFocused();
+    await expect(clearField).toHaveCount(0);
+    await expect.poll(() => searchParam(page).has('search')).toBe(false);
+    expect(await boxOf(search.locator('xpath=..'))).toEqual(field);
+  }
   expect(searchParam(page).get('uncategorized')).toBe('true');
 });
 
@@ -93,7 +101,7 @@ test('a search within dates that matches nothing widens to all dates', async ({p
   expect(searchParam(page).get('search')).toBe('bakery');
   await expect(list.noMatches).toBeVisible();
   await expect(page.getByRole('button', {name: 'Search all dates'})).toHaveCount(0);
-  await expect(page.getByRole('button', {name: 'Clear search', exact: true})).toBeVisible();
+  await expect(list.clearSearch).toBeVisible();
   const [searchLine, note] = await Promise.all([boxOf(list.toolbar), boxOf(list.noMatches)]);
   expect(note.y).toBeGreaterThanOrEqual(searchLine.y + searchLine.height);
 });
@@ -120,7 +128,7 @@ for (const viewport of [
     });
     await page.setViewportSize(viewport);
     await page.goto('/transactions');
-    const {search, rows, filters} = transactionList(page);
+    const {search, clearSearch, rows, filters} = transactionList(page);
     const said = page
       .getByRole('status')
       .filter({hasText: /^(No matches for "pharmacy"|\d+ transactions?)$/});
@@ -166,7 +174,7 @@ for (const viewport of [
 
     await search.fill('pharmacy');
     await expect(said).toHaveText('No matches for "pharmacy"');
-    await page.getByRole('button', {name: 'Clear search', exact: true}).click();
+    await clearSearch.click();
     await expect(said).toHaveText('4 transactions');
     await expect(filters).toBeFocused();
   });

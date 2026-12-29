@@ -973,10 +973,16 @@ const LedgerSearch = memo(function LedgerSearch({search}: {search: string | unde
     void navigate({search: (prev) => ({...prev, search: next})});
     // eslint-disable-next-line react-hooks/exhaustive-deps -- isNextLoading is a new function each render
   }, [search, navigate, input, settled]);
+  const field = useRef<HTMLInputElement>(null);
+  const clear = () => {
+    setInput('');
+    void navigate({search: (prev) => ({...prev, search: undefined})});
+  };
 
   return (
     <div className='min-w-0 flex-1'>
       <SearchField
+        ref={field}
         label='Search transactions'
         value={input}
         maxLength={BANK_TRANSACTION_SEARCH_MAX_LENGTH}
@@ -984,9 +990,16 @@ const LedgerSearch = memo(function LedgerSearch({search}: {search: string | unde
         onKeyDown={(event) => {
           if (event.key !== 'Escape' || !input) return;
           event.preventDefault();
-          setInput('');
-          void navigate({search: (prev) => ({...prev, search: undefined})});
+          clear();
         }}
+        onClear={
+          input
+            ? () => {
+                clear();
+                field.current!.focus();
+              }
+            : undefined
+        }
         data-testid='bank-transactions-search'
       />
     </div>
