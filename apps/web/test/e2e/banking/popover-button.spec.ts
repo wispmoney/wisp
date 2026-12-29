@@ -65,7 +65,8 @@ for (const [name, hasTouch, press] of POINTERS)
       await trigger.click();
       await expect(heading('Filters')).toBeFocused();
       await animationsSettled(root);
-      await press(page, 195, 20);
+      const {y: above} = await boxOf(root);
+      await press(page, 195, above / 2);
       await expectClosed(page, root, trigger);
     });
   });

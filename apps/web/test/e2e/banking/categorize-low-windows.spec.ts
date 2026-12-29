@@ -60,7 +60,7 @@ for (const {viewport, at, text} of [
       for (const tick of await allOf(ticks)) await tick.click();
       await page.mouse.wheel(0, 2000);
       await expect(walk.slimBar).toHaveCSS('opacity', '1');
-      const reason = walk.slimBar.getByText('Tick a payment first');
+      const reason = walk.slimBar.getByText('Tick a transaction first');
       expect(
         await reason.evaluate(({scrollWidth, clientWidth}) => scrollWidth <= clientWidth),
       ).toBe(true);

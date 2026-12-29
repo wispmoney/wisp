@@ -115,7 +115,7 @@ export function Organize({
       centred
       open={open}
       alreadyOpen={alreadyOpen}
-      roomy
+      fillsPhone
       title={screen?.title ?? ''}
       opener={opener}
       onClose={organize.close}

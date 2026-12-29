@@ -910,6 +910,8 @@
   --animate-sweep: sweep 3.6s linear infinite;
   --animate-arrive: arrive var(--transition-duration-enter) var(--ease-settle) backwards;
 
+  --geist-x-height: 0.53em;
+  --geist-capitals: 0.71em;
   --icon-stroke: 1.85;
   --icon-stroke-current: 2;
   --icon-stroke-small: 2.1;
@@ -1704,6 +1706,26 @@
   translate: 0 calc((var(--glyph) - var(--capitals)) / 2);
 }
 
+@utility icon-level {
+  position: relative;
+  top: calc((var(--geist-x-height) - var(--geist-capitals)) / 2);
+  display: inline;
+  vertical-align: middle;
+}
+
+@utility icon-line {
+  display: contents;
+  &:where(:has(> svg)) {
+    display: block;
+    flex: none;
+    height: 1lh;
+    white-space: nowrap;
+  }
+  & > svg {
+    @apply icon-level;
+  }
+}
+
 @utility icon-stroke {
   stroke-width: var(--icon-stroke);
 }
@@ -2180,8 +2202,41 @@
   backdrop-filter: blur(var(--blur-shade));
 }
 
-@utility keeps-top-while-roomy {
+@utility keeps-dialog-top {
   --tw-translate-y: min(-50%, calc(var(--spacing-roomy-dialog) / -2));
+}
+
+@keyframes sheet-slides {
+  from {
+    translate: 0 var(--slides-from);
+  }
+  to {
+    translate: 0 var(--slides-to);
+  }
+}
+
+@keyframes foot-stays {
+  from {
+    translate: 0 calc(var(--slides-from) * -1);
+  }
+  to {
+    translate: 0 calc(var(--slides-to) * -1);
+  }
+}
+
+@utility slides-between-steps {
+  &[data-slides]:not([data-ending-style]) {
+    animation: sheet-slides var(--transition-duration-change) var(--ease-settle) forwards;
+    & footer {
+      position: relative;
+      z-index: 1;
+      background-color: var(--color-paper);
+      --foot-cover: max(env(safe-area-inset-bottom), var(--spacing-edge));
+      box-shadow: 0 0 0 var(--foot-cover) var(--color-paper);
+      clip-path: inset(0 calc(var(--foot-cover) * -1) calc(var(--foot-cover) * -1));
+      animation: foot-stays var(--transition-duration-change) var(--ease-settle) forwards;
+    }
+  }
 }
 
 @utility sheet-height {

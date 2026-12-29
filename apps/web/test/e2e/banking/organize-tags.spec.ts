@@ -46,6 +46,7 @@ const ONE_TAG = `${API_URL}/tags/*`;
 const MERGE = `${API_URL}/tags/*/merge`;
 const BOTH = `${API_URL}/bank-transactions/totals?**`;
 const MAY_NOT_BE_SAVED = "Can't reach Wisp, so the change may not be saved.";
+const BOTH_FAILED = "Couldn't count the transactions with both tags. You can still merge them.";
 const UNCONFIRMED = "Couldn't confirm it. Check it before you try again.";
 const ROME: TestTagInput = {name: 'Rome trip', color: 'blue'};
 const ITALY: TestTagInput = {name: 'Italy', color: 'orange'};
@@ -318,7 +319,7 @@ test('Merge tags says how many transactions have both tags only when they were c
   await page.clock.install();
   await refocus(page);
   await pastTheRetries(page, sheet.failure);
-  await expect(sheet.failure).toContainText("Couldn't count");
+  await expect(sheet.failure).toContainText(BOTH_FAILED);
   await expect(sheet.merged).toContainText('Not counted');
   await page.unroute(BOTH);
   await sheet.root.getByRole('button', {name: 'Try again'}).click();
@@ -512,7 +513,7 @@ test('a merge whose result can’t be counted can be counted again or done anywa
   await page.clock.install();
   const sheet = await openMergeByAddress(page, 'Rome trip', 'Italy');
   await pastTheRetries(page, sheet.failure);
-  await expect(sheet.failure).toContainText("Couldn't count");
+  await expect(sheet.failure).toContainText(BOTH_FAILED);
   await expect(sheet.merged).toContainText('Not counted');
   await expect(sheet.commit).toBeEnabled();
   await page.unroute(BOTH);

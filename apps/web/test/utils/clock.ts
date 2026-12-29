@@ -33,7 +33,7 @@ export async function pauseInstalledClock(page: Page) {
 export async function pastTheRetries(page: Page, failure: Locator) {
   await expect
     .poll(async () => {
-      await page.clock.fastForward(2_000);
+      await skipClock(page, 2_000);
       return failure.count();
     })
     .toBe(1);

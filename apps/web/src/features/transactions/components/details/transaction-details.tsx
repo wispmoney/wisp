@@ -120,7 +120,9 @@ export function TransactionDetails({
       open={open}
       onOpenTransaction={onOpenTransaction}
     >
-      {(steps) => <Layer {...layer} {...steps} open={open} alreadyOpen={shown.alreadyOpen} />}
+      {(steps) => (
+        <Layer {...layer} {...steps} fillsPhone open={open} alreadyOpen={shown.alreadyOpen} />
+      )}
     </TransactionSteps>
   );
 }

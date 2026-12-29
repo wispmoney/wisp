@@ -5,7 +5,13 @@ import {type Exceptions, missingSamples, sourcesOfToday} from '../utils/part-sam
 
 const EXCEPTIONS = {
   unseen: {
-    'places a part or finds it': ['className', 'viewportClassName', 'id', 'data-testid'],
+    'places a part or finds it': [
+      'className',
+      'iconClassName',
+      'viewportClassName',
+      'id',
+      'data-testid',
+    ],
     'only where the keyboard goes': [
       'tabIndex',
       'returnTo',
@@ -37,6 +43,7 @@ const EXCEPTIONS = {
     'measured once a button on the page raises or shows it': ['Notices', 'Tooltip'],
   },
   shownBy: {
+    Button: ['IconInLine'],
     RowBones: ['RowShape', 'BoneGrid'],
     Layer: ['LayerHeader', 'PopupContent', 'ScrollArea data-popup-body'],
     Choice: ['Tick', 'ChoiceLabel', 'ChoiceEnd', 'ChosenCheck'],
