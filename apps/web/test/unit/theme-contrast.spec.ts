@@ -161,18 +161,16 @@ const pairs = (theme: Theme): Pair[] => {
       min: GRAPHIC,
       job: 'the usual line',
     },
-    ...CATEGORIES.map((category) => `category-${category}`).map(
-      (colour): Pair => ({
-        fg: colour,
-        on: ['card', 'background', ...ROW_STATES].map((below) => ({
-          color: colour,
-          alpha: TILE_ALPHA,
-          over: below,
-        })),
-        min: GRAPHIC,
-        job: 'icon on its leading tile, a picked row included',
-      }),
-    ),
+    ...CATEGORIES.map((category) => `category-${category}`).map((colour): Pair => ({
+      fg: colour,
+      on: ['card', 'background', ...ROW_STATES].map((below) => ({
+        color: colour,
+        alpha: TILE_ALPHA,
+        over: below,
+      })),
+      min: GRAPHIC,
+      job: 'icon on its leading tile, a picked row included',
+    })),
     ...CATEGORIES.map((category): Pair => ({
       fg: `category-${category}`,
       on: [...PAGES, ...ROW_STATES],
