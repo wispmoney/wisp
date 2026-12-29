@@ -5,7 +5,7 @@ import {NotificationSettings} from '@/features/notifications/components/notifica
 import {useCurrentAccount} from '@/hooks/use-current-account';
 
 import type {SettingsSectionKey} from '../sections';
-import {IntegrationsSettings} from './access-tokens/integrations-settings';
+import {ConnectedAppsSettings} from './access-tokens/connected-apps-settings';
 import {AccountDelete} from './account-delete/account-delete';
 import {AiCategorizationSetting} from './ai-categorization-setting';
 import {DataExportSettings} from './data-export/data-export-settings';
@@ -63,7 +63,7 @@ const CONTENT: Record<SettingsSectionKey, () => React.ReactNode> = {
   appearance: AppearanceSettings,
   notifications: NotificationSettings,
   categorization: AiCategorizationSetting,
-  integrations: IntegrationsSettings,
+  integrations: ConnectedAppsSettings,
 };
 
 export function SettingsSectionContent({section}: {section: SettingsSectionKey}) {

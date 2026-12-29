@@ -1,8 +1,9 @@
 import {BrowserContext, Page} from '@playwright/test';
-import type {Session} from '@wisp/contracts';
+import type {PersonalAccessToken, PersonalAccessTokenCreateRequest, Session} from '@wisp/contracts';
 
 import {
   API_URL,
+  APP_ORIGIN_HEADERS,
   expect,
   home,
   loginForm,
@@ -12,11 +13,33 @@ import {
   sidebar,
   test,
 } from '../../fixtures';
-import {fulfillJson, holdRequests} from '../../utils/api-mocks';
+import {errorReply, fulfillJson, holdRequests, mockApi} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {animationsSettled, atLargeText, boxOf} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const confirmation = (page: Page) => page.getByRole('alertdialog', {name: /^Log out /});
+
+const tokensUrl = `${API_URL}/personal-access-tokens`;
+
+async function untilTokensRead(page: Page, act: () => unknown) {
+  const read = page.waitForResponse(tokensUrl);
+  await act();
+  await read;
+  await nextFrames(page);
+}
+
+const withToken = (expiresAt: string): PersonalAccessToken[] => [
+  {
+    id: '00000000-0000-4000-8000-000000000001',
+    name: 'Example tool',
+    prefix: 'wisp_pat_exam',
+    scopes: ['read'],
+    createdAt: '2020-01-01T00:00:00.000Z',
+    lastUsedAt: null,
+    expiresAt,
+  },
+];
 
 test.describe('Account Settings: Sessions', () => {
   let page2: Page;
@@ -31,7 +54,7 @@ test.describe('Account Settings: Sessions', () => {
     await expect(page2).toHaveURL(/\/settings\/profile$/);
     await expect(profileSettings(page2).email).toContainText(freshAccount.email);
 
-    await page.goto('/settings/security');
+    await untilTokensRead(page, () => page.goto('/settings/security'));
     await expect(securitySettings(page).devices).toHaveCount(2);
   });
 
@@ -85,9 +108,7 @@ test.describe('Account Settings: Sessions', () => {
 
     const dialog = confirmation(page1);
     await security.logOutOthers.click();
-    await expect(
-      dialog.getByText('Log out every device except this one? Access tokens keep working.'),
-    ).toBeVisible();
+    await expect(dialog).toHaveAccessibleDescription('Log out every device except this one?');
     await page1.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(settingsDialog(page1).root).toBeVisible();
@@ -102,6 +123,68 @@ test.describe('Account Settings: Sessions', () => {
     await expect(security.devices).toHaveCount(1);
     await expect(security.logOutOthers).toBeHidden();
     await expect(security.thisDevice.getByRole('button')).toBeFocused();
+  });
+
+  const expiring = (date: string) => (page: Page) =>
+    mockApi<PersonalAccessToken[]>(page, tokensUrl, withToken(`${date}T00:00:00.000Z`));
+  for (const {tokens, reply, says} of [
+    {
+      tokens: 'a working token',
+      reply: expiring('2999-01-01'),
+      says: ' Access tokens keep working.',
+    },
+    {tokens: 'only an expired token', reply: expiring('2020-01-01'), says: ''},
+    {
+      tokens: 'tokens that cannot be read',
+      reply: (page: Page) => errorReply(page, tokensUrl, {status: 500}),
+      says: ' Access tokens keep working.',
+    },
+  ])
+    test(`with ${tokens}, the question before logging out other devices is "Log out every device except this one?${says}"`, async ({
+      page,
+    }) => {
+      await reply(page);
+      await untilTokensRead(page, () => page.reload());
+      await securitySettings(page).logOutOthers.click();
+      await expect(confirmation(page)).toHaveAccessibleDescription(
+        `Log out every device except this one?${says}`,
+      );
+    });
+
+  test('the question before logging out other devices warns about tokens until the newest answer is in, then says what it says', async ({
+    page,
+    freshAccount,
+  }) => {
+    const {section} = settingsDialog(page);
+    const {logOutOthers} = securitySettings(page);
+    const question = confirmation(page);
+    const asks = 'Log out every device except this one?';
+    const warns = `${asks} Access tokens keep working.`;
+    const askWhileReading = async () => {
+      await section('Profile').click();
+      await expect(logOutOthers).toBeHidden();
+      const release = await holdRequests(page, tokensUrl, {method: 'GET', times: 1});
+      await section('Security').click();
+      await logOutOthers.click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await expect(question).toHaveAccessibleDescription(warns);
+      return release;
+    };
+    await untilTokensRead(page, await askWhileReading());
+    await expect(question).toHaveAccessibleDescription(asks);
+    await page.keyboard.press('Escape');
+    await expect(question).toBeHidden();
+
+    const created = await page.request.post(tokensUrl, {
+      data: {
+        name: 'Example tool',
+        password: freshAccount.password,
+      } satisfies PersonalAccessTokenCreateRequest,
+      headers: APP_ORIGIN_HEADERS,
+    });
+    expect(created.status()).toBe(201);
+    await untilTokensRead(page, await askWhileReading());
+    await expect(question).toHaveAccessibleDescription(warns);
   });
 
   test('logs this device out after its confirmation', async ({page}) => {

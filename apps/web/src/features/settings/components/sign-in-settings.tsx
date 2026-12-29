@@ -25,7 +25,7 @@ export function SignInSettings() {
       />
       <PropertyRow
         data-setting='two-factor'
-        label='Two-factor'
+        label='Two-factor authentication'
         value={twoFactorEnabled ? 'On' : 'Off'}
         onClick={({currentTarget}) =>
           openForm({form: twoFactorEnabled ? 'two-factor-off' : 'two-factor'}, currentTarget)

@@ -53,7 +53,7 @@ const SECTIONS = [
   },
   {
     path: 'integrations',
-    label: 'Integrations',
+    label: 'Connected apps',
     shows: (page: Page) => page.getByRole('heading', {name: 'Access tokens', exact: true}),
   },
 ] as const;

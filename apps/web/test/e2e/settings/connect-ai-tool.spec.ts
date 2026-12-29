@@ -35,11 +35,11 @@ for (const {device, width, minTouchHeight} of [
   const openSteps = async (page: Page) => {
     await page.setViewportSize({width, height: 900});
     await page.goto('/settings/integrations');
-    await connectSteps(page).getByRole('button', {name: 'Show steps', exact: true}).click();
+    await connectSteps(page).getByRole('button', {name: 'Connect an AI tool', exact: true}).click();
     return stepsOf(page);
   };
 
-  test(`on ${device}, Show steps lists the AI tools and the Claude app's steps, whose Create token picks a year`, async ({
+  test(`on ${device}, Connect an AI tool lists the AI tools and the Claude app's steps, whose Create token picks a year`, async ({
     page,
     freshAccount: _account,
   }) => {
@@ -54,12 +54,10 @@ for (const {device, width, minTouchHeight} of [
     expect(connectBox.y - (tokensBox.y + tokensBox.height)).toBeCloseTo(32, 0);
     const {tool, steps, url} = stepsOf(page);
     await expect(tool).toBeHidden();
-    await expect(connect.getByRole('heading', {name: 'Connect an AI tool'})).toBeVisible();
-    await connect.getByRole('button', {name: 'Show steps', exact: true}).click();
-    await expect(connect.getByRole('button', {name: 'Hide steps', exact: true})).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
+    const fold = connect.getByRole('button', {name: 'Connect an AI tool', exact: true});
+    await expect(fold).toHaveAttribute('aria-expanded', 'false');
+    await fold.click();
+    await expect(fold).toHaveAttribute('aria-expanded', 'true');
     await expect(connect).toContainText('Any tool that accepts an access token works.');
     await expect(tool).toHaveText('Claude app');
     await tool.click();
@@ -229,7 +227,7 @@ test('a setup step that cannot be copied says so and keeps its text there to sel
   });
   await page.goto('/settings/integrations');
   const connect = connectSteps(page);
-  await connect.getByRole('button', {name: 'Show steps', exact: true}).click();
+  await connect.getByRole('button', {name: 'Connect an AI tool', exact: true}).click();
   await connect.getByRole('button', {name: /^Your AI tool/}).click();
   await page.getByRole('menuitemradio', {name: 'Other'}).click();
   await connect.getByRole('button', {name: 'Copy Server URL', exact: true}).click();

@@ -96,9 +96,6 @@ export function EmailChangeForm({
           <Button autoFocus className='wide:flex-1' onClick={close}>
             Done
           </Button>
-          <Button variant='text' className='self-center' onClick={askAnotherEmail}>
-            Use a different email
-          </Button>
         </SettingsFormActions>
       </StepMovement>
     );

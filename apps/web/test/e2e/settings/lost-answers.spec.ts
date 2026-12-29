@@ -1,9 +1,5 @@
 import type {Locator, Page} from '@playwright/test';
-import {
-  AUTH_ERROR_MESSAGES,
-  type Account,
-  type PersonalAccessTokenCreateRequest,
-} from '@wisp/contracts';
+import {type Account, type PersonalAccessTokenCreateRequest} from '@wisp/contracts';
 
 import {
   API_URL,
@@ -52,14 +48,14 @@ test('two-factor authentication whose answer got lost shows as on, and starting 
 }) => {
   await page.goto('/settings/security');
   await securitySettings(page).twoFactor.click();
-  const form = settingsDialog(page).form('Two-factor setup');
+  const form = settingsDialog(page).form('Two-factor authentication');
   const password = form.getByLabel('Current password', {exact: true});
   await password.fill(freshAccount.password);
   await button(form, 'Continue').click();
   await enterAuthenticatorCode(form);
   await sendAndLose(page, form, 'Turn on', `${API_URL}/auth/two-factor/enable`, 'POST');
 
-  const isOn = `${AUTH_ERROR_MESSAGES.two_factor_already_on} If you have no backup codes, turn it off, then on again.`;
+  const isOn = 'Already on. For backup codes, turn it off, then on.';
   await button(form, 'Try again').click();
   await expect(reason(form)).toHaveText(isOn);
   await button(form, 'Close').click();
@@ -69,7 +65,9 @@ test('two-factor authentication whose answer got lost shows as on, and starting 
   await button(form, 'Continue').click();
   await expect(reason(form)).toHaveText(isOn);
   await button(form, 'Close').click();
-  await expect(securitySettings(page).twoFactor).toHaveAccessibleName('Two-factor On');
+  await expect(securitySettings(page).twoFactor).toHaveAccessibleName(
+    'Two-factor authentication On',
+  );
 });
 
 test('a month start whose answer got lost is kept, and the old day can be saved again', async ({
@@ -138,7 +136,7 @@ test('a new password whose answer got lost takes the other devices off the list'
   await expect(otherDevice).toHaveCount(0);
 });
 
-test('a new password whose answer got lost leaves no ended token in a list first opened while it was sent', async ({
+test('a new password whose answer got lost leaves no ended token in a list read again while it was sent', async ({
   page,
   freshAccount,
 }) => {
@@ -151,6 +149,9 @@ test('a new password whose answer got lost leaves no ended token in a list first
     headers: APP_ORIGIN_HEADERS,
   });
   expect(created.status()).toBe(201);
+  const firstRead = page.waitForResponse(tokens);
+  await page.goto('/settings/security');
+  await firstRead;
   const releaseRead = await holdRequests(page, tokens, {
     method: 'GET',
     serverFirst: true,
@@ -164,7 +165,6 @@ test('a new password whose answer got lost leaves no ended token in a list first
     },
   });
   try {
-    await page.goto('/settings/security');
     await securitySettings(page).changePassword.click();
     const settings = settingsDialog(page);
     const form = settings.form('Change password');
@@ -172,9 +172,9 @@ test('a new password whose answer got lost leaves no ended token in a list first
     await form.getByLabel('New password', {exact: true}).fill('another-example-password');
     await button(form, 'Change password').click();
     await expect.poll(() => releaseSave.held.length).toBe(1);
-    expect(releaseRead.held).toHaveLength(0);
     await page.keyboard.press('Escape');
-    await settings.section('Integrations').click();
+    expect(releaseRead.held).toHaveLength(0);
+    await settings.section('Connected apps').click();
     await expect.poll(() => releaseRead.held.length).toBe(1);
     releaseSave();
     await expect(toasts(page)).toBeVisible();

@@ -48,7 +48,7 @@ for (const {path, url, title, submit, type = typePassword} of [
   {
     path: 'security?form=two-factor',
     url: '**/auth/two-factor/setup',
-    title: 'Two-factor setup',
+    title: 'Two-factor authentication',
     submit: 'Continue',
   },
   {
@@ -96,7 +96,7 @@ test('the code that turns two-factor on is not kept in memory either', async ({
   freshAccount,
 }) => {
   await page.goto('/settings/security?form=two-factor');
-  const setup = settingsDialog(page).form('Two-factor setup');
+  const setup = settingsDialog(page).form('Two-factor authentication');
   await setup.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
   await setup.getByRole('button', {name: 'Continue', exact: true}).click();
   await setup.getByLabel('6-digit code', {exact: true}).fill(CODE);

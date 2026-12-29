@@ -109,7 +109,7 @@ export function TokenList({
     <>
       <PropertyGroup
         title='Access tokens'
-        detail="Connect an AI tool to ask about your spending. It can read your accounts, transactions and tags, but can't change anything."
+        detail="An AI tool can read everything in your account, but can't change anything."
         action={
           <Button ref={create} variant='text' onClick={(event) => openCreate(event)}>
             New token
