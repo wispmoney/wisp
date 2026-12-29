@@ -16,6 +16,8 @@ export function isUnconfirmed(error: unknown) {
 
 const STILL_SAVING_MS = 1500;
 
+const hasStopped = (error: unknown) => error instanceof HttpError && error.status === 500;
+
 export async function sendOrFind<Answer>(
   send: () => Promise<Answer>,
   find: () => Promise<Answer | undefined>,
@@ -40,6 +42,7 @@ export async function sendOrFind<Answer>(
     };
     const found = await look();
     if (found !== undefined) return found;
+    if (hasStopped(error)) throw error;
     await new Promise((resolve) => setTimeout(resolve, STILL_SAVING_MS));
     assertSameSession();
     const foundLater = await look();

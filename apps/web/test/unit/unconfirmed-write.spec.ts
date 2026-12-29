@@ -39,6 +39,18 @@ test.each([
   expect(await outcomeOf(sendOrFind(loseAnswer, find))).toEqual({status: 'rejected', reason: lost});
 });
 
+test.each([
+  [500, 'failed', HttpError, 1],
+  [502, 'unconfirmed', NetworkError, 2],
+])('a write answered with %i and not found is %s', async (status, _, reason, looks) => {
+  const find = vi.fn(() => Promise.resolve(undefined));
+  const write = sendOrFind(() => Promise.reject(new HttpError(status, '')), find);
+  const ended = expect(write).rejects.toMatchObject({constructor: reason});
+  await vi.runAllTimersAsync();
+  await ended;
+  expect(find).toHaveBeenCalledTimes(looks);
+});
+
 test('a write the server refused fails with its reason, without a look', async () => {
   const refused = new HttpError(404, 'Not found.');
   const find = () => Promise.resolve('saved');
