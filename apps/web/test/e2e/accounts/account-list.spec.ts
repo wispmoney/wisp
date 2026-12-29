@@ -4,7 +4,6 @@ import type {
   BankConnectionAspsp,
   BankLogo,
   ReportingCurrencyUpdateRequest,
-  ScopedBankBalanceTrend,
   TestBankAccountInput,
   TestBankDataRequest,
   TestBankDataResponse,
@@ -24,7 +23,7 @@ import {
   transactionList,
 } from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {balanceTrend} from '../../utils/accounts';
+import {loseDollarRate} from '../../utils/accounts';
 import {
   bankProvider,
   fulfillError,
@@ -35,7 +34,6 @@ import {
   mockBankRefresh,
   rateLimited,
   routeBankConnectionsApi,
-  worstCaseReply,
 } from '../../utils/api-mocks';
 import {expectLogoPlate} from '../../utils/bank-connections';
 import {
@@ -297,6 +295,7 @@ test.describe('the Accounts total on a 320px phone', () => {
     bankData: BankData,
     balance: string,
     inEuros: string | null,
+    euros = [checking, savings],
   ) {
     await routeBankConnectionsApi(page, async (route) => {
       const response = await route.fetch();
@@ -320,8 +319,7 @@ test.describe('the Accounts total on a 320px phone', () => {
     });
     expect(chosen.ok()).toBe(true);
     const accounts = await show(page, bankData, [
-      checking,
-      savings,
+      ...euros,
       {name: 'Example Dollars', currency: 'USD', cashAccountType: 'CACC', balance},
     ]);
     return {accounts, usd: accounts.account('Example Dollars')};
@@ -360,21 +358,7 @@ test.describe('the Accounts total on a 320px phone', () => {
     page,
     bankData,
   }) => {
-    await worstCaseReply(page, '**/bank-transactions/balance-trend?**', async (route) => {
-      const response = await route.fetch();
-      const trend = (await response.json()) as ScopedBankBalanceTrend;
-      const read = await page.request.get(`${API_URL}/bank-connections`);
-      const counted = ((await read.json()) as BankConnection[]).flatMap((one) => one.bankAccounts);
-      const line = balanceTrend(counted.map(({id}) => ({id, start: 10, step: 0})));
-      const periods = line.periods.map((period, index) => {
-        if (index < 10) return {...period, total: '30.00'};
-        const accounts = period.accounts.map((account, at) =>
-          counted[at].currency === 'USD' ? {...account, balance: null} : account,
-        );
-        return {...period, accounts};
-      });
-      await fulfillJson<ScopedBankBalanceTrend>(route, {...trend, periods}, response);
-    });
+    await loseDollarRate(page);
     const {accounts} = await showDollars(page, bankData, '50.00', null);
     const reason = 'No total, because an exchange rate for USD is missing';
     const said = accounts.total.getByText(/^No /).filter({visible: true});
@@ -394,6 +378,20 @@ test.describe('the Accounts total on a 320px phone', () => {
     await expect(balance.getByText('No rate for USD', {exact: true})).toBeVisible();
     await expect(balance).toHaveAccessibleName(new RegExp(`^${reason}`));
     await expectNoHorizontalOverflow(page);
+  });
+
+  test('says why the line stops when only dollars without an exchange rate are left, beside their total', async ({
+    page,
+    bankData,
+  }) => {
+    await loseDollarRate(page);
+    const emptied = [checking, savings].map((account) => ({...account, balance: '0.00'}));
+    const {accounts} = await showDollars(page, bankData, '50.00', null, emptied);
+    await expect(accounts.totalFigure).toHaveText('$50.00');
+    await expect(accounts.total.getByText(/^No /).filter({visible: true})).toHaveText([
+      /^No total after \d+ \w+( \d{4})?, because an exchange rate for USD is missing$/,
+    ]);
+    await expect(accounts.total.getByRole('slider')).toHaveAttribute('aria-valuetext', /€30\.00/);
   });
 
   test('takes a negative dollar balance off the euro total by its converted amount', async ({

@@ -75,7 +75,7 @@ export function useBalanceOverTime({
   const readings = balanceReadings(trend, {counted, now, coveredThrough: lastCovered});
   const {currency, days, since, noRateAfter} = readings;
   const lastWithTotal = noRateAfter && days.find(({date}) => date === noRateAfter.date);
-  const readDay = useReadDay(days, (!now && lastWithTotal) || null, pickedDay, {picksRest: true});
+  const readDay = useReadDay(days, lastWithTotal ?? null, pickedDay, {picksRest: true});
   const day = readDay.isRead ? days.find(({date}) => date === readDay.day?.date) : undefined;
   const reading = day ? readings.on(day) : readings.atRest;
   const isKnownAtAll = days.some(({known}) => known);
@@ -158,7 +158,7 @@ export function useBalanceOverTime({
       hasNoChart={!isKnownAtAll}
     />
   );
-  const noTotalNow = !now && noRateAfter && (
+  const whyItStops = noRateAfter && (
     <p className={SCOPE_LINE}>
       {noTotalAfter(
         dateLabel(noRateAfter.date),
@@ -168,7 +168,7 @@ export function useBalanceOverTime({
   );
   const missing =
     withoutRate.length > 0 &&
-    (!trend || noTotalNow) &&
+    (!trend || whyItStops) &&
     noTotalAfter(LONGEST_DATE, lacksRateFor(withoutRate));
   const drawn =
     failure && !trend ? (
@@ -208,7 +208,7 @@ export function useBalanceOverTime({
             ),
           ]}
         >
-          {noTotalNow}
+          {whyItStops}
         </HoldRoom>
         {!onlyAccount && <HeldBackLine scope={isKnownAtAll ? trend?.scope : undefined} />}
       </>

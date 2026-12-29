@@ -49,6 +49,7 @@ export function TotalSection({
     currency: account.currency,
     amountNow: accountBalance(account)?.amount ?? null,
   }));
+  const hasOneCurrency = new Set(counted.map(({currency}) => currency)).size === 1;
   const {
     day,
     days,
@@ -66,7 +67,7 @@ export function TotalSection({
     pickedDay,
     now: total ? {cents: Math.round(total.amount * 100), currency: total.currency} : undefined,
     counted,
-    withoutRate: total === null ? currenciesWithoutRate(shown) : undefined,
+    withoutRate: hasOneCurrency ? undefined : currenciesWithoutRate(shown),
     isWaiting: isLoading,
   });
   const reason = () => {
