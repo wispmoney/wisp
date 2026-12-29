@@ -161,5 +161,5 @@ A sentence stays only if it helps someone choose, understand a consequence or re
 
 ## Enforcement
 
-- Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes (`isOneOff`), custom focus rings, own scrolling boxes, components restyled in use and the older colours, type styles and corners. Only `src/components/ui` may use older values; `eslint-suppressions.json` lists others and only shrinks. An exception is a disable comment with its reason; for restyling, an entry in `eslint.config.js`.
+- Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes (`isOneOff`), custom focus rings, own scrolling boxes, components restyled in use and the older colours, type styles and corners. Only `src/components/ui/scroll-area.tsx` may use older values; `eslint-suppressions.json` lists others and only shrinks. An exception is a disable comment with its reason; for restyling, an entry in `eslint.config.js`.
 - The catalogue: `npm run dev`, then `/catalogue.html` (`?theme=dark`, `?logged-out`, `?section=buttons,tabs`, `?headings` alone). Measurements: `npx playwright test --project=catalogue`.
