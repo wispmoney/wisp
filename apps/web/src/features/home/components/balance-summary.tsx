@@ -5,6 +5,7 @@ import {type ComponentProps, type ReactNode, useEffect} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {Figure, FigureRoom} from '@/components/core/figure';
+import {FittingText} from '@/components/core/fitting-text';
 import {HoldRoom} from '@/components/core/hold-room';
 import {LineBone, WordBone} from '@/components/core/line-bone';
 import {Mark} from '@/components/core/mark';
@@ -103,8 +104,8 @@ function CountAndDay({balance, now}: {balance: ReturnType<typeof useBalance>; no
   if (withoutRate.length > 0)
     return (
       <>
-        <span aria-hidden className='truncate'>
-          {noRateFor(withoutRate)}
+        <span aria-hidden className='min-w-0 flex-1'>
+          <FittingText texts={noRateFor(withoutRate)} />
         </span>
         <span className='sr-only'>{noTotal(lacksRateFor(withoutRate))}</span>
       </>

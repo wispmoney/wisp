@@ -1,7 +1,11 @@
+import type {FittingTexts} from '@/components/core/fitting-text';
+
 import {type AccountEntry, accountBalance} from './account-groups';
 
+const namesOf = (currencies: string[]) => [...new Set(currencies)].sort();
+
 function listed(currencies: string[]) {
-  const each = [...new Set(currencies)];
+  const each = namesOf(currencies);
   const last = each.pop() ?? '';
   return each.length > 0 ? `${each.join(', ')} and ${last}` : last;
 }
@@ -18,7 +22,12 @@ export const noTotal = (reason: string) => `No total, ${reason}`;
 
 export const noTotalAfter = (date: string, reason: string) => `No total after ${date}, ${reason}`;
 
-export const noRateFor = (currencies: string[]) => `No rate for ${listed(currencies)}`;
+export function noRateFor(currencies: string[]): FittingTexts {
+  const count = namesOf(currencies).length;
+  const all = {text: `No rate for ${listed(currencies)}`};
+  if (count < 2) return [all];
+  return [all, {text: `No rate for ${count} currencies`}, {text: `${count} rates missing`}];
+}
 
 export const currenciesWithoutRate = (shown: AccountEntry[]) =>
   shown.flatMap(({account, connection}) => {

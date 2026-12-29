@@ -12,7 +12,7 @@ import {namesIn} from '../utils/found-accounts';
 import {fileRowsTitle, formatDateRange} from '../utils/import-format';
 import {pickedBank} from '../utils/picked-bank';
 import {countsIn, hasNothingNew, totalIn} from '../utils/preview-counts';
-import {problemWords} from '../utils/refusal-copy';
+import {LOST_IMPORTS, type ShownFailure, problemWords} from '../utils/refusal-copy';
 import {ChosenFiles, FileWords} from './file-words';
 import {FoundAccounts} from './found-accounts';
 import {ImportBankMark} from './import-bank-mark';
@@ -40,15 +40,15 @@ export function FoundStep({
   const names = namesIn(step);
   const counts = countsIn(preview);
   const range = formatDateRange(preview.dateFrom, preview.dateTo);
-  const problem =
-    failure &&
-    !isImporting &&
-    problemWords(
-      failure,
+  const saidOf = (one: ShownFailure) => {
+    const {title, text} = problemWords(
+      one,
       files.map(({name}) => name),
       'names',
     );
-  const said = problem && `${problem.title}. ${problem.text}`;
+    return `${title}. ${text}`;
+  };
+  const said = failure && !isImporting && saidOf(failure);
   const action = useRef<HTMLDivElement>(null);
   const opensFailed = useRef(Boolean(said));
   useEffect(() => {
@@ -102,7 +102,10 @@ export function FoundStep({
       }
       foot={
         <div ref={action} className='w-full'>
-          <StepAction message={said ? {kind: 'failure', text: said} : null}>
+          <StepAction
+            message={said ? {kind: 'failure', text: said} : null}
+            room={LOST_IMPORTS.map(saidOf)}
+          >
             <ImportButton step={step} isImporting={isImporting} onImport={() => onImport(names)} />
           </StepAction>
         </div>

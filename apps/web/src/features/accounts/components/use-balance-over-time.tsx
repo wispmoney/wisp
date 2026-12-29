@@ -74,7 +74,8 @@ export function useBalanceOverTime({
   const lastCovered = onlyAccount && trend?.scope.outOfDate[0]?.coveredThrough;
   const readings = balanceReadings(trend, {counted, now, coveredThrough: lastCovered});
   const {currency, days, since, noRateAfter} = readings;
-  const readDay = useReadDay(days, null, pickedDay, {picksRest: true});
+  const lastWithTotal = noRateAfter && days.find(({date}) => date === noRateAfter.date);
+  const readDay = useReadDay(days, (!now && lastWithTotal) || null, pickedDay, {picksRest: true});
   const day = readDay.isRead ? days.find(({date}) => date === readDay.day?.date) : undefined;
   const reading = day ? readings.on(day) : readings.atRest;
   const isKnownAtAll = days.some(({known}) => known);

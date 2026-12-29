@@ -210,7 +210,7 @@ export function PreviewStep({
       }
       foot={
         <div className='flex w-full flex-col items-center'>
-          <StepAction message={said ? {kind: 'failure', text: said} : null}>
+          <StepAction message={said ? {kind: 'failure', text: said} : null} room={inPlace.room}>
             <Button
               type='submit'
               form={formId}

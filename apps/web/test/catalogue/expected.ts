@@ -3921,6 +3921,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {fontSize: 14.4, paddingBottom: 14, textWrapStyle: 'balance'},
     },
     {sample: 'step-action', part: '[data-form-message]', both: {fontSize: 12.8}},
+    {
+      sample: 'step-action-room',
+      part: '[data-form-message]',
+      both: {height: 46.5},
+      wide: {height: 32},
+    },
     {sample: 'step-hint-working', part: 'p', both: {fontSize: 14.4, paddingBottom: 14}},
     {sample: 'step-hint-plain', part: 'p', both: {fontSize: 14.4, paddingBottom: 14}},
     {sample: 'step-hint-room', part: 'p[role=status]', both: {fontSize: 14.4, paddingBottom: 14}},

@@ -383,6 +383,7 @@ test.describe('the Accounts total on a 320px phone', () => {
       /^No total after \d+ \w+( \d{4})?, because an exchange rate for USD is missing$/,
     ]);
     await expect(accounts.totalFigure).toHaveCount(0);
+    await expect(accounts.total.getByRole('slider')).toHaveAttribute('aria-valuetext', /€30\.00/);
 
     await page.setViewportSize({width: 1280, height: 800});
     await page.goto('/');

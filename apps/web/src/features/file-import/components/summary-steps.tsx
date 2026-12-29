@@ -126,6 +126,7 @@ export function RemoveStep({
         <>
           <StepAction
             message={failure.failed ? {kind: 'failure', text: failure.inPlace.text} : null}
+            room={failure.inPlace.room}
           >
             <Button
               variant='negative'

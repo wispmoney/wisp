@@ -168,6 +168,13 @@ export function accountQuestionKey(question: Pick<BankImportAccountQuestion, 'ba
 
 export type ShownFailure = Exclude<ImportFailure, {kind: 'question'}>;
 
+export const LOST_IMPORTS: readonly ShownFailure[] = [true, false].map((mayHaveArrived) => ({
+  kind: 'failed',
+  error: new NetworkError(),
+  toasted: false,
+  mayHaveArrived,
+}));
+
 export const refuseHere = (code: LocalCode): ShownFailure => ({
   kind: 'refused',
   code,
