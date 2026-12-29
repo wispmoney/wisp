@@ -10,6 +10,7 @@ import type {
 import {createHash} from 'node:crypto';
 import {DataSource} from 'typeorm';
 
+import {transactionWithDeadlockRetry} from '@core/database/transaction-with-deadlock-retry';
 import {invalidRequest} from '@core/errors/wisp.error';
 import {Account} from '@modules/account/account.entity';
 import {endSetupWithData} from '@modules/account/first-setup';
@@ -211,18 +212,20 @@ export class TestDataService {
 						}),
 		}));
 		for (const {values, ids} of groupedByValues(results.filter(({values}) => Object.keys(values).length > 0))) {
-			await this.dataSource
-				.createQueryBuilder()
-				.update(BankTransaction)
-				.set({
-					...values,
-					...(values.categoryStatus === 'COMPLETED'
-						? {categoryAppliedInputHash: () => '"categoryInputHash"'}
-						: {}),
-				})
-				.whereInIds(ids)
-				.andWhere(ownedBankAccountSql(':ownerId'), {ownerId})
-				.execute();
+			await transactionWithDeadlockRetry(this.dataSource, (manager) =>
+				manager
+					.createQueryBuilder()
+					.update(BankTransaction)
+					.set({
+						...values,
+						...(values.categoryStatus === 'COMPLETED'
+							? {categoryAppliedInputHash: () => '"categoryInputHash"'}
+							: {}),
+					})
+					.whereInIds(ids)
+					.andWhere(ownedBankAccountSql(':ownerId'), {ownerId})
+					.execute(),
+			);
 		}
 	}
 
@@ -237,14 +240,16 @@ export class TestDataService {
 			values: {categoryStatus, categoryWaitingUntil},
 		}));
 		for (const {values, ids} of groupedByValues(requested))
-			await this.dataSource
-				.createQueryBuilder()
-				.update(BankTransaction)
-				.set(values)
-				.whereInIds(ids)
-				.andWhere('"categoryStatus" = :skippedStatus', {skippedStatus: 'SKIPPED'})
-				.andWhere(ownedBankAccountSql(':ownerId'), {ownerId})
-				.execute();
+			await transactionWithDeadlockRetry(this.dataSource, (manager) =>
+				manager
+					.createQueryBuilder()
+					.update(BankTransaction)
+					.set(values)
+					.whereInIds(ids)
+					.andWhere('"categoryStatus" = :skippedStatus', {skippedStatus: 'SKIPPED'})
+					.andWhere(ownedBankAccountSql(':ownerId'), {ownerId})
+					.execute(),
+			);
 	}
 
 	private async storeMerchantIdentification(
