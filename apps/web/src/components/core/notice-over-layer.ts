@@ -61,16 +61,19 @@ function place(notices: HTMLElement, layers: readonly HTMLElement[]): boolean {
   );
   const buttons = placed.flatMap((layer) => layer.buttons);
   const fields = placed.flatMap((layer) => layer.fields);
+  const {left, right, height} = notice;
+  const isClearAt = (bottom: number, parts: Box[]) =>
+    bottomClearOf(parts, {left, right, top: bottom - height, bottom}, 0) === bottom;
+  const buttonsAndFields = [...buttons, ...fields];
   const places = [
     aboveSheets,
-    bottomClearOf([...buttons, ...fields], notice, gap),
+    bottomClearOf(buttonsAndFields, notice, gap),
+    ...(isClearAt(highest, buttonsAndFields) ? [highest] : []),
     bottomClearOf(buttons, notice, gap),
   ];
   const bottom = places.find((one) => one >= highest) ?? highest;
-  const {left, right, height} = notice;
-  const placedNotice = {left, right, top: bottom - height, bottom};
   const isWhole = bottom <= window.innerHeight - (spaceBelowView() ?? 0);
-  const hasRoom = isWhole && bottomClearOf(buttons, placedNotice, 0) === bottom;
+  const hasRoom = isWhole && isClearAt(bottom, buttons);
   notices.style.setProperty(LIFT, `${window.innerHeight - bottom}px`);
   notices.toggleAttribute(WAITS, !hasRoom);
   return hasRoom;

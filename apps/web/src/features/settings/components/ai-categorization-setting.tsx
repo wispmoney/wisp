@@ -30,7 +30,8 @@ const allowanceText = ({
   if (left >= max) return more;
   return `${more} Every day ${dailyRefill.toLocaleString()} are added, up to ${max.toLocaleString()}.`;
 };
-const ALLOWANCE_ROOM = allowanceText({left: 19_999, max: 20_000, dailyRefill: 100});
+const USUAL_ALLOWANCE = {left: 19_999, max: 20_000, dailyRefill: 100};
+const USUAL_WAITING = 19_999;
 
 export function AiCategorizationSetting() {
   const {currentAccount} = useCurrentAccount({skipFetch: true});
@@ -80,7 +81,6 @@ export function AiCategorizationSetting() {
 const LOAD_FAILED = "Couldn't load your AI allowance";
 
 const waitingText = (count: number) => `${count.toLocaleString()}\u00a0waiting`;
-const WAITING_ROOM = waitingText(19_999);
 
 const FAILED_LINE = 'flex flex-wrap gap-x-3';
 
@@ -90,22 +90,29 @@ const Room = ({words}: {words: string}) => (
 
 const ALLOWANCE = 'pb-3.5 font-text text-detail text-pretty text-ink-quiet';
 
-const AllowanceRoom = () => (
-  <div className={cn('grid *:col-start-1 *:row-start-1', ALLOWANCE)}>
-    <Room words={`${ALLOWANCE_ROOM} ${WAITING_ROOM}`} />
-    <div className={FAILED_LINE}>
-      <FailedLineRoom title={LOAD_FAILED} />
-      <Room words={WAITING_ROOM} />
+const useWaiting = () => useGetBankTransactionReviewCounts().reviewCounts?.waiting ?? 0;
+
+function AllowanceRoom() {
+  const {data = USUAL_ALLOWANCE} = useAiAllowance();
+  const waiting = waitingText(Math.max(useWaiting(), USUAL_WAITING));
+  return (
+    <div className={cn('grid *:col-start-1 *:row-start-1', ALLOWANCE)}>
+      <Room words={`${allowanceText(USUAL_ALLOWANCE)} ${waiting}`} />
+      <Room words={`${allowanceText(data)} ${waiting}`} />
+      <div className={FAILED_LINE}>
+        <FailedLineRoom title={LOAD_FAILED} />
+        <Room words={waiting} />
+      </div>
     </div>
-  </div>
-);
+  );
+}
 
 function AiAllowance() {
   const allowance = useAiAllowance();
   const failure = useHeldFailure(allowance);
-  const waiting = useGetBankTransactionReviewCounts().reviewCounts?.waiting ?? 0;
+  const waiting = useWaiting();
   const {data} = allowance;
-  const words = data ? allowanceText(data) : <WordBone words={ALLOWANCE_ROOM} />;
+  const words = data ? allowanceText(data) : <WordBone words={allowanceText(USUAL_ALLOWANCE)} />;
   const waitingLink = waiting > 0 && (
     <InlineLink to='/transactions' search={{waiting: true}}>
       {waitingText(waiting)}

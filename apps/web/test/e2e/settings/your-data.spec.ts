@@ -1,5 +1,6 @@
 import type {Locator, Page, Route} from '@playwright/test';
 import type {
+  AiAllowance,
   BankTransactionReviewCounts,
   ErrorResponse,
   LatestDataExportResponse,
@@ -439,9 +440,14 @@ test.describe('Your data', () => {
     // apps/web/docs/env-boundaries.md, "E2E stack": AI categorization is off.
     await mockApi<BankTransactionReviewCounts>(page, '**/bank-transactions/review-counts', {
       ...HOME_REVIEW_COUNTS,
-      waiting: 2000,
+      waiting: 987_654,
       waitingUntil: '2026-12-05',
       waitingLast: '2027-01-13',
+    });
+    await mockApi<AiAllowance>(page, '**/accounts/me/ai-allowance', {
+      left: 987_654,
+      max: 1_000_000,
+      dailyRefill: 25_000,
     });
     await page.goto('/settings/preferences');
     const aiSwitch = page.getByRole('switch', {name: /Categorize with AI/});
@@ -451,14 +457,16 @@ test.describe('Your data', () => {
       'The AI chooses a category for new transactions.',
     );
     await expect(
-      settings.getByText('The AI can categorize 20,000 more. 2,000 waiting', {
-        exact: true,
-      }),
+      settings.getByText(
+        'The AI can categorize 987,654 more. Every day 25,000 are added, up to 1,000,000. 987,654 waiting',
+        {exact: true},
+      ),
     ).toBeVisible();
     const inEveryView = async () => {
       const below: number[] = [];
       for (const size of [
         {width: 1480, height: 682},
+        {width: 600, height: 844},
         {width: 390, height: 844},
       ]) {
         await page.setViewportSize(size);
@@ -469,7 +477,7 @@ test.describe('Your data', () => {
     };
     const whileOn = await inEveryView();
     const heightOn = (await boxOf(aiSwitch)).height;
-    await settings.getByRole('link', {name: '2,000 waiting'}).click();
+    await settings.getByRole('link', {name: '987,654 waiting'}).click();
     await expect(page).toHaveURL(/\/transactions\?waiting=true/);
     await expect(filterChip(page, 'Waiting')).toBeVisible();
     await page.goBack();
@@ -479,7 +487,7 @@ test.describe('Your data', () => {
       await settings.getByText('Categorize with AI', {exact: true}).click();
       await expect(aiSwitch).not.toBeChecked();
       await expect(aiSwitch).toHaveAccessibleDescription('Saving…');
-      expect(await belowAiSwitch(page)).toBe(whileOn[1]);
+      expect(await belowAiSwitch(page)).toBe(whileOn[2]);
       expect((await boxOf(aiSwitch)).height).toBe(heightOn);
     } finally {
       save();
@@ -494,6 +502,7 @@ test.describe('Your data', () => {
 
     await page.reload();
     await expect(page.getByRole('switch', {name: /Categorize with AI/})).not.toBeChecked();
+    await expect.poll(() => belowAiSwitch(page)).toBe(whileOn[2]);
     await page.getByRole('switch', {name: /Categorize with AI/}).click();
     await expect(page.getByRole('switch', {name: /Categorize with AI/})).toBeChecked();
   });

@@ -362,7 +362,26 @@ test('a message over a sheet leaves the field being typed in free where it can, 
   await field.focus();
   await expect.poll(() => spaceTo(field)).toBe(12);
 
+  const {height} = await boxOf(toasts(page));
+  await field.evaluate((one, top) => {
+    one.style.translate = `0 ${top - one.getBoundingClientRect().top}px`;
+    const layer = one.closest('[data-layer]')!;
+    const higherButtons = document.createElement('div');
+    higherButtons.dataset.layerButtons = 'higher';
+    Object.assign(higherButtons.style, {
+      position: 'absolute',
+      insetInline: '0',
+      bottom: '0',
+      height: `${layer.getBoundingClientRect().bottom - top - 82}px`,
+    });
+    layer.append(higherButtons);
+  }, height + 18);
+  await expect.poll(() => spaceTo(field)).toBe(6);
+  expect((await boxOf(toasts(page))).y).toBeCloseTo(12, 0);
+  await page.locator('[data-layer-buttons="higher"]').evaluate((one) => one.remove());
+
   await field.evaluate((one) => {
+    one.style.removeProperty('translate');
     one.style.height = '600px';
     one.scrollIntoView({block: 'end'});
   });
