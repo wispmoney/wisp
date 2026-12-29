@@ -33,7 +33,7 @@ Look in `test/fixtures.ts`, `test/parts/`, `test/data/` (typed responses, one mo
 - Compare positions with `layoutShifts` (`test/utils/layout.ts`): WebKit and drawer transforms shift boxes by fractions of a pixel.
 - Jump the clock 15 seconds or more with `runClock` or `skipClock` (`test/utils/clock.ts`): a bare jump times out open requests.
 - To assert a message appears once, use `countAfterToasts` (`test/utils/toasts.ts`), not a retrying `toHaveCount`.
-- Categorize ignores a press in the first quarter second of a step, so a double press counts once: step with `pressUntil` (`test/utils/transaction-category.ts`). Every other part ignores only the second press of a double click or tap that opened it, on the same spot: a test that taps on at once taps another spot.
+- Categorize ignores a press in the first quarter second of a step, so a double press counts once: step with `pressUntil` (`test/utils/transaction-category.ts`). Every other part ignores only the second press of a double click or tap that opened it, on the same spot: a test that taps on at once taps another spot, or steps past the double press with `runClock`.
 
 ## Reusing fixtures
 

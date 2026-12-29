@@ -52,7 +52,7 @@ export const INVALID_PASSWORD_CODE = 'invalid_password';
 export const EMAIL_NOT_VERIFIED_CODE = 'email_not_verified';
 
 /** Sent with the password before a risky action. */
-export const reauthRequestSchema = z.object({
+const reauthRequestSchema = z.object({
 	/** Required when the account has two-factor authentication: the authenticator app's six digits or an unused backup code. */
 	twoFactorCode,
 });
@@ -146,7 +146,7 @@ export type PasswordResetErrorCode = 'invalid_token' | 'password_unchanged';
  * (`two_factor_setup_code_invalid`, 400), a device that isn't logged in (`session_not_found`, 404), the device the
  * request came from (`current_session`, 409), or an account that no longer exists (`account_not_found`, 404).
  */
-export type AccountAccessErrorCode =
+type AccountAccessErrorCode =
 	| 'invalid_credentials'
 	| 'session_expired'
 	| 'verification_code_invalid'

@@ -39,7 +39,7 @@ function ListEdge({shown, isWatched = true, onNear}: ListEdgeProps) {
       const root = overflowingScrollerOf(node);
       observer = new IntersectionObserver(
         (entries) => {
-          if (!entries[entries.length - 1].isIntersecting) return;
+          if (!entries[entries.length - 1]?.isIntersecting) return;
           if (overflowingScrollerOf(node) === root) near();
           else watch();
         },

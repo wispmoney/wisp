@@ -11,6 +11,7 @@
         // Knip: skips a file Git ignores unless it is listed here.
         "src/routeTree.gen.ts",
         "public/browser-check.js",
+        "public/first-theme.js",
         "scripts/mcp-proxy-server.mjs",
         "lighthouse/sign-in.cjs",
         // TypeScript: reads a .d.ts in place of the .js file beside it.

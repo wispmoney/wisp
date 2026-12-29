@@ -159,7 +159,6 @@ const TEST_ID_REASONS = {
     'bank-import-account-tile',
     'bank-logo',
     'bank-step-skeleton',
-    'bank-wordmark',
     'category-icon',
     'account-bank-logo',
     'accounts-header-total',

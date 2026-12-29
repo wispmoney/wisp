@@ -531,7 +531,7 @@ test.describe('Add data', () => {
   }) => {
     await page.goto('/add-data');
     const {root, connect, importStatements} = addDataPage(page);
-    const ribbon = root.locator('.ribbon-weave');
+    const ribbon = root.locator('.ribbon-sweep');
     for (const width of [1000, 1040, 1075, 1200, 1600]) {
       await page.setViewportSize({width, height: 800});
       await animationsSettled(root);

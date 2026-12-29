@@ -57,7 +57,7 @@ export function StartPage({
   const bankFile =
     !left && importState !== 'off' && statementBankId ? continueWithFile(statementBankId) : null;
   return (
-    <StepPage ribbon='weave' isRibbonTall={isInSetup} title={isInSetup ? SETUP_TITLE : 'Add data'}>
+    <StepPage ribbon='sweep' isRibbonTall={isInSetup} title={isInSetup ? SETUP_TITLE : 'Add data'}>
       <div className='grid auto-rows-fr grid-cols-1'>
         {left && (
           <Row
