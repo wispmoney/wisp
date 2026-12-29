@@ -38,6 +38,7 @@ import {
   layoutShifts,
   setTextSize,
 } from '../../utils/layout';
+import {openingFrame, saveAccountOnDevice} from '../../utils/opening';
 import {placedOn, recordPlaces} from '../../utils/placed';
 import {waitForOfflineShell} from '../../utils/saved-data';
 import {categoryRows, spentFigure} from '../../utils/trends';
@@ -635,4 +636,21 @@ test('logout removes saved Home data and prevents an offline reload from reopeni
   await page.goto('/trends?period=2026-09-01');
   await expect(page.getByRole('heading', {name: "Can't reach Wisp"})).toBeVisible();
   await expect(spentFigure(page, 'September 2026')).toHaveCount(0);
+});
+
+test('the saved app draws the frame offline', async ({page, context, freshAccount: _account}) => {
+  await saveAccountOnDevice(page);
+  await waitForOfflineShell(page);
+  await page.addInitScript(() => {
+    new MutationObserver((_changes, watch) => {
+      if (!document.querySelector('#opening [data-part=nav]')) return;
+      watch.disconnect();
+      document.documentElement.dataset.sawFrame = '';
+    }).observe(document, {childList: true, subtree: true});
+  });
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator('html[data-saw-frame]')).toBeAttached();
+  await expect(sidebar(page).navigation).toBeVisible();
+  await expect(openingFrame(page).frame).toHaveCount(0);
 });

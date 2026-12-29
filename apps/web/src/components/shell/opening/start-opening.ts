@@ -7,7 +7,7 @@ import {readStorage} from '@/utils/storage';
 import {SAVED_DATA_KEY} from '@/utils/storage-keys';
 import {textSizeNow} from '@/utils/text-size';
 
-import {type OpeningKind, isOutside, openingKind} from './opening-kind';
+import {type OpeningKind, isGuess, isOutside, openingKind} from './opening-kind';
 
 type Markup = {shell: string; pages: Record<OpeningKind, string>; tags: string[]};
 type Opening = Markup & {
@@ -108,7 +108,17 @@ function fitTitle(frame: HTMLElement) {
   void document.fonts.ready.then(fit);
 }
 
-function draw(kind: OpeningKind, tab: OpeningKind, {shell, pages, tags}: Markup) {
+const skipTitleFont = (frame: HTMLElement) =>
+  frame
+    .querySelectorAll('.font-display')
+    .forEach(({classList}) => classList.replace('font-display', 'font-display-late'));
+
+function draw(
+  kind: OpeningKind,
+  tab: OpeningKind,
+  isGuessed: boolean,
+  {shell, pages, tags}: Markup,
+) {
   const whole = (markup: string) =>
     markup.replace(/~(\d+)~/g, (_, index: string) => tags[Number(index)]);
   const root = document.getElementById('root')!;
@@ -123,6 +133,7 @@ function draw(kind: OpeningKind, tab: OpeningKind, {shell, pages, tags}: Markup)
     frame.querySelector('[data-page]')!.innerHTML = whole(pages[kind]);
     markCurrent(frame, tab);
   }
+  if (isGuessed) skipTitleFont(frame);
   root.after(frame);
   keepRooms(frame);
   placeDays(frame);
@@ -150,6 +161,7 @@ export function startOpening({base, files, code, ...markup}: Opening) {
   };
   const kind = openingKind({...address, hasSearch: location.search !== ''});
   const tab = openingKind({...address, hasSearch: false});
-  preload((code[kind] ?? []).map((index) => base + files[index]));
-  if (isDrawable()) draw(kind, tab, markup);
+  const isGuessed = isGuess(address.path, kind);
+  if (!isGuessed) preload((code[kind] ?? []).map((index) => base + files[index]));
+  if (isDrawable()) draw(kind, tab, isGuessed, markup);
 }

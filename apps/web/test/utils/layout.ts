@@ -619,7 +619,7 @@ export async function recordAuthPageEntrances(page: Page) {
     new MutationObserver((mutations) => {
       for (const mutation of mutations)
         for (const node of mutation.addedNodes) {
-          if (!(node instanceof Element)) continue;
+          if (!(node instanceof Element) || node.closest('#opening')) continue;
           const heading = node.matches('h1') ? node : node.querySelector('h1');
           if (heading) record(heading.textContent ?? '', heading);
           const form = node.matches('.step-body') ? node : node.querySelector('.step-body');

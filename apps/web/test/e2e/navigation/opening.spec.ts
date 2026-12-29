@@ -14,7 +14,6 @@ import {
   setTextSize,
   takesPlaceOf,
 } from '../../utils/opening';
-import {waitForOfflineShell} from '../../utils/saved-data';
 import {calendarDay} from '../../utils/upcoming';
 
 const SESSION = `${API_URL}/accounts/me`;
@@ -200,6 +199,10 @@ test.describe('before the app code runs', () => {
 
   for (const {name, textSize, ...viewport} of VIEWS)
     test(`a visitor sees a frame of the page they get on ${name}`, async ({page}) => {
+      const titleFonts: string[] = [];
+      page.on('request', (request) => {
+        if (/newsreader-latin/.test(request.url())) titleFonts.push(request.url());
+      });
       await page.setViewportSize(viewport);
       await setTextSize(page, textSize);
       const heading = page.getByRole('heading', {level: 1});
@@ -215,6 +218,7 @@ test.describe('before the app code runs', () => {
           const {frame, part} = openingFrame(page);
           try {
             await expect(part('nav')).toHaveCount(0);
+            expect(titleFonts.length > 0).toBe(path !== '/transactions');
             const drawn = Object.fromEntries(Object.keys(parts).map((one) => [one, part(one)]));
             const expectSamePlaces = await takesPlaceOf(drawn, parts);
             release();
@@ -247,21 +251,4 @@ test.describe('before the app code runs', () => {
       }
       await expect(frame).toHaveCount(0);
     });
-});
-
-test('the saved app draws the frame offline', async ({page, context, freshAccount: _account}) => {
-  await saveAccountOnDevice(page);
-  await waitForOfflineShell(page);
-  await page.addInitScript(() => {
-    new MutationObserver((_changes, watch) => {
-      if (!document.querySelector('#opening [data-part=nav]')) return;
-      watch.disconnect();
-      document.documentElement.dataset.sawFrame = '';
-    }).observe(document, {childList: true, subtree: true});
-  });
-  await context.setOffline(true);
-  await page.reload();
-  await expect(page.locator('html[data-saw-frame]')).toBeAttached();
-  await expect(sidebar(page).navigation).toBeVisible();
-  await expect(openingFrame(page).frame).toHaveCount(0);
 });

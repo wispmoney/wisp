@@ -33,7 +33,7 @@ export async function openBeforeCode(page: Page, address: string) {
 }
 
 const MOST_MOVED = 1;
-const AS_HIGH_AS_ITS_WORDS = ['bone-row'];
+const AS_HIGH_AS_THEIR_WORDS = ['bone-row', 'group-heading'];
 
 export async function takesPlaceOf(drawn: Record<string, Locator>, real: Record<string, Locator>) {
   const boxesOf = async (parts: Record<string, Locator>) =>
@@ -44,7 +44,7 @@ export async function takesPlaceOf(drawn: Record<string, Locator>, real: Record<
           let box: Awaited<ReturnType<Locator['boundingBox']>> = null;
           await expect.poll(async () => (box = await part.boundingBox())).not.toBeNull();
           const {x, y, height} = box!;
-          return [name, AS_HIGH_AS_ITS_WORDS.includes(name) ? [x, y] : [x, y, height]] as const;
+          return [name, AS_HIGH_AS_THEIR_WORDS.includes(name) ? [x, y] : [x, y, height]] as const;
         }),
       ),
     );

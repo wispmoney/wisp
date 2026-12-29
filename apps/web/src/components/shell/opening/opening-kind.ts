@@ -20,6 +20,12 @@ export const isOutside = (kind: OpeningKind): kind is Outside =>
 
 const isKey = <Of extends object>(of: Of, key: PropertyKey): key is keyof Of => key in of;
 
+const withoutSlash = (path: string) =>
+  path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path;
+
+export const isGuess = (path: string, kind: OpeningKind) =>
+  kind === 'login' && withoutSlash(path) !== '/login';
+
 export function openingKind({
   path: asked,
   hasSearch,
@@ -29,7 +35,7 @@ export function openingKind({
   hasSearch: boolean;
   hasSavedAccount: boolean;
 }): OpeningKind {
-  const path = asked.length > 1 && asked.endsWith('/') ? asked.slice(0, -1) : asked;
+  const path = withoutSlash(asked);
   if (path === '/verify-email') return 'link';
   if (!hasSavedAccount) {
     if (path === '/reminder-off') return 'link';
