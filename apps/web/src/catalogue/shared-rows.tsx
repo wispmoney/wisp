@@ -880,6 +880,14 @@ function TaskRows() {
             <ReconnectDemo />
           </div>
         </div>
+        <div data-sample='task-failed'>
+          <TaskRow
+            tone='negative'
+            icon={<TriangleAlert />}
+            title="Couldn't prepare your file"
+            detail='Export your data again.'
+          />
+        </div>
         <div data-sample='task-neutral'>
           <TaskRow
             icon={<Shapes />}

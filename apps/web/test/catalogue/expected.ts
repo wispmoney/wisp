@@ -3381,6 +3381,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   Tasks: [
     {sample: 'task-neutral', part: 'div', both: {height: 64}, wide: {height: 51}},
     {sample: 'task-urgent', part: '[aria-hidden]', ...paint('color', COLOURS.negative)},
+    {sample: 'task-failed', part: '[aria-hidden]', ...paint('color', COLOURS.negative)},
     {sample: 'task-long', part: '[aria-hidden]', ...paint('color', ATTENTION)},
     {sample: 'task-urgent', part: 'button', ...paint('color', ACTION)},
     {sample: 'task-neutral', part: 'a', ...paint('color', ACTION)},
