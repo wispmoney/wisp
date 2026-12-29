@@ -147,6 +147,55 @@ describe('AuthController - Change email', () => {
 			);
 		});
 
+		it('gives the same replies for a free and a taken address: request, reading, asking again, a wrong link and cancelling', async () => {
+			const taken = (await createOwner()).credentials.email;
+			const lifetimeMs = ms(emailVerificationExpiration as ms.StringValue);
+
+			async function repliesFor(newEmail: string) {
+				const owner = await createOwner();
+				await requestChange(owner, {newEmail: uniqueEmail()}).expect(204);
+				const cookiesOf = ({headers}: request.Response) =>
+					[headers['set-cookie'] ?? []].flat().map((cookie) => cookie.split('=')[0]);
+				const replyOf = (response: request.Response) => ({
+					status: response.status,
+					body: response.body as unknown,
+					cookies: cookiesOf(response),
+				});
+				const read = async () => {
+					const response = await owner.agent.get('/auth/change-email').expect(200);
+					const {pending} = response.body as PendingEmailChange;
+					const endsIn = pending && Date.parse(pending.expiresAt) - Date.now();
+					return {
+						...replyOf(response),
+						body: pending && {
+							fields: Object.keys(pending).sort(),
+							isForThisAddress: pending.email === newEmail,
+							isFresh: endsIn! > lifetimeMs - 60_000 && endsIn! <= lifetimeMs,
+						},
+					};
+				};
+				return [
+					replyOf(await requestChange(owner, {newEmail})),
+					await read(),
+					replyOf(await requestChange(owner, {newEmail})),
+					await read(),
+					replyOf(await verifyChange(owner, {token: randomUUID(), email: newEmail})),
+					await read(),
+					replyOf(await owner.agent.delete('/auth/change-email').set('Origin', webOrigin())),
+					await read(),
+				];
+			}
+
+			const forFree = await repliesFor(uniqueEmail());
+			expect(forFree[1].body).toEqual({
+				fields: ['email', 'expiresAt'],
+				isForThisAddress: true,
+				isFresh: true,
+			});
+			expect(forFree.at(-1)!.body).toBeNull();
+			expect(await repliesFor(taken)).toEqual(forFree);
+		});
+
 		it('takes five requests an hour from one account and five in 24 hours for one address, whoever asks and whether it is taken', () =>
 			withRequestLimitsE2e(async () => {
 				let clockOffsetMs = 0;
@@ -321,6 +370,20 @@ describe('AuthController - Change email', () => {
 			const newerToken = await EmailUtils.getToken(newerEmail, MAILPIT_API_URL);
 			await verifyChange(owner, {token: newerToken, email: newerEmail}).expect(204);
 			await expectAccountEmail(owner, newerEmail);
+		});
+
+		it('leaves no pending change and sends no email when the address asked for became the account’s own in an in-flight confirmation', async () => {
+			const change = await startChange();
+			const {owner, newEmail} = change;
+			await EmailUtils.clearEmails(MAILPIT_API_URL);
+			const {confirming, release} = await confirmHeldAtLinkCheck(change);
+			const asking = requestChange(owner, {newEmail}).then(({status}) => status);
+			await requestWaitsOnLock();
+			release();
+
+			expect(await Promise.all([confirming, asking])).toEqual([204, 204]);
+			expect(await pendingChange(owner)).toBeNull();
+			expect(await EmailUtils.findEmailsByRecipient(newEmail, MAILPIT_API_URL)).toEqual([]);
 		});
 
 		it('should consume a token only once under concurrent confirmations', async () => {
