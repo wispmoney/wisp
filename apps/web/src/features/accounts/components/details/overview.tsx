@@ -17,6 +17,7 @@ import {
   type AccountFreshness,
   PROBLEM_LOOK,
   accountFreshness,
+  restsOnCoverage,
   shortDate,
 } from '@/features/banking/utils/account-freshness';
 import type {AccountEntry} from '@/features/banking/utils/account-groups';
@@ -47,6 +48,7 @@ export type EditedPart = 'name' | 'bank' | 'balance';
 
 export type AccountContext = {
   coveredThrough?: string | null;
+  isCoverageLoading: boolean;
   besideSync: boolean;
   imports: ReturnType<typeof useBankImports>;
   bankSync: boolean;
@@ -58,6 +60,7 @@ export type AccountContext = {
 export function Overview({
   entry,
   coveredThrough,
+  isCoverageLoading,
   besideSync,
   imports,
   bankSync,
@@ -114,7 +117,11 @@ export function Overview({
             onClick={() => onEdit('balance')}
           />
         )}
-        <PropertyRow label='Status' value={<Status freshness={freshness} />} />
+        {isCoverageLoading && restsOnCoverage(connection, bankSync) ? (
+          <PropertyRow label='Status' loading />
+        ) : (
+          <PropertyRow label='Status' value={<Status freshness={freshness} />} />
+        )}
         {!isImported && bankSync && (
           <PropertyRow
             label='Access until'

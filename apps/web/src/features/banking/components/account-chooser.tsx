@@ -111,7 +111,12 @@ export function AccountChooser({
               many
               checked={ticked.includes(id)}
               mark={<AccountMark account={account} />}
-              detail={[bankName ? `${bankName} · ${freshness}` : freshness]}
+              detail={[
+                <>
+                  {bankName && `${bankName} · `}
+                  {freshness ?? <WordBone words='Imported · up to 30 Sep' />}
+                </>,
+              ]}
               onClick={() => toggle(id)}
             >
               {name}

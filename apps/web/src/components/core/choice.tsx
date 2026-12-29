@@ -160,12 +160,12 @@ export function ChoiceEnd({
 
 type Outcome = 'saving' | 'failed';
 
-function ChoiceDetail({lines, outcome}: {lines: readonly string[]; outcome?: Outcome}) {
+function ChoiceDetail({lines, outcome}: {lines: readonly ReactNode[]; outcome?: Outcome}) {
   return (
     <span className='grid text-detail text-ink-quiet *:col-start-1 *:row-start-1'>
       <span className={cn(outcome && 'invisible')}>
-        {lines.map((line) => (
-          <span key={line} className='block'>
+        {lines.map((line, index) => (
+          <span key={index} className='block'>
             {line}
           </span>
         ))}
@@ -179,7 +179,7 @@ function ChoiceDetail({lines, outcome}: {lines: readonly string[]; outcome?: Out
 }
 
 type ChoiceLines =
-  | {detail: readonly [string, ...string[]]; outcome?: Outcome}
+  | {detail: readonly [ReactNode, ...ReactNode[]]; outcome?: Outcome}
   | {detail?: undefined; outcome?: undefined};
 
 type ChoiceProps = Omit<ComponentProps<'button'>, 'children'> &

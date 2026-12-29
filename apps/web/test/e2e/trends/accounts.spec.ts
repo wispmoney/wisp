@@ -84,6 +84,30 @@ for (const width of [390, 1440])
     expect(chosenIn(page)).toEqual([current]);
   });
 
+test('the account chooser says how far an imported account runs only once that is known', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    statementFiles: true,
+    accounts: [{alias: 'Example Card', transactionsFetchedThrough: '2026-10-01', balance: '10.00'}],
+  });
+  const release = await holdRequests(page, '**/bank-connections/coverage?**');
+  try {
+    await page.goto('/trends');
+    await chooser(page).click();
+    const card = page
+      .getByRole('dialog', {name: 'Accounts'})
+      .getByRole('button', {name: /Example Card/});
+    await expect(card).toBeVisible();
+    await expect(card).not.toContainText('Imported');
+    release();
+    await expect(card).toContainText('Imported');
+  } finally {
+    release();
+  }
+});
+
 test('the account chooser counts only the ticked accounts', async ({page}) => {
   await page.goto('/trends?period=2026-09-01');
   await expect(spent(page).amount).toHaveText('€1,180.70');

@@ -5,7 +5,7 @@ import type {Failure} from '@/hooks/use-held-failure';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
 
-import {accountFreshness, coveredThroughOf} from '../utils/account-freshness';
+import {accountFreshness, coveredThroughOf, restsOnCoverage} from '../utils/account-freshness';
 import {importedBesideSync} from '../utils/account-groups';
 import type {ReportAccount} from '../utils/report-account';
 import {dataCoverageQueryOptions} from './data-coverage';
@@ -15,7 +15,9 @@ import {useHeldBankConnections} from './use-held-bank-connections';
 
 export function useReportAccounts(): {accounts?: ReportAccount[]; failure?: Failure} {
   const {bankConnections, failure} = useHeldBankConnections();
-  const {data: coverage} = useQuery(dataCoverageQueryOptions(useLocalDate()));
+  const {data: coverage, isLoading: isCoverageLoading} = useQuery(
+    dataCoverageQueryOptions(useLocalDate()),
+  );
   const names = useAccountNames();
   const now = useNow();
   const bankSync = useBankSync();
@@ -34,13 +36,16 @@ export function useReportAccounts(): {accounts?: ReportAccount[]; failure?: Fail
       bankName: account.bankName,
       currency: account.currency,
       artwork: artwork(account.id),
-      freshness: accountFreshness({
-        connection,
-        coveredThrough: coveredThroughOf(coverage, account.id),
-        now,
-        bankSync,
-        besideSync: importedBesideSync(account, bankConnections),
-      }).label,
+      freshness:
+        isCoverageLoading && restsOnCoverage(connection, bankSync)
+          ? undefined
+          : accountFreshness({
+              connection,
+              coveredThrough: coveredThroughOf(coverage, account.id),
+              now,
+              bankSync,
+              besideSync: importedBesideSync(account, bankConnections),
+            }).label,
     })),
   };
 }
