@@ -680,14 +680,14 @@ const WORST_HEADLINES = [
   {
     what: 'a few payments in no total',
     merchant: withoutCountedPayment(0, {count: 12}),
-    headline: '12 payments',
+    headline: '12 transactions',
     caption: 'Not in totals · since Sep 2025',
     facts: [],
   },
   {
     what: 'many payments in no total',
     merchant: withoutCountedPayment(0, {}),
-    headline: '12,345 payments',
+    headline: '12,345 transactions',
     caption: 'Not in totals · since Sep 2025',
     facts: [],
   },
@@ -702,10 +702,10 @@ const WORST_HEADLINES = [
     what: 'income partly in totals',
     merchant: withoutCountedPayment(11111, {received: HUGE}),
     headline: '+€123,456,789.01',
-    caption: 'Received across 11,111 payments since Oct 2025',
+    caption: 'Received across 11,111 transactions since Oct 2025',
     facts: [
-      'First payment2 Oct 2025',
-      'Latest payment28 Oct 2026',
+      'First received2 Oct 2025',
+      'Last received28 Oct 2026',
       'Not in totals1,234 transactions',
     ],
   },
@@ -726,7 +726,7 @@ test.describe('a merchant without a counted payment', () => {
         await expect(details.caption).toHaveText(caption);
         await expect(details.facts).toHaveText(facts);
         await details.foldNames.click();
-        await expect(details.names.getByText(/ payments · last 28 Oct$/)).toHaveCount(
+        await expect(details.names.getByText(/ transactions · last 28 Oct$/)).toHaveCount(
           FREE_TEXT.length,
         );
         await expectLoaded(details.root);

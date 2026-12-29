@@ -394,6 +394,7 @@ for (const {width, failure, expectInPlace} of [390, 1440].flatMap((width) => [
     await withPassword(form, freshAccount.password);
     await press('Continue')(page);
     const code = labelled('6-digit code')(form);
+    await expect(code).toBeVisible();
     await animationsSettled(form);
     const [field, turnOn] = await Promise.all(
       [code, form.getByRole('button', {name: 'Turn on', exact: true})].map(boxOf),
