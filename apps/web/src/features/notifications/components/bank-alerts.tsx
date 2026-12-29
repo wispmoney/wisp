@@ -1,6 +1,7 @@
 import type {NotificationSettings} from '@wisp/contracts';
 import {type ReactNode, useState} from 'react';
 
+import {FailedLoad} from '@/components/core/failed-load';
 import {HoldRoom} from '@/components/core/hold-room';
 import {Row} from '@/components/core/row';
 import {Switch} from '@/components/core/switch';
@@ -9,6 +10,8 @@ import {offersInstall, useInstallWay} from '@/features/install/use-install';
 import {installGuide} from '@/features/install/utils/install-guide';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
+import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
+import {knowledgeOf} from '@/utils/knowledge';
 import {offlineReason} from '@/utils/offline-reason';
 import {NotificationPermissionError, type PushSupport, getPushSupport} from '@/utils/push-device';
 
@@ -53,6 +56,10 @@ const BankAlertsLoading = ({still}: {still?: boolean}) => (
   />
 );
 
+const SettingsFailed = ({failure}: {failure: Failure}) => (
+  <FailedLoad size='line' title="Couldn't load notification settings" failure={failure} />
+);
+
 function currentPermission(): NotificationPermission | null {
   return 'Notification' in window ? Notification.permission : null;
 }
@@ -81,10 +88,10 @@ function browserNote(support: PushSupport, permission: NotificationPermission | 
 
 export function BankAlerts({
   settings,
-  failed,
+  failure,
 }: {
   settings: NotificationSettings | undefined;
-  failed: ReactNode;
+  failure: Failure | undefined;
 }) {
   const [support] = useState(getPushSupport);
   const [permission, setPermission] = useState(currentPermission);
@@ -94,7 +101,9 @@ export function BankAlerts({
   const note = asksToInstall ? INSTALL_ROW : browserNote(support, permission);
   return (
     <HoldRoom room={[<BankAlertsLoading key='usual' still />, note]}>
-      {failed || (
+      {failure ? (
+        <SettingsFailed failure={failure} />
+      ) : (
         <DeviceAlerts
           settings={settings}
           note={asksToInstall ? <InstallButton way={installWay} trigger={INSTALL_ROW} /> : note}
@@ -117,6 +126,7 @@ function DeviceAlerts({
   const [asked, setAsked] = useState<boolean>();
   const online = useIsOnline();
   const device = useDeviceSubscription();
+  const deviceFailure = useHeldFailure(device);
   const allow = useAllowNotifications();
   const turnOff = useTurnOffNotifications();
   const failure = useFailureInPlace(FAILURES);
@@ -125,7 +135,8 @@ function DeviceAlerts({
   const {publicKey} = settings;
   if (!publicKey) return <DeviceNote>Notifications aren&apos;t available yet.</DeviceNote>;
   if (note) return note;
-  if (device.isPending) return <BankAlertsLoading />;
+  if (deviceFailure) return <SettingsFailed failure={deviceFailure} />;
+  if (knowledgeOf(device) !== 'known') return <BankAlertsLoading />;
 
   const {bankConnections} = settings.preferences;
   const change = async (on: boolean) => {

@@ -1,8 +1,13 @@
-import type {BankConnection} from '@wisp/contracts';
+import type {FetchStatus} from '@tanstack/react-query';
+import type {BankConnection, DataCoverage} from '@wisp/contracts';
 import {mock} from 'node:test';
 import {expect, test} from 'vitest';
 
-import {accountFreshness, banksInNeed} from '../../src/features/banking/utils/account-freshness';
+import {
+  accountCoverage,
+  accountFreshness,
+  banksInNeed,
+} from '../../src/features/banking/utils/account-freshness';
 import {MOCK_CONNECTION} from '../data/bank-connection.data';
 
 const HOUR = 60 * 60_000;
@@ -58,7 +63,7 @@ test('an imported account with nothing covered offers a file; before coverage is
   expect(freshness(files, undefined)).toEqual({tone: 'quiet', label: 'Imported', action: null});
 });
 
-test('without bank sync a bank account says only how far its data runs', () => {
+test('without bank sync a bank account says only how far its data runs, and nothing before that is known', () => {
   const expired = {...MOCK_CONNECTION, status: 'EXPIRED' as const};
   expect(
     accountFreshness({
@@ -76,6 +81,14 @@ test('without bank sync a bank account says only how far its data runs', () => {
       bankSync: false,
     }),
   ).toEqual({tone: 'quiet', label: 'No transactions yet', action: null});
+  expect(
+    accountFreshness({
+      connection: expired,
+      coveredThrough: undefined,
+      now: NOW,
+      bankSync: false,
+    }),
+  ).toBeNull();
 });
 
 test('a synced account says how long ago its last successful sync was, and after 24 hours without one the day of the last, quietly', () => {
@@ -163,4 +176,44 @@ test('access that ends within a week asks to reconnect before it stops', () => {
   } finally {
     mock.timers.reset();
   }
+});
+
+test('how far an account runs is known once an answer that lists it is in, and never for a hidden one', () => {
+  const account = {id: 'daily', isHidden: false};
+  const covering = (...ids: string[]): DataCoverage => ({
+    from: '2026-10-28',
+    to: '2026-11-26',
+    lastCoveredDay: null,
+    accounts: ids.map((bankAccountId) => ({
+      bankAccountId,
+      source: 'file',
+      coveredFrom: null,
+      coveredThrough: null,
+      ranges: [],
+    })),
+  });
+  const read = (data: DataCoverage | undefined, fetchStatus: FetchStatus) => ({
+    data,
+    fetchStatus,
+    isPlaceholderData: false,
+  });
+  const none = {coveredThrough: undefined};
+  expect(accountCoverage(read(covering('daily'), 'fetching'), account)).toEqual({
+    coveredThrough: null,
+    knowledge: 'known',
+  });
+  for (const data of [undefined, covering('savings')]) {
+    expect(accountCoverage(read(data, 'fetching'), account)).toEqual({
+      ...none,
+      knowledge: 'awaited',
+    });
+    for (const fetchStatus of ['idle', 'paused'] as const)
+      expect(accountCoverage(read(data, fetchStatus), account)).toEqual({
+        ...none,
+        knowledge: 'unknown',
+      });
+  }
+  expect(
+    accountCoverage(read(covering('savings'), 'fetching'), {...account, isHidden: true}),
+  ).toEqual({...none, knowledge: 'unknown'});
 });

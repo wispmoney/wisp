@@ -113,8 +113,13 @@ export function AccountChooser({
               mark={<AccountMark account={account} />}
               detail={[
                 <>
-                  {bankName && `${bankName} · `}
-                  {freshness ?? <WordBone words='Imported · up to 30 Sep' />}
+                  {bankName}
+                  {bankName && freshness !== null && ' · '}
+                  {freshness === undefined ? (
+                    <WordBone words='Imported · up to 30 Sep' />
+                  ) : (
+                    freshness
+                  )}
                 </>,
               ]}
               onClick={() => toggle(id)}

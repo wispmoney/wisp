@@ -1,7 +1,8 @@
-import type {BankConnection, DataCoverage} from '@wisp/contracts';
+import type {BankAccount, BankConnection, DataCoverage} from '@wisp/contracts';
 import {differenceInCalendarDays, format, isSameYear, parseISO} from 'date-fns';
 
 import {countLabel} from '@/utils/count-label';
+import {type Knowledge, knowledgeOf} from '@/utils/knowledge';
 
 import {
   getAutomaticSyncProblem,
@@ -40,12 +41,13 @@ export function accountFreshness({
   now: number;
   bankSync: boolean;
   besideSync?: boolean;
-}): AccountFreshness {
+}): AccountFreshness | null {
   if (isFileConnection(connection)) {
     const imported = importedFreshness(coveredThrough, now);
     return besideSync ? {...imported, tone: 'quiet', action: null} : imported;
   }
   if (!bankSync) {
+    if (coveredThrough === undefined) return null;
     const through = coveredThrough ?? connection.lastSuccessfulSyncAt;
     return {
       tone: 'quiet',
@@ -171,9 +173,16 @@ export function shortDate(value: string, now: number | Date = Date.now()) {
   return format(date, isSameYear(date, now) ? 'd MMM' : 'd MMM yyyy');
 }
 
-export function coveredThroughOf(coverage: DataCoverage | undefined, accountId: string) {
-  if (!coverage) return undefined;
-  return (
-    coverage.accounts.find(({bankAccountId}) => bankAccountId === accountId)?.coveredThrough ?? null
-  );
+export type AccountCoverage = {coveredThrough: string | null | undefined; knowledge: Knowledge};
+
+export function accountCoverage(
+  read: Omit<Parameters<typeof knowledgeOf>[0], 'data'> & {data: DataCoverage | undefined},
+  {id, isHidden}: Pick<BankAccount, 'id' | 'isHidden'>,
+): AccountCoverage {
+  const covered = read.data?.accounts.find(({bankAccountId}) => bankAccountId === id);
+  const isLeftOut = isHidden && read.data !== undefined;
+  return {
+    coveredThrough: covered?.coveredThrough,
+    knowledge: isLeftOut ? 'unknown' : knowledgeOf(read, {isOlder: !covered}),
+  };
 }

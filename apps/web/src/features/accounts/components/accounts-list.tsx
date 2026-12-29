@@ -84,7 +84,7 @@ export function AccountsList({
   const mayHaveLine = hasTotal && shown.length > 0;
   const isLineLikely =
     total !== null &&
-    shown.some(({account}) => accountBalance(account) && list.coveredThrough(account.id) !== null);
+    shown.some(({account}) => accountBalance(account) && list.coveredThrough(account) !== null);
   const lineFound = useHasLine({
     isAsked: !isPending && mayHaveLine && (isAsking || !isLineLikely),
     hasLineIn: (all) => hasLineOf(all, countedAccounts(shown)),

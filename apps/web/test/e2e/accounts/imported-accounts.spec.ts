@@ -78,7 +78,7 @@ async function importedAccounts(page: Page, bankData: BankData, otherOld: string
   await patchAccount(page, files.connectionId, card.id, {bankName: 'example bank'});
   for (const {id} of [wallet, ...others])
     await patchAccount(page, files.connectionId, id, {bankName: 'ING'});
-  return {pocketId: pocket.id};
+  return {pocketId: pocket.id, walletId: wallet.id};
 }
 
 test('lists imported accounts under their bank or Unknown bank, says how far an old one runs, and offers to add a newer statement where nothing syncs', async ({
@@ -127,14 +127,11 @@ test('an opened account says how far its statements run only once that is known'
   page,
   bankData,
 }) => {
-  await importedAccounts(page, bankData);
-  await page.goto('/accounts');
+  const {walletId} = await importedAccounts(page, bankData);
   const accounts = accountsPage(page);
-  await accounts.account('Example Wallet').click();
-  await expect(accounts.property('Status')).toContainText('Up to');
   const release = await holdRequests(page, '**/bank-connections/coverage?**');
   try {
-    await page.reload();
+    await page.goto(`/accounts?accountId=${walletId}`);
     await expect(accounts.property('Type')).toBeVisible();
     await expect(accounts.property('Status')).toHaveText('');
     release();

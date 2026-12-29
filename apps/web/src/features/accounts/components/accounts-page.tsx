@@ -21,7 +21,7 @@ import {
 import {AllHiddenMessage} from '@/features/banking/components/all-hidden-message';
 import {FirstFetchFailedMessage} from '@/features/banking/components/first-fetch-failed';
 import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
-import {banksInNeed, coveredThroughOf} from '@/features/banking/utils/account-freshness';
+import {accountCoverage, banksInNeed} from '@/features/banking/utils/account-freshness';
 import {groupAccounts, importedBesideSync} from '@/features/banking/utils/account-groups';
 import type {BalanceRange} from '@/features/banking/utils/balance-range';
 import {isConnectedBank, newestSyncedConnection} from '@/features/banking/utils/bank-sync-status';
@@ -94,8 +94,8 @@ function Accounts({search}: AccountsPageProps) {
   const addData = useAddData();
   const now = useNow();
   const today = useLocalDate();
-  const {data: coverage, isLoading: isCoverageLoading} = useQuery(dataCoverageQueryOptions(today));
-  const awaitsCoverage = useIsInTime(isCoverageLoading ? today : null) && isCoverageLoading;
+  const coverage = useQuery(dataCoverageQueryOptions(today));
+  const awaitsCoverage = useIsInTime(coverage.isLoading ? today : null) && coverage.isLoading;
   const wide = useWide();
   const {connectReturned, bankSync} = addData;
   const [holdsImportRoom] = useState(!addData.isImportOff);
@@ -193,7 +193,6 @@ function Accounts({search}: AccountsPageProps) {
   const {openAccount, closeAccount, returnFocus} = useOpenedAccount(search, joinedInto);
   const [detailsHost, setDetailsHost] = useState<HTMLDivElement | null>(null);
   const [alreadyOpen] = useState(!router.state.resolvedLocation);
-  const coveredThrough = (id: string) => coveredThroughOf(coverage, id);
   const pickedDay = usePickedDay(day);
   const onRange = (next: BalanceRange) =>
     void navigate({
@@ -252,7 +251,7 @@ function Accounts({search}: AccountsPageProps) {
         connections={connections}
         isPending={waits}
         awaitsCoverage={awaitsCoverage}
-        coveredThrough={coveredThrough}
+        coveredThrough={(account) => accountCoverage(coverage, account).coveredThrough}
         bankSync={bankSync}
         now={now}
         openId={panelOpen ? shownId : undefined}
@@ -305,8 +304,7 @@ function Accounts({search}: AccountsPageProps) {
         }}
         onClose={closeAccount}
         banks={ownerBanks(connections)}
-        coveredThrough={entry && coveredThrough(entry.account.id)}
-        isCoverageLoading={isCoverageLoading}
+        coverage={entry && accountCoverage(coverage, entry.account)}
         besideSync={!!entry && importedBesideSync(entry.account, connections)}
         imports={imports}
         bankSync={bankSync}
