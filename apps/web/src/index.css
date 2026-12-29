@@ -1,7 +1,5 @@
 @import 'tailwindcss';
 
-@import 'tw-animate-css';
-
 @source './**/*.{ts,tsx}';
 
 @custom-variant dark (&:is(.dark *));
@@ -81,108 +79,9 @@
   }
 }
 
-@utility numeric {
-  font-variant-numeric: tabular-nums;
-}
-
-@theme {
-  --text-page-title: 1.375rem;
-  /* WebKit: rounds a unitless line-height down to a whole pixel. */
-  --text-page-title--line-height: 1.625rem;
-  --text-page-title--letter-spacing: -0.02em;
-  --text-page-title--font-weight: 700;
-  --text-section-title: 1rem;
-  --text-section-title--line-height: 1.35;
-  --text-section-title--font-weight: 600;
-  --text-card-title: 0.8125rem;
-  --text-card-title--line-height: 1.4;
-  --text-card-title--font-weight: 600;
-  --text-body: 0.875rem;
-  --text-body--line-height: 1.5;
-  --text-body-small: 0.8125rem;
-  --text-body-small--line-height: 1.25rem;
-  --text-label: 0.75rem;
-  --text-label--line-height: 1.333;
-  --text-label--font-weight: 500;
-  --text-caption: 0.6875rem;
-  --text-caption--line-height: 1;
-
+@theme static {
   --color-*: initial;
 
-  --color-background: var(--background);
-  --color-content: var(--content);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-tonal: var(--tonal);
-  --color-tonal-hover: var(--tonal-hover);
-  --color-tonal-foreground: var(--tonal-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-destructive-muted: var(--destructive-muted);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-scrollbar-thumb: var(--scrollbar-thumb);
-  --color-ring: var(--ring);
-
-  --color-sunk: var(--sunk);
-  --color-success: var(--success);
-  --color-warning: var(--warning);
-  --color-warning-muted: var(--warning-muted);
-  --color-scrim: var(--scrim);
-
-  --color-category-housing: var(--category-housing);
-  --color-category-home-improvement: var(--category-home-improvement);
-  --color-category-groceries: var(--category-groceries);
-  --color-category-eating-out: var(--category-eating-out);
-  --color-category-transportation: var(--category-transportation);
-  --color-category-shopping: var(--category-shopping);
-  --color-category-health: var(--category-health);
-  --color-category-travel: var(--category-travel);
-  --color-category-entertainment: var(--category-entertainment);
-  --color-category-personal-care: var(--category-personal-care);
-  --color-category-services: var(--category-services);
-  --color-category-education: var(--category-education);
-  --color-category-insurance: var(--category-insurance);
-  --color-category-loans-and-debt: var(--category-loans-and-debt);
-  --color-category-fees: var(--category-fees);
-  --color-category-taxes-and-government: var(--category-taxes-and-government);
-  --color-category-gifts-and-donations: var(--category-gifts-and-donations);
-  --color-category-cash-withdrawal: var(--category-cash-withdrawal);
-  --color-category-income: var(--category-income);
-  --color-category-refund: var(--category-refund);
-  --color-category-transfer-in: var(--category-transfer-in);
-  --color-category-transfer-out: var(--category-transfer-out);
-
-  --color-tag-blue: var(--tag-blue);
-  --color-tag-orange: var(--tag-orange);
-  --color-tag-teal: var(--tag-teal);
-  --color-tag-pink: var(--tag-pink);
-  --color-tag-green: var(--tag-green);
-  --color-tag-violet: var(--tag-violet);
-  --color-tag-amber: var(--tag-amber);
-  --color-tag-sky: var(--tag-sky);
-
-  --radius-lg: var(--radius);
-  --radius-md: max(0px, calc(var(--radius) - 2px));
-  --radius-sm: max(0px, calc(var(--radius) - 3px));
-
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-
-  --animate-slow-spin: spin 1.6s linear infinite;
-}
-
-@theme static {
   --container-phone: 17.5rem;
   --container-swatch-line: 336px;
   --container-list-meta: 16rem;
@@ -250,6 +149,8 @@
   --color-action-inverse: #ffa7be;
   --color-negative-inverse: #ffac75;
   --color-shade: #07070955;
+  --color-scrollbar-thumb: #888891;
+  --color-scrollbar-thumb-held: #7c7c85;
   --color-handle: color-mix(in srgb, var(--color-ink-quiet) 32%, transparent);
   --color-inverse-hover: color-mix(in srgb, var(--color-paper) 12%, var(--color-ink));
   --color-inverse-quiet: color-mix(in srgb, var(--color-paper) 74%, var(--color-ink));
@@ -270,6 +171,45 @@
   --color-glass-rule: color-mix(in srgb, var(--color-ink) 9%, transparent);
   --color-bar-rule: color-mix(in srgb, var(--color-ink) 13%, transparent);
   --color-tab-current: color-mix(in srgb, var(--color-action) 12%, transparent);
+
+  --color-category-housing: #9d6b09;
+  --color-category-home-improvement: #527899;
+  --color-category-groceries: #038654;
+  --color-category-eating-out: #cd471f;
+  --color-category-transportation: #1e8187;
+  --color-category-shopping: #7357b6;
+  --color-category-health: #bc4260;
+  --color-category-travel: #047ea2;
+  --color-category-entertainment: #ab4987;
+  --color-category-personal-care: #9e5aaf;
+  --color-category-services: #637c4d;
+  --color-category-education: #4664bc;
+  --color-category-insurance: #857507;
+  --color-category-loans-and-debt: #975f40;
+  --color-category-fees: #af423c;
+  --color-category-taxes-and-government: #89723e;
+  --color-category-gifts-and-donations: #945660;
+  --color-category-cash-withdrawal: #547b74;
+  --color-category-income: #287b5d;
+  --color-category-refund: #598026;
+  --color-category-transfer-in: #6e688a;
+  --color-category-transfer-out: #807268;
+  --color-tag-blue: #4e7ee2;
+  --color-tag-orange: #d06023;
+  --color-tag-teal: #249084;
+  --color-tag-pink: #d74e8c;
+  --color-tag-green: #3a9237;
+  --color-tag-violet: #9d66df;
+  --color-tag-amber: #a87903;
+  --color-tag-sky: #158ab8;
+  --color-on-ink-tag-blue: #6295fe;
+  --color-on-ink-tag-orange: #e67236;
+  --color-on-ink-tag-teal: #3bad9e;
+  --color-on-ink-tag-pink: #ea5f9e;
+  --color-on-ink-tag-green: #56b150;
+  --color-on-ink-tag-violet: #ae78f3;
+  --color-on-ink-tag-amber: #c08f1f;
+  --color-on-ink-tag-sky: #3aa4d5;
 
   --text-total: clamp(2.5rem, 14.4vw, 3.8rem);
   --text-total--line-height: 1.04;
@@ -732,7 +672,6 @@
   --spacing-below-chrome: calc(100dvh - var(--spacing-chrome));
   --spacing-side-height: calc(var(--spacing-below-chrome) - 2 * var(--spacing-page-top));
   --spacing-side-lead: 1.25rem;
-  --spacing-side-scroll: calc(var(--spacing-side-height) + var(--spacing-side-lead));
   --spacing-page: 680px;
   --spacing-page-top: 1rem;
   --spacing-switch-width: 44px;
@@ -814,7 +753,6 @@
   --spacing-press-gap: max(0px, var(--spacing-touch) - 1lh);
   --spacing-line-in-control: calc((var(--spacing-control) - 1lh) / 2);
   --spacing-below-press: calc(var(--spacing-touch) - (1lh + var(--spacing-link)) / 2);
-  --spacing-control-gap: calc(var(--spacing-touch) - var(--spacing-control));
   --spacing-segment-line: max(var(--spacing-segment), 1.5 * var(--text-segment));
   --spacing-segment-gap: calc(var(--spacing-touch) - var(--spacing-segment));
   --spacing-control-line: clamp(1.05em, var(--spacing-control) / 2, 1.25em);
@@ -828,7 +766,6 @@
   --spacing-total: calc(var(--text-total) * (var(--text-total--line-height) + 0.12));
   --spacing-reading-gap: 10px;
   --spacing-stat: 48px;
-  --spacing-stat-slack: calc((var(--spacing-stat) - var(--spacing-stat-line)) / 2);
   --spacing-chart-gap: 8px;
   --spacing-chart-after: 45px;
   --spacing-chart-dot: 13px;
@@ -904,6 +841,9 @@
   --transition-duration-fade-in: 210ms;
   --transition-duration-fade-out: 120ms;
   --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-slow-spin: spin 1.6s linear infinite;
+  --animate-in-from-right: in-from-right var(--transition-duration-change) ease;
+  --animate-in-from-left: in-from-left var(--transition-duration-change) ease;
   --animate-breathe: breathe 1.6s ease-in-out infinite;
   --animate-sweep: sweep 3.6s linear infinite;
   --animate-arrive: arrive var(--transition-duration-enter) var(--ease-settle) backwards;
@@ -920,6 +860,20 @@
   --dock-small: 0.9;
   --press-opacity: 1;
   --press-opacity-readable: 1;
+
+  @keyframes in-from-right {
+    from {
+      opacity: 0;
+      transform: translateX(0.75rem);
+    }
+  }
+
+  @keyframes in-from-left {
+    from {
+      opacity: 0;
+      transform: translateX(-0.75rem);
+    }
+  }
 
   @keyframes arrive {
     from {
@@ -1055,14 +1009,14 @@
 @utility on-ink {
   background-color: var(--color-ink);
   color: var(--color-paper);
-  --color-tag-blue: var(--tagColor-on-ink-blue);
-  --color-tag-orange: var(--tagColor-on-ink-orange);
-  --color-tag-teal: var(--tagColor-on-ink-teal);
-  --color-tag-pink: var(--tagColor-on-ink-pink);
-  --color-tag-green: var(--tagColor-on-ink-green);
-  --color-tag-violet: var(--tagColor-on-ink-violet);
-  --color-tag-amber: var(--tagColor-on-ink-amber);
-  --color-tag-sky: var(--tagColor-on-ink-sky);
+  --color-tag-blue: var(--color-on-ink-tag-blue);
+  --color-tag-orange: var(--color-on-ink-tag-orange);
+  --color-tag-teal: var(--color-on-ink-tag-teal);
+  --color-tag-pink: var(--color-on-ink-tag-pink);
+  --color-tag-green: var(--color-on-ink-tag-green);
+  --color-tag-violet: var(--color-on-ink-tag-violet);
+  --color-tag-amber: var(--color-on-ink-tag-amber);
+  --color-tag-sky: var(--color-on-ink-tag-sky);
 }
 
 @utility mark-letter {
@@ -2386,350 +2340,15 @@
   ::before,
   ::backdrop,
   ::file-selector-button {
-    border-color: var(--color-border);
-  }
-}
-
-/* apps/web/DESIGN.md, "Colour": colour comes in three layers. */
-@layer base {
-  /* Radix: colour scale steps 1–2 are backgrounds, 3–5 component fills (rest, hover, pressed),
-     6–8 borders and focus, 9–10 solid fills, 11–12 text. */
-  :root {
-    --grey-1: #ffffff;
-    --grey-1a: #f8f8f9;
-    --grey-2a: #f0f0f2;
-    --grey-2b: #f1f1f3;
-    --grey-3: #efeff1;
-    --grey-5: #e0e0e4;
-    --grey-6: #d4d4d9;
-    --grey-9a: #888891;
-    --grey-10: #7c7c85;
-    --grey-11: #52525b;
-    --grey-12: #18181b;
-
-    --black: #000000;
-    --grey-dark-0: #08080a;
-    --grey-dark-1: #111113;
-    --grey-dark-2: #151517;
-    --grey-dark-3: #1a1a1d;
-    --grey-dark-4: #28282c;
-    --grey-dark-5: #2e2e33;
-    --grey-dark-8-5: #65656d;
-    --grey-dark-10: #7c7c85;
-    --grey-dark-11: #a9a9b1;
-    --grey-dark-12: #ededef;
-
-    --midnight-4: #e2e9ff;
-    --midnight-5: #d5deff;
-    --midnight-9: #232b66;
-    --midnight-12: #222a65;
-    --midnight-contrast: #ffffff;
-
-    --midnight-dark-3: #22243e;
-    --midnight-dark-4: #2b2f53;
-    --midnight-dark-9: #aeb6f2;
-    --midnight-dark-11: #aab1ed;
-    --midnight-dark-contrast: #14161a;
-
-    --green-11: #17714b;
-    --green-dark-11: #3dd68c;
-
-    --amber-3: #fff7c2;
-    --amber-11: #915400;
-    --amber-dark-3: #302008;
-    --amber-dark-11: #ffca16;
-
-    --red-3: #feebec;
-    --red-11: #c52a2f;
-    --red-dark-3: #3b1219;
-    --red-dark-11: #ff9592;
-
-    --hue-housing: #9d6b09;
-    --hue-home-improvement: #527899;
-    --hue-groceries: #038654;
-    --hue-eating-out: #cd471f;
-    --hue-transportation: #1e8187;
-    --hue-shopping: #7357b6;
-    --hue-health: #bc4260;
-    --hue-travel: #047ea2;
-    --hue-entertainment: #ab4987;
-    --hue-personal-care: #9e5aaf;
-    --hue-services: #637c4d;
-    --hue-education: #4664bc;
-    --hue-insurance: #857507;
-    --hue-loans-and-debt: #975f40;
-    --hue-fees: #af423c;
-    --hue-taxes-and-government: #89723e;
-    --hue-gifts-and-donations: #945660;
-    --hue-cash-withdrawal: #547b74;
-    --hue-income: #287b5d;
-    --hue-refund: #598026;
-    --hue-transfer-in: #6e688a;
-    --hue-transfer-out: #807268;
-
-    --hue-dark-housing: #e2a74e;
-    --hue-dark-home-improvement: #9ebad4;
-    --hue-dark-groceries: #65c692;
-    --hue-dark-eating-out: #f69073;
-    --hue-dark-transportation: #6dc3c8;
-    --hue-dark-shopping: #ad9ee0;
-    --hue-dark-health: #e78a9a;
-    --hue-dark-travel: #67c4e8;
-    --hue-dark-entertainment: #d98eba;
-    --hue-dark-personal-care: #cea1da;
-    --hue-dark-services: #aac694;
-    --hue-dark-education: #8fa7e8;
-    --hue-dark-insurance: #cebd58;
-    --hue-dark-loans-and-debt: #d8a589;
-    --hue-dark-fees: #e88278;
-    --hue-dark-taxes-and-government: #ceb98a;
-    --hue-dark-gifts-and-donations: #d2a0a6;
-    --hue-dark-cash-withdrawal: #99c1b8;
-    --hue-dark-income: #7ecbab;
-    --hue-dark-refund: #9bca67;
-    --hue-dark-transfer-in: #aca7c6;
-    --hue-dark-transfer-out: #bbaea5;
-
-    --hue-tag-blue: #4e7ee2;
-    --hue-tag-orange: #d06023;
-    --hue-tag-teal: #249084;
-    --hue-tag-pink: #d74e8c;
-    --hue-tag-green: #3a9237;
-    --hue-tag-violet: #9d66df;
-    --hue-tag-amber: #a87903;
-    --hue-tag-sky: #158ab8;
-
-    --hue-dark-tag-blue: #6295fe;
-    --hue-dark-tag-orange: #e67236;
-    --hue-dark-tag-teal: #3bad9e;
-    --hue-dark-tag-pink: #ea5f9e;
-    --hue-dark-tag-green: #56b150;
-    --hue-dark-tag-violet: #ae78f3;
-    --hue-dark-tag-amber: #c08f1f;
-    --hue-dark-tag-sky: #3aa4d5;
-  }
-
-  :root {
-    --fgColor-default: var(--grey-12);
-    --fgColor-muted: var(--grey-11);
-    --fgColor-onEmphasis: var(--midnight-contrast);
-    --fgColor-accent: var(--midnight-12);
-
-    --bgColor-default: var(--grey-2b);
-    --bgColor-content: var(--grey-1a);
-    --bgColor-surface: var(--grey-1);
-    --bgColor-sunk: color-mix(in srgb, var(--grey-12) 3.5%, transparent);
-    --bgColor-neutral-muted: var(--grey-2a);
-    --bgColor-accent-emphasis: var(--midnight-9);
-    --bgColor-accent-muted: var(--midnight-4);
-    --bgColor-accent-muted-hover: var(--midnight-5);
-    /* Radix: step 9 of the green and amber scales is too light for white text at body size. */
-    --bgColor-success-emphasis: var(--green-11);
-    --bgColor-warning-muted: var(--amber-3);
-    --bgColor-warning-emphasis: var(--amber-11);
-    --bgColor-danger-muted: var(--red-3);
-    --bgColor-danger-emphasis: var(--red-11);
-    --bgColor-backdrop: var(--grey-dark-1);
-
-    --borderColor-default: var(--grey-5);
-    --borderColor-emphasis: var(--grey-10);
-    --borderColor-thumb: var(--grey-9a);
-    --focus-outlineColor: var(--midnight-9);
-
-    --categoryColor-housing: var(--hue-housing);
-    --categoryColor-home-improvement: var(--hue-home-improvement);
-    --categoryColor-groceries: var(--hue-groceries);
-    --categoryColor-eating-out: var(--hue-eating-out);
-    --categoryColor-transportation: var(--hue-transportation);
-    --categoryColor-shopping: var(--hue-shopping);
-    --categoryColor-health: var(--hue-health);
-    --categoryColor-travel: var(--hue-travel);
-    --categoryColor-entertainment: var(--hue-entertainment);
-    --categoryColor-personal-care: var(--hue-personal-care);
-    --categoryColor-services: var(--hue-services);
-    --categoryColor-education: var(--hue-education);
-    --categoryColor-insurance: var(--hue-insurance);
-    --categoryColor-loans-and-debt: var(--hue-loans-and-debt);
-    --categoryColor-fees: var(--hue-fees);
-    --categoryColor-taxes-and-government: var(--hue-taxes-and-government);
-    --categoryColor-gifts-and-donations: var(--hue-gifts-and-donations);
-    --categoryColor-cash-withdrawal: var(--hue-cash-withdrawal);
-    --categoryColor-income: var(--hue-income);
-    --categoryColor-refund: var(--hue-refund);
-    --categoryColor-transfer-in: var(--hue-transfer-in);
-    --categoryColor-transfer-out: var(--hue-transfer-out);
-
-    --tagColor-blue: var(--hue-tag-blue);
-    --tagColor-orange: var(--hue-tag-orange);
-    --tagColor-teal: var(--hue-tag-teal);
-    --tagColor-pink: var(--hue-tag-pink);
-    --tagColor-green: var(--hue-tag-green);
-    --tagColor-violet: var(--hue-tag-violet);
-    --tagColor-amber: var(--hue-tag-amber);
-    --tagColor-sky: var(--hue-tag-sky);
-    --tagColor-on-ink-blue: var(--hue-dark-tag-blue);
-    --tagColor-on-ink-orange: var(--hue-dark-tag-orange);
-    --tagColor-on-ink-teal: var(--hue-dark-tag-teal);
-    --tagColor-on-ink-pink: var(--hue-dark-tag-pink);
-    --tagColor-on-ink-green: var(--hue-dark-tag-green);
-    --tagColor-on-ink-violet: var(--hue-dark-tag-violet);
-    --tagColor-on-ink-amber: var(--hue-dark-tag-amber);
-    --tagColor-on-ink-sky: var(--hue-dark-tag-sky);
-    --wash-hover-strength: 3%;
-    --wash-selection-strength: 5%;
-    --wash-selection-hover-strength: 7%;
-  }
-
-  .dark {
-    color-scheme: dark;
-
-    --fgColor-default: var(--grey-dark-12);
-    --fgColor-muted: var(--grey-dark-11);
-    --fgColor-onEmphasis: var(--midnight-dark-contrast);
-    --fgColor-accent: var(--midnight-dark-11);
-
-    --bgColor-default: var(--grey-dark-1);
-    --bgColor-content: var(--grey-dark-2);
-    --bgColor-surface: var(--grey-dark-3);
-    --bgColor-sunk: color-mix(in srgb, var(--black) 22%, transparent);
-    --bgColor-neutral-muted: var(--grey-dark-4);
-    --bgColor-accent-emphasis: var(--midnight-dark-9);
-    --bgColor-accent-muted: var(--midnight-dark-3);
-    --bgColor-accent-muted-hover: var(--midnight-dark-4);
-    --bgColor-success-emphasis: var(--green-dark-11);
-    --bgColor-warning-muted: var(--amber-dark-3);
-    --bgColor-warning-emphasis: var(--amber-dark-11);
-    --bgColor-danger-muted: var(--red-dark-3);
-    --bgColor-danger-emphasis: var(--red-dark-11);
-    --bgColor-backdrop: var(--grey-dark-0);
-
-    --borderColor-default: var(--grey-dark-5);
-    --borderColor-emphasis: var(--grey-dark-10);
-    --borderColor-thumb: var(--grey-dark-8-5);
-    --focus-outlineColor: var(--midnight-dark-9);
-
-    --categoryColor-housing: var(--hue-dark-housing);
-    --categoryColor-home-improvement: var(--hue-dark-home-improvement);
-    --categoryColor-groceries: var(--hue-dark-groceries);
-    --categoryColor-eating-out: var(--hue-dark-eating-out);
-    --categoryColor-transportation: var(--hue-dark-transportation);
-    --categoryColor-shopping: var(--hue-dark-shopping);
-    --categoryColor-health: var(--hue-dark-health);
-    --categoryColor-travel: var(--hue-dark-travel);
-    --categoryColor-entertainment: var(--hue-dark-entertainment);
-    --categoryColor-personal-care: var(--hue-dark-personal-care);
-    --categoryColor-services: var(--hue-dark-services);
-    --categoryColor-education: var(--hue-dark-education);
-    --categoryColor-insurance: var(--hue-dark-insurance);
-    --categoryColor-loans-and-debt: var(--hue-dark-loans-and-debt);
-    --categoryColor-fees: var(--hue-dark-fees);
-    --categoryColor-taxes-and-government: var(--hue-dark-taxes-and-government);
-    --categoryColor-gifts-and-donations: var(--hue-dark-gifts-and-donations);
-    --categoryColor-cash-withdrawal: var(--hue-dark-cash-withdrawal);
-    --categoryColor-income: var(--hue-dark-income);
-    --categoryColor-refund: var(--hue-dark-refund);
-    --categoryColor-transfer-in: var(--hue-dark-transfer-in);
-    --categoryColor-transfer-out: var(--hue-dark-transfer-out);
-
-    --tagColor-blue: var(--hue-dark-tag-blue);
-    --tagColor-orange: var(--hue-dark-tag-orange);
-    --tagColor-teal: var(--hue-dark-tag-teal);
-    --tagColor-pink: var(--hue-dark-tag-pink);
-    --tagColor-green: var(--hue-dark-tag-green);
-    --tagColor-violet: var(--hue-dark-tag-violet);
-    --tagColor-amber: var(--hue-dark-tag-amber);
-    --tagColor-sky: var(--hue-dark-tag-sky);
-    --tagColor-on-ink-blue: var(--hue-tag-blue);
-    --tagColor-on-ink-orange: var(--hue-tag-orange);
-    --tagColor-on-ink-teal: var(--hue-tag-teal);
-    --tagColor-on-ink-pink: var(--hue-tag-pink);
-    --tagColor-on-ink-green: var(--hue-tag-green);
-    --tagColor-on-ink-violet: var(--hue-tag-violet);
-    --tagColor-on-ink-amber: var(--hue-tag-amber);
-    --tagColor-on-ink-sky: var(--hue-tag-sky);
-    --wash-hover-strength: 4%;
-    --wash-selection-strength: 7%;
-    --wash-selection-hover-strength: 10%;
-  }
-
-  :root {
-    --background: var(--bgColor-default);
-    --content: var(--bgColor-content);
-    --foreground: var(--fgColor-default);
-    --card: var(--bgColor-surface);
-    --card-foreground: var(--fgColor-default);
-    --popover: var(--bgColor-surface);
-    --popover-foreground: var(--fgColor-default);
-    --primary: var(--bgColor-accent-emphasis);
-    --primary-foreground: var(--fgColor-onEmphasis);
-    --secondary: var(--bgColor-neutral-muted);
-    --secondary-foreground: var(--fgColor-default);
-    --tonal: var(--bgColor-accent-muted);
-    --tonal-hover: var(--bgColor-accent-muted-hover);
-    --tonal-foreground: var(--fgColor-accent);
-    --muted: var(--bgColor-neutral-muted);
-    --muted-foreground: var(--fgColor-muted);
-    --accent: var(--bgColor-neutral-muted);
-    --accent-foreground: var(--fgColor-default);
-    --destructive: var(--bgColor-danger-emphasis);
-    --destructive-foreground: var(--fgColor-onEmphasis);
-    --destructive-muted: var(--bgColor-danger-muted);
-    --border: var(--borderColor-default);
-    --input: var(--borderColor-emphasis);
-    --scrollbar-thumb: var(--borderColor-thumb);
-    --ring: var(--focus-outlineColor);
-
-    --sunk: var(--bgColor-sunk);
-    --success: var(--bgColor-success-emphasis);
-    --warning: var(--bgColor-warning-emphasis);
-    --warning-muted: var(--bgColor-warning-muted);
-    --scrim: var(--bgColor-backdrop);
-
-    --category-housing: var(--categoryColor-housing);
-    --category-home-improvement: var(--categoryColor-home-improvement);
-    --category-groceries: var(--categoryColor-groceries);
-    --category-eating-out: var(--categoryColor-eating-out);
-    --category-transportation: var(--categoryColor-transportation);
-    --category-shopping: var(--categoryColor-shopping);
-    --category-health: var(--categoryColor-health);
-    --category-travel: var(--categoryColor-travel);
-    --category-entertainment: var(--categoryColor-entertainment);
-    --category-personal-care: var(--categoryColor-personal-care);
-    --category-services: var(--categoryColor-services);
-    --category-education: var(--categoryColor-education);
-    --category-insurance: var(--categoryColor-insurance);
-    --category-loans-and-debt: var(--categoryColor-loans-and-debt);
-    --category-fees: var(--categoryColor-fees);
-    --category-taxes-and-government: var(--categoryColor-taxes-and-government);
-    --category-gifts-and-donations: var(--categoryColor-gifts-and-donations);
-    --category-cash-withdrawal: var(--categoryColor-cash-withdrawal);
-    --category-income: var(--categoryColor-income);
-    --category-refund: var(--categoryColor-refund);
-    --category-transfer-in: var(--categoryColor-transfer-in);
-    --category-transfer-out: var(--categoryColor-transfer-out);
-
-    --tag-blue: var(--tagColor-blue);
-    --tag-orange: var(--tagColor-orange);
-    --tag-teal: var(--tagColor-teal);
-    --tag-pink: var(--tagColor-pink);
-    --tag-green: var(--tagColor-green);
-    --tag-violet: var(--tagColor-violet);
-    --tag-amber: var(--tagColor-amber);
-    --tag-sky: var(--tagColor-sky);
-
-    --radius: 0.375rem;
+    border-color: var(--color-rule);
   }
 }
 
 @layer base {
-  * {
-    @apply border-border;
-  }
   h1:focus {
     outline: none;
   }
   html {
-    --color-background: var(--color-paper);
     @apply bg-paper;
   }
   /* Safari: on macOS, ::-webkit-scrollbar makes the overlay scrollbar permanent. */
@@ -2744,18 +2363,10 @@
       scroll-padding-bottom: calc(var(--spacing-dock-band) + var(--spacing-focus-room));
     }
   }
-  @media (width >= --theme(--breakpoint-lg)) and (height > 30rem) {
-    [data-page-scroller]:has([data-pinned-header]) {
-      scroll-padding-top: 3rem;
-    }
-  }
-  @media (width >= --theme(--breakpoint-lg)) and (height >= 40rem) {
-    [data-page-scroller]:has([data-pinned-band]) {
-      scroll-padding-top: 13rem;
-    }
-  }
   body {
-    @apply bg-paper text-body text-foreground;
+    @apply bg-paper text-ink;
+    font-size: 0.875rem;
+    line-height: 1.5;
   }
 }
 
@@ -3035,10 +2646,50 @@
     --color-action-inverse: #98335a;
     --color-negative-inverse: #98411d;
     --color-shade: #07070955;
+    --color-scrollbar-thumb: #65656d;
+    --color-scrollbar-thumb-held: #7c7c85;
     --color-thumb: #ffffff;
     --color-bank-mark-plate: #efeff1;
     --color-logo-plate: #efeff1;
     --color-glass: #252224e8;
+    --color-category-housing: #e2a74e;
+    --color-category-home-improvement: #9ebad4;
+    --color-category-groceries: #65c692;
+    --color-category-eating-out: #f69073;
+    --color-category-transportation: #6dc3c8;
+    --color-category-shopping: #ad9ee0;
+    --color-category-health: #e78a9a;
+    --color-category-travel: #67c4e8;
+    --color-category-entertainment: #d98eba;
+    --color-category-personal-care: #cea1da;
+    --color-category-services: #aac694;
+    --color-category-education: #8fa7e8;
+    --color-category-insurance: #cebd58;
+    --color-category-loans-and-debt: #d8a589;
+    --color-category-fees: #e88278;
+    --color-category-taxes-and-government: #ceb98a;
+    --color-category-gifts-and-donations: #d2a0a6;
+    --color-category-cash-withdrawal: #99c1b8;
+    --color-category-income: #7ecbab;
+    --color-category-refund: #9bca67;
+    --color-category-transfer-in: #aca7c6;
+    --color-category-transfer-out: #bbaea5;
+    --color-tag-blue: #6295fe;
+    --color-tag-orange: #e67236;
+    --color-tag-teal: #3bad9e;
+    --color-tag-pink: #ea5f9e;
+    --color-tag-green: #56b150;
+    --color-tag-violet: #ae78f3;
+    --color-tag-amber: #c08f1f;
+    --color-tag-sky: #3aa4d5;
+    --color-on-ink-tag-blue: #4e7ee2;
+    --color-on-ink-tag-orange: #d06023;
+    --color-on-ink-tag-teal: #249084;
+    --color-on-ink-tag-pink: #d74e8c;
+    --color-on-ink-tag-green: #3a9237;
+    --color-on-ink-tag-violet: #9d66df;
+    --color-on-ink-tag-amber: #a87903;
+    --color-on-ink-tag-sky: #158ab8;
     --shadow-float: 0 15px 70px #0005;
   }
   @media (width >= 1000px) {

@@ -6,7 +6,6 @@ import {GroupTop} from '@/components/core/group-top';
 import {BELOW_SLIM_BAR, BELOW_STEP_TOP, PINNED_SEARCH} from '@/components/core/pinned-search';
 import {PropertyGroup} from '@/components/core/property-row';
 import {ScrollArea} from '@/components/core/scroll-area';
-import {StickyHeading} from '@/components/shared/scrolling-group';
 import {SlimBar} from '@/features/transactions/components/categorize/step-header';
 import {cn} from '@/utils/cn';
 
@@ -84,14 +83,6 @@ export function PinnedParts() {
         <Specimen state='Group heading under the search of a page'>
           <Scroller name='toolbar'>
             <BelowToolbar />
-          </Scroller>
-        </Specimen>
-        <Specimen state='Heading of a group of rows'>
-          <Scroller name='group'>
-            <StickyHeading>
-              <p className='font-text text-group'>Everyday</p>
-            </StickyHeading>
-            <PassesUnder />
           </Scroller>
         </Specimen>
         <Specimen state='Heading of a group of facts'>

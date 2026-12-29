@@ -23,7 +23,7 @@ import {NumberedSteps} from '@/components/core/numbered-steps';
 import {Ribbon} from '@/components/core/ribbon';
 import {Row} from '@/components/core/row';
 import {WayBone} from '@/components/core/row-bones';
-import {ScrollArea} from '@/components/core/scroll-area';
+import {AppScroller, ScrollArea} from '@/components/core/scroll-area';
 import {SearchList} from '@/components/core/search-list';
 import {StepAction, StepForm, StepLinks, StepNote, StepPhrase} from '@/components/core/step-form';
 import {StepFrame, StepHint, StepPage, StepPoint, StepSheet} from '@/components/core/step-page';
@@ -141,6 +141,7 @@ type SampleName =
   | 'step-page-side'
   | 'step-page-list'
   | 'scroll-page'
+  | 'app-scroller'
   | 'step-form'
   | 'step-form-low'
   | 'step-form-intro'
@@ -349,6 +350,18 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
       </ScrollArea>
     </div>
   ),
+  'app-scroller': ({close}) => (
+    <div data-sample='app-scroller' className={`${OVERLAY} flex flex-col`}>
+      <AppScroller>
+        <div className='p-6 font-text'>
+          <Button variant='soft' onClick={close}>
+            Close
+          </Button>
+          <p className='py-3'>{LONG_NAME.repeat(80)}</p>
+        </div>
+      </AppScroller>
+    </div>
+  ),
   'step-form': ({close}) => (
     <div data-sample='step-form' className={`${OVERLAY} overflow-auto`}>
       <StepSheet top={<FormTop onClose={close} />}>
@@ -441,6 +454,7 @@ const PAGE_OPENERS: Openers = [
   ['step-page-side', 'Something to do under the title'],
   ['step-page-list', 'A long list that scrolls by itself from 1000 px'],
   ['scroll-page', 'A page that scrolls as a whole'],
+  ['app-scroller', 'A page in the app, its bar always in view'],
 ];
 const FORM_OPENERS: Openers = [
   ['step-form', 'A ribbon, a form and a note'],

@@ -261,6 +261,7 @@ export default [
     rules: {
       'design/tokens': 'error',
       'design/bans': 'error',
+      'design/values': 'error',
       'no-restricted-globals': ['error', NO_BROWSER_HISTORY, ...NO_STORAGE_GLOBALS],
       'no-restricted-properties': [
         'error',
@@ -271,12 +272,6 @@ export default [
       ],
       'no-restricted-syntax': ['error', ...SOURCE_SYNTAX, ...NO_PAGE_LOAD_SYNTAX],
     },
-  },
-  {
-    files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/routeTree.gen.ts', 'src/components/ui/scroll-area.tsx'],
-    plugins: {design},
-    rules: {'design/values': 'error'},
   },
   {
     files: ['src/**/*.{ts,tsx}'],

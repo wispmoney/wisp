@@ -237,7 +237,7 @@ test.describe('the top bar', () => {
     };
     const [resting, reached] = [
       await themeColour(page, 'scrollbar-thumb'),
-      await themeColour(page, 'input'),
+      await themeColour(page, 'scrollbar-thumb-held'),
     ];
     expect(resting).not.toBe(reached);
     await expect(thumb).toHaveCSS('background-color', resting);
@@ -524,7 +524,7 @@ test.describe('on a tablet', () => {
     expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
     const viewport = pageScroller(page);
     await expect(viewport).toHaveCSS('scrollbar-width', 'auto');
-    await expect(page.locator('[data-orientation="vertical"][style*="--radix"]')).toHaveCount(0);
+    await expect(columnScrollbar(page)).toHaveCount(0);
     await viewport.evaluate((element) => element.scrollBy(0, 300));
     await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);

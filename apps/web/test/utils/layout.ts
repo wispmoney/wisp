@@ -401,37 +401,6 @@ export async function wheelPage(over: Locator, by: number) {
 
 export const pageColumn = (page: Page) => page.locator('main');
 
-export async function expectPanelBesidePage(page: Page, panel: Locator, what: string) {
-  const {width, height} = page.viewportSize()!;
-  await expect(panel).toBeVisible();
-  await animationsSettled(panel);
-  const top = await boxOf(page.getByRole('banner'));
-  const columnEdge = () =>
-    pageColumn(page).evaluate((element) => {
-      const box = element.getBoundingClientRect();
-      const viewport = element.querySelector<HTMLElement>('[data-page-scroller]')!;
-      const bar = element.querySelector(':scope > div > [data-orientation="vertical"]');
-      const edge = document.elementFromPoint(box.right - 2, box.y + box.height / 2);
-      const own =
-        matchMedia('(pointer: fine)').matches && viewport.scrollHeight > viewport.clientHeight
-          ? bar
-          : element;
-      return {right: box.right, inColumn: !!edge && !!own?.contains(edge)};
-    });
-  const panelBox = await boxOf(panel);
-  const below = top.y + top.height + 8;
-  expect(
-    {y: panelBox.y, height: panelBox.height, right: panelBox.x + panelBox.width},
-    what,
-  ).toEqual({y: below, height: height - below - 8, right: width - 8});
-  await expect
-    .poll(async () => {
-      const [box, edge] = await Promise.all([boxOf(panel), columnEdge()]);
-      return {gap: box.x - edge.right, edgeInColumn: edge.inColumn};
-    }, what)
-    .toEqual({gap: 8, edgeInColumn: true});
-}
-
 export async function expectOnPaper(panel: Locator) {
   await expect
     .poll(() =>
@@ -682,7 +651,6 @@ const SCROLLER = [
   '[data-fills-page] [role="group"]',
   '[data-popup-body] [role="group"]',
   '[data-popup-body]',
-  '[data-radix-scroll-area-viewport]',
   '[data-page-scroller]',
 ].join(', ');
 

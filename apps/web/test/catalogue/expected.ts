@@ -4277,6 +4277,19 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {scrollPaddingTop: 12, scrollPaddingBottom: 94},
       wide: {scrollPaddingBottom: 12},
     },
+    {
+      sample: 'app-scroller',
+      opener: 'app-scroller-open',
+      part: '[data-page-scroller]',
+      both: {scrollPaddingTop: 12, scrollPaddingBottom: 94, overscrollBehaviorY: 'auto'},
+      wide: {scrollPaddingBottom: 12, overscrollBehaviorY: 'contain'},
+    },
+    {
+      sample: 'app-scroller',
+      opener: 'app-scroller-open',
+      part: '[data-orientation=vertical] > *',
+      both: {width: 6},
+    },
   ],
   'Page with a form': [
     {

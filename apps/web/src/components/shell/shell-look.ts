@@ -9,4 +9,4 @@ export const BAR_TOOLS = 'flex shrink-0 items-center gap-3 max-wide:hidden';
 export const MAIN =
   'group/main relative flex min-h-0 min-w-0 flex-1 flex-col transition-[margin] duration-change ease-settle motion-reduce:transition-none';
 export const STATE_STRIP =
-  'scroll-lid-paper mx-auto min-h-page-top w-full max-w-page shrink-0 px-edge page-lid group-has-data-old-column/main:max-w-none group-has-data-old-column/main:px-4 wide:hidden md:group-has-data-old-column/main:px-6';
+  'scroll-lid-paper mx-auto min-h-page-top w-full max-w-page shrink-0 px-edge page-lid wide:hidden';

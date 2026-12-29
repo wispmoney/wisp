@@ -199,7 +199,6 @@ function draw(
 
 function startFonts(kind: OpeningKind, isGuessed: boolean) {
   void startFont('Geist Variable');
-  if (kind !== 'transactions' && !isOutside(kind)) void startFont('Inter Variable');
   if (kind === 'home') void startFont('Newsreader Figures');
   if (!isGuessed) void startFont(TITLE_FONT);
 }

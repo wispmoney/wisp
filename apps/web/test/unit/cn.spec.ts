@@ -2,12 +2,11 @@ import {expect, test} from 'vitest';
 
 import {AMBIGUOUS_NAMES, cn} from '@/utils/cn';
 
-import {blocks, designBlocks} from '../utils/theme-css';
+import {designBlocks} from '../utils/theme-css';
 
 const namesOf = (kind: string) => [
   ...new Set(
-    [blocks.theme, designBlocks.values]
-      .flatMap((values) => [...values.keys()])
+    [...designBlocks.values.keys()]
       .filter((name) => name.startsWith(`--${kind}-`) && !name.slice(2).includes('--'))
       .map((name) => name.slice(kind.length + 3)),
   ),
