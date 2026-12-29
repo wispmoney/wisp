@@ -23,6 +23,16 @@ function WholeAmounts({children}: {children: ReactNode}) {
   ));
 }
 
+const FIRST_WORD_MARK_ROOM = 'pl-[calc(var(--spacing-cell-mark)+--spacing(1.5))]';
+
+function FirstWordMark({children}: {children: ReactNode}) {
+  return (
+    <span className='relative'>
+      <span className='absolute top-1/2 right-0 flex -translate-y-1/2 pr-1.5'>{children}</span>
+    </span>
+  );
+}
+
 type SaveState = 'idle' | 'saving' | 'saved';
 
 const PRESSED_VALUE = {
@@ -100,6 +110,7 @@ export function PropertyRow({
   top = false,
   ...data
 }: PropertyRowProps) {
+  const isMarkInWords = Boolean(mark) && look === 'text' && !oneLine;
   const shown = loading ? (
     <>
       {mark}
@@ -107,7 +118,7 @@ export function PropertyRow({
     </>
   ) : (
     <>
-      {mark}
+      {!isMarkInWords && mark}
       {look === 'labels' ? (
         value
       ) : (
@@ -115,8 +126,10 @@ export function PropertyRow({
           className={cn(
             oneLine ? 'w-0 grow truncate' : 'min-w-0',
             look === 'note' && 'line-clamp-3 wrap-anywhere whitespace-pre-line',
+            isMarkInWords && FIRST_WORD_MARK_ROOM,
           )}
         >
+          {isMarkInWords && <FirstWordMark>{mark}</FirstWordMark>}
           <WholeAmounts>{value}</WholeAmounts>
         </span>
       )}
