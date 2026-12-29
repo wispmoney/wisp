@@ -531,7 +531,7 @@ test.describe('an open setup', () => {
       freshAccount: _account,
     }) => {
       await page.setViewportSize({width: 320, height: 844});
-      const email = `firstname.lastname@${'example'.repeat(6)}.example.com`;
+      const email = `firstname.secondname.middlename.lastname@${'example'.repeat(5)}.example.com`;
       const {line, held, heights} = await emailLinkTo(page, email, 'bunq');
       expect(await heights()).toEqual(held);
       expect((await outside(line, 'span')).filter(Boolean)).toEqual([]);
