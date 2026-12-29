@@ -29,7 +29,7 @@ function bottomClearOf(boxes: Box[], notice: Box, gap: number) {
     );
 }
 
-function place(notices: HTMLElement, layers: readonly HTMLElement[]) {
+function place(notices: HTMLElement, layers: readonly HTMLElement[]): boolean {
   notices.style.removeProperty(LIFT);
   const notice = notices.getBoundingClientRect();
   const {marginTop} = getComputedStyle(notices);
@@ -51,18 +51,23 @@ function place(notices: HTMLElement, layers: readonly HTMLElement[]) {
     notice,
     gap,
   );
-  const aboveButtons = () =>
-    bottomClearOf(
-      placed.flatMap(({buttons}) => buttons),
-      notice,
-      gap,
-    );
-  const bottom = Math.max(highest, aboveSheets < highest ? aboveButtons() : aboveSheets);
+  const buttons = placed.flatMap((layer) => layer.buttons);
+  const clear = aboveSheets < highest ? bottomClearOf(buttons, notice, gap) : aboveSheets;
+  const bottom = Math.max(highest, clear);
+  const {left, right, height} = notice;
+  const placedNotice = {left, right, top: bottom - height, bottom};
+  const hasRoom = bottomClearOf(buttons, placedNotice, 0) === bottom;
   notices.style.setProperty(LIFT, `${window.innerHeight - bottom}px`);
+  notices.style.visibility = hasRoom ? '' : 'hidden';
+  return hasRoom;
 }
 
-export function placesNoticesOver(notices: HTMLElement, layers: readonly HTMLElement[]) {
-  const follow = () => place(notices, layers);
+export function placesNoticesOver(
+  notices: HTMLElement,
+  layers: readonly HTMLElement[],
+  onRoom: (hasRoom: boolean) => void,
+) {
+  const follow = () => onRoom(place(notices, layers));
   const sizes = new ResizeObserver(follow);
   const observeSizes = () => {
     sizes.disconnect();
@@ -91,5 +96,7 @@ export function placesNoticesOver(notices: HTMLElement, layers: readonly HTMLEle
     for (const layer of layers) layer.removeEventListener('scroll', follow, {capture: true});
     window.removeEventListener('resize', follow);
     notices.style.removeProperty(LIFT);
+    notices.style.visibility = '';
+    onRoom(true);
   };
 }

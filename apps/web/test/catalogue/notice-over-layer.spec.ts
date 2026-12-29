@@ -1,12 +1,13 @@
 import {type Page, expect, test} from '@playwright/test';
 
 import {openCatalogue} from '../utils/catalogue';
+import {runClock} from '../utils/clock';
 import {
   animationsSettled,
   atDoubleText,
-  atLargeText,
-  atUsualText,
+  atTextSize,
   boxOf,
+  drawAtTextSize,
   openPhoneKeyboard,
 } from '../utils/layout';
 import {toasts} from '../utils/toasts';
@@ -88,19 +89,24 @@ async function expectWhole(page: Page, height: number) {
 test.use({reducedMotion: 'reduce'});
 
 const PARTS = {failures: 3, layers: 4, menus: 1, dialogs: 1};
-for (const [width, height] of [
-  [390, 844],
-  [768, 1024],
-  [999, 700],
+for (const [width, height, textSize] of [
+  [390, 844, 100],
+  [768, 1024, 100],
+  [999, 700, 100],
+  [390, 844, 150],
+  [320, 640, 200],
 ])
   for (const [section, part, parts] of Object.entries(PARTS).flatMap(([section, parts]) =>
     Array.from({length: parts}, (_, part) => [section, part, parts] as const),
   ))
-    test(`at ${width} px a message stands above every open layer in "${section}", or above its buttons (${part + 1}/${parts})`, async ({
+    test(`at ${width} px and ${textSize}% text a message stands above every open layer in "${section}", or above its buttons (${part + 1}/${parts})`, async ({
       page,
     }) => {
       await page.setViewportSize({width, height});
-      const open = () => openCatalogue(page, {sections: [section]});
+      const open = async () => {
+        await openCatalogue(page, {sections: [section]});
+        await drawAtTextSize(page, textSize);
+      };
       await open();
       const samples = await page
         .locator('[data-sample]')
@@ -195,12 +201,12 @@ test.describe('on a phone', () => {
   });
 });
 
-for (const [name, size, heightInView] of [
-  ['a narrow phone', {width: 320, height: 640}, 640],
-  ['a phone with its keyboard open', {width: 320, height: 700}, 420],
-  ['a low window', {width: 700, height: 360}, 360],
+for (const [name, size, heightInView, textSizes] of [
+  ['a narrow phone', {width: 320, height: 640}, 640, [100, 150, 200]],
+  ['a phone with its keyboard open', {width: 320, height: 700}, 420, [100, 150]],
+  ['a low window', {width: 700, height: 360}, 360, [100, 150, 200]],
 ] as const)
-  test(`on ${name} a message over a sheet is whole at usual, 150% and 200% text`, async ({
+  test(`on ${name} a message over a sheet is whole and off its buttons at ${textSizes.join(', ')}% text`, async ({
     page,
   }) => {
     await page.setViewportSize(size);
@@ -209,18 +215,47 @@ for (const [name, size, heightInView] of [
     await animationsSettled(layer(page));
     await layer(page).getByLabel('Note contains').focus();
     await openPhoneKeyboard(page, heightInView);
-    await raiseFailure(page);
-    await expect.poll(() => coveredParts(page)).toEqual([]);
-    for (const atSize of [atUsualText, atLargeText, atDoubleText])
-      await atSize(page, async () => {
+    for (const textSize of textSizes)
+      await atTextSize(page, textSize, async () => {
         await raiseFailure(page);
         await expect(toasts(page)).toBeVisible();
         await expect(async () => {
           await expectWhole(page, heightInView);
+          expect(await coveredParts(page)).toEqual([]);
         }).toPass();
         await toasts(page).getByRole('button', {name: 'Close'}).click();
       });
   });
+
+test('a message without room beside the buttons waits, and shows for its full time once there is room', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.setViewportSize({width: 320, height: 700});
+  await openCatalogue(page, {sections: ['layers']});
+  await press(page, 'filters-open');
+  await animationsSettled(layer(page));
+  await layer(page).getByLabel('Note contains').focus();
+  await openPhoneKeyboard(page, 420);
+  await atDoubleText(page, async () => {
+    await raiseFailure(page);
+    await expect(page.locator('[data-notice="failure"]')).toHaveCount(1);
+    await expect(toasts(page)).toBeHidden();
+    await layer(page).getByRole('button', {name: 'Show 6 transactions'}).click({trial: true});
+    await runClock(page, 20_000);
+    await expect(toasts(page)).toBeHidden();
+
+    await openPhoneKeyboard(page, 700);
+    await expect(toasts(page)).toBeVisible();
+    await expect.poll(() => coveredParts(page)).toEqual([]);
+    await expectWhole(page, 700);
+    await page.mouse.move(0, 0);
+    await page.clock.runFor(5_000);
+    await expect(toasts(page)).toBeVisible();
+    await page.clock.runFor(1_500);
+    await expect(toasts(page)).toBeHidden();
+  });
+});
 
 for (const label of ['Undo', 'Close'])
   test(`a tap on ${label} in a message over a sheet leaves the sheet open with its focus`, async ({

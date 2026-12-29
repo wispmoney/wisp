@@ -73,6 +73,7 @@ function NoticeList({viewport}: {viewport: RefObject<HTMLElement | null>}) {
   const spaceBelow = useSpaceBelowView();
   const wide = useWide();
   const isPageHidden = usePageHidden();
+  const [hasRoom, setHasRoom] = useState(true);
   const [current] = toasts
     .filter(
       (toast) => toast.transitionStatus !== 'ending' && (!isLayerOpen || isUrgent(dataOf(toast))),
@@ -91,7 +92,8 @@ function NoticeList({viewport}: {viewport: RefObject<HTMLElement | null>}) {
 
   const isAnyShown = shown !== undefined;
   useLayoutEffect(() => {
-    if (isLayerOpen && isAnyShown && !wide) return placesNoticesOver(viewport.current!, layers);
+    if (isLayerOpen && isAnyShown && !wide)
+      return placesNoticesOver(viewport.current!, layers, setHasRoom);
   }, [layers, isLayerOpen, isAnyShown, wide, spaceBelow, viewport]);
 
   const waitsUnseen = (toast: ShownNotice) =>
@@ -100,7 +102,7 @@ function NoticeList({viewport}: {viewport: RefObject<HTMLElement | null>}) {
   useEffect(() => {
     for (const toast of toasts) {
       let timeout = toast === current ? timeoutOf(dataOf(toast)) : toast.timeout;
-      if (isPageHidden || dataOf(toast).stays || waitsUnseen(toast)) timeout = 0;
+      if (isPageHidden || !hasRoom || dataOf(toast).stays || waitsUnseen(toast)) timeout = 0;
       if (timeout !== toast.timeout) update(toast.id, {timeout});
     }
   });
