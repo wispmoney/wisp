@@ -32,6 +32,7 @@ import {chooseDeleteEverything} from '../../utils/bank-connections';
 import {nextFrames, reopenTab, watchConnections} from '../../utils/bank-refresh';
 import {expectHomeOpensInPlace} from '../../utils/grey-rows';
 import {
+  allOf,
   boxOf,
   expectLoaded,
   expectNoHorizontalOverflow,
@@ -579,7 +580,7 @@ test.describe('choosing the main currency', () => {
       const setup = page.getByRole('region', {name: QUESTION});
       await expect(currencyPicker(setup)).toHaveText('CZK · Czech Koruna');
       await expectNoHorizontalOverflow(page);
-      for (const button of await setup.getByRole('button').all()) {
+      for (const button of await allOf(setup.getByRole('button'))) {
         expect((await boxOf(button)).height).toBeGreaterThanOrEqual(44);
       }
     });

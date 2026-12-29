@@ -24,6 +24,7 @@ import {nextFrames} from '../../utils/bank-refresh';
 import {expectInsideViewport, sentForm} from '../../utils/file-import';
 import {importedLine, needRows, sortedRows} from '../../utils/first-import';
 import {
+  allOf,
   animationsSettled,
   boxOf,
   expectNoHorizontalOverflow,
@@ -174,7 +175,7 @@ test.describe('First run', () => {
       await expect(
         page.locator('[data-outline=still]').getByText(text, {exact: true}).first(),
       ).toBeVisible();
-    for (const part of await page.locator('[data-outline]').all()) {
+    for (const part of await allOf(page.locator('[data-outline]'))) {
       expect(await part.innerText()).not.toMatch(/\d[.,]\d|[€$£]/);
       await expect(part).toHaveAttribute('aria-hidden', 'true');
     }
