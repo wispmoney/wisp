@@ -7,20 +7,15 @@ import {calendarDate, yearMonth} from './request-fields.js';
 /** A recurring series' `key`: 32 lowercase hex digits. */
 export const RECURRING_SERIES_KEY_PATTERN = '^[0-9a-f]{32}$';
 
-export const RECURRING_CADENCES = ['WEEKLY', 'FOUR_WEEKLY', 'MONTHLY', 'QUARTERLY', 'YEARLY'] as const;
-export type RecurringCadence = (typeof RECURRING_CADENCES)[number];
+export type RecurringCadence = 'WEEKLY' | 'FOUR_WEEKLY' | 'MONTHLY' | 'QUARTERLY' | 'YEARLY';
 
-export const RECURRING_AMOUNT_KINDS = ['FIXED', 'VARIABLE'] as const;
-export type RecurringAmountKind = (typeof RECURRING_AMOUNT_KINDS)[number];
+export type RecurringAmountKind = 'FIXED' | 'VARIABLE';
 
-export const RECURRING_SERIES_STATUSES = ['ACTIVE', 'ENDED'] as const;
-export type RecurringSeriesStatus = (typeof RECURRING_SERIES_STATUSES)[number];
+export type RecurringSeriesStatus = 'ACTIVE' | 'ENDED';
 
-export const RECURRING_SERIES_FLAGS = ['LATE', 'HIGHER_THAN_USUAL'] as const;
-export type RecurringSeriesFlag = (typeof RECURRING_SERIES_FLAGS)[number];
+export type RecurringSeriesFlag = 'LATE' | 'HIGHER_THAN_USUAL';
 
-export const RECURRING_SERIES_DIRECTIONS = ['EXPENSE', 'INCOME'] as const;
-export type RecurringSeriesDirection = (typeof RECURRING_SERIES_DIRECTIONS)[number];
+export type RecurringSeriesDirection = 'EXPENSE' | 'INCOME';
 
 /** `GET /recurring-series` and `GET /recurring-series/summary` query. */
 export type RecurringSeriesQuery = {
@@ -359,7 +354,7 @@ export const scopableRecurringSeriesQuerySchema = scopable(recurringSeriesQueryS
 export const scopableRecurringExpectedQuerySchema = scopable(
 	recurringSeriesQuerySchema.extend({from: calendarDate(), to: calendarDate()}),
 ) satisfies z.ZodType<Scopable<RecurringExpectedQuery>>;
-export const recurringChangesQuerySchema = z.object({
+const recurringChangesQuerySchema = z.object({
 	month: yearMonth(),
 	asOf: calendarDate(),
 }) satisfies z.ZodType<RecurringChangesQuery>;
