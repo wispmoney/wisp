@@ -414,12 +414,14 @@ test('the question counts the accounts again before they can be joined, and a fa
   await expect(review).toBeVisible();
   const url = `${API_URL}/bank-connections/join-candidates`;
   const release = await holdRequests(page, url, {then: (route) => fulfillError(route, 429)});
-  const {dialog, entries} = joinDialog(page);
+  const {dialog, entries, option} = joinDialog(page);
   const confirm = dialog.getByRole('button', {name: 'Join 1 account'});
+  const tick = entries.first().getByRole('checkbox');
   try {
     await review.click();
     await expect(entries.first()).toContainText('Example CurrentImported · … transactions');
-    await expect(confirm).toBeDisabled();
+    for (const locked of [confirm, tick, option('Keep apart')]) await expect(locked).toBeDisabled();
+    await expect(tick).toHaveCSS('opacity', '1');
   } finally {
     release();
   }
@@ -428,7 +430,7 @@ test('the question counts the accounts again before they can be joined, and a fa
   await page.unroute(url);
   await dialog.getByRole('button', {name: 'Try again'}).click();
   await expect(entries.first()).toContainText('Imported · 21 transactions, 3 Jan 2025');
-  await expect(confirm).toBeEnabled();
+  for (const free of [confirm, tick, option('Keep apart')]) await expect(free).toBeEnabled();
 });
 
 test('a join that stopped halfway keeps asking about the accounts that are left', async ({
@@ -588,6 +590,22 @@ test('undoing is sent again when its answer is lost, and is switched off while o
   await undo.click();
   await expect(page.getByText('The accounts are separate again', {exact: true})).toHaveCount(1);
   expect(lost).toHaveLength(1);
+  await expect(offer).toHaveCount(0);
+});
+
+test('a join that is undone is not offered again while the accounts can’t be read', async ({
+  page,
+  bankData,
+}) => {
+  const {accounts, offer, undo} = await joinedCard(page, bankData);
+  await rateLimited(page, `${API_URL}/bank-connections`, {method: 'GET'});
+  await undo.click();
+  await expect(page.getByText('The accounts are separate again', {exact: true})).toHaveCount(1);
+  await expect(offer).toHaveCount(0);
+  await accounts.closePanel.click();
+  await expect(accounts.panel).toHaveCount(0);
+  await accounts.account('Example Checking').click();
+  await expect(accounts.hideSwitch).toBeVisible();
   await expect(offer).toHaveCount(0);
 });
 

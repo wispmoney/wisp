@@ -2390,6 +2390,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('backgroundColor', ROW_SELECTED),
     },
     {sample: 'choice-rows-busy', part: '[role=radio]', both: {opacity: '0.5'}},
+    {sample: 'choice-rows-locked', part: '[role=radio]', both: {opacity: '1'}},
     {sample: 'choice-rows-disabled', part: '[role=radio]', both: {opacity: '0.5'}},
     {
       sample: 'choice-rows-error',
@@ -3508,6 +3509,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'checkbox-busy',
       both: {opacity: '0.5'},
     },
+    {sample: 'checkbox-locked', both: {opacity: '1'}},
     {
       sample: 'checkbox',
       part: '[data-tick]',

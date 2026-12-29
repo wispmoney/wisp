@@ -53,20 +53,27 @@ export const bankConnectionsQueryOptions = queryOptions({
   retry: false,
 });
 
-export function storeBankAccount(client: QueryClient, answer: BankAccount) {
-  const account = onThisClock(answer);
+function updateStoredAccounts(client: QueryClient, update: (account: BankAccount) => BankAccount) {
   client.setQueryData(
     bankConnectionsQueryOptions.queryKey,
     (connections) =>
       connections?.map((connection) => ({
         ...connection,
-        bankAccounts: connection.bankAccounts.map((existing) =>
-          existing.id === account.id ? account : existing,
-        ),
+        bankAccounts: connection.bankAccounts.map(update),
       })),
     {updatedAt: client.getQueryState(bankConnectionsQueryOptions.queryKey)?.dataUpdatedAt},
   );
 }
+
+export function storeBankAccount(client: QueryClient, answer: BankAccount) {
+  const account = onThisClock(answer);
+  updateStoredAccounts(client, (existing) => (existing.id === account.id ? account : existing));
+}
+
+export const dropJoinUndo = (client: QueryClient, undoId: string) =>
+  updateStoredAccounts(client, (account) =>
+    account.joinUndo?.undoId === undoId ? {...account, joinUndo: null} : account,
+  );
 
 export const useGetAllBankConnections = ({
   isIncomplete,

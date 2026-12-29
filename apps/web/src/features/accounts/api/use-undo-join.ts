@@ -1,5 +1,6 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 
+import {dropJoinUndo} from '@/features/banking/api/use-get-all-bank-connections';
 import {invalidateAfterImportChange} from '@/features/file-import/api/use-bank-imports';
 import {type HttpError, NetworkError, api} from '@/utils/api';
 
@@ -14,6 +15,7 @@ export function useUndoJoin() {
         if (error instanceof NetworkError) return send(undoId);
         throw error;
       }),
+    onSuccess: (_, undoId) => dropJoinUndo(queryClient, undoId),
     onSettled: () => invalidateAfterImportChange(queryClient),
   });
   return {undoJoin: mutateAsync, isPending};

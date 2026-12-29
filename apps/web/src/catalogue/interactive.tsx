@@ -1523,6 +1523,11 @@ function CheckboxStates() {
           Everyday account
         </Checkbox>
       </Specimen>
+      <Specimen state='Until its account is read'>
+        <Checkbox locked checked data-sample='checkbox-locked' onCheckedChange={() => undefined}>
+          Everyday account
+        </Checkbox>
+      </Specimen>
       <Specimen state='Not ticked'>
         <Checkbox data-sample='checkbox-off' checked={false} onCheckedChange={() => undefined}>
           Savings account

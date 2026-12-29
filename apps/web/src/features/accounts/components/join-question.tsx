@@ -191,6 +191,7 @@ function Question({
                 <Checkbox
                   checked={chosen !== null}
                   busy={isPending}
+                  locked={!isRead}
                   tickBeside='first-line'
                   onCheckedChange={(ticked) =>
                     choose(importedAccountId, ticked ? first.syncedAccountId : null)
@@ -206,6 +207,7 @@ function Question({
                   imported={imported}
                   chosen={chosen}
                   busy={isPending}
+                  locked={!isRead}
                   synced={synced}
                   onChoose={choose}
                 />
@@ -265,6 +267,7 @@ function SeveralMatches({
   imported,
   chosen,
   busy,
+  locked,
   synced,
   onChoose,
 }: {
@@ -273,6 +276,7 @@ function SeveralMatches({
   imported: ReactNode;
   chosen: string | null;
   busy: boolean;
+  locked: boolean;
   synced: (syncedAccountId: string) => Side;
   onChoose: (importedAccountId: string, syncedAccountId: string | null) => void;
 }) {
@@ -288,6 +292,7 @@ function SeveralMatches({
         label={`Join ${name} into`}
         value={chosen ?? APART}
         busy={busy}
+        locked={locked}
         rows={[
           ...candidates.map(({syncedAccountId}) => ({
             value: syncedAccountId,

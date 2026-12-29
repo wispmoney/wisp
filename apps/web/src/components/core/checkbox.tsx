@@ -11,6 +11,7 @@ type CheckboxProps = {[data: `data-${string}`]: string | undefined} & {
   mark?: ReactNode;
   disabled?: boolean;
   busy?: boolean;
+  locked?: boolean;
   tickBeside?: 'all' | 'first-line';
   children: ReactNode;
 };
@@ -21,6 +22,7 @@ export function Checkbox({
   mark,
   disabled,
   busy = false,
+  locked = false,
   tickBeside = 'all',
   children,
   ...props
@@ -28,8 +30,8 @@ export function Checkbox({
   return (
     <BaseCheckbox.Root
       checked={checked}
-      onCheckedChange={(next: boolean) => !busy && onCheckedChange(next)}
-      aria-disabled={busy || undefined}
+      onCheckedChange={(next: boolean) => !busy && !locked && onCheckedChange(next)}
+      aria-disabled={busy || locked || undefined}
       disabled={disabled}
       nativeButton
       render={<button type='button' />}
