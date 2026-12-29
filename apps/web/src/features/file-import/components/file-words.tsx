@@ -9,13 +9,14 @@ import {formatFileSize} from '../utils/import-format';
 import {FileList, FileName} from './file-choice';
 
 export function FileWords({files, children}: {files: readonly File[]; children?: ReactNode}) {
+  const [only, ...rest] = files;
   return (
     <>
-      {files.length === 1 ? (
+      {only && rest.length === 0 ? (
         <span className='flex max-w-full min-w-0'>
-          <FileName name={files[0].name} />
+          <FileName name={only.name} />
           <span className='shrink-0 whitespace-pre tabular-nums'>
-            {` · ${formatFileSize(files[0].size)}`}
+            {` · ${formatFileSize(only.size)}`}
           </span>
         </span>
       ) : (

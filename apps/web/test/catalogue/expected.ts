@@ -3010,6 +3010,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {fontWeight: '535', textDecorationLine: 'underline'},
       ...paint('color', ACTION),
     },
+    {sample: 'property-icon', both: {height: 46}, wide: {height: 39}},
+    {sample: 'property-icon', part: ':scope > span:last-child > span', both: {paddingLeft: 22}},
     {sample: 'property-one-line', both: {height: 46}, wide: {height: 39}},
     {sample: 'property-action', both: {height: 46}, wide: {height: 39}},
     {sample: 'property-field', both: {height: 46}, wide: {height: 39}},

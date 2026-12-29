@@ -10,7 +10,7 @@ import {differenceInCalendarDays, parseISO} from 'date-fns';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {withoutIbans} from '@/utils/account-numbers';
 import {countLabel} from '@/utils/count-label';
-import {formatCurrency} from '@/utils/format-currency';
+import {formatMoney} from '@/utils/money';
 
 export type DuplicateAnswer = ResolveBankImportDoubtfulRowRequest;
 export type DuplicateAnswers = Readonly<Record<string, DuplicateAnswer>>;
@@ -29,7 +29,7 @@ export const matchDate = (match: BankImportDoubtfulCandidate) =>
   match.transactionDate ?? match.bookingDate ?? match.valueDate;
 
 export const amountOf = ({amount, currency}: {amount: string; currency: string}) =>
-  formatCurrency(Number(amount), currency);
+  formatMoney(amount, currency);
 
 export function dayGap(date: string | null, fileDate: string | null) {
   if (!date || !fileDate) return null;
