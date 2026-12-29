@@ -500,7 +500,6 @@ for (const {width, weeks} of [
       ] as const) {
         await interval(name).click();
         await expect(overTime.getByText(title)).toBeVisible();
-        await expect(overTime.getByText('The last one was on 10 Aug 2024.')).toBeVisible();
         await expect(interval(name)).toHaveAttribute('aria-selected', 'true');
         await expect(chart).toHaveCount(0);
         expect.soft(await gapBetween(step, transactions), name).toBeLessThan(60);
@@ -567,7 +566,6 @@ test('a merchant whose only recent payment is after the last day every account c
   await expect(
     overTime.getByText('No transactions to show in the last 12 months', {exact: true}),
   ).toBeVisible();
-  await expect(overTime.getByText(/^The last one was on/)).toHaveCount(0);
   await expect(chart).toHaveCount(0);
   await overTime.getByRole('button', {name: 'Show by year'}).click();
   await expect(chart).toBeVisible();
@@ -580,6 +578,31 @@ test('a merchant last paid before the years its chart can show has no chart', as
   await bankData(lastPaidIn(2016));
   const {details} = await openBurger(page);
   await expect(details.items).toHaveCount(3);
+  await expect(details.overTime).toHaveCount(0);
+});
+
+test('a merchant whose only payment in the years its chart can show is on a hidden account has no chart', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    syncedAt: '2026-10-18T09:00:00.000Z',
+    accounts: [
+      ...lastPaidIn(2016).accounts,
+      {
+        hidden: true,
+        transactionsFetchedThrough: '2026-10-18',
+        transactions: [burgerPayment('2026-10-12', '-8.00')],
+      },
+    ],
+  });
+  const years = page.waitForResponse(
+    (response) => /\/merchants\/[^/]+\/periods\?.*interval=year/.test(response.url()),
+    {timeout: 15_000},
+  );
+  const {details} = await openBurger(page);
+  await years;
+  await expect(details.items).toHaveCount(4);
   await expect(details.overTime).toHaveCount(0);
 });
 

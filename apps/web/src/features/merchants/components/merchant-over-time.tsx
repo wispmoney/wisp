@@ -11,7 +11,6 @@ import {WordBone} from '@/components/core/line-bone';
 import {PropertyGroup} from '@/components/core/property-row';
 import {Tabs, TabsBone} from '@/components/core/tabs';
 import {useWide} from '@/components/core/use-wide';
-import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {usePinRelease} from '@/hooks/use-chart-touch';
 
 import type {MerchantPeriodsRead} from '../hooks/use-merchant-periods';
@@ -47,7 +46,7 @@ export function MerchantOverTime({
   periods: MerchantPeriodsRead;
   onTable?: () => void;
 }) {
-  const {interval, count, bars, failure, hasNoPeriods, isEmpty, lastBefore} = periods;
+  const {interval, count, bars, failure, isEmpty, hasNoneAtAll} = periods;
   const {at, isPicked, pick, point, change} = periods;
   const drawing = drawingOf(merchant, periods);
   const chart = useRef<HTMLDivElement>(null);
@@ -61,27 +60,16 @@ export function MerchantOverTime({
     if (relatedTarget && !isPart(relatedTarget) && !tabs.current?.contains(relatedTarget))
       release();
   };
-  const empty = () => {
-    if (failure) return undefined;
-    if (hasNoPeriods) return <EmptyText title='No data yet' />;
-    if (!isEmpty) return undefined;
-    return (
-      <EmptyText
-        title={`No transactions ${lastBefore ? '' : 'to show '}in the last ${count} ${interval}s`}
-        detail={
-          lastBefore && `The last one was on ${formatBankTransactionCompactDate(lastBefore)}.`
-        }
-        step={
-          interval !== 'year' && (
-            <Button variant='text' onClick={() => change('year')}>
-              Show by year
-            </Button>
-          )
-        }
-      />
-    );
-  };
-  const words = empty();
+  const words = isEmpty && !failure && (
+    <EmptyText
+      title={`No transactions ${hasNoneAtAll ? '' : 'to show '}in the last ${count} ${interval}s`}
+      step={
+        <Button variant='text' onClick={() => change('year')}>
+          Show by year
+        </Button>
+      }
+    />
+  );
   return (
     <PropertyGroup
       title={TITLE}
@@ -101,7 +89,7 @@ export function MerchantOverTime({
         />
       </div>
       <div ref={chart} onBlur={releaseOnLeave}>
-        {words ?? (
+        {words || (
           <ChartStage
             loading={<LoadingBars tableInHeading {...drawing} count={count} />}
             loadingLabel='Loading spending over time'

@@ -31,11 +31,14 @@ export function useMerchantPeriods(
   const wide = useWide();
   const accepted = useFiguresCurrencyAccepted();
   const newest = merchant && openingInterval(merchant, calendar);
-  const isShown = merchant !== undefined && newest !== undefined && hasPeriods(merchant);
-  const isAsking = isShown && chosen === undefined && newest === 'month';
-  const months = useGetMerchantPeriods(id, 'month', calendar, isAsking).data?.periods;
-  const opening = isAsking && months && !hasTransactions(months) ? 'year' : newest;
-  const interval = chosen ?? opening ?? 'month';
+  const mayHave = merchant !== undefined && newest !== undefined && hasPeriods(merchant);
+  const asksMonths = mayHave && newest === 'month';
+  const months = useGetMerchantPeriods(id, 'month', calendar, asksMonths).data?.periods;
+  const hasNoMonths = newest === 'year' || (months !== undefined && !hasTransactions(months));
+  const years = useGetMerchantPeriods(id, 'year', calendar, mayHave && hasNoMonths).data?.periods;
+  const hasNoYears = years !== undefined && !hasTransactions(years);
+  const isShown = mayHave && !(hasNoMonths && hasNoYears);
+  const interval = chosen ?? (hasNoMonths ? 'year' : 'month');
   const query = useGetMerchantPeriods(id, interval, calendar, isShown);
   const failure = useHeldFailure(query, {scope: interval});
   const count = periodsShown(interval, wide);
@@ -53,12 +56,10 @@ export function useMerchantPeriods(
     pickedStart,
     bars,
     failure,
-    hasNoPeriods: periods?.length === 0,
     isEmpty: periods !== undefined && !hasTransactions(periods),
-    lastBefore:
-      merchant?.lastDate && periods?.[0] && merchant.lastDate < periods[0].start
-        ? merchant.lastDate
-        : undefined,
+    hasNoneAtAll: Boolean(
+      merchant?.lastDate && periods?.[0] && merchant.lastDate < periods[0].start,
+    ),
     at: at < 0 ? Math.max(0, (bars?.length ?? 0) - 1) : at,
     isPicked: picked !== undefined,
     read: merchant && read && {...periodTotal(merchant, read), name},
