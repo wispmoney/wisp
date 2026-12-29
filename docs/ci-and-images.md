@@ -31,12 +31,12 @@ Before a push, `.github/scripts/check-changed.sh` runs both apps' lint and forma
 
 ## Lighthouse on any runner
 
-GitHub's runners differ almost twofold in speed, and Lighthouse imitates a phone by multiplying the runner's own CPU time. So `apps/web/lighthouse/measure-machine.mjs` first takes the machine's benchmark index, Lighthouse's own measure, and the job sets the CPU slowdown in proportion to it (`apps/web/lighthouse/cpu-slowdown.mjs`): every runner imitates the same phone.
+GitHub's runners differ almost twofold in speed, and Lighthouse imitates a phone by multiplying the runner's own CPU time. So the job first takes the machine's benchmark index (`apps/web/lighthouse/measure-machine.mjs`) and sets the CPU slowdown in proportion (`apps/web/lighthouse/cpu-slowdown.mjs`).
 
-- The reference is the runner the LCP limits were last set on, at Lighthouse's default slowdown of 4. When you set limits anew, take them from calibrated runs and leave the reference alone: changing it changes what every limit means.
-- An index no known runner comes near fails the job, because a measurement that is too low makes the check easier. Look at the samples in the log before widening the bounds.
-- The job summary shows the index, the median index during the runs and the slowdown. If the two indexes are far apart, the runner's speed changed and the figures say little.
-- Calibration evens out the CPU's share only. Lighthouse counts every request that ends before the page's main figure is painted, so an API answer landing just before or just after it moves LCP by about half a second.
+- The reference is the runner the LCP limits were last set on, at Lighthouse's default slowdown of 4. Set new limits from calibrated runs and leave the reference alone: it changes what every limit means.
+- An index far from every known runner's fails the job, because measuring too low makes the check easier.
+- So does a median index during the runs more than 15% above the measured one: the machine was busy while it was measured, so run the job again. Within an ordinary job they differ by less than 5%. A lower one only makes the check stricter, so it is just printed.
+- Calibration evens out the CPU's share only. Lighthouse counts every request that ends before the page's main figure is painted, so an API answer landing just before or after it moves LCP by about half a second.
 
 ## Release
 
