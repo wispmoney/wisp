@@ -368,7 +368,7 @@ describe('the app lint config', () => {
     const code = `const a = <p className='text-body-small' />;`;
     const reportsIn = (path: string) => reportsOf('design/values', code, path);
     expect(reportsIn('src/features/settings/components/section-list.tsx')).toBe(1);
-    expect(reportsIn('src/components/ui/button.tsx')).toBe(0);
+    expect(reportsIn('src/components/ui/scroll-area.tsx')).toBe(0);
   });
 
   test('only the core components import Base UI', () => {

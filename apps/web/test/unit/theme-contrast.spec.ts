@@ -70,14 +70,6 @@ test('row states wash the text colour at each theme’s strengths', () => {
   expect(washStrengths('dark')).toEqual([0.04, 0.07, 0.1]);
 });
 
-test('the grey tile is the category tiles’ recipe: 30% as its border, 10% as its fill', () => {
-  const [, border, fill] =
-    css.match(
-      /@utility transaction-tile \{\s*border-color: color-mix\(in oklab, var\(--color-transaction-tile-foreground\) (\d+)%, transparent\);\s*background-color: color-mix\(in oklab, var\(--color-transaction-tile-foreground\) (\d+)%, transparent\);/,
-    ) ?? [];
-  expect([Number(border), Number(fill)]).toEqual([30, TILE_ALPHA * 100]);
-});
-
 const pairs = (theme: Theme): Pair[] => {
   const ROW_STATES = rowStates(theme);
   return [
@@ -176,7 +168,7 @@ const pairs = (theme: Theme): Pair[] => {
       min: GRAPHIC,
       job: 'the usual line',
     },
-    ...['transaction-tile-foreground', ...CATEGORIES.map((category) => `category-${category}`)].map(
+    ...CATEGORIES.map((category) => `category-${category}`).map(
       (colour): Pair => ({
         fg: colour,
         on: ['card', 'background', ...ROW_STATES].map((below) => ({

@@ -253,10 +253,7 @@ export async function animationsSettled(scope: Locator) {
     .toBe(0);
 }
 
-/**
- * Playwright: only Chromium's DevTools protocol can send touches. Vaul ignores drags for half a second after a drawer
- * opens.
- */
+/** Playwright: only Chromium's DevTools protocol can send touches. */
 export async function swipeDrawerDown(page: Page, drawer: Locator) {
   if (page.context().browser()?.browserType().name() !== 'chromium') {
     await expect(drawer).toBeVisible();

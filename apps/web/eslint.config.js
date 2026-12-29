@@ -190,9 +190,6 @@ export const MAY_SCROLL_BY_THEMSELVES = {
       (name) => `src/components/core/${name}.tsx`,
     ),
   ],
-  'the older sheet is the box that scrolls, so nothing can lie over its edges': [
-    'src/components/ui/drawer.tsx',
-  ],
   'shows a part inside a stand-in for the page': ['src/catalogue/**'],
 };
 
