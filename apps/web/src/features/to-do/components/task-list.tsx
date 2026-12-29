@@ -1,12 +1,11 @@
 import type {BankConnection} from '@wisp/contracts';
 import {Bell, CircleAlert, Clock, FileUp, ListChecks, RefreshCwOff, Smartphone} from 'lucide-react';
-import {type ComponentProps, type MouseEvent, useEffect, useRef, useState} from 'react';
+import {type ComponentProps, type MouseEvent, useEffect, useRef} from 'react';
 
 import {RowList} from '@/components/core/row-list';
 import {TaskRow} from '@/components/core/task-row';
 import {placeOf, useFollowFocus} from '@/components/core/use-retry';
 import {useConnectBank} from '@/features/add-data/api/use-connect-bank';
-import {useCloseTask} from '@/features/banking/api/closed-tasks';
 import {
   formatWaitingMeanwhile,
   formatWaitingTransactions,
@@ -19,7 +18,7 @@ import {countLabel} from '@/utils/count-label';
 import {guardsNextPress} from '@/utils/double-press';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
-import {useCloseReminderStep} from '../api/use-close-reminder-step';
+import type {useClosing} from '../hooks/use-closing';
 import {type Task, isUrgent, taskKey} from '../utils/tasks';
 
 export type TaskActions = {
@@ -28,8 +27,11 @@ export type TaskActions = {
   installPress: InstallPress | undefined;
 };
 
-export function TaskList({tasks, ...actions}: TaskActions & {tasks: Task[]}) {
-  const closing = useClosing();
+export function TaskList({
+  tasks,
+  closing,
+  ...actions
+}: TaskActions & {tasks: Task[]; closing: ReturnType<typeof useClosing>}) {
   return (
     <RowList>
       {tasks.map((task) => (
@@ -45,28 +47,6 @@ export function TaskList({tasks, ...actions}: TaskActions & {tasks: Task[]}) {
       ))}
     </RowList>
   );
-}
-
-function useClosing() {
-  const closeTask = useCloseTask();
-  const closeReminder = useCloseReminderStep();
-  const isFocusLeft = useRef<() => boolean>(() => true);
-  const [back, setBack] = useState<string | null>(null);
-  return {
-    back,
-    close: (task: Task) => {
-      isFocusLeft.current = () => true;
-      setBack(null);
-      const onFailed = () => {
-        if (isFocusLeft.current()) setBack(taskKey(task));
-      };
-      if (task.open) closeTask(task.open, onFailed);
-      else closeReminder(onFailed);
-    },
-    onLanded: (landed: HTMLElement | undefined) => {
-      isFocusLeft.current = () => landed?.matches(':focus') ?? false;
-    },
-  };
 }
 
 function nearestClose(row: HTMLElement) {

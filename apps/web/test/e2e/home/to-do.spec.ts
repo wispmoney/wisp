@@ -11,6 +11,7 @@ import {expectAccessible} from '../../utils/accessibility';
 import {
   bankProvider,
   errorReply,
+  failChunkLoad,
   fulfillJson,
   holdRequests,
   rateLimited,
@@ -23,8 +24,10 @@ import {
   expectNoHorizontalOverflow,
   layoutShifts,
 } from '../../utils/layout';
+import {waitForOfflineShell} from '../../utils/saved-data';
 import {countAfterToasts} from '../../utils/toasts';
 
+const PANEL_CODE = '**/assets/to-do-panel-*.js';
 const SYNCED = '2026-11-05T11:00:00.000Z';
 const endsIn = (days: number) =>
   new Date(HOME_NOW.getTime() + days * 24 * 60 * 60 * 1000).toISOString();
@@ -215,8 +218,15 @@ test('a task that fails to close comes back with the focus, and says so once', a
   await open();
   const close = panel.getByRole('button', {name: /^Close task: /});
   await errorReply(page, `${API_URL}/closed-tasks`, {method: 'PUT', times: 1});
+  const release = await holdRequests(page, `${API_URL}/closed-tasks`, {method: 'PUT'});
   const failure = page.getByText("Couldn't close the task. Try again.");
-  await close.press('Enter');
+  try {
+    await close.press('Enter');
+    await expect(panel).toContainText('Nothing to do');
+    await expect(panel.locator(':focus')).toBeVisible();
+  } finally {
+    release();
+  }
   await expect(failure).toBeVisible();
   expect(await countAfterToasts(page, failure)).toBe(1);
   await expect(rows).toHaveText([/^3 uncategorized/]);
@@ -244,6 +254,67 @@ test('when the closed tasks fail to load, the button still marks what is urgent,
   await panel.getByRole('button', {name: 'Try again'}).press('Enter');
   await expect(rows).toHaveText([/^Reconnect Example Closed Bank/, /^3 uncategorized/]);
   await expect(panel.locator(':focus')).toBeVisible();
+});
+
+test('opened offline before its closed tasks were ever read, To do says so, and fills in once the device is back online', async ({
+  page,
+  context,
+  bankData,
+}) => {
+  test.setTimeout(30_000);
+  await bankData(homeBankData());
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/accounts');
+  await expectLoaded(page);
+  await waitForOfflineShell(page);
+  await context.setOffline(true);
+  await page.getByRole('link', {name: 'Home', exact: true}).click();
+  const {rows, open, panel} = toDo(page);
+  await open();
+  await expect(panel).toContainText("You're offline");
+  await expect(panel.getByRole('button', {name: 'Try again'})).toBeVisible();
+  await context.setOffline(false);
+  await expect(rows).toHaveText([/^3 uncategorized/]);
+});
+
+test.describe('while the code of the panel is still loading', () => {
+  // Playwright: page.route misses requests a service worker answers.
+  test.use({serviceWorkers: 'block'});
+
+  test('a press on To do opens the panel once it can show its tasks, and a second press takes it back', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(homeBankData());
+    const release = await holdRequests(page, PANEL_CODE);
+    await page.goto('/');
+    const {button, rows, panel} = toDo(page);
+    await expect(button).toHaveAccessibleName('To do, 1 open');
+    try {
+      await button.click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await expect(button).toHaveAttribute('aria-expanded', 'false');
+      await button.click();
+      await button.click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    } finally {
+      release();
+    }
+    await expect(rows).toHaveText([/^3 uncategorized/]);
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(button).toBeFocused();
+  });
+
+  test('when the code of the panel fails to load, a press says so', async ({page, bankData}) => {
+    await bankData(homeBankData());
+    await failChunkLoad(page, PANEL_CODE);
+    await page.goto('/');
+    const {button} = toDo(page);
+    await button.click();
+    await expect(page.getByText("Couldn't open To do")).toBeVisible();
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+  });
 });
 
 test('To do says how many transactions wait to be categorized and from which day, and opens them', async ({
