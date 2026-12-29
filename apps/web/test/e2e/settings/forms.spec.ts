@@ -4,8 +4,8 @@ import type {ErrorResponse} from '@wisp/contracts';
 import {
   API_URL,
   expect,
+  loginSettings,
   monthStart,
-  securitySettings,
   settingsDialog,
   sidebar,
   test,
@@ -34,8 +34,8 @@ const PHONE = {width: 390, height: 844};
 const DESKTOP = {width: 1280, height: 800};
 
 async function openPasswordForm(page: Page) {
-  await page.goto('/settings/security');
-  await securitySettings(page).changePassword.click();
+  await page.goto('/settings/login');
+  await loginSettings(page).changePassword.click();
   const form = settingsDialog(page).form('Change password');
   await expect(form).toBeVisible();
   return {form, current: form.getByLabel('Current password', {exact: true})};
@@ -64,7 +64,7 @@ test('a form open in the address is empty after a reload, and after Back and For
 }) => {
   await page.setViewportSize(PHONE);
   const {form, current} = await openPasswordForm(page);
-  await expect(page).toHaveURL(/\/settings\/security\?form=change-password$/);
+  await expect(page).toHaveURL(/\/settings\/login\?form=change-password$/);
   await current.fill('example-password');
 
   await page.reload();
@@ -74,7 +74,7 @@ test('a form open in the address is empty after a reload, and after Back and For
   await current.fill('example-password');
   await page.goBack();
   await expect(form).toBeHidden();
-  await expect(page).toHaveURL(/\/settings\/security$/);
+  await expect(page).toHaveURL(/\/settings\/login$/);
   await page.goForward();
   await expect(form).toBeVisible();
   await expect(current).toHaveValue('');
@@ -91,8 +91,8 @@ test('a form closed with Escape and opened again with Forward closes with Close 
   await page.setViewportSize(DESKTOP);
   await page.goto('/help');
   await sidebar(page).settings.click();
-  await settingsDialog(page).section('Security').click();
-  await securitySettings(page).changePassword.click();
+  await settingsDialog(page).section('Login and security').click();
+  await loginSettings(page).changePassword.click();
   const form = settingsDialog(page).form('Change password');
   await expect(form).toBeVisible();
   await page.keyboard.press('Escape');
@@ -106,7 +106,7 @@ test('a form closed with Escape and opened again with Forward closes with Close 
     await expect(form).toBeVisible();
     await close();
     await expect(form).toBeHidden();
-    await expect(page).toHaveURL(/\/settings\/security$/);
+    await expect(page).toHaveURL(/\/settings\/login$/);
   }
   await page.goBack();
   await expect(page).toHaveURL(/\/help$/);
@@ -115,7 +115,7 @@ test('a form closed with Escape and opened again with Forward closes with Close 
 test('a month start that fails to save while its form moves away is reported once, as a message', async ({
   page,
 }) => {
-  await page.goto('/settings/profile');
+  await page.goto('/settings/preferences');
   const {row, sheet, day, save} = monthStart(page);
   await row.click();
   await day('10th').click();
@@ -245,7 +245,7 @@ for (const {title, intro, path, open, field, typed, more, whyOff, ...sends} of [
   {
     title: 'Change email',
     intro: /^You get a link at your new address\. \S+ keeps working until you open it\.$/,
-    path: '/settings/profile',
+    path: '/settings/login',
     open: press(/^Email /),
     field: labelled('New email'),
     typed: 'next@example.com',
@@ -260,7 +260,7 @@ for (const {title, intro, path, open, field, typed, more, whyOff, ...sends} of [
   {
     title: 'Change password',
     intro: 'This logs out your other devices, and your access tokens stop working.',
-    path: '/settings/security',
+    path: '/settings/login',
     open: press(/^Password/),
     field: labelled('New password'),
     typed: 'another-example-password',
@@ -275,7 +275,7 @@ for (const {title, intro, path, open, field, typed, more, whyOff, ...sends} of [
   {
     title: 'Two-factor authentication',
     intro: 'Enter your password to set up two-factor authentication.',
-    path: '/settings/security',
+    path: '/settings/login',
     open: press(/^Two-factor/),
     field: labelled('Current password'),
     typed: 'example-password',
@@ -384,7 +384,7 @@ for (const {width, failure, expectInPlace} of [390, 1440].flatMap((width) => [
     freshAccount,
   }) => {
     await page.setViewportSize({width, height: 900});
-    await page.goto('/settings/security');
+    await page.goto('/settings/login');
     await press(/^Two-factor/)(page);
     const form = settingsDialog(page).form('Two-factor authentication');
     await withPassword(form, freshAccount.password);
@@ -414,7 +414,7 @@ for (const {name, open, start, next, back} of [
   {
     name: 'the sent email',
     open: async (page: Page) => {
-      await page.goto('/settings/profile');
+      await page.goto('/settings/login');
       await press(/^Email /)(page);
     },
     start: async (form: Locator, password: string) => {
@@ -460,7 +460,7 @@ for (const {shown, title, path, start, submit, secret} of [
   {
     shown: 'the backup codes',
     title: 'Two-factor authentication',
-    path: '/settings/security?form=two-factor',
+    path: '/settings/login?form=two-factor',
     start: async (form: Locator, password: string) => {
       await withPassword(form, password);
       await press('Continue')(form.page());
@@ -498,8 +498,8 @@ test('backup codes are gone after Back and Forward while the form moves away', a
   page,
   freshAccount,
 }) => {
-  await page.goto('/settings/security');
-  await securitySettings(page).twoFactor.click();
+  await page.goto('/settings/login');
+  await loginSettings(page).twoFactor.click();
   const form = settingsDialog(page).form('Two-factor authentication');
   const password = form.getByLabel('Current password', {exact: true});
   await password.fill(freshAccount.password);
@@ -520,8 +520,8 @@ test('a form keeps what was typed as the window crosses 1000px, and Escape close
   await page.setViewportSize(DESKTOP);
   await page.goto('/help');
   await sidebar(page).settings.click();
-  await settingsDialog(page).section('Security').click();
-  await securitySettings(page).changePassword.click();
+  await settingsDialog(page).section('Login and security').click();
+  await loginSettings(page).changePassword.click();
   const form = settingsDialog(page).form('Change password');
   const current = form.getByLabel('Current password', {exact: true});
   await current.fill('example-password');
@@ -533,8 +533,8 @@ test('a form keeps what was typed as the window crosses 1000px, and Escape close
 
   await page.keyboard.press('Escape');
   await expect(form).toBeHidden();
-  await expect(settingsDialog(page).title('Security')).toBeVisible();
-  await expect(securitySettings(page).changePassword).toBeFocused();
+  await expect(settingsDialog(page).title('Login and security')).toBeVisible();
+  await expect(loginSettings(page).changePassword).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/\/help$/);
 });

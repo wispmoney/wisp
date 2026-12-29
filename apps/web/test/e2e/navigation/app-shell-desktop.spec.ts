@@ -307,7 +307,7 @@ test.describe('the top bar', () => {
     const {settings, item, current} = sidebar(page);
     await expect(item('Trends')).toHaveAttribute('aria-current', 'page');
     await settings.click();
-    await expect(page).toHaveURL(/\/settings\/profile$/);
+    await expect(page).toHaveURL(/\/settings\/preferences$/);
     await expect(page).toHaveTitle('Settings · Wisp');
     await expect(settingsDialog(page).root).toBeVisible();
     const action = await themeColour(page, 'action');

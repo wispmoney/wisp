@@ -63,7 +63,7 @@ test('hiding amounts changes another open tab where it stands, and a reload neve
   const scrolled = () => scroller.evaluate(({scrollTop}) => scrollTop);
   await expect.poll(scrolled).toBe(200);
 
-  await page.goto('/settings/appearance');
+  await page.goto('/settings/preferences');
   const hide = page.getByRole('switch', {name: 'Hide amounts'});
   await expect(hide).not.toBeChecked();
   await hide.click();
@@ -121,7 +121,7 @@ test('a tab that is still starting follows a choice made in another tab', async 
 }) => {
   await bankData(homeBankData());
   await context.clock.setFixedTime(HOME_NOW);
-  await page.goto('/settings/appearance');
+  await page.goto('/settings/preferences');
   const hide = page.getByRole('switch', {name: 'Hide amounts'});
   await expect(hide).not.toBeChecked();
   const starting = await context.newPage();
@@ -477,7 +477,7 @@ test('a browser that refuses to store the choice leaves the switch off and says 
   page,
   freshAccount: _account,
 }) => {
-  await page.goto('/settings/appearance');
+  await page.goto('/settings/preferences');
   const hide = page.getByRole('switch', {name: 'Hide amounts'});
   await expect(hide).not.toBeChecked();
   const place = await boxOf(hide);

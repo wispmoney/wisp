@@ -5,7 +5,7 @@ import {ScrollEdge} from '@/components/core/scroll-edge';
 import {Wordmark} from '@/components/core/wordmark';
 import {InAppContext} from '@/components/shared/layout/in-app';
 import {AppPhoneHeader, Held} from '@/components/shared/layout/phone-frame';
-import {ProfileButton} from '@/components/shared/layout/profile-button';
+import {SettingsButton} from '@/components/shared/layout/settings-button';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {SearchButton} from '@/features/quick-search/components/search-button';
 import {ToDoButton} from '@/features/to-do/components/to-do-button';
@@ -42,7 +42,7 @@ export function AppShell({children}: {children: ReactNode}) {
         <div className='flex shrink-0 items-center gap-3 max-wide:hidden'>
           <SearchButton />
           {isWide && <ToDoButton />}
-          <ProfileButton />
+          <SettingsButton />
         </div>
       </header>
       <main className='group/main relative flex min-h-0 min-w-0 flex-1 flex-col transition-[margin] duration-change ease-settle motion-reduce:transition-none md:has-data-details-rail:mr-84 xl:has-data-details-rail:mr-108'>

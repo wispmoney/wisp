@@ -4,7 +4,7 @@ import {useEffect} from 'react';
 import {PageFrame} from '@/components/core/page-columns';
 import {PageTitle} from '@/components/core/page-title';
 import {useWide} from '@/components/core/use-wide';
-import {ProfileButton} from '@/components/shared/layout/profile-button';
+import {SettingsButton} from '@/components/shared/layout/settings-button';
 import {LoneMessage} from '@/components/shared/lone-message';
 import {WaitingPage} from '@/components/shared/waiting-message';
 import {AddDataButton} from '@/features/add-data/components/add-data-button';
@@ -49,7 +49,7 @@ const route = getRouteApi('/');
 export function HomePage() {
   const now = useNow();
   const wide = useWide();
-  const profile = useOpenerLinks('title')('settings', {to: '/settings'});
+  const settings = useOpenerLinks('title')('settings', {to: '/settings'});
   const {bankConnections} = useGetAllBankConnections();
   const start = useHomeStart();
   const firstHome = useFirstHome();
@@ -75,10 +75,10 @@ export function HomePage() {
           )}
           <AddDataButton className='ml-auto' />
           {!wide && <ToDoButton />}
-          <ProfileButton
+          <SettingsButton
             data-opener-part='title'
-            data-report-opener={profile['data-report-opener']}
-            onClick={profile.onClick}
+            data-report-opener={settings['data-report-opener']}
+            onClick={settings.onClick}
             className='wide:hidden'
           />
         </>

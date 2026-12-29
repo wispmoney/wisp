@@ -163,7 +163,7 @@ test.describe('the transaction list and its details', () => {
     await sidebar(page).settings.click();
     await expect(settingsDialog(page).root).toBeVisible();
     await page.clock.runFor(1000);
-    await expect(page).toHaveURL(/\/settings\/profile$/);
+    await expect(page).toHaveURL(/\/settings\/preferences$/);
     await page.goBack();
     await expect(settingsDialog(page).root).toBeHidden();
     await page.clock.runFor(1000);

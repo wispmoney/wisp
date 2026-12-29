@@ -160,8 +160,8 @@ function Refusal({code}: {code: OperatorErrorCode}) {
         action={
           <>
             {code === 'operator_two_factor_off' && (
-              <ButtonLink to='/settings/security' width='content'>
-                Open Security
+              <ButtonLink to='/settings/login' width='content'>
+                Open Login and security
               </ButtonLink>
             )}
             {code === 'operator_two_factor_session' && (

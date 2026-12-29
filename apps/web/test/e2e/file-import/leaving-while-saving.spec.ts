@@ -28,6 +28,7 @@ import {
 } from '../../utils/file-import';
 import {REMINDERS, mockReminders, reminder} from '../../utils/import-reminders';
 import {countAfterToasts, toasts} from '../../utils/toasts';
+import {LOGIN_PAGE} from '../../utils/url';
 
 const RESOLVES = `${API_URL}/bank-imports/*/doubtful-rows/*/resolve`;
 const FAILED = {statusCode: 500, message: 'Internal server error'};
@@ -261,7 +262,7 @@ test.describe('leaving while an import is still saving, against a mocked API', (
       await expect.poll(() => release.held.length).toBe(1);
       await addDataPage(page).leave();
       await settingsDialog(page).logOut();
-      await expect(page).toHaveURL(/\/login/);
+      await expect(page).toHaveURL(LOGIN_PAGE);
     } finally {
       release();
     }

@@ -432,9 +432,9 @@ async function expectDesktopShell(page: Page, data: ShellData, theme: 'light' | 
   expect((await boxOf(wordmark)).x).toBe(72);
   expect(title.y).toBeGreaterThanOrEqual(62);
   expect.soft(await outside(topBar, 'a, button, span')).toEqual([]);
-  const profile = await boxOf(topBar.locator(settings));
-  expect(profile).toMatchObject({width: 34, height: 34});
-  expect(profile.x + profile.width).toBe(1440 - 72);
+  const gear = await boxOf(topBar.locator(settings));
+  expect(gear).toMatchObject({width: 34, height: 34});
+  expect(gear.x + gear.width).toBe(1440 - 72);
   await expect(shownBadge(item('Transactions, '), data)).toBeVisible();
   await expect(toDo(page).dot).toHaveCount(Number(data.bankProblem));
 }

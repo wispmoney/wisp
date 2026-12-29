@@ -15,6 +15,7 @@ const VARIANTS = {
   bare: BARE,
   step: cn(BARE, 'max-wide:text-ink-quiet'),
   chosen: cn(BARE, 'max-wide:bg-tint max-wide:bg-clip-content max-wide:p-1 max-wide:text-action'),
+  place: cn(BARE, 'aria-[current=page]:text-action'),
   inverse:
     'size-control hover-fill text-paper [--color-row-hover:var(--color-inverse-hover)] [&_svg]:size-notice-glyph',
   field:
@@ -56,16 +57,32 @@ export function IconButton({
   );
 }
 
+export const PlaceMark = () => (
+  <span
+    aria-hidden
+    className='absolute inset-x-0 -bottom-[calc((var(--spacing-mast)-var(--spacing-control))/2+1px)] hidden h-0.5 rounded-xs bg-action wide:in-aria-[current=page]:block forced-colors:h-1 forced-colors:bg-forced-edge'
+  />
+);
+
 type IconLinkProps = Omit<LinkComponentProps<'a'>, 'children' | 'aria-label'> & {
   label: string;
   icon: ReactNode;
-  variant?: 'bare' | 'soft';
+  variant?: 'bare' | 'soft' | 'place';
+  mark?: ReactNode;
 };
 
-export function IconLink({label, icon, variant = 'bare', className, ...props}: IconLinkProps) {
+export function IconLink({
+  label,
+  icon,
+  variant = 'bare',
+  mark,
+  className,
+  ...props
+}: IconLinkProps) {
   return (
     <Link aria-label={label} className={cn(ICON_BUTTON, VARIANTS[variant], className)} {...props}>
       {icon}
+      {mark}
     </Link>
   );
 }

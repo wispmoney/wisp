@@ -4,6 +4,7 @@ import {type ComponentProps, type ReactNode, useContext, useEffect, useState} fr
 import {Button, TextLink} from '@/components/core/button';
 import {StepPage, StepSheet} from '@/components/core/step-page';
 import {Wordmark} from '@/components/core/wordmark';
+import {EmailAddress} from '@/components/shared/email-address';
 import {InAppContext} from '@/components/shared/layout/in-app';
 import {useHeightAboveKeyboard} from '@/hooks/use-height-above-keyboard';
 
@@ -68,7 +69,7 @@ export function AccessPage({hasRibbon = false, onBack, onHelp, ...page}: AccessP
 
 export const Address = ({children, ...data}: {children: string; 'data-testid'?: string}) => (
   <strong className='font-medium text-ink' {...data}>
-    {children}
+    <EmailAddress>{children}</EmailAddress>
   </strong>
 );
 

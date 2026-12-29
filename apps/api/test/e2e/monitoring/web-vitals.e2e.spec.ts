@@ -59,7 +59,7 @@ describe('Web vitals', () => {
 		['/insights/months/2026-11?view=list#top', '/insights/months/$id'],
 		['/insights/categories/GROCERIES', '/insights/categories/$id'],
 		['/merchants/k_0123456789abcdef0123456789abcdef/', '/merchants/$id'],
-		['/settings/security', '/settings/security'],
+		['/settings/login', '/settings/login'],
 		['/', '/'],
 	])('stores a page at %s as %s', async (route, template) => {
 		await agent

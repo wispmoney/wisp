@@ -227,6 +227,37 @@ test.describe('Your data', () => {
     await expect(download).toBeEnabled();
   });
 
+  for (const width of [320, 390, 1440])
+    test(`at ${width}px, Delete Wisp account keeps its place while the export and the imports load, when they cannot be loaded, and once the imports are in`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      test.setTimeout(30_000);
+      await page.setViewportSize({width, height: 844});
+      await importPayments(page);
+      const {root} = settingsDialog(page);
+      const remove = root.getByRole('button', {name: 'Delete Wisp account'});
+      const imports = root.getByRole('region', {name: 'Imports', exact: true});
+      const reads = [`${API_URL}/data-exports/latest`, `${API_URL}/bank-imports`];
+      const releases = await Promise.all(
+        reads.map((url) => holdRequests(page, url, {then: (route) => fulfillError(route, 500)})),
+      );
+      await page.goto('/settings/data');
+      await expect(imports.getByText('Loading imports')).toBeAttached();
+      const place = await boxOf(remove);
+      releases.forEach((release) => release());
+      await expect(imports.getByRole('alert')).toContainText("Couldn't load your imports", {
+        timeout: 15_000,
+      });
+      await expect(root.getByRole('alert')).toHaveCount(2);
+      expect(await boxOf(remove), 'failed').toEqual(place);
+
+      for (const url of reads) await page.unroute(url);
+      await imports.getByRole('button', {name: 'Try again'}).click();
+      await expect(imports.getByRole('listitem')).toHaveCount(1);
+      expect(await boxOf(remove), 'loaded').toEqual(place);
+    });
+
   test('an export that could not be prepared says so and can be started again', async ({
     page,
     freshAccount: _account,

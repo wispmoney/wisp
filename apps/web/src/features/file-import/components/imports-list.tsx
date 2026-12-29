@@ -3,6 +3,7 @@ import {FileUp} from 'lucide-react';
 import type {MouseEvent} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
+import {HoldRoom} from '@/components/core/hold-room';
 import {LoadedListEnd} from '@/components/core/list-end';
 import {Mark} from '@/components/core/mark';
 import {Row} from '@/components/core/row';
@@ -34,12 +35,18 @@ export function ImportsList({
   const size = useKnownSize('imports', imports?.length);
   const {count: shown, showMore} = useGrownList('imports');
 
-  if (failure) return <FailedLoad title="Couldn't load your imports" failure={failure} />;
+  const bones = <RowBones count={Math.min(size ?? 1, shown)} />;
+  if (failure)
+    return (
+      <HoldRoom room={[bones]}>
+        <FailedLoad size='line' title="Couldn't load your imports" failure={failure} />
+      </HoldRoom>
+    );
   if (!imports)
     return (
       <div role='status'>
         <span className='sr-only'>Loading imports</span>
-        <RowBones count={size ?? 1} />
+        {bones}
       </div>
     );
   if (imports.length === 0) return <NoImports />;

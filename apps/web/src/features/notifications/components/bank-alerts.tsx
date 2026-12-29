@@ -39,6 +39,19 @@ const DeviceNote = ({children}: {children: ReactNode}) => (
   </div>
 );
 
+const FAILURE_ROOM = {text: undefined, room: FAILURES};
+
+export const BankAlertsLoading = ({still}: {still?: boolean}) => (
+  <Switch
+    loading
+    still={still}
+    label={LABEL}
+    detail={DETAIL}
+    lineRoom={OFFLINE}
+    failure={FAILURE_ROOM}
+  />
+);
+
 function currentPermission(): NotificationPermission | null {
   return 'Notification' in window ? Notification.permission : null;
 }
@@ -84,10 +97,7 @@ export function BankAlerts({settings}: {settings?: NotificationSettings}) {
         browser or device settings, then reopen this page.
       </DeviceNote>
     );
-  if (!settings || !publicKey || device.isPending)
-    return (
-      <Switch loading label={LABEL} detail={DETAIL} lineRoom={OFFLINE} failure={failure.inPlace} />
-    );
+  if (!settings || !publicKey || device.isPending) return <BankAlertsLoading />;
 
   const {bankConnections} = settings.preferences;
   const change = async (on: boolean) => {

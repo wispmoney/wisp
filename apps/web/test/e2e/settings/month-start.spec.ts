@@ -73,7 +73,7 @@ test('a chosen day shows the month it makes, and Home and Trends then count that
   await page.getByRole('link', {name: 'Trends', exact: true}).first().click();
   await expect(shownPeriod(page, '25 Sep – 24 Oct')).toBeVisible();
 
-  await page.goto('/settings/profile');
+  await page.goto('/settings/preferences');
   await expect(row).toContainText('25th');
 });
 
@@ -86,7 +86,7 @@ for (const {width, height} of [
     freshAccount: _account,
   }) => {
     await page.setViewportSize({width, height});
-    await page.goto('/settings/profile');
+    await page.goto('/settings/preferences');
     const {row, sheet, day, save, submit} = monthStart(page);
     await row.click();
     await atLargeText(page, async () => {
@@ -135,7 +135,7 @@ test('on a short phone an arrow key brings a day clear of the fade, and a key th
   freshAccount: _account,
 }) => {
   await page.setViewportSize({width: 390, height: 420});
-  await page.goto('/settings/profile');
+  await page.goto('/settings/preferences');
   const {row, sheet, day} = monthStart(page);
   await row.click();
   await day('8th').click();
@@ -205,7 +205,7 @@ for (const height of [720, 650])
     freshAccount: _account,
   }) => {
     await page.setViewportSize({width: 1280, height});
-    await page.goto('/settings/profile');
+    await page.goto('/settings/preferences');
     const {row, sheet, day, save} = monthStart(page);
     await row.click();
     await expect(sheet).toHaveAttribute('data-layer', 'dialog');
@@ -223,7 +223,7 @@ test('a save that fails after its sheet closed is said once, as a message', asyn
   page,
   freshAccount: _account,
 }) => {
-  await page.goto('/settings/profile');
+  await page.goto('/settings/preferences');
   const {row, sheet, day, save} = monthStart(page);
   await row.click();
   await day('10th').click();
@@ -249,7 +249,7 @@ test('a message over the sheet closes by keyboard and leaves the sheet open, wit
   page,
   freshAccount: _account,
 }) => {
-  await page.goto('/settings/profile');
+  await page.goto('/settings/preferences');
   const {sheet, save} = monthStart(page);
   const closeMessage = async (key: string) => {
     await save.focus();
@@ -280,7 +280,7 @@ test.describe('on a touch phone', () => {
     freshAccount: _account,
   }) => {
     test.skip(browserName !== 'chromium', "needs Chromium's touch input");
-    await page.goto('/settings/profile');
+    await page.goto('/settings/preferences');
     const {row, sheet, day, save} = monthStart(page);
     await openWithMessage(page);
     await swipeToastAway(page);
@@ -296,7 +296,7 @@ test.describe('on a touch phone', () => {
     page,
     freshAccount: _account,
   }) => {
-    await page.goto('/settings/profile');
+    await page.goto('/settings/preferences');
     const {row, sheet, day, save} = monthStart(page);
     expect((await boxOf(row)).height).toBeGreaterThanOrEqual(44);
     await row.tap();
