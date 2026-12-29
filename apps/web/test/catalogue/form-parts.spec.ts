@@ -618,7 +618,11 @@ for (const width of [320, 330])
       await sample(page, 'fails-name-save').click();
       await layer(page).getByLabel('Place').press('Enter');
       await sample(page, 'fails-button').click();
-      await expect(layer(page).getByText('Too many requests. Wait 59 minutes.')).toHaveCount(5);
+      const wait = 'Too many requests. Wait 59 minutes.';
+      await expect(reminder).toHaveAccessibleDescription(wait);
+      await expect(layer(page).getByLabel('Name')).toHaveAccessibleDescription(wait);
+      await expect(layer(page).getByLabel('Place')).toHaveAccessibleDescription(wait);
+      await expect(sample(page, 'fails-line').getByRole('alert')).toHaveText(wait);
       await still();
     });
   });
