@@ -436,7 +436,7 @@ for (const {width, theme} of [
     const accounts = accountsPage(page);
     const row = accounts.account('Example Checking');
     await expect(row).toContainText('Current account · ••1234');
-    const plate = accounts.bank(BANK).getByTestId('account-bank-logo');
+    const plate = row.getByTestId('account-bank-logo');
     await expectLogoPlate(plate);
     const image = plate.locator('img:visible');
     await expect(image).toHaveAttribute('src', /example-neutral\.svg$/);
