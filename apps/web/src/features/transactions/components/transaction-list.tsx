@@ -1,5 +1,7 @@
+import {deepEqual} from '@tanstack/react-router';
 import type {BankTransaction, BankTransactionDayTotal} from '@wisp/contracts';
 import {parseISO} from 'date-fns';
+import {type ComponentProps, memo, useLayoutEffect, useRef, useState} from 'react';
 
 import {FigureRoom} from '@/components/core/figure';
 import {GroupHeading} from '@/components/core/group-heading';
@@ -7,10 +9,16 @@ import {type ListedTransaction, useListedAmounts} from '@/features/banking/api/u
 import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {cn} from '@/utils/cn';
 import {netAmount} from '@/utils/format-currency';
+import {useAmountsHidden} from '@/utils/hidden-amounts';
 
 import {dayName, dayTitle} from '../utils/lines';
 import {DatedRoom} from './dated-room';
 import {type RowPicking, TransactionRow} from './transaction-row';
+
+type RowActions = {
+  open: (id: string, trigger: HTMLButtonElement) => void;
+  toggle?: RowPicking['toggle'];
+};
 
 type TransactionListProps = {
   transactions: BankTransaction[];
@@ -19,11 +27,29 @@ type TransactionListProps = {
   today: string;
   openId?: string;
   dayTotals?: Map<string, BankTransactionDayTotal & {currency: string}>;
-  picking?: RowPicking;
-  onOpen: (id: string, trigger: HTMLButtonElement) => void;
+  picking?: Omit<RowPicking, 'isPicked'> & {isPicked: (id: string) => boolean};
+  onOpen: RowActions['open'];
 };
 
 const LIST = 'flex flex-col [&_button]:scroll-below-group';
+
+type ListedRowProps = {row: ComponentProps<typeof TransactionRow>; areAmountsHidden: boolean};
+
+const ListedRow = memo(function ListedRow({row}: ListedRowProps) {
+  return <TransactionRow {...row} />;
+}, deepEqual);
+
+function useSteadyActions(actions: RowActions) {
+  const latest = useRef(actions);
+  useLayoutEffect(() => {
+    latest.current = actions;
+  });
+  const [steady] = useState<Required<RowActions>>(() => ({
+    open: (...opened) => latest.current.open(...opened),
+    toggle: (...toggled) => latest.current.toggle?.(...toggled),
+  }));
+  return steady;
+}
 
 export function TransactionList({
   transactions,
@@ -36,20 +62,27 @@ export function TransactionList({
   onOpen,
 }: TransactionListProps) {
   const {items, longest} = useListedAmounts(transactions, useKnownCurrency());
+  const {open, toggle} = useSteadyActions({open: onOpen, toggle: picking?.toggle});
+  const areAmountsHidden = useAmountsHidden();
   const now = parseISO(today);
-  const clearOfBar = cn(
-    'bar-room',
-    picking?.active && 'pb-(--bar-room) [&_button]:scroll-mb-(--bar-room)',
-  );
-  const row = ({transaction, ...drawn}: ListedTransaction) => (
-    <TransactionRow
+  const clearOfBar = picking?.active && '[&_button]:scroll-mb-(--bar-room)';
+  const row = (
+    {transaction, ...drawn}: ListedTransaction,
+    index: number,
+    rows: ListedTransaction[],
+  ) => (
+    <ListedRow
       key={transaction.id}
-      transaction={transaction}
-      {...drawn}
-      dated={byDay ? false : {withYear}}
-      open={transaction.id === openId}
-      picking={picking}
-      onOpen={onOpen}
+      areAmountsHidden={areAmountsHidden}
+      row={{
+        transaction,
+        ...drawn,
+        dated: byDay ? false : {withYear},
+        open: transaction.id === openId,
+        picking: picking && {...picking, isPicked: picking.isPicked(transaction.id), toggle},
+        isNextPicked: index + 1 < rows.length && picking?.isPicked(rows[index + 1].transaction.id),
+        onOpen: open,
+      }}
     />
   );
 
@@ -59,7 +92,7 @@ export function TransactionList({
         withYear={withYear}
         longest={longest}
         data-testid='bank-transaction-ledger'
-        className={clearOfBar}
+        className={cn(clearOfBar)}
       >
         <ul aria-label='Transactions' className={LIST}>
           {items.map(row)}

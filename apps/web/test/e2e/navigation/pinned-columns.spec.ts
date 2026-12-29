@@ -57,7 +57,7 @@ test.beforeEach(({page}) =>
 );
 
 const PAGES: [name: string, path: string, part: (page: Page) => Locator][] = [
-  ['Settings', '/settings/profile', (page) => page.getByRole('heading', {name: 'Settings'})],
+  ['Settings', '/settings/preferences', (page) => page.getByRole('heading', {name: 'Settings'})],
   ['Help', '/help', (page) => page.getByRole('navigation', {name: 'On this page'})],
   ['the start of Add data', '/add-data', (page) => addDataPage(page).start],
   [

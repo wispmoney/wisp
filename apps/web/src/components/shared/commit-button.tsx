@@ -20,11 +20,14 @@ export function CommitButton({
   busy,
   busyLabel = 'Saving…',
   disabled = false,
+  locked,
   status,
   failure,
   negative = false,
   type,
+  form,
   className,
+  other,
   onClick,
 }: {
   children: ReactNode;
@@ -32,11 +35,14 @@ export function CommitButton({
   busy: boolean;
   busyLabel?: string;
   disabled?: boolean;
+  locked?: boolean;
   status?: string | null;
   failure: string | null;
   negative?: boolean;
   type?: 'submit';
+  form?: string;
   className?: string;
+  other?: {label: string; onSelect: () => void};
   onClick?: () => void;
 }) {
   const offline = !useIsOnline() && !busy;
@@ -45,19 +51,26 @@ export function CommitButton({
     return busy ? (status ?? busyLabel) : null;
   };
   return (
-    <div className={cn('@container relative w-full', className)}>
+    <div className={cn('@container relative grid w-full grid-cols-1 gap-2', className)}>
       <Button
         type={type}
+        form={form}
         variant={negative ? 'negative' : 'primary'}
         labelLook='long'
         whyOff={offline ? offlineReason(action) : undefined}
         busy={busy}
         busyLabel={busyLabel}
         disabled={disabled}
+        locked={locked}
         onClick={onClick}
       >
         {children}
       </Button>
+      {other && (
+        <Button variant='quiet' labelLook='long' onClick={other.onSelect}>
+          {other.label}
+        </Button>
+      )}
       <p role='status' className='sr-only'>
         {announced()}
       </p>

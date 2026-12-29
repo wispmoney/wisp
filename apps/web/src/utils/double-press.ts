@@ -1,5 +1,3 @@
-import type {ForwardedRef} from 'react';
-
 const SAME_SPOT = 20;
 const DOUBLE_PRESS_MS = 500;
 
@@ -16,15 +14,7 @@ export function guardsOpened(part: Element | null) {
   hasOpenedSincePress = true;
 }
 
-export const guardsOpenedWith =
-  <Part extends Element>(ref: ForwardedRef<Part>) =>
-  (part: Part | null) => {
-    guardsOpened(part);
-    if (typeof ref === 'function') return ref(part);
-    if (ref) ref.current = part;
-  };
-
-export function guardsOpenedStep() {
+export function guardsNextPress() {
   hasOpenedSincePress = true;
 }
 

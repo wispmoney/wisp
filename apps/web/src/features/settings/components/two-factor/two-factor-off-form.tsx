@@ -8,7 +8,7 @@ export function TwoFactorOffForm() {
   return (
     <ReauthForm
       staysWhileBusy
-      line='Logging in will ask only for your password. Your backup codes stop working.'
+      intro='Logging in will ask only for your password. Your backup codes stop working.'
       failure="Couldn't turn off two-factor authentication. Try again."
       submit='Turn off'
       busyLabel='Turning off…'

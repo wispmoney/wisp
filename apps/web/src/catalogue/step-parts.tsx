@@ -34,6 +34,8 @@ import {useEscape} from '@/hooks/use-escape';
 import {Chapter, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
 
 const nothing = () => undefined;
+const LONG_FAILURE =
+  'The connection was lost. The import may have gone through. Try again to find out.';
 const LIST_PLACE = {current: 0};
 const LAND = <Mark size='way' tone='var(--color-action)' icon={<Landmark />} />;
 const FILE = <Mark size='way' tone='var(--color-action)' icon={<FileUp />} />;
@@ -696,8 +698,16 @@ function FileParts() {
           </StepHint>
         </div>
         <div data-sample='step-action'>
-          <StepAction message={{kind: 'failure', text: "Couldn't read the file. Try again."}}>
+          <StepAction
+            message={{kind: 'failure', text: "Couldn't read the file. Try again."}}
+            room={[]}
+          >
             <Button>Show the rows</Button>
+          </StepAction>
+        </div>
+        <div data-sample='step-action-room'>
+          <StepAction message={null} room={[LONG_FAILURE]}>
+            <Button>Import 3 transactions</Button>
           </StepAction>
         </div>
         <div data-sample='step-hint-working'>

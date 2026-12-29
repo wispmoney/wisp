@@ -7,9 +7,8 @@ import {ScrollArea} from '@/components/core/scroll-area';
 import type {PanelPlace} from '@/components/core/side-place';
 import {Total, TotalBone} from '@/components/core/total';
 import {useWide} from '@/components/core/use-wide';
-import {MessagePlace} from '@/components/shared/message-place';
+import {MessageAbove} from '@/components/shared/lone-message';
 import {Outline} from '@/components/shared/outline';
-import type {OutlineLook} from '@/components/shared/use-outline';
 import type {MonthItem} from '@/features/banking/utils/recurring-month';
 import {cn} from '@/utils/cn';
 import {longestOf, smallCents} from '@/utils/figure-text';
@@ -17,6 +16,14 @@ import {roomToStay} from '@/utils/page-scroller';
 
 import {useCalendarRows} from '../hooks/use-calendar-rows';
 import {useLights} from '../hooks/use-lights';
+import {
+  KIND_PLACE,
+  NOTE_PLACE,
+  PAYMENTS_IN_A_DAY,
+  SUMMARY_ROW,
+  TOTAL_PLACE,
+  TOTAL_ROOM,
+} from '../schedule-look';
 import type {RecurringSearch} from '../types/recurring-search';
 import {type KindSchedule, type Schedule, itemsOn} from '../utils/schedule';
 import {windowOf} from '../utils/window';
@@ -36,10 +43,9 @@ const SUMMARY = {
   EXPENSE: 'Bills in the next 30 days',
   INCOME: 'Income in the next 30 days',
 } as const;
-const BONES = [1, 2, 1, 1, 2, 1];
 
-export type SchedulePageProps = {
-  outline?: OutlineLook;
+type SchedulePageProps = {
+  isOutline?: boolean;
   message?: ReactNode;
   recalculating?: boolean;
   waitsForMessage?: boolean;
@@ -81,7 +87,7 @@ function SummaryNote({
 }
 
 export function SchedulePage({
-  outline,
+  isOutline = false,
   message,
   recalculating = false,
   waitsForMessage = false,
@@ -135,7 +141,7 @@ export function SchedulePage({
       recalculating={recalculating}
     />
   ) : (
-    <ListBones counts={BONES} />
+    <ListBones counts={PAYMENTS_IN_A_DAY} />
   );
   const longest =
     schedule && currency
@@ -149,9 +155,8 @@ export function SchedulePage({
     const own = value === direction ? undefined : schedule?.[value];
     return {value, label, alert: own && alertOf(own)};
   });
-  const drawn = (part: ReactNode) => (outline ? <Outline look={outline}>{part}</Outline> : part);
-  const waitsForTotal =
-    outline !== undefined || waitsForMessage || (recalculating && currency === null);
+  const drawn = (part: ReactNode) => (isOutline ? <Outline>{part}</Outline> : part);
+  const waitsForTotal = isOutline || waitsForMessage || (recalculating && currency === null);
 
   return (
     <>
@@ -173,17 +178,18 @@ export function SchedulePage({
           )
         }
       >
-        <MessagePlace className='pt-3 pb-8'>{message}</MessagePlace>
+        <MessageAbove>{message}</MessageAbove>
         {drawn(
           <div
             data-sweeps={recalculating || undefined}
             className={cn(waitsForMessage && 'only-bones')}
           >
             <section aria-label={SUMMARY[direction]}>
-              <div className='flex flex-col gap-x-6 wide:flex-row-reverse wide:items-center wide:justify-between'>
-                <div className='wide:w-66 wide:max-w-[47%] wide:shrink-0'>
+              <div className={SUMMARY_ROW}>
+                <div data-stands className={KIND_PLACE}>
                   <PageSwitch
                     label='Kind'
+                    canAlert
                     value={direction}
                     onValueChange={(next) => {
                       if (next !== direction)
@@ -192,8 +198,8 @@ export function SchedulePage({
                     items={kinds}
                   />
                 </div>
-                <div className='min-w-0 flex-1 max-wide:pt-6 max-wide:text-center wide:pt-4'>
-                  <div className='@container min-h-total content-center'>
+                <div className={TOTAL_PLACE}>
+                  <div className={TOTAL_ROOM}>
                     {waitsForTotal ? (
                       <TotalBone />
                     ) : (
@@ -206,7 +212,7 @@ export function SchedulePage({
                   </div>
                 </div>
               </div>
-              <div className='flex min-h-note-line items-center max-wide:justify-center'>
+              <div className={NOTE_PLACE}>
                 <SummaryNote schedule={own} direction={direction} />
               </div>
             </section>
@@ -222,7 +228,7 @@ export function SchedulePage({
                 onChoose={(next) => show({day: next})}
                 lit={lit?.date}
                 onLight={(by, date) => light(by, date ? {date} : undefined)}
-                waits={!schedule && !outline}
+                waits={!schedule && !isOutline}
               />
             </div>
             <p role='status' className='sr-only'>

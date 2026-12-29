@@ -24,6 +24,7 @@ import {errorReply, fulfillError, holdRequests} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {recordLayerFromLoad, settledLayerFrames} from '../../utils/layer-frames';
 import {
+  allOf,
   animationsSettled,
   atLargeText,
   boxOf,
@@ -162,7 +163,7 @@ test.describe('the transaction list and its details', () => {
     await sidebar(page).settings.click();
     await expect(settingsDialog(page).root).toBeVisible();
     await page.clock.runFor(1000);
-    await expect(page).toHaveURL(/\/settings\/profile$/);
+    await expect(page).toHaveURL(/\/settings\/preferences$/);
     await page.goBack();
     await expect(settingsDialog(page).root).toBeHidden();
     await page.clock.runFor(1000);
@@ -375,7 +376,7 @@ test('reopens a transaction from the list and from its shareable address with wh
     element.scrollTo(0, element.scrollHeight - element.clientHeight - 250),
   );
   await animationsSettled(lastRow);
-  const rows = await list.rows.all();
+  const rows = await allOf(list.rows);
   const bottoms = await Promise.all(
     rows.map(async (row) => {
       const box = await boxOf(row);

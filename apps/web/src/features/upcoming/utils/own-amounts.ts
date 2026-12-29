@@ -5,8 +5,10 @@ function inOwnCurrency(series: RecurringSeries, isAddedUp: boolean): RecurringSe
     payments.map((payment) => ({...payment, amount: isAddedUp ? series.typicalAmount : null}));
   const known = [...series.recentPayments];
   const takePaid = (day: string) => {
-    const index = known.findIndex(({date}) => date === day);
-    return index < 0 ? null : (known.splice(index, 1)[0]?.amount ?? null);
+    const paid = known.find(({date}) => date === day);
+    if (!paid) return null;
+    known.splice(known.indexOf(paid), 1);
+    return paid.amount;
   };
   const {thisMonth, nextMonth, dueAfterNextMonth} = series;
   return {

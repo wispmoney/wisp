@@ -1,11 +1,12 @@
 import {FailedLoad} from '@/components/core/failed-load';
+import {HoldRoom} from '@/components/core/hold-room';
 import {PropertyGroup} from '@/components/core/property-row';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {useBankSync} from '@/hooks/use-current-account';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 
 import {useNotificationSettings} from '../api/use-notifications';
-import {BankAlerts} from './bank-alerts';
+import {BankAlerts, BankAlertsLoading} from './bank-alerts';
 import {ImportReminders} from './import-reminders';
 
 export function NotificationSettings() {
@@ -20,11 +21,17 @@ export function NotificationSettings() {
     <div className='flex flex-col gap-8'>
       {bankSync && (
         <PropertyGroup title='Notifications on this device'>
-          {failure ? (
-            <FailedLoad title="Couldn't load notification settings" failure={failure} />
-          ) : (
-            <BankAlerts settings={read.data} />
-          )}
+          <HoldRoom room={[<BankAlertsLoading key='usual' still />]}>
+            {failure ? (
+              <FailedLoad
+                size='line'
+                title="Couldn't load notification settings"
+                failure={failure}
+              />
+            ) : (
+              <BankAlerts settings={read.data} />
+            )}
+          </HoldRoom>
         </PropertyGroup>
       )}
       {importShown && <ImportReminders />}

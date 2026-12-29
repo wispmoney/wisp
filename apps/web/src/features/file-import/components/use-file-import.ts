@@ -251,7 +251,6 @@ const KEPT: readonly ImportStep['kind'][] = ['choose', 'found', 'question', 'pre
 
 export function useFileImport(place: ImportPlace) {
   const queryClient = useQueryClient();
-  const [open, setOpenState] = useState(false);
   const [current, setCurrentState] = useState<ImportStep>(START);
   const currentRef = useRef<ImportStep>(START);
   const [imported, setImportedState] = useState<ImportedStep | null>(null);
@@ -371,7 +370,6 @@ export function useFileImport(place: ImportPlace) {
         putImported(null);
       }
       openRef.current = next;
-      setOpenState(next);
       if (!next) putImported(null);
     },
     [place, putImported],
@@ -899,7 +897,6 @@ export function useFileImport(place: ImportPlace) {
   );
 
   return {
-    open,
     close: place.close,
     firstRun,
     setOpen,

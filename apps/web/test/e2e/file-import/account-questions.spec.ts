@@ -1,5 +1,6 @@
 import type {Page} from '@playwright/test';
 import type {
+  BankConnectionAspsp,
   BankLogo,
   TestBankAccountInput,
   TestBankDataRequest,
@@ -21,12 +22,13 @@ import {
   sentForm,
   statement,
 } from '../../utils/file-import';
-import {animationsSettled, expectNoHorizontalOverflow, gapBetween} from '../../utils/layout';
+import {allOf, animationsSettled, expectNoHorizontalOverflow, gapBetween} from '../../utils/layout';
 import {
   EXAMPLE_IBAN,
   OTHER_IBAN,
   camt053,
   importStatements,
+  nameBank,
   rabobankCardExport,
   statementFile,
   watchImportPosts,
@@ -116,7 +118,7 @@ test.describe('which account a statement is', () => {
     const [synced] = (
       await bankData({bankName: 'Rabobank', bankCountry: 'NL', accounts: [holder()]})
     ).bankAccounts;
-    await importStatements(page.request, [
+    const imported = await importStatements(page.request, [
       statementFile(
         'other.xml',
         camt053({
@@ -126,6 +128,7 @@ test.describe('which account a statement is', () => {
         }),
       ),
     ]);
+    await nameBank(page.request, imported.accounts[0].id, 'Commerzbank');
     const sent = await watchImportPosts(page);
     await page.goto('/accounts');
     const files = statementImport(page);
@@ -183,20 +186,24 @@ test.describe('which account a statement is', () => {
     bankData,
   }) => {
     await mockApi<BankLogo>(page, '**/bank-connections/aspsps/logos/**', {url: LOGO});
+    await mockApi<BankConnectionAspsp[]>(page, `${API_URL}/bank-connections/aspsps`, [
+      {name: 'Commerzbank', country: 'DE', logoUrl: LOGO},
+    ]);
     const {files, question} = await askWhichAccount(page, bankData);
     await expect(
       question.getByText("Few of these transactions match what's already in Example Holder."),
     ).toBeVisible();
     const radios = question.getByRole('radio');
     await expect(radios).toHaveCount(4);
-    for (const radio of await radios.all()) await expect(radio).not.toBeChecked();
+    for (const radio of await allOf(radios)) await expect(radio).not.toBeChecked();
     const holderRow = question.getByRole('radio', {name: 'Example Holder', exact: true});
     await expect(holderRow).toHaveAccessibleDescription('Current account · ••4300 · Rabobank');
     const savings = question.getByRole('radio', {name: 'Rainy day'});
     await expect(savings).toHaveAccessibleDescription('Savings · ••1234 · Example Bank');
-    await expect(radios.filter({hasText: 'Imported'})).toHaveCount(1);
+    const importedRow = radios.filter({hasText: 'Imported'});
+    await expect(importedRow).toHaveCount(1);
     await expect(radios.last()).toHaveAccessibleName('A new account');
-    for (const row of [holderRow, savings])
+    for (const row of [holderRow, savings, importedRow])
       await expect(row.locator('img')).toHaveAttribute('src', LOGO);
     const continueButton = files.sheet.getByRole('button', {name: 'Continue'});
     await expect(continueButton).toBeDisabled();

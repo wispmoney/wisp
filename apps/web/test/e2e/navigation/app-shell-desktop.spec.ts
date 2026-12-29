@@ -10,11 +10,13 @@ import {
   settingsDialog,
   sidebar,
   test,
+  toDo,
   transactionList,
 } from '../../fixtures';
 import {EMPTY_REVIEW_COUNTS, errorReply, holdRequests, mockApi} from '../../utils/api-mocks';
-import {addHistory} from '../../utils/app-shell';
+import {addHistory, pinADay} from '../../utils/app-shell';
 import {
+  allOf,
   animationsSettled,
   atLargeText,
   atUsualText,
@@ -30,6 +32,7 @@ import {
   stateLines,
 } from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
+import {pinOnArrival} from '../../utils/placed';
 
 // Playwright: page.route misses requests a service worker answers.
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
@@ -85,7 +88,7 @@ test.describe('the top bar', () => {
     await addHistory(page, bankData);
   });
 
-  test('spans the window with the wordmark, every page with the uncategorized count, and Search and Settings at its end', async ({
+  test('spans the window with the wordmark, every page with the uncategorized count, and Search, To do and Settings at its end', async ({
     page,
   }) => {
     await page.goto('/');
@@ -106,9 +109,10 @@ test.describe('the top bar', () => {
       await expect(links.nth(index)).toHaveAccessibleName(name);
     await expect(settings).toHaveCount(1);
     const end = await boxOf(settings);
-    expect(end).toMatchObject({x: 1440 - 72 - 34, width: 34, height: 34});
-    const beside = await boxOf(search);
-    expect(beside.x + beside.width).toBe(end.x - 8);
+    expect(end).toMatchObject({x: 1440 - 72 - 36, width: 36, height: 36});
+    const [searchBox, toDoBox] = [await boxOf(search), await boxOf(toDo(page).button)];
+    expect(toDoBox.x + toDoBox.width).toBe(end.x - 12);
+    expect(searchBox.x + searchBox.width).toBe(toDoBox.x - 12);
     await expect(topBar.getByText('owner@example.com')).toHaveCount(0);
   });
 
@@ -120,7 +124,7 @@ test.describe('the top bar', () => {
         await page.setViewportSize({width, height: 700});
         await setTextSize(page, size);
         const links = sidebar(page).navigation.getByRole('link');
-        const places = async () => Promise.all((await links.all()).map(boxOf));
+        const places = async () => Promise.all((await allOf(links)).map(boxOf));
         const release = await holdRequests(page, REVIEW_COUNTS);
         await page.goto('/transactions');
         let before;
@@ -304,12 +308,12 @@ test.describe('the top bar', () => {
     const {settings, item, current} = sidebar(page);
     await expect(item('Trends')).toHaveAttribute('aria-current', 'page');
     await settings.click();
-    await expect(page).toHaveURL(/\/settings\/profile$/);
+    await expect(page).toHaveURL(/\/settings\/preferences$/);
     await expect(page).toHaveTitle('Settings · Wisp');
     await expect(settingsDialog(page).root).toBeVisible();
     const action = await themeColour(page, 'action');
     await expect(settings).toHaveAttribute('aria-current', 'page');
-    await expect(settings).toHaveCSS('background-color', action);
+    await expect(settings).toHaveCSS('color', action);
     expect(
       await settings.locator('span').evaluate((mark) => {
         const {height, bottom} = mark.getBoundingClientRect();
@@ -322,7 +326,7 @@ test.describe('the top bar', () => {
     await expect(page).toHaveURL(/\/trends(?:\?|$)/);
     await expect(settingsDialog(page).root).toHaveCount(0);
     await expect(settings).not.toHaveAttribute('aria-current');
-    await expect(settings).not.toHaveCSS('background-color', action);
+    await expect(settings).not.toHaveCSS('color', action);
     await expect(current).toHaveAccessibleName('Trends');
   });
 
@@ -438,26 +442,33 @@ test('crossing 1000px either way swaps the top bar and the dock and keeps the op
   }
 });
 
-test("with a mouse, another page opens at its top and Back returns the page column to a scrolled list's place", async ({
-  page,
-  bankData,
-}) => {
-  await page.setViewportSize({width: 1440, height: 900});
-  await addHistory(page, bankData);
-  await page.goto('/transactions');
-  const viewport = pageScroller(page);
-  const totals = transactionList(page).totals;
-  await expect(totals).toBeVisible();
-  await viewport.hover();
-  await page.mouse.wheel(0, 300);
-  await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(300);
-  await sidebar(page).item('Accounts').click();
-  await expect(page.getByRole('heading', {level: 1})).toHaveText('Accounts');
-  expect(await viewport.evaluate((element) => element.scrollTop)).toBe(0);
-  await page.goBack();
-  await expect(totals).toBeVisible();
-  await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(300);
-});
+for (const width of [1000, 1440])
+  test(`with a mouse at ${width}px, another page opens at its top and Back returns the page column to a scrolled list's place, its day pinned at once`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await addHistory(page, bankData);
+    await page.goto('/transactions');
+    const viewport = pageScroller(page);
+    const scrollTop = () => viewport.evaluate((element) => element.scrollTop);
+    const {totals} = transactionList(page);
+    await expect(totals).toBeVisible();
+    const {day, name, pin, pinnedAt} = await pinADay(page);
+    const left = await scrollTop();
+    expect(left).toBeGreaterThan(0);
+    await sidebar(page).item('Accounts').click();
+    await expect(page.getByRole('heading', {level: 1})).toHaveText('Accounts');
+    expect(await scrollTop()).toBe(0);
+    const arrival = await pinOnArrival(page, name);
+    await page.goBack();
+    const arrived = await arrival();
+    expect(arrived.pin).toBe(pin);
+    expect(arrived.firstSeenAt).toBeCloseTo(pinnedAt, 0);
+    await expect(totals).toBeVisible();
+    await expect.poll(scrollTop).toBe(left);
+    expect((await boxOf(day)).y).toBeCloseTo(pinnedAt, 0);
+  });
 
 test("with a mouse, the page column's bar runs to the bottom and stays clear of the Transactions search line pinned over it", async ({
   page,

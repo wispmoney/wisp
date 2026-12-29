@@ -9,7 +9,7 @@ import {
   verifyEmailForm,
 } from '../../fixtures';
 import {EmailUtils} from '../../utils/email-utils';
-import {withSearchParams} from '../../utils/url';
+import {LOGIN_PAGE, withSearchParams} from '../../utils/url';
 
 const verifyEmailChangeUrl = (params: object) => withSearchParams('/verify-email-change', params);
 
@@ -26,9 +26,11 @@ test.describe('Email Change Verification', () => {
 
         await expect(page.getByText("This link doesn't work or has expired")).toBeVisible();
         await expect(
-          page.getByText('Change your email again in Settings › Profile to get a new link.'),
+          page.getByText(
+            'Change your email again in Settings › Login and security to get a new link.',
+          ),
         ).toBeVisible();
-        await expect(page).toHaveURL('/settings/profile');
+        await expect(page).toHaveURL('/settings/login');
       });
 
       for (const {name, params} of invalidEmailChangeVerifySearchParams) {
@@ -65,7 +67,7 @@ test.describe('Email Change Verification', () => {
         await page.goto(verifyEmailChangeUrl(params));
 
         await expect(page.getByText('Log in to finish changing your email.')).toBeVisible();
-        await expect(page).toHaveURL((url) => url.pathname === '/login');
+        await expect(page).toHaveURL(LOGIN_PAGE);
         const redirect = new URL(page.url()).searchParams.get('redirect');
         expect(redirect).toBe(verifyEmailChangeUrl(params));
       });

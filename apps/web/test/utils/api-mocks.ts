@@ -8,13 +8,13 @@ import {
   expect,
 } from '@playwright/test';
 import {
+  type BankAccount,
   type BankAccountJoinCandidate,
   type BankAccountJoinUndoError,
   type BankConnection,
   type BankConnectionAspsp,
   type BankImportError,
   type BankSyncRun,
-  type BankTransactionBreakdown,
   type BankTransactionDayTotals,
   type BankTransactionReviewCounts,
   type BankTransactionTotals,
@@ -363,6 +363,18 @@ export function transformBankConnections(
   });
 }
 
+export function transformSavedAccount(
+  page: Page,
+  transform: (account: BankAccount) => BankAccount,
+) {
+  const url = /\/bank-connections\/[^/]+\/accounts\/[^/]+$/;
+  return routeMatching(page, url, {method: 'PATCH'}, async (route) => {
+    const response = await route.fetch();
+    const account = (await response.json()) as BankAccount;
+    await fulfillJson<BankAccount>(route, transform(account), response);
+  });
+}
+
 export const EMPTY_REVIEW_COUNTS: BankTransactionReviewCounts = {
   needsReview: 0,
   categorizationFailed: 0,
@@ -407,12 +419,8 @@ export async function mockEmptyHome(page: Page) {
   );
   await page.route('**/bank-transactions/breakdown?**', (route) => {
     const params = new URL(route.request().url()).searchParams;
-    const by = params.get('by') as BankTransactionBreakdown['by'];
-    const {scope, ...breakdown} = {...chart(route), by};
-    return fulfillJson<BankTransactionBreakdown | ScopedBankTransactionBreakdown>(
-      route,
-      by === 'allCategories' ? breakdown : {...breakdown, scope},
-    );
+    const by = params.get('by') as ScopedBankTransactionBreakdown['by'];
+    return fulfillJson<ScopedBankTransactionBreakdown>(route, {...chart(route), by});
   });
   await mockApi<BankTransactionReviewCounts>(
     page,

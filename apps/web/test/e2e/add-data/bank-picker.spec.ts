@@ -11,13 +11,20 @@ import {
   APP_ORIGIN_HEADERS,
   addDataPage,
   expect,
-  sidebar,
+  openStatementStep,
   statementImport,
   test,
 } from '../../fixtures';
 import {errorReply, holdRequests, mockApi} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
-import {CHECKING, importSummary, mockFileImport, refused, sentForm} from '../../utils/file-import';
+import {
+  CHECKING,
+  TODAY,
+  importSummary,
+  mockFileImport,
+  refused,
+  sentForm,
+} from '../../utils/file-import';
 import {animationsSettled, boxOf, layoutShifts, setTextSize} from '../../utils/layout';
 import {
   UNKNOWN_TABLE,
@@ -36,7 +43,7 @@ const DUTCH = BANK_LIST.filter((bank) => bank.country === 'NL');
 const FRENCH = BANK_LIST.filter((bank) => bank.country === 'FR');
 const SEVERAL_COUNTRIES = BANK_LIST.filter((bank) => bank.country === null);
 const UNTESTED =
-  'No file from this bank has been read before. You may have to check its columns once.';
+  "Files from this bank haven't been tested yet. You may have to check the columns once.";
 const DONT_SAVE_IN_EXCEL =
   "If you open the file in Excel, don't save it. Excel can change the dates.";
 const ONLY_ON_WEBSITE =
@@ -48,9 +55,8 @@ const PICKER = 'Find your bank';
 
 async function openPicker(page: Page) {
   await page.goto('/accounts');
-  await sidebar(page).addData.click();
+  await openStatementStep(page);
   const sheet = addDataPage(page).root;
-  await sheet.getByRole('button', {name: /^Add a statement/}).click();
   await expect(sheet.getByRole('heading', {name: PICKER})).toBeVisible();
   await animationsSettled(sheet);
   return sheet;
@@ -193,14 +199,15 @@ test.describe('the bank picker in Add data', () => {
     page,
     freshAccount: _account,
   }) => {
+    await page.clock.setFixedTime(TODAY);
     await page.setViewportSize({width: 1440, height: 900});
     await mockFileImport(page, {
       imports: [
-        importSummary({bankId: RABOBANK.id, createdAt: '2026-10-02T09:00:00.000Z'}),
+        importSummary({bankId: RABOBANK.id, createdAt: '2025-10-02T09:00:00.000Z'}),
         importSummary({
           id: '00000000-0000-4000-8000-000000000502',
           layout: 'ing-nl',
-          createdAt: '2026-11-28T09:00:00.000Z',
+          createdAt: '2026-10-28T09:00:00.000Z',
         }),
       ],
     });
@@ -214,8 +221,8 @@ test.describe('the bank picker in Add data', () => {
     const sheet = addDataPage(page).root;
     const own = sheet.getByRole('region', {name: 'Your banks'}).getByRole('button');
     await expect(own).toHaveText([
-      /ING\s*Last imported 28 Nov 2026$/,
-      /Rabobank\s*Last imported 2 Oct 2026$/,
+      /ING\s*Last imported 28 Oct$/,
+      /Rabobank\s*Last imported 2 Oct 2025$/,
     ]);
     await own.first().click();
     await expect(addDataPage(page).heading('Get your file from ING')).toBeFocused();

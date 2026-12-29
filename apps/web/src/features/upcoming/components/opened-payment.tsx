@@ -20,7 +20,7 @@ type ShowHeader = (header: Header | undefined) => void;
 export function PanelLayer({
   headerRef,
   ...layer
-}: LayerProps & {headerRef: RefObject<ShowHeader | null>}) {
+}: Omit<LayerProps, 'field'> & {headerRef: RefObject<ShowHeader | null>}) {
   const [header, setHeader] = useState<Header>();
   useImperativeHandle(headerRef, () => setHeader, []);
   return <Layer {...layer} {...header} />;

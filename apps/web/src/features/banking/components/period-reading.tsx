@@ -2,7 +2,9 @@ import {Link} from '@tanstack/react-router';
 import {ChevronRight} from 'lucide-react';
 import {type ReactNode, useMemo} from 'react';
 
+import {EmptyChart} from '@/components/charts/empty-chart';
 import type {ZeroLine} from '@/components/charts/value-scale';
+import type {EmptyWords} from '@/components/core/empty-text';
 import {HoldRoom} from '@/components/core/hold-room';
 import {WordBone} from '@/components/core/line-bone';
 import {Total, TotalBone} from '@/components/core/total';
@@ -21,6 +23,7 @@ import {type ReadingDay, type ReadingDays, longestFigure} from '../utils/reading
 import type {ShownPeriod} from '../utils/shown-period';
 import type {DayLinks} from './day-by-day';
 import {FigureBesideReset, Reason} from './figure-beside-reset';
+import {ReadingHead} from './reading-head';
 import {type LineWords, ReadingLine} from './reading-line';
 
 export type ReadingWords = LineWords & {figure?: (day: string) => string};
@@ -51,6 +54,7 @@ type PeriodReadingProps = {
   hasNoChart?: boolean;
   inFigurePlace?: (day: ReadingDay) => ReactNode;
   delta: (day: ReadingDay | undefined) => ReactNode;
+  nothing?: EmptyWords;
   children?: (day: ReadingDay | undefined) => ReactNode;
 };
 
@@ -85,6 +89,7 @@ export function PeriodReading({
   hasNoChart = false,
   inFigurePlace,
   delta,
+  nothing,
   children,
 }: PeriodReadingProps) {
   const linkFrom = useOpenerLinks(part);
@@ -102,8 +107,8 @@ export function PeriodReading({
     [currency, days, hidden, roomFor],
   );
 
-  const read = (
-    <>
+  const head = (
+    <ReadingHead>
       {above &&
         (isRoomKnown ? (
           above(isRead ? day : null)
@@ -133,6 +138,22 @@ export function PeriodReading({
         onReset={pickedDay.reset}
       />
       {delta(day)}
+    </ReadingHead>
+  );
+  if (nothing)
+    return (
+      <EmptyChart
+        {...nothing}
+        room={head}
+        dates={daysBetween(period.start, period.end).map((date) => ({
+          key: date,
+          label: nameOf(date),
+        }))}
+      />
+    );
+  const read = (
+    <>
+      {head}
       <ReadingLine
         name={`${view}-chart`}
         part={part}
@@ -233,17 +254,16 @@ function ReadingFigure({
       {figure()}
     </FigureBesideReset>
   );
-  const room = [
-    figureRoom,
-    ...reasonRoom.map((words) => (
-      <FigureBesideReset key={words}>
-        <Reason>{words}</Reason>
-      </FigureBesideReset>
-    )),
-  ];
+  const room = [figureRoom, ...reasonRoom.map((words) => <ReasonRoom key={words} words={words} />)];
   return (
     <div className={cn('grid min-h-reading', isAtRest ? 'items-end' : 'items-center')}>
       <HoldRoom room={room}>{line}</HoldRoom>
     </div>
   );
 }
+
+export const ReasonRoom = ({words}: {words: string}) => (
+  <FigureBesideReset>
+    <Reason>{words}</Reason>
+  </FigureBesideReset>
+);

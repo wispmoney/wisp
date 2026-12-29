@@ -3,8 +3,6 @@ import {
   type Account,
   type AiAllowance,
   type BankImportList,
-  type BankTransactionBreakdown,
-  type BankTransactionBreakdownPart,
   type BankTransactionCategory,
   type BankTransactionReviewCounts,
   type ImportReminderList,
@@ -27,17 +25,11 @@ import {
   API_URL,
   APP_ORIGIN_HEADERS,
   expect,
-  profileSettings,
+  loginSettings,
   settingsDialog,
   test,
 } from '../../fixtures';
-import {
-  fulfillJson,
-  holdRequests,
-  mockApi,
-  mockBankConnections,
-  worstCaseReply,
-} from '../../utils/api-mocks';
+import {holdRequests, mockApi, mockBankConnections} from '../../utils/api-mocks';
 import {IMPORTED_FILES, importSummary} from '../../utils/file-import';
 import {
   animationsSettled,
@@ -99,13 +91,13 @@ function demoBankData(): TestBankDataRequest {
 }
 
 type Shown = {
-  allowance: AiAllowance;
+  allowanceWords: string;
   waitingLinks: number;
   card: string;
 };
 
 const demo: Shown = {
-  allowance: {left: 20_000, max: 20_000, dailyRefill: 100},
+  allowanceWords: 'The AI can categorize 20,000 more transactions.',
   waitingLinks: 0,
   card: 'Example Card',
 };
@@ -115,19 +107,9 @@ const worstCase = {
     email: 'bartholomew.fitzgerald@northwind-industries-holdings.example.com',
     timeZone: 'America/Argentina/Buenos_Aires',
   }),
-  years: Array.from({length: 20}, (_, year): Counts => ({
-    GROCERIES: 6420 + year,
-    INCOME: 26,
-    TRANSFER_IN: 52,
-    HOUSING_AND_UTILITIES: 480,
-    TAXES_AND_GOVERNMENT: 120,
-    GIFTS_AND_DONATIONS: 75,
-    LOANS_AND_DEBT: 60,
-    CASH_WITHDRAWAL: 40,
-    UNCATEGORIZED: 4999,
-    ...(year === 0 ? {EDUCATION: 1} : {}),
-  })),
   allowance: {left: 0, max: 1_000_000, dailyRefill: 25_000} satisfies AiAllowance,
+  allowanceWords:
+    'The AI can categorize 0 more transactions. Every day 25,000 are added, up to 1,000,000.',
   waiting: {waiting: 987_654, waitingUntil: '2026-12-05', waitingLast: '2027-03-14'},
   waitingLinks: 1,
   waitingEmail: {
@@ -169,30 +151,6 @@ async function expectSettingsFits(settings: Locator) {
     .toEqual([]);
 }
 
-function breakdown(years: Counts[], today: string): BankTransactionBreakdown {
-  const first = Number(today.slice(0, 4)) - years.length + 1;
-  return {
-    baseCurrency: 'EUR',
-    interval: 'year',
-    by: 'allCategories',
-    periods: years.map((counts, index) => {
-      const parts: BankTransactionBreakdownPart[] = Object.entries(counts).map(([key, count]) => ({
-        key,
-        label: key,
-        amount: (count * 10).toFixed(2),
-        count,
-      }));
-      return {
-        start: `${first + index}-01-01`,
-        end: index === years.length - 1 ? today : `${first + index}-12-31`,
-        complete: index < years.length - 1,
-        total: parts.reduce((sum, part) => sum + Number(part.amount), 0).toFixed(2),
-        parts,
-      };
-    }),
-  };
-}
-
 const smallTargets = (root: Locator) =>
   root.evaluate((element) =>
     Array.from(element.querySelectorAll<HTMLElement>('a, button:not([role="switch"])'))
@@ -225,10 +183,10 @@ async function expectDesktopColumns(settings: Locator, width: number) {
   if (width < 1000) return;
   const list = await boxOf(settings.getByRole('navigation', {name: 'Settings sections'}));
   const title = await boxOf(settings.getByRole('heading', {level: 1, name: 'Settings'}));
-  const section = await boxOf(settings.getByRole('heading', {level: 2, name: 'Profile'}));
+  const section = await boxOf(settings.getByRole('heading', {level: 2, name: 'Preferences'}));
   expect(section.x).toBeGreaterThan(list.x + list.width);
   expect(section.y).toBeCloseTo(title.y, 0);
-  const values = await boxOf(settings.getByRole('button', {name: /^Email /}));
+  const values = await boxOf(settings.getByRole('button', {name: /^Main currency /}));
   expect(values.x + values.width - section.x).toBeLessThanOrEqual(620);
 }
 
@@ -247,7 +205,7 @@ async function expectSettingsScreensFit(
     name,
     width,
     theme,
-    allowance,
+    allowanceWords,
     waitingLinks,
     card,
   }: Shown & {
@@ -257,20 +215,20 @@ async function expectSettingsScreensFit(
   },
 ) {
   const settings = settingsDialog(page).root;
-  const profile = profileSettings(page);
+  const login = loginSettings(page);
 
   await expectPhoneSectionList(page, settings, `${name}-${theme}`, width);
 
-  await page.goto('/settings/profile');
+  await page.goto('/settings/preferences');
   await expectTheme(page, theme);
-  await expect(profile.changeEmail).toBeVisible();
+  await expect(page.getByRole('radio', {name: 'System'})).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   await animationsSettled(settings);
-  await capture(page, `profile-${name}-${theme}-${width}`);
+  await capture(page, `preferences-${name}-${theme}-${width}`);
   await expectNoHorizontalOverflow(page);
   const actions = [];
-  for (const action of [profile.changeEmail, profile.timeZone]) {
-    const button = await boxOf(action);
+  for (const name of [/^Main currency /, /^Month start /, /^Time zone /]) {
+    const button = await boxOf(settings.getByRole('button', {name}));
     actions.push({width: Math.round(button.width), right: Math.round(button.x + button.width)});
   }
   expect.soft(new Set(actions.map((action) => JSON.stringify(action))).size).toBe(1);
@@ -280,14 +238,6 @@ async function expectSettingsScreensFit(
 
   await atLargeText(page, async () => {
     await expectSettingsFits(settings);
-    await profile.changeEmail.click();
-    await expect(profile.emailForm).toBeVisible();
-    await animationsSettled(profile.emailForm);
-    await capture(page, `change-email-form-${name}-${theme}-${width}`);
-    await expectSettingsFits(profile.emailForm);
-    expect.soft(await smallTargetsOnPhone(profile.emailForm, width)).toEqual([]);
-    await settingsDialog(page).closeForm.click();
-    await expect(profile.emailForm).toBeHidden();
     for (const {view, title} of [
       {view: 'edit-time-zone', title: 'Time zone'},
       {view: 'edit-reporting-currency', title: 'Main currency'},
@@ -309,13 +259,23 @@ async function expectSettingsScreensFit(
     }
   });
 
-  await page.goto('/settings/appearance');
-  await expect(page.getByRole('radio', {name: 'System'})).toBeVisible();
+  await page.goto('/settings/login');
+  await expect(login.changeEmail).toBeVisible();
   await animationsSettled(settings);
-  await capture(page, `appearance-${name}-${theme}-${width}`);
+  await capture(page, `login-${name}-${theme}-${width}`);
   await expectNoHorizontalOverflow(page);
-  await atLargeText(page, () => expectSettingsFits(settings));
   expect.soft(await smallTargetsOnPhone(settings, width)).toEqual([]);
+  await atLargeText(page, async () => {
+    await expectSettingsFits(settings);
+    await login.changeEmail.click();
+    await expect(login.emailForm).toBeVisible();
+    await animationsSettled(login.emailForm);
+    await capture(page, `change-email-form-${name}-${theme}-${width}`);
+    await expectSettingsFits(login.emailForm);
+    expect.soft(await smallTargetsOnPhone(login.emailForm, width)).toEqual([]);
+    await settingsDialog(page).closeForm.click();
+    await expect(login.emailForm).toBeHidden();
+  });
 
   await page.goto('/settings/notifications');
   await expect(
@@ -329,9 +289,7 @@ async function expectSettingsScreensFit(
 
   await page.goto('/settings/categorization');
   await expect(settings.getByRole('switch', {name: 'Categorize with AI'})).toBeVisible();
-  await expect(settings).toContainText(
-    `${allowance.left.toLocaleString('en-US')} of ${allowance.max.toLocaleString('en-US')} transactions left. It refills by ${allowance.dailyRefill.toLocaleString('en-US')} a day.`,
-  );
+  await expect(settings).toContainText(allowanceWords);
   await expect(settings.getByRole('link', {name: / waiting$/})).toHaveCount(waitingLinks);
   await capture(page, `categorization-${name}-${theme}-${width}`);
   await expectNoHorizontalOverflow(page);
@@ -375,6 +333,7 @@ test.describe('against worst-case replies', () => {
         pending: worstCase.waitingEmail,
       });
       await mockApi<Session[]>(page, '**/auth/sessions', []);
+      await mockApi<PersonalAccessToken[]>(page, `${API_URL}/personal-access-tokens`, []);
       await mockApi<AiAllowance>(page, '**/accounts/me/ai-allowance', worstCase.allowance);
       await mockApi<ReportingCurrency>(page, '**/reporting-currency', CURRENCY);
       await mockApi<NotificationSettings>(page, `${API_URL}/notifications`, {
@@ -404,17 +363,7 @@ test.describe('against worst-case replies', () => {
         ...HOME_REVIEW_COUNTS,
         ...worstCase.waiting,
       });
-      await worstCaseReply(page, '**/bank-transactions/breakdown?**', (route) => {
-        const today = new URL(route.request().url()).searchParams.get('to')!;
-        return fulfillJson<BankTransactionBreakdown>(route, breakdown(worstCase.years, today));
-      });
       await expectSettingsScreensFit(page, {...worstCase, name: 'worst-case', width, theme});
-      await page.goto('/settings');
-      const address = settingsDialog(page).section('Profile').getByText(worstCase.account.email);
-      await atLargeText(page, async () => {
-        const hidden = await address.evaluate((text) => text.scrollHeight - text.clientHeight);
-        expect(hidden, 'the address shows in full').toBeLessThanOrEqual(1);
-      });
       expect(errors).toEqual([]);
     });
   }
@@ -449,7 +398,7 @@ test.describe('against worst-case replies', () => {
     {width: 320, theme: 'light'},
     {width: 320, theme: 'dark'},
   ] as const) {
-    test(`Security, its password form and a device's confirmation fit long devices at ${width}px in ${theme} at 150% text`, async ({
+    test(`Login and security, its password form and a device's confirmation fit long devices at ${width}px in ${theme} at 150% text`, async ({
       page,
     }) => {
       await page.setViewportSize({width, height: 900});
@@ -459,8 +408,10 @@ test.describe('against worst-case replies', () => {
         twoFactorEnabled: true,
       });
       await mockApi<Session[]>(page, '**/auth/sessions', worstSessions);
+      await mockApi<PersonalAccessToken[]>(page, `${API_URL}/personal-access-tokens`, []);
+      await mockApi<PendingEmailChange>(page, '**/auth/change-email', {pending: null});
       const settings = settingsDialog(page).root;
-      await page.goto('/settings/security');
+      await page.goto('/settings/login');
       await expectTheme(page, theme);
       const devices = settings.getByRole('region', {name: 'Logged-in devices'});
       await expect(devices.getByRole('listitem')).toHaveCount(2);
@@ -550,7 +501,7 @@ test.describe('against worst-case replies', () => {
     {width: 320, theme: 'light'},
     {width: 320, theme: 'dark'},
   ] as const) {
-    test(`Your data and Integrations, the new token form and a token's confirmation fit long names at ${width}px in ${theme} at 150% text`, async ({
+    test(`Your data and Connected apps, the new token form and a token's confirmation fit long names at ${width}px in ${theme} at 150% text`, async ({
       page,
     }) => {
       await page.setViewportSize({width, height: 900});
@@ -617,7 +568,7 @@ test.describe('against worst-case replies', () => {
         await over.getByRole('button', {name: 'Cancel', exact: true}).click();
         await expect(over).toBeHidden();
 
-        await settings.getByRole('button', {name: 'Show steps', exact: true}).click();
+        await settings.getByRole('button', {name: 'Connect an AI tool', exact: true}).click();
         await expect(settings.getByRole('figure', {name: 'Server URL'})).toBeVisible();
         await capture(page, `connect-steps-${theme}-${width}`);
         await expectSettingsFits(settings);

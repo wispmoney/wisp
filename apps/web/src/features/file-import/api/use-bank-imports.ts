@@ -20,9 +20,11 @@ export const bankImportQueryKeys = {
 const isImportSwitchedOff = (error: unknown) =>
   error instanceof HttpError && !(error instanceof NetworkError) && error.status === 404;
 
+export const readBankImports = () => api.get<BankImportList>('/bank-imports');
+
 export const bankImportsQueryOptions = queryOptions({
   queryKey: bankImportQueryKeys.list,
-  queryFn: () => api.get<BankImportList>('/bank-imports'),
+  queryFn: readBankImports,
   retry: (failureCount, error) =>
     !isImportSwitchedOff(error) &&
     !isAuthError(error) &&
@@ -43,8 +45,7 @@ export function useBankImports() {
   } = useQuery(bankImportsQueryOptions);
   const data = list?.imports;
   const state = importState(data !== undefined, error);
-  const mapper = list?.mapper ?? false;
-  return {data, isPlaceholderData, error, isError, isFetching, fetchStatus, refetch, state, mapper};
+  return {data, isPlaceholderData, error, isError, isFetching, fetchStatus, refetch, state};
 }
 
 function importState(loaded: boolean, error: unknown): 'on' | 'off' | 'unknown' {
@@ -58,6 +59,7 @@ export function invalidateAfterImportChange(queryClient: QueryClient) {
   return Promise.all([
     queryClient.invalidateQueries({queryKey: bankQueryKeys.connections}),
     queryClient.invalidateQueries({queryKey: bankImportQueryKeys.list}),
+    queryClient.invalidateQueries({queryKey: bankQueryKeys.joinCandidates}),
     queryClient.invalidateQueries({queryKey: IMPORT_REMINDERS_KEY}),
     queryClient.invalidateQueries({queryKey: CURRENT_ACCOUNT_KEY}),
     invalidateBankDerivedData(queryClient),

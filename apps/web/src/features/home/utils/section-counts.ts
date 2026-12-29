@@ -25,8 +25,6 @@ const FIRST = {
   chosenCategoriesRoom: 0,
   chosenLatest: -1,
   chosenLatestRoom: 0,
-  needs: 0,
-  needsRoom: 0,
   standsOut: 3,
   standsOutRoom: 0,
   standsOutSectionRoom: 0,
@@ -78,7 +76,6 @@ export const roomOf = (element: HTMLElement) =>
 
 const COUNT_OF = {
   categories: 'categories',
-  needs: 'needs',
   standsOut: 'standsOut',
   coming: 'due',
   latest: 'latest',
@@ -88,6 +85,17 @@ export const hasSectionCounts = (sections: HomeSectionKey[]) =>
   hasRowCounts(
     PAGE,
     sections.map((section) => COUNT_OF[section]),
+  );
+
+const CHOSEN_COUNT_OF: Partial<Record<HomeSectionKey, keyof SectionCounts>> = {
+  categories: 'chosenCategories',
+  latest: 'chosenLatest',
+};
+
+export const hasChosenCounts = (sections: HomeSectionKey[]) =>
+  hasRowCounts(
+    PAGE,
+    sections.map((section) => CHOSEN_COUNT_OF[section] ?? COUNT_OF[section]),
   );
 
 export const hasAccountCount = () => hasRowCounts(PAGE, ['accounts']);

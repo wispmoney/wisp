@@ -16,7 +16,7 @@ export function SidePlace({
         ref={ref}
         className={
           isOpen
-            ? 'sticky top-page-top flex max-h-side-height min-h-0 flex-col self-start'
+            ? 'sticky top-page-top flex max-h-side-height min-h-0 flex-col self-start has-data-fills:h-side-height'
             : 'hidden'
         }
       >

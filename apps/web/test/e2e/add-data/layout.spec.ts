@@ -199,12 +199,17 @@ test.describe('Add data', () => {
       test.setTimeout(45_000);
       await page.setViewportSize({width, height: 800});
       await storeTheme(page, theme);
+      await mockBankConnections(page, () => [longConnection(null)]);
       await page.goto('/accounts');
       await expectTheme(page, theme);
       await sidebar(page).addData.click();
       const {root, start, heading, connect, importStatements, back, bankSearch} = addDataPage(page);
       await expect(start).toBeFocused();
       await expectWhole(page);
+      await atLargeText(page, async () => {
+        const [bank, statement] = await Promise.all([connect, importStatements].map(boxOf));
+        expect(bank.height).toBeCloseTo(statement.height, 0);
+      });
       await expectAccessible(page);
 
       await connect.click();

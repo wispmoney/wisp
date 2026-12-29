@@ -22,24 +22,21 @@ import {
   reportRateLimit,
   reportSessionExpired,
 } from '@/utils/api';
-import {forgetConnectingBank} from '@/utils/connecting-bank';
 import {trackRefreshes} from '@/utils/last-refresh';
 import {dropSavedData, isAccountQuery} from '@/utils/offline-storage';
 import {pageLanded} from '@/utils/page-changes';
-import {forgetReturnPage, keepPageForLogin, keepTabAccount} from '@/utils/return-page';
+import {forgetReturnPage, keepPageForLogin} from '@/utils/return-page';
 import {OFFLINE_LIMIT_MS, loadedThisPage} from '@/utils/saved-data';
+import {forgetTabVisit, noteTabAccount} from '@/utils/tab-account';
 import {confirmSaved} from '@/utils/vibration';
 
-import {router} from './router';
+import {router, shownAddress} from './router';
 
 declare module '@tanstack/react-query' {
   interface Register {
     mutationMeta: {savesChange?: boolean};
   }
 }
-
-const noteTabAccount = (account: Account) =>
-  keepTabAccount(account.isEmailVerified ? account.id : null);
 
 function changeAccount(account: Account | null) {
   changeSession(!!account);
@@ -57,23 +54,25 @@ function changeAccount(account: Account | null) {
 
 function rememberPageShown() {
   const account = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
-  if (account) noteTabAccount(account);
-  keepPageForLogin(router.state.location);
+  const isOfAnother = !!account && noteTabAccount(account).isAnother;
+  keepPageForLogin({href: isOfAnother ? '/' : shownAddress()});
+}
+
+export function startAfreshForAnother(account: Account) {
+  if (noteTabAccount(account).isAnother)
+    void router.navigate({to: '/', replace: true, ignoreBlocker: true});
 }
 
 export function signIn(account: Account) {
-  forgetReturnPage();
   noteTabAccount(account);
+  forgetReturnPage();
   changeAccount(account);
   announceAccountChange(account.id);
 }
 
 export function signOutHere({expired = false} = {}) {
   if (expired) rememberPageShown();
-  else {
-    forgetReturnPage();
-    forgetConnectingBank();
-  }
+  else forgetTabVisit();
   changeAccount(null);
   void router.navigate({to: '/login', replace: expired});
 }
@@ -133,16 +132,17 @@ const handleQueryError = (error: Error, query: Query<unknown, unknown, unknown, 
 const handleQuerySuccess = (data: unknown, query: Query<unknown, unknown, unknown, QueryKey>) => {
   if (!isAccountQuery(query)) return;
   const account = data as Account;
-  noteTabAccount(account);
-  if (router.options.context.isAuthenticated !== false) return;
-  router.update({
-    context: {
-      ...router.options.context,
-      isAuthenticated: true,
-      isEmailVerified: account.isEmailVerified,
-    },
-  });
-  void router.invalidate();
+  if (router.options.context.isAuthenticated === false) {
+    router.update({
+      context: {
+        ...router.options.context,
+        isAuthenticated: true,
+        isEmailVerified: account.isEmailVerified,
+      },
+    });
+    void router.invalidate();
+  }
+  startAfreshForAnother(account);
 };
 
 // apps/web/docs/frontend-conventions.md, "Feedback: one message per event": an awaited rate-limited read gets the

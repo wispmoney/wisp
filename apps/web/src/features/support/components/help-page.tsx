@@ -68,33 +68,33 @@ const ANSWERS: Answer[] = [
     question: 'Someone else may have logged in',
     answer: (
       <>
-        Change your password in <Name>Security</Name>. That logs out your other devices, and your
-        access tokens stop working. Then turn on two-factor authentication (2FA).
+        Change your password in <Name>Login and security</Name>. That logs out your other devices,
+        and your access tokens stop working. Then turn on two-factor authentication (2FA).
       </>
     ),
-    link: {label: 'Open Security', to: '/settings/security'},
+    link: {label: 'Open Login and security', to: '/settings/login'},
   },
   {
     question: "I can't get to my authenticator app",
     answer: (
       <>
         Log in with one of the backup codes you saved when you turned on two-factor authentication.
-        Each code works once. Then, in <Name>Security</Name>, turn two-factor authentication off and
-        on again to set it up in an app you can use. Without a backup code, email {SUPPORT_EMAIL}{' '}
-        from your account&apos;s address.
+        Each code works once. Then, in <Name>Login and security</Name>, turn two-factor
+        authentication off and on again to set it up in an app you can use. Without a backup code,
+        email {SUPPORT_EMAIL} from your account&apos;s address.
       </>
     ),
-    link: {label: 'Open Security', to: '/settings/security'},
+    link: {label: 'Open Login and security', to: '/settings/login'},
   },
   {
     question: 'How do I change my email address?',
     answer: (
       <>
-        Change it in <Name>Profile</Name>. A link goes to the new address, and the change takes
-        effect when you open it.
+        Change it in <Name>Login and security</Name>. A link goes to the new address, and the change
+        takes effect when you open it.
       </>
     ),
-    link: {label: 'Open Profile', to: '/settings/profile'},
+    link: {label: 'Open Login and security', to: '/settings/login'},
   },
   {
     question: 'How do I stop the AI from categorizing my transactions?',

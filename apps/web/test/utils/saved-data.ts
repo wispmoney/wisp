@@ -15,7 +15,7 @@ export const readSavedData = (page: Page) =>
     SAVED_DATA_KEY,
   );
 
-// Radix: an open modal hides the header status from assistive tech but not from sight.
+// Base UI: an open modal hides the header status from assistive tech but not from sight.
 export const offlineStatus = (page: Page) =>
   page.getByRole('status', {includeHidden: true}).filter({hasText: /^Offline/, visible: true});
 
@@ -47,6 +47,9 @@ export async function waitForOfflineShell(page: Page) {
 }
 
 export const flushPersistence = (page: Page) => page.clock.runFor(1000);
+
+export const readTabStorage = (page: Page) =>
+  page.evaluate(() => JSON.stringify({...sessionStorage}));
 
 export const refocus = (page: Page) =>
   page.evaluate(() => {

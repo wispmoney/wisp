@@ -57,12 +57,12 @@ const LONG_NAMES = ['first', 'second'].map(
     `Mammoth Community Household Maintenance Membership Women Warehouse Commemoration Management, ${end}`,
 );
 const cutTexts = (rows: Locator) =>
-  rows.locator('span').evaluateAll((texts) =>
+  rows.locator('span').evaluateAll((texts: HTMLElement[]) =>
     texts
       .filter((text) => {
-        const {height} = text.getBoundingClientRect();
+        const {offsetHeight: height} = text;
         text.style.webkitLineClamp = 'none';
-        return text.getBoundingClientRect().height > height;
+        return text.offsetHeight > height;
       })
       .map((text) => text.textContent),
   );

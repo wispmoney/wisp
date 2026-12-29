@@ -33,10 +33,23 @@ const OFFLINE = offlineReason('save');
 const DeviceNote = ({children}: {children: ReactNode}) => (
   <div className='py-3.5 font-text'>
     <p className='text-row text-ink'>{LABEL}</p>
-    <p role='status' className='mt-0.75 text-detail text-balance text-ink-quiet'>
+    <p role='status' className='mt-0.75 text-detail text-pretty text-ink-quiet'>
       {children}
     </p>
   </div>
+);
+
+const FAILURE_ROOM = {text: undefined, room: FAILURES};
+
+export const BankAlertsLoading = ({still}: {still?: boolean}) => (
+  <Switch
+    loading
+    still={still}
+    label={LABEL}
+    detail={DETAIL}
+    lineRoom={OFFLINE}
+    failure={FAILURE_ROOM}
+  />
 );
 
 function currentPermission(): NotificationPermission | null {
@@ -68,9 +81,8 @@ export function BankAlerts({settings}: {settings?: NotificationSettings}) {
         trigger={
           <Row
             look='wrapped'
-            title={
-              <span className='text-action'>Add Wisp to your home screen to get notifications</span>
-            }
+            action
+            title='Add Wisp to your home screen to get notifications'
             detail='Then open Wisp from there to turn them on.'
           />
         }
@@ -84,10 +96,7 @@ export function BankAlerts({settings}: {settings?: NotificationSettings}) {
         browser or device settings, then reopen this page.
       </DeviceNote>
     );
-  if (!settings || !publicKey || device.isPending)
-    return (
-      <Switch loading label={LABEL} detail={DETAIL} lineRoom={OFFLINE} failure={failure.inPlace} />
-    );
+  if (!settings || !publicKey || device.isPending) return <BankAlertsLoading />;
 
   const {bankConnections} = settings.preferences;
   const change = async (on: boolean) => {

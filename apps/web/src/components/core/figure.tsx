@@ -9,7 +9,7 @@ const LOOK = {
   figure:
     'figure-display-even font-figure text-figure fit-figure tabular-nums wide:text-figure-wide wide:fit-figure-wide',
   'step-count': 'figure-display-even font-figure text-step-count fit-step-count tabular-nums',
-  portfolio: 'font-text text-portfolio fit-portfolio tabular-nums',
+  portfolio: 'font-text text-portfolio fit-portfolio min-h-portfolio-line tabular-nums',
   stat: 'font-text text-stat fit-stat leading-stat-line tabular-nums',
   amount: 'font-text text-amount fit-amount tabular-nums',
   meta: 'font-text fit-meta tabular-nums',
@@ -19,6 +19,7 @@ const LOOK = {
   delta: 'font-text fit-delta tabular-nums',
   link: 'font-text fit-link',
   detail: 'font-text fit-detail tabular-nums',
+  'table-cell': 'font-text fit-row tabular-nums wide:fit-detail',
 } as const;
 
 export function Figure({

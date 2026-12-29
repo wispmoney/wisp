@@ -1,11 +1,14 @@
 import {
   Bell,
   Check,
+  ChevronRight,
+  CircleSlash2,
   CloudOff,
   FileQuestion,
   Inbox,
   Landmark,
   Link2Off,
+  Plus,
   Receipt,
   ScanFace,
   Search,
@@ -15,7 +18,9 @@ import {
 } from 'lucide-react';
 import {type ComponentProps, Fragment, type ReactNode, useId, useState} from 'react';
 
+import {EmptyChart} from '@/components/charts/empty-chart';
 import {Button, ButtonLink, InlineAnchor, InlineLink} from '@/components/core/button';
+import {EmptyText, EmptyTextRoom} from '@/components/core/empty-text';
 import {FactsList} from '@/components/core/facts-list';
 import {FailedLineRoom, FailedLoad} from '@/components/core/failed-load';
 import {RowField} from '@/components/core/field';
@@ -47,6 +52,7 @@ import {Switch} from '@/components/core/switch';
 import {TaskRow} from '@/components/core/task-row';
 import {BandMessage} from '@/components/shared/band-message';
 import {SpendingRow} from '@/features/banking/components/spending-row';
+import {TagLabel} from '@/features/banking/components/tag-label';
 import {noDataYet} from '@/features/banking/utils/awaited-banks';
 import {HttpError, NetworkError} from '@/utils/api';
 import {cn} from '@/utils/cn';
@@ -141,6 +147,14 @@ function PropertyRows() {
             label='Category'
             mark={<Mark size='cell' icon={<ShoppingBasket />} />}
             value='Groceries'
+            onClick={nothing}
+          />
+          <PropertyRow
+            data-sample='property-icon'
+            label='In totals'
+            mark={<CircleSlash2 aria-hidden className='size-4 shrink-0 icon-stroke' />}
+            markSize='icon'
+            value='Left out'
             onClick={nothing}
           />
           <PropertyRow
@@ -244,6 +258,17 @@ function PropertyRows() {
             onClick={nothing}
           />
           <PropertyRow data-sample='property-unbroken' label='Reference' value={UNBROKEN} />
+          <PropertyRow
+            labelWraps
+            data-sample='property-label-wraps'
+            label={<TagLabel wraps tag={{name: 'Example trip', color: 'blue'}} size='choice' />}
+            value='12 transactions'
+          />
+          <PropertyRow
+            labelWraps
+            label={<TagLabel wraps tag={{name: LONG_NAME, color: 'blue'}} size='choice' />}
+            value='12 transactions'
+          />
           <PropertyRow label={LONG_NAME} value='−IDR 1,234,567,890.12' />
           <PropertyRow
             top
@@ -429,6 +454,27 @@ const linkRows = (titles: string[]) =>
 function LinkRows() {
   return (
     <Specimens>
+      <Specimen state='A row that adds one, above the ones there are'>
+        <Row
+          action
+          data-sample='row-action'
+          leading={<Plus aria-hidden className='-ml-0.75 size-soft-glyph shrink-0 icon-stroke' />}
+          title='New tag'
+        />
+        <Row
+          look='wrapped'
+          icon={<ChevronRight />}
+          data-sample='row-tag'
+          title={<TagLabel size='choice' tag={{name: 'Example trip', color: 'teal'}} />}
+          value='12'
+        />
+        <Row
+          look='wrapped'
+          icon={<ChevronRight />}
+          title={<TagLabel size='choice' tag={{name: LONG_NAME, color: 'teal'}} />}
+          value='12'
+        />
+      </Specimen>
       <Specimen state='Rows that open a page'>
         <RowLink
           data-sample='row-link'
@@ -468,7 +514,7 @@ function LinkRows() {
           data-sample='row-link-attention'
           to='/'
           leading={<Mark icon={<TriangleAlert />} tone='var(--color-attention)' />}
-          title='Example Bank needs you'
+          title='Reconnect Example Bank'
           detail='Its consent ends in 3 days.'
           attention
           iconTone='attention'
@@ -1072,6 +1118,50 @@ function PageStates() {
           <BandMessage title='Your data is on its way'>
             {LONG_NAME} is sending your transactions. Home updates as soon as they arrive.
           </BandMessage>
+        </div>
+      </Specimen>
+      <Specimen state='A period without data'>
+        <div data-sample='empty-period'>
+          <EmptyChart
+            title='No data yet'
+            detail='Your data ends on 19 December 2026.'
+            step={<Button variant='text'>Show 14 – 20 Dec</Button>}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='A period without data on a page without a chart'>
+        <div data-sample='empty-period-no-chart'>
+          <EmptyChart
+            hasNoChart
+            title='These days are missing'
+            detail='Your bank or files gave Wisp no data for them.'
+          />
+        </div>
+      </Specimen>
+      <Specimen state='Words of an empty page and of an empty section'>
+        <div data-sample='empty-page'>
+          <EmptyText
+            size='page'
+            title='No data this far back'
+            detail='Your data starts on 11 December 2025.'
+          />
+        </div>
+        <div data-sample='empty-page-room'>
+          <div aria-hidden className='invisible'>
+            <EmptyTextRoom
+              title='No data this far back'
+              detail='Your data starts on 11 December 2025.'
+              step='Show December 2025'
+            />
+          </div>
+        </div>
+        <div data-sample='empty-section'>
+          <EmptyText
+            size='section'
+            title='No tagged spending in this period'
+            detail='Open a transaction to tag it, or select several at once.'
+            step={<Button variant='text'>Show transactions</Button>}
+          />
         </div>
       </Specimen>
       <Specimen state='No matches'>

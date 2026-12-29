@@ -13,9 +13,10 @@ import {
   transactionList,
   transactionsMenu,
 } from '../../fixtures';
-import {addHistory} from '../../utils/app-shell';
+import {addHistory, pinADay} from '../../utils/app-shell';
 import {chooseByKeyboard, coveredStops} from '../../utils/keyboard';
 import {
+  allOf,
   atDoubleText,
   atLargeText,
   atUsualText,
@@ -27,6 +28,7 @@ import {
   storeTheme,
 } from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
+import {pinOnArrival} from '../../utils/placed';
 
 const STATE_LINE = 16;
 
@@ -168,7 +170,7 @@ test.describe('on a touch phone', () => {
     ].entries())
       await expect(items.nth(index)).toHaveAccessibleName(name);
     expect(
-      (await Promise.all((await items.all()).map(boxOf))).map((box) => Math.round(box.width)),
+      (await Promise.all((await allOf(items)).map(boxOf))).map((box) => Math.round(box.width)),
     ).toEqual([81, 99, 81, 87]);
 
     expect(await itemLook(item('Home'))).toEqual({
@@ -319,20 +321,25 @@ test.describe('on a touch phone', () => {
     ).toBe(0);
   });
 
-  test("on a phone, another page opens at its top, Back returns to a scrolled list's place, and tapping the open page scrolls it to its top", async ({
+  test("on a phone, another page opens at its top, Back returns to a scrolled list's place, its day pinned at once, and tapping the open page scrolls it to its top", async ({
     page,
     bankData,
   }) => {
-    const {scroller, rows, scrollTop} = await phoneTransactions(page, bankData);
+    const {scrollTop} = await phoneTransactions(page, bankData);
     const {item} = sidebar(page);
-    await scroller.evaluate((element) => element.scrollTo(0, 300));
-    await expect.poll(scrollTop).toBe(300);
+    const {day, name, pin, pinnedAt} = await pinADay(page);
+    const left = await scrollTop();
+    expect(left).toBeGreaterThan(0);
     await item('Upcoming').tap();
     await expect(page.getByRole('heading', {level: 1})).toHaveText('Upcoming');
     expect(await scrollTop()).toBe(0);
+    const arrival = await pinOnArrival(page, name);
     await page.goBack();
-    await expect(rows.first()).toBeAttached();
-    await expect.poll(scrollTop).toBe(300);
+    const arrived = await arrival();
+    expect(arrived.pin).toBe(pin);
+    expect(arrived.firstSeenAt).toBeCloseTo(pinnedAt, 0);
+    await expect.poll(scrollTop).toBe(left);
+    expect((await boxOf(day)).y).toBeCloseTo(pinnedAt, 0);
     await item('Transactions').tap();
     await expect.poll(scrollTop).toBe(0);
   });
@@ -450,27 +457,28 @@ for (const width of [320, 390, 1000, 1440]) {
       await page.goto(path);
       await expect(page.getByRole('heading', {level: 1, name: heading})).toBeVisible();
       await expectLoaded(page);
-      await page.evaluate(() => (document.documentElement.style.fontSize = '150%'));
-      await expect(navigation).toBeVisible();
-      await expectNoHorizontalOverflow(page);
-      const clipped = await navigation.getByRole('link').evaluateAll((links) =>
-        links
-          .filter((link) => {
-            const box = link.getBoundingClientRect();
-            return [
-              ...link.querySelectorAll(
-                'span:not(.sr-only, [data-nav-mark], :has(> [data-nav-mark]))',
-              ),
-            ].some((span) => {
-              const inner = span.getBoundingClientRect();
-              return (
-                inner.width > 0 && (inner.left < box.left - 0.5 || inner.right > box.right + 0.5)
-              );
-            });
-          })
-          .map((link) => link.textContent),
-      );
-      expect(clipped, path).toEqual([]);
+      await atLargeText(page, async () => {
+        await expect(navigation).toBeVisible();
+        await expectNoHorizontalOverflow(page);
+        const clipped = await navigation.getByRole('link').evaluateAll((links) =>
+          links
+            .filter((link) => {
+              const box = link.getBoundingClientRect();
+              return [
+                ...link.querySelectorAll(
+                  'span:not(.sr-only, [data-nav-mark], :has(> [data-nav-mark]))',
+                ),
+              ].some((span) => {
+                const inner = span.getBoundingClientRect();
+                return (
+                  inner.width > 0 && (inner.left < box.left - 0.5 || inner.right > box.right + 0.5)
+                );
+              });
+            })
+            .map((link) => link.textContent),
+        );
+        expect(clipped, path).toEqual([]);
+      });
     }
   });
 }

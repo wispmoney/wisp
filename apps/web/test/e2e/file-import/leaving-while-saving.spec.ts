@@ -48,6 +48,7 @@ import {
 import {REMINDERS, mockReminders, reminder} from '../../utils/import-reminders';
 import {slowStepsBack} from '../../utils/slow-history';
 import {countAfterToasts, toasts} from '../../utils/toasts';
+import {LOGIN_PAGE} from '../../utils/url';
 
 const RESOLVES = `${API_URL}/bank-imports/*/doubtful-rows/*/resolve`;
 const IMPORTS = `${API_URL}/bank-imports`;
@@ -145,7 +146,7 @@ test.describe('leaving while an import is still saving, against a mocked API', (
         await balance.getByRole('textbox').fill('12.50');
         await balance.getByRole('button', {name: 'Save'}).click();
       },
-      says: "Couldn't save the balance. Try again.",
+      says: "Can't reach Wisp, so the change may not be saved. Check it before you try again.",
     },
     {
       what: 'a reminder',
@@ -464,7 +465,7 @@ test.describe('leaving while an import is still saving, against a mocked API', (
       await expect.poll(() => release.held.length).toBe(1);
       await addDataPage(page).leave();
       await settingsDialog(page).logOut();
-      await expect(page).toHaveURL(/\/login/);
+      await expect(page).toHaveURL(LOGIN_PAGE);
     } finally {
       release();
     }

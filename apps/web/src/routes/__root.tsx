@@ -9,6 +9,8 @@ import {
 import {TanStackRouterDevtools} from '@tanstack/router-devtools';
 
 import {BrokenApp} from '@/components/shared/layout/broken-page';
+import {PageMovement} from '@/components/shared/layout/page-movement';
+import {PageStepContext} from '@/components/shared/layout/page-step-context';
 import {PhoneFrameProvider} from '@/components/shared/layout/phone-frame';
 import {AppShell} from '@/components/shell/app-shell';
 import {PageLandings} from '@/components/shell/page-landings';
@@ -17,6 +19,7 @@ import {SettingsReturnFocus} from '@/components/shell/settings-return-focus';
 import {AddDataDrop, AddDataProvider} from '@/features/add-data/components/add-data-provider';
 import {DeviceAlerts} from '@/features/notifications/components/device-alerts';
 import {reportingCurrencyQueryOptions} from '@/features/reporting-currency/api/use-reporting-currency';
+import {usePageStep} from '@/hooks/use-page-step';
 import {appHead} from '@/utils/page-title';
 
 export const Route = createRootRouteWithContext<{
@@ -40,7 +43,10 @@ function Root() {
   const isAddingData = useMatch({from: '/add-data', shouldThrow: false}) !== undefined;
   const isConfirmingEmail = useMatch({from: '/verify-email', shouldThrow: false}) !== undefined;
 
-  if (!isAuthenticated || !isEmailVerified || isConfirmingEmail) {
+  const isInApp = isAuthenticated && isEmailVerified && !isConfirmingEmail;
+  const pageStep = usePageStep(isInApp);
+
+  if (!isInApp) {
     return (
       <>
         <HeadContent />
@@ -54,7 +60,7 @@ function Root() {
   }
 
   return (
-    <>
+    <PageStepContext value={pageStep}>
       <HeadContent />
       <PageLandings />
       <EarlyReads />
@@ -67,7 +73,9 @@ function Root() {
               <AppShell>
                 <div data-testid='page-content' className='relative min-w-0'>
                   <AddDataDrop />
-                  <Outlet />
+                  <PageMovement>
+                    <Outlet />
+                  </PageMovement>
                 </div>
               </AppShell>
             </PhoneFrameProvider>
@@ -77,6 +85,6 @@ function Root() {
         <SettingsReturnFocus />
         {import.meta.env.DEV && <TanStackRouterDevtools position='bottom-right' />}
       </AddDataProvider>
-    </>
+    </PageStepContext>
   );
 }

@@ -34,7 +34,9 @@ export function failureOf(
   const isAtRest = [read, ...others].every(({fetchStatus}) => fetchStatus === 'idle');
   const isPressOver = !held?.press || (held.hasAnswer && isAtRest);
   const {press, hasAnswer} = isPressOver ? {press: null, hasAnswer: false} : held;
-  const waiting = press ? [read, ...others] : [read];
+  const needed = section.missing ? others : [];
+  const isLoading = [read, ...needed].some(({fetchStatus}) => fetchStatus === 'fetching');
+  const waiting = press ? [read, ...others] : [read, ...(isLoading ? [] : needed)];
   if (waiting.some(({fetchStatus}) => fetchStatus === 'paused')) {
     if (!isDeviceOnline) return {error: DEVICE_OFFLINE, press, hasAnswer};
     if (press && isWaiting(held?.error)) return held;
@@ -43,11 +45,9 @@ export function failureOf(
   const isNewError = !press || hasAnswer || read.error !== press.retried;
   if (read.isError && isNewError) return {error: read.error, press, hasAnswer};
   if (press) return held;
-  const needed = section.missing ? others : [];
   const failedOther = isAtRest && needed.find(({isError}) => isError);
   if (failedOther) return {error: failedOther.error, press, hasAnswer};
-  const isFetching = [read, ...needed].some(({fetchStatus}) => fetchStatus === 'fetching');
-  const isTryingAgain = isFetching && held && !isWaiting(held.error);
+  const isTryingAgain = isLoading && held && !isWaiting(held.error);
   return isTryingAgain ? {error: held.error, press, hasAnswer} : null;
 }
 

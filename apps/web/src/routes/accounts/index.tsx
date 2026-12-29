@@ -11,6 +11,7 @@ const bankConnectionResultSchema = z.enum(['connected', 'no_accounts', 'cancelle
 const searchSchema = z.object({
   result: bankConnectionResultSchema.optional(),
   accountId: z.string().optional().catch(undefined),
+  join: z.string().optional().catch(undefined),
   day: dayParam,
   range: z.enum(['3m', 'all']).optional().catch(undefined),
 });

@@ -176,7 +176,6 @@ export function PeriodChooser({
         className='flex flex-col gap-3 pt-1 font-text text-ink'
       >
         <Tabs
-          wraps
           label='Length'
           value={interval}
           onValueChange={(length) => changeLength(length as PeriodInterval)}

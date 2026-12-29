@@ -20,7 +20,7 @@ import {
 } from '@wisp/contracts';
 import {useEffect, useState} from 'react';
 
-import {useHeldFailure} from '@/hooks/use-held-failure';
+import {useFreshAnswer} from '@/hooks/use-fresh-answer';
 import {HttpError, NetworkError, api, errorCode, wasToasted} from '@/utils/api';
 import {isUnconfirmed, useWritesTo} from '@/utils/unconfirmed-write';
 
@@ -37,7 +37,7 @@ const tagQueryKeys = {all: ['tags'] as const};
 
 const readTags = (options?: {failsInPlace: boolean}) => api.get<TagWithCount[]>('/tags', options);
 
-const tagsQueryOptions = queryOptions({
+export const tagsQueryOptions = queryOptions({
   queryKey: tagQueryKeys.all,
   queryFn: () => readTags(),
 });
@@ -298,28 +298,18 @@ export const useDeleteTag = () => {
 
 export function useTransactionsWithBoth(tags: readonly [TagWithCount, TagWithCount] | null) {
   const {dataUpdatedAt: tagsReadAt} = useGetTags();
-  const {data, dataUpdatedAt, isPlaceholderData, isError, error, fetchStatus, refetch} = useQuery({
-    ...listTotalsQueryOptions({tagIds: tags ? tags.map(({id}) => id) : []}),
-    enabled: !!tags,
-  });
-  const isOlder = data !== undefined && dataUpdatedAt < tagsReadAt;
-  const readsAgain = isOlder && fetchStatus === 'idle' && !isError;
-  useEffect(() => {
-    if (readsAgain) void refetch();
-  }, [readsAgain, refetch]);
-  const total = isOlder ? undefined : data;
-  const failure = useHeldFailure({
-    data: total,
-    isPlaceholderData,
-    isError,
-    error,
-    fetchStatus,
-    refetch,
+  const totals = listTotalsQueryOptions({tagIds: tags ? tags.map(({id}) => id) : []});
+  const read = useQuery({...totals, enabled: !!tags});
+  const {answer: total, failure} = useFreshAnswer(read, {
+    queryKey: totals.queryKey,
+    open: !!tags,
+    sending: false,
+    since: tagsReadAt,
   });
   const count =
     tags && total
       ? Math.max(0, tags[0].transactionCount + tags[1].transactionCount - total.count)
       : undefined;
   const isLoading = !!tags && count === undefined && !failure;
-  return {count, isLoading, isFirstCount: isLoading && data === undefined, failure};
+  return {count, isLoading, failure};
 }

@@ -32,6 +32,7 @@ import {DateField, SearchField, TextField} from '@/components/core/field';
 import {IconButton} from '@/components/core/icon-button';
 import {KeyHint} from '@/components/core/key-hint';
 import {Layer} from '@/components/core/layer';
+import {LayerIntro} from '@/components/core/layer-intro';
 import {Mark} from '@/components/core/mark';
 import {
   Menu,
@@ -321,7 +322,7 @@ function CentredDemo() {
         Change a name
       </Button>
       <Layer centred open={open} title='Change name' opener={opener} onClose={() => setOpen(false)}>
-        <p className='text-copy text-ink-soft'>As high as what is in it</p>
+        <LayerIntro>As high as what is in it</LayerIntro>
       </Layer>
     </>
   );
@@ -500,6 +501,28 @@ function FromStartDemo() {
   );
 }
 
+function RoomyDemo() {
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <div className='flex'>
+      <Button
+        data-sample='roomy-open'
+        variant='text'
+        onClick={(event) => {
+          setOpener(event.currentTarget);
+          setOpen(true);
+        }}
+      >
+        To do
+      </Button>
+      <Layer roomy open={open} title='To do' opener={opener} onClose={() => setOpen(false)}>
+        <p className='text-copy text-ink-soft'>Rows with an action and a close button</p>
+      </Layer>
+    </div>
+  );
+}
+
 function AlreadyOpenDemo() {
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
@@ -637,7 +660,7 @@ function TallPanelDemo() {
       <div ref={setHost} className='min-h-0' />
       {host && (
         <Layer
-          tall
+          roomy
           open={open}
           title='Every shop'
           opener={opener}
@@ -1284,11 +1307,12 @@ function TabsDemo() {
         <div data-sample='tabs-alert' className='max-w-64'>
           <Tabs
             label='Kind with something late'
-            value='bills'
+            canAlert
+            value='income'
             onValueChange={() => undefined}
             items={[
-              {value: 'bills', label: 'Bills'},
-              {value: 'income', label: 'Income', alert: '1 late'},
+              {value: 'bills', label: 'Bills', alert: '1 late'},
+              {value: 'income', label: 'Income'},
             ]}
           />
         </div>
@@ -1340,6 +1364,7 @@ function TabsDemo() {
         <div data-sample='page-switch'>
           <PageSwitch
             label='Kind under a title'
+            canAlert
             value='bills'
             onValueChange={() => undefined}
             items={[
@@ -1349,7 +1374,7 @@ function TabsDemo() {
           />
         </div>
       </Specimen>
-      <Specimen state='Four, in pairs where they do not fit'>
+      <Specimen state='Four, on two lines where they do not fit'>
         <div data-sample='tabs-pairs' className='max-w-60'>
           <Tabs
             label='Views'
@@ -1372,7 +1397,6 @@ function TabsDemo() {
       <Specimen state='Five that wrap where they do not fit'>
         <div data-sample='tabs-wrap' className='max-w-60'>
           <Tabs
-            wraps
             label='Length'
             value={span}
             onValueChange={setSpan}
@@ -1451,6 +1475,7 @@ function SwitchStates() {
           data-sample='switch-hover'
           data-force='hover'
           label='Include other visits'
+          detail='4 more at Example Shop'
           checked={false}
           onCheckedChange={() => undefined}
         />
@@ -1460,6 +1485,7 @@ function SwitchStates() {
           data-sample='switch-focus'
           data-force='focus'
           label='Include other visits'
+          detail='4 more at Example Shop'
           checked={false}
           onCheckedChange={() => undefined}
         />
@@ -1469,6 +1495,7 @@ function SwitchStates() {
           data-sample='switch-press'
           data-force='hover press'
           label='Include other visits'
+          detail='4 more at Example Shop'
           checked={false}
           onCheckedChange={() => undefined}
         />
@@ -1477,6 +1504,7 @@ function SwitchStates() {
         <Switch
           data-sample='switch-disabled'
           label='Include other visits'
+          detail='4 more at Example Shop'
           checked
           disabled
           onCheckedChange={() => undefined}
@@ -1503,8 +1531,24 @@ function CheckboxStates() {
           Everyday account
         </Checkbox>
       </Specimen>
+      <Specimen state='Two accounts in one choice'>
+        <Checkbox
+          checked
+          tickBeside='first-line'
+          data-sample='checkbox-pair'
+          onCheckedChange={() => undefined}
+        >
+          <span className='block'>Everyday account</span>
+          <span className='block text-detail text-ink-quiet'>Same IBAN as Savings account</span>
+        </Checkbox>
+      </Specimen>
       <Specimen state='While its form is sent'>
         <Checkbox busy checked data-sample='checkbox-busy' onCheckedChange={() => undefined}>
+          Everyday account
+        </Checkbox>
+      </Specimen>
+      <Specimen state='Until its account is read'>
+        <Checkbox locked checked data-sample='checkbox-locked' onCheckedChange={() => undefined}>
           Everyday account
         </Checkbox>
       </Specimen>
@@ -1673,6 +1717,11 @@ function FieldStates() {
       <Specimen state='Search'>
         <div data-sample='search'>
           <SearchField label='Search transactions' placeholder='Search transactions' />
+        </div>
+      </Specimen>
+      <Specimen state='Search, its words too long for the field'>
+        <div data-sample='search-short-hint' className='w-48'>
+          <SearchField label='Search pages, merchants and transactions' shortHint='Search' />
         </div>
       </Specimen>
       <Specimen state='Search, focus'>
@@ -1894,6 +1943,9 @@ export function Interactive() {
           <Specimen state='Above its button on a wide screen'>
             <AboveDemo />
           </Specimen>
+          <Specimen state='Wider, for rows with two buttons'>
+            <RoomyDemo />
+          </Specimen>
           <Specimen state='From the left edge of its button'>
             <FromStartDemo />
           </Specimen>
@@ -1906,7 +1958,7 @@ export function Interactive() {
           <Specimen state='Side panel on a wide screen'>
             <PanelDemo />
           </Specimen>
-          <Specimen state='Side panel on a wide screen, tall sheet on a phone'>
+          <Specimen state='Side panel on a wide screen, sheet of a least height on a phone'>
             <TallPanelDemo />
           </Specimen>
         </Specimens>

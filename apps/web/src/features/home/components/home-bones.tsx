@@ -1,8 +1,7 @@
 import type {ReactNode} from 'react';
 
-import {BoneOver, LineBone, WordBone} from '@/components/core/line-bone';
-import {BoneGrid, RowBones, type RowWords} from '@/components/core/row-bones';
-import {TaskRow} from '@/components/core/task-row';
+import {BoneOver, LineBone} from '@/components/core/line-bone';
+import {RowBones, type RowWords} from '@/components/core/row-bones';
 import {useWide} from '@/components/core/use-wide';
 import {LoadingLabel} from '@/components/shared/loading';
 import {DatedRowBones, type DatedRows} from '@/features/transactions/components/dated-row-bones';
@@ -21,14 +20,12 @@ export function ActionBone({children}: {children: ReactNode}) {
   );
 }
 
-type ListPart = Exclude<HomeSectionKey, 'needs'>;
-
 const PAYMENTS: RowWords[] = [
   {title: 'Example Department Store', detail: '30 Sep · Health and fitness', value: '-€100.00'},
   {title: 'Example Market', detail: '30 Sep · Groceries', value: '-€100.00'},
 ];
 
-const ROWS: Record<ListPart, RowWords[]> = {
+const ROWS: Record<HomeSectionKey, RowWords[]> = {
   categories: [
     {title: 'Housing and utilities', value: '€1,000.00'},
     {title: 'Groceries', value: '€100.00'},
@@ -45,19 +42,6 @@ const ROWS: Record<ListPart, RowWords[]> = {
 
 function PartRows({part, count, still, withYear}: Rows) {
   const wide = useWide();
-  if (part === 'needs')
-    return (
-      <BoneGrid count={count} still={still}>
-        {() => (
-          <TaskRow
-            icon={<LineBone className='size-mark' />}
-            title={<WordBone words='30 uncategorized transactions' />}
-            detail={<WordBone words='Choose their categories' />}
-            action={{label: 'Categorize', isBone: true}}
-          />
-        )}
-      </BoneGrid>
-    );
   if (part === 'latest' && wide)
     return <DatedRowBones count={count} still={still} withYear={withYear} />;
   return (
@@ -93,7 +77,7 @@ export function GreyRows({height, ...rows}: Rows) {
 
 export function HomeBones({label, sections}: {label?: string; sections: SectionBones[]}) {
   return (
-    <div aria-busy>
+    <div aria-busy className={sections.length === 0 ? 'sr-only' : undefined}>
       {label && <LoadingLabel>{label}</LoadingLabel>}
       <div aria-hidden className='flex flex-col gap-8'>
         {sections.map(({part, count, height, withYear, action, ...heading}) => (

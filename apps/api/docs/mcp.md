@@ -1,6 +1,6 @@
 # Wisp MCP
 
-Connect an MCP client to Wisp's hosted **Streamable HTTP** endpoint using the server URL shown in Settings → Integrations, such as `https://wisp.example.com/api/mcp`. Configure an account-owned personal access token as a Bearer credential through the client's secret store. The client can run on another device; it does not need a local checkout or Node.js.
+Connect an MCP client to Wisp's hosted **Streamable HTTP** endpoint using the server URL shown in Settings → Connected apps, such as `https://wisp.example.com/api/mcp`. Configure an account-owned personal access token as a Bearer credential through the client's secret store. The client can run on another device; it does not need a local checkout or Node.js.
 
 The endpoint serves read-only tools through the official `@modelcontextprotocol/sdk`, reading stored data through the same user-scoped services, validation and public response boundaries as REST. It does not sync banks or provide write tools. The tool registration lives in `src/app/modules/banking/mcp/`; `McpReaderService` binds it to the token's account.
 
@@ -20,7 +20,7 @@ Descriptions, counterparty names, remittance text, merchant and account names co
 
 ## Tokens
 
-Tokens are created, listed and revoked from a verified browser session (Settings → Integrations, or `src/app/modules/auth/api/personal-access-token.controller.ts`), never with a bearer token; the secret is shown once. Expired tokens stay listed until revoked. Every refused token gets one identical 401, so a reply never reveals whether it once existed; `/mcp` also gives it without a token. Elsewhere, what tokens can't do answers 403. What revokes tokens besides their owner: `docs/auth-and-sessions.md`, "Bearer tokens and sessions".
+Tokens are created, listed and revoked from a verified browser session (Settings → Connected apps, or `src/app/modules/auth/api/personal-access-token.controller.ts`), never with a bearer token; the secret is shown once. Expired tokens stay listed until revoked. Every refused token gets one identical 401, so a reply never reveals whether it once existed; `/mcp` also gives it without a token. Elsewhere, what tokens can't do answers 403. What revokes tokens besides their owner: `docs/auth-and-sessions.md`, "Bearer tokens and sessions".
 
 Keep the token in the client's secret store, its process or user environment, or a private file only its owner reads; never in Git, a prompt, a command argument, or a file that is shared or synced. Restart clients after replacing a token.
 

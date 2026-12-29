@@ -211,22 +211,25 @@ test("a server error shows the import route is there only when the API's own err
     expect(isApiServerError(status, body), `${status} ${JSON.stringify(body)}`).toBe(fromApi);
 });
 
-test('the date range names the year once when both dates share it', () => {
-  expect(formatDateRange('2026-05-01', '2026-10-30')).toBe('1 May – 30 Oct 2026');
-  expect(formatDateRange('2025-12-01', '2026-01-31')).toBe('1 Dec 2025 – 31 Jan 2026');
-  expect(formatDateRange('2026-05-01', '2026-05-01')).toBe('1 May 2026');
-  expect(formatDateRange(null, null)).toBeNull();
+test('the date range names a month or year only once, and no year for days in this year', () => {
+  const today = '2026-11-12';
+  expect(formatDateRange('2026-06-01', '2026-06-30', today)).toBe('1 – 30 Jun');
+  expect(formatDateRange('2026-05-01', '2026-10-30', today)).toBe('1 May – 30 Oct');
+  expect(formatDateRange('2025-05-01', '2025-10-30', today)).toBe('1 May – 30 Oct 2025');
+  expect(formatDateRange('2025-12-01', '2026-01-31', today)).toBe('1 Dec 2025 – 31 Jan 2026');
+  expect(formatDateRange('2026-05-01', '2026-05-01', today)).toBe('1 May');
+  expect(formatDateRange(null, null, today)).toBeNull();
 });
 
 test('removing an import says how many transactions go', () => {
   expect(removeDescription({rowsAdded: 212}, {intoSyncedAccount: true})).toBe(
-    'This deletes the 212 transactions it added, and any changes you made to them. Any that bank sync has picked up since then are kept.',
+    "This deletes the 212 transactions it added, and any changes you made to them. Any that bank sync has picked up since then are kept. This can't be undone.",
   );
   expect(removeDescription({rowsAdded: 1}, {intoSyncedAccount: false})).toBe(
-    'This deletes the transaction it added, and any changes you made to it.',
+    "This deletes the transaction it added, and any changes you made to it. This can't be undone.",
   );
   expect(removeDescription({rowsAdded: 0}, {intoSyncedAccount: true})).toBe(
-    'It added no transactions, so none are deleted.',
+    "It added no transactions, so none are deleted. This can't be undone.",
   );
 });
 

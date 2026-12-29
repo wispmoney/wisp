@@ -2,7 +2,17 @@ import {Locator, Page, expect} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 
+const pageStandsStill = (page: Page) =>
+  expect
+    .poll(() =>
+      page
+        .locator('[data-page-movement]')
+        .evaluateAll((pages) => pages.flatMap((shown) => shown.getAnimations()).length),
+    )
+    .toBe(0);
+
 export async function boxOf(locator: Locator) {
+  await pageStandsStill(locator.page());
   const box = await locator.boundingBox();
   expect(box).not.toBeNull();
   return box!;
@@ -115,7 +125,18 @@ export const textFits = (element: Locator) =>
  * fails where nothing moved.
  */
 export function layoutShifts(before: unknown, after: unknown): string[] {
-  return shifts(before, after, 'value');
+  return isMeasured(before) ? shifts(before, after, 'value') : ['nothing was measured'];
+}
+
+const isMeasured = (value: unknown): boolean =>
+  typeof value === 'object' && value !== null
+    ? Object.values(value).some(isMeasured)
+    : value !== null && value !== undefined;
+
+// Playwright: Locator.all() answers an empty list at once instead of waiting for an element.
+export async function allOf(parts: Locator) {
+  await expect(parts).not.toHaveCount(0);
+  return parts.all();
 }
 
 function shifts(before: unknown, after: unknown, path: string): string[] {
@@ -132,6 +153,12 @@ function shifts(before: unknown, after: unknown, path: string): string[] {
     );
   }
   return Object.is(before, after) ? [] : [`${path}: ${String(before)} → ${String(after)}`];
+}
+
+export async function expectOnLineOf(heading: Locator, control: Locator) {
+  const [title, action] = [await boxOf(heading), await boxOf(control)];
+  expect(action.y + action.height / 2).toBeCloseTo(title.y + title.height / 2, 0);
+  expect(action.x).toBeGreaterThanOrEqual(title.x + title.width);
 }
 
 export async function expectLoaded(scope: Page | Locator) {
@@ -181,6 +208,12 @@ export async function pastTheCover(inside: Locator, rows: Locator) {
   );
 }
 
+export const isUncovered = (part: Locator) =>
+  part.evaluate((element) => {
+    const {x, y, width, height} = element.getBoundingClientRect();
+    return element.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+  });
+
 /** WebKit: scrolls to what took focus some frames later. */
 export const outOfReach = (controls: Locator) =>
   controls.evaluateAll(async (all) => {
@@ -203,9 +236,11 @@ export async function scrolledToEnd(inside: Locator) {
   await expect
     .poll(() =>
       inside.evaluate((el) => {
+        const scrolls = (box: Element) =>
+          /auto|scroll/.test(getComputedStyle(box).overflowY) &&
+          box.scrollHeight > box.clientHeight + 1;
         let scroller = el.parentElement;
-        while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY))
-          scroller = scroller.parentElement;
+        while (scroller && !scrolls(scroller)) scroller = scroller.parentElement;
         return scroller
           ? scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop
           : Infinity;
@@ -230,24 +265,15 @@ export async function animationsSettled(scope: Locator) {
     .toBe(0);
 }
 
-/**
- * Playwright: only Chromium's DevTools protocol can send touches. Vaul ignores drags for half a second after a drawer
- * opens.
- */
+/** Playwright: only Chromium's DevTools protocol can send touches. */
 export async function swipeDrawerDown(page: Page, drawer: Locator) {
-  if (page.context().browser()?.browserType().name() !== 'chromium') {
-    await expect(drawer).toBeVisible();
-    await animationsSettled(drawer);
-    await page.keyboard.press('Escape');
-    await expect(drawer).toBeHidden();
-    return;
-  }
-  await expect(async () => {
-    await animationsSettled(drawer);
+  await expect(drawer).toBeVisible();
+  await animationsSettled(drawer);
+  if (page.context().browser()?.browserType().name() === 'chromium') {
     const box = await boxOf(drawer);
     await dragFingerDown(page, {x: box.x + box.width / 2, y: box.y + 12}, box.height * 0.6);
-    await expect(drawer).toBeHidden({timeout: 1000});
-  }).toPass({intervals: [500]});
+  } else await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
 }
 
 export async function dragFingerDown(page: Page, from: {x: number; y: number}, distance: number) {
@@ -294,6 +320,12 @@ export async function fingerOn(page: Page) {
     async lift() {
       await send('touchEnd', []);
     },
+    /** Playwright: tap() first scrolls a part that a pinned bar half covers, which a finger does not. */
+    async pressLowerEdge(part: Locator) {
+      const {x, y, width, height} = await boxOf(part);
+      await send('touchStart', [{x: x + width / 2, y: y + height - 8}]);
+      await send('touchEnd', []);
+    },
   };
 }
 
@@ -330,6 +362,8 @@ export async function expectNoHorizontalOverflow(page: Page) {
 export function pageScroller(page: Page) {
   return page.locator('[data-page-scroller]');
 }
+
+export const UNDER_THE_LID = 1;
 
 export const contentBox = (page: Page) =>
   pageScroller(page).evaluate((card) => {
@@ -395,37 +429,6 @@ export async function expectPanelBesidePage(page: Page, panel: Locator, what: st
     .toEqual({gap: 8, edgeInColumn: true});
 }
 
-const panelSurface = (panel: Locator) =>
-  panel.evaluate((element) => {
-    const colourOf = (value: string) => {
-      const probe = document.createElement('div');
-      probe.style.backgroundColor = value;
-      element.append(probe);
-      const colour = getComputedStyle(probe).backgroundColor;
-      probe.remove();
-      return colour;
-    };
-    const card = colourOf('var(--color-card)');
-    const pageFills = [colourOf('var(--color-background)'), colourOf('var(--color-content)')];
-    const fill = getComputedStyle(element).backgroundColor;
-    const bands = [...element.querySelectorAll<HTMLElement>('*')]
-      .filter((part) => {
-        const style = getComputedStyle(part);
-        return (
-          part.checkVisibility() &&
-          !part.closest('[role="tablist"]') &&
-          pageFills.includes(style.backgroundColor) &&
-          style.borderLeftWidth === '0px'
-        );
-      })
-      .map(
-        (part) =>
-          part.getAttribute('aria-label') ??
-          (part.textContent?.trim().slice(0, 40) || part.tagName.toLowerCase()),
-      );
-    return {fill: fill === card ? 'card' : fill, bands};
-  });
-
 export async function expectOnPaper(panel: Locator) {
   await expect
     .poll(() =>
@@ -439,10 +442,6 @@ export async function expectOnPaper(panel: Locator) {
       }),
     )
     .toBe(true);
-}
-
-export async function expectOnCard(panel: Locator) {
-  await expect.poll(() => panelSurface(panel)).toEqual({fill: 'card', bands: []});
 }
 
 /** Playwright: runs a page's init scripts in no set order. */
@@ -654,7 +653,7 @@ export async function recordAuthPageEntrances(page: Page) {
     new MutationObserver((mutations) => {
       for (const mutation of mutations)
         for (const node of mutation.addedNodes) {
-          if (!(node instanceof Element)) continue;
+          if (!(node instanceof Element) || node.closest('#opening')) continue;
           const heading = node.matches('h1') ? node : node.querySelector('h1');
           if (heading) record(heading.textContent ?? '', heading);
           const form = node.matches('.step-body') ? node : node.querySelector('.step-body');
@@ -678,6 +677,8 @@ export const isRound = (locator: Locator) =>
 
 const SCROLLER = [
   '[data-fills-page] [role="group"]',
+  '[data-popup-body] [role="group"]',
+  '[data-popup-body]',
   '[data-radix-scroll-area-viewport]',
   '[data-page-scroller]',
 ].join(', ');
@@ -721,15 +722,6 @@ export async function wheelIntoView(page: Page, locator: Locator) {
   }).toPass();
 }
 
-export function fieldTextStart(field: Locator) {
-  return field.evaluate((element) => {
-    const {borderLeftWidth, paddingLeft} = getComputedStyle(element);
-    return (
-      element.getBoundingClientRect().x + parseFloat(borderLeftWidth) + parseFloat(paddingLeft)
-    );
-  });
-}
-
 export const searchLine = (input: Locator) =>
   input.evaluate((element) => {
     const field = getComputedStyle(element);
@@ -757,9 +749,12 @@ export const SEARCH_LINE = {
 };
 
 export const smallTargets = (scope: Locator) =>
-  scope.evaluate((root) =>
-    Array.from(root.querySelectorAll<HTMLElement>('a, button'))
-      .filter((element) => element.checkVisibility({visibilityProperty: true}))
+  scope.evaluate((root) => {
+    const targets = Array.from(root.querySelectorAll<HTMLElement>('a, button')).filter((element) =>
+      element.checkVisibility({visibilityProperty: true}),
+    );
+    if (targets.length === 0) return ['no link or button was measured'];
+    return targets
       .filter((element) => {
         const box = element.getBoundingClientRect();
         const after = getComputedStyle(element, '::after');
@@ -768,8 +763,8 @@ export const smallTargets = (scope: Locator) =>
           Math.max(own, around ? parseFloat(added) || 0 : 0);
         return size(box.height, after.height) < 43.5 || size(box.width, after.width) < 43.5;
       })
-      .map((element) => element.getAttribute('aria-label') ?? element.textContent?.trim()),
-  );
+      .map((element) => element.getAttribute('aria-label') ?? element.textContent?.trim());
+  });
 
 export const marksInTheWay = (navigation: Locator) =>
   navigation.getByRole('link').evaluateAll((links) =>
@@ -786,8 +781,11 @@ export const marksInTheWay = (navigation: Locator) =>
 export const outside = (root: Locator, selector: string) =>
   root.evaluate((element, inner) => {
     const box = element.getBoundingClientRect();
-    return Array.from(element.querySelectorAll<HTMLElement>(inner))
-      .filter((child) => child.getClientRects().length > 0)
+    const parts = Array.from(element.querySelectorAll<HTMLElement>(inner)).filter(
+      (child) => child.getClientRects().length > 0,
+    );
+    if (parts.length === 0) return [`nothing was measured for ${inner}`];
+    return parts
       .filter((child) => {
         const rect = child.getBoundingClientRect();
         return rect.left < box.left - 0.5 || rect.right > box.right + 0.5;
@@ -902,12 +900,26 @@ export const firstWordTop = (part: Locator) =>
     return words.getBoundingClientRect().top;
   });
 
-export const setTextSize = (page: Page, text: string) =>
-  page.addInitScript((size) => {
-    document.addEventListener('DOMContentLoaded', () => {
-      document.documentElement.style.fontSize = size;
-    });
+export async function setTextSize(page: Page, text: string) {
+  await page.addInitScript((size) => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(`html { font-size: ${size}; }`);
+    document.adoptedStyleSheets.push(sheet);
   }, text);
+  await page.evaluate((size) => {
+    document.documentElement.style.fontSize = size;
+  }, text);
+}
+
+/** Android: has no Georgia and draws Noto Serif, which is this much wider than Liberation Serif. */
+export const useAndroidSerif = (page: Page) =>
+  page.addInitScript(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(
+      "@font-face { font-family: Georgia; src: local('Liberation Serif'); size-adjust: 124%; }",
+    );
+    document.adoptedStyleSheets.push(sheet);
+  });
 
 export const HOME_INDICATOR = 34;
 
@@ -930,4 +942,15 @@ export async function expectTextInside(part: Locator) {
     return Math.max(...past);
   });
   expect(past).toBeLessThanOrEqual(0.5);
+}
+
+/** Playwright: has no on-screen keyboard, so this gives the page the lower view one leaves. */
+export async function openPhoneKeyboard(page: Page, heightAbove: number) {
+  await page.evaluate((height) => {
+    Object.defineProperty(VisualViewport.prototype, 'height', {
+      configurable: true,
+      get: () => height,
+    });
+    window.visualViewport!.dispatchEvent(new Event('resize'));
+  }, heightAbove);
 }

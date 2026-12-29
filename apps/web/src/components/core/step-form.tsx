@@ -38,15 +38,17 @@ export function StepForm({message, messageId, action, children, onSubmit}: StepF
 
 export function StepAction({
   message,
+  room,
   children,
 }: {
   message: FormMessageContent | null;
+  room: readonly string[];
   children: ReactNode;
 }) {
   const action = useProblemsKeepRoom<HTMLDivElement>();
   return (
     <div ref={action} className='w-full'>
-      <FormMessage message={message} />
+      <FormMessage message={message} room={room} />
       {children}
     </div>
   );

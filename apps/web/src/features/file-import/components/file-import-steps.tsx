@@ -4,9 +4,9 @@ import {useEffect, useRef} from 'react';
 import {StepHint} from '@/components/core/step-page';
 import {realText} from '@/utils/account-numbers';
 import {dropFromFirstHome} from '@/utils/first-home';
+import {doneWords} from '@/utils/place-name';
 
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
-import {doneWords} from '../utils/import-format';
 import {pickedBank} from '../utils/picked-bank';
 import {accountQuestionKey} from '../utils/refusal-copy';
 import {addressKey} from '../utils/step-address';
@@ -141,7 +141,7 @@ export function FileImportSteps({
       <ImportFrame
         setupStep={3}
         title='Building your Home'
-        art={<ImportBankMark large bank={pickedBank(building.found.bankId)} />}
+        art={<ImportBankMark size='way' bank={pickedBank(building.found.bankId)} />}
         description={<FileWords files={building.files} />}
         body={
           <>

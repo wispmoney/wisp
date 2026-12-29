@@ -1,11 +1,11 @@
 import type {BankConnection} from '@wisp/contracts';
 import {describe, expect, test} from 'vitest';
 
-import {awaitsTransactions} from '../../src/features/banking/utils/first-fetch';
+import {arrivalOf} from '../../src/features/banking/utils/first-fetch';
 import {
   type PageFacts,
   type PageState,
-  outlineLookOf,
+  isMessageAlone,
   pageStateOf,
   withoutCurrency,
 } from '../../src/features/banking/utils/page-state';
@@ -133,7 +133,7 @@ const BESIDE_OWN_DATA: [
   [
     'a failed bank beside a synced one',
     [synced, failed],
-    {unread: 'unread', none: 'bankFailed', some: 'data', failed: 'bankFailed'},
+    {unread: 'unread', none: 'bankFailed', some: 'data', failed: 'data'},
   ],
   [
     'a failed bank beside a new one',
@@ -153,11 +153,23 @@ describe('what a page shows, from what is read so far', () => {
   });
 
   test('transactions are only promised while a bank may still send them', () => {
-    expect(awaitsTransactions(undefined)).toBe(false);
-    expect(awaitsTransactions([synced])).toBe(true);
-    expect(awaitsTransactions([queued, failed])).toBe(true);
-    expect(awaitsTransactions([synced, failed])).toBe(false);
-    expect(awaitsTransactions([expired])).toBe(false);
+    expect(arrivalOf(undefined)).toBe('none');
+    expect(arrivalOf([synced])).toBe('awaited');
+    expect(arrivalOf([queued, failed])).toBe('awaited');
+    expect(arrivalOf([synced, failed])).toBe('none');
+    expect(arrivalOf([expired])).toBe('none');
+  });
+
+  test('all accounts are hidden only when there is one, none is shown and no bank is still to answer', () => {
+    const [account] = MOCK_CONNECTION.bankAccounts;
+    const withHidden = (...hidden: boolean[]) => ({
+      ...synced,
+      bankAccounts: hidden.map((isHidden) => ({...account, isHidden})),
+    });
+    expect(arrivalOf([withHidden(true, true)])).toBe('all-hidden');
+    expect(arrivalOf([withHidden(true, false)])).toBe('awaited');
+    expect(arrivalOf([withHidden()])).toBe('awaited');
+    expect(arrivalOf([withHidden(true), {...queued, bankAccounts: []}])).toBe('awaited');
   });
 
   test.each(CASES)('%s', (_name, facts, state) => {
@@ -193,12 +205,14 @@ describe('what a page shows, from what is read so far', () => {
     },
   );
 
-  test('an outline sweeps only while something is on its way', () => {
-    const lookIn = (facts: Partial<PageFacts>) => outlineLookOf(pageStateOf({...READ, ...facts}));
-    expect(lookIn({banks: [queued], hasData: false})).toBe('sweep');
-    expect(lookIn(RECALCULATING)).toBe('sweep');
-    expect(lookIn({banks: [silent], hasData: false})).toBe('still');
-    expect(lookIn({banks: [], hasData: false})).toBe('still');
-    expect(lookIn(ASKING)).toBe('still');
+  test('the message stands alone unless data is on its way or there is some', () => {
+    const isAlone = (facts: Partial<PageFacts>) => isMessageAlone(pageStateOf({...READ, ...facts}));
+    expect(isAlone({banks: [], hasData: false})).toBe(true);
+    expect(isAlone(ASKING)).toBe(true);
+    expect(isAlone({banks: [silent], hasData: false})).toBe(true);
+    expect(isAlone({banks: [queued], hasData: false})).toBe(false);
+    expect(isAlone({banks: [failed], hasData: false})).toBe(true);
+    expect(isAlone(RECALCULATING)).toBe(false);
+    expect(isAlone({})).toBe(false);
   });
 });

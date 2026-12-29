@@ -14,7 +14,7 @@ function getFormatter(key: string, options: Intl.NumberFormatOptions) {
 }
 
 // IEEE 754: most decimal fractions have no exact binary float, so ×100 can land beside a whole cent.
-export function toCents(value: string) {
+export function toCents(value: string | number) {
   return Math.round(Number(value) * 100);
 }
 

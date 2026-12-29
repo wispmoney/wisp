@@ -2,6 +2,7 @@ import {useState} from 'react';
 
 import {HoldRoom} from '@/components/core/hold-room';
 import {Layer} from '@/components/core/layer';
+import {LayerIntro} from '@/components/core/layer-intro';
 import {type SearchItem, SearchList} from '@/components/core/search-list';
 import {useIsOnline} from '@/hooks/use-connection';
 import {offlineReason} from '@/utils/offline-reason';
@@ -60,11 +61,13 @@ export function SettingsPickerRow({
             clearable
             off={!online}
             line={
-              <p role='status'>
-                <HoldRoom as='text' room={[description, OFFLINE]}>
-                  {online ? description : OFFLINE}
-                </HoldRoom>
-              </p>
+              <LayerIntro>
+                <span role='status'>
+                  <HoldRoom as='text' room={[description, OFFLINE]}>
+                    {online ? description : OFFLINE}
+                  </HoldRoom>
+                </span>
+              </LayerIntro>
             }
             label={search.label}
             empty={search.noMatch}

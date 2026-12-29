@@ -5,7 +5,7 @@ import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {Fold} from '@/components/core/fold';
 import {FailingLine} from '@/components/core/gives-way';
-import {useFailureReport} from '@/hooks/use-failure-report';
+import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {canTakeFocusBack} from '@/utils/is-shown';
 
@@ -30,7 +30,7 @@ export function SupportedFiles({fold}: {fold: SupportedFilesFold}) {
       <div
         ref={words}
         tabIndex={-1}
-        className='grid grid-cols-1 gap-2 pt-1 pb-4 font-text text-copy text-balance text-ink-soft outline-none'
+        className='grid grid-cols-1 gap-2 pt-1 pb-4 font-text text-copy text-pretty text-ink-soft outline-none'
       >
         <p>{STANDARD_FORMATS.join(', ')}, and CSV or Excel files from most banks.</p>
         <p>Several files or a zip at once work too. {NO_PDF}.</p>
@@ -84,10 +84,8 @@ function LayoutRow({layout, focusNext}: {layout: BankImportLayout; focusNext: ()
   const {bankName} = layout;
   const {removeLayout} = useRemoveLayout();
   const [isRemoving, setIsRemoving] = useState(false);
-  const failure = useFailureReport(`Couldn't remove ${bankName}. Try again.`);
-  const {trackOpen} = failure;
+  const failure = useFailureInPlace(`Couldn't remove ${bankName}. Try again.`);
   const remove = async () => {
-    trackOpen(true);
     const reportFailure = failure.attempt();
     const moveFocus = focusNext();
     setIsRemoving(true);

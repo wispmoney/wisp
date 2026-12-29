@@ -42,7 +42,8 @@ type Pair = {fg: string; alpha?: number; on: Ground[]; min: 4.5 | 3; job: string
 const TEXT = 4.5;
 const GRAPHIC = 3;
 const PAGES = ['background', 'content', 'card', 'popover'];
-const STATUSES = ['destructive', 'success', 'warning', 'info'];
+const STATUSES = ['destructive', 'success', 'warning'];
+const ALERTS = ['destructive', 'warning'];
 const TILE_ALPHA = 0.1;
 const MARK_ALPHA = 0.12;
 const percent = (value: string | undefined) => Number(value?.replace('%', '')) / 100;
@@ -57,24 +58,9 @@ const SUNK: Ground[] = PAGES.map((page) => ({color: 'sunk', alpha: 1, over: page
 const CATEGORIES = [...css.matchAll(/^\s*--color-category-([\w-]+):/gm)].map((match) => match[1]);
 const TAGS = [...css.matchAll(/^\s*--color-tag-([\w-]+):/gm)].map((match) => match[1]);
 
-test('row states wash the text colour at each theme’s strengths', () => {
-  for (const state of STATES) {
-    expect(css).toMatch(
-      new RegExp(
-        `@utility wash-${state} \\{\\s*--wash: color-mix\\(\\s*in srgb,\\s*var\\(--color-foreground\\)\\s+var\\(--wash-${state}-strength\\),\\s*transparent\\s*\\);`,
-      ),
-    );
-  }
+test('row states have their own strengths in each theme', () => {
   expect(washStrengths('light')).toEqual([0.03, 0.05, 0.07]);
   expect(washStrengths('dark')).toEqual([0.04, 0.07, 0.1]);
-});
-
-test('the grey tile is the category tiles’ recipe: 30% as its border, 10% as its fill', () => {
-  const [, border, fill] =
-    css.match(
-      /@utility transaction-tile \{\s*border-color: color-mix\(in oklab, var\(--color-transaction-tile-foreground\) (\d+)%, transparent\);\s*background-color: color-mix\(in oklab, var\(--color-transaction-tile-foreground\) (\d+)%, transparent\);/,
-    ) ?? [];
-  expect([Number(border), Number(fill)]).toEqual([30, TILE_ALPHA * 100]);
 });
 
 const pairs = (theme: Theme): Pair[] => {
@@ -101,21 +87,25 @@ const pairs = (theme: Theme): Pair[] => {
     {fg: 'primary', on: PAGES, min: TEXT, job: 'links and accent text'},
     {fg: 'primary', on: ROW_STATES, min: TEXT, job: "a filter's value on its open menu row"},
     {fg: 'primary-foreground', on: ['primary'], min: TEXT, job: 'primary button label'},
-    ...STATUSES.flatMap((status): Pair[] => [
-      {
-        fg: status,
-        on: [...PAGES, `${status}-muted`, 'accent', ...SUNK],
-        min: TEXT,
-        job: `${status} text, alerts, and on a hovered or open row`,
-      },
-      {
-        fg: 'muted-foreground',
-        on: [`${status}-muted`],
-        min: TEXT,
-        job: `description in a ${status} alert`,
-      },
-      {fg: `${status}-foreground`, on: [status], min: TEXT, job: `label on a ${status} fill`},
-    ]),
+    ...STATUSES.map((status): Pair => ({
+      fg: status,
+      on: [...PAGES, 'accent', ...SUNK],
+      min: TEXT,
+      job: `${status} text, and on a hovered or open row`,
+    })),
+    ...ALERTS.map((status): Pair => ({
+      fg: status,
+      on: [`${status}-muted`],
+      min: TEXT,
+      job: `text in a ${status} alert`,
+    })),
+    ...ALERTS.map((status): Pair => ({
+      fg: 'muted-foreground',
+      on: [`${status}-muted`],
+      min: TEXT,
+      job: `description in a ${status} alert`,
+    })),
+    {fg: 'destructive-foreground', on: ['destructive'], min: TEXT, job: 'label on a red fill'},
     {
       fg: 'warning',
       on: ROW_STATES,
@@ -164,9 +154,6 @@ const pairs = (theme: Theme): Pair[] => {
       min: GRAPHIC,
       job: 'chosen tile borders and the today outline on a selected wash',
     },
-    {fg: 'chart-primary', on: ['card', 'background'], min: GRAPHIC, job: 'main chart series'},
-    {fg: 'chart-primary', on: ['muted'], min: GRAPHIC, job: 'progress bar on its track'},
-    {fg: 'chart-in', on: PAGES, min: GRAPHIC, job: 'money-in chart marks'},
     {
       fg: 'muted-foreground',
       alpha: 0.7,
@@ -174,32 +161,16 @@ const pairs = (theme: Theme): Pair[] => {
       min: GRAPHIC,
       job: 'the usual line',
     },
-    {fg: 'chart-in', on: ['muted'], min: GRAPHIC, job: 'money-in bar on its track'},
-    {
-      fg: 'chart-secondary-edge',
-      on: ['card', 'background'],
-      min: GRAPHIC,
-      job: 'second chart series outline',
-    },
-    ...(['chart-primary', 'warning'] as const).map((colour): Pair => ({
+    ...CATEGORIES.map((category) => `category-${category}`).map((colour): Pair => ({
       fg: colour,
-      on: ['content', 'background'],
+      on: ['card', 'background', ...ROW_STATES].map((below) => ({
+        color: colour,
+        alpha: TILE_ALPHA,
+        over: below,
+      })),
       min: GRAPHIC,
-      job: "Recurring's month bar (paid, late)",
+      job: 'icon on its leading tile, a picked row included',
     })),
-    {fg: 'faint', on: ['card'], min: GRAPHIC, job: 'decorative icons beside text'},
-    ...['transaction-tile-foreground', ...CATEGORIES.map((category) => `category-${category}`)].map(
-      (colour): Pair => ({
-        fg: colour,
-        on: ['card', 'background', ...ROW_STATES].map((below) => ({
-          color: colour,
-          alpha: TILE_ALPHA,
-          over: below,
-        })),
-        min: GRAPHIC,
-        job: 'icon on its leading tile, a picked row included',
-      }),
-    ),
     ...CATEGORIES.map((category): Pair => ({
       fg: `category-${category}`,
       on: [...PAGES, ...ROW_STATES],
@@ -258,7 +229,6 @@ test('the agreed Wisp values sit at their roles in both themes', () => {
       border: '#E0E0E4',
       foreground: '#18181B',
       'muted-foreground': '#52525B',
-      faint: '#8B8B94',
     },
     dark: {
       primary: '#AEB6F2',
@@ -269,7 +239,6 @@ test('the agreed Wisp values sit at their roles in both themes', () => {
       border: '#2E2E33',
       foreground: '#EDEDEF',
       'muted-foreground': '#A9A9B1',
-      faint: '#77777F',
     },
   };
   for (const theme of ['light', 'dark'] as const) {
@@ -295,7 +264,7 @@ test('Tailwind colours reach the scales only through the role layer', () => {
   const reference = (value: string | undefined) => value?.match(/^var\((--[\w-]+)\)$/)?.[1];
   const isRaw = (value: string | undefined) => value !== undefined && /^#[0-9a-f]{6}$/i.test(value);
   const isRole = (property: string) =>
-    /^--(fgColor|bgColor|borderColor|focus|data|categoryColor|tagColor)-/.test(property);
+    /^--(fgColor|bgColor|borderColor|focus|categoryColor|tagColor)-/.test(property);
   const isScale = (property: string) => !isRole(property) && isRaw(blocks.root.get(property));
 
   expect(blocks.theme.get('--color-*'), 'Tailwind’s default palette is cleared').toBe('initial');
@@ -358,6 +327,30 @@ const designPairs: {fg: string; on: string[]; min: 4.5 | 3; job: string}[] = [
     job: 'income while Bills is open',
   },
   {fg: 'negative', on: GROUNDS, min: TEXT, job: 'more than usual'},
+  {
+    fg: 'negative',
+    on: ['negative-ground'],
+    min: TEXT,
+    job: 'the title of a framed failure',
+  },
+  {
+    fg: 'attention',
+    on: ['attention-ground'],
+    min: TEXT,
+    job: 'the title of a framed warning',
+  },
+  {
+    fg: 'ink-quiet',
+    on: ['negative-ground', 'attention-ground'],
+    min: TEXT,
+    job: 'the words of a framed message',
+  },
+  {
+    fg: 'action',
+    on: ['negative-ground', 'attention-ground'],
+    min: TEXT,
+    job: 'the action of a framed message',
+  },
   {fg: 'on-action', on: ['action'], min: TEXT, job: 'the filled button’s label'},
   {fg: 'paper', on: ['ink'], min: TEXT, job: 'a notice’s text'},
   {fg: 'inverse-quiet', on: ['ink'], min: TEXT, job: 'a notice’s second line'},

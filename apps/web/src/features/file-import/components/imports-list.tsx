@@ -3,11 +3,13 @@ import {FileUp} from 'lucide-react';
 import type {MouseEvent} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
+import {HoldRoom} from '@/components/core/hold-room';
 import {LoadedListEnd} from '@/components/core/list-end';
 import {Mark} from '@/components/core/mark';
 import {Row} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {RowList} from '@/components/core/row-list';
+import {LoadingLabel} from '@/components/shared/loading';
 import {useGrownList} from '@/hooks/use-grown-list';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useKnownSize} from '@/hooks/use-known-size';
@@ -17,7 +19,7 @@ import {formatImportedDay, importHeadline, possibleDuplicates} from '../utils/im
 import {importAccountName, useKnownAccounts} from './use-known-accounts';
 
 export const NoImports = () => (
-  <p className='py-3 font-text text-copy text-balance text-ink-quiet'>
+  <p className='py-3 font-text text-copy text-pretty text-ink-quiet'>
     No imports yet. Add a statement from your bank.
   </p>
 );
@@ -34,12 +36,18 @@ export function ImportsList({
   const size = useKnownSize('imports', imports?.length);
   const {count: shown, showMore} = useGrownList('imports');
 
-  if (failure) return <FailedLoad title="Couldn't load your imports" failure={failure} />;
+  const bones = <RowBones count={Math.min(size ?? 1, shown)} />;
+  if (failure)
+    return (
+      <HoldRoom room={[bones]}>
+        <FailedLoad size='line' title="Couldn't load your imports" failure={failure} />
+      </HoldRoom>
+    );
   if (!imports)
     return (
       <div role='status'>
-        <span className='sr-only'>Loading imports</span>
-        <RowBones count={size ?? 1} />
+        <LoadingLabel>Loading imports</LoadingLabel>
+        {bones}
       </div>
     );
   if (imports.length === 0) return <NoImports />;

@@ -27,6 +27,7 @@ export const PART_IMPORTS = {
   'add-data': ['file-import'],
   notifications: ['file-import', 'install'],
   'quick-search': ['transactions', 'merchants', 'add-data'],
+  'to-do': ['add-data', 'file-import', 'install', 'notifications'],
 };
 
 const NO_ACTIVE_ELEMENT = {
@@ -192,6 +193,15 @@ const SEEDED_EMAILS = [
   ).matchAll(/_EMAIL = '([^']+)'/g),
 ].map(([, email]) => email);
 
+export const MAY_SCROLL_BY_THEMSELVES = {
+  'draws the fades itself': [
+    ...['scroll-area', 'menu', 'popup-content', 'tabs'].map(
+      (name) => `src/components/core/${name}.tsx`,
+    ),
+  ],
+  'shows a part inside a stand-in for the page': ['src/catalogue/**'],
+};
+
 export default [
   ...compat.config({
     env: {browser: true, es2020: true},
@@ -265,9 +275,15 @@ export default [
   },
   {
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/routeTree.gen.ts', 'src/components/ui/**'],
+    ignores: ['src/routeTree.gen.ts', 'src/components/ui/scroll-area.tsx'],
     plugins: {design},
     rules: {'design/values': 'error'},
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: Object.values(MAY_SCROLL_BY_THEMSELVES).flat(),
+    plugins: {design},
+    rules: {'design/scrollers': 'error'},
   },
   {
     files: ['src/**/*.tsx'],

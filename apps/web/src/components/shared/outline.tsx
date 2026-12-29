@@ -11,7 +11,7 @@ import {WaitsForNothing} from '@/hooks/use-is-in-time';
 import {cn} from '@/utils/cn';
 
 import {PageStatus} from './page-status';
-import {Look, type OutlineLook} from './use-outline';
+import {IsOutline} from './use-outline';
 
 function useUnanswered() {
   const real = useQueryClient();
@@ -23,16 +23,16 @@ function useUnanswered() {
   return client;
 }
 
-export function Outline({look, children}: {look: OutlineLook; children: ReactNode}) {
+export function Outline({children}: {children: ReactNode}) {
   return (
     // TanStack Query: under a restoring provider a query neither subscribes nor fetches.
     <IsRestoringProvider value>
       <QueryClientProvider client={useUnanswered()}>
         <PageStatus value={null}>
           <WaitsForNothing value>
-            <Look value={look}>
+            <IsOutline value>
               <OutlinePlace>{children}</OutlinePlace>
-            </Look>
+            </IsOutline>
           </WaitsForNothing>
         </PageStatus>
       </QueryClientProvider>
@@ -41,16 +41,9 @@ export function Outline({look, children}: {look: OutlineLook; children: ReactNod
 }
 
 export function OutlinePlace({children}: {children: ReactNode}) {
-  const look = use(Look);
-  if (!look) return children;
+  if (!use(IsOutline)) return children;
   return (
-    <div
-      inert
-      aria-hidden
-      data-outline={look}
-      data-sweeps={look === 'sweep' || undefined}
-      className='outline-page'
-    >
+    <div inert aria-hidden data-outline='' data-sweeps='' className='outline-page'>
       {children}
     </div>
   );

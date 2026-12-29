@@ -49,7 +49,7 @@ No copy calls import a fallback or assumes a bank is connected.
 - **Waiting steps.** Check before you import, the account question and the columns survive leaving, with what was typed
   and chosen. **Continue** and the buttons on empty pages and Accounts reopen them; **Add a statement** on the start page starts over.
 - **First run.** From the empty Home and in the first setup, the summary shows once the account list has the new accounts, with the filled Home
-  behind it. The notice comes only after leaving. The first Home after it (`src/utils/first-home.ts`) says what was imported, and adds that it is sorted into categories once that is true. It shows one thing under Needs you, never the reminder, which the summary has asked about. Leaving Home or a reload ends it.
+  behind it. The notice comes only after leaving. The first Home after it (`src/utils/first-home.ts`) says what was imported, and adds that it is sorted into categories once that is true. Leaving Home or a reload ends it.
 - **Reading and refusals.** A step stays while its files are read, also after an answer about the account or the columns, and so does a failure, whose button shows the wait. A drop is all or nothing, so whatever stops it
   shows in the drop area's place: what happened, what was kept and one next step. With several files it names the one
   refused and says the others can go without it.
@@ -61,7 +61,7 @@ No copy calls import a fallback or assumes a bank is connected.
 - **Possible duplicates** (`src/features/file-import/components/duplicates-step.tsx`). One question at a time, each
   with its own address; answers live in memory until the last page saves them for good, one at a time, so
   the last summary the API returns is the newest.
-- **Imports list.** In Settings › Your data (every import), and in an account's panel for the
+- **Imports list.** In Settings › Your data (every import), and in an account's details for the
   imports that wrote to it. Removing an import, or a connection it wrote to, deletes the import, so
   it leaves the list.
 - **Check the columns.** A layout's bank is one of the owner's own banks, or
@@ -70,6 +70,6 @@ No copy calls import a fallback or assumes a bank is connected.
 - **Change columns.** The first proposal's
   account line counts whenever no column holds the account.
 - **Imported files.** An imported account sits under its bank on Accounts (Unknown bank when its
-  statements named none; the panel's Bank picker changes it) and runs to its own last covered day.
+  statements named none; the Bank step of its details changes it) and runs to its own last covered day.
   After 35 days a bank of only imported accounts shows a warning and asks for a newer file; beside sync
   the date stays muted.

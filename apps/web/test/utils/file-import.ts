@@ -24,8 +24,7 @@ import {BANK_IMPORT_DROP_LIMITS} from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../data/bank-connection.data';
 import {API_URL} from '../fixtures';
-import {addDataPage} from '../parts/add-data-page';
-import {sidebar} from '../parts/sidebar';
+import {addDataPage, openStatementStep, reopenStatementStep} from '../parts/add-data-page';
 import {fulfillJson, holdRequests} from './api-mocks';
 import {boxOf} from './layout';
 
@@ -431,14 +430,14 @@ export async function importFound(dialog: Locator) {
 export async function expectCurrencyInside(field: Locator, currency: string) {
   const suffix = field.locator('xpath=..').getByText(currency, {exact: true});
   await expect(suffix).toBeVisible();
-  await expect(field).toHaveAccessibleDescription(new RegExp(`^${currency} `));
-  const [box, suffixBox, paddingRight] = await Promise.all([
+  await expect(field).toHaveAccessibleName(new RegExp(` ${currency}$`));
+  const [frame, input, unit] = await Promise.all([
+    boxOf(field.locator('xpath=..')),
     boxOf(field),
     boxOf(suffix),
-    field.evaluate((element) => parseFloat(getComputedStyle(element).paddingRight)),
   ]);
-  expect(suffixBox.x + suffixBox.width).toBeLessThanOrEqual(box.x + box.width);
-  expect(box.x + box.width - paddingRight).toBeLessThanOrEqual(suffixBox.x);
+  expect(input.x + input.width).toBeLessThanOrEqual(unit.x);
+  expect(unit.x + unit.width).toBeLessThanOrEqual(frame.x + frame.width);
 }
 
 export async function holdUploads(page: Page, then?: (route: Route) => Promise<void>) {
@@ -477,18 +476,15 @@ export const proposed =
   };
 
 export async function openImport(page: Page) {
-  await sidebar(page).addData.click();
-  const {root: sheet, importStatements} = addDataPage(page);
-  await importStatements.click();
+  await openStatementStep(page);
+  const {root: sheet} = addDataPage(page);
   await pickAnotherBank(sheet);
   return sheet;
 }
 
 export async function reopenImport(page: Page) {
-  await sidebar(page).addData.click();
-  const {root, goesOn} = addDataPage(page);
-  await goesOn.click();
-  return root;
+  await reopenStatementStep(page);
+  return addDataPage(page).root;
 }
 
 export async function expectInsideViewport(page: Page, locator: ReturnType<Page['locator']>) {

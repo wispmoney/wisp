@@ -22,6 +22,7 @@ import {cn} from '@/utils/cn';
 import type {ConnectingBank} from '@/utils/connecting-bank';
 import {formatCurrency} from '@/utils/format-currency';
 import {areAmountsHidden} from '@/utils/hidden-amounts';
+import {doneWords} from '@/utils/place-name';
 
 import {CONNECTED_INTRO} from '../utils/returned-words';
 import {BankMarkOf, Joined, type StartProps} from './connect-steps';
@@ -54,11 +55,11 @@ const STAGES: Record<SyncState, readonly (readonly [Stage, string])[]> = {
   ],
   partly: [
     ['done', 'Access approved'],
-    ['failed', "Couldn't get everything yet. Wisp tries again by itself."],
+    ['failed', "Couldn't get everything yet. Wisp tries again on its own."],
   ],
   failed: [
     ['done', 'Access approved'],
-    ['failed', "Couldn't get your transactions yet. Wisp tries again by itself."],
+    ['failed', "Couldn't get your transactions yet. Wisp tries again on its own."],
   ],
   expired: [['failed', 'Its access ended, so it no longer syncs']],
 };
@@ -164,7 +165,7 @@ export function BankConnected({
       holdsFoot
       foot={
         <Button locked={isStarting} onClick={onDone}>
-          {originName === 'Home' ? 'Go to Home' : `Back to ${originName}`}
+          {doneWords(originName)}
         </Button>
       }
     >

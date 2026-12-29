@@ -1,6 +1,7 @@
 import type {ScopedSpendingPace} from '@wisp/contracts';
 import type {ReactNode} from 'react';
 
+import type {EmptyWords} from '@/components/core/empty-text';
 import type {PickedDay} from '@/hooks/use-picked-day';
 
 import type {Against} from '../utils/against';
@@ -8,8 +9,8 @@ import type {ReadingDay} from '../utils/reading-days';
 import type {MissingRuns} from '../utils/scope-notes';
 import type {ShownPeriod} from '../utils/shown-period';
 import {flowLinks, spendingDays} from '../utils/spending-days';
+import type {LineRoom} from './day-line';
 import {PeriodReading} from './period-reading';
-import type {LineRoom} from './reading-line';
 import {type AccountStarts, SpendingDelta} from './spending-comparison';
 
 type SpendingReadingProps = {
@@ -25,7 +26,6 @@ type SpendingReadingProps = {
   names: (id: string) => string;
   chosen: string[] | undefined;
   pickedDay: PickedDay;
-  noData: string;
   isRoomKnown: boolean;
   areDatesKnown?: boolean;
   failed?: ReactNode;
@@ -35,6 +35,7 @@ type SpendingReadingProps = {
   figureRoom?: ReactNode;
   reasonRoom?: string[];
   lineRoom?: LineRoom;
+  nothing?: EmptyWords;
   children?: (day: ReadingDay | undefined) => ReactNode;
 };
 
@@ -47,7 +48,6 @@ export function SpendingReading({
   startedAccounts,
   names,
   chosen,
-  noData,
   against,
   deltaRoom = (delta) => delta,
   lineRoom,
@@ -92,7 +92,6 @@ export function SpendingReading({
               day,
               names,
               against,
-              noData,
             }}
             currency={currency ?? frame.fallbackCurrency}
           />,

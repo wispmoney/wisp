@@ -175,7 +175,7 @@ const secondWeek = async (page: Page) => {
   return {x: x + (width * 1.5) / 6, y: y + height / 2};
 };
 const reading = (page: Page) => page.locator('[data-chart-reading]');
-const SECOND_WEEK = 'Week of 14 Sep Sign-ups 11Activated 6Activated so far 15';
+const SECOND_WEEK = 'Week of 14 Sep Sign-ups 11 Activated 6 Activated so far 15';
 
 test('a week the mouse points at or presses is read above the chart, keys walk the weeks, and Week by week lists them all', async ({
   page,
@@ -466,7 +466,7 @@ test('a section that failed is tried again on its own while the others can be us
 
 for (const [code, action] of [
   ['not_operator', null],
-  ['operator_two_factor_off', 'Open Security'],
+  ['operator_two_factor_off', 'Open Login and security'],
   ['operator_two_factor_session', 'Log out'],
 ] as const)
   test(`says why the page can't be opened: ${code}`, async ({page, freshAccount: _account}) => {
@@ -735,6 +735,6 @@ test('Settings links the stats page for the operator only', async ({
 
   await page.unroute('**/accounts/me');
   await page.reload();
-  await expect(nav.getByRole('link', {name: 'Security'})).toBeVisible();
+  await expect(nav.getByRole('link', {name: 'Login and security'})).toBeVisible();
   await expect(nav.getByRole('link', {name: 'Stats'})).toHaveCount(0);
 });

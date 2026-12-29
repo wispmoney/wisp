@@ -23,7 +23,7 @@ function mutationHarness(response: Record<string, unknown>, reject = false) {
     '@/hooks/use-connection': {useIsOnline: () => true},
   });
   const hook = <T>(filename: string, exportName: string) =>
-    renderHook<T>(`src/features/banking/api/${filename}`, exportName);
+    renderHook<T>(`src/features/${filename}`, exportName);
   return {client, hook};
 }
 
@@ -70,7 +70,10 @@ for (const filters of [
     try {
       const mutation = hook<{
         updateBankTransactionOwnTransfer: (input: TransferInput) => Promise<unknown>;
-      }>('use-update-bank-transaction-own-transfer.ts', 'useUpdateBankTransactionOwnTransfer');
+      }>(
+        'banking/api/use-update-bank-transaction-own-transfer.ts',
+        'useUpdateBankTransactionOwnTransfer',
+      );
       await mutation.updateBankTransactionOwnTransfer({
         id: 'example-transaction',
         override: 'UNMARKED',
@@ -98,7 +101,10 @@ test('a saved transaction refreshes a drill that did not previously contain the 
   try {
     const mutation = hook<{
       updateBankTransactionOwnTransfer: (input: TransferInput) => Promise<unknown>;
-    }>('use-update-bank-transaction-own-transfer.ts', 'useUpdateBankTransactionOwnTransfer');
+    }>(
+      'banking/api/use-update-bank-transaction-own-transfer.ts',
+      'useUpdateBankTransactionOwnTransfer',
+    );
     await mutation.updateBankTransactionOwnTransfer({id: updated.id, override: 'UNMARKED'});
     expect(client.getQueryData(key)).toEqual(pagesOf({transactions: [updated], total: 1}));
   } finally {
@@ -109,13 +115,13 @@ test('a saved transaction refreshes a drill that did not previously contain the 
 
 for (const [filename, exportName, method, input] of [
   [
-    'use-update-bank-transaction-own-transfer.ts',
+    'banking/api/use-update-bank-transaction-own-transfer.ts',
     'useUpdateBankTransactionOwnTransfer',
     'updateBankTransactionOwnTransfer',
     {id: 'example-transaction', override: 'MARKED'},
   ],
   [
-    'use-delete-bank-connection.ts',
+    'accounts/api/use-delete-bank-connection.ts',
     'useDeleteBankConnection',
     'deleteBankConnection',
     'example-connection',
@@ -124,8 +130,11 @@ for (const [filename, exportName, method, input] of [
   test(`${method} invalidates every cached Home history and review counts`, async () => {
     const {client, hook} = mutationHarness({id: 'example-transaction', category: 'SHOPPING'});
     const keys = [
-      dashboardQueryKeys.breakdown('year', 'category', '2007-01-01', '2026-10-04', '2026-10-04'),
-      dashboardQueryKeys.breakdown('month', 'source', '2007-01-01', '2026-10-04', '2026-10-04'),
+      dashboardQueryKeys.scopedCategories('2026-10-04', {accounts: undefined, period: undefined}),
+      dashboardQueryKeys.scopedSources('month', '2026-10-04', {
+        accounts: undefined,
+        period: undefined,
+      }),
       dashboardQueryKeys.reviewCounts,
     ];
     keys.forEach((key) => client.setQueryData(key, {cached: true}));

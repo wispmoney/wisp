@@ -2,7 +2,7 @@ import type {RecurringPriceRun, RecurringSeries} from '@wisp/contracts';
 import {format} from 'date-fns';
 import {type ReactNode, type RefObject, useLayoutEffect, useRef, useState} from 'react';
 
-import {LoadingBars} from '@/components/charts/bars-frame';
+import {LoadingBars, TableButton} from '@/components/charts/bars-frame';
 import {ChartStage} from '@/components/charts/chart-stage';
 import {FailedLoad} from '@/components/core/failed-load';
 import {Figure} from '@/components/core/figure';
@@ -32,6 +32,7 @@ import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-
 import type {Failure} from '@/hooks/use-held-failure';
 import {withoutIbans} from '@/utils/account-numbers';
 import {cn} from '@/utils/cn';
+import {dayLabelSeenFrom} from '@/utils/day-labels';
 import {longestOf} from '@/utils/figure-text';
 import {unlessHidden} from '@/utils/hidden-amounts';
 import {centsMoney, formatMoney, formatWholeMoney, toCents} from '@/utils/money';
@@ -42,7 +43,7 @@ import {scrollerOf} from '@/utils/scroller-of';
 import type {SeriesUpdates} from '../api/use-update-recurring-series';
 import {paidSince, paidSinceSentence} from '../utils/cancelling';
 import {type PaymentPoint, chartTitle, drawingOf, pointsShown} from '../utils/payment-points';
-import {monthYear, paymentsLabel, shortDay} from '../utils/words';
+import {monthYear, paymentsLabel} from '../utils/words';
 import {CancelledAnswers} from './cancelled-answers';
 import type {PaymentChart} from './payment-chart';
 import {SeriesSwitches} from './series-switches';
@@ -163,6 +164,7 @@ export function RecurringSeriesDetail({
           series={series}
           payments={payments}
           chartFailure={chartFailure}
+          onTable={Chart && onTable}
         >
           {Chart && (
             <Chart
@@ -171,7 +173,6 @@ export function RecurringSeriesDetail({
               picked={picked}
               onPick={setPicked}
               onPoint={setPointed}
-              onTable={onTable}
             />
           )}
         </ChartSection>
@@ -222,7 +223,7 @@ export function RecurringSeriesDetail({
 const cancelledOn = (day: string) => ({on: day, paidSince: [], answered: []});
 
 function captionOf({cadence, category, status, cancellation}: RecurringSeries, asOf: string) {
-  const ended = cancellation ? `Cancelled ${shortDay(cancellation.on, asOf)}` : 'Ended';
+  const ended = cancellation ? `Cancelled ${dayLabelSeenFrom(cancellation.on, asOf)}` : 'Ended';
   return [
     RECURRING_CADENCE_LABELS[cadence],
     categoryLabel(category ?? ''),
@@ -262,12 +263,14 @@ function ChartSection({
   series,
   payments: {query, failure},
   chartFailure,
+  onTable,
   children,
 }: {
   count: number;
   series: RecurringSeries;
   payments: PanelPaymentsRead;
   chartFailure: Failure | undefined;
+  onTable: (() => void) | undefined;
   children: ReactNode;
 }) {
   const instead = failure ? (
@@ -278,9 +281,14 @@ function ChartSection({
     )
   );
   return (
-    <PropertyGroup title={chartTitle(count)} data-payment-chart=''>
+    <PropertyGroup
+      title={chartTitle(count)}
+      action={<TableButton by='payment' onTable={query.data && !instead ? onTable : undefined} />}
+      showsAction={!instead}
+      data-payment-chart=''
+    >
       <ChartStage
-        loading={<LoadingBars {...drawingOf(series)} count={count} />}
+        loading={<LoadingBars tableInHeading {...drawingOf(series)} count={count} />}
         loadingLabel='Loading payments chart'
         instead={instead}
       >

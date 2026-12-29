@@ -59,6 +59,7 @@ export function SelectField(props: SelectFieldProps) {
   const lineId = `${id}-line`;
   const [open, setOpen] = useState(false);
   const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const [field, setField] = useState<HTMLElement | null>(null);
   const chosen = options.find((option) => option.value === value);
   const drawn = chosen && 'drawn' in chosen ? chosen.drawn : undefined;
   const current = shown ?? chosen?.label;
@@ -138,7 +139,13 @@ export function SelectField(props: SelectFieldProps) {
   const picker = search ? (
     <>
       {trigger}
-      <Layer open={open} title={label} opener={opener} onClose={() => changeOpen(false)}>
+      <Layer
+        open={open}
+        title={label}
+        opener={opener}
+        field={field}
+        onClose={() => changeOpen(false)}
+      >
         <LongOptions options={options} search={search} value={value} onChoose={choose} />
       </Layer>
     </>
@@ -148,6 +155,7 @@ export function SelectField(props: SelectFieldProps) {
       open={open}
       onOpenChange={changeOpen}
       trigger={trigger}
+      field={field}
       value={value}
       onValueChange={onValueChange}
       options={options}
@@ -164,11 +172,13 @@ export function SelectField(props: SelectFieldProps) {
         <FieldFrame {...{label, hint, failure: props.failure, name, lineId}}>
           {action ? (
             <div className='flex flex-col gap-2.5 wide:flex-row wide:items-start'>
-              <div className='min-w-0 flex-1'>{picker}</div>
+              <div ref={setField} className='min-w-0 flex-1'>
+                {picker}
+              </div>
               {action}
             </div>
           ) : (
-            picker
+            <div ref={setField}>{picker}</div>
           )}
         </FieldFrame>
       ) : (
@@ -207,14 +217,13 @@ function LongOptions({
   value: string | null;
   onChoose: (value: string) => void;
 }) {
-  const [loadsAtFirst] = useState(state !== undefined && 'loading' in state);
   const instead = () => {
     if (state && 'loading' in state) return <ChoiceBones label={state.loading} count={5} />;
     if (state) return <FailedLoad size='line' title={state.failed} failure={state.failure} />;
     return undefined;
   };
   return (
-    <div data-fills={loadsAtFirst || undefined} className='min-h-picker-list'>
+    <div className='min-h-picker-list'>
       <SearchList
         clearable
         label={label}

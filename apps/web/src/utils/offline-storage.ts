@@ -12,15 +12,14 @@ import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
 import {CURRENT_ACCOUNT_KEY, endPreviousSession} from '@/hooks/use-current-account';
 import {hasLeftPage, onAccountChangeElsewhere} from '@/utils/api';
-import {forgetConnectingBank} from '@/utils/connecting-bank';
 import {clearKnownSizes} from '@/utils/known-sizes';
 import {lastRefreshOf} from '@/utils/last-refresh';
-import {forgetReturnPage} from '@/utils/return-page';
 import {OFFLINE_LIMIT_MS, withinOfflineLimit} from '@/utils/saved-data';
 import {reportSessionEnd} from '@/utils/session-end';
 import {readStorage, writeStorage} from '@/utils/storage';
+import {SAVED_DATA_KEY} from '@/utils/storage-keys';
+import {forgetTabVisit} from '@/utils/tab-account';
 
-const CACHE_KEY = 'wisp-offline-cache';
 // apps/web/docs/pwa.md, "Offline shell": query data is saved for offline use.
 const RECENT_DATA_BUDGET = 2 * 1024 * 1024;
 const savedBankDataRoots = new Map<unknown, 'kept' | 'recent'>([
@@ -33,8 +32,9 @@ const savedBankDataRoots = new Map<unknown, 'kept' | 'recent'>([
 const savedQueryRoots = new Map<unknown, 'kept' | 'recent'>([
   [CURRENT_ACCOUNT_KEY[0], 'kept'],
   [bankQueryKeys.connectedBankLogos[0], 'kept'],
-  ['bank-logo', 'recent'],
+  [bankQueryKeys.bankLogoRoot[0], 'recent'],
   ['pending-email-change', 'kept'],
+  [bankQueryKeys.closedTasks[0], 'kept'],
   ...savedBankDataRoots,
 ]);
 const SAVE_FAILED_TOAST = 'offline-save-failed';
@@ -66,7 +66,7 @@ function clearOfflineCache() {
   if (hasLeftPage()) return;
   if (saveFailedFor) notice.close(SAVE_FAILED_TOAST);
   saveFailedFor = undefined;
-  writeStorage('local', CACHE_KEY, null);
+  writeStorage('local', SAVED_DATA_KEY, null);
 }
 
 export function clearSavedCopies() {
@@ -75,7 +75,7 @@ export function clearSavedCopies() {
 }
 
 export function hasSavedAccount() {
-  return readStorage('local', CACHE_KEY) !== null;
+  return readStorage('local', SAVED_DATA_KEY) !== null;
 }
 
 export function dropSavedData(queryClient: QueryClient, next: Account | null = null) {
@@ -153,10 +153,7 @@ export function createOfflinePersistence(
       return;
     }
     if (!signedInAccountId) reportSessionEnd();
-    if (!signedInAccountId && !expired) {
-      forgetReturnPage();
-      forgetConnectingBank();
-    }
+    if (!signedInAccountId && !expired) forgetTabVisit();
     if (queryClient.isFetching({queryKey: CURRENT_ACCOUNT_KEY}))
       void queryClient
         .cancelQueries({queryKey: CURRENT_ACCOUNT_KEY})
@@ -171,7 +168,7 @@ export function createOfflinePersistence(
     }
   }, 60_000);
   const persister = createAsyncStoragePersister({
-    key: CACHE_KEY,
+    key: SAVED_DATA_KEY,
     throttleTime: 1000,
     retry,
     deserialize: (value) => {
@@ -219,7 +216,7 @@ export function createOfflinePersistence(
   return {
     persister,
     maxAge: OFFLINE_LIMIT_MS,
-    buster: 'wisp-offline-v11',
+    buster: 'wisp-offline-v12',
     dehydrateOptions: {
       shouldDehydrateMutation: () => false,
       shouldDehydrateQuery: (query) =>

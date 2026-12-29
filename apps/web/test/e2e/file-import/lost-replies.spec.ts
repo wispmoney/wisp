@@ -2,9 +2,16 @@ import type {Page, Request, Route} from '@playwright/test';
 import type {BankImportError, BankImportList} from '@wisp/contracts';
 
 import {API_URL, expect, statementImport, test} from '../../fixtures';
-import {errorReply, fulfillJson, loseReplies} from '../../utils/api-mocks';
-import {holdUploads, sentForm} from '../../utils/file-import';
-import {boxOf, layoutShifts} from '../../utils/layout';
+import {errorReply, fulfillJson, holdRequests, loseReplies} from '../../utils/api-mocks';
+import {
+  LAYOUT_ID,
+  TODAY,
+  holdUploads,
+  mockFileImport,
+  openImport,
+  sentForm,
+} from '../../utils/file-import';
+import {boxOf, layoutShifts, pageScrollSettled, pageScroller} from '../../utils/layout';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
@@ -22,6 +29,8 @@ async function openCheck(page: Page) {
   await expect(files.checkHeading).toBeFocused();
   return files;
 }
+
+const NEXT_ID = '00000000-0000-4000-8000-000000000602';
 
 const connectionLost = (route: Route) => route.abort('internetdisconnected');
 const proxyGaveUp = (route: Route) => route.fulfill({status: 502, body: 'Bad gateway'});
@@ -54,7 +63,6 @@ test.describe('imports whose reply is lost', () => {
     page,
     freshAccount: _account,
   }) => {
-    await page.setViewportSize({width: 390, height: 844});
     await importStatements(page.request, STATEMENTS);
     await loseReplies(page, `${API_URL}/bank-imports`, {method: 'POST', arrives: false, times: 2});
     const sent = new Set<string>();
@@ -63,6 +71,11 @@ test.describe('imports whose reply is lost', () => {
         sent.add(importIdOf(request));
     });
     const files = await openCheck(page);
+    await page.setViewportSize({width: 320, height: 640});
+    await page.evaluate(() => (document.documentElement.style.fontSize = '150%'));
+    await pageScroller(page).evaluate((card) => card.scrollTo(0, card.scrollHeight));
+    await pageScrollSettled(page);
+    const atRest = await boxOf(files.importButton);
     await files.confirm();
 
     const failure =
@@ -71,6 +84,7 @@ test.describe('imports whose reply is lost', () => {
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     const again = files.sheet.getByRole('button', {name: 'Try again'});
     const place = await boxOf(again);
+    expect(place.y).toBe(atRest.y);
 
     const {release} = await holdUploads(page, accountBusy);
     try {
@@ -138,4 +152,91 @@ test.describe('imports whose reply is lost', () => {
       const saved = await page.request.get(url);
       expect(((await saved.json()) as BankImportList).imports).toHaveLength(1);
     });
+});
+
+test.describe('removing a file type of your own when the reply is lost, against a mocked column mapper', () => {
+  test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam'});
+
+  test.beforeEach(async ({page, freshAccount: _account}) => {
+    await page.clock.setFixedTime(TODAY);
+  });
+
+  async function openOwnFileType(page: Page) {
+    const createdAt = TODAY.toISOString();
+    const next = {id: NEXT_ID, bankName: 'Example Savings Bank', createdAt};
+    const layouts = [{id: LAYOUT_ID, bankName: 'Example Bank', createdAt}, next];
+    const api = await mockFileImport(page, {mapper: true, layouts});
+    await page.goto('/accounts');
+    const dialog = await openImport(page);
+    await dialog.getByRole('button', {name: 'Which files can Wisp read?'}).click();
+    const button = (name: string) => dialog.getByRole('button', {name, exact: true});
+    const yours = dialog
+      .getByRole('list', {name: 'Added by you'})
+      .getByRole('listitem')
+      .filter({hasText: 'Example Bank'});
+    await expect(yours).toHaveCount(1);
+    return {
+      yours,
+      remove: button('Remove Example Bank'),
+      removeNext: button('Remove Example Savings Bank'),
+      leaveOnlyNext: () => (api.layouts = [next]),
+    };
+  }
+
+  async function loseRemoval(page: Page, {arrives}: {arrives: boolean}) {
+    const {yours, remove, removeNext, leaveOnlyNext} = await openOwnFileType(page);
+    const release = await holdRequests(page, `${API_URL}/bank-imports/layouts/${LAYOUT_ID}`, {
+      method: 'DELETE',
+      times: 1,
+      then: async (route) => {
+        if (arrives) leaveOnlyNext();
+        await route.abort('internetdisconnected');
+      },
+    });
+    try {
+      await remove.click();
+      await expect(yours).toContainText('Removing…');
+    } finally {
+      release();
+    }
+    return {yours, remove, removeNext};
+  }
+
+  test('a file type of your own whose removal got no answer leaves the list once it is gone', async ({
+    page,
+  }) => {
+    const {yours, removeNext} = await loseRemoval(page, {arrives: true});
+    await expect(yours).toHaveCount(0);
+    await expect(removeNext).toBeFocused();
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
+  });
+
+  test('a file type of your own whose removal got no answer is to be checked, and can be tried again, while the list still has it', async ({
+    page,
+  }) => {
+    const {yours, remove} = await loseRemoval(page, {arrives: false});
+    await expect(yours.getByRole('alert')).toHaveText(
+      "Couldn't confirm it. Check it before you try again.",
+    );
+    await expect(remove).toBeFocused();
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
+    await remove.click();
+    await expect(yours).toHaveCount(0);
+  });
+
+  test('a file type of your own that is already gone leaves the list when it is removed, and the focus goes to the next', async ({
+    page,
+  }) => {
+    const {yours, remove, removeNext, leaveOnlyNext} = await openOwnFileType(page);
+    leaveOnlyNext();
+    await errorReply(page, `${API_URL}/bank-imports/layouts/${LAYOUT_ID}`, {
+      method: 'DELETE',
+      status: 404,
+      body: {statusCode: 404, message: 'Not found.', code: 'layout_not_found'},
+    });
+    await remove.click();
+    await expect(yours).toHaveCount(0);
+    await expect(removeNext).toBeFocused();
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
+  });
 });

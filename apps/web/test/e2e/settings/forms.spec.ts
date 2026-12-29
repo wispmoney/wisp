@@ -4,14 +4,28 @@ import type {ErrorResponse} from '@wisp/contracts';
 import {
   API_URL,
   expect,
+  loginSettings,
   monthStart,
-  securitySettings,
   settingsDialog,
   sidebar,
   test,
 } from '../../fixtures';
-import {TOO_MANY_REQUESTS, fulfillError, fulfillJson, holdRequests} from '../../utils/api-mocks';
-import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
+import {
+  TOO_MANY_REQUESTS,
+  errorReply,
+  fulfillError,
+  fulfillJson,
+  holdRequests,
+} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
+import {
+  animationsSettled,
+  atLargeText,
+  boxOf,
+  isUncovered,
+  layoutShifts,
+  openPhoneKeyboard,
+} from '../../utils/layout';
 import {watchSteps} from '../../utils/steps';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {enterAuthenticatorCode} from '../../utils/two-factor';
@@ -20,8 +34,8 @@ const PHONE = {width: 390, height: 844};
 const DESKTOP = {width: 1280, height: 800};
 
 async function openPasswordForm(page: Page) {
-  await page.goto('/settings/security');
-  await securitySettings(page).changePassword.click();
+  await page.goto('/settings/login');
+  await loginSettings(page).changePassword.click();
   const form = settingsDialog(page).form('Change password');
   await expect(form).toBeVisible();
   return {form, current: form.getByLabel('Current password', {exact: true})};
@@ -50,7 +64,7 @@ test('a form open in the address is empty after a reload, and after Back and For
 }) => {
   await page.setViewportSize(PHONE);
   const {form, current} = await openPasswordForm(page);
-  await expect(page).toHaveURL(/\/settings\/security\?form=change-password$/);
+  await expect(page).toHaveURL(/\/settings\/login\?form=change-password$/);
   await current.fill('example-password');
 
   await page.reload();
@@ -60,7 +74,7 @@ test('a form open in the address is empty after a reload, and after Back and For
   await current.fill('example-password');
   await page.goBack();
   await expect(form).toBeHidden();
-  await expect(page).toHaveURL(/\/settings\/security$/);
+  await expect(page).toHaveURL(/\/settings\/login$/);
   await page.goForward();
   await expect(form).toBeVisible();
   await expect(current).toHaveValue('');
@@ -77,8 +91,8 @@ test('a form closed with Escape and opened again with Forward closes with Close 
   await page.setViewportSize(DESKTOP);
   await page.goto('/help');
   await sidebar(page).settings.click();
-  await settingsDialog(page).section('Security').click();
-  await securitySettings(page).changePassword.click();
+  await settingsDialog(page).section('Login and security').click();
+  await loginSettings(page).changePassword.click();
   const form = settingsDialog(page).form('Change password');
   await expect(form).toBeVisible();
   await page.keyboard.press('Escape');
@@ -92,7 +106,7 @@ test('a form closed with Escape and opened again with Forward closes with Close 
     await expect(form).toBeVisible();
     await close();
     await expect(form).toBeHidden();
-    await expect(page).toHaveURL(/\/settings\/security$/);
+    await expect(page).toHaveURL(/\/settings\/login$/);
   }
   await page.goBack();
   await expect(page).toHaveURL(/\/help$/);
@@ -101,7 +115,7 @@ test('a form closed with Escape and opened again with Forward closes with Close 
 test('a month start that fails to save while its form moves away is reported once, as a message', async ({
   page,
 }) => {
-  await page.goto('/settings/profile');
+  await page.goto('/settings/preferences');
   const {row, sheet, day, save} = monthStart(page);
   await row.click();
   await day('10th').click();
@@ -212,9 +226,10 @@ async function expectNoAnswerInPlace(page: Page, failing: FailingForm) {
   await expectSaid("Can't reach Wisp. Try again in a moment.");
 }
 
-for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
+for (const {title, intro, path, open, field, typed, more, whyOff, ...sends} of [
   {
     title: 'New access token',
+    intro: 'Create a read-only token for an AI tool.',
     path: '/settings/integrations',
     open: press('New token'),
     field: labelled('Name'),
@@ -229,7 +244,8 @@ for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
   },
   {
     title: 'Change email',
-    path: '/settings/profile',
+    intro: /^You get a link at your new address\. \S+ keeps working until you open it\.$/,
+    path: '/settings/login',
     open: press(/^Email /),
     field: labelled('New email'),
     typed: 'next@example.com',
@@ -243,7 +259,8 @@ for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
   },
   {
     title: 'Change password',
-    path: '/settings/security',
+    intro: 'This logs out your other devices, and your access tokens stop working.',
+    path: '/settings/login',
     open: press(/^Password/),
     field: labelled('New password'),
     typed: 'another-example-password',
@@ -256,8 +273,9 @@ for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
     whyOff: OFFLINE,
   },
   {
-    title: 'Two-factor setup',
-    path: '/settings/security',
+    title: 'Two-factor authentication',
+    intro: 'Enter your password to set up two-factor authentication.',
+    path: '/settings/login',
     open: press(/^Two-factor/),
     field: labelled('Current password'),
     typed: 'example-password',
@@ -266,12 +284,12 @@ for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
     busy: 'Checking…',
     url: `${API_URL}/auth/two-factor/setup`,
     method: 'POST',
-    said: "Couldn't start setting up two-factor authentication. Try again.",
+    said: "Couldn't start the setup. Try again.",
     whyOff: OFFLINE,
   },
-])
+]) {
   for (const width of [390, 1440])
-    test(`at ${width}px, "${title}" keeps its place and what was typed while it sends, fails for any reason or is offline, and says why only there`, async ({
+    test(`at ${width}px, "${title}" says what it does under its title, and keeps its place and what was typed while it sends, fails for any reason or is offline, and says why only there`, async ({
       page,
       freshAccount,
     }) => {
@@ -280,8 +298,26 @@ for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
       await open(page);
       const form = settingsDialog(page).form(title);
       const input = field(form);
+      await expect(form).toHaveAccessibleDescription(intro);
+      await animationsSettled(form);
+      const [heading, explained, label, first] = await Promise.all(
+        [
+          form.getByRole('heading', {name: title}),
+          form.getByRole('paragraph').filter({hasText: intro}),
+          form.locator('label').first(),
+          form.locator('input').first(),
+        ].map(boxOf),
+      );
+      expect(explained.y - heading.y - heading.height).toBeCloseTo(8, 0);
+      expect(label.y - explained.y - explained.height).toBeGreaterThanOrEqual(20);
+      expect(explained.y + explained.height).toBeLessThanOrEqual(first.y);
       await input.fill(typed);
       await more(form, freshAccount.password);
+      await page.setViewportSize({width, height: 480});
+      await atLargeText(page, () =>
+        expect(form.getByRole('button', {name: sends.submit})).toBeInViewport({ratio: 1}),
+      );
+      await page.setViewportSize({width, height: 900});
       await animationsSettled(form);
       const failing = {
         form,
@@ -293,6 +329,43 @@ for (const {title, path, open, field, typed, more, whyOff, ...sends} of [
       await expectRefusalsInPlace(page, failing);
       await expectNoAnswerInPlace(page, failing);
     });
+
+  test(`above a phone's keyboard with 150% text, each field of "${title}" stays in view under a failure, also while the keyboard closes, and its button can be reached`, async ({
+    page,
+    freshAccount,
+  }) => {
+    await page.setViewportSize({width: 320, height: 850});
+    await page.goto(path);
+    await open(page);
+    const form = settingsDialog(page).form(title);
+    await field(form).fill(typed);
+    await more(form, freshAccount.password);
+    await errorReply(page, sends.url, {status: 500});
+    await atLargeText(page, async () => {
+      await form.getByRole('button', {name: sends.submit}).click();
+      const failure = form.getByRole('alert').filter({hasText: /./});
+      await expect(failure).toHaveText(sends.said);
+      const inView = async (part: Locator, above = 200) => {
+        const {y, height} = await boxOf(part);
+        return y >= 0 && y + height <= above && (await isUncovered(part));
+      };
+      for (const input of await form.locator('input:visible').all()) {
+        await input.focus();
+        for (const above of [390, 430]) {
+          await openPhoneKeyboard(page, 200);
+          await expect.poll(() => inView(input)).toBe(true);
+          await openPhoneKeyboard(page, above);
+          await nextFrames(page);
+          expect(await inView(input, above), `${above} px`).toBe(true);
+        }
+      }
+      await openPhoneKeyboard(page, 200);
+      const again = form.getByRole('button', {name: 'Try again'});
+      await again.hover();
+      await expect.poll(() => inView(again)).toBe(true);
+    });
+  });
+}
 
 for (const {width, failure, expectInPlace} of [390, 1440].flatMap((width) => [
   {
@@ -311,12 +384,17 @@ for (const {width, failure, expectInPlace} of [390, 1440].flatMap((width) => [
     freshAccount,
   }) => {
     await page.setViewportSize({width, height: 900});
-    await page.goto('/settings/security');
+    await page.goto('/settings/login');
     await press(/^Two-factor/)(page);
-    const form = settingsDialog(page).form('Two-factor setup');
+    const form = settingsDialog(page).form('Two-factor authentication');
     await withPassword(form, freshAccount.password);
     await press('Continue')(page);
     const code = labelled('6-digit code')(form);
+    await animationsSettled(form);
+    const [field, turnOn] = await Promise.all(
+      [code, form.getByRole('button', {name: 'Turn on', exact: true})].map(boxOf),
+    );
+    expect(turnOn.y - field.y - field.height).toBeLessThan(76);
     await code.fill('123456');
     await expectInPlace(page, {
       form,
@@ -326,7 +404,7 @@ for (const {width, failure, expectInPlace} of [390, 1440].flatMap((width) => [
       busy: 'Turning on…',
       url: `${API_URL}/auth/two-factor/enable`,
       method: 'POST',
-      said: "Couldn't turn on two-factor authentication. Try again.",
+      said: "Couldn't turn it on. Try again.",
       whyOff: OFFLINE,
     });
   });
@@ -336,7 +414,7 @@ for (const {name, open, start, next, back} of [
   {
     name: 'the sent email',
     open: async (page: Page) => {
-      await page.goto('/settings/profile');
+      await page.goto('/settings/login');
       await press(/^Email /)(page);
     },
     start: async (form: Locator, password: string) => {
@@ -381,8 +459,8 @@ for (const {shown, title, path, start, submit, secret} of [
   },
   {
     shown: 'the backup codes',
-    title: 'Two-factor setup',
-    path: '/settings/security?form=two-factor',
+    title: 'Two-factor authentication',
+    path: '/settings/login?form=two-factor',
     start: async (form: Locator, password: string) => {
       await withPassword(form, password);
       await press('Continue')(form.page());
@@ -420,9 +498,9 @@ test('backup codes are gone after Back and Forward while the form moves away', a
   page,
   freshAccount,
 }) => {
-  await page.goto('/settings/security');
-  await securitySettings(page).twoFactor.click();
-  const form = settingsDialog(page).form('Two-factor setup');
+  await page.goto('/settings/login');
+  await loginSettings(page).twoFactor.click();
+  const form = settingsDialog(page).form('Two-factor authentication');
   const password = form.getByLabel('Current password', {exact: true});
   await password.fill(freshAccount.password);
   await form.getByRole('button', {name: 'Continue', exact: true}).click();
@@ -442,8 +520,8 @@ test('a form keeps what was typed as the window crosses 1000px, and Escape close
   await page.setViewportSize(DESKTOP);
   await page.goto('/help');
   await sidebar(page).settings.click();
-  await settingsDialog(page).section('Security').click();
-  await securitySettings(page).changePassword.click();
+  await settingsDialog(page).section('Login and security').click();
+  await loginSettings(page).changePassword.click();
   const form = settingsDialog(page).form('Change password');
   const current = form.getByLabel('Current password', {exact: true});
   await current.fill('example-password');
@@ -455,8 +533,8 @@ test('a form keeps what was typed as the window crosses 1000px, and Escape close
 
   await page.keyboard.press('Escape');
   await expect(form).toBeHidden();
-  await expect(settingsDialog(page).title('Security')).toBeVisible();
-  await expect(securitySettings(page).changePassword).toBeFocused();
+  await expect(settingsDialog(page).title('Login and security')).toBeVisible();
+  await expect(loginSettings(page).changePassword).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/\/help$/);
 });

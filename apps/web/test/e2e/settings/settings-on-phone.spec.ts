@@ -1,6 +1,6 @@
 import {type Session} from '@wisp/contracts';
 
-import {expect, securitySettings, settingsDialog, test} from '../../fixtures';
+import {expect, loginSettings, settingsDialog, test} from '../../fixtures';
 import {mockApi} from '../../utils/api-mocks';
 import {pauseInstalledClock} from '../../utils/clock';
 import {animationsSettled, boxOf, expectTheme, storeTheme} from '../../utils/layout';
@@ -30,8 +30,8 @@ test('a logged-in device and its log-out confirmation wrap long IPv6 and locatio
       isCurrent: true,
     },
   ]);
-  await page.goto('/settings/security');
-  const row = securitySettings(page).thisDevice;
+  await page.goto('/settings/login');
+  const row = loginSettings(page).thisDevice;
   await expect(row).toContainText(location);
   await animationsSettled(settingsDialog(page).root);
   const logOut = row.getByRole('button', {name: /^Log out Safari on a phone/});
@@ -68,9 +68,9 @@ test('a double tap on a row opens its sheet and leaves it open, though the secon
   freshAccount: _account,
 }) => {
   await page.clock.install();
-  await page.goto('/settings/profile');
+  await page.goto('/settings/login');
   const row = settingsDialog(page).root.getByRole('button', {
-    name: /^Month start /,
+    name: /^Email /,
   });
   await row.click({trial: true});
   const {x, y, width, height} = await boxOf(row);
@@ -79,7 +79,7 @@ test('a double tap on a row opens its sheet and leaves it open, though the secon
   await page.touchscreen.tap(atX, atY);
   await page.clock.runFor(150);
   await page.touchscreen.tap(atX, atY);
-  const sheet = page.getByRole('dialog', {name: 'Month start', exact: true});
+  const sheet = page.getByRole('dialog', {name: 'Change email', exact: true});
   await animationsSettled(sheet);
   expect((await boxOf(sheet)).y).toBeGreaterThan(atY);
   await page.clock.runFor(1_000);
@@ -96,10 +96,10 @@ for (const theme of ['light', 'dark'] as const) {
   }) => {
     await logInOnOtherDevice(playwright, freshAccount);
     await storeTheme(page, theme);
-    await page.goto('/settings/security');
+    await page.goto('/settings/login');
     await expectTheme(page, theme);
-    await expect(securitySettings(page).otherDevices).toContainText(OTHER_DEVICE);
-    await securitySettings(page)
+    await expect(loginSettings(page).otherDevices).toContainText(OTHER_DEVICE);
+    await loginSettings(page)
       .otherDevices.getByRole('button', {name: /^Log out /})
       .click();
     const confirm = page

@@ -5,7 +5,6 @@ import {
   CircleCheck,
   Download,
   Ellipsis,
-  Layers,
   ListChecks,
   Search,
   Shapes,
@@ -13,7 +12,7 @@ import {
   Tag,
   Undo2,
 } from 'lucide-react';
-import {type RefObject, useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {type RefObject, memo, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {flushSync} from 'react-dom';
 
 import {Button} from '@/components/core/button';
@@ -31,6 +30,7 @@ import {StateBlock} from '@/components/core/state-block';
 import {TitleLine} from '@/components/core/title-line';
 import {useLowAndWide, useWide} from '@/components/core/use-wide';
 import {GroupBones} from '@/components/shared/group-bones';
+import {LoneMessage, MessageAbove} from '@/components/shared/lone-message';
 import {MessagePlace} from '@/components/shared/message-place';
 import {Outline} from '@/components/shared/outline';
 import {usePageContent} from '@/components/shared/page-status';
@@ -38,25 +38,24 @@ import {WaitingPage} from '@/components/shared/waiting-message';
 import {AddFirstData} from '@/features/add-data/components/add-first-data';
 import {usePageState} from '@/features/add-data/use-page-state';
 import {toBankTransactionFilter} from '@/features/banking/api/bank-transaction-filter-params';
+import {useCloseTask, useWaitingTask} from '@/features/banking/api/closed-tasks';
 import {useBankTransactionLedger} from '@/features/banking/api/use-bank-transaction-ledger';
 import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
 import {useHasNoBankAccounts} from '@/features/banking/api/use-has-no-bank-accounts';
-import {FirstFetchFailed} from '@/features/banking/components/first-fetch-failed';
+import {FirstFetchFailedMessage} from '@/features/banking/components/first-fetch-failed';
 import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
 import {MissingAmountsAtEnd} from '@/features/banking/components/missing-amounts';
 import {
   BANK_TRANSACTION_FILTER_KEYS,
   type BankTransactionSearchParams,
 } from '@/features/banking/types/bank-transaction';
-import {
-  useDismissWaitingNote,
-  useWaitingNoteDismissed,
-} from '@/features/banking/use-waiting-note-dismissed';
 import {isDefaultSort, sortLabel} from '@/features/banking/utils/bank-transaction-sort';
 import {countActiveFilters, isFilterSet} from '@/features/banking/utils/drill-filters';
-import {type PageState, outlineLookOf, withoutCurrency} from '@/features/banking/utils/page-state';
+import {firstFetchFailure} from '@/features/banking/utils/first-fetch';
+import {type PageState, isMessageAlone, withoutCurrency} from '@/features/banking/utils/page-state';
 import {useCurrencyAnswer} from '@/features/reporting-currency/api/use-reporting-currency';
 import {RecalculatingTotals} from '@/features/reporting-currency/components/reporting-currency-setup';
+import {useBackSteps} from '@/hooks/use-back-steps';
 import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspector';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
@@ -74,6 +73,7 @@ import {savedDataStatus} from '@/utils/query-status';
 
 import {useBankTransactionFilterLabels} from '../hooks/use-bank-transaction-filter-labels';
 import {useBulkEdit} from '../hooks/use-bulk-edit';
+import {useDatesWithoutData} from '../hooks/use-dates-without-data';
 import {useExportView} from '../hooks/use-export-view';
 import {useNoteWithList} from '../hooks/use-note-with-list';
 import {organizingIn, useOrganize} from '../hooks/use-organize';
@@ -87,11 +87,12 @@ import type {BulkPicks} from './bulk/bulk-draft';
 import {BulkEditing, type BulkSheetState} from './bulk/bulk-editing';
 import {Categorize} from './categorize/categorize';
 import {DatedRowBones, NextRowBones} from './dated-row-bones';
+import {DatesWithoutData} from './dates-without-data';
 import {TransactionDetails} from './details/transaction-details';
 import {FilterChips} from './filter-chips';
 import {SortPane} from './filter-facets';
 import {FiltersLayer} from './filters-layer';
-import {ListMeta} from './list-meta';
+import {COUNTS_FAILED, ListMeta} from './list-meta';
 import {Organize} from './organize/organize';
 import {TransactionList} from './transaction-list';
 import {MetaSummary, ViewTotals} from './view-summary';
@@ -110,7 +111,6 @@ const ALL_CATEGORIZED = 'All categorized';
 const NOTHING_YET = 'No transactions yet';
 const LOAD_FAILED = "Couldn't load transactions";
 const TOTALS_FAILED = "Couldn't load the totals";
-const COUNTS_FAILED = "Couldn't load what's uncategorized";
 
 type FiltersState = {open: boolean; run: number; direct?: Facet; opener: HTMLElement | null};
 
@@ -149,8 +149,8 @@ function Ledger({searchParams: asked}: PageProps) {
   const labels = useBankTransactionFilterLabels(filters, today);
   const {reviewCounts, ...countsRead} = useGetBankTransactionReviewCounts();
   const uncategorized = reviewCounts?.uncategorized ?? 0;
-  const waitingClosed = useWaitingNoteDismissed(reviewCounts);
-  const dismissWaitingNote = useDismissWaitingNote();
+  const waiting = useWaitingTask(reviewCounts);
+  const closeTask = useCloseTask();
 
   const selection = useRowSelection(
     rows.map(({id}) => id),
@@ -160,12 +160,18 @@ function Ledger({searchParams: asked}: PageProps) {
   const [bulkSheet, setBulkSheet] = useState<BulkSheetState | null>(null);
   const pickingFrom = useRef<HTMLElement | null>(null);
   const cancelPicking = useRef<HTMLButtonElement>(null);
+  const endedWithoutRing = useRef(false);
+  const [hasPicked, setHasPicked] = useState(false);
+  const closeBulkSheet = () => setBulkSheet((sheet) => sheet && {...sheet, open: false});
   const endPicking = () => {
-    setBulkSheet((sheet) => sheet && {...sheet, open: false});
+    endedWithoutRing.current = !document.querySelector(':focus-visible');
+    closeBulkSheet();
     selection.end();
   };
-  const bulk = useBulkEdit({isSheetOpen: bulkSheet?.open ?? false, onSaved: endPicking});
+  const isSheetOpen = bulkSheet?.open ?? false;
+  const bulk = useBulkEdit({isSheetOpen, onSaved: endPicking});
   const isLocked = bulk.sent !== null;
+  const isSaving = isLocked && bulk.phase !== 'unreachable';
   const isListCurrent = !pages.isPlaceholderData;
   const picking = selection.isActive || isLocked;
   if (bulkSheet?.open && !picking) setBulkSheet({...bulkSheet, open: false});
@@ -176,14 +182,22 @@ function Ledger({searchParams: asked}: PageProps) {
       const origin = pickingFrom.current;
       const fallback = document.querySelector<HTMLElement>('main [data-details-fallback]');
       const canReturn = canTakeFocusBack(origin) && !origin.matches(':disabled');
-      (canReturn ? origin : fallback)?.focus({preventScroll: !showsReturn.current});
+      const target = canReturn ? origin : fallback;
+      target?.focus({
+        preventScroll: true,
+        ...(endedWithoutRing.current && !showsReturn.current && {focusVisible: false}),
+      });
+      // WebKit: scrolls to what takes the focus a moment later, after the page's place has been read.
+      if (showsReturn.current) target?.scrollIntoView({block: 'nearest'});
     }
     showsReturn.current = false;
+    endedWithoutRing.current = false;
     wasPicking.current = picking;
   }, [picking]);
   const pickNone = (from: HTMLElement | null) => {
     pickingFrom.current = from;
-    flushSync(selection.selectNone);
+    setHasPicked(true);
+    flushSync(selection.startEmpty);
     const cancel = cancelPicking.current!;
     cancel.focus();
     if (transactionId) closeTransaction(false, cancel);
@@ -196,15 +210,31 @@ function Ledger({searchParams: asked}: PageProps) {
     if (isLocked || !isListCurrent) return;
     if (!picking) {
       pickingFrom.current = from ?? null;
+      setHasPicked(true);
       if (transactionId) closeTransaction(false, from);
     }
-    if (selection.toggle(id, {range}) > BANK_TRANSACTION_BULK_MAX_IDS) sayTooMany();
+    const picked = selection.toggle(id, {range});
+    if (picked === 0) endPicking();
+    else if (picked > BANK_TRANSACTION_BULK_MAX_IDS) sayTooMany();
   };
   useEscape((event) => {
     if (!picking || isLocked || bulkSheet?.open || transactionId) return;
     if (event.target instanceof Element && event.target.closest('[data-layer]')) return;
     showsReturn.current = true;
     endPicking();
+  });
+  useBackSteps({
+    open: Number(picking) + Number(picking && isSheetOpen),
+    isWaiting: transactionId !== undefined,
+    closeTo: (open) => {
+      if (open > 0) closeBulkSheet();
+      else if (isSaving) return 'stays';
+      else {
+        bulk.giveUp();
+        endPicking();
+      }
+      return 'closed';
+    },
   });
   const picks: BulkPicks = {
     selection: selection.allMatching
@@ -271,8 +301,7 @@ function Ledger({searchParams: asked}: PageProps) {
     void navigate({search: (prev) => ({...prev, cashFlows: [cashFlow]})});
 
   const closeNote = () => {
-    const through = reviewCounts?.waitingLast ?? reviewCounts?.waitingUntil;
-    if (through) dismissWaitingNote(through);
+    if (waiting.task) closeTask(waiting.task);
   };
   const showWaiting = () =>
     void navigate({search: (prev) => ({...prev, uncategorized: undefined, waiting: true})});
@@ -309,8 +338,9 @@ function Ledger({searchParams: asked}: PageProps) {
     round: JSON.stringify({filters, sort}),
     isListIn,
     isListCurrent,
-    isAnswered: areCountsAnswered || Boolean(filters.uncategorized),
-    isClosed: waitingClosed,
+    isAnswered: (areCountsAnswered && waiting.isAnswered) || Boolean(filters.uncategorized),
+    isClosed: waiting.isClosed,
+    isClosing: waiting.isClosing,
     waiting:
       reviewCounts?.waitingUntil && !filters.uncategorized
         ? {count: reviewCounts.waiting, until: reviewCounts.waitingUntil}
@@ -318,6 +348,7 @@ function Ledger({searchParams: asked}: PageProps) {
   });
   const isPending = isUnread || isTogether;
   const isEmpty = isListEmpty && state.is !== 'unread';
+  const isAlone = isEmpty && (state.is !== 'firstFetch' || isMessageAlone(state));
   const recalculating = state.is === 'recalculating';
   const totalsFailure = recalculating ? undefined : heldTotalsFailure;
   usePageContent(rows.length > 0 && !isPending && !recalculating);
@@ -330,15 +361,29 @@ function Ledger({searchParams: asked}: PageProps) {
     text: string | null;
     isChanged: boolean;
   }>({view, text: '', isChanged: false});
+  const withoutDates = {...filters, date: undefined, bankAccountIds: undefined};
+  const isOnlyDated = !filters.search?.trim() && countActiveFilters(withoutDates) === 0;
+  const datesWithoutData = useDatesWithoutData({
+    dates: filters.date,
+    accounts: filters.bankAccountIds,
+    isAsked: noMatches && isOnlyDated,
+  });
+  const noMatchesSaid = () => {
+    const {empty} = datesWithoutData;
+    return empty ? `${empty.title}. ${empty.detail}` : NO_MATCHES;
+  };
+  const wasWaiting = Boolean(currency.settings?.recalculating);
+  const emptySaid = state.is === 'bankFailed' && wasWaiting ? '' : emptyResult(state);
   const resultsText = () => {
-    if (isEmpty) return emptyResult(state);
-    if (noMatches) return onlyUncategorized ? ALL_CATEGORIZED : NO_MATCHES;
+    if (isEmpty) return emptySaid;
+    if (noMatches) return onlyUncategorized ? ALL_CATEGORIZED : noMatchesSaid();
     return transactionCount(total);
   };
-  const isFetched = settled && !isError && pages.fetchStatus !== 'fetching';
+  const isFetched =
+    settled && !isError && pages.fetchStatus !== 'fetching' && !datesWithoutData.isReading;
   if (announced.view !== view) setAnnounced({view, text: null, isChanged: true});
-  else if (announced.text && isEmpty && announced.text !== emptyResult(state))
-    setAnnounced({...announced, text: emptyResult(state)});
+  else if (announced.text && isEmpty && announced.text !== emptySaid)
+    setAnnounced({...announced, text: emptySaid});
   else if (announced.text === null && isFetched) setAnnounced({...announced, text: resultsText()});
   const heading = useRef<HTMLHeadingElement>(null);
   const isEmptied = isEmpty && announced.isChanged && announced.text !== null;
@@ -363,7 +408,7 @@ function Ledger({searchParams: asked}: PageProps) {
       ref={categorizeButton}
       variant='text'
       className={cn('justify-self-start', hasNoneLeft && 'invisible')}
-      icon={<Layers />}
+      icon={<Shapes />}
       onClick={() =>
         void navigate({
           search: (prev) => ({...prev, oneByOne: true}),
@@ -417,7 +462,7 @@ function Ledger({searchParams: asked}: PageProps) {
           detail='Every transaction has a category.'
         />
       );
-    return (
+    const noMatchesText = (
       <StateBlock
         icon={<Search />}
         title={NO_MATCHES}
@@ -440,6 +485,15 @@ function Ledger({searchParams: asked}: PageProps) {
         }
       />
     );
+    if (!datesWithoutData.empty) return noMatchesText;
+    return (
+      <DatesWithoutData
+        empty={datesWithoutData.empty}
+        today={today}
+        onDates={(date) => void navigate({search: (prev) => ({...prev, date})})}
+        onAllDates={() => clearAndFocusFilters(['date'])}
+      />
+    );
   };
 
   const [toolbar, setToolbar] = useState<HTMLElement | null>(null);
@@ -459,10 +513,11 @@ function Ledger({searchParams: asked}: PageProps) {
     <>
       <div
         ref={setToolbar}
+        data-stands
         data-testid='transactions-toolbar'
         inert={picking || undefined}
         className={cn(
-          'pinned-paper top-0 z-20 pt-2 pb-1 [--pinned-rise:0px] short:top-auto',
+          'pinned-paper top-0 z-20 pt-2 pb-1 rises-once-scrolled short:top-auto',
           picking && '*:opacity-80',
         )}
       >
@@ -504,7 +559,7 @@ function Ledger({searchParams: asked}: PageProps) {
               onSelect={(from) => requestAnimationFrame(() => pickNone(from))}
               sort={sort}
               onSort={applySort}
-              onOrganize={organize.open}
+              onOpenTags={organize.openTags}
               triggerRef={moreButton}
             />
           )
@@ -520,7 +575,7 @@ function Ledger({searchParams: asked}: PageProps) {
   const byDay = sort.by === 'date';
   const withYear = !isWithinYear(filters.date, today);
   const list = () => {
-    if (isPending || (rows.length === 0 && !settled))
+    if (isPending || (rows.length === 0 && (!settled || datesWithoutData.isReading)))
       return (
         <div aria-busy>
           <span className='sr-only' role='status'>
@@ -537,7 +592,7 @@ function Ledger({searchParams: asked}: PageProps) {
     return (
       <div
         className={cn(
-          'transition-opacity duration-200',
+          'pb-(--bar-room) transition-opacity duration-200 bar-room',
           pages.isPlaceholderData && 'opacity-50 delay-150',
         )}
         aria-busy={pages.isPlaceholderData || undefined}
@@ -582,7 +637,7 @@ function Ledger({searchParams: asked}: PageProps) {
       sheet={bulkSheet}
       onSheet={setBulkSheet}
       onAll={selection.selectAllMatching}
-      onNone={selection.selectNone}
+      onNone={endPicking}
       onEnd={endPicking}
       onTooMany={sayTooMany}
       cancelRef={cancelPicking}
@@ -600,11 +655,12 @@ function Ledger({searchParams: asked}: PageProps) {
       </div>
     );
 
-  const outlineLook = outlineLookOf(state);
-  const emptyMessage = () => {
-    if (state.is === 'firstFetch') return <FirstFetchMessage connections={state.connections} />;
-    return <AddFirstData page='transactions' />;
-  };
+  const emptyMessage =
+    state.is === 'firstFetch' ? (
+      <FirstFetchMessage page='transactions' connections={state.connections} />
+    ) : (
+      <AddFirstData page='transactions' />
+    );
   const main = () => {
     if (failure)
       return (
@@ -633,15 +689,24 @@ function Ledger({searchParams: asked}: PageProps) {
       return (
         <>
           {header}
-          <FirstFetchFailed connections={state.connections} />
+          <LoneMessage>
+            <FirstFetchFailedMessage page='transactions' connections={state.connections} />
+          </LoneMessage>
+        </>
+      );
+    if (isAlone)
+      return (
+        <>
+          {header}
+          <LoneMessage>{emptyMessage}</LoneMessage>
         </>
       );
     if (isEmpty)
       return (
         <>
           {header}
-          <MessagePlace className='pt-2 pb-6'>{emptyMessage()}</MessagePlace>
-          <Outline look={outlineLook}>
+          <MessageAbove>{emptyMessage}</MessageAbove>
+          <Outline>
             {searchLine}
             <ListMeta failed={COUNTS_FAILED}>{null}</ListMeta>
             <GroupBones counts={ROWS_IN_A_DAY} cells />
@@ -698,7 +763,8 @@ function Ledger({searchParams: asked}: PageProps) {
     !transactionId &&
     !isError &&
     !isUnanswered &&
-    (isEmpty ? <Outline look={outlineLook}>{viewTotals}</Outline> : !noMatches && viewTotals);
+    !isAlone &&
+    (isEmpty ? <Outline>{viewTotals}</Outline> : !noMatches && viewTotals);
   const sideLabel = () => {
     if (transactionId) return 'Transaction details';
     return isEmpty ? null : 'In this view';
@@ -722,6 +788,9 @@ function Ledger({searchParams: asked}: PageProps) {
     <>
       <p role='status' className='sr-only'>
         <span key={announced.view}>{announced.text}</span>
+      </p>
+      <p role='status' className='sr-only'>
+        {hasPicked && !picking && 'Selection ended'}
       </p>
       <PageFrame className='mb-6'>
         <PageColumns main={main()} side={side || undefined} sideLabel={sideLabel()} />
@@ -773,6 +842,7 @@ function Ledger({searchParams: asked}: PageProps) {
 function emptyResult(state: PageState) {
   switch (state.is) {
     case 'bankFailed':
+      return firstFetchFailure(state.connections);
     case 'firstFetch':
     case 'failed':
     case 'offline':
@@ -794,7 +864,7 @@ function MoreMenu({
   onSelect,
   sort,
   onSort,
-  onOrganize,
+  onOpenTags,
   triggerRef,
 }: {
   filters: BankTransactionSearchParams;
@@ -804,7 +874,7 @@ function MoreMenu({
   onSelect: (opener: HTMLElement | null) => void;
   sort: Sort;
   onSort: (sort: Sort) => void;
-  onOrganize: (step: 'categories' | 'tags') => void;
+  onOpenTags: () => void;
   triggerRef: RefObject<HTMLButtonElement | null>;
 }) {
   const [sorts, setSorts] = useState(false);
@@ -868,10 +938,7 @@ function MoreMenu({
       >
         Export this view
       </MenuItem>
-      <MenuItem icon={<Shapes />} onSelect={() => onOrganize('categories')}>
-        Categories
-      </MenuItem>
-      <MenuItem icon={<Tag />} onSelect={() => onOrganize('tags')}>
+      <MenuItem icon={<Tag />} onSelect={onOpenTags}>
         Tags
       </MenuItem>
     </StepMenu>
@@ -886,7 +953,7 @@ function countOtherFilters(filters: BankTransactionSearchParams) {
   );
 }
 
-function LedgerSearch({search}: {search: string | undefined}) {
+const LedgerSearch = memo(function LedgerSearch({search}: {search: string | undefined}) {
   const navigate = useNavigate({from: '/transactions/'});
   const [input, setInput] = useEntryDraft(search || '');
   const isNextLoading = useIsNextLoading();
@@ -920,4 +987,4 @@ function LedgerSearch({search}: {search: string | undefined}) {
       />
     </div>
   );
-}
+});
