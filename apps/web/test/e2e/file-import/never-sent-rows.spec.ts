@@ -22,6 +22,7 @@ import {
   errorReply,
   fulfillJson,
   holdRequests,
+  loseConnection,
   mockBankConnections,
   rateLimited,
 } from '../../utils/api-mocks';
@@ -121,9 +122,11 @@ test.describe('transactions a bank never sent', () => {
     await neverSent.way.click();
     await expect(neverSent.heading).toHaveText('4 transactions not added');
     await expect(
-      sheet.getByText(
-        "These are in your file, but your bank didn't send them to Wisp, so they weren't added. Add any you're missing.",
-      ),
+      sheet
+        .getByText(
+          "These are in your file, but your bank didn't send them to Wisp, so they weren't added. Add any you're missing.",
+        )
+        .filter({visible: true}),
     ).toBeVisible();
     await expect(neverSent.rows).toHaveText([
       'Example Pocket3 transactions',
@@ -424,9 +427,11 @@ test.describe('transactions a bank never sent, against a mocked API', () => {
     await neverSent.way.click();
     await expect(neverSent.heading).toHaveText('1 transaction not added');
     await expect(
-      page.getByText(
-        "This is in your file, but your bank didn't send it to Wisp, so it wasn't added. Add it if you're missing it.",
-      ),
+      page
+        .getByText(
+          "This is in your file, but your bank didn't send it to Wisp, so it wasn't added. Add it if you're missing it.",
+        )
+        .filter({visible: true}),
     ).toBeVisible();
     await neverSent.tick(/^Example Fee/).click();
     await context.setOffline(true);
@@ -502,9 +507,11 @@ test.describe('transactions a bank never sent, against a mocked API', () => {
     fails = false;
     await summaryBody.getByRole('button', {name: 'Try again'}).click();
     await expect(
-      summaryBody.getByText(
-        "Your bank didn't send these to Wisp, so they were removed when your account synced. Add back any you're missing.",
-      ),
+      summaryBody
+        .getByText(
+          "Your bank didn't send these to Wisp, so they were removed when your account synced. Add back any you're missing.",
+        )
+        .filter({visible: true}),
     ).toBeVisible();
     await expect(neverSent.rows).toHaveCount(4);
     await neverSent.tick(/^Example Fee/).click();
@@ -586,7 +593,7 @@ test.describe('transactions a bank never sent, against a mocked API', () => {
     expect(api.adds).toHaveLength(2);
   });
 
-  test('transactions that turn up while others are added join the list, ones that went leave it, and ticks stay', async ({
+  test('transactions that turn up while others are added join the list, ones that went leave it, and a lost answer is looked up', async ({
     page,
   }) => {
     const summary = importSummary({rowsDoubtful: 0, rowsNotInBank: 2});
@@ -599,7 +606,13 @@ test.describe('transactions a bank never sent, against a mocked API', () => {
     await page.goto(`/add-data?step=summary&import=${summary.id}`);
     const {neverSent, alert} = statementImport(page);
     await neverSent.way.click();
+    const adds = `${API_URL}/bank-imports/*/never-sent-rows/add`;
+    await loseConnection(page, adds, {times: 1});
     await neverSent.tick(/^Example Gift/).click();
+    await neverSent.add.click();
+    await expect(alert).toHaveText("Couldn't add 1 transaction. Try again.");
+    await expect(neverSent.tick(/^Example Gift/)).toBeChecked();
+
     await neverSent.tick(/^Example Fee/).click();
     listed.push(missing(3, 'Example Shop'));
     api.imports = [{...summary, rowsNotInBank: 3}];
@@ -610,11 +623,36 @@ test.describe('transactions a bank never sent, against a mocked API', () => {
     await expect(neverSent.tick(/^Example Fee/)).toBeChecked();
     await expect(neverSent.tick(/^Example Shop/)).not.toBeChecked();
 
-    listed.splice(2, 1, missing(4, 'Example Market'));
+    listed.splice(0, 3, missing(4, 'Example Market'));
+    await loseConnection(page, adds, {times: 1});
     await neverSent.again.click();
     await expect(toasts(page)).toContainText('2 transactions added');
     await expect(neverSent.heading).toHaveText('1 transaction not added');
     await expect(neverSent.rows).toHaveText([/^Example Market/]);
+  });
+
+  test('on a phone the list stays where it is when an add makes the title shorter', async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 390, height: 844});
+    const summary = importSummary({rowsDoubtful: 0, rowsNotInBank: 10});
+    await mockFileImport(page, {
+      imports: [summary],
+      neverSentRows: Array.from({length: 10}, (_, index) => ({
+        ...missing(1, `Example Shop ${index}`),
+        id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+      })),
+    });
+    await page.goto(`/add-data?step=not-added&import=${summary.id}`);
+    const {neverSent} = statementImport(page);
+    const listBelowTitle = async () =>
+      (await boxOf(neverSent.rows.first())).y - (await boxOf(neverSent.heading)).y;
+    await expect(neverSent.rows).toHaveCount(10);
+    const before = await listBelowTitle();
+    await neverSent.tick(/^Example Shop 9/).click();
+    await neverSent.add.click();
+    await expect(neverSent.heading).toHaveText('9 transactions not added');
+    expect(await listBelowTitle()).toBeCloseTo(before, 0);
   });
 
   test('on a computer a long list ends inside a row, so it reads as one that goes on', async ({

@@ -109,9 +109,11 @@ export function NeverSentStep({
         return;
       }
       if (error instanceof SessionChangedError) return;
-      const open = new Set(rowsOnServer()?.map(({id}) => id) ?? ticked);
+      const onServer = rowsOnServer();
+      const open = new Set(onServer?.map(({id}) => id) ?? ticked);
       const missed = ticked.filter((id) => !landed.has(id) && open.has(id)).length;
-      if (missed > 0) return report(error, {said: copy.failed(missed)});
+      if (missed > 0)
+        return report(error, {said: copy.failed(missed), outcomeRead: onServer !== undefined});
     } finally {
       setHeld(undefined);
     }
@@ -124,6 +126,7 @@ export function NeverSentStep({
     <ImportFrame
       title={copy.title(count)}
       description={copy.intro(count)}
+      room={[{title: copy.title(atFirst), intro: copy.intro(atFirst)}]}
       body={
         loadFailure ? (
           <FailedLoad title="Couldn't load these transactions" failure={loadFailure} />

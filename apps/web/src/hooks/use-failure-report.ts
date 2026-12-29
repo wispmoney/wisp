@@ -2,14 +2,19 @@ import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 
 import {notice} from '@/components/core/notice';
 import {withoutAccountNumbers} from '@/utils/account-numbers';
-import {isReportedElsewhere, reportedAsOfflineOrRateLimit, wasToasted} from '@/utils/api';
+import {
+  NetworkError,
+  isReportedElsewhere,
+  reportedAsOfflineOrRateLimit,
+  wasToasted,
+} from '@/utils/api';
 import {useAmountsHidden} from '@/utils/hidden-amounts';
 import {saveFailureText, saveFailureTexts} from '@/utils/save-failure';
 
 const SHOWN = {};
 
 type Away = {title: string; description: string};
-type Known = {said?: string; away?: Away};
+type Known = {said?: string; away?: Away; outcomeRead?: boolean};
 
 export function useFailureReport(
   messages: string | readonly [string, ...string[]],
@@ -42,10 +47,15 @@ export function useFailureReport(
     (expected: string = message) => {
       const opening = openingRef.current;
       setSaid(undefined);
-      return (error: unknown, {said: words = expected, away = toastText}: Known = {}) => {
+      return (
+        error: unknown,
+        {said: words = expected, away = toastText, outcomeRead = false}: Known = {},
+      ) => {
         if (wasToasted(error)) return;
-        if (opening && openingRef.current === opening) setSaid(saveFailureText(error, words));
-        else if (!reportedAsOfflineOrRateLimit(error))
+        const isKnownUnsaved = outcomeRead && error instanceof NetworkError && error.sent;
+        if (opening && openingRef.current === opening)
+          setSaid(isKnownUnsaved ? words : saveFailureText(error, words));
+        else if (isKnownUnsaved || !reportedAsOfflineOrRateLimit(error))
           notice.failure(away?.title ?? words, {id: toastId, description: away?.description});
       };
     },
