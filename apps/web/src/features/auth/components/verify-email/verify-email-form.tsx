@@ -100,7 +100,6 @@ export function VerifyEmailForm({email, linkCode, confirmation}: VerifyEmailForm
         {...(isRefused && asksPassword && {'aria-invalid': true, 'aria-describedby': messageId})}
         refused={isRefused}
         busy={isPending}
-        data-testid='input-otp'
       />
       {asksPassword && (
         <div>

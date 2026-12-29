@@ -35,13 +35,13 @@ import {
 export type BankTransactionCategoryMeta = {
   label: string;
   icon: LucideIcon;
-  color: string;
+  color?: `var(--color-category-${string})`;
 };
 
 function createCategoryMeta(
   category: BankTransactionCategory,
   icon: LucideIcon,
-  color: string,
+  color?: BankTransactionCategoryMeta['color'],
 ): BankTransactionCategoryMeta {
   return {
     label: BANK_TRANSACTION_CATEGORY_LABELS[category],
@@ -120,13 +120,13 @@ export const BANK_TRANSACTION_CATEGORY_META: Record<
     ArrowUpRight,
     'var(--color-category-transfer-out)',
   ),
-  NEEDS_REVIEW: createCategoryMeta('NEEDS_REVIEW', QuestionMark, 'var(--color-muted-foreground)'),
+  NEEDS_REVIEW: createCategoryMeta('NEEDS_REVIEW', QuestionMark),
 };
 
 export function categoryColour(key: string | null) {
-  if (key === null || key === 'NEEDS_REVIEW') return undefined;
-  const meta: {color: string} | undefined = BANK_TRANSACTION_CATEGORY_META[key as CategoryKey];
-  return meta?.color as `var(--color-${string})` | undefined;
+  return (
+    BANK_TRANSACTION_CATEGORY_META[key as CategoryKey] as BankTransactionCategoryMeta | undefined
+  )?.color;
 }
 
 export function categoryMark(category: BankTransactionCategory | null) {

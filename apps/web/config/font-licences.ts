@@ -6,7 +6,7 @@ import type {Plugin} from 'vite';
 const FONT_PACKAGES = {
   geist: '@fontsource-variable/geist',
   newsreader: '@fontsource-variable/newsreader',
-  inter: '@fontsource-variable/inter',
+  'inter-greek': '@fontsource-variable/inter',
 } as const;
 
 export function fontLicencesPlugin(): Plugin {

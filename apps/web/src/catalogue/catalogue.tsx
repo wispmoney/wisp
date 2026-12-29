@@ -411,8 +411,6 @@ const FIGURE_SIZES: Record<ComponentProps<typeof Figure>['size'], string> = {
   amount: 'Amount of a row',
   meta: 'Line above a list',
   control: 'Row of a control',
-  body: 'Text',
-  'body-small': 'Small text',
   delta: 'Comparison',
   link: 'Link',
   detail: 'Detail',
@@ -1998,17 +1996,6 @@ export function Catalogue() {
             <div data-sample='layer-header'>
               <LayerHeader
                 presentation='panel'
-                title='Merchant'
-                onBack={() => undefined}
-                onClose={() => undefined}
-              />
-            </div>
-          </Specimen>
-          <Specimen state="A panel's header on a card">
-            <div data-sample='layer-header-card'>
-              <LayerHeader
-                presentation='panel'
-                ground='card'
                 title='Merchant'
                 onBack={() => undefined}
                 onClose={() => undefined}

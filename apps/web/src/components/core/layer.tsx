@@ -142,11 +142,8 @@ function Body({
   );
 }
 
-const GROUND = {paper: 'scroll-lid-paper', card: 'scroll-lid-card'};
-
 type HeaderProps = {
   presentation: Presentation;
-  ground?: keyof typeof GROUND;
   title: string;
   titleRef?: RefObject<HTMLHeadingElement | null>;
   titleId?: string;
@@ -163,7 +160,6 @@ type HeaderProps = {
 
 export function LayerHeader({
   presentation,
-  ground = 'paper',
   title,
   titleRef,
   titleId,
@@ -202,7 +198,7 @@ export function LayerHeader({
         ref={headerRef}
         className={cn(
           'flex shrink-0 items-center gap-2.5 [--lid-past:var(--spacing-past-pinned)]',
-          GROUND[ground],
+          'scroll-lid-paper',
           HEADER.dialog,
         )}
       >
@@ -215,7 +211,7 @@ export function LayerHeader({
       aria-hidden={decorative || undefined}
       className={cn(
         '@container/header flex shrink-0 items-center [--lid-past:var(--spacing-past-pinned)]',
-        GROUND[ground],
+        'scroll-lid-paper',
         HEADER[presentation],
         hasIntro && centred && 'min-h-0 pt-(--bar-above) pb-0.5',
         isFull && 'grid grid-cols-[minmax(min-content,1fr)_auto_minmax(min-content,1fr)] gap-x-1',

@@ -1,20 +1,18 @@
 export type Way = 'on' | 'back';
 
-const MOVES = 'motion-safe:animate-in motion-safe:duration-change motion-safe:fade-in';
-
 const MOVES_IN: Record<Way, string> = {
-  on: `${MOVES} motion-safe:slide-in-from-right-3`,
-  back: `${MOVES} motion-safe:slide-in-from-left-3`,
+  on: 'motion-safe:animate-in-from-right',
+  back: 'motion-safe:animate-in-from-left',
 };
 
 export const movesIn = (way: Way | null) => way && MOVES_IN[way];
 
 export function moveIn(part: HTMLElement, way: Way) {
-  const classes = MOVES_IN[way].split(' ');
+  const move = MOVES_IN[way];
   for (const running of part.getAnimations()) running.cancel();
-  part.classList.add(...classes);
+  part.classList.add(move);
   const stop = () => {
-    part.classList.remove(...classes);
+    part.classList.remove(move);
     part.removeEventListener('animationend', end);
     part.removeEventListener('animationcancel', cancelled);
   };
