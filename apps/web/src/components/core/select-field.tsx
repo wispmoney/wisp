@@ -8,6 +8,7 @@ import {ChoiceBones} from './choice';
 import {FailedLoad} from './failed-load';
 import {FIELD_LOOK, FieldFrame, type FieldWords} from './field';
 import {type FailureInPlace, GivesWay} from './gives-way';
+import {IconInLine} from './icon-in-line';
 import {Layer} from './layer';
 import {type SearchItem, SearchList} from './search-list';
 import {OptionsMenu, type ShortOption} from './select';
@@ -114,7 +115,7 @@ export function SelectField(props: SelectFieldProps) {
       )}
     >
       {mark}
-      {chosen && 'icon' in chosen && chosen.icon}
+      <IconInLine>{chosen && 'icon' in chosen && chosen.icon}</IconInLine>
       <span
         id={valueId}
         className={cn(
@@ -125,14 +126,16 @@ export function SelectField(props: SelectFieldProps) {
       >
         {shownValue}
       </span>
-      <ChevronDown
-        aria-hidden
-        className={
-          look === 'field'
-            ? 'text-ink-quiet group-hover/select:group-not-aria-disabled/select:group-enabled/select:text-action'
-            : undefined
-        }
-      />
+      <IconInLine>
+        <ChevronDown
+          aria-hidden
+          className={
+            look === 'field'
+              ? 'text-ink-quiet group-hover/select:group-not-aria-disabled/select:group-enabled/select:text-action'
+              : undefined
+          }
+        />
+      </IconInLine>
     </button>
   );
 

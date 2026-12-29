@@ -19,7 +19,7 @@ export function NavItemContent({
 }) {
   return (
     <>
-      <span className='relative grid shrink-0 place-items-center transition-[translate] duration-change ease-settle max-wide:translate-y-0 wide:max-roomy:hidden dock-small:translate-y-dock-icon-drop'>
+      <span className='relative grid shrink-0 place-items-center transition-[translate] duration-change ease-settle max-wide:translate-y-0 wide:max-roomy:hidden roomy:icon-line dock-small:translate-y-dock-icon-drop'>
         <Icon
           aria-hidden
           className={cn(

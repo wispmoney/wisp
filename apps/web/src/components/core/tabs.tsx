@@ -52,12 +52,12 @@ function TabRow({
             {...data}
             className='hit-area min-h-segment min-w-touch press rounded-segment px-segment-side text-segment whitespace-nowrap text-ink-quiet transition-[color,scale,opacity] duration-press focus-inside hover:text-ink-soft data-active:text-ink'
           >
-            <span className='relative'>
+            <span>
               {name}
               {alert && (
                 <CircleAlert
                   aria-hidden
-                  className='absolute inset-y-0 left-full my-auto ml-tab-sign-gap size-tab-sign icon-stroke text-attention'
+                  className='icon-level -mr-[calc(var(--spacing-tab-sign-gap)+var(--spacing-tab-sign))] ml-tab-sign-gap size-tab-sign icon-stroke text-attention'
                 />
               )}
             </span>

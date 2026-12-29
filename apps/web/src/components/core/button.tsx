@@ -5,6 +5,7 @@ import type {ComponentProps, MouseEvent, ReactNode} from 'react';
 import {cn} from '@/utils/cn';
 
 import {MoneyWords} from './figure';
+import {IconInLine} from './icon-in-line';
 import {
   IN_SENTENCE,
   LIST_LOOK,
@@ -49,7 +50,7 @@ const VARIANTS = {
   soft: SOFT,
   period: cn(
     SOFT,
-    'max-wide:min-w-control max-wide:justify-center max-wide:bg-transparent max-wide:px-1.5 max-wide:py-1 max-wide:[&_svg]:hidden',
+    'max-wide:min-w-control max-wide:justify-center max-wide:bg-transparent max-wide:px-1.5 max-wide:py-1 max-wide:[&>.icon-line]:hidden',
   ),
   field: cn(
     'focus-inside min-h-field min-w-field justify-center rounded-field bg-surface text-scope text-ink wide:gap-2.25 wide:px-4',
@@ -104,7 +105,7 @@ const BLEEDS = {
   start: 'mr-0',
   end: 'ml-0',
   words: cn(
-    '-mx-0.75 min-h-0 px-0.75 leading-[inherit] max-wide:hit-touch [&>svg:last-child]:-mr-1',
+    '-mx-0.75 min-h-0 px-0.75 leading-[inherit] max-wide:hit-touch [&>.icon-line:last-child]:-mr-1',
     IN_SENTENCE,
   ),
 } as const;
@@ -133,7 +134,7 @@ export function LinkWords({trailingIcon, children}: LinkWordsProps) {
     <span className='min-w-0 font-text'>
       <MoneyWords size='link'>{words.slice(0, lastWord)}</MoneyWords>
       {trailingIcon && (
-        <span className='whitespace-nowrap [&_svg]:ml-link-gap [&_svg]:inline [&_svg]:align-[-0.19em]'>
+        <span className='whitespace-nowrap [&_svg]:icon-level [&_svg]:ml-link-gap'>
           <MoneyWords size='link'>{words.slice(lastWord)}</MoneyWords>
           {trailingIcon}
         </span>
@@ -200,9 +201,9 @@ export function ButtonLink({
       )}
       {...props}
     >
-      {icon}
+      <IconInLine>{icon}</IconInLine>
       <span className='min-w-0 wrap-anywhere'>{children}</span>
-      {trailingIcon}
+      <IconInLine>{trailingIcon}</IconInLine>
     </Link>
   );
 }
@@ -319,7 +320,7 @@ export function Button({
         aria-hidden={busy || undefined}
         className={cn('flex items-center [gap:inherit]', busy && 'opacity-0')}
       >
-        {icon}
+        <IconInLine>{icon}</IconInLine>
         {children}
       </span>
       {busy && (
@@ -336,7 +337,7 @@ export function Button({
   );
   const stacked = (
     <>
-      {busy && icon ? spinner : icon}
+      <IconInLine>{busy && icon ? spinner : icon}</IconInLine>
       <span
         className={cn(
           'relative grid min-w-0 items-center',
@@ -404,7 +405,7 @@ export function Button({
       {...props}
     >
       {waitsAt ? inPlace : stacked}
-      {trailingIcon}
+      <IconInLine>{trailingIcon}</IconInLine>
     </button>
   );
 }

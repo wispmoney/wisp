@@ -2336,7 +2336,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {
       sample: 'select-field-icon',
-      part: 'button > svg:first-child',
+      part: 'button > .icon-line:first-child > svg',
       both: {width: 18, height: 18},
     },
     {sample: 'select-field-empty', part: 'button > span', ...paint('color', INK_QUIET)},
