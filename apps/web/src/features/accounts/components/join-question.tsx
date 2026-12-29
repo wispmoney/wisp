@@ -1,22 +1,31 @@
+import {useQuery} from '@tanstack/react-query';
 import type {BankAccount, BankAccountJoinCandidate, BankConnection} from '@wisp/contracts';
 import {type ReactNode, useEffect, useState} from 'react';
 
 import {Checkbox} from '@/components/core/checkbox';
 import {ChoiceRows} from '@/components/core/choice-rows';
+import {FailedLoad} from '@/components/core/failed-load';
 import {FailingLine} from '@/components/core/gives-way';
+import {HoldRoom} from '@/components/core/hold-room';
 import {Layer, type LayerProps} from '@/components/core/layer';
 import {CommitButton} from '@/components/shared/commit-button';
 import {useAccountName} from '@/features/banking/api/use-account-names';
 import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
+import {
+  bankConnectionsQueryOptions,
+  useGetAllBankConnections,
+} from '@/features/banking/api/use-get-all-bank-connections';
 import {BankMark} from '@/features/banking/components/bank-mark';
 import {shortDate} from '@/features/banking/utils/account-freshness';
 import {accountSubline} from '@/features/banking/utils/bank-account-name';
 import {useFailureReport} from '@/hooks/use-failure-report';
+import {useFreshAnswer} from '@/hooks/use-fresh-answer';
 import {errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {countLabel} from '@/utils/count-label';
 
 import {useJoinAccounts} from '../api/use-join-accounts';
+import {joinCandidatesQueryOptions} from '../api/use-join-candidates';
 import {
   type JoinChoices,
   type JoinEntry,
@@ -62,6 +71,22 @@ export function JoinQuestion({connection, candidates, connections, ...props}: Jo
   );
 }
 
+function useFreshPairs(asking: {open: boolean; sending: boolean}) {
+  const pairs = useFreshAnswer(useQuery({...joinCandidatesQueryOptions, enabled: false}), {
+    ...asking,
+    queryKey: joinCandidatesQueryOptions.queryKey,
+  });
+  const {bankConnections, ...read} = useGetAllBankConnections();
+  const banks = useFreshAnswer(
+    {...read, data: bankConnections},
+    {...asking, queryKey: bankConnectionsQueryOptions.queryKey},
+  );
+  return {
+    isRead: pairs.answer !== undefined && banks.answer !== undefined,
+    failure: pairs.failure ?? banks.failure,
+  };
+}
+
 function dayRange(from: string | null, through: string | null) {
   if (!from || !through) return null;
   return from === through ? shortDate(through) : `${shortDate(from)} to ${shortDate(through)}`;
@@ -77,6 +102,7 @@ function Question({
 }: Omit<JoinQuestionProps, 'connection'> & {open: boolean; connection: BankConnection}) {
   const [choices, setChoices] = useState<JoinChoices>({});
   const {joinAccounts, isPending} = useJoinAccounts();
+  const {isRead, failure: readFailure} = useFreshPairs({open, sending: isPending});
   const failure = useFailureReport([JOIN_FAILED, SYNC_RUNNING, JOIN_UNAVAILABLE], {
     toastId: `join-failed-${connection.id}`,
   });
@@ -135,6 +161,7 @@ function Question({
           <CommitButton
             busy={isPending}
             busyLabel={count === 0 ? 'Saving…' : 'Joining…'}
+            locked={!isRead}
             failure={null}
             other={{label: 'Not now', onSelect: onClose}}
             onClick={() => void send()}
@@ -148,12 +175,15 @@ function Question({
       <p className='pb-4 text-copy text-balance wrap-anywhere text-ink-soft'>
         {`Joining turns the two into one account. Your imported transactions stay, and new ones come from ${connection.aspspName}. For days in both, the bank's transactions are kept, with your categories, notes and tags. You can undo joining for an hour. Accounts you undo or leave unticked stay apart, and you won't be asked again.`}
       </p>
+      {readFailure && (
+        <FailedLoad size='line' title="Couldn't load your accounts" failure={readFailure} />
+      )}
       <ul className='divide-y divide-rule border-t border-rule'>
         {entries.map((entry) => {
           const {importedAccountId, candidates: offered} = entry;
           const [first] = offered;
           const name = nameOf(accounts.get(importedAccountId), 'Imported account');
-          const imported = <Imported name={name} candidate={first} />;
+          const imported = <Imported name={name} candidate={first} isRead={isRead} />;
           const chosen = chosenIn(entry, choices);
           return (
             <li key={importedAccountId} className='py-2.5'>
@@ -188,14 +218,25 @@ function Question({
   );
 }
 
-function Imported({name, candidate}: {name: string; candidate: BankAccountJoinCandidate}) {
+function Imported({
+  name,
+  candidate,
+  isRead,
+}: {
+  name: string;
+  candidate: BankAccountJoinCandidate;
+  isRead: boolean;
+}) {
   const range = dayRange(candidate.importedFrom, candidate.importedThrough);
   const count = countLabel(candidate.importedTransactionCount, 'transaction');
+  const line = `Imported · ${count}${range ? `, ${range}` : ''}`;
   return (
     <span className='block text-ink'>
       <span className='block text-choice wrap-anywhere'>{name}</span>
       <span className='block text-detail text-balance text-ink-quiet'>
-        {`Imported · ${count}${range ? `, ${range}` : ''}`}
+        <HoldRoom as='text' room={[line]}>
+          {isRead ? line : 'Imported · … transactions'}
+        </HoldRoom>
       </span>
     </span>
   );

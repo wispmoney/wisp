@@ -404,6 +404,33 @@ test('with large text on a small phone, both answers have one text size and each
 
 test('a join that stopped halfway keeps asking about the accounts that are left', async ({
   page,
+test('the question counts the accounts again before they can be joined, and a failed count is tried again there', async ({
+  page,
+  bankData,
+}) => {
+  await bankWithImportedAccounts(page, bankData);
+  await page.goto('/accounts');
+  const review = accountsPage(page).bank(BANK).getByRole('button', {name: 'Review'});
+  await expect(review).toBeVisible();
+  const url = `${API_URL}/bank-connections/join-candidates`;
+  const release = await holdRequests(page, url, {then: (route) => fulfillError(route, 429)});
+  const {dialog, entries} = joinDialog(page);
+  const confirm = dialog.getByRole('button', {name: 'Join 1 account'});
+  try {
+    await review.click();
+    await expect(entries.first()).toContainText('Example CurrentImported · … transactions');
+    await expect(confirm).toBeDisabled();
+  } finally {
+    release();
+  }
+  await expect(dialog).toContainText("Couldn't load your accounts");
+  await expect(confirm).toBeDisabled();
+  await page.unroute(url);
+  await dialog.getByRole('button', {name: 'Try again'}).click();
+  await expect(entries.first()).toContainText('Imported · 21 transactions, 3 Jan 2025');
+  await expect(confirm).toBeEnabled();
+});
+
   bankData,
 }) => {
   await bankWithImportedAccounts(page, bankData);
