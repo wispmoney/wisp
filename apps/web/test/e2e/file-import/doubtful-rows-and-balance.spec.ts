@@ -523,12 +523,14 @@ test.describe('possible duplicates and balances', () => {
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
   });
 
-  test('a balance whose save got no answer can be tried again once the account has none', async ({
+  test('a balance whose save got no answer is to be checked, and can be tried again, while the account has none', async ({
     page,
     freshAccount: _account,
   }) => {
     const {field, save} = await loseBalanceAnswer(page, {arrives: false});
-    await expect(field).toHaveAccessibleDescription("Couldn't save the balance. Try again.");
+    await expect(field).toHaveAccessibleDescription(
+      "Couldn't confirm it. Check it before you try again.",
+    );
     await expect(save).toHaveAccessibleName('Try again');
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await save.click();

@@ -1,6 +1,12 @@
 import {type QueryFilters, useQueryClient} from '@tanstack/react-query';
 
-import {HttpError, NetworkError, SessionChangedError, isReportedElsewhere} from '@/utils/api';
+import {
+  HttpError,
+  NetworkError,
+  SessionChangedError,
+  getSessionSignal,
+  isReportedElsewhere,
+} from '@/utils/api';
 
 export function isUnconfirmed(error: unknown) {
   if (error instanceof NetworkError) return error.sent;
@@ -10,23 +16,36 @@ export function isUnconfirmed(error: unknown) {
 
 const STILL_SAVING_MS = 1500;
 
-export const unconfirmed = (error: unknown) =>
-  error instanceof NetworkError ? error : new NetworkError(true, true);
-
-export async function readAfterLostAnswer<State>(
-  error: unknown,
-  read: () => Promise<State>,
-  hasArrived: (state: State) => boolean,
-) {
-  if (!isUnconfirmed(error)) throw error;
-  const look = () =>
-    read().catch((readError: unknown) => {
-      throw isReportedElsewhere(readError) ? readError : unconfirmed(error);
-    });
-  const state = await look();
-  if (hasArrived(state)) return state;
-  await new Promise((resolve) => setTimeout(resolve, STILL_SAVING_MS));
-  return look();
+export async function sendOrFind<Answer>(
+  send: () => Promise<Answer>,
+  find: () => Promise<Answer | undefined>,
+): Promise<Answer> {
+  const session = getSessionSignal();
+  const assertSameSession = () => {
+    if (session.aborted) throw new SessionChangedError('Session changed');
+  };
+  try {
+    return await send();
+  } catch (error) {
+    assertSameSession();
+    if (!isUnconfirmed(error)) throw error;
+    const unconfirmed = error instanceof NetworkError ? error : new NetworkError(true, true);
+    const look = async () => {
+      const found = await find().catch((readError: unknown) => {
+        assertSameSession();
+        throw isReportedElsewhere(readError) ? readError : unconfirmed;
+      });
+      assertSameSession();
+      return found;
+    };
+    const found = await look();
+    if (found !== undefined) return found;
+    await new Promise((resolve) => setTimeout(resolve, STILL_SAVING_MS));
+    assertSameSession();
+    const foundLater = await look();
+    if (foundLater === undefined) throw unconfirmed;
+    return foundLater;
+  }
 }
 
 type AnswerUse<Answer, Sent> = {

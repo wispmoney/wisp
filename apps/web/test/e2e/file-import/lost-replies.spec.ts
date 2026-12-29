@@ -211,11 +211,13 @@ test.describe('removing a file type of your own when the reply is lost, against 
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
   });
 
-  test('a file type of your own whose removal got no answer can be tried again once the list still has it', async ({
+  test('a file type of your own whose removal got no answer is to be checked, and can be tried again, while the list still has it', async ({
     page,
   }) => {
     const {yours, remove} = await loseRemoval(page, {arrives: false});
-    await expect(yours.getByRole('alert')).toHaveText("Couldn't remove Example Bank. Try again.");
+    await expect(yours.getByRole('alert')).toHaveText(
+      "Couldn't confirm it. Check it before you try again.",
+    );
     await expect(remove).toBeFocused();
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await remove.click();

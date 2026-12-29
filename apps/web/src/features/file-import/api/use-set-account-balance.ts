@@ -15,17 +15,10 @@ import {
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {api} from '@/utils/api';
 import {dayIn} from '@/utils/time-zones';
-import {readAfterLostAnswer, unconfirmed} from '@/utils/unconfirmed-write';
+import {sendOrFind} from '@/utils/unconfirmed-write';
 
+import {holdsStatedBalance} from '../utils/stated-balance';
 import {invalidateAfterImportChange} from './use-bank-imports';
-
-function mayHoldEntry(account: BankAccount | undefined, enteredOn: string) {
-  const {balanceSource, balanceSourceDate} = account ?? {};
-  if (!balanceSourceDate) return false;
-  return balanceSource === 'stated'
-    ? balanceSourceDate >= enteredOn
-    : balanceSourceDate > enteredOn;
-}
 
 export function useSetAccountBalance({failsInPlace = false} = {}) {
   const queryClient = useQueryClient();
@@ -40,30 +33,21 @@ export function useSetAccountBalance({failsInPlace = false} = {}) {
       if (!connectionId) throw new AccountGoneError();
       const owner = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
       const enteredOn = dayIn(owner?.timeZone);
-      try {
-        return await api.put<BankAccount>(
-          `/bank-connections/${connectionId}/accounts/${accountId}/balance`,
-          {amount} satisfies SetBankAccountBalanceRequest,
-          {failsInPlace},
-        );
-      } catch (error) {
-        const accountIn = (connections: BankConnection[]) =>
-          connections.flatMap(({bankAccounts}) => bankAccounts).find(({id}) => id === accountId);
-        const holdsEntry = (account: BankAccount | undefined) =>
-          account?.balanceSource === 'stated' &&
-          mayHoldEntry(account, enteredOn) &&
-          Number(account.currentBalanceAmount) === Number(amount);
-        const account = accountIn(
-          await readAfterLostAnswer(error, readBankConnections, (connections) =>
-            holdsEntry(accountIn(connections)),
+      return sendOrFind(
+        () =>
+          api.put<BankAccount>(
+            `/bank-connections/${connectionId}/accounts/${accountId}/balance`,
+            {amount} satisfies SetBankAccountBalanceRequest,
+            {failsInPlace},
           ),
-        );
-        if (!account) throw new AccountGoneError();
-        if (holdsEntry(account)) return account;
-        throw mayHoldEntry(account, enteredOn)
-          ? unconfirmed(error)
-          : new Error('The balance was not saved.');
-      }
+        async () =>
+          (await readBankConnections())
+            .flatMap(({bankAccounts}) => bankAccounts)
+            .find(
+              (account) =>
+                account.id === accountId && holdsStatedBalance(account, {amount, enteredOn}),
+            ),
+      );
     },
     onSuccess: (account) => {
       storeBankAccount(queryClient, account);

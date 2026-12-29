@@ -37,6 +37,7 @@ import {
 } from '../../utils/statement-files';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
+const UNCONFIRMED = "Couldn't confirm it. Check it before you try again.";
 const CARD_IBAN = 'GB82WEST12345698765432';
 
 const statement = (name: string, ...statements: Statement[]) =>
@@ -278,14 +279,14 @@ test.describe('imports in Settings and on Accounts', () => {
     await expectDeleted(page, question);
   });
 
-  test('an import whose deletion got no answer can be tried again once the list still has it', async ({
+  test('an import still listed after its deletion got no answer is to be checked, and can be tried again', async ({
     page,
     freshAccount: _account,
   }) => {
     const {question, confirm, url} = await askToDelete(page);
     await loseReplies(page, url, {method: 'DELETE', arrives: false, times: 1});
     await confirm.click();
-    await expect(question.getByText("Couldn't delete the import. Try again.")).toBeVisible();
+    await expect(question.getByText(UNCONFIRMED)).toBeVisible();
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await question.getByRole('button', {name: 'Try again'}).click();
     await expectDeleted(page, question);
@@ -307,9 +308,7 @@ test.describe('imports in Settings and on Accounts', () => {
       await lose(page, url, {method: 'DELETE', times: 1});
       await rateLimited(page, importsUrl, {method: 'GET'});
       await confirm.click();
-      await expect(
-        question.getByText("Couldn't confirm it. Check it before you try again."),
-      ).toBeVisible();
+      await expect(question.getByText(UNCONFIRMED)).toBeVisible();
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
     });
 
@@ -654,7 +653,7 @@ test.describe('imports in Settings and on Accounts', () => {
         entries: [shopping('2026-10-30')],
       },
     });
-    await expect(balanceToday).toHaveAccessibleDescription("Couldn't save the balance. Try again.");
+    await expect(balanceToday).toHaveAccessibleDescription(UNCONFIRMED);
     await balanceToday.press('Enter');
     await expect(edit('Balance')).toContainText(/Entered \d/);
     await expect(panelBalance).toHaveText('€310.00');
@@ -670,9 +669,7 @@ test.describe('imports in Settings and on Accounts', () => {
       amount: '100',
       file: {iban: CARD_IBAN, entries: [shopping(later)]},
     });
-    await expect(balanceToday).toHaveAccessibleDescription(
-      "Couldn't confirm it. Check it before you try again.",
-    );
+    await expect(balanceToday).toHaveAccessibleDescription(UNCONFIRMED);
     await back.click();
     await expect(panelBalance).toHaveText('€87.50');
   });
