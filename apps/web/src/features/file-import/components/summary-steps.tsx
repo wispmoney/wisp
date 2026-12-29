@@ -7,6 +7,10 @@ import {FailedLoad} from '@/components/core/failed-load';
 import {FailingLine} from '@/components/core/gives-way';
 import {Mark} from '@/components/core/mark';
 import {RowLine} from '@/components/core/row';
+import {
+  bankConnectionsQueryOptions,
+  useGetAllBankConnections,
+} from '@/features/banking/api/use-get-all-bank-connections';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {useFreshAnswer} from '@/hooks/use-fresh-answer';
 import {useMounted} from '@/hooks/use-mounted';
@@ -18,7 +22,7 @@ import {ImportFrame} from './import-frame';
 import {ImportSummaryBody} from './import-summary';
 import {LoadingImport} from './opening-import';
 import {type ImportStep} from './use-file-import';
-import {REMOVE_FAILED, useRemoveImport} from './use-remove-import';
+import {REMOVE_FAILED, removalOf, useRemoveImport} from './use-remove-import';
 import {useSummaryReads} from './use-summary-reads';
 
 export function SummaryStep({
@@ -88,16 +92,21 @@ export function RemoveStep({
   onCancel: () => void;
   onRemoved: () => void;
 }) {
-  const {remove, describe, removedWith, isPending} = useRemoveImport();
+  const {remove, isPending} = useRemoveImport();
   const isHere = useMounted();
   const failure = useFailureInPlace(REMOVE_FAILED);
+  const asking = {open: true, sending: isPending};
   const {answer, failure: readFailure} = useFreshAnswer(useBankImports(), {
     queryKey: bankImportsQueryOptions.queryKey,
-    open: true,
-    sending: isPending,
+    ...asking,
   });
-  const listed = answer?.find(({id}) => id === summary.id);
-  const accounts = removedWith(listed);
+  const {bankConnections, ...read} = useGetAllBankConnections();
+  const {answer: connections, failure: accountsFailure} = useFreshAnswer(
+    {...read, data: bankConnections},
+    {queryKey: bankConnectionsQueryOptions.queryKey, ...asking},
+  );
+  const listed = connections && answer?.find(({id}) => id === summary.id);
+  const {description, accounts} = removalOf(listed, connections);
 
   const confirm = async () => {
     const report = failure.attempt();
@@ -113,11 +122,14 @@ export function RemoveStep({
   return (
     <ImportFrame
       title='Delete this import?'
-      description={describe(listed)}
+      description={description}
       body={
         <>
           {readFailure && (
             <FailedLoad size='line' title="Couldn't load your imports" failure={readFailure} />
+          )}
+          {accountsFailure && (
+            <FailedLoad size='line' title="Couldn't load your accounts" failure={accountsFailure} />
           )}
           {accounts.length > 0 && (
             <ul aria-label='Deleted too' className='divide-y divide-rule'>
