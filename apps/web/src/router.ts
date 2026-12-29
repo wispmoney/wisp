@@ -4,6 +4,7 @@ import {BrokenPage} from './components/shared/layout/broken-page';
 import {NotFound} from './components/shared/layout/not-found';
 import {routeTree} from './routeTree.gen';
 import {followAmountsInOtherTabs} from './utils/hidden-amounts';
+import {followPageChanges} from './utils/page-changes';
 import {PAGE_SCROLLER, keepPageScrollForBack} from './utils/page-scroller';
 import {redrawPagesWithAmounts} from './utils/redraw-pages';
 
@@ -22,6 +23,7 @@ export const router = createRouter({
 });
 
 keepPageScrollForBack(router);
+followPageChanges(router);
 followAmountsInOtherTabs();
 redrawPagesWithAmounts(router);
 

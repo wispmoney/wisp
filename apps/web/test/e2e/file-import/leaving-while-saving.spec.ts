@@ -16,6 +16,7 @@ import {
   statementImport,
   test,
 } from '../../fixtures';
+import {sidebar} from '../../parts/sidebar';
 import {errorReply, holdRequests, mockApi, mockBankConnections} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
 import {
@@ -27,6 +28,7 @@ import {
   mockFileImport,
 } from '../../utils/file-import';
 import {REMINDERS, mockReminders, reminder} from '../../utils/import-reminders';
+import {slowStepsBack} from '../../utils/slow-history';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const RESOLVES = `${API_URL}/bank-imports/*/doubtful-rows/*/resolve`;
@@ -167,6 +169,33 @@ test.describe('leaving while an import is still saving, against a mocked API', (
       await expect(toasts(page)).toContainText(says);
       expect(await countAfterToasts(page, toasts(page))).toBe(1);
     });
+
+  test('an import that fails to delete after the step was closed says so once in a notice', async ({
+    page,
+  }) => {
+    const url = `${API_URL}/bank-imports/*`;
+    await mockFileImport(page, {imports: [importSummary()]});
+    await errorReply(page, url, {method: 'DELETE', body: FAILED});
+    const release = await holdRequests(page, url, {method: 'DELETE'});
+    await page.goto('/accounts');
+    await sidebar(page).addData.click();
+    const {root, heading, close} = addDataPage(page);
+    await root.getByRole('button', {name: 'Import history'}).click();
+    await root.getByRole('button', {name: /212 new/}).click();
+    await root.getByRole('button', {name: 'Delete import'}).click();
+    await expect(heading('Delete this import?')).toBeVisible();
+    await slowStepsBack(page);
+    try {
+      await root.getByRole('button', {name: 'Delete import'}).click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await close.click();
+    } finally {
+      release();
+    }
+    await expect(toasts(page)).toContainText("Couldn't delete the import. Try again.");
+    await expect(root).toBeHidden();
+    expect(await countAfterToasts(page, toasts(page))).toBe(1);
+  });
 
   for (const {list, fails, says} of [
     {list: 'can be read', fails: false, says: "Couldn't add 1 transaction. Try again."},

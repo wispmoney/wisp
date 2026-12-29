@@ -1,30 +1,48 @@
-import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {useCallback, useEffect, useMemo, useReducer, useRef, useState} from 'react';
 
 import {notice} from '@/components/core/notice';
 import {withoutAccountNumbers} from '@/utils/account-numbers';
 import {isReportedElsewhere, reportedAsOfflineOrRateLimit, wasToasted} from '@/utils/api';
 import {useAmountsHidden} from '@/utils/hidden-amounts';
+import {isPageChanging, oncePageLands} from '@/utils/page-changes';
 import {saveFailureText, saveFailureTexts} from '@/utils/save-failure';
 
 const SHOWN = {};
 
 type Away = {title: string; description: string};
-type Known = {said?: string; away?: Away};
+type Known = {said?: string; away?: Away; show?: (text: string) => void};
+
+const isAlwaysLive = () => true;
 
 export function useFailureReport(
   messages: string | readonly [string, ...string[]],
-  {toastId, toast: toastText}: {toastId?: string; toast?: Away} = {},
+  {
+    toastId,
+    toast: toastText,
+    isLive = isAlwaysLive,
+  }: {toastId?: string; toast?: Away; isLive?: () => boolean} = {},
 ) {
   const [message, ...others] = typeof messages === 'string' ? [messages] : messages;
   const openingRef = useRef<object | null>(null);
   const [failure, setFailure] = useState<{error: unknown; said: string}>();
   useAmountsHidden();
   const text = failure && withoutAccountNumbers(failure.said);
+  const undecided = useRef(new Set<() => void>());
+  const [landings, addLanding] = useReducer((count: number) => count + 1, 0);
+  const decide = useCallback(() => {
+    const reports = [...undecided.current];
+    undecided.current.clear();
+    for (const report of reports) report();
+  }, []);
+  useEffect(() => {
+    if (landings > 0) decide();
+  }, [landings, decide]);
   useEffect(
     () => () => {
       openingRef.current = null;
+      decide();
     },
-    [],
+    [decide],
   );
 
   const giveWay = useCallback(() => setFailure(undefined), []);
@@ -42,15 +60,21 @@ export function useFailureReport(
     (expected: string = message) => {
       const opening = openingRef.current;
       setFailure(undefined);
-      return (error: unknown, {said: words = expected, away = toastText}: Known = {}) => {
+      return (error: unknown, {said: words = expected, away = toastText, show}: Known = {}) => {
         if (wasToasted(error)) return;
-        if (opening && openingRef.current === opening)
-          setFailure({error, said: saveFailureText(error, words)});
-        else if (!reportedAsOfflineOrRateLimit(error))
-          notice.failure(away?.title ?? words, {id: toastId, description: away?.description});
+        const isShown = () => opening !== null && openingRef.current === opening && isLive();
+        const report = () => {
+          const text = saveFailureText(error, words);
+          if (isShown()) (show ?? ((said) => setFailure({error, said})))(text);
+          else if (!reportedAsOfflineOrRateLimit(error))
+            notice.failure(away?.title ?? words, {id: toastId, description: away?.description});
+        };
+        if (!isShown() || !isPageChanging()) return report();
+        undecided.current.add(report);
+        oncePageLands(addLanding);
       };
     },
-    [message, toastId, toastText],
+    [isLive, message, toastId, toastText],
   );
 
   const longer = others.join('\n');
