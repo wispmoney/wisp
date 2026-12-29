@@ -215,7 +215,6 @@
   --animate-accordion-up: accordion-up 0.2s ease-out;
   --animate-slow-spin: spin 1.6s linear infinite;
   --animate-caret-blink: caret-blink 1.25s ease-out infinite;
-  --animate-loading-logo: loading-logo 3s ease-out 0.5s both;
 
   @keyframes accordion-down {
     from {
@@ -231,16 +230,6 @@
     }
     to {
       height: 0;
-    }
-  }
-  @keyframes loading-logo {
-    from {
-      opacity: 0;
-      scale: 0.9;
-    }
-    to {
-      opacity: 1;
-      scale: 1.3;
     }
   }
 
@@ -898,6 +887,7 @@
   --spacing-segment-gap: calc(var(--spacing-touch) - var(--spacing-segment));
   --spacing-control-line: clamp(1.05em, var(--spacing-control) / 2, 1.25em);
   --spacing-stat-line: calc(var(--text-stat) * var(--text-stat--line-height));
+  --spacing-portfolio-line: calc(var(--text-portfolio) * var(--text-portfolio--line-height));
   --spacing-day-line: max(var(--spacing-link), 2 * 1.5 * var(--text-link));
   --spacing-switch-line: calc(
     --spacing(0.75) + var(--text-detail) * var(--text-detail--line-height)
@@ -919,7 +909,6 @@
   --spacing-mast-gap: 14px;
   --spacing-wordmark: 35px;
   --spacing-symbol: 64px;
-  --spacing-symbol-splash: 80px;
   --spacing-symbol-link: 32px;
   --spacing-message: 24rem;
   --spacing-step-side: 36px;
@@ -1751,7 +1740,7 @@
 
 @utility only-bones {
   visibility: hidden;
-  & :is(.outline-shape, .outline-word, .word-bone, [data-bone-row], [data-day]) {
+  & :is(.outline-shape, .outline-word, .word-bone, [data-bone-row], [data-day], [data-stands]) {
     visibility: visible;
   }
 }
@@ -2873,10 +2862,6 @@
   [data-field]:not(:has(:disabled)) {
     cursor: text;
   }
-}
-
-body:has([data-side-sheet][data-state='open']) [data-notices] {
-  margin-inline: 0 auto;
 }
 
 @layer base {

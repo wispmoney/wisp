@@ -20,8 +20,8 @@ import {forgetReturnPage} from '@/utils/return-page';
 import {OFFLINE_LIMIT_MS, withinOfflineLimit} from '@/utils/saved-data';
 import {reportSessionEnd} from '@/utils/session-end';
 import {readStorage, writeStorage} from '@/utils/storage';
+import {SAVED_DATA_KEY} from '@/utils/storage-keys';
 
-const CACHE_KEY = 'wisp-offline-cache';
 // apps/web/docs/pwa.md, "Offline shell": query data is saved for offline use.
 const RECENT_DATA_BUDGET = 2 * 1024 * 1024;
 const savedBankDataRoots = new Map<unknown, 'kept' | 'recent'>([
@@ -68,7 +68,7 @@ function clearOfflineCache() {
   if (hasLeftPage()) return;
   if (saveFailedFor) notice.close(SAVE_FAILED_TOAST);
   saveFailedFor = undefined;
-  writeStorage('local', CACHE_KEY, null);
+  writeStorage('local', SAVED_DATA_KEY, null);
 }
 
 export function clearSavedCopies() {
@@ -77,7 +77,7 @@ export function clearSavedCopies() {
 }
 
 export function hasSavedAccount() {
-  return readStorage('local', CACHE_KEY) !== null;
+  return readStorage('local', SAVED_DATA_KEY) !== null;
 }
 
 export function dropSavedData(queryClient: QueryClient, next: Account | null = null) {
@@ -174,7 +174,7 @@ export function createOfflinePersistence(
     }
   }, 60_000);
   const persister = createAsyncStoragePersister({
-    key: CACHE_KEY,
+    key: SAVED_DATA_KEY,
     throttleTime: 1000,
     retry,
     deserialize: (value) => {

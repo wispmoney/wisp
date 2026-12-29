@@ -3,6 +3,8 @@ import type {ReactNode} from 'react';
 import {FailedLineRoom} from '@/components/core/failed-load';
 import {cn} from '@/utils/cn';
 
+export const COUNTS_FAILED = "Couldn't load what's uncategorized";
+
 type ListMetaProps = {
   failed: string;
   hasSummary?: boolean;

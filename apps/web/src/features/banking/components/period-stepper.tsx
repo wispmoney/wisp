@@ -1,6 +1,6 @@
 import type {ReportPeriodQuery} from '@wisp/contracts';
 import {ChevronDown, ChevronLeft, ChevronRight} from 'lucide-react';
-import {useState} from 'react';
+import {type ReactNode, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {IconButton} from '@/components/core/icon-button';
@@ -19,6 +19,32 @@ import {
 import {PeriodChooser} from './period-chooser';
 
 const inTwoLines = (name: string) => name.replace(' – ', ' –\n');
+
+export function PeriodRoom({
+  wide,
+  period,
+  today,
+  children,
+}: {
+  wide: boolean;
+  period: ShownPeriod;
+  today: string;
+  children: ReactNode;
+}) {
+  if (wide)
+    return (
+      <WidestLabel labels={longestNames(period, ({name}) => name, today)} className='text-center'>
+        {children}
+      </WidestLabel>
+    );
+  return (
+    <WidestLabel labels={monthNames(period, shortName, today)} className='text-center'>
+      <WidestLabel labels={LONGEST_PHONE_RANGES.map(inTwoLines)} inLines>
+        {children}
+      </WidestLabel>
+    </WidestLabel>
+  );
+}
 
 export function PeriodStepper({
   period,
@@ -70,17 +96,9 @@ export function PeriodStepper({
           setIsOpen(true);
         }}
       >
-        {wide ? (
-          <WidestLabel labels={longestNames(period, nameOf, today)} className='text-center'>
-            {period.name}
-          </WidestLabel>
-        ) : (
-          <WidestLabel labels={monthNames(period, shortName, today)} className='text-center'>
-            <WidestLabel labels={LONGEST_PHONE_RANGES.map(inTwoLines)} inLines>
-              {inTwoLines(phoneName(period))}
-            </WidestLabel>
-          </WidestLabel>
-        )}
+        <PeriodRoom {...{wide, period, today}}>
+          {wide ? period.name : inTwoLines(phoneName(period))}
+        </PeriodRoom>
       </Button>
       <IconButton label={`Next ${noun}`} icon={<ChevronRight />} variant='step' {...step(1)} />
       <span aria-live='polite' className='sr-only'>
