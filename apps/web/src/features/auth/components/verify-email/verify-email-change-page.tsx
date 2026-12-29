@@ -18,7 +18,7 @@ export function VerifyEmailChangePage({search}: VerifyEmailChangePageProps) {
     hasStarted.current = true;
 
     verifyEmailChange({token, email});
-    void navigate({to: '/settings/profile', replace: true});
+    void navigate({to: '/settings/login', replace: true});
   }, [email, navigate, token, verifyEmailChange]);
 
   return null;

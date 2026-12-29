@@ -1,0 +1,284 @@
+import {type BankAccount, type BankConnection, type BankImportSummary} from '@wisp/contracts';
+import {format} from 'date-fns';
+import {type MouseEvent, useLayoutEffect, useState} from 'react';
+
+import {Button} from '@/components/core/button';
+import {Figure} from '@/components/core/figure';
+import {FailingLine} from '@/components/core/gives-way';
+import {Identity} from '@/components/core/identity';
+import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
+import {Switch} from '@/components/core/switch';
+import {useConnectBank} from '@/features/add-data/api/use-connect-bank';
+import {useAccountName} from '@/features/banking/api/use-account-names';
+import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
+import {BankMark} from '@/features/banking/components/bank-mark';
+import {accountBankName} from '@/features/banking/utils/account-bank-name';
+import {
+  type AccountFreshness,
+  accountFreshness,
+  shortDate,
+} from '@/features/banking/utils/account-freshness';
+import type {AccountEntry} from '@/features/banking/utils/account-groups';
+import {formatAccountType} from '@/features/banking/utils/bank-account-name';
+import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
+import {useUpdateBankAccount} from '@/features/file-import/api/use-bank-account-settings';
+import type {useBankImports} from '@/features/file-import/api/use-bank-imports';
+import {ADD_BALANCE} from '@/features/file-import/utils/balance-copy';
+import {useIsOnline} from '@/hooks/use-connection';
+import {useFailureInPlace} from '@/hooks/use-failure-report';
+import {useHeldFailure} from '@/hooks/use-held-failure';
+import {offlineReason} from '@/utils/offline-reason';
+import {placeSideScroll} from '@/utils/page-scroller';
+
+import {useAccountTransactions} from '../../api/use-account-transactions';
+import {accountDetail} from '../../utils/account-labels';
+import {removalVerb} from '../../utils/connection-removal';
+import {balanceText} from '../../utils/row-balance';
+import {useAccountChart} from '../use-account-chart';
+import {AccountImports, RecentTransactions} from './account-lists';
+import {JoinUndo} from './join-undo';
+import {RemoveAccountDialog} from './remove-account-dialog';
+import {RemoveConnectionDialog} from './remove-connection-dialog';
+
+export type EditedPart = 'name' | 'bank' | 'balance';
+
+export type AccountContext = {
+  coveredThrough?: string | null;
+  besideSync: boolean;
+  imports: ReturnType<typeof useBankImports>;
+  bankSync: boolean;
+  now: number;
+  onImport: (event: MouseEvent<HTMLElement>) => void;
+  onOpenImport: (summary: BankImportSummary, event: MouseEvent<HTMLElement>) => void;
+};
+
+export function Overview({
+  entry,
+  coveredThrough,
+  besideSync,
+  imports,
+  bankSync,
+  now,
+  onImport,
+  onOpenImport,
+  onEdit,
+}: AccountContext & {
+  entry: AccountEntry;
+  onEdit: (part: EditedPart) => void;
+}) {
+  useLayoutEffect(placeSideScroll, []);
+  const {account, connection} = entry;
+  const isImported = isFileConnection(connection);
+  const freshness = accountFreshness({connection, coveredThrough, now, bankSync, besideSync});
+  const bank = accountBankName(account);
+  const name = useAccountName()(account);
+  const artwork = useBankArtwork([account.bankName]);
+  const transactions = useAccountTransactions(account.id);
+  const importOn = imports.state === 'on';
+  const importOff = imports.state === 'off';
+  const own = imports.data?.filter(({accounts}) => accounts.some(({id}) => id === account.id));
+  const importFailure = useHeldFailure(imports);
+  const canReconnect = !isImported && bankSync && freshness.action === 'reconnect';
+  const line = useAccountChart(account);
+  const balance = line.figure ?? balanceText(entry);
+  return (
+    <>
+      <Identity
+        mark={
+          <BankMark
+            size='identity'
+            name={account.bankName}
+            artwork={artwork(account.bankName, connection)}
+          />
+        }
+        title={name}
+        caption={[bank, accountDetail(account, name)].filter(Boolean).join(' · ')}
+        amount={
+          <Figure size='figure' longest={line.longest ?? {text: balance}}>
+            {balance}
+          </Figure>
+        }
+      />
+      {canReconnect && <Reconnect connection={connection} freshness={freshness} />}
+      <JoinUndo account={account} />
+      <div className='pb-4'>{line.chart}</div>
+      <PropertyGroup>
+        <PropertyRow label='Name' value={name} onClick={() => onEdit('name')} />
+        {isImported && !importOff && (
+          <PropertyRow
+            label='Balance'
+            value={balanceSource(account)}
+            onClick={() => onEdit('balance')}
+          />
+        )}
+        <PropertyRow label='Status' value={<Status freshness={freshness} />} />
+        {!isImported && bankSync && (
+          <PropertyRow
+            label='Access until'
+            value={
+              connection.consentValidUntil
+                ? format(new Date(connection.consentValidUntil), 'd MMM yyyy')
+                : '—'
+            }
+          />
+        )}
+        <PropertyRow label='Type' value={formatAccountType(account.cashAccountType) ?? 'Account'} />
+        {isImported ? (
+          <PropertyRow
+            label='Bank'
+            value={account.bankName ?? 'Choose a bank'}
+            onClick={() => onEdit('bank')}
+          />
+        ) : (
+          <PropertyRow label='Bank' value={bank} />
+        )}
+        {account.maskedIdentifier && (
+          <PropertyRow label='Number' value={account.maskedIdentifier} />
+        )}
+        <PropertyRow label='Currency' value={account.currency} />
+      </PropertyGroup>
+      <HideSwitch account={account} connection={connection} />
+      <Removal entry={entry} imports={imports} transactions={transactions} />
+      <RecentTransactions account={account} query={transactions} />
+      {importOn && (isImported || !!own?.length) && (
+        <AccountImports
+          accountId={account.id}
+          imports={own}
+          failure={importFailure}
+          isStale={isImported && freshness.tone === 'warning'}
+          onImport={onImport}
+          onOpenImport={onOpenImport}
+        />
+      )}
+    </>
+  );
+}
+
+function balanceSource({
+  currentBalanceAmount,
+  balanceSource: source,
+  balanceSourceDate,
+}: BankAccount) {
+  if (currentBalanceAmount === null) return ADD_BALANCE;
+  const day = balanceSourceDate && shortDate(balanceSourceDate);
+  if (source === 'stated') return day ? `Entered ${day}` : 'Entered by you';
+  return day ? `From your statement of ${day}` : 'From your statements';
+}
+
+function Status({freshness: {tone, label, detail}}: {freshness: AccountFreshness}) {
+  return (
+    <>
+      <span className={tone === 'warning' ? 'block text-attention' : 'block'}>{label}</span>
+      {detail && <span className='block text-detail text-ink-quiet'>{detail}</span>}
+    </>
+  );
+}
+
+const RECONNECT_FAILED = "Couldn't reconnect the bank. Try again in a moment.";
+
+function Reconnect({
+  connection,
+  freshness: {label, detail},
+}: {
+  connection: BankConnection;
+  freshness: AccountFreshness;
+}) {
+  const {reconnect, isStarting} = useConnectBank();
+  const online = useIsOnline();
+  const failure = useFailureInPlace(RECONNECT_FAILED);
+  return (
+    <div className='flex flex-col gap-1.5 pb-4'>
+      <FailingLine failure={failure.inPlace}>
+        <span className='text-detail text-ink-quiet'>
+          {[label, detail].filter(Boolean).join(' · ')}
+        </span>
+      </FailingLine>
+      <Button
+        variant='primary'
+        busy={isStarting}
+        busyLabel='Starting…'
+        whyOff={online ? undefined : offlineReason('reconnect')}
+        onClick={() => void reconnect(connection, failure.attempt())}
+      >
+        {failure.failed ? 'Try again' : 'Reconnect'}
+      </Button>
+    </div>
+  );
+}
+
+const OFFLINE = offlineReason('save');
+const HIDE_FAILED = "Couldn't hide it. Try again.";
+const SHOW_FAILED = "Couldn't show it. Try again.";
+
+function HideSwitch({account, connection}: {account: BankAccount; connection: BankConnection}) {
+  const online = useIsOnline();
+  const {updateBankAccount, isPending, variables} = useUpdateBankAccount({failsInPlace: true});
+  const failure = useFailureInPlace([HIDE_FAILED, SHOW_FAILED]);
+  const change = async (isHidden: boolean) => {
+    const report = failure.attempt(isHidden ? HIDE_FAILED : SHOW_FAILED);
+    try {
+      await updateBankAccount({connectionId: connection.id, accountId: account.id, isHidden});
+    } catch (error) {
+      report(error);
+    }
+  };
+  return (
+    <Switch
+      label='Hide from lists'
+      detail='And from every total'
+      lineRoom={OFFLINE}
+      checked={isPending ? !!variables?.isHidden : account.isHidden}
+      saving={isPending}
+      whyOff={online || isPending ? undefined : OFFLINE}
+      failure={failure.inPlace}
+      onCheckedChange={(isHidden) => void change(isHidden)}
+    />
+  );
+}
+
+function Removal({
+  entry: {account, connection},
+  imports,
+  transactions,
+}: {
+  entry: AccountEntry;
+  imports: ReturnType<typeof useBankImports>;
+  transactions: ReturnType<typeof useAccountTransactions>;
+}) {
+  const [isAsking, setIsAsking] = useState(false);
+  const [asked, setAsked] = useState(connection);
+  const isStillAsked =
+    asked.id === connection.id && isFileConnection(asked) === isFileConnection(connection);
+  const question = {
+    connection: isStillAsked ? connection : asked,
+    open: isAsking && isStillAsked,
+    onOpenChange: setIsAsking,
+  };
+  return (
+    <div className='flex border-b border-rule py-1.5'>
+      <Button
+        variant='text'
+        tone='negative'
+        className='wrap-anywhere'
+        onClick={() => {
+          setAsked(connection);
+          setIsAsking(true);
+        }}
+      >
+        {isFileConnection(connection)
+          ? 'Delete account'
+          : `${removalVerb(connection)} ${connection.aspspName}`}
+      </Button>
+      {isFileConnection(question.connection) ? (
+        <RemoveAccountDialog
+          account={account}
+          imports={imports}
+          transactions={transactions}
+          {...question}
+        />
+      ) : (
+        <RemoveConnectionDialog {...question} />
+      )}
+    </div>
+  );
+}

@@ -9,6 +9,7 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -20,14 +21,14 @@ import {isHeldKey} from '@/utils/is-held-key';
 import {canTakeFocusBack, hasFocusMovedOn} from '@/utils/is-shown';
 
 import {IconButton} from './icon-button';
+import {IntroPlaceContext} from './layer-intro-place';
 import {announceMovedContent} from './moved-content';
 import {ignoresNotices, isInNotices} from './notice';
 import {marksLayerOpen} from './page-marks';
-import {POPOVER_FRAME, SCREEN_EDGE_GAP} from './popup';
+import {SCREEN_EDGE_GAP, popoverFrame} from './popup';
 import {PopupContent} from './popup-content';
 import {ScrollArea} from './scroll-area';
-import {ScrollEdge} from './scroll-edge';
-import {KEEPS_SIDE, usePopupPlace} from './use-popup-place';
+import {KEEPS_SIDE, usePopupPlace, useSheetFit} from './use-popup-place';
 import {useStepFocus} from './use-step-focus';
 import {useWide} from './use-wide';
 
@@ -43,14 +44,17 @@ export type LayerProps = {
   onClose: () => void;
   onBack?: () => void;
   opener: Opener | (() => Opener);
+  field?: HTMLElement | null;
   returnTo?: () => Opener | false;
   panel?: HTMLElement | null;
   above?: boolean;
   startsAtOpener?: boolean;
   tall?: boolean;
+  roomy?: boolean;
   centred?: boolean;
   locked?: boolean;
   showsOnce?: boolean;
+  keepsPlace?: boolean;
   progress?: number;
   onClosed?: () => void;
   action?: ReactNode;
@@ -83,11 +87,18 @@ const HEADER: Record<Presentation, string> = {
   dialog: 'mt-2 min-h-sheet-header justify-center [--lid-gap:var(--spacing-search-gap)]',
 };
 
+const OVER_INTRO: Record<Presentation, string> = {
+  sheet: 'over-intro [--title-bar:var(--spacing-sheet-header)]',
+  popover: 'over-intro [--title-bar:var(--spacing-popover-header)]',
+  panel: '',
+  dialog: 'over-intro [--title-bar:var(--spacing-sheet-header)]',
+};
+
 const BLEED: Record<Presentation, {area: string; content: string; whole: string}> = {
-  sheet: {area: '-mx-edge', content: 'px-edge', whole: 'whole:-mx-edge whole:px-edge'},
-  popover: {area: '-mx-4.5', content: 'px-4.5', whole: 'whole:-mx-4.5 whole:px-4.5'},
-  panel: {area: '-mx-3', content: 'px-3', whole: 'whole:-mx-3 whole:px-3'},
-  dialog: {area: '-mx-6', content: 'px-6', whole: 'whole:-mx-6 whole:px-6'},
+  sheet: {area: '-mx-edge', content: 'px-edge', whole: '[--popup-bleed:var(--spacing-edge)]'},
+  popover: {area: '-mx-4.5', content: 'px-4.5', whole: '[--popup-bleed:--spacing(4.5)]'},
+  panel: {area: '-mx-3', content: 'px-3', whole: '[--popup-bleed:--spacing(3)]'},
+  dialog: {area: '-mx-6', content: 'px-6', whole: '[--popup-bleed:--spacing(6)]'},
 };
 
 function Body({
@@ -96,12 +107,14 @@ function Body({
   onAttached,
   presentation,
   tall,
+  keepsPlace,
 }: {
   title: string;
   content: HTMLElement;
   onAttached: () => void;
   presentation: Presentation;
   tall: boolean;
+  keepsPlace: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -111,27 +124,19 @@ function Body({
     return () => content.remove();
   }, [content, onAttached]);
   return (
-    <>
-      {presentation === 'sheet' && (
-        <div className={cn('relative whole:hidden', BLEED.sheet.area)}>
-          <ScrollEdge
-            scrollerOf={() => host.current?.closest<HTMLElement>('[role=group]') ?? null}
-          />
-        </div>
+    <ScrollArea
+      data-popup-body
+      data-side-scroller={keepsPlace ? '' : undefined}
+      label={title}
+      className={cn(
+        'under-lid min-h-0 flex-1 rounded-focus whole:flex-none',
+        tall && presentation !== 'panel' && 'layer-view',
+        BLEED[presentation].area,
       )}
-      <ScrollArea
-        data-popup-body
-        label={title}
-        className={cn(
-          'under-lid min-h-0 flex-1 rounded-focus whole:flex-none',
-          tall && presentation !== 'panel' && 'layer-view',
-          BLEED[presentation].area,
-        )}
-        viewportClassName='lid-room scroll-py-focus-room whole:overscroll-auto'
-      >
-        <div ref={host} className={cn('overflow-x-clip pb-2', BLEED[presentation].content)} />
-      </ScrollArea>
-    </>
+      viewportClassName='lid-room whole:overscroll-auto'
+    >
+      <div ref={host} className={cn('overflow-x-clip pb-2', BLEED[presentation].content)} />
+    </ScrollArea>
   );
 }
 
@@ -143,6 +148,8 @@ type HeaderProps = {
   title: string;
   titleRef?: RefObject<HTMLHeadingElement | null>;
   titleId?: string;
+  introId?: string;
+  hasIntro?: boolean;
   decorative?: boolean;
   onBack?: () => void;
   onClose: () => void;
@@ -158,6 +165,8 @@ export function LayerHeader({
   title,
   titleRef,
   titleId,
+  introId,
+  hasIntro = false,
   decorative = false,
   onBack,
   onClose,
@@ -206,6 +215,7 @@ export function LayerHeader({
         '@container/header flex shrink-0 items-center [--lid-past:var(--spacing-past-pinned)]',
         GROUND[ground],
         HEADER[presentation],
+        hasIntro && centred && 'min-h-0 pt-(--bar-above) pb-0.5',
         isFull && 'grid grid-cols-[minmax(min-content,1fr)_auto_minmax(min-content,1fr)] gap-x-1',
       )}
     >
@@ -222,6 +232,7 @@ export function LayerHeader({
       <h2
         ref={titleRef}
         id={titleId}
+        aria-describedby={introId}
         tabIndex={-1}
         className={cn(
           'min-w-0 font-text text-balance wrap-anywhere text-ink outline-none',
@@ -302,14 +313,17 @@ export function Layer({
   onClose,
   onBack,
   opener,
+  field,
   returnTo,
   panel,
   above = false,
   startsAtOpener = false,
   tall = false,
+  roomy = false,
   centred = false,
   locked = false,
   showsOnce = false,
+  keepsPlace = false,
   progress,
   onClosed,
   action,
@@ -330,11 +344,18 @@ export function Layer({
   const [canOpen, setCanOpen] = useState(alreadyOpen);
   const allowOpening = useCallback(() => setCanOpen(true), []);
   const popupOpen = open && canOpen;
+  const [introId, setIntroId] = useState<string>();
+  const [firstTitle, setFirstTitle] = useState(title);
+  if (!open && firstTitle !== title) setFirstTitle(title);
   useStepFocus(open, title, titleRef, bodyNode, stepId);
 
   let presentation: Presentation = 'sheet';
   if (search || (wide && (centred || (tall && panel === undefined)))) presentation = 'dialog';
   else if (wide) presentation = panel === undefined ? 'popover' : 'panel';
+  const introPlace = useMemo(
+    () => ({centred: presentation !== 'panel', describe: setIntroId}),
+    [presentation],
+  );
   const returnFocus = () => {
     if (hasFocusMovedOn(bodyNode)) return false;
     const wanted = returnTo?.();
@@ -342,12 +363,13 @@ export function Layer({
     const target = wanted ?? openerOf(opener);
     return canTakeFocusBack(target) ? target : true;
   };
+  const titleUnlessFocused = () => (bodyNode.querySelector(':focus') ? false : titleRef.current);
   const container = openerOf(opener)?.closest<HTMLElement>(FOCUS_TRAP) ?? undefined;
   const openerBox = useRef<DOMRect | undefined>(undefined);
   const anchor = {
     contextElement: openerOf(opener) ?? undefined,
     getBoundingClientRect: () => {
-      const target = openerOf(opener);
+      const target = field ?? openerOf(opener);
       if (open && target?.isConnected) openerBox.current = seenBox(target, startsAtOpener);
       return openerBox.current ?? new DOMRect();
     },
@@ -368,11 +390,10 @@ export function Layer({
   usePressOnOpener(popupOpen && presentation === 'popover', opener, onClose);
   const besideOpener = startsAtOpener ? 'start' : 'end';
   const popoverAlign = above ? 'center' : besideOpener;
-  const {side, whole, gap, onParts} = usePopupPlace(
-    popupOpen,
-    openerOf(opener),
-    above ? 'top' : 'bottom',
-  );
+  const popover = usePopupPlace(popupOpen, field ?? openerOf(opener), above ? 'top' : 'bottom');
+  const sheet = useSheetFit();
+  const fits = {popover, sheet: footer ? sheet : undefined, panel: undefined, dialog: undefined};
+  const fit = fits[presentation];
   const settled = (isOpen: boolean) => {
     if (isOpen) return;
     detach();
@@ -384,6 +405,8 @@ export function Layer({
       presentation={presentation}
       title={title}
       titleRef={titleRef}
+      introId={title === firstTitle ? undefined : introId}
+      hasIntro={introId !== undefined}
       onBack={onBack}
       onClose={onClose}
       locked={locked}
@@ -394,9 +417,9 @@ export function Layer({
   );
   const content = (
     <PopupContent
-      whole={presentation === 'popover' && whole}
-      onParts={attached ? onParts : undefined}
-      className={BLEED[presentation].whole}
+      whole={fit?.whole ?? false}
+      onParts={attached ? fit?.onParts : undefined}
+      className={cn(BLEED[presentation].whole, introId !== undefined && OVER_INTRO[presentation])}
     >
       {header}
       {progress !== undefined && <Progress value={progress} className={BLEED[presentation].area} />}
@@ -406,6 +429,7 @@ export function Layer({
         onAttached={attach}
         presentation={presentation}
         tall={tall}
+        keepsPlace={keepsPlace}
       />
       {footer && <Footer presentation={presentation}>{footer}</Footer>}
     </PopupContent>
@@ -414,7 +438,11 @@ export function Layer({
   return (
     <>
       <ClosedFirst onRendered={allowOpening} />
-      {attached && createPortal(children, bodyNode)}
+      {attached &&
+        createPortal(
+          <IntroPlaceContext value={introPlace}>{children}</IntroPlaceContext>,
+          bodyNode,
+        )}
       {presentation === 'sheet' && (
         <Drawer.Root open={popupOpen} onOpenChange={change} onOpenChangeComplete={settled}>
           <Drawer.VirtualKeyboardProvider>
@@ -422,10 +450,11 @@ export function Layer({
               <Drawer.Backdrop className='shade z-40 transition-opacity duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0' />
               <Drawer.Viewport className='fixed inset-0 z-40 flex items-end justify-center'>
                 <Drawer.Popup
-                  initialFocus={titleRef}
+                  initialFocus={titleUnlessFocused}
                   finalFocus={returnFocus}
                   aria-labelledby={undefined}
                   aria-label={title}
+                  aria-describedby={introId}
                   ref={marksLayerOpen}
                   data-layer='sheet'
                   className={cn(
@@ -450,9 +479,12 @@ export function Layer({
           <Dialog.Portal>
             <Dialog.Backdrop className='shade z-40 transition-opacity duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0' />
             <Dialog.Popup
-              initialFocus={search ? () => headerRef.current!.querySelector('input') : titleRef}
+              initialFocus={
+                search ? () => headerRef.current!.querySelector('input') : titleUnlessFocused
+              }
               finalFocus={returnFocus}
               aria-label={title}
+              aria-describedby={introId}
               ref={marksLayerOpen}
               data-layer='dialog'
               className={cn(
@@ -472,21 +504,25 @@ export function Layer({
           <Popover.Portal container={container} className={container && 'absolute'}>
             <Popover.Positioner
               anchor={anchor}
-              side={side}
+              side={popover.side}
               collisionAvoidance={KEEPS_SIDE}
               align={popoverAlign}
-              sideOffset={gap}
+              sideOffset={popover.gap}
               collisionPadding={SCREEN_EDGE_GAP}
               positionMethod='fixed'
               className='z-40'
             >
               <Popover.Popup
-                initialFocus={titleRef}
+                initialFocus={titleUnlessFocused}
                 finalFocus={returnFocus}
                 aria-label={title}
+                aria-describedby={introId}
                 ref={marksLayerOpen}
                 data-layer='popover'
-                className={POPOVER_FRAME}
+                className={cn(
+                  popoverFrame({asWideAsAnchor: Boolean(field)}),
+                  roomy && 'w-tall-dialog',
+                )}
               >
                 {content}
               </Popover.Popup>
@@ -499,6 +535,7 @@ export function Layer({
           open={open}
           movesIn={!alreadyOpen && !attached}
           title={title}
+          introId={introId}
           titleRef={titleRef}
           host={panel}
           returnTo={opener}
@@ -522,6 +559,7 @@ function Panel({
   open,
   movesIn,
   title,
+  introId,
   titleRef,
   host,
   returnTo,
@@ -532,6 +570,7 @@ function Panel({
   open: boolean;
   movesIn: boolean;
   title: string;
+  introId: string | undefined;
   titleRef: RefObject<HTMLHeadingElement | null>;
   host: HTMLElement;
   returnTo: LayerProps['opener'];
@@ -595,6 +634,7 @@ function Panel({
     <aside
       ref={aside}
       aria-label={title}
+      aria-describedby={introId}
       data-layer='panel'
       className={cn(
         'flex max-h-full min-h-0 flex-col font-text text-ink has-data-fills:flex-1',

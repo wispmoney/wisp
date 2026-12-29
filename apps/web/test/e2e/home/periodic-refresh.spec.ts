@@ -12,7 +12,7 @@ import {
 } from '../../fixtures';
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {runClock} from '../../utils/clock';
-import {boxOf, expectLoaded, visibleText, wheelPage} from '../../utils/layout';
+import {allOf, boxOf, expectLoaded, visibleText, wheelPage} from '../../utils/layout';
 import {offlineStatus, outdatedStatus, readSavedData, refocus} from '../../utils/saved-data';
 import {countAfterToasts} from '../../utils/toasts';
 import {shownPeriod, spentFigure} from '../../utils/trends';
@@ -98,7 +98,7 @@ for (const {width, name, path, figures} of [
     await expectLoaded(page);
     const read = await visibleText(figures(page));
     const headings = page.getByRole('heading').filter({visible: true});
-    const places = async () => Promise.all((await headings.all()).slice(0, 3).map(boxOf));
+    const places = async () => Promise.all((await allOf(headings)).slice(0, 3).map(boxOf));
     const before = await places();
     const line = staleLine(page);
 

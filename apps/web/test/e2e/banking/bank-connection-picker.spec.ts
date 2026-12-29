@@ -7,7 +7,7 @@ import type {
   TestBankDataResponse,
 } from '@wisp/contracts';
 
-import {addDataPage, expect, sidebar, test} from '../../fixtures';
+import {addDataPage, expect, test} from '../../fixtures';
 import {
   bankProvider,
   failChunkLoad,
@@ -397,8 +397,8 @@ test.describe('Find your bank', () => {
 
       await addData.openConnect();
       await chooseCountry(page, /^Finland/);
-      await addData.close.click();
-      await expect(sidebar(page).addData).toBeFocused();
+      await addData.leave();
+      await expect(page.getByRole('button', {name: 'Connect a bank'})).toBeFocused();
       await addData.openConnect();
       await expect(country).toHaveText('Finland');
       await esimerkki.click();
@@ -421,8 +421,8 @@ test.describe('Find your bank', () => {
         await route.fallback();
       });
       try {
-        await page.goto('/accounts');
-        await addDataPage(page).openConnect();
+        await page.goto('/add-data');
+        await addDataPage(page).connect.click();
         const {search, country, banks} = parts(page);
         await expect(country).toHaveText('Netherlands');
         await search.fill('savings');

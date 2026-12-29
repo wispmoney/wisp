@@ -20,6 +20,7 @@ import {
   showAmountsElsewhere,
 } from '../../utils/hidden-amounts';
 import {boxOf, expectLoaded, layoutShifts} from '../../utils/layout';
+import {sent} from '../../utils/sent-requests';
 import {EXAMPLE_IBAN, camt053, statementFile} from '../../utils/statement-files';
 import {toasts} from '../../utils/toasts';
 import {chooseCategory} from '../../utils/transaction-details';
@@ -62,7 +63,7 @@ test('hiding amounts changes another open tab where it stands, and a reload neve
   const scrolled = () => scroller.evaluate(({scrollTop}) => scrollTop);
   await expect.poll(scrolled).toBe(200);
 
-  await page.goto('/settings/appearance');
+  await page.goto('/settings/preferences');
   const hide = page.getByRole('switch', {name: 'Hide amounts'});
   await expect(hide).not.toBeChecked();
   await hide.click();
@@ -120,7 +121,7 @@ test('a tab that is still starting follows a choice made in another tab', async 
 }) => {
   await bankData(homeBankData());
   await context.clock.setFixedTime(HOME_NOW);
-  await page.goto('/settings/appearance');
+  await page.goto('/settings/preferences');
   const hide = page.getByRole('switch', {name: 'Hide amounts'});
   await expect(hide).not.toBeChecked();
   const starting = await context.newPage();
@@ -414,8 +415,9 @@ test('an account named after its number keeps that name while amounts are hidden
       renames.push(request.postDataJSON());
   });
   await page.goto(`/accounts?accountId=${bankAccounts[0].id}`);
-  const {panel} = accountsPage(page);
-  const name = panel.getByRole('textbox', {name: 'Name'});
+  const accounts = accountsPage(page);
+  await accounts.edit('Name').click();
+  const name = accounts.accountName;
   await expect(name).toHaveValue('••4300');
   await name.click();
   await expect(name).toHaveValue(NUMBER);
@@ -443,7 +445,7 @@ test('an account named after its number keeps that name while amounts are hidden
   expect(renames).toEqual([]);
 });
 
-test('a saved balance is hidden again, and typing starts a new one', async ({
+test('a saved balance is hidden again, also in the account it belongs to, and typing starts a new one', async ({
   page,
   freshAccount: _account,
 }) => {
@@ -478,13 +480,28 @@ test('a saved balance is hidden again, and typing starts a new one', async ({
   await field.press('5');
   await field.press('Enter');
   await expect(files.balance.getByRole('status')).toHaveText('Saved');
+
+  await files.done.click();
+  const accounts = accountsPage(page);
+  await page.goto('/accounts');
+  await accounts.accounts.click();
+  await accounts.edit('Balance').click();
+  await expect(accounts.balanceToday).toHaveValue('');
+  await expect(accounts.balanceToday).toHaveAttribute('placeholder', '••••');
+  await expectNoAmounts(page);
+  const saves = sent(page, 'PUT', /\/balance$/);
+  await accounts.balanceToday.press('Enter');
+  await expect(accounts.panel.getByRole('button', {name: 'Save balance'})).toBeDisabled();
+  expect(saves).toEqual([]);
+  await accounts.balanceToday.fill('99.10');
+  await expect(accounts.balanceToday).toHaveValue('99.10');
 });
 
 test('a browser that refuses to store the choice leaves the switch off and says so in its row', async ({
   page,
   freshAccount: _account,
 }) => {
-  await page.goto('/settings/appearance');
+  await page.goto('/settings/preferences');
   const hide = page.getByRole('switch', {name: 'Hide amounts'});
   await expect(hide).not.toBeChecked();
   const place = await boxOf(hide);

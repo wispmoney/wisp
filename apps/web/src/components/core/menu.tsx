@@ -17,10 +17,11 @@ import {
 import {cn} from '@/utils/cn';
 
 import {afterFirstFocus} from './after-first-focus';
+import {EdgeFades} from './edge-fades';
 import {Layer, LayerHeader} from './layer';
 import {ignoresNotices} from './notice';
 import {marksLayerOpen} from './page-marks';
-import {POPOVER_FRAME, SCREEN_EDGE_GAP} from './popup';
+import {SCREEN_EDGE_GAP, popoverFrame} from './popup';
 import {PopupContent} from './popup-content';
 import {StepMovement} from './step-movement';
 import {KEEPS_SIDE, usePopupPlace} from './use-popup-place';
@@ -44,12 +45,13 @@ const CHECK = <Check aria-hidden className='ml-auto size-check' />;
 type MenuProps = {
   title: string;
   trigger: ReactElement<{onClick?: (event: MouseEvent<HTMLElement>) => void}>;
+  field?: HTMLElement | null;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   children: ReactNode;
 };
 
-type StepMenuProps = MenuProps & {
+type StepMenuProps = Omit<MenuProps, 'field'> & {
   step: {title: string; content: (close: () => void) => ReactNode; onBack: () => void} | null;
 };
 
@@ -111,12 +113,12 @@ function MenuInLayer({title, trigger, step, children, ...props}: StepMenuProps) 
 
 export const StepMenu = (props: StepMenuProps) => <MenuInLayer {...props} />;
 
-export function Menu({title, trigger, children, ...props}: MenuProps) {
+export function Menu({title, trigger, field, children, ...props}: MenuProps) {
   const wide = useWide();
   const [open, setOpen] = useOpen(props);
   const titleId = useId();
   const [triggerNode, setTriggerNode] = useState<HTMLElement | null>(null);
-  const {side, whole, gap, onParts} = usePopupPlace(open && wide, triggerNode, 'bottom');
+  const {side, whole, gap, onParts} = usePopupPlace(open && wide, field ?? triggerNode, 'bottom');
 
   if (!wide)
     return (
@@ -130,6 +132,7 @@ export function Menu({title, trigger, children, ...props}: MenuProps) {
       <BaseMenu.Trigger ref={setTriggerNode} render={trigger} />
       <BaseMenu.Portal>
         <BaseMenu.Positioner
+          anchor={field ?? undefined}
           side={side}
           collisionAvoidance={KEEPS_SIDE}
           align='end'
@@ -141,9 +144,13 @@ export function Menu({title, trigger, children, ...props}: MenuProps) {
             ref={marksLayerOpen}
             aria-labelledby={titleId}
             data-layer='menu'
-            className={POPOVER_FRAME}
+            className={popoverFrame({asWideAsAnchor: Boolean(field)})}
           >
-            <PopupContent whole={whole} onParts={onParts} className='whole:-mx-4.5 whole:px-4.5'>
+            <PopupContent
+              whole={whole}
+              onParts={onParts}
+              className='[--popup-bleed:--spacing(4.5)]'
+            >
               <LayerHeader
                 presentation='popover'
                 title={title}
@@ -151,17 +158,28 @@ export function Menu({title, trigger, children, ...props}: MenuProps) {
                 decorative
                 onClose={() => setOpen(false)}
               />
-              <div
-                data-popup-body
-                className='-mx-bleed under-lid min-h-0 flex-1 scroll-pt-(--under-lid) overflow-auto overscroll-contain rounded-focus px-bleed lid-room pb-2 focus-ring focus-inside focus-visible:z-31 whole:flex-none whole:overscroll-auto'
-              >
-                {children}
-              </div>
+              <MenuBody>{children}</MenuBody>
             </PopupContent>
           </BaseMenu.Popup>
         </BaseMenu.Positioner>
       </BaseMenu.Portal>
     </BaseMenu.Root>
+  );
+}
+
+function MenuBody({children}: {children: ReactNode}) {
+  const body = useRef<HTMLDivElement>(null);
+  return (
+    <div className='relative isolate -mx-bleed under-lid flex min-h-0 flex-1 flex-col whole:flex-none'>
+      <div
+        ref={body}
+        data-popup-body
+        className='min-h-0 flex-1 fade-room lid-room overflow-auto overscroll-contain rounded-focus px-bleed pb-2 focus-ring focus-inside focus-visible:z-31 whole:flex-none whole:overscroll-auto'
+      >
+        {children}
+      </div>
+      <EdgeFades scroller={body} />
+    </div>
   );
 }
 

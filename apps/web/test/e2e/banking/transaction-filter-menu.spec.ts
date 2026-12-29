@@ -19,6 +19,7 @@ import {
 } from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
 import {
+  allOf,
   animationsSettled,
   atLargeText,
   atUsualText,
@@ -337,7 +338,7 @@ for (const width of [320, 390, 1000, 1440])
       await expect(facet('Category source')).not.toHaveText('Category sourceAny');
       await at(page, async () => {
         expect(layoutShifts(empty, await heights(facets))).toEqual([]);
-        for (const row of await facets.all()) expect(await outside(row, '*')).toEqual([]);
+        for (const row of await allOf(facets)) expect(await outside(row, '*')).toEqual([]);
       });
     }
   });
@@ -472,7 +473,7 @@ for (const width of [1440, 1000, 390, 320])
       'Largest in first',
     ]);
     const pane = await edgesOf(sort.root);
-    for (const order of await sort.orders.all()) {
+    for (const order of await allOf(sort.orders)) {
       const box = await edgesOf(order);
       expect(box.top).toBeGreaterThanOrEqual(pane.top);
       expect(box.bottom).toBeLessThanOrEqual(pane.bottom);

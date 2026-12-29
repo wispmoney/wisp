@@ -27,7 +27,7 @@ import {
   worstCase,
   worstConnections,
 } from '../../data/home-worst-case.data';
-import {expect, home, sidebar, test} from '../../fixtures';
+import {expect, home, sidebar, test, toDo} from '../../fixtures';
 import {SETTLED_REPORTING_CURRENCY, mockApi} from '../../utils/api-mocks';
 import {
   atLargeText,
@@ -63,13 +63,12 @@ const layouts = [
   {width: 320, theme: 'dark'},
 ] as const;
 
-const SECTION_SPACE = 32;
+const MESSAGE_SPACE = 8;
 const PHONE_HEADER_LINE = 1;
 const WIDE = 1000;
 
 const WIDE_SECTIONS = [
   'Spending',
-  'Needs you',
   'Latest transactions',
   'Total balance',
   'By category',
@@ -79,7 +78,6 @@ const WIDE_SECTIONS = [
 const PHONE_SECTIONS = [
   'Spending',
   'By category',
-  'Needs you',
   'Stands out this month',
   'Upcoming',
   'Latest transactions',
@@ -217,7 +215,7 @@ for (const [width, height] of [
   [1440, 900],
   [1480, 687],
 ])
-  test(`in a window of ${width} x ${height}px, a full month with five accounts and nothing that needs the owner ends with the latest transactions, below the side column`, async ({
+  test(`in a window of ${width} x ${height}px, a full month with five accounts ends with the latest transactions, below the side column`, async ({
     page,
     bankData,
   }) => {
@@ -229,7 +227,6 @@ for (const [width, height] of [
     const coming = section('Upcoming');
     await expect(latest.getByRole('listitem').first()).toContainText('Example Employer');
     await expectLoaded(page);
-    await expect(section('Needs you')).toHaveCount(0);
     for (const [part, rows] of [
       [balance, 5],
       [section('By category'), 6],
@@ -264,15 +261,6 @@ test.describe('with worst-case data', () => {
       await expectHomeFits(page, 'worst-case', width, theme);
       await expectAwaitedRow(page);
       await expectFitsAtLargeText(page, width, theme);
-      await expect(home(page).section('Needs you').getByRole('listitem')).toContainText([
-        'Reconnect Example Cooperative Savings and Loan Association of the Netherlands',
-        'Reconnect Example Cooperative Savings and Loan Association of Luxembourg',
-        'Import your Example Joint Household Account With A Very Long Name Number 1 statement',
-        'Import your Example Joint Household Account With A Very Long Name Number 2 statement',
-        '1,284 uncategorized transactions',
-        '52,840 transactions will be categorized from 28 Oct 2027',
-        'Set an import reminder',
-      ]);
       await expect(home(page).section('Upcoming').getByRole('listitem')).toHaveCount(3);
       await expect(home(page).section('Stands out this month').getByRole('listitem')).toHaveCount(
         3,
@@ -339,11 +327,10 @@ test.describe('with worst-case data', () => {
     });
 
   for (const [state, settings] of Object.entries({
-    'before a currency is chosen': {currency: null, setupRequired: true},
     'whose currency has no exchange rates': {setupRequired: true, currencyUnavailable: true},
     'while totals are recalculated': {recalculating: true},
   }))
-    test(`on a phone ${state}, the message on Home stands a section's space under the balance`, async ({
+    test(`on a phone ${state}, the message on Home stands close under the balance`, async ({
       page,
     }) => {
       await page.setViewportSize({width: 390, height: 844});
@@ -359,7 +346,7 @@ test.describe('with worst-case data', () => {
         .getByRole('region', {name: /^(Which currency should totals use\?|Recalculating totals)/});
       await expect(message).toBeVisible();
       expect(await gapBetween(home(page).phoneBalance, message)).toBeCloseTo(
-        SECTION_SPACE + PHONE_HEADER_LINE,
+        MESSAGE_SPACE + PHONE_HEADER_LINE,
         0,
       );
     });
@@ -375,17 +362,16 @@ test.describe('with worst-case data', () => {
       const {chart, section} = home(page);
       await expect(chart).toBeVisible();
       await expectLoaded(page);
-      const needs = section('Needs you');
-      const before = await boxOf(needs);
+      const first = section('Latest transactions').getByRole('link').first();
+      const before = await boxOf(first);
       await section('Latest transactions').getByRole('link').last().focus();
-      await expect.poll(async () => (await boxOf(needs)).y).toBeLessThan(before.y - 200);
+      await expect.poll(async () => (await boxOf(first)).y).toBeLessThan(before.y - 200);
       await expect(chart).not.toBeInViewport();
       await expect(sidebar(page).topBar).toBeInViewport({ratio: 1});
-      const action = needs.getByRole('button', {name: 'Reconnect'}).first();
-      await action.focus();
+      await first.focus();
       const bar = await boxOf(sidebar(page).topBar);
       await expect
-        .poll(async () => (await boxOf(action)).y)
+        .poll(async () => (await boxOf(first)).y)
         .toBeGreaterThanOrEqual(bar.y + bar.height);
     });
 });
@@ -446,11 +432,11 @@ async function expectDesktopShell(page: Page, data: ShellData, theme: 'light' | 
   expect((await boxOf(wordmark)).x).toBe(72);
   expect(title.y).toBeGreaterThanOrEqual(62);
   expect.soft(await outside(topBar, 'a, button, span')).toEqual([]);
-  const profile = await boxOf(topBar.locator(settings));
-  expect(profile).toMatchObject({width: 34, height: 34});
-  expect(profile.x + profile.width).toBe(1440 - 72);
+  const gear = await boxOf(topBar.locator(settings));
+  expect(gear).toMatchObject({width: 34, height: 34});
+  expect(gear.x + gear.width).toBe(1440 - 72);
   await expect(shownBadge(item('Transactions, '), data)).toBeVisible();
-  await expect(item('Accounts').locator('i')).toHaveCount(Number(data.bankProblem));
+  await expect(toDo(page).dot).toHaveCount(Number(data.bankProblem));
 }
 
 async function expectPhoneShell(

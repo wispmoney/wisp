@@ -22,6 +22,7 @@ import {
 } from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {
+  allOf,
   animationsSettled,
   atDoubleText,
   atLargeText,
@@ -152,7 +153,7 @@ for (const {device, use} of [
         await expect(bulk.sheet).toHaveCount(0);
 
         const places = async () =>
-          Promise.all([bulk.bar, ...(await bulk.actions.all())].map(boxOf));
+          Promise.all([bulk.bar, ...(await allOf(bulk.actions))].map(boxOf));
         const before = await places();
         await readListAgain(page);
         await expect(transactionList(page).rows).toHaveCount(change.staying);
@@ -340,7 +341,7 @@ test.describe('failures', () => {
   }) => {
     await page.setViewportSize({width: 320, height: 700});
     const bulk = await chooseForTwo(page, bankData, TAG);
-    const actionPlaces = async () => Promise.all((await bulk.actions.all()).map(boxOf));
+    const actionPlaces = async () => Promise.all((await allOf(bulk.actions)).map(boxOf));
     await bulk.closeSheet();
     const places = await actionPlaces();
     const all = await boxOf(bulk.all);

@@ -18,8 +18,15 @@ export type PopupView = {
   highest: number;
 };
 
+export const UNMEASURED: PopupParts = {header: 0, footer: 0, row: 0, frame: 0, list: 0};
+
 const CLEARLY_MORE = 1.5;
 const ROWS_IN_REACH = 2;
+
+const rowsInReach = ({frame, row}: PopupParts) => frame + ROWS_IN_REACH * row;
+
+export const isTooLow = (room: number, parts: PopupParts) =>
+  room < parts.header + parts.footer + rowsInReach(parts);
 
 function sideWithRoom({windowHeight, button, highest}: PopupView, preferred: Side): Side {
   const taken = POPUP_GAP + SCREEN_EDGE_GAP;
@@ -31,15 +38,14 @@ function sideWithRoom({windowHeight, button, highest}: PopupView, preferred: Sid
 
 export function popupGeometry(
   view: PopupView,
-  {header, footer, row, frame, list}: PopupParts,
+  parts: PopupParts,
   wanted: {preferred: Side} | {kept: Side},
 ) {
   const {visible, button, hasKeyboard, highest} = view;
   const side = 'kept' in wanted ? wanted.kept : sideWithRoom(view, wanted.preferred);
   const first = visible.top + SCREEN_EDGE_GAP;
   const last = visible.top + visible.height - SCREEN_EDGE_GAP;
-  const rows = frame + ROWS_IN_REACH * row;
-  const needed = Math.max(Math.min(list, highest), hasKeyboard ? rows : 0);
+  const needed = Math.max(Math.min(parts.list, highest), hasKeyboard ? rowsInReach(parts) : 0);
   const least = Math.min(needed, last - first);
   const besideButton = side === 'top' ? button.top - POPUP_GAP : button.bottom + POPUP_GAP;
   let nearEdge = besideButton;
@@ -54,6 +60,6 @@ export function popupGeometry(
     room,
     nearEdge,
     gap: side === 'top' ? button.top - nearEdge : nearEdge - button.bottom,
-    whole: room < header + footer + rows,
+    whole: isTooLow(room, parts),
   };
 }

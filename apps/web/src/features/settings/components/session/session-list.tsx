@@ -12,6 +12,7 @@ import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useKnownSize} from '@/hooks/use-known-size';
 
 import {useGetSessions} from '../../api/use-get-sessions';
+import {useMayHaveWorkingToken} from '../../api/use-personal-access-tokens';
 import {deviceState} from '../../utils/device-state';
 import {formatMoment} from '../../utils/format-settings-date';
 import {getSessionIcon} from '../../utils/get-session-icon';
@@ -35,6 +36,7 @@ export function SessionList() {
   const {data: sessions} = read;
   const failure = useHeldFailure(read, {countsFailedRefresh: true});
   const size = useKnownSize('devices', sessions?.length) ?? 1;
+  const tokensStay = useMayHaveWorkingToken();
   const {list, asked: leaving, ask, dialog} = useRowQuestion<Leaving>();
 
   const devices = inOrder(sessions ?? []);
@@ -75,7 +77,7 @@ export function SessionList() {
       >
         {content()}
       </PropertyGroup>
-      {leaving && <LogOutDialog leaving={leaving} {...dialog} />}
+      {leaving && <LogOutDialog leaving={leaving} tokensStay={tokensStay} {...dialog} />}
     </>
   );
 }

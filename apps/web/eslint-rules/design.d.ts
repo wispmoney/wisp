@@ -7,6 +7,7 @@ declare const plugin: {
     bans: Rule.RuleModule;
     values: Rule.RuleModule;
     restyle: Rule.RuleModule;
+    scrollers: Rule.RuleModule;
   };
 };
 export default plugin;

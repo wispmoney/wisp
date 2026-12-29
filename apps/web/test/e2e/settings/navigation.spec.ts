@@ -10,8 +10,8 @@ import {
   expect,
   home,
   loginForm,
-  profileSettings,
-  securitySettings,
+  loginSettings,
+  preferencesSettings,
   settingsDialog,
   sidebar,
   test,
@@ -19,8 +19,9 @@ import {
   transactionList,
 } from '../../fixtures';
 import {slowReplies} from '../../utils/api-mocks';
-import {boxOf, layoutShifts, pageScroller} from '../../utils/layout';
+import {allOf, boxOf, layoutShifts, pageScroller} from '../../utils/layout';
 import {authenticatorCode, turnOnThroughApi} from '../../utils/two-factor';
+import {LOGIN_PAGE} from '../../utils/url';
 
 test.use({serviceWorkers: 'block'});
 
@@ -31,15 +32,14 @@ const HOME = /^https?:\/\/[^/]+\/(?:\?|$)/;
 
 const SECTIONS = [
   {
-    path: 'security',
-    label: 'Security',
-    shows: (page: Page) => securitySettings(page).changePassword,
-  },
-  {path: 'data', label: 'Your data', shows: (page: Page) => accountDeletion(page).open},
-  {
-    path: 'appearance',
-    label: 'Appearance',
+    path: 'preferences',
+    label: 'Preferences',
     shows: (page: Page) => page.getByRole('radio', {name: 'Dark'}),
+  },
+  {
+    path: 'login',
+    label: 'Login and security',
+    shows: (page: Page) => loginSettings(page).changePassword,
   },
   {
     path: 'notifications',
@@ -53,8 +53,31 @@ const SECTIONS = [
   },
   {
     path: 'integrations',
-    label: 'Integrations',
+    label: 'Connected apps',
     shows: (page: Page) => page.getByRole('heading', {name: 'Access tokens', exact: true}),
+  },
+  {path: 'data', label: 'Your data', shows: (page: Page) => accountDeletion(page).open},
+] as const;
+
+const OLD_ADDRESSES = [
+  {old: 'profile', now: 'preferences', title: 'Preferences'},
+  {old: 'appearance', now: 'preferences', title: 'Preferences'},
+  {old: 'security', now: 'login', title: 'Login and security'},
+  {old: 'profile?form=change-email', now: 'login?form=change-email', title: 'Change email'},
+  {
+    old: 'profile?form=change-month-start',
+    now: 'preferences?form=change-month-start',
+    title: 'Month start',
+  },
+  {
+    old: 'security?form=change-password',
+    now: 'login?form=change-password',
+    title: 'Change password',
+  },
+  {
+    old: 'security?form=two-factor',
+    now: 'login?form=two-factor',
+    title: 'Two-factor authentication',
   },
 ] as const;
 
@@ -63,6 +86,7 @@ const twoYears = (): TestBankDataRequest => ({
     {
       name: 'Everyday account',
       iban: 'NL91ABNA0417164300',
+      transactionsFetchedThrough: '2026-11-04',
       transactions: monthsBetween('2025-01', '2026-10').flatMap((month) => [
         paid(`${month}-03`, '-85.00', 'Example Market', 'GROCERIES'),
         paid(`${month}-12`, '-32.50', 'Example Bistro', 'EATING_OUT'),
@@ -128,21 +152,21 @@ test.describe('Settings over a page', () => {
     await expect(settings.title('Settings')).toBeFocused();
     await expect(settings.close).toHaveText('Home');
 
-    await settings.section('Security').click();
-    await expect(page).toHaveURL(/\/settings\/security$/);
-    await expect(settings.title('Security')).toBeFocused();
+    await settings.section('Login and security').click();
+    await expect(page).toHaveURL(/\/settings\/login$/);
+    await expect(settings.title('Login and security')).toBeFocused();
     await expect(settings.close).toHaveText('Settings');
-    await securitySettings(page).changePassword.click();
+    await loginSettings(page).changePassword.click();
     const form = settings.form('Change password');
     await expect(form).toBeVisible();
 
     await page.goBack();
     await expect(form).toBeHidden();
-    await expect(page).toHaveURL(/\/settings\/security$/);
-    await expect(securitySettings(page).changePassword).toBeFocused();
+    await expect(page).toHaveURL(/\/settings\/login$/);
+    await expect(loginSettings(page).changePassword).toBeFocused();
     await page.goBack();
     await expect(page).toHaveURL(/\/settings$/);
-    await expect(settings.section('Security')).toBeFocused();
+    await expect(settings.section('Login and security')).toBeFocused();
     await page.goBack();
     await expect(page).toHaveURL(/\/\?period=2026-10-01&day=2026-10-12$/);
     await expect(latest).toHaveAccessibleName('Up to 12 Oct');
@@ -166,18 +190,18 @@ test.describe('Settings over a page', () => {
     const gear = sidebar(page).settings;
     await gear.click();
     const settings = settingsDialog(page);
-    await expect(settings.title('Profile')).toBeVisible();
+    await expect(settings.title('Preferences')).toBeVisible();
     await expect(settings.close).toHaveText('Transactions');
-    for (const name of ['Security', 'Appearance', 'Categorization']) {
+    for (const name of ['Login and security', 'Notifications', 'Categorization']) {
       await settings.section(name).click();
       await expect(settings.title(name)).toBeVisible();
     }
     await gear.click();
-    await expect(settings.title('Profile')).toBeVisible();
+    await expect(settings.title('Preferences')).toBeVisible();
     await settings.list.getByRole('link', {name: 'Help'}).click();
     await expect(page.getByRole('heading', {level: 1, name: 'Help'})).toBeVisible();
     await page.goBack();
-    await expect(settings.title('Profile')).toBeVisible();
+    await expect(settings.title('Preferences')).toBeVisible();
     await expect(settings.list.getByRole('link', {name: 'Help'})).toBeFocused();
 
     await page.goBack();
@@ -233,7 +257,7 @@ test.describe('Settings over a page', () => {
     await sidebar(page).settings.click();
     await expect(settingsDialog(page).root).toBeVisible();
     await page.clock.runFor(1000);
-    await expect(page).toHaveURL(/\/settings\/profile$/);
+    await expect(page).toHaveURL(/\/settings\/preferences$/);
     await page.goBack();
     await expect(search).toHaveValue('Bistro');
     await page.clock.runFor(1000);
@@ -250,10 +274,10 @@ test.describe('Settings over a page', () => {
     await accounts.account('Everyday account').click();
     await expect(accounts.panel).toBeVisible();
     await sidebar(page).settings.click();
-    await settingsDialog(page).section('Security').click();
-    await expect(settingsDialog(page).title('Security')).toBeVisible();
+    await settingsDialog(page).section('Login and security').click();
+    await expect(settingsDialog(page).title('Login and security')).toBeVisible();
     await page.reload();
-    await expect(settingsDialog(page).title('Security')).toBeVisible();
+    await expect(settingsDialog(page).title('Login and security')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page).toHaveURL(/\/accounts\?accountId=/);
     await expect(accounts.panel).toBeVisible();
@@ -269,9 +293,9 @@ test.describe('Settings screens', () => {
   }) => {
     await page.setViewportSize(DESKTOP);
     await page.goto('/help');
-    await page.getByRole('link', {name: 'Open Security'}).first().click();
+    await page.getByRole('link', {name: 'Open Login and security'}).first().click();
     const settings = settingsDialog(page);
-    await expect(settings.title('Security')).toBeVisible();
+    await expect(settings.title('Login and security')).toBeVisible();
     await expect(settings.close).toHaveText('Help');
     await sidebar(page).link('Transactions').click();
     await expect(transactionList(page).title).toBeVisible();
@@ -279,7 +303,7 @@ test.describe('Settings screens', () => {
     await expect(transactionList(page).title).toBeVisible();
 
     await page.goBack();
-    await expect(settings.title('Security')).toBeVisible();
+    await expect(settings.title('Login and security')).toBeVisible();
     await settings.close.click();
     await expect(page).toHaveURL(/\/help$/);
     await expect(page.getByRole('heading', {level: 1, name: 'Help'})).toBeVisible();
@@ -290,17 +314,17 @@ test.describe('Settings screens', () => {
     page,
   }) => {
     await page.setViewportSize(DESKTOP);
-    await page.goto('/settings/security?form=new-tag');
+    await page.goto('/settings/login?form=new-tag');
     const settings = settingsDialog(page);
-    await expect(settings.title('Security')).toBeVisible();
+    await expect(settings.title('Login and security')).toBeVisible();
     await expect(settings.form('New tag')).toHaveCount(0);
     await expect(page).toHaveTitle('Settings · Wisp');
     await expect(settings.close).toHaveText('Home');
-    await securitySettings(page).changePassword.click();
+    await loginSettings(page).changePassword.click();
     await expect(settings.form('Change password')).toBeVisible();
     await page.goBack();
     await expect(settings.form('Change password')).toBeHidden();
-    await expect(settings.title('Security')).toBeVisible();
+    await expect(settings.title('Login and security')).toBeVisible();
     const entries = await page.evaluate(() => history.length);
     await page.keyboard.press('Escape');
     await expect(page).toHaveURL(HOME);
@@ -312,14 +336,14 @@ test.describe('Settings screens', () => {
     page,
   }) => {
     await page.setViewportSize(PHONE);
-    await page.goto('/settings/security');
+    await page.goto('/settings/login');
     const settings = settingsDialog(page);
-    await expect(settings.title('Security')).toBeVisible();
+    await expect(settings.title('Login and security')).toBeVisible();
     const entries = await page.evaluate(() => history.length);
     await expect(settings.close).toHaveText('Settings');
     await settings.close.click();
     await expect(page).toHaveURL(/\/settings$/);
-    await expect(settings.section('Security')).toBeFocused();
+    await expect(settings.section('Login and security')).toBeFocused();
     await expect(settings.close).toHaveText('Home');
     await page.keyboard.press('Escape');
     await expect(page).toHaveURL(HOME);
@@ -333,15 +357,62 @@ test.describe('Settings screens', () => {
   }) => {
     await page.setViewportSize(PHONE);
     await page.context().clearCookies();
-    await page.goto('/settings/security');
+    await page.goto('/settings/login');
     await expect(page).toHaveURL('/login');
     const login = loginForm(page);
     await login.submitWith(freshAccount.email, 'not-the-password-1');
     await expect(login.password).toHaveAttribute('aria-invalid', 'true');
     await login.submitWith(freshAccount.email, freshAccount.password);
-    await expect(settingsDialog(page).title('Security')).toBeVisible();
-    await expect(page).toHaveURL('/settings/security');
+    await expect(settingsDialog(page).title('Login and security')).toBeVisible();
+    await expect(page).toHaveURL('/settings/login');
   });
+
+  for (const {address, now, title, form} of [
+    {
+      address: '/settings/profile?form=change-email',
+      now: '/settings/login?form=change-email',
+      title: 'Login and security',
+      form: 'Change email',
+    },
+    {
+      address: '/settings/security?form=change-password',
+      now: '/settings/login?form=change-password',
+      title: 'Login and security',
+      form: 'Change password',
+    },
+    {
+      address: '/settings/profile?form=change-month-start',
+      now: '/settings/preferences?form=change-month-start',
+      title: 'Preferences',
+      form: 'Month start',
+    },
+  ])
+    test(`${address}, opened after the login ended, opens "${form}" after logging in again, and "${title}" alone for a tab without a login`, async ({
+      page,
+      browser,
+      freshAccount,
+    }) => {
+      await page.goto('/settings/login');
+      await expect(settingsDialog(page).title('Login and security')).toBeVisible();
+      await page.context().clearCookies();
+      await page.goto(address);
+      await expect(page).toHaveURL(LOGIN_PAGE);
+      await loginForm(page).submitWith(freshAccount.email, freshAccount.password);
+      await expect(settingsDialog(page).form(form)).toBeVisible();
+      await expect(page).toHaveURL(now);
+
+      const other = await browser.newContext({storageState: {cookies: [], origins: []}});
+      try {
+        const tab = await other.newPage();
+        await tab.goto(address);
+        await expect(tab).toHaveURL(LOGIN_PAGE);
+        await loginForm(tab).submitWith(freshAccount.email, freshAccount.password);
+        await expect(settingsDialog(tab).title(title)).toBeVisible();
+        await expect(tab).toHaveURL(now.replace(/\?.*/, ''));
+      } finally {
+        await other.close();
+      }
+    });
 
   test('on a computer, logged out, a section asks for login and opens after its second step, and closing it leads Home', async ({
     page,
@@ -350,14 +421,14 @@ test.describe('Settings screens', () => {
     const secret = await turnOnThroughApi(page.request, freshAccount.password);
     await page.setViewportSize(DESKTOP);
     await page.context().clearCookies();
-    await page.goto('/settings/security');
+    await page.goto('/settings/login');
     await expect(page).toHaveURL('/login');
     const login = loginForm(page);
     await login.submitWith(freshAccount.email, freshAccount.password);
     await login.code.fill(authenticatorCode(secret, 1));
     await login.submit.click();
-    await expect(settingsDialog(page).title('Security')).toBeVisible();
-    await expect(page).toHaveURL('/settings/security');
+    await expect(settingsDialog(page).title('Login and security')).toBeVisible();
+    await expect(page).toHaveURL('/settings/login');
     await page.keyboard.press('Escape');
     await expect(page).toHaveURL(HOME);
   });
@@ -367,7 +438,7 @@ test.describe('Settings screens', () => {
     freshAccount,
   }) => {
     await page.context().clearCookies();
-    await page.goto('/settings/security');
+    await page.goto('/settings/login');
     await expect(loginForm(page).email).toBeVisible();
     await page.goto('/settings/unknown');
     await expect(page.getByRole('heading', {name: "This page doesn't exist"})).toBeVisible();
@@ -377,24 +448,41 @@ test.describe('Settings screens', () => {
     await expect(page).toHaveURL('/');
   });
 
+  for (const {width, height} of [PHONE, DESKTOP])
+    test(`at ${width}px, each address Settings had before leads to the tab or form it named, and one Back leaves it`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width, height});
+      const settings = settingsDialog(page);
+      for (const {old, now, title} of OLD_ADDRESSES) {
+        await page.goto('/help');
+        await page.goto(`/settings/${old}`);
+        await expect(page, old).toHaveURL(`/settings/${now}`);
+        await expect(page.getByRole('heading', {name: title, exact: true}), old).toBeVisible();
+        await page.goBack();
+        await expect(page, old).toHaveURL('/help');
+        await expect(settings.root).toHaveCount(0);
+      }
+    });
+
   test('on desktop, the list stands beside every section, marks the open one and leads to all of them in one Back step', async ({
     page,
   }) => {
     await page.setViewportSize(DESKTOP);
     await page.goto('/help');
     await sidebar(page).settings.click();
-    await expect(page).toHaveURL(/\/settings\/profile$/);
+    await expect(page).toHaveURL(/\/settings\/preferences$/);
     const settings = settingsDialog(page);
     await expect(settings.root.getByRole('heading', {level: 1})).toHaveText('Settings');
     await expect(settings.title('Settings')).toBeFocused();
     await expect(sidebar(page).settings).toHaveAttribute('aria-current', 'page');
     await expect(sidebar(page).current).toHaveCount(0);
-    expect(await currentLabels(settings.list)).toEqual([expect.stringContaining('Profile')]);
-    await expect(profileSettings(page).changeEmail).toBeVisible();
+    expect(await currentLabels(settings.list)).toEqual(['Preferences']);
+    await expect(preferencesSettings(page).timeZone).toBeVisible();
     const entries = await page.evaluate(() => history.length);
 
     const titles: number[] = [];
-    const row = await boxOf(settings.section('Security'));
+    const row = await boxOf(settings.section('Login and security'));
     expect(row.height).toBeLessThan(44);
     for (const section of SECTIONS) {
       await pageScroller(page).evaluate((element) => (element.scrollTop = 400));
@@ -431,15 +519,15 @@ test.describe('Settings screens', () => {
     const settings = settingsDialog(page);
     await expect(settings.title('Settings')).toBeVisible();
     await expect(page.getByRole('navigation', {name: 'Primary'})).toHaveCount(0);
-    await expect(settings.list.getByRole('link').first()).toContainText(freshAccount.email);
+    await expect(settings.list.getByRole('link')).toHaveText([
+      ...SECTIONS.map(({label}) => label),
+      'Help',
+    ]);
+    await expect(settings.root).not.toContainText(freshAccount.email);
     await expect(settings.list.getByRole('listitem').last()).toHaveText('Help');
-    for (const link of await settings.list.getByRole('link').all())
+    for (const link of await allOf(settings.list.getByRole('link')))
       expect((await boxOf(link)).height).toBeGreaterThanOrEqual(44);
 
-    await settings.list.getByRole('link').first().click();
-    await expect(settings.title('Profile')).toBeVisible();
-    await expect(profileSettings(page).changeEmail).toBeVisible();
-    await settings.close.click();
     for (const section of SECTIONS) {
       await settings.section(section.label).click();
       await expect(settings.root.getByRole('heading', {level: 1})).toHaveText(section.label);
@@ -467,19 +555,21 @@ test.describe('Settings screens', () => {
     }) => {
       // WebKit: Playwright's build reports a fine pointer on a touch screen.
       test.skip(browserName === 'webkit');
-      await page.goto('/settings/security');
+      await page.goto('/settings/login');
       const {list, section} = settingsDialog(page);
-      await expect(section('Security')).toBeVisible();
-      for (const link of await list.getByRole('link').all())
+      await expect(section('Login and security')).toBeVisible();
+      for (const link of await allOf(list.getByRole('link')))
         expect((await boxOf(link)).height).toBeGreaterThanOrEqual(44);
-      expect(await fillOf(section('Security'))).not.toBe(await fillOf(section('Appearance')));
+      expect(await fillOf(section('Login and security'))).not.toBe(
+        await fillOf(section('Preferences')),
+      );
       await page.emulateMedia({forcedColors: 'active'});
-      expect(await edgeOf(section('Security'))).not.toBe('0px');
-      expect(await edgeOf(section('Appearance'))).toBe('0px');
+      expect(await edgeOf(section('Login and security'))).not.toBe('0px');
+      expect(await edgeOf(section('Preferences'))).toBe('0px');
     });
   });
 
-  test('crossing 1000px keeps the section, and the list alone becomes Profile beside it', async ({
+  test('crossing 1000px keeps the section, and the list alone becomes Preferences beside it', async ({
     page,
   }) => {
     await page.setViewportSize(PHONE);
@@ -487,11 +577,11 @@ test.describe('Settings screens', () => {
     const settings = settingsDialog(page);
     await expect(settings.title('Settings')).toBeVisible();
     await page.setViewportSize(DESKTOP);
-    await expect(page).toHaveURL(/\/settings\/profile$/);
-    await expect(settings.title('Profile')).toBeVisible();
+    await expect(page).toHaveURL(/\/settings\/preferences$/);
+    await expect(settings.title('Preferences')).toBeVisible();
     await page.setViewportSize(PHONE);
     await expect(settings.list).toHaveCount(0);
-    await expect(settings.title('Profile')).toBeVisible();
+    await expect(settings.title('Preferences')).toBeVisible();
   });
 
   test('moves the dock marker as soon as another page opens', async ({page}) => {

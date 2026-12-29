@@ -12,6 +12,7 @@ export function StepFoot({
   busy,
   busyLabel,
   disabled = false,
+  locked,
   negative = false,
   onCommit,
   children,
@@ -21,6 +22,7 @@ export function StepFoot({
   busy: boolean;
   busyLabel?: string;
   disabled?: boolean;
+  locked?: boolean;
   negative?: boolean;
   onCommit: () => void;
   children: string;
@@ -38,6 +40,7 @@ export function StepFoot({
           busy={busy}
           busyLabel={busyLabel}
           disabled={disabled && !busy}
+          locked={locked}
           failure={null}
           onClick={onCommit}
         >

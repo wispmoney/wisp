@@ -181,6 +181,7 @@ for (const width of [320, 1000])
     const {details} = await openByLink(page, bankData);
     await chooseCategory(page, 'Travel');
     const header = details.root.locator('header').first();
+    await animationsSettled(details.root);
     const before = await boxOf(header);
     await details.update.click();
     await expect(details.undo).toBeVisible();

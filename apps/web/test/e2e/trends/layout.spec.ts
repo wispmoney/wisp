@@ -96,7 +96,7 @@ async function expectGroupFits(page: Page, section: Locator, width: number) {
   await expectNoHorizontalOverflow(page);
   expect.soft(await brokenAmounts(page)).toEqual([]);
   expect
-    .soft(await outside(section, 'h2, [role="tab"], li, li span:not([data-text]), svg'))
+    .soft(await outside(section, 'h2, [role="tab"] > span, li, li span:not([data-text]), svg'))
     .toEqual([]);
   expect.soft(await crowdedTags(section)).toEqual([]);
   await expectPhoneTargets(page, width);
@@ -112,42 +112,44 @@ test.describe('with worst-case data', () => {
     {width: 390, theme: 'dark'},
     {width: 320, theme: 'light'},
   ] as const) {
-    test(`spending by merchant and by tag fits long names and amounts at ${width}px in ${theme}`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({width, height: 1000});
-      await storeTheme(page, theme);
-      await mockSyntheticHome(page, {history: worstTrends()});
-      await mockApi<TagWithCount[]>(page, '**/tags', worstTags);
-      await worstCaseReply(page, '**/merchants/ranking?**', (route) =>
-        fulfillJson<ScopedMerchantRanking>(
-          route,
-          rankingPage(worstRanking, new URL(route.request().url()).searchParams),
-        ),
-      );
-      await mockApi<ScopedTagSpending>(page, '**/tags/spending?**', {
-        baseCurrency: 'EUR',
-        interval: 'month',
-        start: '2026-10-01',
-        end: '2026-10-31',
-        through: '2026-10-31',
-        tagged: '9876543.21',
-        tags: worstTags.map(({id, name, color}, index) => ({
-          ...{id, name, color, ...HUGE_CHANGE},
-          spending: (9_876_543.21 - index * 1000).toFixed(2),
-        })),
-        unspentTags: [],
-        scope: reportScope('2026-10-01', '2026-10-31'),
-      });
-      for (const by of ['merchant', 'tag'] as const) {
-        const section = await openGrouped(page, by, theme);
-        await expectGroupFits(page, section, width);
-        await capturePolish(section, `by-${by}-${theme}-${width}-100.png`);
-        await atLargeText(page, async () => {
-          await expectGroupFits(page, section, width);
-          await capturePolish(section, `by-${by}-${theme}-${width}-150.png`);
+    test.describe(`at ${width}px in ${theme}`, () => {
+      test.use({hasTouch: width < 640});
+
+      test('spending by merchant and by tag fits long names and amounts', async ({page}) => {
+        await page.setViewportSize({width, height: 1000});
+        await storeTheme(page, theme);
+        await mockSyntheticHome(page, {history: worstTrends()});
+        await mockApi<TagWithCount[]>(page, '**/tags', worstTags);
+        await worstCaseReply(page, '**/merchants/ranking?**', (route) =>
+          fulfillJson<ScopedMerchantRanking>(
+            route,
+            rankingPage(worstRanking, new URL(route.request().url()).searchParams),
+          ),
+        );
+        await mockApi<ScopedTagSpending>(page, '**/tags/spending?**', {
+          baseCurrency: 'EUR',
+          interval: 'month',
+          start: '2026-10-01',
+          end: '2026-10-31',
+          through: '2026-10-31',
+          tagged: '9876543.21',
+          tags: worstTags.map(({id, name, color}, index) => ({
+            ...{id, name, color, ...HUGE_CHANGE},
+            spending: (9_876_543.21 - index * 1000).toFixed(2),
+          })),
+          unspentTags: [],
+          scope: reportScope('2026-10-01', '2026-10-31'),
         });
-      }
+        for (const by of ['merchant', 'tag'] as const) {
+          const section = await openGrouped(page, by, theme);
+          await expectGroupFits(page, section, width);
+          await capturePolish(section, `by-${by}-${theme}-${width}-100.png`);
+          await atLargeText(page, async () => {
+            await expectGroupFits(page, section, width);
+            await capturePolish(section, `by-${by}-${theme}-${width}-150.png`);
+          });
+        }
+      });
     });
   }
 });
@@ -300,12 +302,14 @@ const OTHER_VIEWS = [
 async function expectPhoneHeading(page: Page, width: number) {
   if (width >= 640) return;
   const month = await boxOf(page.getByRole('button', {name: /^Previous (month|year|period)$/}));
-  const tabs = page.getByRole('tablist', {name: 'Show'}).getByRole('tab');
-  const [spending, balance] = [await boxOf(tabs.first()), await boxOf(tabs.last())];
-  expect.soft(spending.y).toBeGreaterThanOrEqual(month.y + month.height);
-  expect.soft(balance.y).toBe(spending.y);
-  expect.soft(Math.abs(balance.width - spending.width)).toBeLessThanOrEqual(1);
-  expect.soft(spending.width).toBeGreaterThan(width / 5);
+  const views = page.getByRole('tablist', {name: 'Show'});
+  const tabs = await Promise.all((await views.getByRole('tab').all()).map((tab) => boxOf(tab)));
+  const [, income, leftOver] = tabs;
+  expect.soft(tabs[0].y).toBeGreaterThanOrEqual(month.y + month.height);
+  expect.soft(leftOver.width, 'a longer name has a wider tab').toBeGreaterThan(income.width);
+  expect.soft(Math.min(...tabs.map((tab) => tab.width))).toBeGreaterThanOrEqual(43.5);
+  expect.soft(await outside(views, '[role="tab"], [role="tab"] *')).toEqual([]);
+  expect.soft(await outside(page.locator('body'), '[role="tab"]')).toEqual([]);
 }
 
 async function expectFits(page: Page, theme: 'light' | 'dark', width: number) {

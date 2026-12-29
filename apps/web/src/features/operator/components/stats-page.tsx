@@ -141,7 +141,7 @@ function CountedOn({day, hasFailed}: {day: string | undefined; hasFailed: boolea
   const long = (of: string) => format(parseCalendarDate(of), 'd MMMM yyyy');
   const dated = (of: string) => `Counts on ${long(of)}. ${LEFT_OUT}`;
   return (
-    <div className='max-w-[70ch] pt-2 font-text text-meta text-balance text-ink-quiet'>
+    <div className='max-w-[70ch] pt-2 font-text text-meta text-pretty text-ink-quiet'>
       <HoldRoom room={[dated(LONGEST_DAY)]}>{day ? dated(day) : hasFailed && LEFT_OUT}</HoldRoom>
     </div>
   );
@@ -160,8 +160,8 @@ function Refusal({code}: {code: OperatorErrorCode}) {
         action={
           <>
             {code === 'operator_two_factor_off' && (
-              <ButtonLink to='/settings/security' width='content'>
-                Open Security
+              <ButtonLink to='/settings/login' width='content'>
+                Open Login and security
               </ButtonLink>
             )}
             {code === 'operator_two_factor_session' && (

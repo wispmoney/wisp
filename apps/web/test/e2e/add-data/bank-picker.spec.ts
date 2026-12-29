@@ -11,7 +11,7 @@ import {
   APP_ORIGIN_HEADERS,
   addDataPage,
   expect,
-  sidebar,
+  openStatementStep,
   statementImport,
   test,
 } from '../../fixtures';
@@ -36,7 +36,7 @@ const DUTCH = BANK_LIST.filter((bank) => bank.country === 'NL');
 const FRENCH = BANK_LIST.filter((bank) => bank.country === 'FR');
 const SEVERAL_COUNTRIES = BANK_LIST.filter((bank) => bank.country === null);
 const UNTESTED =
-  'No file from this bank has been read before. You may have to check its columns once.';
+  "Files from this bank haven't been tested yet. You may have to check the columns once.";
 const DONT_SAVE_IN_EXCEL =
   "If you open the file in Excel, don't save it. Excel can change the dates.";
 const ONLY_ON_WEBSITE =
@@ -48,9 +48,8 @@ const PICKER = 'Find your bank';
 
 async function openPicker(page: Page) {
   await page.goto('/accounts');
-  await sidebar(page).addData.click();
+  await openStatementStep(page);
   const sheet = addDataPage(page).root;
-  await sheet.getByRole('button', {name: /^Add a statement/}).click();
   await expect(sheet.getByRole('heading', {name: PICKER})).toBeVisible();
   await animationsSettled(sheet);
   return sheet;

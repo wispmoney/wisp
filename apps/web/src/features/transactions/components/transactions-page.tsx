@@ -5,7 +5,6 @@ import {
   CircleCheck,
   Download,
   Ellipsis,
-  Layers,
   ListChecks,
   Search,
   Shapes,
@@ -31,6 +30,7 @@ import {StateBlock} from '@/components/core/state-block';
 import {TitleLine} from '@/components/core/title-line';
 import {useLowAndWide, useWide} from '@/components/core/use-wide';
 import {GroupBones} from '@/components/shared/group-bones';
+import {LoneMessage, MessageAbove} from '@/components/shared/lone-message';
 import {MessagePlace} from '@/components/shared/message-place';
 import {Outline} from '@/components/shared/outline';
 import {usePageContent} from '@/components/shared/page-status';
@@ -38,23 +38,21 @@ import {WaitingPage} from '@/components/shared/waiting-message';
 import {AddFirstData} from '@/features/add-data/components/add-first-data';
 import {usePageState} from '@/features/add-data/use-page-state';
 import {toBankTransactionFilter} from '@/features/banking/api/bank-transaction-filter-params';
+import {useCloseTask, useWaitingTask} from '@/features/banking/api/closed-tasks';
 import {useBankTransactionLedger} from '@/features/banking/api/use-bank-transaction-ledger';
 import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
 import {useHasNoBankAccounts} from '@/features/banking/api/use-has-no-bank-accounts';
-import {FirstFetchFailed} from '@/features/banking/components/first-fetch-failed';
+import {FirstFetchFailedMessage} from '@/features/banking/components/first-fetch-failed';
 import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
 import {MissingAmountsAtEnd} from '@/features/banking/components/missing-amounts';
 import {
   BANK_TRANSACTION_FILTER_KEYS,
   type BankTransactionSearchParams,
 } from '@/features/banking/types/bank-transaction';
-import {
-  useDismissWaitingNote,
-  useWaitingNoteDismissed,
-} from '@/features/banking/use-waiting-note-dismissed';
 import {isDefaultSort, sortLabel} from '@/features/banking/utils/bank-transaction-sort';
 import {countActiveFilters, isFilterSet} from '@/features/banking/utils/drill-filters';
-import {type PageState, outlineLookOf, withoutCurrency} from '@/features/banking/utils/page-state';
+import {firstFetchFailure} from '@/features/banking/utils/first-fetch';
+import {type PageState, isMessageAlone, withoutCurrency} from '@/features/banking/utils/page-state';
 import {useCurrencyAnswer} from '@/features/reporting-currency/api/use-reporting-currency';
 import {RecalculatingTotals} from '@/features/reporting-currency/components/reporting-currency-setup';
 import {useBackSteps} from '@/hooks/use-back-steps';
@@ -75,6 +73,7 @@ import {savedDataStatus} from '@/utils/query-status';
 
 import {useBankTransactionFilterLabels} from '../hooks/use-bank-transaction-filter-labels';
 import {useBulkEdit} from '../hooks/use-bulk-edit';
+import {useDatesWithoutData} from '../hooks/use-dates-without-data';
 import {useExportView} from '../hooks/use-export-view';
 import {useNoteWithList} from '../hooks/use-note-with-list';
 import {organizingIn, useOrganize} from '../hooks/use-organize';
@@ -88,6 +87,7 @@ import type {BulkPicks} from './bulk/bulk-draft';
 import {BulkEditing, type BulkSheetState} from './bulk/bulk-editing';
 import {Categorize} from './categorize/categorize';
 import {DatedRowBones, NextRowBones} from './dated-row-bones';
+import {DatesWithoutData} from './dates-without-data';
 import {TransactionDetails} from './details/transaction-details';
 import {FilterChips} from './filter-chips';
 import {SortPane} from './filter-facets';
@@ -150,8 +150,8 @@ function Ledger({searchParams: asked}: PageProps) {
   const labels = useBankTransactionFilterLabels(filters, today);
   const {reviewCounts, ...countsRead} = useGetBankTransactionReviewCounts();
   const uncategorized = reviewCounts?.uncategorized ?? 0;
-  const waitingClosed = useWaitingNoteDismissed(reviewCounts);
-  const dismissWaitingNote = useDismissWaitingNote();
+  const waiting = useWaitingTask(reviewCounts);
+  const closeTask = useCloseTask();
 
   const selection = useRowSelection(
     rows.map(({id}) => id),
@@ -302,8 +302,7 @@ function Ledger({searchParams: asked}: PageProps) {
     void navigate({search: (prev) => ({...prev, cashFlows: [cashFlow]})});
 
   const closeNote = () => {
-    const through = reviewCounts?.waitingLast ?? reviewCounts?.waitingUntil;
-    if (through) dismissWaitingNote(through);
+    if (waiting.task) closeTask(waiting.task);
   };
   const showWaiting = () =>
     void navigate({search: (prev) => ({...prev, uncategorized: undefined, waiting: true})});
@@ -340,8 +339,9 @@ function Ledger({searchParams: asked}: PageProps) {
     round: JSON.stringify({filters, sort}),
     isListIn,
     isListCurrent,
-    isAnswered: areCountsAnswered || Boolean(filters.uncategorized),
-    isClosed: waitingClosed,
+    isAnswered: (areCountsAnswered && waiting.isAnswered) || Boolean(filters.uncategorized),
+    isClosed: waiting.isClosed,
+    isClosing: waiting.isClosing,
     waiting:
       reviewCounts?.waitingUntil && !filters.uncategorized
         ? {count: reviewCounts.waiting, until: reviewCounts.waitingUntil}
@@ -349,6 +349,7 @@ function Ledger({searchParams: asked}: PageProps) {
   });
   const isPending = isUnread || isTogether;
   const isEmpty = isListEmpty && state.is !== 'unread';
+  const isAlone = isEmpty && (state.is !== 'firstFetch' || isMessageAlone(state));
   const recalculating = state.is === 'recalculating';
   const totalsFailure = recalculating ? undefined : heldTotalsFailure;
   usePageContent(rows.length > 0 && !isPending && !recalculating);
@@ -361,15 +362,29 @@ function Ledger({searchParams: asked}: PageProps) {
     text: string | null;
     isChanged: boolean;
   }>({view, text: '', isChanged: false});
+  const withoutDates = {...filters, date: undefined, bankAccountIds: undefined};
+  const isOnlyDated = !filters.search?.trim() && countActiveFilters(withoutDates) === 0;
+  const datesWithoutData = useDatesWithoutData({
+    dates: filters.date,
+    accounts: filters.bankAccountIds,
+    isAsked: noMatches && isOnlyDated,
+  });
+  const noMatchesSaid = () => {
+    const {empty} = datesWithoutData;
+    return empty ? `${empty.title}. ${empty.detail}` : NO_MATCHES;
+  };
+  const wasWaiting = Boolean(currency.settings?.recalculating);
+  const emptySaid = state.is === 'bankFailed' && wasWaiting ? '' : emptyResult(state);
   const resultsText = () => {
-    if (isEmpty) return emptyResult(state);
-    if (noMatches) return onlyUncategorized ? ALL_CATEGORIZED : NO_MATCHES;
+    if (isEmpty) return emptySaid;
+    if (noMatches) return onlyUncategorized ? ALL_CATEGORIZED : noMatchesSaid();
     return transactionCount(total);
   };
-  const isFetched = settled && !isError && pages.fetchStatus !== 'fetching';
+  const isFetched =
+    settled && !isError && pages.fetchStatus !== 'fetching' && !datesWithoutData.isReading;
   if (announced.view !== view) setAnnounced({view, text: null, isChanged: true});
-  else if (announced.text && isEmpty && announced.text !== emptyResult(state))
-    setAnnounced({...announced, text: emptyResult(state)});
+  else if (announced.text && isEmpty && announced.text !== emptySaid)
+    setAnnounced({...announced, text: emptySaid});
   else if (announced.text === null && isFetched) setAnnounced({...announced, text: resultsText()});
   const heading = useRef<HTMLHeadingElement>(null);
   const isEmptied = isEmpty && announced.isChanged && announced.text !== null;
@@ -394,7 +409,7 @@ function Ledger({searchParams: asked}: PageProps) {
       ref={categorizeButton}
       variant='text'
       className={cn('justify-self-start', hasNoneLeft && 'invisible')}
-      icon={<Layers />}
+      icon={<Shapes />}
       onClick={() =>
         void navigate({
           search: (prev) => ({...prev, oneByOne: true}),
@@ -448,7 +463,7 @@ function Ledger({searchParams: asked}: PageProps) {
           detail='Every transaction has a category.'
         />
       );
-    return (
+    const noMatchesText = (
       <StateBlock
         icon={<Search />}
         title={NO_MATCHES}
@@ -469,6 +484,15 @@ function Ledger({searchParams: asked}: PageProps) {
             )}
           </>
         }
+      />
+    );
+    if (!datesWithoutData.empty) return noMatchesText;
+    return (
+      <DatesWithoutData
+        empty={datesWithoutData.empty}
+        today={today}
+        onDates={(date) => void navigate({search: (prev) => ({...prev, date})})}
+        onAllDates={() => clearAndFocusFilters(['date'])}
       />
     );
   };
@@ -551,7 +575,7 @@ function Ledger({searchParams: asked}: PageProps) {
   const byDay = sort.by === 'date';
   const withYear = !isWithinYear(filters.date, today);
   const list = () => {
-    if (isPending || (rows.length === 0 && !settled))
+    if (isPending || (rows.length === 0 && (!settled || datesWithoutData.isReading)))
       return (
         <div aria-busy>
           <span className='sr-only' role='status'>
@@ -631,11 +655,12 @@ function Ledger({searchParams: asked}: PageProps) {
       </div>
     );
 
-  const outlineLook = outlineLookOf(state);
-  const emptyMessage = () => {
-    if (state.is === 'firstFetch') return <FirstFetchMessage connections={state.connections} />;
-    return <AddFirstData page='transactions' />;
-  };
+  const emptyMessage =
+    state.is === 'firstFetch' ? (
+      <FirstFetchMessage page='transactions' connections={state.connections} />
+    ) : (
+      <AddFirstData page='transactions' />
+    );
   const main = () => {
     if (failure)
       return (
@@ -664,15 +689,24 @@ function Ledger({searchParams: asked}: PageProps) {
       return (
         <>
           {header}
-          <FirstFetchFailed connections={state.connections} />
+          <LoneMessage>
+            <FirstFetchFailedMessage page='transactions' connections={state.connections} />
+          </LoneMessage>
+        </>
+      );
+    if (isAlone)
+      return (
+        <>
+          {header}
+          <LoneMessage>{emptyMessage}</LoneMessage>
         </>
       );
     if (isEmpty)
       return (
         <>
           {header}
-          <MessagePlace className='pt-2 pb-6'>{emptyMessage()}</MessagePlace>
-          <Outline look={outlineLook}>
+          <MessageAbove>{emptyMessage}</MessageAbove>
+          <Outline>
             {searchLine}
             <ListMeta failed={COUNTS_FAILED}>{null}</ListMeta>
             <GroupBones counts={ROWS_IN_A_DAY} cells />
@@ -729,7 +763,8 @@ function Ledger({searchParams: asked}: PageProps) {
     !transactionId &&
     !isError &&
     !isUnanswered &&
-    (isEmpty ? <Outline look={outlineLook}>{viewTotals}</Outline> : !noMatches && viewTotals);
+    !isAlone &&
+    (isEmpty ? <Outline>{viewTotals}</Outline> : !noMatches && viewTotals);
   const sideLabel = () => {
     if (transactionId) return 'Transaction details';
     return isEmpty ? null : 'In this view';
@@ -807,6 +842,7 @@ function Ledger({searchParams: asked}: PageProps) {
 function emptyResult(state: PageState) {
   switch (state.is) {
     case 'bankFailed':
+      return firstFetchFailure(state.connections);
     case 'firstFetch':
     case 'failed':
     case 'offline':

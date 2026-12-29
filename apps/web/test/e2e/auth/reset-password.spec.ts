@@ -7,7 +7,7 @@ import {
   expect,
   home,
   loginForm,
-  profileSettings,
+  preferencesSettings,
   sidebar,
   test,
 } from '../../fixtures';
@@ -99,8 +99,8 @@ test.describe('Password Reset', () => {
       await loginForm(page).logIn(account.email, OTHER_PASSWORD);
       await home(page).arrived();
       await sidebar(page).settings.click();
-      await expect(page).toHaveURL(/\/settings\/profile$/);
-      await expect(profileSettings(page).email).toBeVisible();
+      await expect(page).toHaveURL(/\/settings\/preferences$/);
+      await expect(preferencesSettings(page).timeZone).toBeVisible();
     });
   });
 
@@ -113,8 +113,8 @@ test.describe('Password Reset', () => {
       await home(page).arrived();
       expect(page.url()).not.toContain('/reset-password');
       await sidebar(page).settings.click();
-      await expect(page).toHaveURL(/\/settings\/profile$/);
-      await expect(profileSettings(page).email).toBeVisible();
+      await expect(page).toHaveURL(/\/settings\/preferences$/);
+      await expect(preferencesSettings(page).timeZone).toBeVisible();
     });
   });
 

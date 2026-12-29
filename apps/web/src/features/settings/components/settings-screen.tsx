@@ -12,7 +12,7 @@ import {useIsWide} from '@/hooks/use-is-wide';
 import {pinsWhereItStarts} from '@/utils/pins-where-it-starts';
 import {placeName} from '@/utils/place-name';
 
-import {sectionAt} from '../sections';
+import {FIRST_SECTION, sectionAt} from '../sections';
 import {SIGNING_IN, useSettingsMoves} from '../utils/settings-address';
 import {FormSheet} from './form-sheet';
 import {SectionList} from './section-list';
@@ -34,7 +34,7 @@ export function SettingsScreen() {
   const list = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    if (wide && !section) void navigate({to: '/settings/profile', state: true, replace: true});
+    if (wide && !section) void navigate({to: FIRST_SECTION, state: true, replace: true});
   }, [navigate, section, wide]);
 
   const before = useRef<typeof section | null>(null);

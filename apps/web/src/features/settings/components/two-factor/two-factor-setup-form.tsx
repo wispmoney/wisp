@@ -20,6 +20,7 @@ import {saveFile} from '@/utils/save-file';
 import {useEnableTwoFactor, useStartTwoFactorSetup} from '../../api/use-two-factor';
 import {FormButtons} from '../form-buttons';
 import {ReauthForm} from '../reauth-form';
+import {SettingsForm} from '../settings-form';
 import {SettingsFormActions} from '../settings-form-actions';
 import {type FormFailure, useFormFailure} from '../use-form-failure';
 import {useSettingsForm, useShowsOnce} from '../use-settings-form';
@@ -76,7 +77,7 @@ export function TwoFactorSetupForm() {
       <ReauthForm
         passwordOnly
         staysWhileBusy
-        line='Enter your password to set up two-factor authentication.'
+        intro='Enter your password to set up two-factor authentication.'
         failure={[START_FAILED, IS_ON]}
         failureOf={startFailure}
         submit='Continue'
@@ -96,10 +97,10 @@ export function TwoFactorSetupForm() {
 
 const STEPS = ['password', 'code', 'backup codes'] as const;
 
-const START_FAILED = "Couldn't start setting up two-factor authentication. Try again.";
-const ENABLE_FAILED = "Couldn't turn on two-factor authentication. Try again.";
+const START_FAILED = "Couldn't start the setup. Try again.";
+const ENABLE_FAILED = "Couldn't turn it on. Try again.";
 const SETUP_EXPIRED = AUTH_ERROR_MESSAGES.two_factor_setup_expired;
-const IS_ON = `${AUTH_ERROR_MESSAGES.two_factor_already_on} If you have no backup codes, turn it off, then on again.`;
+const IS_ON = 'Already on. For backup codes, turn it off, then on.';
 
 const isAlreadyOn = (error: unknown) => errorCode(error, ['two_factor_already_on']) !== undefined;
 const startFailure = (error: unknown) => (isAlreadyOn(error) ? IS_ON : START_FAILED);
@@ -170,9 +171,9 @@ function AuthenticatorStep({
   const key = (
     <div role='group' aria-label='Setup key'>
       <CopyRow
-        label={wide ? "Can't scan it? Enter this key" : 'Or enter this key in the app'}
+        label={wide ? 'Or enter this key' : 'Or enter this key in the app'}
         value={secret}
-        refused="Couldn't copy. Select the key and copy it."
+        refused="Couldn't copy it."
         copyLabel='Copy key'
         shown={
           <p
@@ -196,11 +197,7 @@ function AuthenticatorStep({
     </div>
   );
   return (
-    <form
-      onSubmit={form.handleSubmit(onSubmit)}
-      className='grid grid-cols-1 gap-4 font-text'
-      noValidate
-    >
+    <SettingsForm onSubmit={form.handleSubmit(onSubmit)} className='font-text'>
       <NumberedSteps
         label='Setup steps'
         steps={[
@@ -211,7 +208,7 @@ function AuthenticatorStep({
               <div className='flex flex-wrap items-center gap-x-5 gap-y-3 pt-1'>
                 {qrCode}
                 <div className='grid min-w-0 flex-[1_1_10rem] gap-3'>
-                  <p className='text-copy text-ink-soft'>Scan the QR code with the app.</p>
+                  <p className='text-copy text-ink-soft'>Scan this QR code</p>
                   {key}
                 </div>
               </div>
@@ -252,12 +249,11 @@ function AuthenticatorStep({
       />
       <FormButtons
         failure={failure.inPlace}
-        line={null}
         busy={isPending}
         busyLabel='Turning on…'
         submit='Turn on'
       />
-    </form>
+    </SettingsForm>
   );
 }
 
