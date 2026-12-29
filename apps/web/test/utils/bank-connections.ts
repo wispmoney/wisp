@@ -6,6 +6,7 @@ import type {
   BankConnectionAuthorizationResponse,
   BankSyncRun,
   BankTransactionReviewCounts,
+  ClosedTaskList,
   DataCoverage,
   ErrorResponse,
   ErrorTrackingConfig,
@@ -131,6 +132,8 @@ export async function routeMockedBankApp(page: Page, baseURL: string | undefined
       return fulfillJson<ReportingCurrency>(route, SETTLED_REPORTING_CURRENCY);
     if (url.origin === API_URL && url.pathname === '/bank-transactions/review-counts')
       return fulfillJson<BankTransactionReviewCounts>(route, EMPTY_REVIEW_COUNTS);
+    if (url.origin === API_URL && url.pathname === '/closed-tasks')
+      return fulfillJson<ClosedTaskList>(route, {tasks: []});
     if (url.origin === API_URL && url.pathname.endsWith('/refresh'))
       return fulfillJson<BankSyncRun>(route, REFRESH_RESULT);
     if (url.origin === API_URL && url.pathname === '/notifications')

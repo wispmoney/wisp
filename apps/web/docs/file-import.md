@@ -49,15 +49,14 @@ No copy calls import a fallback or assumes a bank is connected.
 - **Waiting steps.** Check before you import, the account question and the columns survive leaving, with what was typed
   and chosen. **Continue** and the buttons on empty pages and Accounts reopen them; **Add a statement** on the start page starts over.
 - **First run.** From the empty Home and in the first setup, the summary shows once the account list has the new accounts, with the filled Home
-  behind it. The notice comes only after leaving. The first Home after it (`src/utils/first-home.ts`) says what was imported, and adds that it is sorted into categories once that is true. It shows one thing under Needs you, never the reminder, which the summary has asked about. Leaving Home or a reload ends it.
+  behind it. The notice comes only after leaving. The first Home after it (`src/utils/first-home.ts`) says what was imported, and adds that it is sorted into categories once that is true. Leaving Home or a reload ends it.
 - **Reading and refusals.** A step stays while its files are read, also after an answer about the account or the columns, and so does a failure, whose button shows the wait. A drop is all or nothing, so whatever stops it
   shows in the drop area's place: what happened, what was kept and one next step. With several files it names the one
   refused and says the others can go without it.
   All its words come from `src/features/file-import/utils/refusal-copy.ts`; the API's own refusals are worded in
   `@wisp/contracts`. An empty file and a drop over `BANK_IMPORT_DROP_LIMITS` are refused before uploading.
-- **Summary.** Asks for one missing balance; the others are entered on Accounts. Rows the bank never sent, on
-  days bank sync is final for, sit in a fold, never in the attention tone. Add per row or per group, never all at once. Only the summary shows
-  rows a later sync removed. **Your matches** and a new account's reminder get a second before the summary shows, then a place with room.
+- **Summary.** Asks for one missing balance; the others are entered on Accounts. **Your matches** and a new account's reminder get a second before the summary shows, then a place with room.
+- **Transactions the bank never sent** (`src/features/file-import/components/never-sent-step.tsx`), on days bank sync is final for. The summary has a row for them, never in the attention tone, that opens their own page; the ones a later sync removed have another. Nothing is ticked at first: Wisp can't tell a bank's gap from a payment that never happened.
 - **Account question.** Back leads to the files, still chosen.
 - **Possible duplicates** (`src/features/file-import/components/duplicates-step.tsx`). One question at a time, each
   with its own address; answers live in memory until the last page saves them for good, one at a time, so

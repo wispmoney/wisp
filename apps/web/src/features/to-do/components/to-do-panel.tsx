@@ -1,0 +1,99 @@
+import {FailedLoad} from '@/components/core/failed-load';
+import {HoldRoom} from '@/components/core/hold-room';
+import {Layer} from '@/components/core/layer';
+import {LineBone, WordBone} from '@/components/core/line-bone';
+import {BoneGrid} from '@/components/core/row-bones';
+import {TaskRow} from '@/components/core/task-row';
+import {LoadingLabel} from '@/components/shared/loading';
+import {useAddData} from '@/features/add-data/use-add-data';
+import {useInstallSteps} from '@/features/install/components/use-install-steps';
+import {useInstallWay} from '@/features/install/use-install';
+
+import type {useTasks} from '../api/use-tasks';
+import {useClosing} from '../hooks/use-closing';
+import {type TaskActions, TaskList} from './task-list';
+
+const LOADING_ROWS = 3;
+
+export function ToDoPanel({
+  open,
+  opener,
+  onClose,
+  ...todo
+}: ReturnType<typeof useTasks> & {
+  open: boolean;
+  opener: () => HTMLButtonElement | null;
+  onClose: () => void;
+}) {
+  const {openImport} = useAddData();
+  const way = useInstallWay();
+  const {press, steps} = useInstallSteps(way);
+  const pressFromButton = () => {
+    if (way !== 'prompt') onClose();
+    press?.onClick({currentTarget: opener()!});
+  };
+  const actions: TaskActions = {
+    onLeave: onClose,
+    onImport: () => {
+      onClose();
+      openImport({currentTarget: opener()});
+    },
+    installPress: press && {...press, onClick: pressFromButton},
+  };
+  return (
+    <>
+      <Layer open={open} title='To do' opener={opener} roomy onClose={onClose}>
+        <ToDoBody {...todo} actions={actions} />
+      </Layer>
+      {steps}
+    </>
+  );
+}
+
+function ToDoBody({
+  tasks,
+  failure,
+  remindersFailure,
+  actions,
+}: ReturnType<typeof useTasks> & {actions: TaskActions}) {
+  const closing = useClosing();
+  if (!tasks)
+    return failure ? (
+      <HoldRoom room={[<TaskBones key='tasks' />]}>
+        <FailedLoad title="Couldn't load what to do" failure={failure} />
+      </HoldRoom>
+    ) : (
+      <div aria-busy>
+        <LoadingLabel>Loading what to do</LoadingLabel>
+        <TaskBones />
+      </div>
+    );
+  return (
+    <>
+      {tasks.length > 0 && <TaskList tasks={tasks} closing={closing} {...actions} />}
+      {tasks.length === 0 && !remindersFailure && (
+        <p className='py-5 font-text text-copy text-ink-quiet'>Nothing to do</p>
+      )}
+      {remindersFailure && (
+        <div className='pt-2'>
+          <FailedLoad title="Couldn't check for new statements" failure={remindersFailure} />
+        </div>
+      )}
+    </>
+  );
+}
+
+function TaskBones() {
+  return (
+    <BoneGrid count={LOADING_ROWS}>
+      {() => (
+        <TaskRow
+          icon={<LineBone className='size-mark' />}
+          title={<WordBone words='30 uncategorized transactions' />}
+          detail={<WordBone words='Choose their categories' />}
+          action={{label: 'Categorize', isBone: true}}
+        />
+      )}
+    </BoneGrid>
+  );
+}

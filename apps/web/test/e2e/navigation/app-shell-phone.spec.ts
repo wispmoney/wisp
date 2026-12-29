@@ -16,6 +16,7 @@ import {
 import {addHistory} from '../../utils/app-shell';
 import {chooseByKeyboard, coveredStops} from '../../utils/keyboard';
 import {
+  allOf,
   atDoubleText,
   atLargeText,
   atUsualText,
@@ -168,7 +169,7 @@ test.describe('on a touch phone', () => {
     ].entries())
       await expect(items.nth(index)).toHaveAccessibleName(name);
     expect(
-      (await Promise.all((await items.all()).map(boxOf))).map((box) => Math.round(box.width)),
+      (await Promise.all((await allOf(items)).map(boxOf))).map((box) => Math.round(box.width)),
     ).toEqual([81, 99, 81, 87]);
 
     expect(await itemLook(item('Home'))).toEqual({

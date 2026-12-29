@@ -42,6 +42,7 @@ const EXCEPTIONS = {
     WayBone: ['RowLine look=way'],
     DataTable: ['ScrollArea sideways'],
     Meter: ['ShareBar tone=problem'],
+    StepAction: ['FormMessage room'],
   },
 };
 const PROGRAM = {timeout: 60_000};

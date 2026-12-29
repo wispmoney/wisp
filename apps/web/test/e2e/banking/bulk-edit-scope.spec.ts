@@ -7,6 +7,7 @@ import {
 
 import {
   API_URL,
+  APP_ORIGIN_HEADERS,
   bulkEditing,
   expect,
   messages,
@@ -57,6 +58,16 @@ async function readListAgain(page: Page) {
   await nextFrames(page);
 }
 
+async function categorizeElsewhere(page: Page, ids: string[]) {
+  for (const id of ids) {
+    const saved = await page.request.patch(`${API_URL}/bank-transactions/${id}/category`, {
+      data: {category: 'GROCERIES'},
+      headers: APP_ORIGIN_HEADERS,
+    });
+    expect(saved.status()).toBe(200);
+  }
+}
+
 function recordWrites(page: Page) {
   const writes: string[] = [];
   page.on('request', (request) => {
@@ -102,7 +113,7 @@ test('while the list of another filter loads nothing can be selected, and then A
   await expect(bulk.count).toHaveText('7 selected');
 });
 
-test('Back to another filter while a sheet is open closes it with its selection and saves nothing', async ({
+test('Back closes the open sheet, then ends selecting, then returns to the filter before, and saves nothing', async ({
   page,
   bankData,
 }) => {
@@ -123,12 +134,53 @@ test('Back to another filter while a sheet is open closes it with its selection 
   await expect(bulk.save).toHaveAccessibleName('Leave out 7 transactions');
   await page.goBack();
   await expect(bulk.sheet).toHaveCount(0);
+  await expect(bulk.count).toHaveText('7 selected');
+  await page.goBack();
   await expect(bulk.bar).toHaveCount(0);
+  await expect(list.rows).toHaveCount(7);
+  await page.goBack();
   await expect(list.rows).toHaveCount(3);
   await bulk.start();
   await expect(bulk.count).toHaveText('0 selected');
   await expect(bulk.sheet).toHaveCount(0);
   expect(writes).toEqual([]);
+});
+
+test('a selected transaction that gets a category elsewhere leaves the count with the list, and selecting ends once none is left, picked one by one or with All', async ({
+  page,
+  bankData,
+}) => {
+  const {bankAccounts} = await withTransactions(
+    bankData,
+    payments(3, 'Example Cafe', () => ({category: null, categoryStatus: 'FAILED'})),
+  );
+  await page.goto(`/transactions?categories=${encodeURIComponent('["UNCATEGORIZED"]')}`);
+  const {rows} = transactionList(page);
+  const bulk = bulkEditing(page);
+  await expect(rows).toHaveCount(3);
+  for (const index of [0, 1]) {
+    await rows.nth(index).hover();
+    await rowParts(rows.nth(index)).select.click();
+  }
+  await expect(bulk.count).toHaveText('2 selected');
+  const [first, ...others] = bankAccounts[0].transactionIds;
+  await categorizeElsewhere(page, [first]);
+  await readListAgain(page);
+  await expect(rows).toHaveCount(2);
+  await expect(bulk.count).toHaveText('1 selected');
+  await rowParts(rows.first()).open.click();
+  await expect(bulk.bar).toHaveCount(0);
+  await expect(bulk.ended).toBeAttached();
+
+  await bulk.start();
+  await expect(bulk.ended).toHaveCount(0);
+  await bulk.all.click();
+  await expect(bulk.count).toHaveText('2 selected');
+  await categorizeElsewhere(page, others);
+  await readListAgain(page);
+  await expect(rows).toHaveCount(0);
+  await expect(bulk.bar).toHaveCount(0);
+  await expect(bulk.ended).toBeAttached();
 });
 
 test('a sheet for everything that matches counts a transaction that arrives while it is open', async ({

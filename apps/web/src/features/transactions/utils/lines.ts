@@ -3,6 +3,7 @@ import {format, isSameYear, isToday, isYesterday, parseISO} from 'date-fns';
 
 import type {BankTransactionFilterParams} from '@/features/banking/types/bank-transaction';
 import {countLabel} from '@/utils/count-label';
+import {datedDayLabel, dayLabel} from '@/utils/day-labels';
 import {netAmount} from '@/utils/format-currency';
 import {formatMoney} from '@/utils/money';
 
@@ -29,7 +30,7 @@ export function isWithinYear(range: BankTransactionFilterParams['date'], today: 
 
 export function shortDate(day: string | null, withYear: boolean) {
   if (!day) return '';
-  return format(parseISO(day), withYear ? 'd MMM yyyy' : 'd MMM');
+  return withYear ? datedDayLabel(day) : dayLabel(day);
 }
 
 export function summaryFigure(

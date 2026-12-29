@@ -145,7 +145,7 @@ test.describe('imports in Settings and on Accounts', () => {
     const confirm = addDataPage(page).showing('Delete this import?');
     await expect(confirm).toBeVisible();
     await expect(confirm).toContainText(
-      'This deletes the 5 transactions it added, and any changes you made to them. Any that bank sync has picked up since then are kept.',
+      "This deletes the 5 transactions it added, and any changes you made to them. Any that bank sync has picked up since then are kept. This can't be undone.",
     );
     await expect(
       confirm.getByRole('list', {name: 'Deleted too'}).getByRole('listitem'),
@@ -343,13 +343,13 @@ test.describe('imports in Settings and on Accounts', () => {
     const dialog = addDataPage(page).root;
 
     await rows.nth(0).click();
-    await dialog.getByRole('button', {name: '4 rows not added'}).click();
+    await dialog.getByRole('button', {name: /^4 transactions not added/}).click();
     await expect(dialog).toContainText("so they weren't added");
     await addDataPage(page).leave();
 
     await rows.nth(1).click();
     await expect(dialog.getByRole('list', {name: 'Went to'})).toBeVisible();
-    await expect(dialog.getByRole('button', {name: /rows? not added$/})).toHaveCount(0);
+    await expect(dialog.getByRole('button', {name: /transactions? not added/})).toHaveCount(0);
   });
 
   test('an open import closes once the list no longer has it, as after a removal in another tab', async ({

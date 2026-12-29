@@ -37,10 +37,7 @@ export function TransactionList({
 }: TransactionListProps) {
   const {items, longest} = useListedAmounts(transactions, useKnownCurrency());
   const now = parseISO(today);
-  const clearOfBar = cn(
-    'bar-room',
-    picking?.active && 'pb-(--bar-room) [&_button]:scroll-mb-(--bar-room)',
-  );
+  const clearOfBar = picking?.active && '[&_button]:scroll-mb-(--bar-room)';
   const row = ({transaction, ...drawn}: ListedTransaction) => (
     <TransactionRow
       key={transaction.id}
@@ -59,7 +56,7 @@ export function TransactionList({
         withYear={withYear}
         longest={longest}
         data-testid='bank-transaction-ledger'
-        className={clearOfBar}
+        className={cn(clearOfBar)}
       >
         <ul aria-label='Transactions' className={LIST}>
           {items.map(row)}

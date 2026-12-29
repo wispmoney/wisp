@@ -9,7 +9,7 @@ const LABELS = [
   ['rowsAdded', 'New'],
   ['rowsAlreadyPresent', 'Already in Wisp'],
   ['rowsDoubtful', 'Possible duplicates'],
-  ['rowsNotInBank', "Not in bank's records"],
+  ['rowsNotInBank', 'Not sent by your bank'],
 ] as const satisfies readonly (readonly [keyof BankImportPreviewCounts, string])[];
 
 export const countsIn = (counts: BankImportPreviewCounts) =>

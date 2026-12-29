@@ -48,6 +48,7 @@ export type LayerProps = {
   above?: boolean;
   startsAtOpener?: boolean;
   tall?: boolean;
+  roomy?: boolean;
   centred?: boolean;
   locked?: boolean;
   showsOnce?: boolean;
@@ -311,6 +312,7 @@ export function Layer({
   above = false,
   startsAtOpener = false,
   tall = false,
+  roomy = false,
   centred = false,
   locked = false,
   showsOnce = false,
@@ -495,7 +497,7 @@ export function Layer({
                 aria-label={title}
                 ref={marksLayerOpen}
                 data-layer='popover'
-                className={POPOVER_FRAME}
+                className={cn(POPOVER_FRAME, roomy && 'w-tall-dialog')}
               >
                 {content}
               </Popover.Popup>

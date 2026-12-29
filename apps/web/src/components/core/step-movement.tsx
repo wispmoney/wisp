@@ -1,7 +1,7 @@
 import {type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 
 import {cn} from '@/utils/cn';
-import {guardsOpenedStep} from '@/utils/double-press';
+import {guardsNextPress} from '@/utils/double-press';
 import {scrollerOf} from '@/utils/scroller-of';
 
 type StepMovementProps = {
@@ -69,7 +69,7 @@ export function StepMovement({
     scroller.scrollTop = tops.current.get(step) ?? 0;
   }, [step, way, placesItself]);
   useLayoutEffect(() => {
-    if (way) guardsOpenedStep();
+    if (way) guardsNextPress();
   }, [step, way]);
   useEffect(() => {
     if (!way) return;

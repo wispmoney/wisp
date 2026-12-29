@@ -20,10 +20,12 @@ export function WaitingPage({name, children}: {name: string; children: ReactNode
 export function WaitingMessage({
   title,
   isLate = false,
+  action,
   children,
 }: {
   title: string;
   isLate?: boolean;
+  action?: ReactNode;
   children: ReactNode;
 }) {
   const {waits, waitingHeading} = use(PageStatus)!;
@@ -41,6 +43,7 @@ export function WaitingMessage({
       title={title}
       titleRef={waitingHeading}
       detail={children}
+      action={action}
     />
   );
 }

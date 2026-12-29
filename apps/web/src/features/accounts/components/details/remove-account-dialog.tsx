@@ -22,6 +22,7 @@ import {
 import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureReport} from '@/hooks/use-failure-report';
 import {useFreshAnswer} from '@/hooks/use-fresh-answer';
+import {formatCount} from '@/utils/count';
 import {countLabel} from '@/utils/count-label';
 import {offlineReason} from '@/utils/offline-reason';
 
@@ -126,7 +127,7 @@ export function RemoveAccountDialog({
     }
   };
 
-  const count = (value: number | undefined) => value?.toLocaleString() ?? '…';
+  const count = (value: number | undefined) => (value === undefined ? '…' : formatCount(value));
   return (
     <Dialog
       open={open}

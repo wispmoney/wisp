@@ -18,7 +18,7 @@ function Words({kind, title, text, action}: FormMessageContent) {
       <span className={cn('flex h-[1lh] shrink-0 items-center [&_svg]:size-4', tone)}>
         <Icon aria-hidden className='icon-stroke' />
       </span>
-      <span className='min-w-0 flex-1 text-balance wrap-anywhere'>
+      <span className='min-w-0 flex-1 text-pretty wrap-anywhere'>
         {title && <span className={cn('block font-medium', tone)}>{title}</span>}
         <span className={cn('block', !title && kind === 'failure' && tone)}>{text}</span>
         {action && <span className='flex flex-wrap gap-x-6'>{action}</span>}
@@ -27,7 +27,15 @@ function Words({kind, title, text, action}: FormMessageContent) {
   );
 }
 
-export function FormMessage({id, message}: {id?: string; message: FormMessageContent | null}) {
+export function FormMessage({
+  id,
+  message,
+  room = [],
+}: {
+  id?: string;
+  message: FormMessageContent | null;
+  room?: readonly string[];
+}) {
   const isFailure = message?.kind === 'failure';
   return (
     <div
@@ -38,6 +46,14 @@ export function FormMessage({id, message}: {id?: string; message: FormMessageCon
     >
       <div role='alert'>{isFailure && <Words {...message} />}</div>
       <div role='status'>{message && !isFailure && <Words {...message} />}</div>
+      {room.map((words) => (
+        <div key={words} aria-hidden className='invisible'>
+          <Words
+            kind='failure'
+            text={<span data-words={words} className='after:content-[attr(data-words)]' />}
+          />
+        </div>
+      ))}
     </div>
   );
 }

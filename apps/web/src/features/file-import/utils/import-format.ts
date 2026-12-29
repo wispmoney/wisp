@@ -122,6 +122,7 @@ export function removeDescription(
   return [
     removedRows(rowsAdded),
     intoSyncedAccount && !!rowsAdded && 'Any that bank sync has picked up since then are kept.',
+    "This can't be undone.",
   ]
     .filter(Boolean)
     .join(' ');
