@@ -229,19 +229,20 @@ const manyAccounts = (count: number) => ({
   })),
 });
 
-for (const {accounts, width} of [
-  {accounts: 2, width: 1440},
-  {accounts: 12, width: 1440},
-  {accounts: 12, width: 1000},
+for (const {accounts, more, width} of [
+  {accounts: 1, more: [], width: 1440},
+  {accounts: 4, more: [manyAccounts(3)], width: 1440},
+  {accounts: 7, more: [manyAccounts(6)], width: 1440},
+  {accounts: 7, more: [manyAccounts(6)], width: 1000},
 ])
-  test(`at ${width}px, on a first visit with ${accounts} accounts whose balance comes last, nothing readable moves`, async ({
+  test(`at ${width}px, on a first visit with accounts: ${accounts} whose balance comes last, no section moves, grey or filled in`, async ({
     page,
     bankData,
   }) => {
     test.setTimeout(20_000);
-    await bankData(manyAccounts(accounts - 1));
+    for (const one of more) await bankData(one);
     await page.setViewportSize({width, height: 900});
-    await recordPlaces(page);
+    await recordPlaces(page, {grey: true});
     const staggered = await staggerHome(page, [['**/bank-connections', 3500]]);
     try {
       await page.goto('/');
