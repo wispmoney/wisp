@@ -155,6 +155,7 @@ export {organizeSheet} from './parts/organize-sheet';
 export {profileSettings} from './parts/profile-settings';
 export {securitySettings} from './parts/security-settings';
 export {bulkEditing, messages, notice, transactionsMenu} from './parts/bulk-editing';
+export {openQuickSearch, quickSearch} from './parts/quick-search';
 export {settingsDialog} from './parts/settings-dialog';
 export {sidebar} from './parts/sidebar';
 export {signupForm} from './parts/signup-form';

@@ -676,6 +676,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', ACTION),
     },
     {sample: 'link-text', part: 'svg', both: {width: 16, height: 16}},
+    {sample: 'link-words', part: 'svg', both: {width: 16, height: 16}},
     {
       sample: 'link-text-wrapped',
       part: 'svg',
@@ -3638,6 +3639,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {fontSize: 14.4, paddingTop: 16},
       ...paint('color', INK_QUIET),
     },
+    {sample: 'search-short-hint', part: 'input', both: {width: 140}},
     {
       sample: 'search-focus',
       part: 'label',

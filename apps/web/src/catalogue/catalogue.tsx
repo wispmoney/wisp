@@ -34,7 +34,7 @@ import wordmarkLight from '@/assets/brand/wisp-light.svg';
 import {ChartRoom} from '@/components/charts/plot-frame';
 import {Badge} from '@/components/core/badge';
 import {BrandSymbol} from '@/components/core/brand-symbol';
-import {Button, InlineAction, LinkEnd, ListAnchor, TextLink} from '@/components/core/button';
+import {Button, InlineAction, LinkWords, ListAnchor, TextLink} from '@/components/core/button';
 import {ChipLine} from '@/components/core/chip-line';
 import {SearchField} from '@/components/core/field';
 import {Figure, FigureRoom, MoneyWords} from '@/components/core/figure';
@@ -909,13 +909,17 @@ export function Catalogue() {
         <h3 className='pt-8 pb-3 font-text text-row'>Text link</h3>
         <Specimens>
           <Specimen state='Default'>
-            <TextLink data-sample='link-text' to='/'>
+            <TextLink data-sample='link-text' to='/' trailingIcon={<ArrowRight aria-hidden />}>
               Merchant history
-              <ArrowRight aria-hidden />
             </TextLink>
           </Specimen>
           <Specimen state='Hover'>
-            <TextLink data-sample='link-text-hover' data-force='hover' to='/'>
+            <TextLink
+              data-sample='link-text-hover'
+              data-force='hover'
+              to='/'
+              trailingIcon={<ArrowRight aria-hidden />}
+            >
               Merchant history
             </TextLink>
           </Specimen>
@@ -968,12 +972,21 @@ export function Catalogue() {
               </ListAnchor>
             </div>
           </Specimen>
+          <Specimen state='Its words alone, as they hold the room of a link'>
+            <span data-sample='link-words' className='text-link'>
+              <LinkWords trailingIcon={<ArrowRight aria-hidden className='size-4' />}>
+                Merchant history
+              </LinkWords>
+            </span>
+          </Specimen>
           <Specimen state='On two lines, its arrow after the last word'>
             <div className='w-28'>
-              <TextLink data-sample='link-text-wrapped' to='/'>
-                <span>
-                  On 18 June: <LinkEnd icon={<ArrowRight aria-hidden />}>€1,109.09</LinkEnd>
-                </span>
+              <TextLink
+                data-sample='link-text-wrapped'
+                to='/'
+                trailingIcon={<ArrowRight aria-hidden />}
+              >
+                On 18 June: €1,109.09
               </TextLink>
             </div>
           </Specimen>
