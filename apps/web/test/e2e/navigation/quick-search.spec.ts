@@ -146,6 +146,24 @@ test.describe('quick search', () => {
     await expect(page.getByRole('complementary', {name: 'Merchant'})).toBeVisible();
 
     await openQuickSearch(page);
+    await page.keyboard.type('secur');
+    await expect(pages.getByRole('link')).toHaveText(/Security/);
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.type('i');
+    await expect(field).toHaveValue('securi');
+    await expect(field).toBeFocused();
+    await expect(status).toHaveText('1 page');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/settings\/security/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/trends\?merchant=/);
+  });
+
+  test('finds a page by the words for what is on it', async ({page}) => {
+    await page.goto('/accounts');
+    await expectLoaded(page);
+    const {field, pages} = await openQuickSearch(page);
     for (const [typed, name] of [
       ['ai', 'Categorization'],
       ['main', 'Profile'],
@@ -159,19 +177,6 @@ test.describe('quick search', () => {
       await field.fill(typed);
       await expect(pages.getByRole('link', {name: new RegExp(`^${name}`)}), typed).toBeVisible();
     }
-    await field.fill('');
-    await page.keyboard.type('secur');
-    await expect(pages.getByRole('link')).toHaveText(/Security/);
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.type('i');
-    await expect(field).toHaveValue('securi');
-    await expect(field).toBeFocused();
-    await expect(status).toHaveText('1 page');
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/settings\/security/);
-    await page.goBack();
-    await expect(page).toHaveURL(/\/trends\?merchant=/);
   });
 
   test('Enter in the field opens all it counted in Transactions, and says the counts aloud', async ({
