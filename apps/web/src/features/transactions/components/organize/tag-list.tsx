@@ -1,5 +1,6 @@
 import type {TagWithCount} from '@wisp/contracts';
 import {ChevronRight, Plus} from 'lucide-react';
+import {useRef} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {Row} from '@/components/core/row';
@@ -11,6 +12,7 @@ import {useKnownSize} from '@/hooks/use-known-size';
 import {cn} from '@/utils/cn';
 
 import {useOrganizeForm} from './organize-form';
+import {useReturnToLink} from './use-return-to-link';
 
 const PURPOSE = 'Group transactions that belong together, such as a trip or a renovation.';
 const USUAL_TAGS = 4;
@@ -21,6 +23,8 @@ export function TagList() {
   const failure = useHeldFailure({...read, data: tags});
   const size = useKnownSize('tags', tags?.length) ?? USUAL_TAGS;
   const {goTo, said} = useOrganizeForm();
+  const list = useRef<HTMLDivElement>(null);
+  useReturnToLink(list);
 
   const rows = () => {
     if (failure) return <FailedLoad title="Couldn't load your tags" failure={failure} />;
@@ -43,7 +47,7 @@ export function TagList() {
   };
 
   return (
-    <div>
+    <div ref={list}>
       <p
         role='status'
         className={cn(
@@ -60,7 +64,7 @@ export function TagList() {
             action
             leading={<Plus aria-hidden className='-ml-0.75 size-soft-glyph shrink-0 icon-stroke' />}
             title='New tag'
-            onClick={() => goTo({step: 'new-tag'})}
+            onClick={({currentTarget}) => goTo({step: 'new-tag'}, currentTarget)}
           />
         </li>
         {!failure && tags?.map((tag) => <TagRow key={tag.id} tag={tag} />)}
@@ -92,7 +96,7 @@ function TagRow({tag}: {tag: TagWithCount}) {
           </span>
         }
         icon={<ChevronRight />}
-        onClick={() => goTo({step: 'edit-tag', tag: tag.id})}
+        onClick={({currentTarget}) => goTo({step: 'edit-tag', tag: tag.id}, currentTarget)}
       />
     </li>
   );

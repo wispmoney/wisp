@@ -2,17 +2,17 @@ import {createContext, use} from 'react';
 
 import type {Organizing} from '../../hooks/use-organize';
 
-export type Left = {entry: string | undefined; top: number; link: string};
+export type Left = {top: number; link: string};
 
 type OrganizeForm = {
   foot: HTMLElement | null;
   said: string | null;
   isLive: () => boolean;
   backToTargets: (said: string) => void;
-  goTo: (to: Organizing) => void;
+  goTo: (to: Organizing, by?: HTMLElement) => void;
   toTags: (said?: string) => void;
   leaveBy: (link: HTMLElement) => void;
-  returnedTo: () => Left | null;
+  returnedTo: () => Left | undefined;
 };
 
 export const OrganizeContext = createContext<OrganizeForm | null>(null);

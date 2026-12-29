@@ -18,7 +18,7 @@ const EXCEPTIONS = {
     'only tells the screen what happened': ['onClosed', 'onLight', 'onOpenChange', 'onQueryChange'],
     'only read aloud': ['announced', 'spoken', 'titleAs'],
     'only the room an amount is fitted to': ['longest'],
-    'only where the next step is scrolled to': ['placesItself', 'stepId'],
+    'only where the next step is scrolled to': ['placesItself', 'stepId', 'topBefore'],
   },
   notAsked: {
     'draws nothing: tells the headings below it where to stop': ['GroupTop'],

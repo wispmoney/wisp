@@ -1,4 +1,12 @@
-import {type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import {cn} from '@/utils/cn';
 import {guardsOpenedStep} from '@/utils/double-press';
@@ -8,6 +16,7 @@ type StepMovementProps = {
   step: string;
   place: number;
   placesItself?: boolean;
+  topBefore?: () => number | undefined;
   className?: string;
   children: ReactNode;
 };
@@ -39,6 +48,7 @@ export function StepMovement({
   step,
   place,
   placesItself = false,
+  topBefore,
   className,
   children,
 }: StepMovementProps) {
@@ -62,11 +72,13 @@ export function StepMovement({
     },
     [step],
   );
+  const keptTop = useEffectEvent(() => tops.current.get(step) ?? topBefore?.());
   useLayoutEffect(() => {
     const scroller = view.current;
-    if (!way || !scroller) return;
-    if (way === 'back' || !placesItself) endRunningScroll(scroller);
-    scroller.scrollTop = tops.current.get(step) ?? 0;
+    const top = keptTop();
+    if (!scroller || (!way && top === undefined)) return;
+    if (way && (way === 'back' || !placesItself)) endRunningScroll(scroller);
+    scroller.scrollTop = top ?? 0;
   }, [step, way, placesItself]);
   useLayoutEffect(() => {
     if (way) guardsOpenedStep();

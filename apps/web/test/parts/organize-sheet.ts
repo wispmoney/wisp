@@ -9,6 +9,7 @@ export function organizeSheet(page: Page) {
   const step = (title: string) => page.getByRole('dialog', {name: title, exact: true});
   const button = (name: string | RegExp) => root.getByRole('button', {name, exact: true});
   const commit = root.locator('footer').getByRole('button');
+  const rows = root.getByRole('listitem').filter({has: page.locator('[data-tag-label]')});
   return {
     root,
     step,
@@ -19,10 +20,11 @@ export function organizeSheet(page: Page) {
       await transactionsMenu(page).tags.click();
       await step('Tags').waitFor();
     },
-    rows: root.getByRole('listitem').filter({has: page.locator('[data-tag-label]')}),
+    rows,
     firstRow: root.getByRole('listitem').first(),
     newTag: button('New tag'),
-    edit: (name: string) => button(new RegExp(`^Edit ${name} with [\\d,]+ transactions?$`)),
+    edit: (name: string) =>
+      rows.filter({has: page.getByText(name, {exact: true})}).getByRole('button'),
     transactions: root.getByRole('link', {name: /^See [\d,]+ transactions?$/}),
     name: root.getByRole('textbox', {name: 'Name', exact: true}),
     color: (label: string) => root.getByRole('radio', {name: label, exact: true}),
