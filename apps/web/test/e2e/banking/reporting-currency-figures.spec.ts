@@ -413,7 +413,7 @@ test.describe('Home and Trends figures while the main currency changes', () => {
     await expect(top.getByRole('listitem')).toHaveCount(0);
 
     await open('/upcoming', '/recurring-series?');
-    await expect(page.getByLabel('Loading recurring payments')).toBeVisible();
+    await expect(page.getByLabel('Loading your bills and income')).toBeVisible();
     await expect(page.getByText(/^Paid in /)).toBeHidden();
 
     await open('/trends?period=2026-10-01&by=merchant', '/merchants/ranking?');

@@ -178,7 +178,7 @@ test.describe('refreshing a bank on opening', () => {
       });
       await page.goto('/accounts');
       const accounts = accountsPage(page);
-      await expect(accounts.bank(BANK)).toContainText('Access expired');
+      await expect(accounts.bank(BANK)).toContainText('Access has ended');
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
       await accounts.account(ACCOUNT).click();
       await expect(accounts.panel.getByRole('button', {name: 'Reconnect'})).toBeVisible();

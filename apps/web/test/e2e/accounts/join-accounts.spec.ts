@@ -23,6 +23,7 @@ import {
   importedAtBank,
   joinDialog,
   rows,
+  sameAccountTwice,
 } from '../../utils/join-accounts';
 import {
   animationsSettled,
@@ -291,7 +292,7 @@ for (const width of [1440, 390]) {
     const confirm = dialog.getByRole('button', {name: /^Join|^Try again/});
     for (const [code, why, next] of [
       ['sync_running', 'Bank sync is in progress. Try again in a moment.', 'Try again'],
-      ['join_unavailable', 'Some of these accounts can no longer be joined.', 'Join 2 accounts'],
+      ['join_unavailable', "Some of these accounts can't be joined any more.", 'Join 2 accounts'],
     ]) {
       await errorReply(page, JOIN_URL, {
         times: 1,
@@ -321,6 +322,27 @@ for (const width of [1440, 390]) {
     await reopenTab(page);
     await expect(accounts.panel).toContainText("Couldn't find this account");
     await expect(page).toHaveURL(new RegExp(`accountId=${importedCurrent}`));
+  });
+
+  test(`keeping all apart that fails says so, and a second try closes the question, at ${width}px`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await sameAccountTwice(page, bankData);
+    await errorReply(page, JOIN_URL, {times: 1});
+    await page.goto('/accounts');
+    const review = accountsPage(page).bank(BANK).getByRole('button', {name: 'Review'});
+    await review.click();
+    const {dialog, entries} = joinDialog(page);
+    await entries.first().getByRole('checkbox').click();
+    await dialog.getByRole('button', {name: 'Keep all apart'}).click();
+    await expect(dialog.getByRole('alert')).toHaveText(
+      "Couldn't keep the accounts apart. Try again.",
+    );
+    await dialog.getByRole('button', {name: 'Try again'}).click();
+    await expect(dialog).toBeHidden();
+    await expect(review).toHaveCount(0);
   });
 
   test(`with many imported accounts to ask about, keeps the question and its answer in view and scrolls the list, at ${width}px`, async ({

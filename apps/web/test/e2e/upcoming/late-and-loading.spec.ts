@@ -219,7 +219,9 @@ for (const {width, visits, wait, title, search = ''} of [
         .last();
       try {
         await page.goto(`/upcoming${search}`);
-        await expect(page.getByRole('status', {name: 'Loading recurring payments'})).toBeVisible();
+        await expect(
+          page.getByRole('status', {name: 'Loading your bills and income'}),
+        ).toBeVisible();
         await page.evaluate(async (ms) => {
           await document.fonts.ready;
           await new Promise((resolve) => setTimeout(resolve, ms));
@@ -250,12 +252,14 @@ for (const width of [320, 390, 1000])
       const top = async () => (await boxOf(calendar(page))).y;
       let waiting;
       try {
-        await expect(page.getByRole('status', {name: 'Loading recurring payments'})).toBeVisible();
+        await expect(
+          page.getByRole('status', {name: 'Loading your bills and income'}),
+        ).toBeVisible();
         waiting = await top();
       } finally {
         release();
       }
-      await expect(figureOf(page)).toContainText('10 payments in the next 30 days');
+      await expect(figureOf(page)).toContainText('10 expected in the next 30 days');
       expect(await top()).toBeCloseTo(waiting, 0);
       await page.getByRole('tab', {name: 'Bills'}).click();
       await expect(figureOf(page)).toContainText('1 bill in the next 30 days');
@@ -392,7 +396,7 @@ for (const {width, at} of [
     const release = await holdRequests(page, LISTS);
     await page.goto('/upcoming');
     await at(page, async () => {
-      await expect(page.getByRole('status', {name: 'Loading recurring payments'})).toBeVisible();
+      await expect(page.getByRole('status', {name: 'Loading your bills and income'})).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       const before = (await boxOf(calendar(page))).y;
       release();
@@ -452,7 +456,7 @@ test('a failed read of the lists alone says so in All recurring', async ({page})
   await mockRecurringPage(page, recurringLists([PHONE]));
   await errorReply(page, LISTS, {status: 429});
   await page.goto('/upcoming?view=all');
-  await expect(allRecurring(page).getByText("Couldn't load recurring payments")).toBeVisible();
+  await expect(allRecurring(page).getByText("Couldn't load your bills and income")).toBeVisible();
 });
 
 async function amountTop(line: Locator, amount: string) {

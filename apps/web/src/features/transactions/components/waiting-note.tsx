@@ -3,7 +3,10 @@ import {Clock3} from 'lucide-react';
 import {Button, InlineLink} from '@/components/core/button';
 import {HoldRoom} from '@/components/core/hold-room';
 import {OpenMessage} from '@/components/core/open-message';
-import {formatWaitingMeanwhile, formatWaitingNote} from '@/features/banking/utils/formatters';
+import {
+  formatWaitingMeanwhile,
+  formatWaitingTransactions,
+} from '@/features/banking/utils/formatters';
 
 import type {Waiting} from '../hooks/use-note-with-list';
 
@@ -14,7 +17,7 @@ function Note({waiting: {count, until}, onShow, onClose}: NoteProps) {
     <OpenMessage
       icon={<Clock3 aria-hidden />}
       className='mb-2 [&_:is(a,button)]:scroll-mt-(--group-top)'
-      title={`${formatWaitingNote(count, until)}.`}
+      title={`${formatWaitingTransactions(count, until)}.`}
       detail={
         <>
           {formatWaitingMeanwhile(count)}.{' '}

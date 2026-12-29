@@ -55,8 +55,7 @@ async function signInAsNewUser(page: Page) {
   });
 }
 
-const WAITING_NOTE =
-  '52,840 transactions are over the AI limit and will be categorized from 28 Oct 2027.';
+const WAITING_NOTE = '52,840 transactions will be categorized from 28 Oct 2027.';
 const WAITING_NOTE_BODY = 'You can choose their categories yourself now. AI allowance';
 
 const endsInEllipsis = (line: Locator) =>
@@ -354,7 +353,7 @@ for (const theme of ['light', 'dark'] as const) {
       test.slow();
       const list = await openWorstCase(page, bankData, {width, theme});
       await expect(list.waitingNote.getByRole('heading')).toHaveText(
-        '1 transaction is over the AI limit and will be categorized from 28 Oct 2027.',
+        '1 transaction will be categorized from 28 Oct 2027.',
       );
       await expect(list.dayTotals).toHaveText(['Day total +€86,419,753.20', 'Day total €0.00']);
       await expect.poll(() => totalsText(list)).toContain(totals);

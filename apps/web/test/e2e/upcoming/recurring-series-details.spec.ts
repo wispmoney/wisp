@@ -273,13 +273,16 @@ for (const viewport of [
       await expectNoHorizontalOverflow(page);
     });
 
-    test('a salary that rose states its amount and lists its amount history', async ({page}) => {
+    test('a salary that rose states its amount, lists its amount history and speaks of transactions', async ({
+      page,
+    }) => {
       await page.goto('/upcoming?kind=income');
       await openSeries(page, 'Example Employer');
-      await expect(properties(page).filter({hasText: /^(Amount|Price)/})).toHaveText(
-        'Amount€2,500.00',
-      );
+      await expect(properties(page).first()).toHaveText(/^Next expected/);
+      await expect(properties(page).nth(1)).toHaveText('Amount€2,500.00');
+      await expect(properties(page).last()).toHaveText(/^Transactions\d+ since/);
       await expect(detail(page).getByRole('heading', {name: 'Amount history'})).toBeVisible();
+      await expect(detail(page).getByRole('list', {name: /^Transactions from /})).toBeVisible();
       await closeDetails(page);
     });
 
@@ -448,7 +451,7 @@ const joinedHistory = () =>
   ]);
 
 const undoUnlinkingBeside = async (page: Page) => {
-  await expect(toasts(page)).toContainText('Unlinked from Example Motion Ltd.');
+  await expect(toasts(page)).toContainText('Kept apart from Example Motion Ltd.');
   await toasts(page).getByRole('button', {name: 'Undo'}).click();
 };
 
@@ -532,7 +535,7 @@ for (const {undoUnlinking, ...viewport} of [
       await expect(joinedSwitch(page)).not.toBeChecked();
       await expect(cancelSwitch(page)).toBeChecked();
       await closeDetails(page);
-      await expect(toasts(page)).toContainText('Unlinked from Example Motion Ltd.');
+      await expect(toasts(page)).toContainText('Kept apart from Example Motion Ltd.');
       await toasts(page).getByRole('button', {name: 'Close'}).click();
       await expect(toasts(page)).toContainText('is marked as cancelled.');
       await toasts(page).getByRole('button', {name: 'Undo'}).click();
@@ -611,12 +614,8 @@ for (const width of [320, 1280]) {
       }
       expect(release.held).toHaveLength(1);
       await expect(hide).not.toBeChecked();
-      await expect(hide).toHaveAccessibleDescription(
-        /Couldn't hide this recurring payment\. Try again\.$/,
-      );
-      await expect(
-        hide.getByText("Couldn't hide this recurring payment. Try again."),
-      ).toBeInViewport();
+      await expect(hide).toHaveAccessibleDescription(/Couldn't hide it\. Try again\.$/);
+      await expect(hide.getByText("Couldn't hide it. Try again.")).toBeInViewport();
       await expect(hide).toBeFocused();
       expect(layoutShifts(before, await places())).toEqual([]);
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
@@ -631,14 +630,16 @@ for (const width of [320, 1280]) {
       .first()
       .click();
     await transactionDetails(page).back.click();
-    await expect(hide).toHaveAccessibleDescription(/Couldn't hide this recurring payment/);
+    await expect(hide).toHaveAccessibleDescription(/Couldn't hide it/);
 
     await page.unroute('**/recurring-series/*/hidden');
     await hide.click();
     await expect(hide).toBeChecked();
-    await expect(hide).toHaveAccessibleDescription("It goes on, but isn't counted as recurring");
+    await expect(hide).toHaveAccessibleDescription(
+      "It goes on, but isn't listed or counted in Upcoming",
+    );
     await closeDetails(page);
-    await expect(page.getByText('Hidden from recurring payments.')).toBeVisible();
+    await expect(page.getByText('Hidden from recurring.')).toBeVisible();
   });
 }
 
@@ -652,9 +653,9 @@ test('beside the panel, a saved switch is told at once, and Undo turns it back w
   await page.goto('/upcoming');
   await openSeries(page, 'Example Gym');
   await hideSwitch(page).click();
-  await expect(toasts(page)).toContainText('Hidden from recurring payments.');
+  await expect(toasts(page)).toContainText('Hidden from recurring.');
   await toasts(page).getByRole('button', {name: 'Undo'}).click();
-  await expect(toasts(page)).toHaveText('Counted as recurring again.');
+  await expect(toasts(page)).toHaveText('Shown in recurring again.');
   await expect(hideSwitch(page)).not.toBeChecked();
 });
 
@@ -669,7 +670,7 @@ test('over a phone’s list, a saved switch is told once its sheet has closed', 
   await openSeries(page, 'Example Gym');
   await hideSwitch(page).click();
   await expect(hideSwitch(page)).toHaveAccessibleDescription(/^It goes on/);
-  const message = page.getByText('Hidden from recurring payments.').filter({visible: true});
+  const message = page.getByText('Hidden from recurring.').filter({visible: true});
   expect(await countAfterToasts(page, message)).toBe(0);
   await closeDetails(page);
   await expect(message).toBeVisible();
@@ -727,7 +728,7 @@ test('hiding a series keeps its loaded payments without reading them again', asy
   await openSeries(page, 'Example Gym');
   await expect.poll(() => seriesReads().length).toBe(1);
   await hideSwitch(page).click();
-  await expect(page.getByText('Hidden from recurring payments.')).toBeVisible();
+  await expect(page.getByText('Hidden from recurring.')).toBeVisible();
   await expect(hideSwitch(page)).toBeChecked();
   expect(seriesReads()).toHaveLength(1);
 });

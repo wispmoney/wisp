@@ -30,7 +30,7 @@ export function FirstFetchMessage({
       title={`No transactions from ${listed(bankNamesOf(connections))} yet`}
       action={page !== 'accounts' && <OpenAccounts />}
     >
-      {problem ?? 'Automatic sync takes longer than usual'}. It retries on its own.
+      {problem ?? 'It takes longer than usual'}. Wisp tries again on its own.
     </WaitingMessage>
   );
 }

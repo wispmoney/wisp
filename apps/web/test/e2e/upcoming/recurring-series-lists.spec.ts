@@ -118,9 +118,7 @@ test('shows a payment with no converted amount at its own price and leaves it ou
   await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
   await page.goto('/upcoming');
   await expect(doneThisMonth(page)).toHaveText('Paid in October€30.00');
-  await expect(
-    page.getByText('3 more are left out of the figures until their payments are converted.'),
-  ).toBeVisible();
+  await expect(page.getByText("3 more aren't counted yet.")).toBeVisible();
   await expect(calendarDay(page, '2026-10-27')).toHaveAccessibleName(/\$9\.99, 1 not counted yet$/);
   await expect(row(section(page, 'Tuesday 27 October'), 'Example App Store')).toContainText(
     '$9.99',
@@ -136,7 +134,7 @@ test('shows a payment with no converted amount at its own price and leaves it ou
   await expect(row(page, 'Example Cloud').filter({hasText: 'Paid 8 Oct'})).toContainText('$90.00');
   await showAllRecurring(page);
   await expect(section(page, 'Entertainment')).toContainText('€30.00 a month');
-  await expect(costOf(page)).toContainText('4 more are left out of the figures');
+  await expect(costOf(page)).toContainText("4 more aren't counted yet");
 });
 
 for (const width of [1280, 390]) {
@@ -230,9 +228,9 @@ test('says so when nothing recurring is found and when loading fails', async ({p
   await page.setViewportSize({width: 390, height: 844});
   await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
   await page.goto('/upcoming');
-  await expect(page.getByText('No recurring payments found yet')).toBeVisible();
+  await expect(page.getByText('No bills or recurring income yet')).toBeVisible();
   await expect(
-    page.getByText('A yearly payment of the same amount counts after two', {exact: false}),
+    page.getByText('They show up here once Wisp has seen them repeat, usually after three times.'),
   ).toBeVisible();
   await expectNoHorizontalOverflow(page);
 
@@ -240,8 +238,8 @@ test('says so when nothing recurring is found and when loading fails', async ({p
     body: {statusCode: 429, message: 'ThrottlerException: Too Many Requests'},
   });
   await page.reload();
-  await expect(page.getByText("Couldn't load recurring payments")).toBeVisible();
+  await expect(page.getByText("Couldn't load your bills and income")).toBeVisible();
   await page.unroute('**/recurring-series?**');
   await page.getByRole('button', {name: 'Try again'}).click();
-  await expect(page.getByText('No recurring payments found yet')).toBeVisible();
+  await expect(page.getByText('No bills or recurring income yet')).toBeVisible();
 });

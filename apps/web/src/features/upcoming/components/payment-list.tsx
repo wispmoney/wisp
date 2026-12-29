@@ -56,7 +56,7 @@ type PaymentListProps = {
 export function ListBones({counts}: {counts: readonly number[]}) {
   const loads = !useIsOutline();
   return (
-    <div role='status' aria-label='Loading recurring payments' aria-busy={loads || undefined}>
+    <div role='status' aria-label='Loading your bills and income' aria-busy={loads || undefined}>
       <GroupBones counts={counts} />
     </div>
   );

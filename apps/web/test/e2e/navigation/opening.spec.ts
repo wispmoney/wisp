@@ -276,7 +276,9 @@ test.describe('before the app code runs', () => {
         const drawn = await greyRows(frame);
         release();
         await expect(frame).toHaveCount(0);
-        await expect(page.getByRole('status', {name: 'Loading recurring payments'})).toBeVisible();
+        await expect(
+          page.getByRole('status', {name: 'Loading your bills and income'}),
+        ).toBeVisible();
         expect(await greyRows(page.getByRole('main'))).toBe(drawn);
       } finally {
         release();

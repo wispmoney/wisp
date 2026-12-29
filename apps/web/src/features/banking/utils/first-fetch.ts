@@ -57,7 +57,7 @@ export function firstFetchAdvice(connections: readonly BankConnection[], place: 
   const retried = bankNamesOf(connections.filter((one) => !isReauthorizationRequired(one)));
   if (ended.length === 0) return undefined;
   if (retried.length === 0)
-    return `Access expired. Reconnect the ${ended.length > 1 ? 'banks' : 'bank'} ${place}.`;
+    return `Access has ended. Reconnect the ${ended.length > 1 ? 'banks' : 'bank'} ${place}.`;
   return `Reconnect ${listed(ended)} ${place}. Wisp tries ${listed(retried)} again on its own.`;
 }
 

@@ -24,7 +24,12 @@ import {opensNewTab} from '@/utils/opens-new-tab';
 
 import type {PaymentsRead} from '../../hooks/use-payments-around';
 
-const TITLE = 'Payments around this one';
+type Noun = 'payment' | 'transaction';
+
+const nounOf = ({direction}: BankTransaction): Noun =>
+  direction === 'INCOME' ? 'transaction' : 'payment';
+const titleOf = (noun: Noun) =>
+  noun === 'payment' ? 'Payments around this one' : 'Transactions around this one';
 const SHOWN = 3;
 const ROOM = [<RowBones key='rows' count={SHOWN} still />];
 
@@ -38,8 +43,8 @@ export function PaymentsAround({transaction, read, onOpen}: PaymentsAroundProps)
   const {scope, isScopeAwaited} = read;
   if (isScopeAwaited)
     return (
-      <div role='status' aria-label='Loading payments'>
-        <PaymentsAroundBones isRecurring />
+      <div role='status' aria-label={`Loading ${nounOf(transaction)}s`}>
+        <PaymentsAroundBones isRecurring noun={nounOf(transaction)} />
       </div>
     );
   if (!scope) return null;
@@ -48,13 +53,7 @@ export function PaymentsAround({transaction, read, onOpen}: PaymentsAroundProps)
 
 const USUAL_COUNT = 100;
 
-function AllLink({
-  noun,
-  link,
-}: {
-  noun: 'payment' | 'transaction';
-  link?: {scope: NearbyScope; total: number} | false;
-}) {
+function AllLink({noun, link}: {noun: Noun; link?: {scope: NearbyScope; total: number} | false}) {
   return (
     <HoldRoom
       align='end'
@@ -73,14 +72,23 @@ function AllLink({
   );
 }
 
-export const PaymentsAroundBones = ({isRecurring}: {isRecurring: boolean}) => (
-  <PropertyGroup title={TITLE} action={<AllLink noun={isRecurring ? 'payment' : 'transaction'} />}>
+export const PaymentsAroundBones = ({
+  isRecurring,
+  noun = 'payment',
+}: {
+  isRecurring: boolean;
+  noun?: Noun;
+}) => (
+  <PropertyGroup
+    title={titleOf(noun)}
+    action={<AllLink noun={isRecurring ? noun : 'transaction'} />}
+  >
     <RowBones count={SHOWN} />
   </PropertyGroup>
 );
 
-const PaymentBones = () => (
-  <div role='status' aria-label='Loading payments'>
+const PaymentBones = ({noun}: {noun: Noun}) => (
+  <div role='status' aria-label={`Loading ${noun}s`}>
     <RowBones count={SHOWN} />
   </div>
 );
@@ -91,11 +99,13 @@ function Nearby({
   read: {nearby, failure, ofMerchant, total, isCounting},
   onOpen,
 }: PaymentsAroundProps & {scope: NearbyScope}) {
+  const noun = nounOf(transaction);
+  const title = titleOf(noun);
   const {items, longest} = useListedAmounts(nearby?.shown ?? [], useKnownCurrency());
   const noteOf = (payment: BankTransaction, index: number) => {
     const before = nearby?.shown[index + 1] ?? nearby?.below;
     return [
-      payment.id === transaction.id && 'This payment',
+      payment.id === transaction.id && 'This one',
       !ofMerchant && !nearby?.hasGap && before && changeFrom(payment, before),
     ]
       .filter(Boolean)
@@ -111,21 +121,21 @@ function Nearby({
       return (
         <FailedLoad
           titleAs='h3'
-          title="Couldn't load the payments around this one"
+          title={`Couldn't load the ${noun}s around this one`}
           failure={failure}
         />
       );
-    if (!nearby || isCounting) return <PaymentBones />;
+    if (!nearby || isCounting) return <PaymentBones noun={noun} />;
     if (total === 1)
       return (
         <p className='py-3 text-detail text-pretty wrap-anywhere text-ink-quiet'>
-          First payment {transaction.direction === 'INCOME' ? 'from' : 'to'}{' '}
+          First {noun} {noun === 'transaction' ? 'from' : 'to'}{' '}
           {resolveBankTransactionDisplayTitle(transaction)}. Later ones will show up here.
         </p>
       );
     return (
       <FigureRoom as='column' longest={longest}>
-        <ul aria-label={TITLE} className='flex flex-col'>
+        <ul aria-label={title} className='flex flex-col'>
           {items.map(({transaction: payment, second}, index) => (
             <li key={payment.id} className='@container/rows min-h-row'>
               <RowLink
@@ -154,10 +164,10 @@ function Nearby({
   };
   return (
     <PropertyGroup
-      title={TITLE}
+      title={title}
       action={
         <AllLink
-          noun={ofMerchant ? 'transaction' : 'payment'}
+          noun={ofMerchant ? 'transaction' : noun}
           link={!!nearby && !!total && total > nearby.shown.length && {scope, total}}
         />
       }

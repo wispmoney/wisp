@@ -164,7 +164,11 @@ function Recurring({
   if (state.is === 'failed' || state.is === 'offline')
     return (
       <UpcomingFrame>
-        <FailedLoad size='page' title="Couldn't load recurring payments" failure={state.failure} />
+        <FailedLoad
+          size='page'
+          title="Couldn't load your bills and income"
+          failure={state.failure}
+        />
       </UpcomingFrame>
     );
   if (state.is === 'allHidden' && !opened)
@@ -191,8 +195,8 @@ function Recurring({
       <UpcomingFrame>
         <StateBlock
           icon={<Repeat />}
-          title='No recurring payments found yet'
-          detail='Payments to the same place on a regular rhythm show up here. Most patterns need at least three payments. A yearly payment of the same amount counts after two, unless both are everyday shopping, it goes to a person, or you pay that merchant often in between.'
+          title='No bills or recurring income yet'
+          detail='They show up here once Wisp has seen them repeat, usually after three times.'
         />
       </UpcomingFrame>
     );
@@ -241,7 +245,7 @@ function Recurring({
     return (
       <>
         <UpcomingFrame panel={side}>
-          <FailedLoad size='page' title="Couldn't load recurring payments" failure={failure} />
+          <FailedLoad size='page' title="Couldn't load your bills and income" failure={failure} />
         </UpcomingFrame>
         {panel}
       </>

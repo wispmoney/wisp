@@ -233,7 +233,7 @@ function CategorizeVisit({
     if (!step || !ticked) return '';
     const name = resolveBankTransactionDisplayTitle(step.payments[0]);
     const extra = ticked.length > step.payments.length ? ticked.length : step.payments.length;
-    return `${countLabel(left, 'payment')} left. ${name}, ${formatCount(ticked.length)} of ${countLabel(extra, 'payment')} ticked.`;
+    return `${countLabel(left, 'transaction')} left. ${name}, ${formatCount(ticked.length)} of ${countLabel(extra, 'transaction')} ticked.`;
   };
   const footer = () => {
     if (isFinished) return <Button onClick={onClose}>Back to Transactions</Button>;
@@ -285,7 +285,7 @@ function CategorizeVisit({
         left > 0 && (
           <span className='text-detail text-ink-quiet tabular-nums'>
             {formatCount(left)}
-            <span className='sr-only'> {left === 1 ? 'payment' : 'payments'}</span> left
+            <span className='sr-only'> {left === 1 ? 'transaction' : 'transactions'}</span> left
           </span>
         )
       }

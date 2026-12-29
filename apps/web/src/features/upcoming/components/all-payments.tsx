@@ -85,7 +85,7 @@ function Costs({total, children}: {total: ReactNode; children: ReactNode}) {
 
 export function AllPaymentsBones() {
   return (
-    <div role='status' aria-label='Loading recurring payments' aria-busy>
+    <div role='status' aria-label='Loading your bills and income' aria-busy>
       <div aria-hidden className='flex flex-col gap-4'>
         <Costs total={<Total amount={null} currency='EUR' />}>
           <WordBone className='w-32' />

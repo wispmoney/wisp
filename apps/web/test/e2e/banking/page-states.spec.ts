@@ -294,7 +294,7 @@ test.describe('What a page says before it has data', () => {
     }
     ended = ['Example Bank', 'Example Second Bank'];
     await page.reload();
-    await expect(main.getByText('Access expired. Reconnect the banks below.')).toBeVisible();
+    await expect(main.getByText('Access has ended. Reconnect the banks below.')).toBeVisible();
     await expect(main.getByRole('button', {name: 'Reconnect'})).toHaveCount(2);
     await expect(main.getByText('Reconnect your banks to sync them again.')).toHaveCount(0);
 
