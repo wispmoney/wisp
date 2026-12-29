@@ -4,7 +4,7 @@ import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {addDataPage, expect, test} from '../../fixtures';
 import {mockBankConnections} from '../../utils/api-mocks';
 import {CHECKING, importSummary, mockFileImport} from '../../utils/file-import';
-import {animationsSettled, atLargeText, atUsualText, boxOf} from '../../utils/layout';
+import {allOf, animationsSettled, atLargeText, atUsualText, boxOf} from '../../utils/layout';
 
 const PARTLY_UNDER = 8;
 const NAME = 'Example household shared everyday spending account';
@@ -64,7 +64,7 @@ for (const {width, height, text, size} of [
       expect(await underButtons(rows.last())).toBeGreaterThan(0);
 
       await rows.first().focus();
-      for (const [index, row] of (await rows.all()).entries()) {
+      for (const [index, row] of (await allOf(rows)).entries()) {
         await expect(row).toBeFocused();
         await expect.poll(() => underButtons(row)).toBeLessThanOrEqual(0);
         if (index + 1 === summary.accounts.length) break;
