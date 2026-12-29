@@ -16,6 +16,7 @@ import {roomToStay} from '@/utils/page-scroller';
 
 import {useCalendarRows} from '../hooks/use-calendar-rows';
 import {useLights} from '../hooks/use-lights';
+import {KIND_PLACE, NOTE_PLACE, SUMMARY_ROW, TOTAL_PLACE, TOTAL_ROOM} from '../schedule-look';
 import type {RecurringSearch} from '../types/recurring-search';
 import {type KindSchedule, type Schedule, itemsOn} from '../utils/schedule';
 import {windowOf} from '../utils/window';
@@ -178,8 +179,8 @@ export function SchedulePage({
             className={cn(waitsForMessage && 'only-bones')}
           >
             <section aria-label={SUMMARY[direction]}>
-              <div className='flex flex-col gap-x-6 wide:flex-row-reverse wide:items-center wide:justify-between'>
-                <div className='wide:max-w-[47%] wide:shrink-0'>
+              <div className={SUMMARY_ROW}>
+                <div data-stands className={KIND_PLACE}>
                   <PageSwitch
                     label='Kind'
                     canAlert
@@ -191,8 +192,8 @@ export function SchedulePage({
                     items={kinds}
                   />
                 </div>
-                <div className='min-w-0 flex-1 max-wide:pt-6 max-wide:text-center wide:pt-4'>
-                  <div className='@container min-h-total content-center'>
+                <div className={TOTAL_PLACE}>
+                  <div className={TOTAL_ROOM}>
                     {waitsForTotal ? (
                       <TotalBone />
                     ) : (
@@ -205,7 +206,7 @@ export function SchedulePage({
                   </div>
                 </div>
               </div>
-              <div className='flex min-h-note-line items-center max-wide:justify-center'>
+              <div className={NOTE_PLACE}>
                 <SummaryNote schedule={own} direction={direction} />
               </div>
             </section>

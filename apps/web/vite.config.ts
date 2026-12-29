@@ -6,6 +6,7 @@ import {PWA_ICONS} from './config/app-icons';
 import {browserTargets} from './config/browser-targets';
 import {fontLicencesPlugin} from './config/font-licences';
 import {offlineShellPlugin} from './config/offline-shell';
+import {openingPlugin} from './config/opening';
 import {SOURCE_ALIASES} from './config/source-aliases';
 
 function pwaManifestPlugin(basePath: string): Plugin {
@@ -52,6 +53,7 @@ export default defineConfig(({mode}) => {
       tanstackRouter({target: 'react', autoCodeSplitting: true}),
       react(),
       pwaManifestPlugin(basePath),
+      openingPlugin(),
       offlineShellPlugin(basePath),
       fontLicencesPlugin(),
     ],

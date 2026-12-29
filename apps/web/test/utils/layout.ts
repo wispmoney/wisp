@@ -662,7 +662,7 @@ export async function recordAuthPageEntrances(page: Page) {
     new MutationObserver((mutations) => {
       for (const mutation of mutations)
         for (const node of mutation.addedNodes) {
-          if (!(node instanceof Element)) continue;
+          if (!(node instanceof Element) || node.closest('#opening')) continue;
           const heading = node.matches('h1') ? node : node.querySelector('h1');
           if (heading) record(heading.textContent ?? '', heading);
           const form = node.matches('.step-body') ? node : node.querySelector('.step-body');
@@ -911,14 +911,24 @@ export const firstWordTop = (part: Locator) =>
 
 export async function setTextSize(page: Page, text: string) {
   await page.addInitScript((size) => {
-    document.addEventListener('DOMContentLoaded', () => {
-      document.documentElement.style.fontSize = size;
-    });
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(`html { font-size: ${size}; }`);
+    document.adoptedStyleSheets.push(sheet);
   }, text);
   await page.evaluate((size) => {
     document.documentElement.style.fontSize = size;
   }, text);
 }
+
+/** Android: has no Georgia and draws Noto Serif, which is this much wider than Liberation Serif. */
+export const useAndroidSerif = (page: Page) =>
+  page.addInitScript(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(
+      "@font-face { font-family: Georgia; src: local('Liberation Serif'); size-adjust: 124%; }",
+    );
+    document.adoptedStyleSheets.push(sheet);
+  });
 
 export const HOME_INDICATOR = 34;
 

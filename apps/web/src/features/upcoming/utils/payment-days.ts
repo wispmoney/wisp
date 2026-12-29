@@ -1,7 +1,5 @@
-import {daysAfter, daysBetween} from '@/utils/day-labels';
+import {daysAfter, daysBetween} from '@/utils/calendar-days';
 import {readRowCounts, rememberRowCounts} from '@/utils/remembered-counts';
-
-import {windowOf} from './window';
 
 const PAGE = 'upcoming';
 const SPAN = 50;
@@ -34,8 +32,7 @@ export function rememberedPaymentDays(today: string): PaymentDays | undefined {
   return {late, due: [...late, ...datesOf(ahead, seen)], knownTo: dateOf(knownTo)};
 }
 
-export function mayHavePayments({due, knownTo}: PaymentDays, today: string) {
-  const {to} = windowOf(today);
+export function mayHavePayments({due, knownTo}: PaymentDays, to: string) {
   return knownTo < to ? [...due, ...daysBetween(daysAfter(knownTo, 1), to)] : due;
 }
 

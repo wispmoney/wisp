@@ -1,8 +1,9 @@
-import {type ReactNode, type Ref, useEffect, useState} from 'react';
+import {type ReactNode, type Ref, useEffect, useRef, useState} from 'react';
 
 import {TextLink} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {SidePlace} from '@/components/core/side-place';
+import {heightOf, useMeasured} from '@/components/core/use-measured';
 import {useWide} from '@/components/core/use-wide';
 import {usePageContent} from '@/components/shared/page-status';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
@@ -33,7 +34,7 @@ import {useIsEarlierBalanceIn} from '../hooks/use-is-earlier-balance-in';
 import {useWaitsForNotes} from '../hooks/use-waits-for-notes';
 import type {TrendsSearch} from '../types/trends-search';
 import {currenciesOf, missingRateRooms} from '../utils/missing-rate-rooms';
-import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
+import {rememberDeltaRoom, rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
 import {AccountBalances} from './account-balances';
 import {BalanceReading} from './balance-reading';
 import {FlowReading} from './flow-reading';
@@ -287,7 +288,11 @@ function PeriodSpending(figures: ReadingProps) {
       against={flowAgainst(figures)}
       figureRoom={<LeftOverRoom {...figures} />}
       reasonRoom={missingRateRooms(figures).map(noTotal)}
-      deltaRoom={(delta) => <ReportDelta figures={figures}>{delta}</ReportDelta>}
+      deltaRoom={(delta) => (
+        <RememberedDelta isRemembered={pace !== undefined && figures.isRoomKnown && !accounts}>
+          <ReportDelta figures={figures}>{delta}</ReportDelta>
+        </RememberedDelta>
+      )}
       failed={failure && <FailedLoad title="Couldn't load your spending" failure={failure} />}
       above={(picked) => (
         <ReadingLabel note={<UncountedNote figures={figures} part={PART} />}>
@@ -296,4 +301,15 @@ function PeriodSpending(figures: ReadingProps) {
       )}
     />
   );
+}
+
+function RememberedDelta({isRemembered, children}: {isRemembered: boolean; children: ReactNode}) {
+  const delta = useRef<HTMLDivElement>(null);
+  useMeasured(
+    delta,
+    isRemembered ? 'delta' : null,
+    () => [],
+    (element) => rememberDeltaRoom(heightOf(element)),
+  );
+  return <div ref={delta}>{children}</div>;
 }

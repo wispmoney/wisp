@@ -1,5 +1,6 @@
 import {type RefObject, useState} from 'react';
 
+import {amountsHaveRoom} from './calendar-weeks';
 import {useMeasured, widthOf} from './use-measured';
 
 const LENGTHS = {
@@ -14,7 +15,6 @@ const LENGTHS = {
     'shortFrom1kNoCurrency',
   ],
 } as const;
-const LEAST_REM_FOR_AMOUNTS = 2.2;
 const SIDE_ROOM = {wide: 4, compact: 2} as const;
 
 export type AmountLength = (typeof LENGTHS)[keyof typeof LENGTHS][number];
@@ -44,9 +44,8 @@ export function useAmountLength(
     (_, [day, ...measured]) => {
       if (!day) return;
       const width = widthOf(day);
-      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
       const at = measured.findIndex((texts) => widthOf(texts) <= width - SIDE_ROOM[look]);
-      const hasRoom = look === 'wide' || width / rem >= LEAST_REM_FOR_AMOUNTS;
+      const hasRoom = amountsHaveRoom(width, look === 'wide');
       setShown((last) => (last.at === at && last.hasRoom === hasRoom ? last : {hasRoom, at}));
     },
   );

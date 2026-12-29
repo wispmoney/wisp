@@ -3,6 +3,13 @@ import {Link, type LinkComponentProps} from '@tanstack/react-router';
 import wordmarkDark from '@/assets/brand/wisp-dark.svg';
 import wordmarkLight from '@/assets/brand/wisp-light.svg';
 
+export const WordmarkPicture = () => (
+  <>
+    <img src={wordmarkLight} alt='' className='h-wordmark w-auto dark:hidden' />
+    <img src={wordmarkDark} alt='' className='hidden h-wordmark w-auto dark:block' />
+  </>
+);
+
 export function Wordmark(props: Omit<LinkComponentProps<'a'>, 'className' | 'children'>) {
   return (
     <Link
@@ -12,8 +19,7 @@ export function Wordmark(props: Omit<LinkComponentProps<'a'>, 'className' | 'chi
       data-testid='wordmark'
       {...props}
     >
-      <img src={wordmarkLight} alt='' className='h-wordmark w-auto dark:hidden' />
-      <img src={wordmarkDark} alt='' className='hidden h-wordmark w-auto dark:block' />
+      <WordmarkPicture />
     </Link>
   );
 }
