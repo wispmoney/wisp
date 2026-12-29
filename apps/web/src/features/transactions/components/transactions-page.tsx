@@ -985,11 +985,6 @@ const LedgerSearch = memo(function LedgerSearch({search}: {search: string | unde
         text={input}
         maxLength={BANK_TRANSACTION_SEARCH_MAX_LENGTH}
         onChange={(event) => setInput(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key !== 'Escape' || !input) return;
-          event.preventDefault();
-          clear();
-        }}
         onClear={clear}
         data-testid='bank-transactions-search'
       />

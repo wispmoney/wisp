@@ -465,7 +465,6 @@ function FoldedListDemo() {
   return (
     <div data-sample='search-folded'>
       <SearchList
-        escapeClears
         label='Find category'
         what='category'
         folded={{
@@ -925,10 +924,9 @@ function ListDemos() {
           />
         </div>
       </Specimen>
-      <Specimen state='In groups, where Escape clears the search first'>
+      <Specimen state='In groups'>
         <div data-sample='search-groups'>
           <SearchList
-            escapeClears
             label='Find category'
             what='category'
             defaultQuery='e'

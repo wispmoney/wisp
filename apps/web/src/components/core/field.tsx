@@ -1,6 +1,7 @@
 import {Eye, EyeOff, Search, X} from 'lucide-react';
 import {
   type ComponentProps,
+  type KeyboardEvent,
   type MouseEvent,
   type ReactElement,
   type ReactNode,
@@ -15,6 +16,7 @@ import {flushSync} from 'react-dom';
 
 import {useCopy} from '@/hooks/use-copy';
 import {cn} from '@/utils/cn';
+import {isComposing} from '@/utils/is-composing';
 import {authenticatorCode, backupCode} from '@/utils/login-code';
 
 import {Button} from './button';
@@ -495,8 +497,21 @@ export function SearchField({
     onClear();
     currentTarget.closest('label')!.querySelector('input')!.focus();
   };
+  const clearFirst = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || !(event.target instanceof HTMLInputElement)) return;
+    const composes = isComposing(event.nativeEvent);
+    if (!composes && !hasText) return;
+    event.stopPropagation();
+    if (composes) return;
+    event.preventDefault();
+    onClear();
+  };
   return (
-    <label data-field className={cn(FIELD_BOX, fromRow && 'from-row')}>
+    <label
+      data-field
+      className={cn(FIELD_BOX, fromRow && 'from-row')}
+      onKeyDownCapture={clearFirst}
+    >
       <Search aria-hidden />
       {field}
       {shortHint !== undefined && (

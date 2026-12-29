@@ -229,7 +229,6 @@ function LongOptions({
   return (
     <div className='min-h-picker-list'>
       <SearchList
-        escapeClears
         label={label}
         {...{what, help, empty}}
         instead={instead()}

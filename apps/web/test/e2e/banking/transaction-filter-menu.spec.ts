@@ -18,6 +18,7 @@ import {
   transactionsMenu,
 } from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
+import {expectEscapeClears} from '../../utils/keyboard';
 import {
   allOf,
   animationsSettled,
@@ -422,7 +423,7 @@ test('with a touch keyboard over the lower part of a tablet, the merchants searc
   await expect(layer.facet('Merchant')).toHaveText('MerchantExample Shop 1');
 });
 
-test('Escape goes back from an open filter to the row that opened it, then closes the pop-up and leaves the list as it was', async ({
+test('Escape clears the search in an open filter, goes back to the row that opened it, then closes the pop-up and leaves the list as it was', async ({
   page,
   bankData,
 }) => {
@@ -430,6 +431,10 @@ test('Escape goes back from an open filter to the row that opened it, then close
   await openHistory(page);
   const layer = await openLayer(page);
   await layer.open('Category');
+  const search = layer.root.getByRole('combobox', {name: 'Find category'});
+  await search.fill('home');
+  await expectEscapeClears(search);
+  await expect(layer.heading('Category')).toBeVisible();
   await layer.option('Home improvement').click();
   await page.keyboard.press('Escape');
   await expect(layer.heading('Filters')).toBeVisible();

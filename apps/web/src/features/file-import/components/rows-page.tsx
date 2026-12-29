@@ -119,11 +119,6 @@ export function RowsPage({
               text={typed}
               maxLength={BANK_TRANSACTION_SEARCH_MAX_LENGTH}
               onChange={(event) => onType(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key !== 'Escape' || !typed) return;
-                event.preventDefault();
-                clear();
-              }}
               onClear={clear}
             />
             <p role='status' className='pt-2 font-text text-detail text-ink-quiet tabular-nums'>
