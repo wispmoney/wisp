@@ -168,7 +168,17 @@ test('the transactions an import added are found by name, date and amount from i
     await expect(rows).toContainText([name]);
   }
   await search.fill('market');
-  await expect(files.sheet.getByText('No matches for "market"')).toBeVisible();
+  const noMatches = files.sheet.getByText(/^No matches for/);
+  await expect(noMatches).toHaveText('No matches for "market"');
+  const release = await holdRequests(page, '**/bank-transactions?**');
+  try {
+    await search.fill('kiosk');
+    await expect.poll(() => release.held.length).toBe(1);
+    await expect(noMatches).toHaveText('No matches for "market"');
+  } finally {
+    release();
+  }
+  await expect(rows).toContainText(['Example Kiosk']);
   await files.back.click();
   await expect(files.importedRows).toBeFocused();
 });

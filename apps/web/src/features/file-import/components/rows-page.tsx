@@ -78,7 +78,7 @@ export function RowsPage({
   title: string;
   description?: ReactNode;
   total: number;
-  found: number | null;
+  found: {count: number; text: string} | null;
   view: RowsView;
   typed: string;
   onType: (typed: string) => void;
@@ -101,7 +101,7 @@ export function RowsPage({
     onType('');
     pinned.current!.querySelector('input')!.focus();
   };
-  const isNoMatch = found === 0 && typed.trim() !== '';
+  const isNoMatch = found?.count === 0 && typed.trim() !== '';
   return (
     <ImportFrame
       setupStep={3}
@@ -129,7 +129,7 @@ export function RowsPage({
             <p role='status' className='pt-2 font-text text-detail text-ink-quiet tabular-nums'>
               {found === null || typed.trim() === ''
                 ? countLabel(total, 'transaction')
-                : `${formatCount(found)} of ${countLabel(total, 'transaction')}`}
+                : `${formatCount(found.count)} of ${countLabel(total, 'transaction')}`}
             </p>
           </div>
           <ListRoom label={title} startsOverWith={typed} placeRef={view.topRef}>
@@ -138,7 +138,7 @@ export function RowsPage({
                 (isNoMatch ? (
                   <NoMatches
                     size='page'
-                    searched={{query: typed.trim()}}
+                    searched={{query: found.text}}
                     help='Try a merchant, date or exact amount.'
                     onClear={clear}
                   />

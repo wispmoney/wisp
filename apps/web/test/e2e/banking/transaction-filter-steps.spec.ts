@@ -558,6 +558,29 @@ test('a link with twenty categories takes one more in Filters, and the list show
   await expect(transactionList(page).rows).toHaveCount(1);
 });
 
+test('while a merchant search waits, no match still names the search it belongs to', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({accounts: [{transactions: [paying('Example Bakery', '-5.00')]}]});
+  await openHistory(page);
+  const root = await filterPanel(page).open('Merchant');
+  const search = root.getByRole('combobox', {name: 'Find merchant'});
+  const noMatch = root.getByText(/^No merchant called/);
+  await search.fill('nothing');
+  await expect(noMatch).toHaveText('No merchant called "nothing"');
+  const release = await holdRequests(page, MERCHANTS);
+  try {
+    await search.fill('bakery');
+    await expect.poll(() => release.held.length).toBe(1);
+    await expect(noMatch).toHaveText('No merchant called "nothing"');
+  } finally {
+    release();
+  }
+  await expect(root.getByRole('option')).toHaveText(['Example Bakery']);
+  await expect(noMatch).toHaveCount(0);
+});
+
 test('Account opened from its chip says so when no account is left to choose', async ({
   page,
   bankData,

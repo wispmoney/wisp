@@ -40,6 +40,7 @@ import {formatBankTransactionCategorySource} from '@/features/banking/utils/form
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useMerchantOptions} from '@/features/merchants/api/use-merchant-options';
 import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
+import {useAnsweredText} from '@/hooks/use-answered-text';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useMonthStartDay} from '@/hooks/use-month-start-day';
@@ -107,6 +108,7 @@ export function MerchantPane({filters, onChange}: PaneProps) {
   const [query, setQuery] = useState('');
   const search = useDebouncedValue(query);
   const merchants = useMerchantOptions(search);
+  const searched = useAnsweredText(search, merchants);
   const chosen = useGetMerchant(filters.merchantGroup);
   const listed = merchants.data ?? [];
   const chosenMissing =
@@ -142,7 +144,7 @@ export function MerchantPane({filters, onChange}: PaneProps) {
         loading: 'Loading merchants…',
         failed: "Couldn't load merchants",
         failure,
-        searches: true,
+        searched,
       }}
       value={filters.merchantGroup ?? null}
       onValueChange={(merchantGroup) => onChange({merchantGroup})}

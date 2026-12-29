@@ -68,7 +68,7 @@ type Answer = {
   loading: string;
   failed: string;
   failure: Failure | undefined;
-  searches?: boolean;
+  searched?: string;
   marked?: boolean;
 };
 
@@ -118,9 +118,10 @@ export function SearchList(props: SearchListProps) {
   const {label, empty, instead, defaultQuery, maxLength, onQueryChange, multiple = false} = props;
   const {clearable = false, folded, leadsOn = false, off = false, line, answer, ownScroll} = props;
   const lineId = useId();
-  const [fills] = useState(Boolean(answer?.pending || answer?.searches));
+  const [fills] = useState(Boolean(answer?.pending || answer?.searched !== undefined));
   const saves = props.multiple ? undefined : props.saves;
   const [query, setQuery] = useState(defaultQuery ?? '');
+  const answered = (answer?.searched ?? query).trim();
   const [wasFolded] = useState(folded !== undefined && !folded.open);
   const items = query.trim() ? props.items : props.items.filter(({onlyFound}) => !onlyFound);
   const groups = groupsOf(items);
@@ -307,10 +308,10 @@ export function SearchList(props: SearchListProps) {
         {instead}
         {!instead && !answer?.pending && !answer?.failure && (
           <Combobox.Empty data-no-matches className='pt-2 empty:hidden'>
-            {query.trim() ? (
+            {answered ? (
               <NoMatches
                 size='section'
-                searched={{query: query.trim(), what}}
+                searched={{query: answered, what}}
                 help={help}
                 onClear={hasOwnStep ? undefined : clear}
               />
