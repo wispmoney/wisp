@@ -4,13 +4,13 @@ import {Button} from '@/components/core/button';
 import {FailingLine} from '@/components/core/gives-way';
 import {HoldRoom} from '@/components/core/hold-room';
 import {PropertyControl} from '@/components/core/property-row';
+import {EmailAddress} from '@/components/shared/email-address';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {momentLabel} from '@/utils/day-labels';
 import {offlineReason} from '@/utils/offline-reason';
 
 import {CANCEL_EMAIL_CHANGE_FAILED, useCancelEmailChange} from '../../api/use-pending-email-change';
-import {EmailAddress} from './email-address';
 
 const OFFLINE = offlineReason('cancel');
 

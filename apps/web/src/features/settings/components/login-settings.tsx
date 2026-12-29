@@ -3,10 +3,10 @@ import {format, parseISO} from 'date-fns';
 import {useRef, useState} from 'react';
 
 import {PropertyGroup, PropertyRow, SteadyPropertyRow} from '@/components/core/property-row';
+import {EmailAddress} from '@/components/shared/email-address';
 import {useCurrentAccount, useTwoFactorEnabled} from '@/hooks/use-current-account';
 
 import {pendingEmailQuery} from '../api/use-pending-email-change';
-import {EmailAddress} from './email-change/email-address';
 import {WaitingEmailRow} from './email-change/waiting-email-row';
 import {SessionList} from './session/session-list';
 import {useOpenSettingsForm} from './use-settings-form';

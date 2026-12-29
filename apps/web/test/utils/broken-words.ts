@@ -1,4 +1,6 @@
-import type {Locator} from '@playwright/test';
+import {type Locator, type Page, expect} from '@playwright/test';
+
+import {atLargeText, atUsualText, outside} from './layout';
 
 export const brokenWords = (texts: Locator) =>
   texts.filter({visible: true}).evaluateAll((elements) =>
@@ -18,3 +20,16 @@ export const brokenWords = (texts: Locator) =>
       return broken;
     }),
   );
+
+export const LONG_EMAIL = 'firstname.middlename.lastname@example.com';
+
+export async function expectLongEmailFits(page: Page, within: Locator, count = 1) {
+  const addresses = within.getByText(LONG_EMAIL);
+  await expect(addresses).toHaveCount(count);
+  for (const atSize of [atUsualText, atLargeText])
+    await atSize(page, async () => {
+      expect((await outside(within, 'p, strong, span, button')).filter(Boolean)).toEqual([]);
+      const broken = await brokenWords(addresses);
+      expect(broken.filter((word) => ['example', 'com'].includes(word))).toEqual([]);
+    });
+}

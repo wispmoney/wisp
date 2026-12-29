@@ -9,6 +9,7 @@ import {TextField} from '@/components/core/field';
 import {HoldRoom} from '@/components/core/hold-room';
 import {LayerIntro} from '@/components/core/layer-intro';
 import {StepMovement} from '@/components/core/step-movement';
+import {EmailAddress} from '@/components/shared/email-address';
 import type {Failure} from '@/hooks/use-held-failure';
 import {normalizeEmail} from '@/utils/normalize-email';
 import {twoFactorCodeOrNothing} from '@/utils/reauth';
@@ -22,7 +23,6 @@ import {SettingsFormActions} from '../settings-form-actions';
 import {useFormFailure} from '../use-form-failure';
 import {useReauth} from '../use-reauth';
 import {useSettingsForm, useStepBack} from '../use-settings-form';
-import {EmailAddress} from './email-address';
 
 const CHECK_FAILED = "Couldn't check if an email change is already waiting";
 const LONGEST_CHECK_FAILED = `${CHECK_FAILED}. ${tooManyRequestsMessage(60)}`;
@@ -88,7 +88,7 @@ export function EmailChangeForm({
   if (sentTo)
     return (
       <StepMovement step='sent' place={1} className='grid grid-cols-1 gap-4'>
-        <div className='grid gap-1 font-text text-copy text-ink-soft'>
+        <div className='grid grid-cols-1 gap-1 font-text text-copy text-ink-soft'>
           <p>Confirmation link sent to</p>
           <p className='text-target text-ink'>
             <EmailAddress>{sentTo}</EmailAddress>
