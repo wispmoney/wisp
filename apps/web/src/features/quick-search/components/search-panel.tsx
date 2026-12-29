@@ -72,7 +72,7 @@ export function SearchPanel({
   const {transactions, transactionsFailure, merchantsFailure} = found;
   const rows = transactions?.transactions.slice(0, TRANSACTIONS) ?? [];
   const haveBothFailed = Boolean(transactionsFailure && merchantsFailure);
-  const all = query === '' ? {} : {search: query};
+  const resultsOf = (search: string) => (search === '' ? {} : {search});
   const hasMore = transactions && transactions.total > rows.length;
   const seeResults = hasMore
     ? `See all ${countLabel(transactions.total, 'transaction')}`
@@ -86,7 +86,7 @@ export function SearchPanel({
     if (firstRow) return firstRow.click();
     if (hasNoTransaction && isNothing(found)) return;
     onClose();
-    void navigate({to: '/transactions', search: all});
+    void navigate({to: '/transactions', search: resultsOf(query)});
   };
   const pressKey = (event: KeyboardEvent) => {
     if (event.nativeEvent.isComposing) return;
@@ -207,7 +207,11 @@ export function SearchPanel({
           )}
           {rows.length > 0 && (
             <div className='mt-2 flex justify-center border-t border-rule pt-1'>
-              <TextLink to='/transactions' search={all} trailingIcon={<ArrowRight aria-hidden />}>
+              <TextLink
+                to='/transactions'
+                search={resultsOf(found.text)}
+                trailingIcon={<ArrowRight aria-hidden />}
+              >
                 {allLink}
               </TextLink>
             </div>

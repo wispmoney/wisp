@@ -3,9 +3,9 @@ import type {BankTransactionsResponse} from '@wisp/contracts';
 
 import {HOME_NOW, cashFlowBankData, paid} from '../../data/home-bank-data.data';
 import {withRows} from '../../data/spending-bank-data.data';
-import {expect, openQuickSearch, quickSearch, test, transactionList} from '../../fixtures';
+import {API_URL, expect, openQuickSearch, quickSearch, test, transactionList} from '../../fixtures';
 import {expectAccessible, recordAnnouncements} from '../../utils/accessibility';
-import {holdRequests, rateLimited} from '../../utils/api-mocks';
+import {holdRequests, mockFileImportOff, rateLimited} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {skipClock} from '../../utils/clock';
 import {
@@ -153,7 +153,7 @@ test.describe('quick search', () => {
       ['two-factor', 'Security'],
       ['other devices', 'Security'],
       ['chatgpt', 'Integrations'],
-      ['delete', 'Your data'],
+      ['imports', 'Your data'],
       ['dark', 'Appearance'],
     ]) {
       await field.fill(typed);
@@ -380,6 +380,19 @@ test.describe('quick search', () => {
     await expect(recent.getByRole('link')).toHaveCount(5);
   });
 
+  test('with file import switched off, "imports" finds no page', async ({page}) => {
+    await mockFileImportOff(page, API_URL);
+    const answered = page.waitForResponse(`${API_URL}/bank-imports`);
+    await page.goto('/');
+    await answered;
+    await expectLoaded(page);
+    const {field, layer, pages} = await openQuickSearch(page);
+    await field.fill('export');
+    await expect(pages.getByRole('link')).toHaveText(/Your data/);
+    await field.fill('imports');
+    await expect(layer).toContainText('No matches for "imports".');
+  });
+
   test('offline, pages and the latest transactions can be opened, and a search says why it waits', async ({
     page,
     context,
@@ -518,14 +531,26 @@ test.describe('while an answer is on its way', () => {
     await expect(page).toHaveURL(/\/transactions\?search=example$/);
   });
 
-  test('a press on a result of the text before opens that result', async ({page}) => {
-    const {field, transactions} = await openQuickSearch(page);
+  test('a press on a result of the text before opens that result, and on its count the transactions it counted', async ({
+    page,
+  }) => {
+    const {field, transactions, results} = await openQuickSearch(page);
     await field.fill('bookshop');
     await expect(transactions.getByRole('link')).toHaveCount(5);
     await stopTimers(page);
     await field.fill('example');
     await transactions.getByRole('link').first().click();
     await expect(page).toHaveURL(/transactionId=/);
+    await page.clock.resume();
+    await page.goto('/');
+    await openQuickSearch(page);
+    await field.fill('bookshop');
+    await expect(results).toHaveText('See all 7 transactions');
+    await stopTimers(page);
+    await field.fill('example');
+    await expect(results).toHaveText('See all 7 transactions');
+    await results.click();
+    await expect(page).toHaveURL(/\/transactions\?search=bookshop$/);
   });
 
   test('after no match, grey rows and then the merchant found show while the transactions are still on their way', async ({

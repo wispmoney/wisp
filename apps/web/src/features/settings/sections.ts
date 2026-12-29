@@ -39,6 +39,8 @@ const section = (
   alsoFoundBy,
 });
 
+export const IMPORTS_WORD = 'Imports';
+
 export const PROFILE_SECTION = section('profile', 'Profile', UserRound, [
   'Email',
   'Main currency',
@@ -57,7 +59,7 @@ export const SETTINGS_GROUPS: readonly {label: string; sections: readonly Settin
         'Sessions',
         'Log out other devices',
       ]),
-      section('data', 'Your data', Database, ['Export', 'Delete account', 'Imports']),
+      section('data', 'Your data', Database, ['Export', 'Delete account', IMPORTS_WORD]),
     ],
   },
   {
