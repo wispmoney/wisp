@@ -1,3 +1,4 @@
+import {TAG_COLORS} from '@wisp/contracts';
 import {
   ArrowDownUp,
   Bus,
@@ -50,6 +51,7 @@ import {Switch} from '@/components/core/switch';
 import {TabPanel, TabStrip, Tabs, TabsBone} from '@/components/core/tabs';
 import {RowTooltip, Tooltip} from '@/components/core/tooltip';
 import {Unfold} from '@/components/core/unfold';
+import {TagLabels} from '@/features/banking/components/row-signs';
 import {TagLabel} from '@/features/banking/components/tag-label';
 import {HttpError} from '@/utils/api';
 import {offlineReason} from '@/utils/offline-reason';
@@ -648,6 +650,8 @@ function TallPanelDemo() {
     </div>
   );
 }
+
+const EVERY_TAG = TAG_COLORS.map((color) => ({id: color, name: color, color}));
 
 const TAG_CHOICES: SearchItem[] = (
   [
@@ -1899,6 +1903,9 @@ export function Interactive() {
       <Chapter id='tooltips' title='Tooltips'>
         <Tooltip label='Copy reference'>
           <IconButton data-sample='tooltip-open' label='Copy reference' icon={<Copy />} />
+        </Tooltip>
+        <Tooltip label={<TagLabels tags={EVERY_TAG} />}>
+          <IconButton data-sample='tooltip-tags' label='Tags' icon={<Tag />} />
         </Tooltip>
         <div className='@container/rows pt-4'>
           <Row

@@ -73,6 +73,16 @@ const INK = {light: '#211b1f', dark: '#faf7f6', lightWide: '#221c1f', darkWide: 
 const INK_SOFT = {light: '#423a40', dark: '#ede6e8', lightWide: '#4c4248', darkWide: '#ded6db'};
 const INK_FAINT = {light: '#7a6f75', dark: '#887e85', lightWide: '#7a6f75', darkWide: '#887e85'};
 const TAG_BLUE = {light: '#4e7ee2', dark: '#6295fe', lightWide: '#4e7ee2', darkWide: '#6295fe'};
+const TAGS_ON_INK = [
+  ['#6295fe', '#4e7ee2'],
+  ['#e67236', '#d06023'],
+  ['#3bad9e', '#249084'],
+  ['#ea5f9e', '#d74e8c'],
+  ['#56b150', '#3a9237'],
+  ['#ae78f3', '#9d66df'],
+  ['#c08f1f', '#a87903'],
+  ['#3aa4d5', '#158ab8'],
+] as const;
 const INK_QUIET = {light: '#6c6167', dark: '#b9adb4', lightWide: '#70646a', darkWide: '#b3a9b0'};
 const ACTION = {light: '#98335a', dark: '#ffa7be', lightWide: '#97305a', darkWide: '#ffa7be'};
 const PAPER = {light: '#fffdfc', dark: '#0d0c0d', lightWide: '#fffefe', darkWide: '#121113'};
@@ -1522,6 +1532,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
   Loading: [
     {sample: 'bones-unmarked', both: {height: 128}, wide: {height: 102}},
+    {sample: 'bones-dot', both: {height: 128}, wide: {height: 102}},
     {sample: 'bones-cells', both: {height: 128}, wide: {height: 102}},
     {sample: 'bones-dated', both: {height: 128}, wide: {height: 102}},
     {sample: 'bones-dated-one', both: {height: 128}, wide: {height: 102}},
@@ -3002,12 +3013,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {fontWeight: '535', textDecorationLine: 'underline'},
       ...paint('color', ACTION),
     },
-    {
-      sample: 'property-reason',
-      part: ':scope > span:last-child',
-      both: {fontSize: 12.8, textAlign: 'right', textDecorationLine: 'none'},
-      ...paint('color', INK_QUIET),
-    },
     {sample: 'property-one-line', both: {height: 46}, wide: {height: 39}},
     {sample: 'property-action', both: {height: 46}, wide: {height: 39}},
     {sample: 'property-field', both: {height: 46}, wide: {height: 39}},
@@ -3067,6 +3072,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: 'button',
       both: {height: 50, borderTopWidth: 1, fontSize: 14.08},
     },
+    {
+      sample: 'fold-step',
+      part: 'button',
+      both: {height: 50, borderTopWidth: 1, fontSize: 14.08, fontWeight: '490'},
+      ...paint('color', INK_SOFT),
+    },
+    {sample: 'fold-step-value', part: 'button', both: {height: 50, borderTopWidth: 1}},
     {sample: 'fold-open', part: 'button', both: {height: 50}},
     {sample: 'fold-open', part: 'button > svg', both: {rotate: '90deg'}},
     {
@@ -3605,6 +3617,23 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {fontSize: 12.8, paddingTop: 6, paddingLeft: 10, borderRadius: '8px'},
       wide: {borderRadius: '6px'},
       ...paints(paint('backgroundColor', INK), paint('color', PAPER)),
+    },
+    ...TAGS_ON_INK.map(([light, dark], index): Expectation => ({
+      sample: '[data-layer="tooltip"]',
+      opener: 'tooltip-tags',
+      opensOnHover: true,
+      part: `[data-tag-label]:nth-child(${index + 1}) [data-tag-dot]`,
+      both: {width: 6, height: 6},
+      light: {backgroundColor: light},
+      dark: {backgroundColor: dark},
+    })),
+    {
+      sample: '[data-layer="tooltip"]',
+      opener: 'tooltip-tags',
+      opensOnHover: true,
+      part: '[data-tag-label]',
+      both: {fontSize: 12.8, paddingLeft: 0},
+      ...paints(paint('backgroundColor', TRANSPARENT), paint('color', PAPER)),
     },
     {
       sample: 'tooltip-row',

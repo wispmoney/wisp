@@ -21,7 +21,7 @@ export const paid = (
   categorySource: 'AI',
 });
 
-export const IBAN = 'NL91ABNA0417164300';
+const IBAN = 'NL91ABNA0417164300';
 export const withIban = (text: string) => `${text} ${IBAN}`;
 
 export const withIbans = (data: TestBankDataRequest): TestBankDataRequest => ({
