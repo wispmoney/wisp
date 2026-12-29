@@ -2114,7 +2114,7 @@
   --bar-above: calc(
     (var(--title-bar) - var(--text-sheet-title) * var(--text-sheet-title--line-height)) / 2
   );
-  --bar-saved: calc(var(--bar-above) - var(--spacing) * 2);
+  --bar-saved: calc(var(--bar-above) - var(--spacing) * 0.5);
 }
 
 @utility min-h-picker-list {
