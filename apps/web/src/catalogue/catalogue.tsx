@@ -1027,6 +1027,11 @@ export function Catalogue() {
               Select
             </Button>
           </Specimen>
+          <Specimen state='As tall as a filled button, to change places with it'>
+            <Button data-sample='text-filled-height' variant='text' height='filled'>
+              Choose file
+            </Button>
+          </Specimen>
           <Specimen state='Failed'>
             <Button data-sample='text-negative' variant='text' tone='negative'>
               Couldn&apos;t load them. Try again

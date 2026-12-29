@@ -727,6 +727,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'text-disabled', ...paint('color', INK_QUIET)},
     {sample: 'text-waiting', ...paint('color', INK_QUIET)},
     {sample: 'text-quiet', ...paint('color', INK_QUIET)},
+    {sample: 'text-filled-height', both: {height: 48}, wide: {height: 40}},
     {sample: 'text-negative', ...paint('color', COLOURS.negative)},
     {sample: 'text-ink', both: {opacity: '1'}, ...paint('color', INK)},
     {sample: 'text-ink-locked', both: {opacity: '0.5'}, ...paint('color', INK)},

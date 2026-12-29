@@ -365,7 +365,7 @@ test.describe('an open setup', () => {
       }
     }
 
-    test('a bank that gives the file on its website only leads with a link by email, which opens that step on a computer after logging in', async ({
+    test('a bank that gives the file on its website only leads with a link by email, then with the file once that is sent, and the link opens that step on a computer after logging in', async ({
       page,
       browser,
       freshAccount,
@@ -381,22 +381,35 @@ test.describe('an open setup', () => {
         'text',
       );
       const chooseFile = root.getByRole('button', {name: 'Choose file'});
-      const leading = root.locator('[data-variant="primary"]');
+      const linkInEveryState = chooseFile.locator('xpath=preceding-sibling::button');
+      const leads = async (name: 'link' | 'file') => {
+        const [first, second] = name === 'link' ? ['primary', 'text'] : ['text', 'primary'];
+        await expect(linkInEveryState).toHaveAttribute('data-variant', first);
+        await expect(chooseFile).toHaveAttribute('data-variant', second);
+      };
       const places = async () => {
-        const above = await boxOf(leading.locator('xpath=preceding-sibling::*[1]'));
-        const {y, width, height} = await boxOf(leading);
-        return {line: y - above.y, width, height, below: (await boxOf(chooseFile)).y - y};
+        const above = await boxOf(linkInEveryState.locator('xpath=preceding-sibling::*[1]'));
+        const [first, second] = [await boxOf(linkInEveryState), await boxOf(chooseFile)];
+        return {
+          line: first.y - above.y,
+          heights: [first.height, second.height],
+          below: second.y - first.y,
+          middles: [first, second].map(({x, width}) => Math.round(x + width / 2)),
+        };
       };
       const atFirst = await places();
 
       await errorReply(page, COMPUTER_LINK, {times: 1});
       await link.click();
       await expect(addDataPage(page).alert).toHaveText("Couldn't send the link. Try again.");
+      await leads('link');
+      expect(await places()).toEqual(atFirst);
 
       const release = await holdRequests(page, COMPUTER_LINK);
       try {
         await root.getByRole('button', {name: 'Try again'}).click();
         await expect(root.getByRole('button', {name: 'Sending…'})).toBeVisible();
+        await leads('link');
         expect(await places()).toEqual(atFirst);
       } finally {
         release();
@@ -407,11 +420,15 @@ test.describe('an open setup', () => {
       const sent = root.getByRole('button', {name: 'Link sent', exact: true});
       await expect(sent).toBeFocused();
       await expect(sent).toHaveAttribute('aria-disabled', 'true');
+      await leads('file');
       expect(await places()).toEqual(atFirst);
       await skipClock(page, '00:04');
       await expect(root.getByRole('button', {name: /^Resend in \d+s$/})).toBeFocused();
       expect(await places()).toEqual(atFirst);
       await skipClock(page, '01:00');
+      await expect(root.getByRole('button', {name: 'Resend email'})).toBeFocused();
+      await leads('file');
+      expect(await places()).toEqual(atFirst);
       const again = page.waitForResponse(COMPUTER_LINK);
       await root.getByRole('button', {name: 'Resend email'}).click();
       expect((await again).ok()).toBe(true);
