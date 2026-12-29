@@ -7,7 +7,7 @@ export function UrgentDot({className, ...props}: ComponentProps<'i'>) {
     <i
       aria-hidden
       className={cn(
-        'size-urgent-dot shrink-0 rounded-full bg-negative ring-2 ring-paper',
+        'block size-urgent-dot shrink-0 rounded-full bg-negative ring-2 ring-paper',
         className,
       )}
       {...props}

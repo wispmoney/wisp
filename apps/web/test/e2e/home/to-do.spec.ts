@@ -277,7 +277,7 @@ for (const width of [320, 390, 1000, 1440])
     await page.setViewportSize({width, height: 844});
     for (const bank of MANY) await bankData(bank);
     await page.goto('/');
-    const {button, rows, open, panel} = toDo(page);
+    const {button, icon, dot, rows, open, panel} = toDo(page);
     await expect(button).toHaveAccessibleName('To do, 5 open, 4 urgent');
     await expectLoaded(page);
     const settings = await boxOf(sidebar(page).settings.filter({visible: true}));
@@ -285,8 +285,8 @@ for (const width of [320, 390, 1000, 1440])
     expect(place.y + place.height / 2).toBeCloseTo(settings.y + settings.height / 2, 0);
     expect(settings.x).toBeGreaterThanOrEqual(place.x + place.width);
     const dotOnIcon = async () => {
-      const [icon, dot] = [await boxOf(button.locator('svg')), await boxOf(button.locator('i'))];
-      return {right: dot.x - icon.x, down: dot.y - icon.y, icon: icon.width, dot: dot.width};
+      const [drawn, mark] = [await boxOf(icon), await boxOf(dot)];
+      return {right: mark.x - drawn.x, down: mark.y - drawn.y, icon: drawn.width, dot: mark.width};
     };
     const usual = await dotOnIcon();
     await open();
