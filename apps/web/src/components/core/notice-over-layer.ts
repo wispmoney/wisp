@@ -1,0 +1,95 @@
+import {hasKeyboard} from '@/hooks/use-height-above-keyboard';
+
+const LIFT = '--notice-over-layer';
+const BUTTONS = '[data-layer-buttons], [data-variant="primary"], [data-variant="negative"]';
+
+type Box = {left: number; right: number; top: number; bottom: number};
+
+const buttonsIn = (layer: HTMLElement) => [...layer.querySelectorAll<HTMLElement>(BUTTONS)];
+
+const moveSinceRest = (layer: HTMLElement) =>
+  layer.dataset.layer === 'sheet' ? layer.getBoundingClientRect().top - layer.offsetTop : 0;
+
+function boxAtRest(part: HTMLElement, move: number): Box {
+  const {left, right, top, bottom} = part.getBoundingClientRect();
+  return {left, right, top: top - move, bottom: bottom - move};
+}
+
+function bottomClearOf(boxes: Box[], notice: Box, gap: number) {
+  const height = notice.bottom - notice.top;
+  return boxes
+    .filter(
+      ({left, right, top, bottom}) => bottom > top && left < notice.right && right > notice.left,
+    )
+    .sort((a, b) => b.bottom - a.bottom)
+    .reduce(
+      (lowest, {top, bottom}) =>
+        top < lowest + gap && bottom > lowest - height ? top - gap : lowest,
+      notice.bottom,
+    );
+}
+
+function place(notices: HTMLElement, layers: readonly HTMLElement[]) {
+  notices.style.removeProperty(LIFT);
+  const notice = notices.getBoundingClientRect();
+  const {marginTop} = getComputedStyle(notices);
+  const gap = parseFloat(
+    getComputedStyle(document.documentElement).getPropertyValue('--spacing-dock-gap'),
+  );
+  const viewTop = hasKeyboard() ? window.visualViewport!.offsetTop : 0;
+  const highest = viewTop + parseFloat(marginTop) + notice.height;
+
+  const placed = layers.map((layer) => {
+    const move = moveSinceRest(layer);
+    return {
+      sheet: boxAtRest(layer, move),
+      buttons: buttonsIn(layer).map((button) => boxAtRest(button, move)),
+    };
+  });
+  const aboveSheets = bottomClearOf(
+    placed.map(({sheet}) => sheet),
+    notice,
+    gap,
+  );
+  const aboveButtons = () =>
+    bottomClearOf(
+      placed.flatMap(({buttons}) => buttons),
+      notice,
+      gap,
+    );
+  const bottom = Math.max(highest, aboveSheets < highest ? aboveButtons() : aboveSheets);
+  notices.style.setProperty(LIFT, `${window.innerHeight - bottom}px`);
+}
+
+export function placesNoticesOver(notices: HTMLElement, layers: readonly HTMLElement[]) {
+  const follow = () => place(notices, layers);
+  const sizes = new ResizeObserver(follow);
+  const observeSizes = () => {
+    sizes.disconnect();
+    for (const part of [notices, ...layers.flatMap((layer) => [layer, ...buttonsIn(layer)])])
+      sizes.observe(part);
+  };
+  const contents = new MutationObserver(() => {
+    observeSizes();
+    follow();
+  });
+  const styles = new MutationObserver(follow);
+
+  follow();
+  observeSizes();
+  for (const layer of layers) {
+    contents.observe(layer, {childList: true, subtree: true});
+    for (const part of [layer, layer.parentElement!])
+      styles.observe(part, {attributeFilter: ['style']});
+    layer.addEventListener('scroll', follow, {capture: true, passive: true});
+  }
+  window.addEventListener('resize', follow);
+  return () => {
+    sizes.disconnect();
+    contents.disconnect();
+    styles.disconnect();
+    for (const layer of layers) layer.removeEventListener('scroll', follow, {capture: true});
+    window.removeEventListener('resize', follow);
+    notices.style.removeProperty(LIFT);
+  };
+}

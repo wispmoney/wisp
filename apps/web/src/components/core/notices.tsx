@@ -1,6 +1,14 @@
 import {Toast} from '@base-ui/react/toast';
 import {CircleAlert, LoaderCircle, TriangleAlert, X} from 'lucide-react';
-import {type CSSProperties, useEffect, useState, useSyncExternalStore} from 'react';
+import {
+  type CSSProperties,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
 import {useSpaceBelowView} from '@/hooks/use-height-above-keyboard';
 import {cn} from '@/utils/cn';
@@ -8,7 +16,9 @@ import {cn} from '@/utils/cn';
 import {Button} from './button';
 import {IconButton} from './icon-button';
 import {type NoticeData, isReplaced, noticeManager} from './notice';
-import {useLayerOpen} from './page-marks';
+import {placesNoticesOver} from './notice-over-layer';
+import {useOpenLayers} from './page-marks';
+import {useWide} from './use-wide';
 
 const PLAIN_TIMEOUT = 4000;
 const MUST_BE_READ_TIMEOUT = 6000;
@@ -32,13 +42,15 @@ const timeoutOf = (data: NoticeData) => (mustBeRead(data) ? MUST_BE_READ_TIMEOUT
 
 export function Notices({aboveDock = false}: {aboveDock?: boolean}) {
   const spaceBelow = useSpaceBelowView();
+  const viewport = useRef<HTMLDivElement>(null);
 
   return (
     <Toast.Provider toastManager={noticeManager} timeout={0} limit={Infinity}>
       <Toast.Portal>
         <Toast.Viewport
+          ref={viewport}
           data-notices={aboveDock ? 'above-dock' : 'at-edge'}
-          className='max-w-notice pointer-events-auto fixed inset-x-3 bottom-[calc(var(--spacing-notice-lift)+env(safe-area-inset-bottom))] z-60 mx-auto w-fit rounded-notice focus-ring focus-outside wide:inset-x-6.5 wide:mr-0'
+          className='max-w-notice pointer-events-auto fixed inset-x-3 bottom-[var(--notice-over-layer,calc(var(--spacing-notice-lift)+env(safe-area-inset-bottom)))] z-60 mx-auto mt-[max(env(safe-area-inset-top),var(--spacing-dock-gap))] w-fit rounded-notice focus-ring focus-outside wide:inset-x-6.5 wide:mr-0'
           style={
             spaceBelow === null
               ? undefined
@@ -47,16 +59,19 @@ export function Notices({aboveDock = false}: {aboveDock?: boolean}) {
                 } as CSSProperties)
           }
         >
-          <NoticeList />
+          <NoticeList viewport={viewport} />
         </Toast.Viewport>
       </Toast.Portal>
     </Toast.Provider>
   );
 }
 
-function NoticeList() {
+function NoticeList({viewport}: {viewport: RefObject<HTMLElement | null>}) {
   const {toasts, update, close} = Toast.useToastManager<NoticeData>();
-  const isLayerOpen = useLayerOpen();
+  const layers = useOpenLayers();
+  const isLayerOpen = layers.length > 0;
+  const spaceBelow = useSpaceBelowView();
+  const wide = useWide();
   const isPageHidden = usePageHidden();
   const [current] = toasts
     .filter(
@@ -73,6 +88,11 @@ function NoticeList() {
   );
   const shown = current ?? leaving;
   if (shown?.id !== view?.id) setView(shown ? {id: shown.id, fadesIn: view === null} : null);
+
+  const isAnyShown = shown !== undefined;
+  useLayoutEffect(() => {
+    if (isLayerOpen && isAnyShown && !wide) return placesNoticesOver(viewport.current!, layers);
+  }, [layers, isLayerOpen, isAnyShown, wide, spaceBelow, viewport]);
 
   const waitsUnseen = (toast: ShownNotice) =>
     toast !== current && (isLayerOpen || mustBeRead(dataOf(toast)));
