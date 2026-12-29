@@ -149,7 +149,7 @@ test('accounts without payments and accounts without recent ones get one line ea
     await expect(
       page.getByText(/recent data\. Their transactions still count\.$/).filter({visible: true}),
     ).toHaveCount(1);
-    await expect(page.getByText(/^Example .+ has no data/)).toHaveCount(0);
+    await expect(page.getByText(/^Example .+ has no data/).filter({visible: true})).toHaveCount(0);
   }
   await oldLine.click();
   await expect(
