@@ -18,6 +18,7 @@ import {
   bankConnectionsQueryOptions,
   useGetAllBankConnections,
 } from '@/features/banking/api/use-get-all-bank-connections';
+import {AllHiddenMessage} from '@/features/banking/components/all-hidden-message';
 import {FirstFetchFailedMessage} from '@/features/banking/components/first-fetch-failed';
 import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
 import {attentionCount, coveredThroughOf} from '@/features/banking/utils/account-freshness';
@@ -175,6 +176,7 @@ function Accounts({search}: AccountsPageProps) {
       return <FirstFetchMessage page='accounts' connections={state.connections} />;
     if (state.is === 'bankFailed')
       return <FirstFetchFailedMessage page='accounts' connections={state.connections} />;
+    if (state.is === 'allHidden') return <AllHiddenMessage page='accounts' />;
     if (isBlank && isFailureNamed) return bankFailure;
     if (isBlank || state.is === 'nothing') return <AddFirstData page='accounts' />;
     if (recalculating) return <RecalculatingTotals currency={state.currency} />;

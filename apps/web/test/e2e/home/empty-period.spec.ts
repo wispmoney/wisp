@@ -321,7 +321,8 @@ test('a hidden account’s balance counts for none of the shown accounts, on Acc
   );
   expect(hidden.status()).toBe(200);
   await page.goto('/trends?view=balance&period=2026-10-01');
-  await expect(balance).toContainText('No balance for these days');
+  await expect(balance).toContainText('No balance yet');
+  await expect(balance.getByTestId('chart-room')).toHaveCount(0);
   await expect(byAccount).toHaveCount(0);
   await page.goto('/accounts');
   await expect(main.getByRole('button', {name: /Hidden accounts/})).toBeVisible();

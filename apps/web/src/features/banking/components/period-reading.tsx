@@ -149,6 +149,7 @@ export function PeriodReading({
       <EmptyChart
         {...nothing}
         room={head}
+        hasNoChart={hasNoLine}
         dates={daysBetween(period.start, period.end).map((date) => ({
           key: date,
           label: nameOf(date),

@@ -4,7 +4,7 @@ import {Comparison, DeltaBone} from '@/features/banking/components/spending-comp
 import {useHasLine} from '@/features/banking/hooks/use-has-line';
 import {periodDrill} from '@/features/banking/utils/drill-links';
 import {noBalanceIn} from '@/features/banking/utils/empty-period';
-import {hasTotalOf, withoutRate} from '@/features/banking/utils/known-accounts';
+import {hasBalanceOf, hasTotalOf, withoutRate} from '@/features/banking/utils/known-accounts';
 import {POINT_TABLES, reportLineRoom, transactionsIn} from '@/features/banking/utils/line-room';
 import {lacksRateFor, noTotal} from '@/features/banking/utils/missing-rates';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
@@ -93,11 +93,21 @@ export function BalanceReading(figures: ReadingProps) {
   const days = known && balanceDays(known, period, {compared, today});
   const lacksEveryRate =
     days?.counted?.lacksRate === true && days.days.every(({through}) => through === null);
+  const lacksBalance = known !== undefined && !known.hasBalance;
+  const counted = known?.scope.bankAccountIds ?? [];
   const hasLine = useHasLine({
-    isAsked: lacksEveryRate,
-    hasLineIn: ({periods}) => hasTotalOf(periods, known?.scope.bankAccountIds ?? []),
+    isAsked: lacksEveryRate || lacksBalance,
+    hasLineIn: ({periods}) => hasTotalOf(periods, counted),
+  });
+  const hasBalanceEver = useHasLine({
+    isAsked: lacksBalance,
+    hasLineIn: ({periods}) => hasBalanceOf(periods, counted),
   });
   const reading = hasLine === undefined ? undefined : days;
+  const noBalance =
+    reading && lacksBalance
+      ? noBalanceIn({isRunning: period.isRunning || hasBalanceEver === false})
+      : undefined;
   const currency = known?.baseCurrency ?? null;
   const nameOf =
     interval === 'day' ? dayLabel : (date: string) => datedRangeLabel(date, date, today);
@@ -141,7 +151,7 @@ export function BalanceReading(figures: ReadingProps) {
       pickedDay={pickedDay}
       isRoomKnown={isRoomKnown}
       zero='when-near'
-      nothing={figures.nothing ?? (known && !known.hasBalance ? noBalanceIn(period) : undefined)}
+      nothing={figures.nothing ?? noBalance}
       pageStep={interval === 'day' ? 7 : undefined}
       isDated={interval !== 'day'}
       nameOf={nameOf}

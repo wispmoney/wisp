@@ -422,6 +422,31 @@ test('without an exchange rate for an account the balance says why it has no tot
   );
 });
 
+test('a month without a balance says so and keeps the chart’s place when another month has one', async ({
+  page,
+  bankData,
+}) => {
+  await worstCaseReply(page, '**/bank-transactions/balance-trend?**', async (route) => {
+    const response = await route.fetch();
+    const trend = (await response.json()) as ScopedBankBalanceTrend;
+    const periods = trend.periods.map((period) =>
+      period.end.startsWith('2026-03')
+        ? {
+            ...period,
+            total: null,
+            accounts: period.accounts.map((one) => ({...one, balance: null, ownBalance: null})),
+          }
+        : period,
+    );
+    await fulfillJson<ScopedBankBalanceTrend>(route, {...trend, periods}, response);
+  });
+  await openReport(page, bankData, `view=balance&${MARCH}`);
+  const {region, chart} = viewed(page, 'balance');
+  await expect(region).toContainText('No balance for these days');
+  await expect(region.getByTestId('chart-room')).toHaveCount(1);
+  await expect(chart).toHaveCount(0);
+});
+
 test('when the banks can’t be read, every view still shows its figures, and an account in another currency only what is known of it', async ({
   page,
   bankData,
