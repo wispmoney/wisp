@@ -1,8 +1,18 @@
-import type {ReportingCurrency, TestBankAccountInput} from '@wisp/contracts';
+import type {
+  ReportingCurrency,
+  ScopedBankBalanceTrend,
+  TestBankAccountInput,
+} from '@wisp/contracts';
 import {format, parseISO, subDays} from 'date-fns';
 
 import {API_URL, APP_ORIGIN_HEADERS, accountsPage, expect, home, test} from '../../fixtures';
-import {SETTLED_REPORTING_CURRENCY, mockApi, mockBankRefresh} from '../../utils/api-mocks';
+import {
+  SETTLED_REPORTING_CURRENCY,
+  fulfillJson,
+  mockApi,
+  mockBankRefresh,
+  worstCaseReply,
+} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, wheelIntoView} from '../../utils/layout';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 
@@ -267,7 +277,12 @@ test('a total without any day of data before it has no chart or ranges, also whi
     bankName: 'Example Bank',
     accounts: [
       {name: 'Example Checking', balance: '1000.00'},
-      {name: 'Example Pounds', currency: 'GBP'},
+      {
+        name: 'Example Pounds',
+        currency: 'GBP',
+        transactionsFetchedThrough: daysAgo(2),
+        transactions: PAYMENTS,
+      },
     ],
   });
   const settings = {...SETTLED_REPORTING_CURRENCY, connectedCurrencies: ['EUR', 'GBP']};
@@ -285,6 +300,54 @@ test('a total without any day of data before it has no chart or ranges, also whi
     setupRequired: true,
   });
   await page.reload();
+  await expect(page.getByText('Which currency should totals use?')).toBeVisible();
+  await expect(totalFigure).toHaveText('€1,000.00');
+  await expect(balanceRange(total)).toHaveCount(0);
+  await expect(total.getByTestId('chart-room')).toHaveCount(0);
+});
+
+test('while a main currency has to be chosen, a total beside an account that once held another currency has no chart or ranges', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    bankName: 'Example Bank',
+    accounts: [
+      {...SHOWN, transactionsFetchedThrough: daysAgo(2)},
+      {
+        name: 'Example Pounds',
+        currency: 'GBP',
+        balance: '0.00',
+        transactionsFetchedThrough: daysAgo(2),
+        transactions: [
+          {amount: '50.00', bookingDate: daysAgo(70)},
+          {amount: '-50.00', bookingDate: daysAgo(5)},
+        ],
+      },
+    ],
+  });
+  await mockApi<ReportingCurrency>(page, `${API_URL}/reporting-currency`, {
+    ...SETTLED_REPORTING_CURRENCY,
+    connectedCurrencies: ['EUR', 'GBP'],
+    currency: null,
+    setupRequired: true,
+  });
+  await worstCaseReply(page, '**/bank-transactions/balance-trend?**', async (route) => {
+    const response = await route.fetch();
+    const trend = (await response.json()) as ScopedBankBalanceTrend;
+    const periods = trend.periods.map((period) => ({
+      ...period,
+      total: null,
+      accounts: period.accounts.map((account) => ({...account, balance: null})),
+    }));
+    await fulfillJson<ScopedBankBalanceTrend>(
+      route,
+      {...trend, baseCurrency: null, periods},
+      response,
+    );
+  });
+  await page.goto('/accounts');
+  const {total, balanceRange, totalFigure} = accountsPage(page);
   await expect(page.getByText('Which currency should totals use?')).toBeVisible();
   await expect(totalFigure).toHaveText('€1,000.00');
   await expect(balanceRange(total)).toHaveCount(0);
