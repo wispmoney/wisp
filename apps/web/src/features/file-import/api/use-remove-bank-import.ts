@@ -1,4 +1,5 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
+import type {BankImportList} from '@wisp/contracts';
 
 import {api} from '@/utils/api';
 import {readAfterLostAnswer} from '@/utils/unconfirmed-write';
@@ -13,8 +14,9 @@ export function useRemoveBankImport() {
       try {
         await api.delete<null>(`/bank-imports/${importId}`, undefined, {failsInPlace: true});
       } catch (error) {
-        const {imports} = await readAfterLostAnswer(error, readBankImports);
-        if (imports.some(({id}) => id === importId)) throw new Error('The import was not deleted.');
+        const isGone = ({imports}: BankImportList) => imports.every(({id}) => id !== importId);
+        const list = await readAfterLostAnswer(error, readBankImports, isGone);
+        if (!isGone(list)) throw new Error('The import was not deleted.');
       }
     },
     onSuccess: (_, importId) => {

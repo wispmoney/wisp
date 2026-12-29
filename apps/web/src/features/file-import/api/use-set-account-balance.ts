@@ -1,5 +1,6 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 import {
+  type Account,
   BANK_CONNECTION_ERROR_COPY,
   type BankAccount,
   type BankConnection,
@@ -11,10 +12,20 @@ import {
   readBankConnections,
   storeBankAccount,
 } from '@/features/banking/api/use-get-all-bank-connections';
+import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {api} from '@/utils/api';
-import {readAfterLostAnswer} from '@/utils/unconfirmed-write';
+import {dayIn} from '@/utils/time-zones';
+import {readAfterLostAnswer, unconfirmed} from '@/utils/unconfirmed-write';
 
 import {invalidateAfterImportChange} from './use-bank-imports';
+
+function mayHoldEntry(account: BankAccount | undefined, enteredOn: string) {
+  const {balanceSource, balanceSourceDate} = account ?? {};
+  if (!balanceSourceDate) return false;
+  return balanceSource === 'stated'
+    ? balanceSourceDate >= enteredOn
+    : balanceSourceDate > enteredOn;
+}
 
 export function useSetAccountBalance({failsInPlace = false} = {}) {
   const queryClient = useQueryClient();
@@ -27,6 +38,8 @@ export function useSetAccountBalance({failsInPlace = false} = {}) {
         connectionOf(queryClient.getQueryData(bankQueryKeys.connections)) ??
         connectionOf(await readBankConnections());
       if (!connectionId) throw new AccountGoneError();
+      const owner = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
+      const enteredOn = dayIn(owner?.timeZone);
       try {
         return await api.put<BankAccount>(
           `/bank-connections/${connectionId}/accounts/${accountId}/balance`,
@@ -34,13 +47,18 @@ export function useSetAccountBalance({failsInPlace = false} = {}) {
           {failsInPlace},
         );
       } catch (error) {
-        const connections = await readAfterLostAnswer(error, readBankConnections);
-        const account = connections
-          .flatMap(({bankAccounts}) => bankAccounts)
-          .find(({id}) => id === accountId);
+        const accountIn = (connections: BankConnection[]) =>
+          connections.flatMap(({bankAccounts}) => bankAccounts).find(({id}) => id === accountId);
+        const account = accountIn(
+          await readAfterLostAnswer(error, readBankConnections, (connections) =>
+            mayHoldEntry(accountIn(connections), enteredOn),
+          ),
+        );
         if (!account) throw new AccountGoneError();
-        if (Number(account.currentBalanceAmount ?? NaN) !== Number(amount))
-          throw new Error('The balance was not saved.');
+        if (!mayHoldEntry(account, enteredOn)) throw new Error('The balance was not saved.');
+        const isEntry = account.balanceSource === 'stated';
+        if (!isEntry || Number(account.currentBalanceAmount) !== Number(amount))
+          throw unconfirmed(error);
         return account;
       }
     },
