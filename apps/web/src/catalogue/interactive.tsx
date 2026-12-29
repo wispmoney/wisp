@@ -623,7 +623,6 @@ function TallPanelDemo() {
   );
 }
 
-const always = () => true;
 const EVERY_TAG = TAG_COLORS.map((color) => ({id: color, name: color, color}));
 
 const TAG_CHOICES: SearchItem[] = (
@@ -1874,7 +1873,7 @@ export function Interactive() {
         <Tooltip label='Copy reference'>
           <IconButton data-sample='tooltip-open' label='Copy reference' icon={<Copy />} />
         </Tooltip>
-        <Tooltip label={<TagLabels tags={EVERY_TAG} />} addsTo={always}>
+        <Tooltip label={<TagLabels tags={EVERY_TAG} />}>
           <IconButton data-sample='tooltip-tags' label='Tags' icon={<Tag />} />
         </Tooltip>
         <div className='@container/rows pt-4'>
@@ -1884,7 +1883,7 @@ export function Interactive() {
             title={
               <span>
                 Example Shop
-                <RowTooltip label='Pending' addsTo={always} />
+                <RowTooltip label='Pending' />
               </span>
             }
             detail='Groceries'

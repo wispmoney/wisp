@@ -230,18 +230,6 @@ test("a row's signs say what they are under the pointer, and all together a mome
             ],
           },
           {amount: '-18.00', bookingDate: '2026-10-11', description: 'Example Museum'},
-          {
-            amount: '-32.00',
-            bookingDate: '2026-10-10',
-            description: 'Example Pharmacy',
-            tags: [{name: LONG_TAG, color: 'violet'}],
-          },
-          {
-            amount: '-7.50',
-            bookingDate: '2026-10-09',
-            description: 'Example Bakery',
-            tags: [{name: 'Gym', color: 'teal'}],
-          },
         ],
       },
     ],
@@ -255,7 +243,6 @@ test("a row's signs say what they are under the pointer, and all together a mome
     }));
     await fulfillJson<BankTransactionsResponse>(route, {...reply, transactions}, response);
   });
-  await page.clock.install();
   await page.goto('/transactions');
   const hotel = transactionRow(page, 'Example Hotel');
   const bubble = page.locator('[data-layer=tooltip]');
@@ -277,15 +264,6 @@ test("a row's signs say what they are under the pointer, and all together a mome
     await page.mouse.move(0, 0);
     await expect(bubble).toHaveCount(0);
   }
-
-  const tagsOf = (name: string) =>
-    transactionRow(page, name).open.locator('[data-sign=tags]').filter({visible: true});
-  await tagsOf('Example Pharmacy').hover();
-  await expect(bubble).toHaveText(LONG_TAG);
-  await tagsOf('Example Bakery').hover();
-  await expect(bubble).toHaveCount(0);
-  await runClock(page, TOOLTIP_WAIT_MS);
-  await expect(bubble).toHaveCount(0);
 
   const details = transactionDetails(page);
   await transactionRow(page, 'Example Museum').open.click();
@@ -311,4 +289,54 @@ test("a row's signs say what they are under the pointer, and all together a mome
   await atLargeText(page, async () => {
     expect(await wholeSigns(hotel.open)).toEqual(['pending', 'note', 'tags']);
   });
+});
+
+test('a single tag opens a tooltip under the pointer and by keyboard only while its name is cut off', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    accounts: [
+      {
+        transactionsFetchedThrough: '2026-10-12',
+        transactions: [
+          {
+            amount: '-32.00',
+            bookingDate: '2026-10-10',
+            description: 'Example Pharmacy',
+            tags: [{name: LONG_TAG, color: 'violet'}],
+          },
+          {
+            amount: '-7.50',
+            bookingDate: '2026-10-09',
+            description: 'Example Bakery',
+            tags: [{name: 'Gym', color: 'teal'}],
+          },
+        ],
+      },
+    ],
+  });
+  await page.clock.install();
+  await page.goto('/transactions');
+  const bubble = page.locator('[data-layer=tooltip]');
+  const cut = transactionRow(page, 'Example Pharmacy').open;
+  const whole = transactionRow(page, 'Example Bakery').open;
+  const tagsOf = (row: Locator) => row.locator('[data-sign=tags]').filter({visible: true});
+
+  await tagsOf(cut).hover();
+  await expect(bubble).toHaveText(LONG_TAG);
+  await tagsOf(whole).hover();
+  await runClock(page, TOOLTIP_WAIT_MS);
+  await expect(bubble).toHaveCount(0);
+
+  await page.mouse.move(0, 0);
+  await cut.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(cut).toBeFocused();
+  await expect(bubble).toHaveText(LONG_TAG);
+  await page.keyboard.press('Tab');
+  await expect(whole).toBeFocused();
+  await runClock(page, TOOLTIP_WAIT_MS);
+  await expect(bubble).toHaveCount(0);
 });

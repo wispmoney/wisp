@@ -89,11 +89,11 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 
 ## Marks
 
-A round mark starts a row and only decorates. One shared part draws each kind.
+A round mark starts a row and only decorates. One part draws each kind.
 
-- **A payment or a merchant** (`PaymentMark`, `MerchantMark`), wherever a row can show a logo: the logo always wins, in its own colours, with a thin ring so a white one has an edge. Without one, the circle is solid in the category's colour, light in the dark theme, to weigh as much as a logo. A payment has its category's icon on it, a merchant the first letter or digit of its name, in its main category's colour. Without a category the circle is grey: a payment has a question mark, a merchant keeps its letter, also in Categorize. Payments outside Wisp have none.
+- **A payment or a merchant** (`PaymentMark`, `MerchantMark`), wherever a row can show a logo: the logo wins, in its own colours, with a thin ring so a white one has an edge. Without one, the circle is solid in the category's colour, light in the dark theme, to weigh like a logo. A payment has its category's icon on it, a merchant the first letter or digit of its name, in its main category's colour. Without a category it is grey: a payment has a question mark, a merchant keeps its letter, also in Categorize. Payments outside Wisp have none.
 - **A category by itself** (`CategoryMark`): its icon in its own colour on a pale circle.
-- **A tag** is a small neutral label, its name after a dot in its colour (`TagLabel`). Without room for names, an icon in the first tag's colour stands for them, with their number from two on. The list of tags has that icon on a pale circle (`TagMark`).
+- **A tag** is a small neutral label, its name after a dot in its colour (`TagLabel`). In tooltips, only dot and name; one shown whole opens none. Without room, an icon in the first tag's colour stands for tags, with their number from two on. The tag list has it on a pale circle (`TagMark`).
 - **An account** has its bank's logo, or its initials; under its bank's heading, its type's icon.
 
 ## Transactions
