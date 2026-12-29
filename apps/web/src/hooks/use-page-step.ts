@@ -39,8 +39,14 @@ export function usePageStep(isInApp: boolean): PageStep {
   });
   const route = useMatches({select: (matches) => matches[matches.length - 1].routeId});
   const page = isInApp ? {index, screen, route} : null;
-  const [shown, setShown] = useState<PageStep & {page: Page | null}>({page, way: null});
-  if (!isSamePage(shown.page, page))
-    setShown({page, way: page && shown.page && wayTo(page, shown.page)});
-  return shown;
+  const [shown, setShown] = useState<{page: Page | null; step: PageStep}>({
+    page,
+    step: {way: null},
+  });
+  if (!isSamePage(shown.page, page)) {
+    const way = page && shown.page && wayTo(page, shown.page);
+    const isReplaced = page?.index === shown.page?.index;
+    setShown({page, step: isReplaced && !way ? shown.step : {way}});
+  }
+  return shown.step;
 }

@@ -34,7 +34,7 @@ import {
   expectLoaded,
   setBottomInset,
 } from '../../utils/layout';
-import {recordPageMoves} from '../../utils/page-moves';
+import {countDoubleMoves, recordPageMoves} from '../../utils/page-moves';
 import {importStatements, statementFile} from '../../utils/statement-files';
 import {watchSteps} from '../../utils/steps';
 import {toasts} from '../../utils/toasts';
@@ -377,12 +377,13 @@ test.describe('Add data', () => {
     await expect(page).toHaveURL(/\/accounts$/);
 
     await mockFileImport(page, {imports: []});
-    const moves = await recordPageMoves(page);
+    const doubleMoves = await countDoubleMoves(page);
     await page.reload();
     await expectLoaded(page);
     await page.evaluate((count) => history.go(count), steps);
     await expect(heading('Add data')).toBeVisible();
-    expect(await moves()).toEqual(['from the right']);
+    await nextFrames(page);
+    expect(await doubleMoves()).toBe(0);
   });
 
   test('a file dropped on another page stays open when an import still being removed is gone', async ({

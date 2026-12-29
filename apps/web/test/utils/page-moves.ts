@@ -5,6 +5,7 @@ type Side = 'from the right' | 'from the left';
 declare global {
   interface Window {
     pageMoves?: Side[];
+    doubleMoves?: number;
   }
 }
 
@@ -27,4 +28,16 @@ export async function recordPageMoves(page: Page) {
           );
         }),
     );
+}
+
+export async function countDoubleMoves(page: Page) {
+  await page.addInitScript(() => {
+    window.doubleMoves = 0;
+    document.addEventListener('animationstart', ({target}) => {
+      if (!(target instanceof Element) || !target.matches('[data-page-movement]')) return;
+      const step = target.closest('[data-step]');
+      if (step?.getAnimations().length) window.doubleMoves! += 1;
+    });
+  });
+  return () => page.evaluate(() => window.doubleMoves);
 }
