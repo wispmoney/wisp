@@ -16,7 +16,14 @@ import {roomToStay} from '@/utils/page-scroller';
 
 import {useCalendarRows} from '../hooks/use-calendar-rows';
 import {useLights} from '../hooks/use-lights';
-import {KIND_PLACE, NOTE_PLACE, SUMMARY_ROW, TOTAL_PLACE, TOTAL_ROOM} from '../schedule-look';
+import {
+  KIND_PLACE,
+  NOTE_PLACE,
+  PAYMENTS_IN_A_DAY,
+  SUMMARY_ROW,
+  TOTAL_PLACE,
+  TOTAL_ROOM,
+} from '../schedule-look';
 import type {RecurringSearch} from '../types/recurring-search';
 import {type KindSchedule, type Schedule, itemsOn} from '../utils/schedule';
 import {windowOf} from '../utils/window';
@@ -36,7 +43,6 @@ const SUMMARY = {
   EXPENSE: 'Bills in the next 30 days',
   INCOME: 'Income in the next 30 days',
 } as const;
-const BONES = [1, 2, 1, 1, 2, 1];
 
 type SchedulePageProps = {
   isOutline?: boolean;
@@ -135,7 +141,7 @@ export function SchedulePage({
       recalculating={recalculating}
     />
   ) : (
-    <ListBones counts={BONES} />
+    <ListBones counts={PAYMENTS_IN_A_DAY} />
   );
   const longest =
     schedule && currency

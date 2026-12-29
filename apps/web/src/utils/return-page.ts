@@ -41,7 +41,6 @@ export function keepPageForLogin({href}: {href: string}) {
 export function forgetReturnPage() {
   writeStorage('session', RETURN_PAGE_KEY, null);
   writeStorage('session', SETTINGS_PATH_KEY, null);
-  keepTabAccount(null);
 }
 
 function storedReturnPage() {
@@ -53,7 +52,8 @@ function storedReturnPage() {
   }
 }
 
-export const isReturning = (accountId: string) => storedReturnPage()?.accountId === accountId;
+export const storedTabAccountId = () =>
+  readStorage('session', TAB_ACCOUNT_KEY) ?? storedReturnPage()?.accountId ?? null;
 
 export function returnAddressOf(accountId: string) {
   const settingsPath = readStorage('session', SETTINGS_PATH_KEY) ?? undefined;

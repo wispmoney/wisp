@@ -55,7 +55,7 @@ export function AppShell({children}: {children: ReactNode}) {
           }}
           scrollbarProps={{className: 'z-30'}}
         >
-          <div ref={pageStart} aria-hidden className='-mb-px h-px' />
+          <div ref={pageStart} aria-hidden className='absolute inset-x-0 top-0 h-px' />
           <div ref={setPageTop} className='contents' />
           <InAppContext value={true}>{children}</InAppContext>
         </ScrollArea>

@@ -47,7 +47,7 @@ export function TrendsHeader({
     <div
       ref={ref}
       data-opener-part='header'
-      className='pinned-paper top-0 z-20 pb-2 short:top-auto'
+      className='pinned-paper pinned-first z-20 pb-2 short:top-auto'
     >
       <header className='flex max-md:pb-px wide:pb-2'>
         <TitleLine

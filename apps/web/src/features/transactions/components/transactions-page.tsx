@@ -517,7 +517,7 @@ function Ledger({searchParams: asked}: PageProps) {
         data-testid='transactions-toolbar'
         inert={picking || undefined}
         className={cn(
-          'pinned-paper top-0 z-20 pt-2 pb-1 [--pinned-rise:0px] short:top-auto',
+          'pinned-paper top-0 z-20 pt-2 pb-1 rises-once-scrolled short:top-auto',
           picking && '*:opacity-80',
         )}
       >
@@ -559,7 +559,7 @@ function Ledger({searchParams: asked}: PageProps) {
               onSelect={(from) => requestAnimationFrame(() => pickNone(from))}
               sort={sort}
               onSort={applySort}
-              onOrganize={organize.open}
+              onOpenTags={organize.openTags}
               triggerRef={moreButton}
             />
           )
@@ -864,7 +864,7 @@ function MoreMenu({
   onSelect,
   sort,
   onSort,
-  onOrganize,
+  onOpenTags,
   triggerRef,
 }: {
   filters: BankTransactionSearchParams;
@@ -874,7 +874,7 @@ function MoreMenu({
   onSelect: (opener: HTMLElement | null) => void;
   sort: Sort;
   onSort: (sort: Sort) => void;
-  onOrganize: (step: 'categories' | 'tags') => void;
+  onOpenTags: () => void;
   triggerRef: RefObject<HTMLButtonElement | null>;
 }) {
   const [sorts, setSorts] = useState(false);
@@ -938,10 +938,7 @@ function MoreMenu({
       >
         Export this view
       </MenuItem>
-      <MenuItem icon={<Shapes />} onSelect={() => onOrganize('categories')}>
-        Categories
-      </MenuItem>
-      <MenuItem icon={<Tag />} onSelect={() => onOrganize('tags')}>
+      <MenuItem icon={<Tag />} onSelect={onOpenTags}>
         Tags
       </MenuItem>
     </StepMenu>

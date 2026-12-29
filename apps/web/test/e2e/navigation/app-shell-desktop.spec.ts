@@ -14,7 +14,7 @@ import {
   transactionList,
 } from '../../fixtures';
 import {EMPTY_REVIEW_COUNTS, errorReply, holdRequests, mockApi} from '../../utils/api-mocks';
-import {addHistory} from '../../utils/app-shell';
+import {addHistory, pinADay} from '../../utils/app-shell';
 import {
   allOf,
   animationsSettled,
@@ -32,6 +32,7 @@ import {
   stateLines,
 } from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
+import {pinOnArrival} from '../../utils/placed';
 
 // Playwright: page.route misses requests a service worker answers.
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
@@ -441,26 +442,33 @@ test('crossing 1000px either way swaps the top bar and the dock and keeps the op
   }
 });
 
-test("with a mouse, another page opens at its top and Back returns the page column to a scrolled list's place", async ({
-  page,
-  bankData,
-}) => {
-  await page.setViewportSize({width: 1440, height: 900});
-  await addHistory(page, bankData);
-  await page.goto('/transactions');
-  const viewport = pageScroller(page);
-  const totals = transactionList(page).totals;
-  await expect(totals).toBeVisible();
-  await viewport.hover();
-  await page.mouse.wheel(0, 300);
-  await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(300);
-  await sidebar(page).item('Accounts').click();
-  await expect(page.getByRole('heading', {level: 1})).toHaveText('Accounts');
-  expect(await viewport.evaluate((element) => element.scrollTop)).toBe(0);
-  await page.goBack();
-  await expect(totals).toBeVisible();
-  await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(300);
-});
+for (const width of [1000, 1440])
+  test(`with a mouse at ${width}px, another page opens at its top and Back returns the page column to a scrolled list's place, its day pinned at once`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await addHistory(page, bankData);
+    await page.goto('/transactions');
+    const viewport = pageScroller(page);
+    const scrollTop = () => viewport.evaluate((element) => element.scrollTop);
+    const {totals} = transactionList(page);
+    await expect(totals).toBeVisible();
+    const {day, name, pin, pinnedAt} = await pinADay(page);
+    const left = await scrollTop();
+    expect(left).toBeGreaterThan(0);
+    await sidebar(page).item('Accounts').click();
+    await expect(page.getByRole('heading', {level: 1})).toHaveText('Accounts');
+    expect(await scrollTop()).toBe(0);
+    const arrival = await pinOnArrival(page, name);
+    await page.goBack();
+    const arrived = await arrival();
+    expect(arrived.pin).toBe(pin);
+    expect(arrived.firstSeenAt).toBeCloseTo(pinnedAt, 0);
+    await expect(totals).toBeVisible();
+    await expect.poll(scrollTop).toBe(left);
+    expect((await boxOf(day)).y).toBeCloseTo(pinnedAt, 0);
+  });
 
 test("with a mouse, the page column's bar runs to the bottom and stays clear of the Transactions search line pinned over it", async ({
   page,

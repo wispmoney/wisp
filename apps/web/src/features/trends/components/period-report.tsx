@@ -262,6 +262,8 @@ export function PeriodReport({
 function PeriodSpending(figures: ReadingProps) {
   const {today, period, choice, pace, notes, failure, pickedDay} = figures;
   const {accounts} = choice;
+  const isAsOpened = !choice.period && !accounts && !figures.compare;
+  const areNamesIn = notes.accountNames.size > 0;
   const through = pace?.scope.through;
   const isPart = through != null && (period.isRunning || through < period.end);
   const labelOf = (picked: ReadingDay | null) => {
@@ -289,7 +291,9 @@ function PeriodSpending(figures: ReadingProps) {
       figureRoom={<LeftOverRoom {...figures} />}
       reasonRoom={missingRateRooms(figures).map(noTotal)}
       deltaRoom={(delta) => (
-        <RememberedDelta isRemembered={pace !== undefined && figures.isRoomKnown && !accounts}>
+        <RememberedDelta
+          isRemembered={isAsOpened && areNamesIn && pace !== undefined && figures.isRoomKnown}
+        >
           <ReportDelta figures={figures}>{delta}</ReportDelta>
         </RememberedDelta>
       )}
