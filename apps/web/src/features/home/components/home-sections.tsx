@@ -41,7 +41,6 @@ import {sectionColumns} from '../utils/section-columns';
 import {
   STANDS_OUT_ROWS,
   categoryRowCount,
-  hasAccountCount,
   hasSectionCounts,
   latestRows,
   readSectionCounts,
@@ -277,7 +276,8 @@ export function HomeSections({
       sections.every((key) => loaded[key] !== undefined),
   );
   const firstVisit = useFirstVisit({
-    columns: [main, wide ? ['balance', ...side] : side],
+    columns: [['spending', ...main], wide ? ['balance', ...side] : side],
+    isChosen,
     isRoomKnown: isRoomKnown || recalculating,
     isInTime: isVisitInTime,
     isFigureSettled: recalculating || Boolean(pace ?? (isFailureSettled && spendingFailure)),
@@ -394,7 +394,8 @@ export function HomeSections({
       (key === 'latest' && (listed ? listed.transactions.length === 0 : !latestFailure)));
   const columnOf = (keys: HomeSectionKey[]) => {
     const isShown = (key: HomeSectionKey) => firstVisit.isOpen(key) || firstVisit.isPlaced(key);
-    const grey = keys.filter((key) => !isShown(key) && rowsLoading[key] > 0);
+    const waiting = keys.filter((key) => !isShown(key) && rowsLoading[key] > 0);
+    const grey = firstVisit.hasSizes ? waiting : [];
     return (
       <>
         {keys.filter(isShown).map((key) => (
@@ -409,7 +410,7 @@ export function HomeSections({
             {sectionOf(key)}
           </KeptRoom>
         ))}
-        {grey.length > 0 && (
+        {waiting.length > 0 && (
           <HomeBones
             label={keys === main ? 'Loading the rest of Home' : undefined}
             sections={grey.map((part) => ({
@@ -465,9 +466,7 @@ export function HomeSections({
               accounts={{
                 total: counts.balanceRoom,
                 hasDay: counts.balanceDay > 0,
-                count: hasAccountCount()
-                  ? counts.accounts
-                  : (all.data?.scope.bankAccountIds.length ?? counts.accounts),
+                count: counts.accounts,
                 height: counts.accountsRoom,
               }}
             />

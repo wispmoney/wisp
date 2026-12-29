@@ -37,7 +37,7 @@ Code imports only from its own folder and from lower layers.
 - A component arrives with named samples and measurements: `test/unit/catalogue-samples.spec.ts` asks for states code uses; add hover, focus, press, long text. A sample goes inside a `Chapter`, whose `id` is its section, and a test opens only the sections it looks at (`test/utils/catalogue.ts`). Name a new component's section in `test/catalogue/component-sections.ts`, or its test loads the whole page.
 - A phone sheet and a desktop panel or popover render the same content component. Unfinished input lives above both, so crossing 1000 px keeps it, and is dropped when the signed-in person changes.
 - `cn` (`src/utils/cn.ts`) must list every named type style, weight and shadow, or merging drops it.
-- Parts in `src/components/ui` (Radix, vaul) serve screens not rebuilt yet. Don't use them in new work; delete each with its last user. See "Older parts".
+- `src/components/ui/scroll-area.tsx` (Radix) is the app shell's scrolling box. Don't use it in new work. See "Older parts".
 
 ## Feedback: one message per event
 
@@ -51,7 +51,7 @@ Code imports only from its own folder and from lower layers.
 - Success: neither when the screen shows the result where it was made. A notice for what it doesn't show: session logged out, effects elsewhere, saves that finish after a dialog closes.
 - Notices (`src/components/core/notice.ts`): `stays` marks a lasting condition; `outlivesSession` survives logout.
 - One shows at a time, newest first. A covered failure, warning or action waits its full time; one that stays comes last. Same text replaces its copy. `run` returns its request. While a core layer is open, plain notices wait for it to close; others show over it. Overlays ignore presses on it (`ignoresNotices`).
-- A write shows as saved once the server confirms it. A failed refresh of the rest isn't a failed save. After a lost connection, find out if it arrived first: a correction resends itself under the same save id, locked as sent until answered (`useCorrectionAttempt`).
+- A write shows as saved once confirmed. A failed refresh is no failed save. After a lost connection, check if it arrived: a correction resends under its save id, locked until answered (`useCorrectionAttempt`); others look (`sendOrFind`), and not found means unconfirmed: it may still be saving.
 - An edit whose result shows where it was made shows progress and outcome on the control and its status line. In transaction details it is pinned over the mark: outcome, then failed refresh.
 - A flow that can fail tests that its failure message appears once.
 - One corrected transaction offers Undo in its open details, without a notice, until the API's end time. A bulk edit offers it in a notice, then in the Transactions menu (`src/features/banking/api/last-bulk-edit.ts`). Other reversible choices (hide, unlink, dismiss) need a lasting way back on the affected row (for a hidden account, its page).
@@ -72,6 +72,7 @@ Only `src/utils/money.ts` and `src/utils/format-currency.ts` hide amounts. Names
 - `index.html` preloads Geist. Inter starts in `src/main.tsx` on every page but `PAGES_WITHOUT_INTER`; a page joins once it draws nothing in Inter, or its text would change font.
 - Totals use `font-figure`, a small cut of Newsreader with only what amounts are written with. `src/main.tsx` starts it on Home once the session is known, or the whole typeface when signed out, for the login pages' titles. It is its own family: letters and punctuation from two files lose their kerning. Section headings need the whole typeface: a first visit to Home asks for it after the first figure, and grey headings wait for it (`src/features/home/hooks/use-first-visit.ts`).
 - Start-up with a session waits at most 300 ms for Geist, then 100 for a saved Newsreader (if later: `src/components/core/use-title-font.ts`): Safari draws preloaded fonts late. The login page never waits; Help, the Privacy notice and Terms wait for both, Help for its banner too.
+- A main page's title keeps room for either typeface (`roomInAnyFont`): its row never rebreaks.
 - Geist and Newsreader have no Greek. `Inter Greek` names Inter's Greek files for both, which download once Greek text appears.
 - After a Newsreader update, cut the figures again from `apps/web`, with Debian's `woff2` and `libharfbuzz-bin` packages. The licence (SIL Open Font License, no reserved name) allows it and ships with the build (`config/font-licences.ts`).
 
@@ -86,7 +87,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 
 ## Phone layouts
 
-- On an upright Android phone, Wisp draws edge to edge (`src/utils/edge-to-edge.ts`), so `env(safe-area-inset-bottom)` is the strip under its gesture bar, not painted light. Held sideways it does not: an installed app would run under the side camera cutout. Anything fixed to its bottom pads with that inset. iPhones keep the default and fill the home-indicator strip with the page background.
+- On an upright Android phone, Wisp draws edge to edge (`src/utils/edge-to-edge.ts`): `env(safe-area-inset-bottom)` is the strip under its gesture bar. Held sideways it doesn't: an app would run under the camera cutout. Anything fixed there pads with it. iPhones keep the default and fill the home-indicator strip with the page background.
 - Touch targets inside composite controls still need 44px on phones; `DESIGN.md` names the one exception.
 - Phones cannot hover: no information only in a `title`.
 - Ordinary dialogs and drawers scroll whole once the window is too short; one that scrolls only its body, under a fixed header, passes `ownScroll`.
@@ -123,7 +124,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 - **Day:** at rest the figure is today's; a read point gives its own day and balance. No amount stands beside a day without data: a carried point (`carriedFrom`) names the last covered day, links to its transactions and starts no comparison.
 - **Change:** only between points that know the same accounts. Today's figure has one only if the line is in its currency and the last point knows every account in it.
 - **Months** are the owner's, for the range and the points.
-- **An import that ends the total's line early** is named under the range buttons (`HeldBackLine`).
+- **An import that ends the total's line early** is named under the range buttons (`TotalNotes`).
 - **The link's room** is the longest link's, in every range and view (`src/features/banking/utils/line-room.ts`).
 
 ## Settings
@@ -132,7 +133,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 - On a phone, form, section, list and page of origin are one Back step each. From 1000 px, changing section replaces the entry.
 - Every Settings entry carries the entry Settings was opened from in its history state (`src/features/settings/utils/settings-address.ts`), so leaving returns there, else Home.
 - Pages unmount while Settings is open. Text not yet in the address is kept by `useEntryDraft` (`src/hooks/use-entry-draft.ts`).
-- A form opens in the sheet and is named in the address (`?form=`): register it in `src/features/settings/components/form-sheet.tsx`, open it with `useOpenSettingsForm()` and end it with `close()`. Every opening starts at its first step, empty or with the saved value; `useStepBack` leads back. `useReauth` handles password and code. `SettingsFormActions` keeps the failure's room and stands in the layer's foot, so it stays in view.
+- A form opens in the sheet and is named in the address (`?form=`): register it in `src/features/settings/components/form-sheet.tsx`, open it with `useOpenSettingsForm()` and end it with `close()`. Every opening starts at its first step, empty or with the saved value; `useStepBack` leads back. `useReauth` handles password and code. `SettingsFormActions` keeps the failure's room and stands in the layer's foot.
 - A yes/no confirmation is a core `Dialog`; closed while running, it reports a failure as a message (`src/features/settings/components/session/log-out-dialog.tsx`).
 - A form that shows something once (backup codes, a new token) calls `hold` while its request runs, blocking every way out. The secret lives only in the form's state (requests: "Query caches"). Copy sits inside the field's border, not over text (`src/features/settings/components/access-tokens/create-token-form.tsx`).
 - A managed list comes before its setup steps. Create sits in the list's heading line. Row buttons name their item (`Delete <name>`).
@@ -152,7 +153,7 @@ Every text follows the repository's `docs/wording.md`.
 - Transactions ignores an address's broken part (`src/features/banking/utils/transaction-address.ts`).
 - A renamed search key: the schema reads the old name, and the route strips it with `stripSearchParams` (`src/routes/transactions/index.tsx`), or the router re-applies it.
 - Start-up without a saved account checks the session before loading the first page (`src/main.tsx`), so a signed-out browser shows login at once. `App` keeps that answer; it checks again only when the check itself failed.
-- After a session ends by itself, that account's next login returns to the open page; the first kept wins. A Settings page asked for while logged out, or where a session ended, opens for any account, by path alone, unless another page opens first. The tab keeps both (`src/utils/return-page.ts`), plus the account's id as saved data lasts a day; never the login page's address, which could hold search text. Logging out forgets both, and the pages Back links lead to (`src/utils/page-before.ts`), which otherwise only the same account keeps.
+- After a session ends by itself, that account's next login returns to the open page; the first kept wins. A Settings page asked for while logged out, or where a session ended, opens for any account, by path alone, unless another page opens first. The tab keeps both (`src/utils/return-page.ts`), plus the account's id as saved data lasts a day; never the login page's address, which could hold search text. Logging out forgets both, and the pages Back links lead to; finding another account also opens Home (`src/utils/tab-account.ts`).
 
 ## Query caches
 
@@ -175,10 +176,5 @@ Every text follows the repository's `docs/wording.md`.
 
 ## Older parts
 
-- Escape closes only the top dialog. Radix moves its Escape listener to a second dialog a render late, so the first passes an early Escape on (`src/components/ui/responsive-dialog.tsx`). A `ResponsiveDialog` without an `open` prop closes when it swaps between dialog and drawer.
-- A press while a core layer is open is noted in the capture phase (`src/components/core/page-marks.ts`), so an older dialog beneath stays open once the layer closes.
-- Overlays let vaul own drag transforms and release behavior; reduced motion must also switch off vaul's injected styles.
-- Radix `ScrollArea` wraps its content in a `display: table` box with `min-width: 100%`. In a grid track with `min-width: auto`, wide content then widens the whole sheet: give the grid `grid-cols-1`, or make that box a block (`[&_[data-radix-scroll-area-viewport]>div]:block!`), and measure the ancestors too. A table that scrolls sideways keeps the table box.
-- Changing a part in `src/components/ui`: verify focus return, portals, DOM selectors and animation state attributes.
+- Radix `ScrollArea` wraps its content in a `display: table` box with `min-width: 100%`. In a grid track with `min-width: auto`, wide content then widens the whole page: give the grid `grid-cols-1`, or make that box a block (`[&_[data-radix-scroll-area-viewport]>div]:block!`), and measure the ancestors too. A table that scrolls sideways keeps the table box.
 - A sheet or dialog with a search field focuses its title (`initialFocus` in `src/components/core/layer.tsx`), so a phone's keyboard stays closed until it is tapped; quick search, not on phones, focuses the field.
-- `DrawerContent` places a sheet over the on-screen keyboard and clears vaul's stale placement; `repositionInputs` stays on.

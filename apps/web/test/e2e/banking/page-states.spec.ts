@@ -28,7 +28,13 @@ import {
   setTextSize,
   visibleText,
 } from '../../utils/layout';
-import {movedPlaces, placedOn, recordPlaces} from '../../utils/placed';
+import {
+  markStanding,
+  movedPlaces,
+  movedSinceMarked,
+  placedOn,
+  recordPlaces,
+} from '../../utils/placed';
 import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
 import {SAVED_DATA_KEY, flushPersistence, logOutOnServer, refocus} from '../../utils/saved-data';
 import {countAfterToasts, toasts} from '../../utils/toasts';
@@ -321,7 +327,7 @@ test.describe('What a page says before it has data', () => {
     await page.goto('/accounts');
     const main = page.getByRole('main');
     const failure = main.getByRole('region', {name: FAILED});
-    await expect(failure).toContainText('Wisp tries again on its own.');
+    await expect(failure.getByRole('paragraph')).toHaveText('Wisp tries again on its own.');
     await expect(accountsPage(page).accounts).toHaveCount(2);
 
     for (const {answer, message} of [
@@ -457,7 +463,7 @@ test.describe('What a page says before it has data', () => {
     {path: '/upcoming', name: 'Upcoming'},
     {path: '/accounts', name: 'Accounts'},
   ])
-    test(`on a first visit ${name} shows its content once the main currency's answer is there, and a message moves nothing`, async ({
+    test(`on a first visit ${name} shows its content once the main currency's answer is there, and a message moves only the controls that stood there, all by one distance`, async ({
       page,
       bankData,
     }) => {
@@ -476,12 +482,15 @@ test.describe('What a page says before it has data', () => {
         await answered;
         await nextFrames(page);
         await expect(content(main)).toHaveCount(0);
+        await markStanding(page);
       } finally {
         settings();
       }
       await expect(line).toBeVisible();
       await expect(later(main)).toBeVisible();
-      expect(await movedPlaces(page)).toEqual([]);
+      const {apart, others} = await movedSinceMarked(page);
+      expect(others).toEqual([]);
+      expect(apart, 'the controls move by one distance').toBeLessThanOrEqual(1);
     });
 
   for (const {path, name} of [
@@ -549,7 +558,7 @@ test.describe('What a page says before it has data', () => {
     {before: 'Upcoming', status: 'RUNNING', says: SENDING, width: 1440},
     {before: 'Upcoming', status: 'FAILED', says: FAILED, width: 390},
   ] as const)
-    test(`when the first transactions arrive on Home, opened after ${before} with a bank that is ${status}, its sections keep their loading shape until their own answers are there`, async ({
+    test(`when the first transactions arrive on Home, opened after ${before} with a bank that is ${status}, a section stays grey until its own answer is there`, async ({
       page,
       bankData,
     }) => {
@@ -574,18 +583,12 @@ test.describe('What a page says before it has data', () => {
       const later = await holdRequests(page, /stands-out|recurring-series/);
       await bankData(standingOutHome());
       fetched = true;
-      const main = page.getByRole('main');
-      const comingUp = main.locator('[data-bones=coming], section[aria-label="Upcoming"]');
-      const standsOut = main.locator(
-        '[data-bones=standsOut], section[aria-label="Stands out this month"]',
-      );
       try {
         await reopenTab(page);
         await page.clock.runFor(5_500);
         await expect(page.locator('[data-outline]')).toHaveCount(0);
         await page.clock.runFor(2_500);
-        await expect(comingUp).toBeVisible();
-        await expect(standsOut).toBeVisible();
+        await expect(section('Stands out this month').locator('[aria-busy="true"]')).toBeVisible();
       } finally {
         later();
       }

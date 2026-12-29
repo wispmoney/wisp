@@ -100,14 +100,7 @@ const listFilterSchema = bankTransactionLinkFilterSchema.omit({needsAttention: t
 export type BankTransactionFilterParams = z.output<typeof listFilterSchema>;
 export const BANK_TRANSACTION_FILTER_KEYS = listFilterSchema.keyof().options;
 
-export const ORGANIZE_STEPS = [
-  'categories',
-  'tags',
-  'new-tag',
-  'edit-tag',
-  'merge-tag',
-  'delete-tag',
-] as const;
+export const ORGANIZE_STEPS = ['tags', 'new-tag', 'edit-tag', 'merge-tag', 'delete-tag'] as const;
 export type OrganizeStep = (typeof ORGANIZE_STEPS)[number];
 
 export const bankTransactionPageSearchSchema = z.object({

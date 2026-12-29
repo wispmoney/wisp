@@ -190,9 +190,6 @@ export const MAY_SCROLL_BY_THEMSELVES = {
       (name) => `src/components/core/${name}.tsx`,
     ),
   ],
-  'the older sheet is the box that scrolls, so nothing can lie over its edges': [
-    'src/components/ui/drawer.tsx',
-  ],
   'shows a part inside a stand-in for the page': ['src/catalogue/**'],
 };
 
@@ -269,7 +266,7 @@ export default [
   },
   {
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/routeTree.gen.ts', 'src/components/ui/**'],
+    ignores: ['src/routeTree.gen.ts', 'src/components/ui/scroll-area.tsx'],
     plugins: {design},
     rules: {'design/values': 'error'},
   },

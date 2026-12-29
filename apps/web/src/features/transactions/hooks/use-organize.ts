@@ -79,9 +79,9 @@ export function useOrganize(shown: Organizing | null) {
   const backTo = (index: number) => history.go(index - history.location.state.__TSR_index);
 
   return {
-    open: (step: 'categories' | 'tags') =>
+    openTags: () =>
       move(
-        {step},
+        {step: 'tags'},
         {
           replace: false,
           state: {organizeOpenedAt: history.location.state.__TSR_index + 1},

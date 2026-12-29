@@ -14,6 +14,13 @@ export const realAccountName = (account: NameSources) =>
   formatAccountType(account.cashAccountType) ||
   'Bank account';
 
+export const nameFromBank = (account: NameSources) => realAccountName({...account, alias: null});
+
+export function aliasOf(typed: string, account: NameSources) {
+  const name = typed.trim();
+  return name === '' || name === nameFromBank(account) ? null : name;
+}
+
 export const accountName = (account: NameSources) =>
   withoutAccountNumbers(realAccountName(account));
 

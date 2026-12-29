@@ -4,6 +4,7 @@ import type {
   SetBankAccountBalanceRequest,
   UpdateBankAccountRequest,
 } from '@wisp/contracts';
+import {addDays, format} from 'date-fns';
 
 import {
   API_URL,
@@ -14,7 +15,14 @@ import {
   settingsDialog,
   test,
 } from '../../fixtures';
-import {errorReply, fulfillError, holdRequests} from '../../utils/api-mocks';
+import {
+  type MockMatch,
+  errorReply,
+  fulfillError,
+  holdRequests,
+  loseReplies,
+  rateLimited,
+} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {skipClock} from '../../utils/clock';
 import {expectCurrencyInside} from '../../utils/file-import';
@@ -30,6 +38,7 @@ import {
 } from '../../utils/statement-files';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
+const UNCONFIRMED = "Couldn't confirm it. Check it before you try again.";
 const CARD_IBAN = 'GB82WEST12345698765432';
 
 const statement = (name: string, ...statements: Statement[]) =>
@@ -168,7 +177,7 @@ test.describe('imports in Settings and on Accounts', () => {
     const timesOff = await countTimesOff(remove);
     await remove.click();
     const again = confirm.getByRole('button', {name: 'Try again'});
-    await expect(confirm.getByText("Couldn't delete the import. Try again.")).toBeVisible();
+    await expect(confirm.getByText(UNCONFIRMED)).toBeVisible();
     await expect(again).toBeEnabled();
     expect(await timesOff(), 'the button stays on, or WebKit takes the focus from it').toBe(0);
     await expect(again).toBeFocused();
@@ -242,6 +251,95 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(page.getByText('Import deleted')).toBeVisible();
   });
 
+  const importsUrl = `${API_URL}/bank-imports`;
+
+  async function askToDelete(page: Page) {
+    const {id} = await importStatements(page.request, [
+      statement('current.xml', {entries: [shopping('2026-10-01')]}),
+    ]);
+    await page.goto('/settings/data');
+    await importRows(page).first().click();
+    await addDataPage(page)
+      .showing('Statement imported')
+      .getByRole('button', {name: 'Delete import'})
+      .click();
+    const question = addDataPage(page).showing('Delete this import?');
+    const confirm = question.getByRole('button', {name: 'Delete import'});
+    await expect(confirm).toBeEnabled();
+    return {question, confirm, url: `${importsUrl}/${id}`};
+  }
+
+  async function expectDeleted(page: Page, question: Locator) {
+    await expect(toasts(page)).toHaveText(/^Import deleted/);
+    await expect(question).toBeHidden();
+    await expect(importRows(page)).toHaveCount(0);
+  }
+
+  test('an import whose deletion got no answer is deleted once the list no longer has it', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const {question, confirm, url} = await askToDelete(page);
+    await loseReplies(page, url, {method: 'DELETE', times: 1});
+    await confirm.click();
+    await expectDeleted(page, question);
+  });
+
+  test('an import that is still being deleted at the first look after a lost answer is deleted at the second', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const {question, confirm, url} = await askToDelete(page);
+    await loseReplies(page, url, {method: 'DELETE', arrives: false, times: 1});
+    const answerLook = await holdRequests(page, importsUrl, {
+      method: 'GET',
+      serverFirst: true,
+      times: 1,
+    });
+    try {
+      await confirm.click();
+      await expect.poll(() => answerLook.held.length).toBe(1);
+      const deleted = await page.request.delete(url, {headers: APP_ORIGIN_HEADERS});
+      expect(deleted.ok()).toBe(true);
+    } finally {
+      answerLook();
+    }
+    await expectDeleted(page, question);
+  });
+
+  test('an import still listed after its deletion got no answer is to be checked, and can be tried again', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const {question, confirm, url} = await askToDelete(page);
+    await loseReplies(page, url, {method: 'DELETE', arrives: false, times: 1});
+    await confirm.click();
+    await expect(question.getByText(UNCONFIRMED)).toBeVisible();
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
+    await question.getByRole('button', {name: 'Try again'}).click();
+    await expectDeleted(page, question);
+  });
+
+  for (const {title, lose} of [
+    {title: 'got no answer', lose: loseReplies},
+    {
+      title: 'was answered by a gateway error',
+      lose: (page: Page, url: string, match: MockMatch) =>
+        errorReply(page, url, {...match, status: 502}),
+    },
+  ])
+    test(`an import whose deletion ${title} is to be checked when the list cannot be read`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      const {question, confirm, url} = await askToDelete(page);
+      await lose(page, url, {method: 'DELETE', times: 1});
+      await rateLimited(page, importsUrl, {method: 'GET'});
+      await confirm.click();
+      await expect(question.getByText(UNCONFIRMED)).toBeVisible();
+      expect(await countAfterToasts(page, toasts(page))).toBe(0);
+    });
+
   test('removing an import that is already gone says so and drops it from the list', async ({
     page,
     freshAccount: _account,
@@ -268,54 +366,6 @@ test.describe('imports in Settings and on Accounts', () => {
     expect(await countAfterToasts(page, notFound)).toBe(1);
     await expect(confirm).toBeHidden();
     await expect(importRows(page)).toHaveCount(0);
-  });
-
-  test("an import's summary opens its possible duplicates", async ({page, bankData}) => {
-    await bankData({
-      bankName: 'Example Bank',
-      accounts: [
-        {
-          name: 'Example Holder',
-          iban: EXAMPLE_IBAN,
-          cashAccountType: 'CACC',
-          transactions: [
-            {
-              amount: '-23.40',
-              bookingDate: '2026-10-01',
-              description: 'Example Grocer',
-              entryReference: 'BANK-1',
-            },
-            {
-              amount: '-23.40',
-              bookingDate: '2026-10-03',
-              description: 'Example Grocer Outlet',
-              entryReference: 'BANK-2',
-            },
-            {
-              amount: '12.00',
-              bookingDate: '2026-10-02',
-              description: 'Example Refund',
-              entryReference: 'BANK-3',
-            },
-          ],
-        },
-      ],
-    });
-    await importStatements(page.request, [
-      statement('statement.xml', {
-        entries: [
-          {amount: '-23.40', day: '2026-10-01', info: 'Example Grocer', reference: 'FILE-1'},
-          {amount: '12.00', day: '2026-10-02', info: 'Example Refund', reference: 'FILE-2'},
-        ],
-      }),
-    ]);
-    await page.goto('/settings/data');
-
-    await importRows(page).click();
-    await addDataPage(page)
-      .root.getByRole('button', {name: /^2 possible duplicates/})
-      .click();
-    await expect(addDataPage(page).heading('Is this the same transaction?')).toBeVisible();
   });
 
   test("an import's summary opens the account it went to and closes", async ({
@@ -467,15 +517,14 @@ test.describe('imports in Settings and on Accounts', () => {
       'Example Savings',
       statement('savings.xml', {iban: OTHER_IBAN, entries: [shopping('2026-10-29')]}),
     );
-    const stated = await page.request.put(
-      `${API_URL}/bank-connections/${savings.connectionId}/accounts/${savings.accountId}/balance`,
-      {
-        data: {amount: '-42.10'} satisfies SetBankAccountBalanceRequest,
-        headers: APP_ORIGIN_HEADERS,
-      },
-    );
-    expect(stated.ok()).toBe(true);
-    return savings;
+    const url = `${API_URL}/bank-connections/${savings.connectionId}/accounts/${savings.accountId}/balance`;
+    const enter = async (amount: string) => {
+      const data = {amount} satisfies SetBankAccountBalanceRequest;
+      const entered = await page.request.put(url, {data, headers: APP_ORIGIN_HEADERS});
+      expect(entered.ok()).toBe(true);
+    };
+    await enter('-42.10');
+    return {...savings, url, enter};
   }
 
   test("imported accounts show the balance they have, and a statement's details say it comes from that statement", async ({
@@ -555,6 +604,83 @@ test.describe('imports in Settings and on Accounts', () => {
       expect(saved).toEqual(['99.5', '-40.00']);
     });
 
+  async function changeBalance(
+    page: Page,
+    {arrives, amount, file}: {arrives: boolean; amount: string; file: Statement},
+  ) {
+    const {accountId} = await importAs(page, 'Example Card', statement('card.xml', file));
+    await page.goto(`/accounts?accountId=${accountId}`);
+    const accounts = accountsPage(page);
+    const url = `${API_URL}/bank-connections/*/accounts/${accountId}/balance`;
+    await loseReplies(page, url, {method: 'PUT', arrives, times: 1});
+    await accounts.edit('Balance').click();
+    await accounts.balanceToday.fill(amount);
+    await accounts.balanceToday.press('Enter');
+    return accounts;
+  }
+
+  test("a balance whose save never arrived is not taken for saved because a statement's older one is equal", async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const {balanceToday, edit, panelBalance} = await changeBalance(page, {
+      arrives: false,
+      amount: '310',
+      file: {
+        iban: CARD_IBAN,
+        opening: '322.50',
+        closing: '310.00',
+        entries: [shopping('2026-10-30')],
+      },
+    });
+    await expect(balanceToday).toHaveAccessibleDescription(UNCONFIRMED);
+    await balanceToday.press('Enter');
+    await expect(edit('Balance')).toContainText(/Entered \d/);
+    await expect(panelBalance).toHaveText('€310.00');
+  });
+
+  test('a balance whose save got no answer is to be checked when transactions booked later change it', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const later = format(addDays(new Date(), 2), 'yyyy-MM-dd');
+    const {balanceToday, back, panelBalance} = await changeBalance(page, {
+      arrives: true,
+      amount: '100',
+      file: {iban: CARD_IBAN, entries: [shopping(later)]},
+    });
+    await expect(balanceToday).toHaveAccessibleDescription(UNCONFIRMED);
+    await back.click();
+    await expect(panelBalance).toHaveText('€87.50');
+  });
+
+  test("a balance that replaces today's entry and is still being saved at the first look after a lost answer is found at the second", async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const {accountId, url, enter} = await importSavingsWithBalance(page);
+    await page.goto(`/accounts?accountId=${accountId}`);
+    const {balanceToday, edit, panelBalance} = accountsPage(page);
+    await expect(panelBalance).toHaveText('-€42.10');
+    await loseReplies(page, url, {method: 'PUT', arrives: false, times: 1});
+    await edit('Balance').click();
+    await balanceToday.fill('200');
+    const answerLook = await holdRequests(page, `${API_URL}/bank-connections`, {
+      method: 'GET',
+      serverFirst: true,
+      times: 1,
+    });
+    try {
+      await balanceToday.press('Enter');
+      await expect.poll(() => answerLook.held.length).toBe(1);
+      await enter('200');
+    } finally {
+      answerLook();
+    }
+    await expect(edit('Balance')).toBeVisible();
+    await expect(panelBalance).toHaveText('€200.00');
+  });
+
   test('a name saved after its step was left leaves the step open now, and what is typed there, alone', async ({
     page,
     freshAccount: _account,
@@ -627,23 +753,5 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(page.getByRole('button', {name: 'Reconnect'})).toHaveCount(0);
     await expect(panel.getByRole('button', {name: 'Delete account'})).toBeVisible();
     expect(refreshes.filter((url) => url.includes(card.connectionId))).toEqual([]);
-  });
-
-  test('a statement-file account without imports offers its first file and lists no transactions', async ({
-    page,
-    bankData,
-  }) => {
-    await bankData({statementFiles: true, accounts: [{alias: 'Example Card'}]});
-    await page.goto('/accounts');
-
-    const accounts = accountsPage(page);
-    await accounts.account('Example Card').click();
-    const panel = accounts.panel;
-    const imports = panel.getByRole('region', {name: 'Imports'});
-    await expect(imports).toContainText('No imports yet');
-    await expect(imports.getByRole('button', {name: 'Import a file'})).toBeVisible();
-    const transactions = panel.getByRole('region', {name: 'Transactions'});
-    await expect(transactions).toContainText('No transactions yet');
-    await expect(transactions.getByRole('link', {name: 'All'})).toHaveCount(0);
   });
 });

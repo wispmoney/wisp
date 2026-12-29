@@ -14,6 +14,14 @@ export const EXAMPLE_IBAN = 'NL91ABNA0417164300';
 export const OTHER_IBAN = 'DE89370400440532013000';
 export const THIRD_IBAN = 'FR1420041010050500013M02606';
 
+const AMSTERDAM_YEAR = new Intl.DateTimeFormat('en', {
+  year: 'numeric',
+  timeZone: 'Europe/Amsterdam',
+});
+
+export const withAmsterdamYear = (words: string, year: number) =>
+  AMSTERDAM_YEAR.format(new Date()) === `${year}` ? words : `${words} ${year}`;
+
 export type StatementEntry = {
   amount: string;
   day: string;
@@ -238,4 +246,17 @@ export async function nameNewAccounts(request: APIRequestContext, names: string[
       }),
     ).toBeOK();
   return unnamed.map(({account}) => account.id);
+}
+
+export async function nameBank(request: APIRequestContext, accountId: string, bankName: string) {
+  const connections = await request.get(`${API_URL}/bank-connections`);
+  const owner = ((await connections.json()) as BankConnection[]).find(({bankAccounts}) =>
+    bankAccounts.some(({id}) => id === accountId),
+  );
+  await expect(
+    await request.patch(`${API_URL}/bank-connections/${owner?.id}/accounts/${accountId}`, {
+      data: {bankName} satisfies UpdateBankAccountRequest,
+      headers: APP_ORIGIN_HEADERS,
+    }),
+  ).toBeOK();
 }

@@ -7,27 +7,21 @@ import type {
   CorrectBankImportLayoutProposalRequest,
 } from '@wisp/contracts';
 
-import {api} from '@/utils/api';
+import {api, errorCode} from '@/utils/api';
+import {sendOrFind} from '@/utils/unconfirmed-write';
 
 import type {PickedBankId} from '../utils/picked-bank';
 import {bankImportQueryKeys} from './use-bank-imports';
+import {dropForm} from './use-import-files';
 
 export function useProposeLayout() {
   const {mutateAsync} = useMutation({
-    mutationFn: ({
-      file,
-      bankId,
-      signal,
-    }: {
-      file: File;
-      bankId: PickedBankId;
-      signal: AbortSignal;
-    }) => {
-      const form = new FormData();
-      form.append('files', file);
-      if (bankId) form.append('bankId', bankId);
-      return api.post<BankImportLayoutProposal>('/bank-imports/layout-proposals', form, {signal});
-    },
+    mutationFn: ({file, bankId, signal}: {file: File; bankId: PickedBankId; signal: AbortSignal}) =>
+      api.post<BankImportLayoutProposal>(
+        '/bank-imports/layout-proposals',
+        dropForm({files: [file], bankId}),
+        {signal},
+      ),
   });
   return {proposeLayout: mutateAsync};
 }
@@ -71,9 +65,11 @@ export function useConfirmLayout() {
   return {confirmLayout: mutateAsync};
 }
 
+const readLayouts = () => api.get<BankImportLayout[]>('/bank-imports/layouts');
+
 const bankImportLayoutsQueryOptions = queryOptions({
   queryKey: bankImportQueryKeys.layouts,
-  queryFn: () => api.get<BankImportLayout[]>('/bank-imports/layouts'),
+  queryFn: readLayouts,
 });
 
 export function useBankImportLayouts(enabled: boolean) {
@@ -83,7 +79,18 @@ export function useBankImportLayouts(enabled: boolean) {
 export function useRemoveLayout() {
   const queryClient = useQueryClient();
   const {mutateAsync} = useMutation({
-    mutationFn: (layoutId: string) => api.delete<null>(`/bank-imports/layouts/${layoutId}`),
+    mutationFn: (layoutId: string) =>
+      sendOrFind(
+        queryClient,
+        () =>
+          api
+            .delete<null>(`/bank-imports/layouts/${layoutId}`, undefined, {failsInPlace: true})
+            .catch((error: unknown) => {
+              if (errorCode(error, ['layout_not_found'])) return null;
+              throw error;
+            }),
+        async () => ((await readLayouts()).some(({id}) => id === layoutId) ? undefined : null),
+      ),
     onSuccess: (_, layoutId) =>
       queryClient.setQueryData<BankImportLayout[]>(bankImportQueryKeys.layouts, (layouts) =>
         layouts?.filter(({id}) => id !== layoutId),

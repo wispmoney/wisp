@@ -47,10 +47,6 @@ updates:
       tanstack-router:
         patterns:
           - '@tanstack/*router*'
-      # Radix: packages share internals (layers, focus scope), so mixed versions load two copies.
-      radix:
-        patterns:
-          - '@radix-ui/*'
       minor-and-patch:
         update-types: [minor, patch]
     ignore:

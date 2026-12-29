@@ -405,7 +405,9 @@ test.describe('Pages for people who are not logged in', () => {
       await expect(refused).toBeVisible();
       await expectLoaded(page);
       const refusedAt = await places();
-      expect(refusedAt[0].y > atRest[0].y).toBe(takesRoom);
+      const moved = refusedAt.map(({y}, at) => y - atRest[at].y);
+      expect(moved.map((by) => by > 0.05)).toEqual([takesRoom, takesRoom]);
+      expect(moved.filter((by) => by < -0.05)).toEqual([]);
 
       for (const kind of ['Use a backup code', 'Use your authenticator app']) {
         await page.getByRole('button', {name: kind}).click();

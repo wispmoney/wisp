@@ -11,6 +11,7 @@ import {marksPageFoot, marksWhatFootCovers} from './page-marks';
 import {Ribbon} from './ribbon';
 import {ScrollArea} from './scroll-area';
 import {ScrollEdge} from './scroll-edge';
+import {type StepRibbon, stepColumns} from './step-look';
 import {StepMovement} from './step-movement';
 import {useLineFit} from './use-line-fit';
 import {useWide} from './use-wide';
@@ -113,7 +114,7 @@ export function StepFrame({
   );
 }
 
-const TITLE =
+export const STEP_TITLE =
   'relative font-display text-step-title text-balance wrap-anywhere outline-none wide:-mr-8';
 const INTRO = 'mt-2.25 max-w-message text-copy text-pretty wrap-anywhere text-ink-quiet';
 
@@ -121,19 +122,19 @@ function TitleWords({children}: {children: string}) {
   const words = children.split(' ');
   const end = words.slice(-2).join(' ');
   const alwaysLeavesOneAlone = words.length < 4;
-  const {fits: endFits, scale: fitScale, copy} = useLineFit(alwaysLeavesOneAlone ? children : end);
-  const scale = alwaysLeavesOneAlone ? fitScale : 1;
+  const fit = useLineFit(alwaysLeavesOneAlone ? children : end);
+  const scale = alwaysLeavesOneAlone ? fit.scale : 1;
   return (
     <>
-      {copy}
+      {fit.copy}
       <span
         className={cn(
           'tracking-(--text-step-title--letter-spacing)',
-          scale < 1 && 'whitespace-nowrap',
+          alwaysLeavesOneAlone && fit.staysOnLine && 'whitespace-nowrap',
         )}
         style={scale < 1 ? {fontSize: `${scale}em`} : undefined}
       >
-        {alwaysLeavesOneAlone || !endFits ? (
+        {alwaysLeavesOneAlone || !fit.fits ? (
           children
         ) : (
           <>
@@ -175,7 +176,7 @@ type StepPageProps = {
   title: string;
   kicker?: string;
   art?: ReactNode;
-  ribbon?: 'sweep' | 'edge' | 'room';
+  ribbon?: StepRibbon;
   isRibbonTall?: boolean;
   hidesRibbon?: boolean;
   intro?: ReactNode;
@@ -188,6 +189,29 @@ type StepPageProps = {
   children?: ReactNode;
   'data-testid'?: string;
 };
+
+export function RibbonPlace({
+  ribbon,
+  isTall = false,
+  isHidden = false,
+}: {
+  ribbon: StepRibbon;
+  isTall?: boolean;
+  isHidden?: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        'step-ribbon',
+        isTall && 'step-ribbon-tall',
+        ribbon !== 'sweep' && 'step-ribbon-gives-way',
+      )}
+      data-hidden={isHidden || undefined}
+    >
+      {ribbon !== 'room' && <Ribbon look={ribbon} />}
+    </div>
+  );
+}
 
 export function StepPage({
   title,
@@ -220,35 +244,16 @@ export function StepPage({
     </div>
   );
   return (
-    <div
-      ref={page}
-      className={cn(
-        'step-columns',
-        ribbon && ribbon !== 'sweep' && 'step-ends',
-        holdsFoot && 'step-holds-foot',
-      )}
-      {...props}
-    >
+    <div ref={page} className={cn(stepColumns(ribbon), holdsFoot && 'step-holds-foot')} {...props}>
       <div ref={tellsLeadHeight} className='step-lead'>
-        {ribbon && (
-          <div
-            className={cn(
-              'step-ribbon',
-              isRibbonTall && 'step-ribbon-tall',
-              ribbon !== 'sweep' && 'step-ribbon-gives-way',
-            )}
-            data-hidden={hidesRibbon || undefined}
-          >
-            {ribbon !== 'room' && <Ribbon look={ribbon} />}
-          </div>
-        )}
+        {ribbon && <RibbonPlace ribbon={ribbon} isTall={isRibbonTall} isHidden={hidesRibbon} />}
         <div className={cn(arrives && ARRIVES)}>
           {art && <div className='step-art'>{art}</div>}
           {kicker && <p className='mb-3 text-fold text-action'>{kicker}</p>}
           <HoldRoom
             room={room.map((words) => (
               <>
-                <div className={TITLE}>
+                <div className={STEP_TITLE}>
                   <TitleWords>{words.title}</TitleWords>
                 </div>
                 <div className={INTRO}>{words.intro}</div>
@@ -259,7 +264,7 @@ export function StepPage({
               ref={heading}
               tabIndex={-1}
               aria-describedby={cn(intro && introId, !intro && side && sideId) || undefined}
-              className={TITLE}
+              className={STEP_TITLE}
             >
               <TitleWords>{title}</TitleWords>
             </h1>
