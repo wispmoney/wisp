@@ -37,7 +37,7 @@ Code imports only from its own folder and from lower layers.
 - A component arrives with named samples and measurements: `test/unit/catalogue-samples.spec.ts` asks for states code uses; add hover, focus, press, long text. A sample goes inside a `Chapter`, whose `id` is its section, and a test opens only the sections it looks at (`test/utils/catalogue.ts`). Name a new component's section in `test/catalogue/component-sections.ts`, or its test loads the whole page.
 - A phone sheet and a desktop panel or popover render the same content component. Unfinished input lives above both, so crossing 1000 px keeps it, and is dropped when the signed-in person changes.
 - `cn` (`src/utils/cn.ts`) must list every named type style, weight and shadow, or merging drops it.
-- Parts in `src/components/ui` (Radix, vaul) serve screens not rebuilt yet. Don't use them in new work; delete each with its last user. See "Older parts".
+- `src/components/ui/scroll-area.tsx` (Radix) is the app shell's scrolling box. Don't use it in new work. See "Older parts".
 
 ## Feedback: one message per event
 
@@ -176,10 +176,5 @@ Every text follows the repository's `docs/wording.md`.
 
 ## Older parts
 
-- Escape closes only the top dialog. Radix moves its Escape listener to a second dialog a render late, so the first passes an early Escape on (`src/components/ui/responsive-dialog.tsx`). A `ResponsiveDialog` without an `open` prop closes when it swaps between dialog and drawer.
-- A press while a core layer is open is noted in the capture phase (`src/components/core/page-marks.ts`), so an older dialog beneath stays open once the layer closes.
-- Overlays let vaul own drag transforms and release behavior; reduced motion must also switch off vaul's injected styles.
-- Radix `ScrollArea` wraps its content in a `display: table` box with `min-width: 100%`. In a grid track with `min-width: auto`, wide content then widens the whole sheet: give the grid `grid-cols-1`, or make that box a block (`[&_[data-radix-scroll-area-viewport]>div]:block!`), and measure the ancestors too. A table that scrolls sideways keeps the table box.
-- Changing a part in `src/components/ui`: verify focus return, portals, DOM selectors and animation state attributes.
+- Radix `ScrollArea` wraps its content in a `display: table` box with `min-width: 100%`. In a grid track with `min-width: auto`, wide content then widens the whole page: give the grid `grid-cols-1`, or make that box a block (`[&_[data-radix-scroll-area-viewport]>div]:block!`), and measure the ancestors too. A table that scrolls sideways keeps the table box.
 - A sheet or dialog with a search field focuses its title (`initialFocus` in `src/components/core/layer.tsx`), so a phone's keyboard stays closed until it is tapped; quick search, not on phones, focuses the field.
-- `DrawerContent` places a sheet over the on-screen keyboard and clears vaul's stale placement; `repositionInputs` stays on.

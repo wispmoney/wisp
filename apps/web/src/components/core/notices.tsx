@@ -7,7 +7,7 @@ import {cn} from '@/utils/cn';
 
 import {Button} from './button';
 import {IconButton} from './icon-button';
-import {type NoticeData, isInNotices, isReplaced, noticeManager, rememberPress} from './notice';
+import {type NoticeData, isReplaced, noticeManager} from './notice';
 import {useLayerOpen} from './page-marks';
 
 const PLAIN_TIMEOUT = 4000;
@@ -32,13 +32,11 @@ const timeoutOf = (data: NoticeData) => (mustBeRead(data) ? MUST_BE_READ_TIMEOUT
 
 export function Notices({aboveDock = false}: {aboveDock?: boolean}) {
   const spaceBelow = useSpaceBelowView();
-  useEffect(keepFocusInNotices, []);
 
   return (
     <Toast.Provider toastManager={noticeManager} timeout={0} limit={Infinity}>
       <Toast.Portal>
         <Toast.Viewport
-          onPointerDownCapture={rememberPress}
           data-notices={aboveDock ? 'above-dock' : 'at-edge'}
           className='max-w-notice pointer-events-auto fixed inset-x-3 bottom-[calc(var(--spacing-notice-lift)+env(safe-area-inset-bottom))] z-60 mx-auto w-fit rounded-notice focus-ring focus-outside wide:inset-x-6.5 wide:mr-0'
           style={
@@ -54,23 +52,6 @@ export function Notices({aboveDock = false}: {aboveDock?: boolean}) {
       </Toast.Portal>
     </Toast.Provider>
   );
-}
-
-// Radix: while an open dialog traps focus, its focus guards are on the page, and it takes back focus that leaves it.
-const FOCUS_TRAP = '[data-radix-focus-guard]';
-
-function keepFocusInNotices() {
-  const page = document.documentElement;
-  const stop = (event: FocusEvent) => {
-    const gains = event.type === 'focusin' ? event.target : event.relatedTarget;
-    if (isInNotices(gains) && document.querySelector(FOCUS_TRAP)) event.stopPropagation();
-  };
-  page.addEventListener('focusin', stop);
-  page.addEventListener('focusout', stop);
-  return () => {
-    page.removeEventListener('focusin', stop);
-    page.removeEventListener('focusout', stop);
-  };
 }
 
 function NoticeList() {
