@@ -14,8 +14,13 @@ export const EXAMPLE_IBAN = 'NL91ABNA0417164300';
 export const OTHER_IBAN = 'DE89370400440532013000';
 export const THIRD_IBAN = 'FR1420041010050500013M02606';
 
-export const withYear = (words: string, year: number) =>
-  year === new Date().getFullYear() ? words : `${words} ${year}`;
+const AMSTERDAM_YEAR = new Intl.DateTimeFormat('en', {
+  year: 'numeric',
+  timeZone: 'Europe/Amsterdam',
+});
+
+export const withAmsterdamYear = (words: string, year: number) =>
+  AMSTERDAM_YEAR.format(new Date()) === `${year}` ? words : `${words} ${year}`;
 
 export type StatementEntry = {
   amount: string;

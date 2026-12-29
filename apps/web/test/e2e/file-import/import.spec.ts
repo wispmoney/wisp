@@ -35,11 +35,11 @@ import {
   importStatements,
   statementFile,
   watchImportPosts,
-  withYear,
+  withAmsterdamYear,
 } from '../../utils/statement-files';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
-const RANGE = withYear('4 May – 20 Jul', 2026);
+const RANGE = withAmsterdamYear('4 May – 20 Jul', 2026);
 
 const MAY = statementFile(
   'statement-may.xml',
@@ -417,7 +417,7 @@ test.describe('importing statement files', () => {
       "Your statements don't cover these days, so their transactions aren't in Wisp. The balances before and after show what they add up to.",
     );
     await expect(gaps.getByRole('listitem')).toHaveText([
-      `${withYear('2 – 10 Mar', 2026)}-€75.00 not in Wisp`,
+      `${withAmsterdamYear('2 – 10 Mar', 2026)}-€75.00 not in Wisp`,
     ]);
     await expect(files.sheet.getByText('2 transactions', {exact: true})).toBeVisible();
     const drawn = await gaps.evaluate((frame) => {
