@@ -22,6 +22,7 @@ const EXCEPTIONS = {
     'only where the next step is scrolled to': ['placesItself', 'stepId'],
     'only for a copy nobody sees': ['Switch still'],
     'only where Back finds it scrolled to': ['keepsPlace'],
+    'only whether it moves when the browser goes back itself': ['isInAddress'],
   },
   notAsked: {
     'draws nothing: tells the headings below it where to stop': ['GroupTop'],

@@ -466,7 +466,7 @@ test.describe('saved app', () => {
   }) => {
     await bankData(COFFEE);
     await saveTransactions(page);
-    await page.evaluate((key) => {
+    await page.addInitScript((key) => {
       const cache = JSON.parse(localStorage.getItem(key)!) as SavedData;
       for (const query of cache.clientState.queries)
         query.state.dataUpdatedAt = Date.now() - 25 * 60 * 60 * 1000;

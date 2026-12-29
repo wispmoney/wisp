@@ -53,7 +53,10 @@ function storedReturnPage() {
   }
 }
 
-export const isReturning = (accountId: string) => storedReturnPage()?.accountId === accountId;
+export function forgetReturnPageOfOthers(accountId: string) {
+  if (storedReturnPage()?.accountId !== accountId) writeStorage('session', RETURN_PAGE_KEY, null);
+  if (readStorage('session', TAB_ACCOUNT_KEY) !== accountId) keepTabAccount(null);
+}
 
 export function returnAddressOf(accountId: string) {
   const settingsPath = readStorage('session', SETTINGS_PATH_KEY) ?? undefined;

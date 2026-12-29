@@ -373,6 +373,31 @@ test('on a computer the three-dots menu goes by arrow keys, Shift+Tab in Sort by
   await expect(back).toBeFocused();
 });
 
+test('in a low window the last option of the three-dots menu is clear of the fade while End is still held down', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({accounts: [{transactions: history()}]});
+  await openHistory(page, {width: 1440, height: 280});
+  const sort = sortMenu(page);
+  const {menu, tags} = transactionsMenu(page);
+  await sort.more.focus();
+  await page.keyboard.press('Enter');
+  await expect(menu.getByRole('heading')).toBeFocused();
+  await animationsSettled(menu);
+  const fade = menu.locator('[data-edge-fade=bottom][data-on]');
+  await expect(fade).toHaveCount(1);
+  // WebKit: reports a scroll frames after it happened, so here the report never comes.
+  await page.evaluate(() =>
+    window.addEventListener('scroll', (event) => event.stopImmediatePropagation(), true),
+  );
+  await page.keyboard.down('End');
+  await expect(tags).toBeFocused();
+  await expect(tags).toBeInViewport({ratio: 1});
+  await expect(fade).toHaveCount(0);
+  await page.keyboard.up('End');
+});
+
 test('a window made narrower and wide again keeps the open three-dots menu, its arrow keys and the way back from Sort by', async ({
   page,
   bankData,

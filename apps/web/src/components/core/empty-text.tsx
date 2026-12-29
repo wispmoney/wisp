@@ -9,8 +9,12 @@ export type EmptyWords = {title: string; detail?: ReactNode; step?: ReactNode};
 type Size = 'page' | 'section';
 
 const LOOK: Record<Size, {place?: string; title: string; detail: string}> = {
-  page: {title: 'pt-heading-top font-display text-heading', detail: 'mt-1.5 text-copy'},
-  section: {place: 'pb-3', title: 'text-copy', detail: 'mt-1 text-detail'},
+  page: {
+    place: 'pt-2',
+    title: 'pt-heading-top font-display text-heading',
+    detail: 'mt-1.5 text-copy',
+  },
+  section: {place: 'pb-3', title: 'pt-2 text-copy', detail: 'mt-1 text-detail'},
 };
 
 const WIDER_FACE_FROM_THE_START = 'font-text';
@@ -35,7 +39,7 @@ const Lines = ({title, detail, step, size, titleFace}: LinesProps) => (
   </>
 );
 
-const placeOf = (size: Size) => cn('flex flex-col items-start pt-2 font-text', LOOK[size].place);
+const placeOf = (size: Size) => cn('flex flex-col items-start font-text', LOOK[size].place);
 
 export const EmptyText = ({size = 'section', ...words}: EmptyWords & {size?: Size}) => (
   <div className={placeOf(size)}>

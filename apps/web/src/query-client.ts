@@ -22,12 +22,11 @@ import {
   reportRateLimit,
   reportSessionExpired,
 } from '@/utils/api';
-import {forgetConnectingBank} from '@/utils/connecting-bank';
 import {trackRefreshes} from '@/utils/last-refresh';
 import {dropSavedData, isAccountQuery} from '@/utils/offline-storage';
-import {forgetPagesBefore} from '@/utils/page-before';
-import {forgetReturnPage, isReturning, keepPageForLogin, keepTabAccount} from '@/utils/return-page';
+import {forgetReturnPage, keepPageForLogin} from '@/utils/return-page';
 import {OFFLINE_LIMIT_MS, loadedThisPage} from '@/utils/saved-data';
+import {forgetTabVisit, noteTabAccount} from '@/utils/tab-account';
 import {confirmSaved} from '@/utils/vibration';
 
 import {router, shownAddress} from './router';
@@ -37,9 +36,6 @@ declare module '@tanstack/react-query' {
     mutationMeta: {savesChange?: boolean};
   }
 }
-
-const noteTabAccount = (account: Account) =>
-  keepTabAccount(account.isEmailVerified ? account.id : null);
 
 function changeAccount(account: Account | null) {
   changeSession(!!account);
@@ -62,7 +58,6 @@ function rememberPageShown() {
 }
 
 export function signIn(account: Account) {
-  if (!isReturning(account.id)) forgetPagesBefore();
   forgetReturnPage();
   noteTabAccount(account);
   changeAccount(account);
@@ -71,11 +66,7 @@ export function signIn(account: Account) {
 
 export function signOutHere({expired = false} = {}) {
   if (expired) rememberPageShown();
-  else {
-    forgetReturnPage();
-    forgetPagesBefore();
-    forgetConnectingBank();
-  }
+  else forgetTabVisit();
   changeAccount(null);
   void router.navigate({to: '/login', replace: expired});
 }

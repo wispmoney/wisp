@@ -108,7 +108,7 @@ test.describe('the top bar', () => {
       await expect(links.nth(index)).toHaveAccessibleName(name);
     await expect(settings).toHaveCount(1);
     const end = await boxOf(settings);
-    expect(end).toMatchObject({x: 1440 - 72 - 34, width: 34, height: 34});
+    expect(end).toMatchObject({x: 1440 - 72 - 36, width: 36, height: 36});
     const [searchBox, toDoBox] = [await boxOf(search), await boxOf(toDo(page).button)];
     expect(toDoBox.x + toDoBox.width).toBe(end.x - 12);
     expect(searchBox.x + searchBox.width).toBe(toDoBox.x - 12);
@@ -312,7 +312,7 @@ test.describe('the top bar', () => {
     await expect(settingsDialog(page).root).toBeVisible();
     const action = await themeColour(page, 'action');
     await expect(settings).toHaveAttribute('aria-current', 'page');
-    await expect(settings).toHaveCSS('background-color', action);
+    await expect(settings).toHaveCSS('color', action);
     expect(
       await settings.locator('span').evaluate((mark) => {
         const {height, bottom} = mark.getBoundingClientRect();
@@ -325,7 +325,7 @@ test.describe('the top bar', () => {
     await expect(page).toHaveURL(/\/trends(?:\?|$)/);
     await expect(settingsDialog(page).root).toHaveCount(0);
     await expect(settings).not.toHaveAttribute('aria-current');
-    await expect(settings).not.toHaveCSS('background-color', action);
+    await expect(settings).not.toHaveCSS('color', action);
     await expect(current).toHaveAccessibleName('Trends');
   });
 
