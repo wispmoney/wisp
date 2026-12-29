@@ -104,13 +104,13 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 ## Interaction feedback and motion
 
 - Vibration (`DESIGN.md`): a mutation that saves a change has `meta: {savesChange: true}`; a choice that sends several writes is one mutation.
-- Navigation, lists and financial values get no decorative entry motion. Layer steps use `StepMovement`: `placesItself` is for one that opens at its chosen row. It moves lost focus to its first heading or control.
+- Navigation, lists and financial values get no decorative entry motion. A route opening over others names its `screen` in `staticData` (`PageMovement`). Layer steps use `StepMovement`: `placesItself` is for one that opens at its chosen row. It moves lost focus to its first heading or control.
 
 ## Charts
 
 - New screens use `LineChart` and `PeriodBars` (`src/components/charts/`). Both take cents (`PeriodBars` also counts: `currency={null}`) and a reading the screen holds; null is latest. `onPoint` gives the pointed day. `tableInHeading`: a `TableButton` in the heading opens it.
 - Charts are Wisp's own SVG. Reading adds no history entry or request, except for Home's transactions once it rests.
-- Touch reading begins with a brief hold or sideways drag, so the page scrolls and pinch-zooms. A chart library never sees a finger's moves: its own marker would stay after a scroll. Letting go never navigates.
+- Touch reading begins with a brief hold or sideways drag, so the page scrolls and pinch-zooms. Letting go never navigates.
 - A link from a figure sets only filters a person would recognise: its dates, flow or category, and accounts only when chosen on that screen. A balance's link always names its accounts: the list also holds hidden ones. It never narrows to rows in the totals, and doesn't change after it is shown.
 
 ## Balance readings
@@ -128,7 +128,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 
 ## Settings
 
-- Settings is a screen (`src/features/settings/components/settings-screen.tsx`): below 1000 px a list, then a section; from 1000 px the list beside the section. Sections are registered in `src/features/settings/sections.ts`; link with a plain `<Link>`.
+- Settings is a screen (`src/features/settings/components/settings-screen.tsx`): below 1000 px a list, then a section; from 1000 px the list beside the section. Register sections in `src/features/settings/sections.ts`; link with a plain `<Link>`.
 - On a phone, form, section, list and page of origin are one Back step each. From 1000 px, changing section replaces the entry.
 - Every Settings entry carries the entry Settings was opened from in its history state (`src/features/settings/utils/settings-address.ts`), so leaving returns there, else Home.
 - Pages unmount while Settings is open. Text not yet in the address is kept by `useEntryDraft` (`src/hooks/use-entry-draft.ts`).
@@ -141,7 +141,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 
 ## Copy
 
-Every text a person reads follows the repository's `docs/wording.md`.
+Every text follows the repository's `docs/wording.md`.
 
 ## Routing and URL state
 
@@ -151,8 +151,8 @@ Every text a person reads follows the repository's `docs/wording.md`.
 - Input limits that reach the URL: one constant for schema and `maxLength` (`BANK_TRANSACTION_SEARCH_MAX_LENGTH`).
 - Transactions ignores an address's broken part (`src/features/banking/utils/transaction-address.ts`).
 - A renamed search key: the schema reads the old name, and the route strips it with `stripSearchParams` (`src/routes/transactions/index.tsx`), or the router re-applies it.
-- Start-up without a saved account checks the session before loading the first page (`src/main.tsx`), so a signed-out browser shows login at once. `App` keeps that answer; it checks again only when the check failed for another reason than being signed out.
-- After a session ends by itself, that account's next login returns to the open page; the first kept wins. A Settings page asked for while logged out, or where a session ended, opens for any account, by path alone, unless another page opens first. The tab keeps both (`src/utils/return-page.ts`), plus the account's id as saved data lasts a day; never the login page's address, which could hold search text. Logging out forgets both.
+- Start-up without a saved account checks the session before loading the first page (`src/main.tsx`), so a signed-out browser shows login at once. `App` keeps that answer; it checks again only when the check itself failed.
+- After a session ends by itself, that account's next login returns to the open page; the first kept wins. A Settings page asked for while logged out, or where a session ended, opens for any account, by path alone, unless another page opens first. The tab keeps both (`src/utils/return-page.ts`), plus the account's id as saved data lasts a day; never the login page's address, which could hold search text. Logging out forgets both, and the pages Back links lead to (`src/utils/page-before.ts`), which otherwise only the same account keeps.
 
 ## Query caches
 

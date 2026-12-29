@@ -2,7 +2,15 @@ import type {Locator, Page} from '@playwright/test';
 import type {Account, BankConnection, ReportingCurrency} from '@wisp/contracts';
 
 import {HOME_NOW, homeBankData, paid, standingOutHome} from '../../data/home-bank-data.data';
-import {API_URL, accountsPage, expect, home, test, transactionList} from '../../fixtures';
+import {
+  API_URL,
+  accountsPage,
+  expect,
+  home,
+  loginForm,
+  test,
+  transactionList,
+} from '../../fixtures';
 import {
   errorReply,
   fulfillJson,
@@ -22,7 +30,7 @@ import {
 } from '../../utils/layout';
 import {movedPlaces, placedOn, recordPlaces} from '../../utils/placed';
 import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
-import {SAVED_DATA_KEY, flushPersistence} from '../../utils/saved-data';
+import {SAVED_DATA_KEY, flushPersistence, logOutOnServer, refocus} from '../../utils/saved-data';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const CONNECTIONS = `${API_URL}/bank-connections`;
@@ -154,8 +162,9 @@ test.describe('What a page says before it has data', () => {
       }
     });
 
-  test('on a phone, the arrow on Accounts goes back to the Home whose message opened it', async ({
+  test('on a phone, the arrow on Accounts goes back to the Home whose message opened it, also after a reload and after the session expired', async ({
     page,
+    freshAccount,
     bankData,
   }) => {
     await page.setViewportSize({width: 390, height: 800});
@@ -168,6 +177,21 @@ test.describe('What a page says before it has data', () => {
     await expect(main.getByRole('link', {name: 'Open Accounts'})).toBeVisible();
     await page.goForward();
     await expect(page).toHaveURL(/\/accounts$/);
+
+    await page.goto('/trends');
+    await page.goto('/?period=2026-06-01');
+    await main.getByRole('link', {name: 'Open Accounts'}).click();
+    await expect(page).toHaveURL(/\/accounts$/);
+    await page.reload();
+    await expect(page.getByRole('link', {name: 'Back to Home'})).toBeVisible();
+    await page.unroute('**/bank-connections');
+    await logOutOnServer(page);
+    await refocus(page);
+    await loginForm(page).submitWith(freshAccount.email, freshAccount.password);
+    await page.getByRole('link', {name: 'Back to Home'}).click();
+    await expect(page).toHaveURL('/?period=2026-06-01');
+    await page.goBack();
+    await expect(page).toHaveURL('/trends');
   });
 
   for (const {path, name, figures, beside} of [

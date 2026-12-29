@@ -97,7 +97,7 @@ export function StepFrame({
               </>
             }
           >
-            <StepMovement step={step} place={place} className='flex flex-1 flex-col'>
+            <StepMovement isInAddress step={step} place={place} className='flex flex-1 flex-col'>
               {children}
             </StepMovement>
             {!wide && quiet && (

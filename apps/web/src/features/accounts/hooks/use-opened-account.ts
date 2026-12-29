@@ -16,7 +16,6 @@ declare module '@tanstack/react-router' {
   interface HistoryState {
     accountOpenedAt?: number;
     isAccountFromMix?: boolean;
-    isFromHome?: boolean;
   }
 }
 

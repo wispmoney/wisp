@@ -37,7 +37,7 @@ export function FirstFetchFailedMessage({
       title={title}
       titleRef={waitingHeading}
       detail={advice}
-      action={!isInAccounts && <OpenAccounts page={page} />}
+      action={!isInAccounts && <OpenAccounts />}
     />
   );
 }
