@@ -295,7 +295,7 @@ test('Back to Trends returns to the row it was opened from, also after another s
   const stay = () => expect(periods).toBeVisible();
   const chooseSpan = () => periods.getByRole('tab', {name: '12 months'}).click();
   for (const look of [stay, chooseSpan]) {
-    await row.click();
+    await row.press('Enter');
     await look();
     await expect(categorySpent(page).amount).toBeVisible();
     await back.click();
@@ -304,7 +304,7 @@ test('Back to Trends returns to the row it was opened from, also after another s
     expect((await boxOf(row)).y).toBeCloseTo(y, 0);
   }
 
-  await row.click();
+  await row.press('Enter');
   await periods.getByRole('tab', {name: '2025'}).click();
   await expect(categorySpent(page).amount).toBeVisible();
   await back.click();
