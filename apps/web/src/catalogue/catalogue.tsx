@@ -1318,6 +1318,8 @@ export function Catalogue() {
               icon={<SquareCheck aria-hidden />}
               mark={<UrgentDot tone='negative' data-sample='icon-mark' />}
             />
+          </Specimen>
+          <Specimen state='With a milder mark'>
             <IconButton
               label='To do, 1 open, 1 urgent'
               icon={<SquareCheck aria-hidden />}
