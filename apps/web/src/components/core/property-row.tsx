@@ -304,7 +304,7 @@ export function PropertyGroup({
         )}
       </div>
       {detail && (
-        <p className='pb-2.5 text-detail text-balance wrap-anywhere text-ink-quiet'>{detail}</p>
+        <p className='pb-2.5 text-detail text-pretty wrap-anywhere text-ink-quiet'>{detail}</p>
       )}
       {rows}
     </section>

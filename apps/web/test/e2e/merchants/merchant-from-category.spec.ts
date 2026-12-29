@@ -54,11 +54,13 @@ const wordsOutsideCells = (table: Locator) =>
       range.selectNodeContents(cell);
       return {row: cell.parentElement, text: cell.textContent, box: range.getBoundingClientRect()};
     });
+    // Safari: rounds a font's height up, so the boxes of two lines one below the other share a pixel.
+    const isOnLineOf = (a: DOMRect, b: DOMRect) => {
+      const middle = (a.top + a.bottom) / 2;
+      return middle > b.top && middle < b.bottom;
+    };
     const isOver = (a: DOMRect, b: DOMRect) =>
-      a.left < b.right - 0.5 &&
-      b.left < a.right - 0.5 &&
-      a.top < b.bottom - 0.5 &&
-      b.top < a.bottom - 0.5;
+      a.left < b.right - 0.5 && b.left < a.right - 0.5 && (isOnLineOf(a, b) || isOnLineOf(b, a));
     return words
       .filter(
         ({row, box}, index) =>

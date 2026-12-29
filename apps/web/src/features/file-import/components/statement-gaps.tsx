@@ -27,7 +27,7 @@ export function StatementGaps({
       <Mark size='way' tone='var(--color-action)' icon={<CalendarX2 />} />
       <div className='min-w-0 flex-1'>
         <h2 className='text-nav-title text-balance text-ink'>{STATEMENT_GAPS_COPY.title}</h2>
-        <p className='mt-0.75 text-detail text-balance text-ink-quiet'>
+        <p className='mt-0.75 text-detail text-pretty text-ink-quiet'>
           {STATEMENT_GAPS_COPY.description}
         </p>
         <ul className='mt-1'>

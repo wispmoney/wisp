@@ -24,7 +24,7 @@ const DETAIL = 'Any tool that accepts an access token works.';
 
 export const ConnectAiToolBones = () => (
   <PropertyGroup title={<WordBone words={TITLE} />}>
-    <p className='text-copy text-balance'>
+    <p className='text-copy text-pretty'>
       <WordBone words={DETAIL} />
     </p>
   </PropertyGroup>
@@ -62,7 +62,7 @@ export function ConnectAiTool() {
         </Button>
       }
     >
-      <p className='text-copy text-balance text-ink-quiet'>{DETAIL}</p>
+      <p className='text-copy text-pretty text-ink-quiet'>{DETAIL}</p>
       <div id={stepsId} hidden={!open}>
         <div className='flex flex-col gap-5 pt-4'>
           <SelectField

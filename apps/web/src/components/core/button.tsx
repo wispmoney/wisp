@@ -102,7 +102,10 @@ const BLEEDS = {
   both: undefined,
   start: 'mr-0',
   end: 'ml-0',
-  words: cn('-mx-0.75 min-h-0 px-0.75 leading-[inherit] max-wide:hit-touch', IN_SENTENCE),
+  words: cn(
+    '-mx-0.75 min-h-0 px-0.75 leading-[inherit] max-wide:hit-touch [&>svg:last-child]:-mr-1',
+    IN_SENTENCE,
+  ),
 } as const;
 type FilledWidth = {width?: keyof typeof WIDTHS};
 
