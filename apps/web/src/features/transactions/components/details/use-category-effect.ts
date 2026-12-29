@@ -77,7 +77,7 @@ export function useCategoryEffect({
       .map((row) => move(Number(row.amountInBaseCurrency), row.category, category))
       .filter((row) => row.from !== row.to);
   const period = breakdown?.periods.find((candidate) => candidate.start === from);
-  const elsewhere = similar.filter((row) => counted(row) && inAnotherMonth(row.date));
+  const elsewhere = similar.filter((row) => inAnotherMonth(row.date));
   const before: Amounts = new Map(period?.parts.map((part) => [part.key, Number(part.amount)]));
   const {all} = changesBy(movesOf([...own, ...similar.filter(({id}) => ticked.includes(id))]));
   const possible = movesOf([...own, ...similar]);
