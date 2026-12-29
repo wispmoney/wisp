@@ -36,6 +36,7 @@ type EnableDto = z.infer<typeof enableSchema>;
 export function TwoFactorSetupForm() {
   const {close, hold} = useSettingsForm();
   const [setupData, setSetupData] = useState<TwoFactorSetup>();
+  const [hasExpired, setHasExpired] = useState(false);
   const [backupCodes, setBackupCodes] = useState<string[]>();
   const setup = useStartTwoFactorSetup(setSetupData);
   const enable = useEnableTwoFactor(setBackupCodes);
@@ -55,10 +56,19 @@ export function TwoFactorSetupForm() {
     } catch (error) {
       const refusal = invalidCode(error);
       if (refusal) refuseField(form, 'code', AUTH_ERROR_MESSAGES[refusal]);
-      else reportFailure(error);
+      else {
+        setHasExpired(isExpired(error));
+        reportFailure(error);
+      }
     } finally {
       hold(false);
     }
+  };
+
+  const startAgain = () => {
+    setSetupData(undefined);
+    setHasExpired(false);
+    form.reset();
   };
 
   const content = () => {
@@ -71,6 +81,7 @@ export function TwoFactorSetupForm() {
           isPending={enable.isPending}
           failure={failure}
           onSubmit={submit}
+          onStartAgain={hasExpired ? startAgain : undefined}
         />
       );
     return (
@@ -99,14 +110,16 @@ const STEPS = ['password', 'code', 'backup codes'] as const;
 
 const START_FAILED = "Couldn't start the setup. Try again.";
 const ENABLE_FAILED = "Couldn't turn it on. Try again.";
+const START_AGAIN = 'Start again';
 const SETUP_EXPIRED = AUTH_ERROR_MESSAGES.two_factor_setup_expired;
 const IS_ON = 'Already on. For backup codes, turn it off, then on.';
 
 const isAlreadyOn = (error: unknown) => errorCode(error, ['two_factor_already_on']) !== undefined;
+const isExpired = (error: unknown) => errorCode(error, ['two_factor_setup_expired']) !== undefined;
 const startFailure = (error: unknown) => (isAlreadyOn(error) ? IS_ON : START_FAILED);
 const enableFailure = (error: unknown) => {
   if (isAlreadyOn(error)) return IS_ON;
-  return errorCode(error, ['two_factor_setup_expired']) ? SETUP_EXPIRED : ENABLE_FAILED;
+  return isExpired(error) ? SETUP_EXPIRED : ENABLE_FAILED;
 };
 
 const invalidCode = (error: unknown) => errorCode(error, ['two_factor_setup_code_invalid']);
@@ -149,12 +162,14 @@ function AuthenticatorStep({
   isPending,
   failure,
   onSubmit,
+  onStartAgain,
 }: {
   setupData: TwoFactorSetup;
   form: UseFormReturn<EnableDto>;
   isPending: boolean;
   failure: FormFailure;
   onSubmit: (values: EnableDto) => Promise<void>;
+  onStartAgain: (() => void) | undefined;
 }) {
   const wide = useWide();
   const [qrShown, setQrShown] = useState(false);
@@ -197,7 +212,14 @@ function AuthenticatorStep({
     </div>
   );
   return (
-    <SettingsForm onSubmit={form.handleSubmit(onSubmit)} className='font-text'>
+    <SettingsForm
+      onSubmit={(event) => {
+        if (!onStartAgain) return void form.handleSubmit(onSubmit)(event);
+        event.preventDefault();
+        onStartAgain();
+      }}
+      className='font-text'
+    >
       <NumberedSteps
         label='Setup steps'
         steps={[
@@ -251,7 +273,7 @@ function AuthenticatorStep({
         failure={failure.inPlace}
         busy={isPending}
         busyLabel='Turning on…'
-        submit='Turn on'
+        {...(onStartAgain ? {submit: START_AGAIN, retry: START_AGAIN} : {submit: 'Turn on'})}
       />
     </SettingsForm>
   );

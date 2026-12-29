@@ -26,6 +26,7 @@ import {expectAskedAgain} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 import {
   authenticatorCode,
+  endOpenSetup,
   enterAuthenticatorCode,
   setupKey,
   turnOnThroughApi,
@@ -232,7 +233,7 @@ test.describe('Settings: two-factor authentication', () => {
     await expect(key).toHaveCount(0);
   });
 
-  test('a wrong code is refused, a failed turn-on is reported once, and turning on holds the setup open until it ends', async ({
+  test('a wrong code is refused, a setup the server no longer knows starts again with a new key, a failed turn-on is reported once, and turning on holds the setup open until it ends', async ({
     page,
     freshAccount,
   }) => {
@@ -245,21 +246,22 @@ test.describe('Settings: two-factor authentication', () => {
     await expectAskedAgain(code, "That code didn't work. Enter a new one.");
     await code.clear();
     await code.fill(authenticatorCode(secret));
-    await errorReply(page, '**/auth/two-factor/enable', {status: 400, body: MALFORMED_REQUEST});
-    await errorReply(page, '**/auth/two-factor/enable', {
-      status: 400,
-      times: 1,
-      body: {
-        statusCode: 400,
-        code: 'two_factor_setup_expired',
-        message: AUTH_ERROR_MESSAGES.two_factor_setup_expired,
-      },
-    });
+    await endOpenSetup(page.request, freshAccount.password);
     await setup.getByRole('button', {name: 'Turn on', exact: true}).click();
     await expect(setup.getByRole('alert').filter({hasText: /./})).toHaveText(
       'This setup has expired. Start again.',
     );
-    await setup.getByRole('button', {name: 'Try again', exact: true}).click();
+    await setup.getByRole('button', {name: 'Start again', exact: true}).click();
+    const password = setup.getByLabel('Current password', {exact: true});
+    await expect(password).toBeFocused();
+    await expect(setup.getByRole('alert').filter({hasText: /./})).toHaveCount(0);
+    await password.fill(freshAccount.password);
+    await password.press('Enter');
+    await expect(code).toHaveValue('');
+    await expect(setupKey(setup)).not.toHaveText(secret);
+    await enterAuthenticatorCode(setup);
+    await errorReply(page, '**/auth/two-factor/enable', {status: 400, body: MALFORMED_REQUEST});
+    await setup.getByRole('button', {name: 'Turn on', exact: true}).click();
     const failure = "Couldn't turn it on. Try again.";
     await expect(setup.getByRole('alert').filter({hasText: /./})).toHaveText(failure);
     expect(await countAfterToasts(page, page.getByText(failure))).toBe(1);

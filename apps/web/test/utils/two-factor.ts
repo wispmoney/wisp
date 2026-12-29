@@ -1,5 +1,10 @@
 import {type APIRequestContext, type Locator, expect} from '@playwright/test';
-import type {TwoFactorEnableRequest, TwoFactorSetup, TwoFactorSetupRequest} from '@wisp/contracts';
+import type {
+  TwoFactorDisableRequest,
+  TwoFactorEnableRequest,
+  TwoFactorSetup,
+  TwoFactorSetupRequest,
+} from '@wisp/contracts';
 import {Secret, TOTP} from 'otpauth';
 
 import {API_URL, APP_ORIGIN_HEADERS} from '../fixtures';
@@ -30,4 +35,16 @@ export async function turnOnThroughApi(request: APIRequestContext, password: str
   });
   expect(enabled.ok()).toBe(true);
   return secret;
+}
+
+export async function endOpenSetup(request: APIRequestContext, password: string) {
+  const secret = await turnOnThroughApi(request, password);
+  const disabled = await request.post(`${API_URL}/auth/two-factor/disable`, {
+    data: {
+      password,
+      twoFactorCode: authenticatorCode(secret, 1),
+    } satisfies TwoFactorDisableRequest,
+    headers: APP_ORIGIN_HEADERS,
+  });
+  expect(disabled.ok()).toBe(true);
 }
