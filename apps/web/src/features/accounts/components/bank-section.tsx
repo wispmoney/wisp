@@ -29,7 +29,7 @@ export type ListProps = {
   openId: string | undefined;
   onOpen: (accountId: string) => void;
   onImport?: (event: MouseEvent<HTMLElement>) => void;
-  mayImport: boolean;
+  holdsImportRoom: boolean;
   onReview: (connectionId: string) => void;
 };
 
@@ -44,7 +44,7 @@ export function BankSection({
   openId,
   onOpen,
   onImport,
-  mayImport,
+  holdsImportRoom,
   onReview,
 }: ListProps & {
   group: BankGroup;
@@ -120,7 +120,7 @@ export function BankSection({
             data-testid='old-statement'
             icon={<CircleAlert className='text-attention' />}
             action={
-              mayImport && (
+              (onImport || holdsImportRoom) && (
                 <Button
                   variant='text'
                   icon={<FileUp />}
