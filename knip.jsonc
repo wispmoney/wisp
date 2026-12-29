@@ -8,6 +8,9 @@
     "apps/web": {
       "entry": [
         "catalogue.html",
+        // Vite: config/opening.ts builds these two from their paths.
+        "src/components/shell/opening/opening-markup.tsx",
+        "src/components/shell/opening/start-opening.ts",
         // Knip: skips a file Git ignores unless it is listed here.
         "src/routeTree.gen.ts",
         "public/browser-check.js",

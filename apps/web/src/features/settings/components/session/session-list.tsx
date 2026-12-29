@@ -6,7 +6,7 @@ import {FailedLoad} from '@/components/core/failed-load';
 import {Mark} from '@/components/core/mark';
 import {PropertyGroup} from '@/components/core/property-row';
 import {Row} from '@/components/core/row';
-import {RowBones} from '@/components/core/row-bones';
+import {type BoneRows, RowBones} from '@/components/core/row-bones';
 import {RowList} from '@/components/core/row-list';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useKnownSize} from '@/hooks/use-known-size';
@@ -26,7 +26,7 @@ const inOrder = (sessions: readonly Session[]) =>
       new Date(b.lastSeenAt).getTime() - new Date(a.lastSeenAt).getTime(),
   );
 
-const DEVICE_WORDS = [
+const DEVICE_WORDS: BoneRows = [
   {title: 'Chrome on Windows', detail: 'Example City · This device'},
   {title: 'Safari on iPhone', detail: 'Example City · Active 2 days ago'},
 ];

@@ -3,11 +3,11 @@ import {type RefObject, useEffectEvent, useLayoutEffect} from 'react';
 export const widthOf = (element: Element) => element.getBoundingClientRect().width;
 export const heightOf = (element: Element) => element.getBoundingClientRect().height;
 
-export function useMeasured<E extends Element>(
+export function useMeasured<E extends Element, Parts extends readonly Element[]>(
   ref: RefObject<E | null>,
   key: string | null,
-  partsOf: (element: E) => Element[],
-  measure: (element: E, parts: Element[]) => void,
+  partsOf: (element: E) => readonly [...Parts],
+  measure: (element: E, parts: readonly [...Parts]) => void,
 ) {
   const partsNow = useEffectEvent(partsOf);
   const measureNow = useEffectEvent(measure);

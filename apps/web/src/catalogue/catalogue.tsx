@@ -103,15 +103,13 @@ import {SharedRows} from './shared-rows';
 import {SignParts} from './sign-parts';
 import {StepParts} from './step-parts';
 
-const DATED_BONES: RowWords[] = [
-  {
-    lead: '30 Sep',
-    title: 'Example Market',
-    detail: '30 Sep · Groceries',
-    value: '-€100.00',
-    cells: ['Groceries', 'Example account'],
-  },
-];
+const DATED_BONES: RowWords = {
+  lead: '30 Sep',
+  title: 'Example Market',
+  detail: '30 Sep · Groceries',
+  value: '-€100.00',
+  cells: ['Groceries', 'Example account'],
+};
 const BAR = {
   label: 'Sample selection',
   matching: 1284,
@@ -2362,15 +2360,12 @@ export function Catalogue() {
         </Specimen>
         <Specimen state='Of rows with a date and cells from 1000 px'>
           <div data-sample='bones-dated'>
-            <RowBones count={2} rows={DATED_BONES} />
+            <RowBones count={2} rows={[DATED_BONES]} />
           </div>
         </Specimen>
         <Specimen state='The same without an account'>
           <div data-sample='bones-dated-one'>
-            <RowBones
-              count={2}
-              rows={DATED_BONES.map((row) => ({...row, cells: ['Groceries', undefined]}))}
-            />
+            <RowBones count={2} rows={[{...DATED_BONES, cells: ['Groceries', undefined]}]} />
           </div>
         </Specimen>
         <Specimen state='Of rows with one line'>

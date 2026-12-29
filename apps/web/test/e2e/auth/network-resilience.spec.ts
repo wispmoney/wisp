@@ -478,6 +478,20 @@ test.describe('saved app', () => {
     await expect(page.getByText('Coffee shop')).toBeHidden();
   });
 
+  test('data saved by another version of Wisp is not opened', async ({page, context, bankData}) => {
+    await bankData(COFFEE);
+    await saveTransactions(page);
+    await page.addInitScript((key) => {
+      const cache = JSON.parse(localStorage.getItem(key)!) as SavedData;
+      localStorage.setItem(key, JSON.stringify({...cache, buster: 'another-version'}));
+    }, SAVED_DATA_KEY);
+    await context.setOffline(true);
+    await page.reload();
+    await expect(unreachableHeading(page)).toBeVisible();
+    await expect(page.getByText('Coffee shop')).toBeHidden();
+    expect(await readSavedData(page)).toBe(null);
+  });
+
   test('does not cache API responses, session identifiers or arbitrary resources in the shell', async ({
     page,
     context,

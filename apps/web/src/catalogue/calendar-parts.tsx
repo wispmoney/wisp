@@ -12,9 +12,9 @@ import {
 import type {DayAmount} from '@/components/core/use-amount-length';
 import {formatEstimate, signed} from '@/features/banking/utils/recurring-format';
 import {amountTexts} from '@/features/upcoming/utils/amount-texts';
+import {inTurn} from '@/utils/in-turn';
 import {formatMoney} from '@/utils/money';
 
-import {inTurn} from './in-turn';
 import {Chapter, ForcedWithin, Specimen} from './parts';
 import {type SampleLogo, sampleLogoUrl} from './sample-logos';
 

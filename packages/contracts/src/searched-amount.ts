@@ -19,15 +19,14 @@ const NUMBER_FORMS = [
  * other text.
  */
 export function searchedAmount(search: string): string | null {
-	const parts = AROUND_A_NUMBER.exec(search.trim());
-	if (!parts) return null;
-	const [, before, number, after] = parts;
+	const [, before, number, after] = AROUND_A_NUMBER.exec(search.trim()) ?? [];
+	if (before === undefined || number === undefined || after === undefined) return null;
 	if (![before.replace(SIGN, ''), after].every(isCurrencyOrNothing)) return null;
 	for (const form of NUMBER_FORMS) {
-		const match = form.exec(number);
-		if (!match) continue;
-		const whole = match[1].replace(/\D/g, '');
-		return match[2] === undefined ? whole : `${whole}.${match[2]}`;
+		const [, grouped, cents] = form.exec(number) ?? [];
+		if (grouped === undefined) continue;
+		const whole = grouped.replace(/\D/g, '');
+		return cents === undefined ? whole : `${whole}.${cents}`;
 	}
 	return null;
 }

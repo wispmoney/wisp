@@ -52,8 +52,7 @@ export function FileRowsStep({
   );
   const found = useMemo(() => {
     if (!isSearching) return rows;
-    const matches = rowSearch(search);
-    return rows.filter((_, index) => matches(searchable[index]));
+    return searchable.filter(rowSearch(search)).map(({row}) => row);
   }, [isSearching, rows, search, searchable]);
   const show = (next: number) => {
     onView({count: next});

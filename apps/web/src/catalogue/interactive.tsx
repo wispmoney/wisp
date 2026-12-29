@@ -55,6 +55,7 @@ import {Unfold} from '@/components/core/unfold';
 import {TagLabels} from '@/features/banking/components/row-signs';
 import {TagLabel} from '@/features/banking/components/tag-label';
 import {HttpError} from '@/utils/api';
+import {inTurn} from '@/utils/in-turn';
 import {offlineReason} from '@/utils/offline-reason';
 import {PAGE_LOADED_AT} from '@/utils/saved-data';
 
@@ -196,15 +197,15 @@ function FiltersDemo() {
   );
 }
 
-const STEPS = ['Example Shop', 'City Transit', 'Example Café'];
+const STEPS: [string, ...string[]] = ['Example Shop', 'City Transit', 'Example Café'];
 
 function StepDemo() {
   const [step, setStep] = useState(0);
   return (
     <div data-sample='step-movement'>
       <div className='overflow-x-clip'>
-        <StepMovement step={STEPS[step]} place={step}>
-          <p className='font-display text-identity text-ink'>{STEPS[step]}</p>
+        <StepMovement step={inTurn(STEPS, step)} place={step}>
+          <p className='font-display text-identity text-ink'>{inTurn(STEPS, step)}</p>
         </StepMovement>
       </div>
       <div className='flex gap-x-6'>
@@ -295,8 +296,8 @@ function TallDemo() {
           </>
         }
       >
-        <StepMovement step={STEPS[step]} place={step}>
-          <p className='font-display text-identity text-ink'>{STEPS[step]}</p>
+        <StepMovement step={inTurn(STEPS, step)} place={step}>
+          <p className='font-display text-identity text-ink'>{inTurn(STEPS, step)}</p>
           <p className='text-copy text-ink-soft'>{step % 2 ? 'One line' : LONG_NAME.repeat(12)}</p>
         </StepMovement>
       </Layer>
@@ -1076,7 +1077,7 @@ function ListDemos() {
             items={FEW_CATEGORIES.slice(0, 3)}
             value={null}
             saves={{
-              item: FEW_CATEGORIES[1].value,
+              item: 'Entertainment',
               saving: true,
               failure: {text: undefined, room: [SAVE_FAILED]},
               locked: () => 'saving',
@@ -1093,7 +1094,7 @@ function ListDemos() {
             items={FEW_CATEGORIES.slice(0, 3)}
             value={null}
             saves={{
-              item: FEW_CATEGORIES[1].value,
+              item: 'Entertainment',
               saving: false,
               failure: {text: SAVE_FAILED, room: [SAVE_FAILED]},
             }}

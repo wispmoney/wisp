@@ -28,9 +28,10 @@ const {lastRefreshOf, storeAnswer, trackRefreshes} = load(
 const {createOfflinePersistence} = load('src/utils/offline-storage.ts') as {
   createOfflinePersistence: (
     client: QueryClient,
-    signOut: () => void,
+    options: {signOut: () => void},
   ) => Omit<PersistQueryClientOptions, 'queryClient'>;
 };
+const savedBankData = load('src/features/banking/api/saved-bank-data.ts') as object;
 
 const MORNING = Date.parse('2026-11-03T08:00:00Z');
 const NOON = Date.parse('2026-11-03T12:00:00Z');
@@ -74,7 +75,7 @@ async function openApp() {
   trackRefreshes(client.getQueryCache());
   const [stopSaving, restored] = persistQueryClient({
     queryClient: client,
-    ...createOfflinePersistence(client, () => {}),
+    ...createOfflinePersistence(client, {signOut: () => {}, ...savedBankData}),
   });
   await vi.advanceTimersByTimeAsync(0);
   await restored;

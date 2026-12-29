@@ -229,7 +229,7 @@ export default [
     parserOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',
-      project: ['./tsconfig.app.json', './tsconfig.node.json'],
+      project: ['./tsconfig.app.json', './tsconfig.test.json', './tsconfig.node.json'],
       tsconfigRootDir: __dirname,
     },
     rules: {

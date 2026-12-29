@@ -148,7 +148,7 @@ export type BankBalanceTrend = {
 	periods: BankBalanceTrendPeriod[];
 };
 
-export type BreakdownInterval = CashFlowInterval;
+type BreakdownInterval = CashFlowInterval;
 /** The periods a compared report reads: a week, month, quarter or year, or a custom range of days. */
 export const PERIOD_INTERVALS = [...CASH_FLOW_INTERVALS, 'custom'] as const;
 export type PeriodInterval = (typeof PERIOD_INTERVALS)[number];
@@ -159,7 +159,7 @@ export type PeriodInterval = (typeof PERIOD_INTERVALS)[number];
  * as a `BankTransactionBreakdown`.
  */
 export const BREAKDOWN_DIMENSIONS = ['category', 'source', 'allCategories'] as const;
-export type BreakdownDimension = (typeof BREAKDOWN_DIMENSIONS)[number];
+type BreakdownDimension = (typeof BREAKDOWN_DIMENSIONS)[number];
 
 /** `GET /bank-transactions/breakdown` query. */
 export type BankTransactionBreakdownQuery = BankTransactionCashFlowQuery & {by: BreakdownDimension};
@@ -695,14 +695,19 @@ export function periodScopable<Query, Key extends keyof Query & string>(
 	query: z.ZodObject,
 	keys: readonly Key[],
 ): z.ZodType<PeriodScopable<Query, Key>> {
-	const fields: Record<string, z.ZodType> = query.shape;
-	const optional = Object.fromEntries(keys.map((key) => [key, fields[key].optional()]));
+	const shape: Record<string, z.ZodType> = query.shape;
+	const fields = keys.map((key) => {
+		const field = shape[key];
+		if (!field) throw new Error(`The query has no field ${key}.`);
+		return {key, field};
+	});
+	const optional = Object.fromEntries(fields.map(({key, field}) => [key, field.optional()]));
 	return query.extend({...optional, ...scopeField}).superRefine((value: Record<string, unknown>, context) => {
 		const scoped = (value.scope as ReportScopeQuery | undefined)?.interval !== undefined;
-		for (const key of keys) {
+		for (const {key, field} of fields) {
 			const present = value[key] !== undefined;
 			if (scoped && present) context.addIssue({code: 'custom', path: [key], message: periodInScope(key)});
-			if (!scoped && !present) addMissingIssues(context, key, fields[key]);
+			if (!scoped && !present) addMissingIssues(context, key, field);
 		}
 	}) as unknown as z.ZodType<PeriodScopable<Query, Key>>;
 }

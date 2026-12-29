@@ -18,13 +18,14 @@ Code imports only from its own folder and from lower layers.
 - A part imports another part only as `PART_IMPORTS` in `eslint.config.js` lists, one way and without loops. Move what both need to a lower layer before adding a pair.
 - Inside a feature: `components`, `api`, `hooks`, `utils` and `types`, each only when it has something to hold. No barrel files: import from the file that defines the thing.
 - A route file holds the address, its search schema, guards and loader, and renders one feature page.
-- `eslint-suppressions.json` lists the known violations: fix what you touch, then `npm run lint` drops the fixed entries. When a listed file moves or part of it moves to a new file, move its entry too before running lint. Never add one.
-- Copy the structure of `src/features/home`, apart from what the list names in it.
+- Shared code that needs a higher layer gets it handed in by the app's start: `src/main.tsx` connects the pages to the query client and names the bank data saved for offline use.
+- Copy the structure of `src/features/home`.
 
 ## Writing code
 
 - Before writing a helper, look for the one that owns the job: a short date, a count, an account's name.
 - Split a component when it has a second responsibility, not at a length.
+- A list item read by its number may be missing. Take items while looping, or type a list that is never empty as `[Item, ...Item[]]`, rather than asserting one with `!`.
 - An effect only keeps React in step with something outside it. Work out values while rendering; handle an action in its handler.
 - A new component takes `ref` as a prop.
 

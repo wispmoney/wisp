@@ -14,11 +14,7 @@ import {Chapter, LONG_NAME, Specimen, Specimens} from './parts';
 
 const DATES = ['1 Dec', '11 Dec', '21 Dec', '31 Dec'].map((label) => ({key: label, label}));
 
-const WITHOUT_DATA = ['first', 'second'];
-const NAMES: Record<string, string> = {
-  first: 'Example Savings',
-  second: LONG_NAME,
-};
+const WITHOUT_DATA = ['Example Savings', LONG_NAME];
 
 function ExamplePage() {
   return (
@@ -94,7 +90,7 @@ export function Outlines() {
                 })),
               }}
               reachable={[]}
-              names={(id) => NAMES[id]}
+              names={(id) => id}
             />
           </div>
         </Specimen>

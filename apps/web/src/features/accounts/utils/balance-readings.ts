@@ -143,21 +143,20 @@ export function balanceReadings(
     compared === null || !start ? undefined : {cents: compared, since: start.day.date};
 
   const sinceLatest = latest ? points.slice(points.indexOf(latest) + 1).map(({day}) => day) : [];
+  const newest = sinceLatest[sinceLatest.length - 1];
   const noRateAfter =
-    latest && sinceLatest.length > 0 && sinceLatest.every(({lacksRate}) => lacksRate)
-      ? {
-          date: latest.day.date,
-          accounts: sinceLatest[sinceLatest.length - 1].accountsWithoutRate,
-        }
+    latest && newest && sinceLatest.every(({lacksRate}) => lacksRate)
+      ? {date: latest.day.date, accounts: newest.accountsWithoutRate}
       : undefined;
 
   const last = points[points.length - 1];
+  const lastDay = days[days.length - 1];
   const isNowOnLine =
     now !== undefined && now.currency === currency && !!last && countsAllOf(counted, last);
   const atRest: BalanceReading = {
     cents: now?.cents ?? null,
     currency: now?.currency ?? currency,
-    change: isNowOnLine ? change(days[days.length - 1].compared) : undefined,
+    change: isNowOnLine && lastDay ? change(lastDay.compared) : undefined,
     noDataAfter: days[0]?.carriedFrom,
   };
   const changes = [

@@ -1,6 +1,7 @@
 import {useId} from 'react';
 
 import {cn} from '@/utils/cn';
+import {onlyItem} from '@/utils/only-item';
 
 import {ChartPin} from './chart-pin';
 import {GridLines, MissingPattern, PlotFrame} from './plot-frame';
@@ -71,16 +72,20 @@ export function LineChart({
       .map((point, offset) => ({index: run.from + offset, cents: value(point)}));
   const step = count === 0 ? 2 * PLOT_WIDTH : PLOT_WIDTH / Math.max(1, count - 1);
   const edgeOf = (outside: number, last: number) => {
-    if (!points[outside]) return x(last) + (outside < last ? -step / 2 : step / 2);
-    return isKnown(points[outside]) ? x(outside) : (x(outside) + x(last)) / 2;
+    const beside = points[outside];
+    if (!beside) return x(last) + (outside < last ? -step / 2 : step / 2);
+    return isKnown(beside) ? x(outside) : (x(outside) + x(last)) / 2;
   };
-  const top = y(ticks[ticks.length - 1]);
-  const bottom = y(ticks[0]);
+  const top = y(Math.max(...ticks));
+  const bottom = y(Math.min(...ticks));
   const carried = runsOf(points, ({carriedFrom}) => carriedFrom !== undefined);
   const shown = pointed ?? reading.at;
-  const lastKnown = known.length > 0 ? known[known.length - 1].to : null;
+  const lastRun = known[known.length - 1];
+  const lastKnown = lastRun && points[lastRun.to];
   const unfinished =
-    running && lastKnown !== null && !points[lastKnown].carriedFrom ? lastKnown : null;
+    running && lastKnown && lastKnown.value !== null && !lastKnown.carriedFrom
+      ? {index: lastRun.to, cents: lastKnown.value}
+      : null;
 
   const plot = (
     <>
@@ -135,7 +140,7 @@ export function LineChart({
             const drawn = pointsOf(run, ({value}) => value!);
             const line = smoothPath(drawn, x, y);
             const [start, end] = [x(run.from), x(run.to)];
-            const isAlone = drawn.length === 1;
+            const alone = onlyItem(drawn);
             return (
               <g key={run.from}>
                 {/* https://www.w3.org/TR/SVG2/pservers.html#LinearGradientElementGradientUnitsAttribute: a gradient sized to its shape paints nothing on a flat one. */}
@@ -154,12 +159,12 @@ export function LineChart({
                   fill={`url(#${ids}-bloom)`}
                   mask={`url(#${ids}-veil)`}
                 />
-                {isAlone && count > 1 && (
+                {alone && count > 1 && (
                   <line
                     x1={start}
                     x2={start + 0.01}
-                    y1={y(drawn[0].cents)}
-                    y2={y(drawn[0].cents)}
+                    y1={y(alone.cents)}
+                    y2={y(alone.cents)}
                     stroke='var(--color-paper)'
                     strokeWidth='14'
                     strokeLinecap='round'
@@ -167,10 +172,10 @@ export function LineChart({
                   />
                 )}
                 <path
-                  d={isAlone ? `${line} h0.01` : line}
+                  d={alone ? `${line} h0.01` : line}
                   fill='none'
-                  stroke={isAlone ? 'var(--color-spending)' : `url(#${ids}-ink-${run.from})`}
-                  strokeWidth={isAlone ? 6 : 2.45}
+                  stroke={alone ? 'var(--color-spending)' : `url(#${ids}-ink-${run.from})`}
+                  strokeWidth={alone ? 6 : 2.45}
                   strokeLinecap='round'
                   vectorEffect='non-scaling-stroke'
                   data-chart-line=''
@@ -196,14 +201,14 @@ export function LineChart({
           />
         ))}
       </svg>
-      {unfinished !== null && (
+      {unfinished && (
         <span
           aria-hidden
           data-chart-unfinished=''
           className='pointer-events-none absolute size-chart-end -translate-1/2 rounded-full border-2 border-spending bg-paper'
           style={{
-            left: shareFromLeft(x(unfinished)),
-            top: shareFromTop(y(points[unfinished].value!)),
+            left: shareFromLeft(x(unfinished.index)),
+            top: shareFromTop(y(unfinished.cents)),
           }}
         />
       )}
@@ -231,7 +236,13 @@ export function LineChart({
         >
           {plot}
           <PointLabels points={points} />
-          <Marker points={points} at={shown} y={y} base={base} unfinished={shown === unfinished} />
+          <Marker
+            points={points}
+            at={shown}
+            y={y}
+            base={base}
+            unfinished={shown === unfinished?.index}
+          />
         </ReadingArea>
       )}
     </PlotFrame>

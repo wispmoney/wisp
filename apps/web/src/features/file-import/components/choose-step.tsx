@@ -7,6 +7,7 @@ import {DropArea} from '@/components/core/drop-area';
 import {StepPanel} from '@/components/core/step-panel';
 import {useWide} from '@/components/core/use-wide';
 import {countLabel} from '@/utils/count-label';
+import {onlyItem} from '@/utils/only-item';
 
 import {useComputerLink} from '../api/use-computer-link';
 import {isOnlyOnWebsite} from '../utils/export-ways';
@@ -38,13 +39,15 @@ type Refused = Extract<ShownFailure, {kind: 'refused'}>;
 const namesTheFiles = (failure: ShownFailure | null | undefined) =>
   failure?.kind === 'refused' && NAMES_THE_FILES.includes(failure.code);
 
-const ReadTitle = ({files}: {files: readonly File[]}) =>
-  files.length === 1 ? <FileName name={files[0].name} /> : countLabel(files.length, 'file');
+function ReadTitle({files}: {files: readonly File[]}) {
+  const only = onlyItem(files);
+  return only ? <FileName name={only.name} /> : countLabel(files.length, 'file');
+}
 
-const readHint = (files: readonly File[]) =>
-  files.length === 1
-    ? `${readingWords(files)} · ${formatFileSize(files[0].size)}`
-    : readingWords(files);
+function readHint(files: readonly File[]) {
+  const only = onlyItem(files);
+  return only ? `${readingWords(files)} · ${formatFileSize(only.size)}` : readingWords(files);
+}
 
 function titleOf(bankId: PickedBankId) {
   const bank = pickedBank(bankId);

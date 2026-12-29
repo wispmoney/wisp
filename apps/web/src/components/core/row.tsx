@@ -483,6 +483,7 @@ function useDetailRoom(
       const room = row.getBoundingClientRect().right - title.getBoundingClientRect().left - gap;
       const candidates = parts.filter((one) => one.matches('[data-text]')).map(widthOf);
       const detail = candidates[wholeDetail ? 0 : candidates.length - 1];
+      if (detail === undefined) return;
       const second = widthIn('[data-second-value]');
       const isBeside = detail + second <= room;
       setSecondBeside(isBeside);

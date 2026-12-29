@@ -7,7 +7,7 @@ import {Button} from '@/components/core/button';
 import {FailedLoad, FailedLoadRoom} from '@/components/core/failed-load';
 import {HoldRoom} from '@/components/core/hold-room';
 import {PropertyGroup} from '@/components/core/property-row';
-import {RowBones} from '@/components/core/row-bones';
+import {type BoneRows, RowBones} from '@/components/core/row-bones';
 import {TaskRow} from '@/components/core/task-row';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useHeldFailure} from '@/hooks/use-held-failure';
@@ -66,7 +66,7 @@ function Ready({
   );
 }
 
-const EXPORT_WORDS = [{...WORDS.ready, detail: 'Available until Wed 30 Sep, 00:00.'}];
+const EXPORT_WORDS: BoneRows = [{...WORDS.ready, detail: 'Available until Wed 30 Sep, 00:00.'}];
 const LOAD_FAILED = "Couldn't load your export";
 const ROOM = [
   EXPLAINED,

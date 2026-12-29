@@ -42,7 +42,7 @@ export function nameEndsWithCurrency(name: string, currency: string) {
   const tail = name.trimEnd().slice(-code.length - 1);
   return (
     tail.slice(-code.length).toUpperCase() === code.toUpperCase() &&
-    (tail.length === code.length || !/[\p{L}\p{M}\p{N}]/u.test(tail[0]))
+    (tail.length === code.length || !/[\p{L}\p{M}\p{N}]/u.test(tail.charAt(0)))
   );
 }
 
