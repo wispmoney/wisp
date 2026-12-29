@@ -61,10 +61,7 @@ for (const {name, viewport} of [
     }) => {
       const {ids, writes, details} = await openFirst(page, bankData);
       const [first, second, third] = ids;
-      await expect(details.category).toHaveText('CategoryChoose a category');
-      await details.category.click();
-      await expect(details.categoryReason).toHaveText('Categorization failed. Choose a category.');
-      await details.option('Groceries').click();
+      await chooseCategory(page, 'Groceries');
       await expect(details.similar).toHaveAccessibleName('2 similar transactions');
       await expect(details.similar.getByRole('checkbox', {name: /€/, checked: false})).toHaveCount(
         2,
@@ -115,7 +112,9 @@ for (const {name, viewport} of [
         release();
       }
       await expect(details.root.getByRole('status')).toHaveText('Change undone');
-      await expect(details.category).toHaveText('UndoneChoose a category');
+      await expect(details.category).toHaveText(
+        'UndoneChoose categoryCategorization failed. Choose a category.',
+      );
       expect(
         layoutShifts(
           before.slice(1),
@@ -608,7 +607,7 @@ test('a correction that sends similar transactions back to automatic categorizat
     fulfillJson<BankTransactionCategoryImpact>(route, {
       action: 'RECHECK',
       category: null,
-      total: 1234,
+      total: 640,
       transactions: ids.slice(1, 3).map((id, index) => ({
         id,
         date: '2026-12-05',
@@ -628,7 +627,7 @@ test('a correction that sends similar transactions back to automatic categorizat
   );
   await chooseCategory(page, 'Eating out');
   await expect(details.similar).toContainText('Tick the ones to categorize again automatically.');
-  await expect(details.root.getByText('Showing the newest 2 of 1,234.')).toBeVisible();
+  await expect(details.root.getByText('Showing the newest 2 of 640.')).toBeVisible();
   await expect(
     details.similar.getByRole('checkbox', {name: 'The 2 shown in Groceries'}),
   ).toBeVisible();

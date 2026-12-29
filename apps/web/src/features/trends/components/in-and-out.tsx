@@ -1,13 +1,12 @@
 import {Link} from '@tanstack/react-router';
 import type {ScopedSpendingPace} from '@wisp/contracts';
 import {ArrowDownLeft, ArrowUpRight} from 'lucide-react';
-import {type ReactNode, useRef} from 'react';
+import type {ReactNode} from 'react';
 
 import {Figure, FigureRoom} from '@/components/core/figure';
 import {Mark} from '@/components/core/mark';
 import {LoadingRows} from '@/components/shared/list-section';
 import {flowLinks, ninesOver} from '@/features/banking/utils/spending-days';
-import {type KeptRoom, useSettledRoom} from '@/hooks/use-kept-room';
 import {useOpenerLinks} from '@/hooks/use-opener';
 import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
@@ -109,21 +108,12 @@ export function LeftOverSoFar({
 export function InAndOut({
   figures,
   columns,
-  room,
 }: {
   figures: ReportFigures;
   columns: HTMLElement | null;
-  room: KeptRoom;
 }) {
-  const {pace, choice, failure, isTogether, round} = figures;
+  const {pace, choice, failure, isTogether} = figures;
   const flows = pace && flowsOf(pace, choice.accounts);
-  const section = useRef<HTMLElement>(null);
-  useSettledRoom(room, columns, {
-    isSettled: !isTogether && Boolean(flows ?? failure),
-    answer: round,
-    start: section,
-  });
-
   const rows = () => {
     if (flows)
       return (
@@ -148,7 +138,6 @@ export function InAndOut({
   return (
     <BreakdownPlace columns={columns} label={NAME} isTogether={isTogether} count={2}>
       <BreakdownSection
-        ref={section}
         name={NAME}
         scrollsAs={NAME}
         note={<UncountedNote endsList figures={figures} part={BREAKDOWN} />}

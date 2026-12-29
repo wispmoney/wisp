@@ -82,6 +82,7 @@ export function Outlines() {
             <ReportNotes
               shown={{
                 chosen: undefined,
+                through: null,
                 behind: [],
                 others: [],
                 outOfDate: WITHOUT_DATA.map((bankAccountId) => ({
@@ -91,6 +92,9 @@ export function Outlines() {
               }}
               reachable={[]}
               names={(id) => NAMES[id]}
+              onLeaveOut={() => undefined}
+              showAll={{to: '.'}}
+              onShowAll={() => undefined}
             />
           </div>
         </Specimen>

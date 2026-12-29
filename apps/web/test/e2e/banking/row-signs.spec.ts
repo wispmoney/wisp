@@ -11,8 +11,7 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {fulfillJson, worstCaseReply} from '../../utils/api-mocks';
-import {runClock} from '../../utils/clock';
-import {atLargeText, atUsualText, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {atLargeText, atUsualText, expectNoHorizontalOverflow} from '../../utils/layout';
 import {signsOf} from '../../utils/signs';
 
 // Playwright: page.route misses requests a service worker answers.
@@ -195,23 +194,6 @@ const wholeSigns = (row: Locator) =>
     }),
   );
 
-const LONG_TAG = 'Reimbursable by the insurance next year';
-const TOOLTIP_WAIT_MS = 1000;
-
-async function reachByKeyboard(row: Locator) {
-  await row.focus();
-  await row.press('Shift+Tab');
-  await row.page().keyboard.press('Tab');
-  await expect(row).toBeFocused();
-}
-
-const groundsWithin = (bubble: Locator) =>
-  bubble.evaluate((box) =>
-    [...box.querySelectorAll('*:not([data-tag-dot])')]
-      .map((part) => getComputedStyle(part).backgroundColor)
-      .filter((ground) => ground !== 'rgba(0, 0, 0, 0)'),
-  );
-
 test("a row's signs say what they are under the pointer, and all together a moment after keyboard focus until Escape", async ({
   page,
   bankData,
@@ -267,7 +249,6 @@ test("a row's signs say what they are under the pointer, and all together a mome
   ]) {
     await hotel.open.locator(`[data-sign=${kind}]`).filter({visible: true}).hover();
     await expect(bubble).toHaveText(says);
-    expect(await groundsWithin(bubble)).toEqual([]);
     await page.mouse.move(0, 0);
     await expect(bubble).toHaveCount(0);
   }
@@ -275,9 +256,11 @@ test("a row's signs say what they are under the pointer, and all together a mome
   const details = transactionDetails(page);
   await transactionRow(page, 'Example Museum').open.click();
   await expect(details.heading('Example Museum')).toBeVisible();
-  await reachByKeyboard(hotel.open);
+  await hotel.open.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(hotel.open).toBeFocused();
   await expect(bubble).toHaveText(`PendingRecurring payment${note}ItalyRome trip`);
-  expect(await groundsWithin(bubble)).toEqual([]);
   await expect(page.getByRole('tooltip')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(bubble).toHaveCount(0);
@@ -294,92 +277,3 @@ test("a row's signs say what they are under the pointer, and all together a mome
     expect(await wholeSigns(hotel.open)).toEqual(['pending', 'note', 'tags']);
   });
 });
-
-test('a single tag opens a tooltip under the pointer and by keyboard only while its name is cut off', async ({
-  page,
-  bankData,
-}) => {
-  await bankData({
-    accounts: [
-      {
-        transactionsFetchedThrough: '2026-10-12',
-        transactions: [
-          {
-            amount: '-32.00',
-            bookingDate: '2026-10-10',
-            description: 'Example Pharmacy',
-            tags: [{name: LONG_TAG, color: 'violet'}],
-          },
-          {
-            amount: '-7.50',
-            bookingDate: '2026-10-09',
-            description: 'Example Bakery',
-            tags: [{name: 'Gym', color: 'teal'}],
-          },
-        ],
-      },
-    ],
-  });
-  await page.clock.install();
-  await page.goto('/transactions');
-  const bubble = page.locator('[data-layer=tooltip]');
-  const cut = transactionRow(page, 'Example Pharmacy').open;
-  const whole = transactionRow(page, 'Example Bakery').open;
-  const tagsOf = (row: Locator) => row.locator('[data-sign=tags]').filter({visible: true});
-
-  await tagsOf(cut).hover();
-  await expect(bubble).toHaveText(LONG_TAG);
-  await tagsOf(whole).hover();
-  await runClock(page, TOOLTIP_WAIT_MS);
-  await expect(bubble).toHaveCount(0);
-
-  await page.mouse.move(0, 0);
-  await reachByKeyboard(cut);
-  await expect(bubble).toHaveText(LONG_TAG);
-  await reachByKeyboard(whole);
-  await runClock(page, TOOLTIP_WAIT_MS);
-  await expect(bubble).toHaveCount(0);
-});
-
-for (const width of [390, 320])
-  test(`at ${width}px with 150% text there is room beside a tooltip with a long note or tag`, async ({
-    page,
-    bankData,
-  }) => {
-    await page.setViewportSize({width, height: 900});
-    await bankData({
-      accounts: [
-        {
-          transactionsFetchedThrough: '2026-10-12',
-          transactions: [
-            {
-              amount: '-32.00',
-              bookingDate: '2026-10-10',
-              description: 'Example Pharmacy',
-              note: 'Paid in advance, the insurance pays it back after the yearly statement',
-              tags: [{name: LONG_TAG, color: 'violet'}],
-            },
-          ],
-        },
-      ],
-    });
-    await page.goto('/transactions');
-    const row = transactionRow(page, 'Example Pharmacy').open;
-    const bubble = page.locator('[data-layer=tooltip]');
-    const expectRoomBeside = async () => {
-      await expect(bubble).toHaveCount(1);
-      const box = await boxOf(bubble);
-      expect(Math.round(box.x)).toBeGreaterThanOrEqual(14);
-      expect(Math.round(width - box.x - box.width)).toBeGreaterThanOrEqual(14);
-    };
-    await atLargeText(page, async () => {
-      for (const kind of ['note', 'tags']) {
-        await row.locator(`[data-sign=${kind}]`).filter({visible: true}).hover();
-        await expectRoomBeside();
-        await page.mouse.move(0, 0);
-        await expect(bubble).toHaveCount(0);
-      }
-      await reachByKeyboard(row);
-      await expectRoomBeside();
-    });
-  });

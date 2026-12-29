@@ -292,6 +292,9 @@ test.describe('with worst-case data', () => {
     });
   }
 
+  const pressesToLeaveOut = (width: number) =>
+    width < 1000 ? [/accounts have no data after/, 'Leave them out'] : ['Leave them out'];
+
   for (const {width, theme} of layouts)
     test(`Home’s notes about late, out-of-date and new accounts fit worst-case names at ${width}px in ${theme}`, async ({
       page,
@@ -300,17 +303,19 @@ test.describe('with worst-case data', () => {
       await mockSyntheticHome(page, {history: worstCase(), connections: worstConnections()});
       await mockWorstHome(page);
       await page.goto('/');
-      const {delta, noRecentData, scopeBand} = home(page);
-      await expect(noRecentData).toHaveText('3 accounts have no recent data');
+      const {delta, heldBack, outOfDate, scopeBand} = home(page);
+      await expect(heldBack).toBeVisible();
+      await expect(outOfDate).toBeVisible();
       await expect(delta).toContainText('counts from');
       await expectLoaded(page);
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenOnHome(page), 'account notes').toEqual({amounts: [], outside: []});
-      await noRecentData.click();
-      const list = page.getByRole('dialog', {name: '3 accounts have no recent data'});
-      await expect(list.getByRole('listitem')).toHaveCount(3);
-      expect.soft(await widerThanItself(list), 'the list of accounts').toBe(false);
-      await list.getByRole('button', {name: 'Leave them out'}).click();
+      await heldBack.getByRole('button', {name: /accounts have no data/}).click();
+      const behind = page.getByRole('dialog', {name: /accounts have no data/});
+      await expect(behind.getByRole('listitem')).toHaveCount(2);
+      expect.soft(await widerThanItself(behind), 'the list of accounts').toBe(false);
+      await page.keyboard.press('Escape');
+      for (const name of pressesToLeaveOut(width)) await page.getByRole('button', {name}).click();
       await expect(scopeBand).toBeVisible();
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenOnHome(page), 'scope band').toEqual({amounts: [], outside: []});

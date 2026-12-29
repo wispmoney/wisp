@@ -7,12 +7,8 @@ import {PaymentMark} from '@/features/banking/components/merchant-mark';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {withoutAccountNumbers, withoutIbans} from '@/utils/account-numbers';
 import {formatCount} from '@/utils/count';
-import {
-  formatAmountInFile,
-  formatCurrency,
-  signedAmount,
-  signedAmountInFile,
-} from '@/utils/format-currency';
+import {signedAmount} from '@/utils/format-currency';
+import {formatMoney} from '@/utils/money';
 
 import {previewRowTitle, previewWords} from '../utils/layout-mapping';
 
@@ -35,12 +31,11 @@ export function PreviewList({
   preview: {rowCount, firstRows, lastRows},
   currency,
   labelledBy,
-  asInFile = false,
-}: Preview & {labelledBy: string; asInFile?: boolean}) {
+}: Preview & {labelledBy: string}) {
   const hidden = rowCount - firstRows.length - lastRows.length;
   const line = (row: BankImportLayoutPreviewRow, key: string) => (
     <li key={key}>
-      <PreviewLine row={row} currency={currency ?? row.currency} asInFile={asInFile} />
+      <PreviewLine row={row} currency={currency ?? row.currency} />
     </li>
   );
   return (
@@ -56,26 +51,16 @@ export function PreviewList({
   );
 }
 
-function PreviewLine({
-  row,
-  currency,
-  asInFile,
-}: {
-  row: BankImportLayoutPreviewRow;
-  currency: string;
-  asInFile: boolean;
-}) {
-  const balance = asInFile ? formatAmountInFile : formatCurrency;
+function PreviewLine({row, currency}: {row: BankImportLayoutPreviewRow; currency: string}) {
   return (
     <PaymentPreview
       amount={row.amount}
-      asInFile={asInFile}
       currency={currency}
       title={previewRowTitle(row)}
       detail={[
         formatBankTransactionCompactDate(row.date),
         row.description && row.counterparty && withoutIbans(row.counterparty),
-        row.balanceAfter !== null && `Balance ${balance(Number(row.balanceAfter), currency)}`,
+        row.balanceAfter !== null && `Balance ${formatMoney(row.balanceAfter, currency)}`,
       ]
         .filter(Boolean)
         .join(' · ')}
@@ -89,14 +74,12 @@ export function PaymentPreview({
   detail,
   amount: text,
   currency,
-  asInFile = false,
 }: {
   payment?: ComponentProps<typeof PaymentMark>['transaction'];
   title: string;
   detail: string;
   amount: string;
   currency: string;
-  asInFile?: boolean;
 }) {
   const amount = Number(text);
   return (
@@ -106,7 +89,7 @@ export function PaymentPreview({
       detail={detail}
       value={
         <>
-          {(asInFile ? signedAmountInFile : signedAmount)(amount, currency)}
+          {signedAmount(amount, currency)}
           <span className='sr-only'>{amount < 0 ? ' money out' : ' money in'}</span>
         </>
       }

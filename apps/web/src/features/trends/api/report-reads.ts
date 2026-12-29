@@ -115,14 +115,9 @@ export const useMerchants = (asOf: string, choice: ReportChoice, enabled: boolea
 export const useTagTotals = (asOf: string, choice: ReportChoice, enabled: boolean) =>
   useAcceptedAnswer(useQuery({...tagsQuery(asOf, choice), enabled}), ({tags}) => tags.length > 0);
 
-export const useBalance = (
-  asOf: string,
-  choice: ReportChoice,
-  interval: BalanceTrendInterval,
-  enabled = true,
-) =>
+export const useBalance = (asOf: string, choice: ReportChoice, interval: BalanceTrendInterval) =>
   useAcceptedAnswer(
-    useQuery({...balanceQuery(asOf, choice, interval), select: knownBalances, enabled}),
+    useQuery({...balanceQuery(asOf, choice, interval), select: knownBalances}),
     ({days}) => days.length > 0,
   );
 

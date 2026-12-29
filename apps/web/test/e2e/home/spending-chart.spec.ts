@@ -112,7 +112,7 @@ test('without a usual month the chart has no usual line, and its line breaks at 
   await chart.focus();
   for (let day = 8; day > 3; day--) await page.keyboard.press('ArrowLeft');
   await expect(chart).toHaveAttribute('aria-valuetext', '3 November, no data');
-  await expect(home(page).delta).toHaveText('Main account has no data for 3 – 4 Nov');
+  await expect(home(page).delta).toHaveText('No data for 3 November');
 });
 
 test('pressing the chart or moving along it with the keys reads a day and the usual by then', async ({

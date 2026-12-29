@@ -135,7 +135,7 @@ for (const {how, hands, viewport, hasTouch} of [
       await expect(total).toBeVisible();
 
       await hands.press(details.undo);
-      await expect(details.category).toHaveText('UndoneChoose a category');
+      await expect(details.category).toHaveText('UndoneChoose category');
       await expect(rows).toContainText(['Uncategorized', 'Uncategorized', 'Uncategorized']);
       expect(await stored(page, shop)).toEqual([NOT_CHOSEN, NOT_CHOSEN, NOT_CHOSEN]);
       await expect(total).toBeVisible();

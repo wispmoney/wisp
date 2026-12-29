@@ -9,7 +9,7 @@ import {addDays, addMonths, format, parseISO, startOfMonth, subDays, subMonths} 
 
 import {API_URL, APP_ORIGIN_HEADERS, accountsPage, expect, test} from '../../fixtures';
 import {errorReply, holdRequests, mockBankRefresh} from '../../utils/api-mocks';
-import {animationsSettled, atLargeText, boxOf, layoutShifts, unevenWords} from '../../utils/layout';
+import {animationsSettled, atLargeText, boxOf, layoutShifts} from '../../utils/layout';
 import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 import {startMonthOn} from '../../utils/trends';
@@ -176,7 +176,7 @@ for (const {startDay, width} of [
     });
   });
 
-test("an import that ends the total's line early is named under it with its last day, with an old account in a list of both, and what is below keeps its place while the line loads", async ({
+test("an import that ends the total's line early is named under it with its last day, and the list below keeps its place while the line loads", async ({
   page,
   bankData,
 }) => {
@@ -216,52 +216,6 @@ test("an import that ends the total's line early is named under it with its last
     releaseCovered();
     release();
   }
-  const longAgo = iso(subDays(now, 60));
-  await bankData({
-    statementFiles: true,
-    accounts: [{name: 'Example Old Card', transactionsFetchedThrough: longAgo, transactions: []}],
-  });
-  await page.reload();
-  await total.getByRole('button', {name: '2 accounts have no recent data'}).click();
-  const list = page.getByRole('dialog', {name: '2 accounts have no recent data'});
-  await expect(list.getByRole('heading', {level: 3})).toHaveText([
-    `Your totals stop at ${shortLabel(lastDay, now)}`,
-    'No data for over a month',
-  ]);
-  await expect(list.getByRole('listitem')).toHaveText([/^Example Card/, /^Example Old Card/]);
-  await expect(list.getByRole('button', {name: /^Leave/})).toHaveCount(0);
-});
-
-test('two accounts whose statements ended half a year ago are listed under the total in every range, also where no balance is known', async ({
-  page,
-  bankData,
-}) => {
-  const lastDay = iso(subDays(new Date(), 180));
-  await bankData({
-    statementFiles: true,
-    accounts: ['Example Card', 'Example Savings'].map((name) => ({
-      name,
-      balance: '100.00',
-      transactionsFetchedThrough: lastDay,
-      transactions: [{amount: '10.00', bookingDate: iso(subDays(parseISO(lastDay), 30))}],
-    })),
-  });
-  const {total, balanceRange} = accountsPage(page);
-  const line = total.getByRole('button', {name: '2 accounts have no recent data'});
-  await page.goto('/accounts');
-  await expect(line).toBeVisible();
-  for (const name of ['3 months', 'All time', '1 year']) {
-    const tab = balanceRange(total).getByRole('tab', {name});
-    await tab.click();
-    await expect(tab).toHaveAttribute('aria-selected', 'true');
-    await expect(line).toBeVisible();
-  }
-  await balanceRange(total).getByRole('tab', {name: '3 months'}).click();
-  await line.click();
-  await expect(page.getByRole('dialog').getByRole('listitem')).toHaveText([
-    /^Example Card/,
-    /^Example Savings/,
-  ]);
 });
 
 test('a read month opens its transactions from the line and from the table, and Back returns to the same month and place', async ({
@@ -321,7 +275,6 @@ test('a picked range goes in the address and draws the line by day for 3 months 
   expect(days).toBeGreaterThan(88);
   await expect(chart).toHaveAttribute('aria-valuemax', String(days));
   await expect(note).toContainText(`than on ${shortLabel(latest().from, now)}`);
-  expect(await unevenWords(note)).toEqual([]);
 
   await range.getByRole('tab', {name: 'All time'}).click();
   await expect(page).toHaveURL(/\/accounts\?range=all$/);

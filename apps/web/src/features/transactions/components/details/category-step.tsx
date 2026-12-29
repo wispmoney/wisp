@@ -52,17 +52,14 @@ const CATEGORIES = PICKABLE_CATEGORIES.map((category) => ({
 
 export function CategoryStep({
   current,
-  reason,
   onChoose,
 }: {
   current: BankTransactionCategory | null;
-  reason?: string | null;
   onChoose: (category: BankTransactionCategory) => void;
 }) {
   return (
     <SearchList
       label='Find category'
-      line={reason}
       items={CATEGORIES}
       empty='No matching category'
       value={current === 'NEEDS_REVIEW' ? null : current}

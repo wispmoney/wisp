@@ -1,4 +1,4 @@
-import type {Account} from '@wisp/contracts';
+import type {Account, AiAllowance} from '@wisp/contracts';
 
 export function createAccount(overrides: Partial<Account> = {}): Account {
   return {
@@ -22,3 +22,5 @@ export function createAccount(overrides: Partial<Account> = {}): Account {
     ...overrides,
   };
 }
+
+export const AI_ALLOWANCE: AiAllowance = {left: 18_640, max: 20_000, dailyRefill: 100};

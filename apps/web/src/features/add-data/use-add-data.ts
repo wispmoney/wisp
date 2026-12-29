@@ -10,7 +10,6 @@ export type ConnectResult = 'connected' | ReturnedResult;
 
 export type AddDataAsk =
   | {kind: 'menu'}
-  | {kind: 'history'}
   | {kind: 'import'; bankId?: string}
   | {kind: 'connect'}
   | {kind: 'show'; step: ImportStep}
@@ -21,7 +20,6 @@ export type StepsState = {open: boolean; busy: boolean};
 
 export type AddData = {
   openMenu: (opener?: Opener) => void;
-  openHistory: (opener?: Opener) => void;
   openImport: (opener?: Opener) => void;
   openBankFile: (bankId: string, opener?: Opener) => void;
   openConnect: (opener?: Opener) => void;

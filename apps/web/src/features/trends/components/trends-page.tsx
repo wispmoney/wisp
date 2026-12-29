@@ -99,7 +99,7 @@ function TrendsReport({
   useFocusOpener();
   const [pinned, setPinned] = useState<HTMLElement | null>(null);
   const [columns, setColumns] = useState<HTMLElement | null>(null);
-  const room = useKeptRoom(JSON.stringify([accounts, today, search.view]));
+  const room = useKeptRoom(JSON.stringify([choice, today, search.view]));
 
   const currency = useCurrencyAnswer();
   const state = useTrendsState(currency);
@@ -117,10 +117,7 @@ function TrendsReport({
       firstDate={categories.data?.firstDate ?? (firstMonth && `${firstMonth}-01`)}
       accounts={accounts}
       view={search.view ?? 'spending'}
-      onPeriod={(next) => {
-        room.keepPlace(columns);
-        onChange({...periodSearch(next), day: undefined});
-      }}
+      onPeriod={(next) => onChange({...periodSearch(next), day: undefined})}
       onAccounts={(next) => onChange({accounts: next, day: undefined})}
       onView={(view) => onChange({view, merchant: undefined})}
       onAboutToOpen={(next) => prefetch.report({accounts, period: next.query}, search.by)}

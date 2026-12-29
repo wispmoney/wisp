@@ -140,9 +140,9 @@ for (const [size, viewport] of Object.entries(SIZES))
       await expect(button(page, 'Show all accounts')).toBeVisible();
       await savings.press('Space');
       await expect(savings).toHaveAttribute('aria-pressed', 'false');
-      await expect(layer(page)).toContainText('3 of 4');
-      await button(page, 'Show 3 accounts').click();
-      await expect(chosen).toHaveText('daily card long');
+      await expect(layer(page)).toContainText('2 of 3');
+      await button(page, 'Show 2 accounts').click();
+      await expect(chosen).toHaveText('daily long');
       await expect(opener).toBeFocused();
 
       await opener.click();
@@ -206,7 +206,7 @@ test('unfinished choices stay when the window crosses 1000px', async ({page}) =>
     .click();
   await page.setViewportSize(WIDE);
   await expect(page.locator('[data-layer="popover"]')).toBeVisible();
-  await expect(button(page, 'Show 3 accounts')).toBeVisible();
+  await expect(button(page, 'Show 2 accounts')).toBeVisible();
 });
 
 for (const [size, viewport] of Object.entries(SIZES))

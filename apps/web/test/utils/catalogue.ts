@@ -2,11 +2,7 @@ import {type Page, expect} from '@playwright/test';
 import {readFileSync, readdirSync} from 'node:fs';
 import {join} from 'node:path';
 
-type Options = {
-  sections?: readonly string[];
-  onlyHeadings?: boolean;
-  theme?: 'light' | 'dark';
-};
+type Options = {sections?: readonly string[]; theme?: 'light' | 'dark'};
 
 const LAST_SECTION = 'notices';
 const SOURCES = join(import.meta.dirname, '../../src/catalogue');
@@ -24,12 +20,9 @@ export const sectionsBy = (size: number) =>
     CATALOGUE_SECTIONS.slice(at * size, (at + 1) * size),
   );
 
-export async function openCatalogue(
-  page: Page,
-  {sections, onlyHeadings, theme = 'light'}: Options = {},
-) {
+export async function openCatalogue(page: Page, {sections, theme = 'light'}: Options = {}) {
   const only = sections ? `&section=${sections.join()}` : '';
-  await page.goto(`/catalogue.html?theme=${theme}${only}${onlyHeadings ? '&headings' : ''}`);
+  await page.goto(`/catalogue.html?theme=${theme}${only}`);
   const unknown = page.getByText('The catalogue has no section');
   await page.locator('section > h2').or(unknown).first().waitFor();
   await expect(unknown).toBeHidden();

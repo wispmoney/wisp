@@ -58,10 +58,19 @@ function Ready({
           {online ? available : OFFLINE}
         </HoldRoom>
       }
-      action={{
-        label: 'Download',
-        press: {busy, busyLabel: 'Downloading…', locked: !online, onClick: onDownload},
-      }}
+      action={
+        <Button
+          variant='text'
+          bleeds='end'
+          waitsAt='middle'
+          busy={busy}
+          busyLabel='Downloading…'
+          locked={!online}
+          onClick={onDownload}
+        >
+          Download
+        </Button>
+      }
     />
   );
 }

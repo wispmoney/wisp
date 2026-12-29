@@ -1,4 +1,5 @@
 import {
+  type BankImportLayoutColumn,
   type BankImportLayoutField,
   type BankImportLayoutMapping,
   type BankImportLayoutPreview,
@@ -7,7 +8,7 @@ import {
   bankNameKey,
 } from '@wisp/contracts';
 
-import {realText, withoutIbans} from '@/utils/account-numbers';
+import {withoutIbans} from '@/utils/account-numbers';
 import {countLabel} from '@/utils/count-label';
 
 import {formatDateRange} from './import-format';
@@ -38,34 +39,7 @@ const ONLY_FOR: Record<'moneyIn' | 'moneyOut', string> = {
 export const fieldName = (field: BankImportLayoutField, onlyFor?: keyof typeof ONLY_FOR) =>
   onlyFor ? `${FIELD_NAMES[field]} ${ONLY_FOR[onlyFor]}` : FIELD_NAMES[field];
 
-export type ShownProposal = ReturnType<typeof shownProposal>;
-type ShownMapping = ShownProposal['mapping'];
-
-const hasDigits = (text: string | null) => /\d/.test(text ?? '');
-
-export const shownProposal = (proposal: BankImportLayoutProposal) => ({
-  ...proposal,
-  mapping: {
-    ...proposal.mapping,
-    columns: proposal.mapping.columns.map((column) => ({
-      ...column,
-      header: column.header && withoutIbans(column.header),
-    })),
-  },
-  fileColumns: proposal.fileColumns.map((column) => ({
-    ...column,
-    header: column.header && withoutIbans(column.header),
-    example: column.example && withoutIbans(column.example),
-    hasDigits: hasDigits(realText(column.example)),
-  })),
-  dateExample: {
-    ...proposal.dateExample,
-    written: withoutIbans(proposal.dateExample.written),
-    hasDigits: hasDigits(realText(proposal.dateExample.written)),
-  },
-});
-
-const inWords = ({column, header}: ShownMapping['columns'][number]) =>
+const inWords = ({column, header}: BankImportLayoutColumn) =>
   header === null ? `column ${column}` : `column ${column} "${header}"`;
 
 const sentenceCase = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
@@ -82,8 +56,8 @@ function noteOn(field: BankImportLayoutField, mapping: BankImportLayoutMapping) 
   return null;
 }
 
-export function mappingFacts(mapping: ShownMapping): Fact[] {
-  const kinds = new Map<string, ShownMapping['columns']>();
+export function mappingFacts(mapping: BankImportLayoutMapping): Fact[] {
+  const kinds = new Map<string, BankImportLayoutColumn[]>();
   for (const column of mapping.columns) {
     const {field, onlyFor} = column;
     const label = fieldName(field, onlyFor);

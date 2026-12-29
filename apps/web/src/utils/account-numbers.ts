@@ -5,10 +5,6 @@ const IBAN_START = new RegExp(
   String.raw`(?<![A-Z\d])[A-Z]{2}\d{2}(?:(?:${APART})?[A-Z\d]){11,30}`,
   'gi',
 );
-const CUT_IBAN = new RegExp(
-  String.raw`(?<![A-Z\d])[A-Z]{2}\d{2}(?:(?:${APART})?[A-Z\d]){0,30}(?:${APART})?…$`,
-  'i',
-);
 const SHORTEST_IBAN = 15;
 const DIGITS = new RegExp(String.raw`\d(?:(?:${APART})?\d){6,}`, 'g');
 const DAY = String.raw`\d{1,2}${APART}\d{1,2}${APART}(?:19|20)\d{2}`;
@@ -45,19 +41,12 @@ function maskIbans(text: string) {
     shown += text.slice(at, found.index) + endOfNumber(number);
     at = start.lastIndex;
   }
-  return shown + text.slice(at).replace(CUT_IBAN, '••…');
+  return shown + text.slice(at);
 }
 
 export const realText = <Text extends string | null | undefined>(text: Text) => text;
 
 export const withoutIbans = (text: string) => (areAmountsHidden() ? maskIbans(text) : text);
-
-const FILE_ENDING_OR_DIGITS = /(\.[a-z]{2,4}\d{0,3})$|\p{Nd}+/giu;
-
-export const shownFileName = (name: string) =>
-  areAmountsHidden()
-    ? name.replace(FILE_ENDING_OR_DIGITS, (_, ending?: string) => ending ?? '••')
-    : name;
 
 export const withoutAccountNumbers = (text: string) =>
   areAmountsHidden()

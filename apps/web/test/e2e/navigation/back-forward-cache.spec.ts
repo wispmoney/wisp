@@ -4,7 +4,6 @@ import {
   API_URL,
   APP_ORIGIN_HEADERS,
   type TestAccount,
-  accountsPage,
   createVerifiedAccount,
   expect,
   logIn,
@@ -124,7 +123,7 @@ test('Back to Wisp as another account never shows the data saved for the account
   });
 
   await page.goto('/accounts');
-  await expect(accountsPage(page).account(firstBankAccount)).toBeVisible();
+  await expect(page.getByText(firstBankAccount)).toBeVisible();
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('wisp-offline-cache') ?? ''))
     .toContain(firstBankAccount);
@@ -150,7 +149,7 @@ test('Back to Wisp as another account never shows the data saved for the account
   } finally {
     releaseSecond();
   }
-  await expect(accountsPage(page).account(secondBankAccount)).toBeVisible();
+  await expect(page.getByText(secondBankAccount)).toBeVisible();
   await expect(page.getByText(firstBankAccount)).toHaveCount(0);
   expect(afterLeaving[0]).toBe('document /accounts');
   await expectRestoredHiddenByChrome(page);

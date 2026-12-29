@@ -37,14 +37,12 @@ export function SpendingNotes({
     );
   return (
     <ReportNotes
-      shown={counted && shownNotes(counted.scope, chosen)}
+      shown={counted && shownNotes(counted.scope, counted.lastCoveredDay, chosen)}
       reachable={reachable}
       names={names}
-      choice={{
-        onLeaveOut: (rest) => scopeTo(rest, 'leave-out', 'show-all'),
-        showAll: {to: '.', search: forAccounts(undefined)},
-        onShowAll: () => scopeTo(undefined, 'show-all', 'leave-out'),
-      }}
+      onLeaveOut={(rest) => scopeTo(rest, 'leave-out', 'show-all')}
+      showAll={{to: '.', search: forAccounts(undefined)}}
+      onShowAll={() => scopeTo(undefined, 'show-all', 'leave-out')}
     />
   );
 }

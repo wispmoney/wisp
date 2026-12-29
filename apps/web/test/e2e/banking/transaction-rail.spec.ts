@@ -178,7 +178,7 @@ test('a category chosen for an uncategorized row in the rail, with its similar t
   const {ids, list, writes, details} = await uncategorizedHistory(page, bankData);
   await openList(page, '/transactions?uncategorized=true');
   await transactionRow(page, 'Example Shop 2').root.first().getByRole('button').click();
-  await expect(details.category).toHaveText('CategoryChoose a category');
+  await expect(details.category).toHaveText('CategoryChoose category');
   await details.category.click();
   await expect(details.option('Uncategorized')).toHaveCount(0);
   await details.findCategory.fill('groc');

@@ -1,4 +1,3 @@
-import {TAG_COLORS} from '@wisp/contracts';
 import {
   ArrowDownUp,
   Bus,
@@ -51,7 +50,6 @@ import {Switch} from '@/components/core/switch';
 import {TabPanel, TabStrip, Tabs, TabsBone} from '@/components/core/tabs';
 import {RowTooltip, Tooltip} from '@/components/core/tooltip';
 import {Unfold} from '@/components/core/unfold';
-import {TagLabels} from '@/features/banking/components/row-signs';
 import {TagLabel} from '@/features/banking/components/tag-label';
 import {HttpError} from '@/utils/api';
 import {offlineReason} from '@/utils/offline-reason';
@@ -472,34 +470,6 @@ function AboveDemo() {
   );
 }
 
-function FromStartDemo() {
-  const [opener, setOpener] = useState<HTMLElement | null>(null);
-  const [open, setOpen] = useState(false);
-  return (
-    <div className='flex'>
-      <Button
-        data-sample='start-open'
-        variant='text'
-        onClick={(event) => {
-          setOpener(event.currentTarget);
-          setOpen(true);
-        }}
-      >
-        2 accounts
-      </Button>
-      <Layer
-        startsAtOpener
-        open={open}
-        title='Accounts'
-        opener={opener}
-        onClose={() => setOpen(false)}
-      >
-        <p className='text-copy text-ink-soft'>Daily spending</p>
-      </Layer>
-    </div>
-  );
-}
-
 function AlreadyOpenDemo() {
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
@@ -650,8 +620,6 @@ function TallPanelDemo() {
     </div>
   );
 }
-
-const EVERY_TAG = TAG_COLORS.map((color) => ({id: color, name: color, color}));
 
 const TAG_CHOICES: SearchItem[] = (
   [
@@ -1829,9 +1797,6 @@ export function Interactive() {
           <Specimen state='Above its button on a wide screen'>
             <AboveDemo />
           </Specimen>
-          <Specimen state='From the left edge of its button'>
-            <FromStartDemo />
-          </Specimen>
           <Specimen state='Named by the link that opened the page'>
             <AlreadyOpenDemo />
           </Specimen>
@@ -1903,9 +1868,6 @@ export function Interactive() {
       <Chapter id='tooltips' title='Tooltips'>
         <Tooltip label='Copy reference'>
           <IconButton data-sample='tooltip-open' label='Copy reference' icon={<Copy />} />
-        </Tooltip>
-        <Tooltip label={<TagLabels tags={EVERY_TAG} />}>
-          <IconButton data-sample='tooltip-tags' label='Tags' icon={<Tag />} />
         </Tooltip>
         <div className='@container/rows pt-4'>
           <Row

@@ -5,10 +5,10 @@ import type {
   TestBankTransactionInput,
 } from '@wisp/contracts';
 
-const WORST_BANK = 'Coöperatieve Rabobank U.A. Zakelijk Betalingsverkeer Amsterdam Zuidoost';
+export const WORST_BANK = 'Coöperatieve Rabobank U.A. Zakelijk Betalingsverkeer Amsterdam Zuidoost';
 export const WORST_ALIAS = 'Gezamenlijke rekening huishouden, vaste lasten en vakanties 2026';
 export const STUDIO = 'Aleksandra Wiśniewska-Kowalczyk Interior Design and Renovation Studio';
-const PAYROLL = 'Northwind Industries Holdings Payroll';
+export const PAYROLL = 'Northwind Industries Holdings Payroll';
 export const PAYROLL_REFERENCE =
   '/TRTP/SEPA-TRANSFER/IBAN/NL91ABNA0417164300/REMI/INV-2026-000123456789';
 export const UNCONVERTED = 'Jo';
@@ -16,7 +16,8 @@ export const CAFE = 'Café 🍕 東京ラーメン';
 export const WORST_TITLES = [STUDIO, PAYROLL_REFERENCE, UNCONVERTED, CAFE] as const;
 export const SAVINGS_NAME = 'Savings';
 export const CLOSED_NAME = 'Closed account';
-const WORST_NOTE = 'Deposit for the renovation, to be settled against the final invoice in spring';
+export const WORST_NOTE =
+  'Deposit for the renovation, to be settled against the final invoice in spring';
 
 const done = (
   category: TestBankTransactionInput['category'],
@@ -80,7 +81,7 @@ export const worstRows = {
   },
 } satisfies Record<string, TestBankTransactionInput>;
 
-const studioHistory: TestBankTransactionInput[] = [
+export const studioHistory: TestBankTransactionInput[] = [
   ...['2026-10-13', '2026-09-15', '2026-08-18', '2026-07-21', '2026-06-23'].map(studioPayment),
   {amount: '80.00', bookingDate: '2026-03-20', counterpartyName: STUDIO, ...done('REFUND')},
   {
@@ -91,7 +92,7 @@ const studioHistory: TestBankTransactionInput[] = [
   },
 ];
 
-const unconvertedHistory: TestBankTransactionInput[] = [
+export const unconvertedHistory: TestBankTransactionInput[] = [
   {
     amount: '-5.00',
     bookingDate: '2026-10-28',
@@ -102,11 +103,11 @@ const unconvertedHistory: TestBankTransactionInput[] = [
   {amount: '-1.00', bookingDate: '2026-09-28', description: UNCONVERTED, ...done('SHOPPING')},
 ];
 
-const payrollHistory: TestBankTransactionInput[] = ['2026-10-10', '2026-09-10'].map(
+export const payrollHistory: TestBankTransactionInput[] = ['2026-10-10', '2026-09-10'].map(
   (bookingDate) => ({amount: '1.00', bookingDate, counterpartyName: PAYROLL, ...done('INCOME')}),
 );
 
-const SAVINGS_IBAN = 'DE89370400440532013000';
+export const SAVINGS_IBAN = 'DE89370400440532013000';
 
 export function worstCaseBank({
   current = [worstRows.studio, worstRows.unconverted],

@@ -12,6 +12,7 @@ import {
 } from '../../src/utils/format-currency';
 import {areAmountsHidden} from '../../src/utils/hidden-amounts';
 import {
+  formatAxisMoney,
   formatCompactMoney,
   formatMoney,
   formatMoneyWithCode,
@@ -28,6 +29,7 @@ test('every amount becomes the same mask in its currency, whatever its size', ()
     formatMoney(amount, 'EUR'),
     formatWholeMoney(amount, 'EUR'),
     formatCompactMoney(amount, 'EUR'),
+    formatAxisMoney(amount, 'EUR'),
     amountParts(amount, 'EUR').whole,
     smallCents(amount, 'EUR').text,
   ];

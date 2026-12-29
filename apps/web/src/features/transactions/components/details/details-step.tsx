@@ -28,6 +28,7 @@ import {
   resolveBankTransactionDisplayTitle,
 } from '@/features/banking/utils/formatters';
 import {PENDING_SIGN} from '@/features/banking/utils/spoken-signs';
+import {categoryOf} from '@/features/banking/utils/transaction-lines';
 import {merchantQueryOptions} from '@/features/merchants/api/use-get-merchant';
 import {useIsOnline} from '@/hooks/use-connection';
 import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
@@ -44,8 +45,9 @@ import {usePaymentsAround} from '../../hooks/use-payments-around';
 import {
   type DetailsMessage,
   RECURRING_ROOM,
+  USUAL_REASON,
   canSetCategory,
-  categoryValue,
+  categoryReason,
   correctionAnnouncement,
   correctionFlash,
   detailsMessage,
@@ -75,6 +77,15 @@ function useFlash(text: string | null) {
     return () => window.clearTimeout(timer);
   }, [shown]);
   return shown;
+}
+
+function categoryValue(transaction: BankTransaction) {
+  const {label, kind} = categoryOf(transaction);
+  if (kind === 'uncategorized') return 'Choose category';
+  if (transaction.categoryWaitingUntil === null) return label;
+  return transaction.category
+    ? formatBankTransactionCategory(transaction.category)
+    : 'Choose category';
 }
 
 function PinnedMessage({
@@ -118,6 +129,7 @@ export function DetailsStep({
   transaction,
   correction,
   hint,
+  reasons,
   onStep,
   onOpenTransaction,
   seriesInView,
@@ -125,6 +137,7 @@ export function DetailsStep({
   transaction: BankTransaction;
   correction: ReturnType<typeof useCategoryCorrection>;
   hint: string | null;
+  reasons: string[];
   onStep: (step: Step) => void;
   onOpenTransaction: (id: string) => void;
   seriesInView: SeriesInView | undefined;
@@ -215,6 +228,11 @@ export function DetailsStep({
                 : {
                     mark: <CategoryMark transaction={transaction} size='cell' />,
                     value: categoryValue(transaction),
+                    detail: (
+                      <HeldDetail room={[USUAL_REASON, ...reasons]}>
+                        {categoryReason(transaction)}
+                      </HeldDetail>
+                    ),
                   })}
               busy={correction.undo.kind === 'undoing'}
               onClick={() => onStep('category')}

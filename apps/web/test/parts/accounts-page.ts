@@ -17,26 +17,16 @@ export function accountsPage(page: Page) {
         .filter({has: page.getByText("The account's balance, details, transactions and imports")}),
     );
   const total = main.getByRole('region', {name: 'Total balance', includeHidden: true});
-  const mix = main.getByRole('region', {name: 'Where your money is'});
-  const banks = main
-    .getByRole('region')
-    .filter({hasNot: page.getByRole('heading', {name: 'Where your money is'})});
-  const hiddenList = main.getByRole('list', {name: 'Hidden accounts'});
   const removal = page.getByRole('dialog', {name: /^(Remove|Delete) .+\?$/});
   return {
     main,
     bank: (name: string) => main.getByRole('region', {name, exact: true}),
-    account: (name: string) => banks.or(hiddenList).getByRole('button', {name: startingWith(name)}),
-    accounts: banks.getByRole('listitem').getByRole('button'),
-    banks,
-    mix,
-    mixRows: mix.getByRole('listitem').getByRole('button'),
-    mixParts: mix.locator('[data-share]'),
-    importHistory: main.getByRole('button', {name: /^Import history/}),
+    account: (name: string) => main.getByRole('button', {name: startingWith(name)}),
+    accounts: main.getByRole('region').getByRole('listitem').getByRole('button'),
     attention: page.getByRole('button', {name: /^\d+ banks? needs? attention$/}),
     loading: main.getByRole('status', {name: 'Loading accounts'}),
     hiddenAccounts: main.getByRole('button', {name: /^Hidden accounts · \d+$/}),
-    hiddenList,
+    hiddenList: main.getByRole('list', {name: 'Hidden accounts'}),
     total,
     totalFigure: total.getByRole('paragraph').filter({hasText: MONEY_ALONE}),
     readLabel: (scope: Locator) => scope.getByText(/^(Total balance|Balance)( on \d.*)?$/),

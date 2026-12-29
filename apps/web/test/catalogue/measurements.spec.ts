@@ -29,7 +29,6 @@ test.use({reducedMotion: 'reduce'});
 
 const WIDTHS = {phone: 390, wide: 1280} as const;
 const THEMES = ['light', 'dark'] as const;
-const RING_SECTIONS = ['rows', 'icon-buttons', 'buttons', 'property-rows', 'link-rows'];
 const SECTIONS_PER_SCAN = 8;
 const HALF = Math.ceil(CATALOGUE_SECTIONS.length / 2);
 
@@ -113,11 +112,8 @@ async function paintedArea(page: Page, sample: string, kind: 'fill' | 'ring') {
 const colourAt = (value: (typeof COLOURS)[string], width: Width, theme: Theme) =>
   width === 'wide' ? value[`${theme}Wide`] : value[theme];
 
-const isSameHover = (a: Expectation | undefined, b: Expectation | undefined) =>
-  Boolean(a?.opensOnHover && b?.opensOnHover && a.opener === b.opener);
-
-async function openSample(page: Page, expected: Expectation, previous?: Expectation) {
-  if (!expected.opener || isSameHover(previous, expected)) return;
+async function openSample(page: Page, expected: Expectation) {
+  if (!expected.opener) return;
   const opener = page.locator(located(expected.opener));
   if (expected.opensOnHover) return opener.hover();
   await opener.click();
@@ -129,8 +125,8 @@ async function openSample(page: Page, expected: Expectation, previous?: Expectat
       .click();
 }
 
-async function closeSample(page: Page, expected: Expectation, next?: Expectation) {
-  if (!expected.opener || isSameHover(expected, next)) return;
+async function closeSample(page: Page, expected: Expectation) {
+  if (!expected.opener) return;
   const close = page
     .locator(located(expected.sample))
     .getByRole('button', {name: expected.closedBy ?? 'Close', disabled: false});
@@ -167,12 +163,13 @@ async function expectDrawn(page: Page, expected: Expectation, width: Width, them
 }
 
 for (const width of Object.values(WIDTHS))
-  for (const [at, sections] of sectionsBy(HALF).entries())
-    test(`half ${at + 1}: every part at ${width}px draws text in its own font`, async ({page}) => {
-      await page.setViewportSize({width, height: 900});
-      await openCatalogue(page, {sections});
-      await expectOwnFonts(page.locator('body'));
-    });
+  test(`every part at ${width}px draws its text in its own font, whatever the page around it uses`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await openCatalogue(page);
+    await expectOwnFonts(page.locator('body'));
+  });
 
 for (const theme of THEMES) {
   for (const [width, pixels] of Object.entries(WIDTHS) as [Width, number][]) {
@@ -200,16 +197,16 @@ for (const theme of THEMES) {
       for (const [component, expectations] of Object.entries(COMPONENTS)) {
         test(component, async ({page}) => {
           await openCatalogue(page, {sections: COMPONENT_SECTIONS[component], theme});
-          for (const [at, expected] of expectations.entries()) {
-            await openSample(page, expected, expectations[at - 1]);
+          for (const expected of expectations) {
+            await openSample(page, expected);
             await expectDrawn(page, expected, width, theme);
-            await closeSample(page, expected, expectations[at + 1]);
+            await closeSample(page, expected);
           }
         });
       }
 
       test('every focus ring traces the area its hover or press fills', async ({page}) => {
-        await openCatalogue(page, {sections: RING_SECTIONS, theme});
+        await openCatalogue(page, {theme});
         expect(await paintedArea(page, 'row-hover', 'fill')).toEqual(ROW_FILL);
         for (const [fill, ring] of RING_TRACES_FILL) {
           const filled = await paintedArea(page, fill, 'fill');
@@ -228,14 +225,14 @@ for (const theme of THEMES) {
   }
 
   for (const width of [320, 390, 999, 1000, 1440])
-    for (const [at, sections] of sectionsBy(HALF).entries())
-      test(`${theme} theme, half ${at + 1}: nothing scrolls sideways at ${width}px`, async ({
-        page,
-      }) => {
-        await page.setViewportSize({width, height: 900});
-        await openCatalogue(page, {sections, theme});
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-      });
+    test(`catalogue, ${theme} theme: nothing scrolls sideways at ${width}px`, async ({page}) => {
+      await page.setViewportSize({width, height: 900});
+      await openCatalogue(page, {theme});
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        `scroll width at ${width}px`,
+      ).toBe(width);
+    });
 }
 
 for (const [sample, widths] of Object.entries(NARROW_ROW))
@@ -393,38 +390,37 @@ for (const text of [atUsualText, atLargeText])
   });
 
 for (const width of [320, 390])
-  for (const [at, sections] of sectionsBy(HALF).entries())
-    test(`half ${at + 1} of the sections: at ${width}px an icon whose label is hidden sits in the middle of its button`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({width, height: 900});
-      await openCatalogue(page, {sections});
-      const offCentre = await page.locator('button, a').evaluateAll((controls) => {
-        const alone = controls.filter(
-          (control) =>
-            control.querySelectorAll('svg').length === 1 &&
-            (control as HTMLElement).checkVisibility() &&
-            [...control.querySelectorAll('*'), control]
-              .filter((element) => !element.closest('svg'))
-              .every(
-                (element) =>
-                  element.getBoundingClientRect().width <= 1 ||
-                  ![...element.childNodes].some((node) => node.nodeType === 3),
-              ),
-        );
-        return {
-          checked: alone.length,
-          off: alone.flatMap((control) => {
-            const box = control.getBoundingClientRect();
-            const icon = control.querySelector('svg')!.getBoundingClientRect();
-            const gap = icon.left + icon.width / 2 - (box.left + box.width / 2);
-            return Math.abs(gap) > 0.6 ? [`${control.outerHTML.slice(0, 80)} by ${gap}px`] : [];
-          }),
-        };
-      });
-      expect(offCentre.checked).toBeGreaterThan(4);
-      expect(offCentre.off).toEqual([]);
+  test(`at ${width}px an icon whose label is hidden sits in the middle of its button`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await openCatalogue(page);
+    const offCentre = await page.locator('button, a').evaluateAll((controls) => {
+      const alone = controls.filter(
+        (control) =>
+          control.querySelectorAll('svg').length === 1 &&
+          (control as HTMLElement).checkVisibility() &&
+          [...control.querySelectorAll('*'), control]
+            .filter((element) => !element.closest('svg'))
+            .every(
+              (element) =>
+                element.getBoundingClientRect().width <= 1 ||
+                ![...element.childNodes].some((node) => node.nodeType === 3),
+            ),
+      );
+      return {
+        checked: alone.length,
+        off: alone.flatMap((control) => {
+          const box = control.getBoundingClientRect();
+          const icon = control.querySelector('svg')!.getBoundingClientRect();
+          const gap = icon.left + icon.width / 2 - (box.left + box.width / 2);
+          return Math.abs(gap) > 0.6 ? [`${control.outerHTML.slice(0, 80)} by ${gap}px`] : [];
+        }),
+      };
     });
+    expect(offCentre.checked).toBeGreaterThan(5);
+    expect(offCentre.off).toEqual([]);
+  });
 
 test('a waiting button keeps focus, says it is busy and ignores presses', async ({page}) => {
   await openCatalogue(page, {sections: ['buttons']});
@@ -707,48 +703,47 @@ for (const [input, device] of Object.entries(INPUTS)) {
         test.use({viewport: {width, height: 900}, ...device});
 
         // Chromium: headless, it never sets :active from synthetic touches.
-        for (const [at, sections] of sectionsBy(HALF).entries())
-          test(`half ${at + 1} of the sections: every control draws its press apart from rest and hover; a disabled or waiting one draws none`, async ({
-            page,
-          }) => {
-            await openCatalogue(page, {sections, theme});
-            const unanswered = await page.locator('button, a').evaluateAll((controls, mouse) => {
-              const own = controls.map((control) => control.getAttribute('data-force'));
-              const looks = (force: string) => {
-                for (const control of controls) control.setAttribute('data-force', force);
-                return controls.map((control) =>
-                  [null, '::before', '::after']
-                    .map((pseudo) => {
-                      const style = getComputedStyle(control, pseudo);
-                      return [style.scale, style.opacity, style.filter, style.backgroundColor].join(
-                        ' ',
-                      );
-                    })
-                    .join(' | '),
-                );
-              };
-              const atRest = looks('');
-              const hovered = mouse ? looks('hover') : atRest;
-              const pressed = looks(mouse ? 'hover press' : 'press');
-              for (const [index, control] of controls.entries()) {
-                const force = own[index];
-                if (force === null) control.removeAttribute('data-force');
-                else control.setAttribute('data-force', force);
-              }
-              return controls.flatMap((control, index) => {
-                const name = (control as HTMLElement).dataset.sample ?? control.textContent?.trim();
-                if (control.matches(':disabled, [aria-disabled="true"]'))
-                  return pressed[index] !== atRest[index] || hovered[index] !== atRest[index]
-                    ? [`${name} reacts`]
-                    : [];
-                if (pressed[index] === atRest[index]) return [`${name} shows no press`];
-                if (mouse && pressed[index] === hovered[index])
-                  return [`${name} presses like it hovers`];
-                return [];
-              });
-            }, input === 'mouse');
-            expect(unanswered).toEqual([]);
-          });
+        test('every control draws its press apart from rest and hover; a disabled or waiting one draws none', async ({
+          page,
+        }) => {
+          await openCatalogue(page, {theme});
+          const unanswered = await page.locator('button, a').evaluateAll((controls, mouse) => {
+            const own = controls.map((control) => control.getAttribute('data-force'));
+            const looks = (force: string) => {
+              for (const control of controls) control.setAttribute('data-force', force);
+              return controls.map((control) =>
+                [null, '::before', '::after']
+                  .map((pseudo) => {
+                    const style = getComputedStyle(control, pseudo);
+                    return [style.scale, style.opacity, style.filter, style.backgroundColor].join(
+                      ' ',
+                    );
+                  })
+                  .join(' | '),
+              );
+            };
+            const atRest = looks('');
+            const hovered = mouse ? looks('hover') : atRest;
+            const pressed = looks(mouse ? 'hover press' : 'press');
+            for (const [index, control] of controls.entries()) {
+              const force = own[index];
+              if (force === null) control.removeAttribute('data-force');
+              else control.setAttribute('data-force', force);
+            }
+            return controls.flatMap((control, index) => {
+              const name = (control as HTMLElement).dataset.sample ?? control.textContent?.trim();
+              if (control.matches(':disabled, [aria-disabled="true"]'))
+                return pressed[index] !== atRest[index] || hovered[index] !== atRest[index]
+                  ? [`${name} reacts`]
+                  : [];
+              if (pressed[index] === atRest[index]) return [`${name} shows no press`];
+              if (mouse && pressed[index] === hovered[index])
+                return [`${name} presses like it hovers`];
+              return [];
+            });
+          }, input === 'mouse');
+          expect(unanswered).toEqual([]);
+        });
       });
     }
   }

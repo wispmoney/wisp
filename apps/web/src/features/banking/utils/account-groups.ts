@@ -108,34 +108,27 @@ function oneCurrencyTotal(entries: AccountEntry[]): Money | null {
   return {amount: balances.reduce((sum, {amount}) => sum + cents(amount), 0) / 100, currency};
 }
 
-export function centsInTotal(entries: AccountEntry[]) {
-  const balances = entries.map(({account}) => accountBalance(account));
-  const known = balances.filter((balance) => balance !== null);
-  if (known.length === 0) return null;
-  const moneyIn = [...new Set(known.flatMap(({amount, currency}) => (amount ? currency : [])))];
-  const main = entries.find((_, index) => balances[index]?.amount)?.connection.baseCurrency;
-  const currency = moneyIn.length > 1 ? main : (moneyIn[0] ?? known[0].currency);
-  if (!currency) return null;
-  return {
-    currency,
-    cents: entries.map(({account}, index) => {
-      const balance = balances[index];
-      if (!balance) return null;
-      if (balance.amount === 0) return 0;
-      if (balance.currency === currency) return cents(balance.amount);
-      const converted = account.currentBalanceInBaseCurrency;
-      return converted ? cents(Number(converted)) : null;
-    }),
-  };
-}
-
 export function accountsTotal(entries: AccountEntry[]): Money | null {
-  const counted = centsInTotal(entries.filter(({account}) => accountBalance(account)));
-  if (!counted) return null;
+  const known = entries.flatMap(({account, connection}) => {
+    const balance = accountBalance(account);
+    return balance ? [{...balance, account, base: connection.baseCurrency}] : [];
+  });
+  if (known.length === 0) return null;
+  const counted = known.filter(({amount}) => amount !== 0);
+  if (counted.length === 0) return {amount: 0, currency: known[0].currency};
+  const [{currency: first, base}] = counted;
+  if (counted.every(({currency}) => currency === first))
+    return {
+      amount: counted.reduce((sum, {amount}) => sum + cents(amount), 0) / 100,
+      currency: first,
+    };
+  if (!base) return null;
   let sum = 0;
-  for (const one of counted.cents) {
-    if (one === null) return null;
-    sum += one;
+  for (const balance of counted) {
+    if (balance.currency === base) sum += cents(balance.amount);
+    else if (balance.account.currentBalanceInBaseCurrency)
+      sum += cents(Number(balance.account.currentBalanceInBaseCurrency));
+    else return null;
   }
-  return {amount: sum / 100, currency: counted.currency};
+  return {amount: sum / 100, currency: base};
 }

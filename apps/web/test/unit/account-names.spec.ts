@@ -30,18 +30,6 @@ test('an account keeps its plain name while no other account has it, whatever el
   ).toEqual(['Daily', 'A. Example', 'Current account', 'Bank account']);
 });
 
-test('a source with only spaces gives way to the next one, down to the type and "Bank account"', () => {
-  const blank = {alias: ' ', details: '  '};
-  const none = {...blank, name: ' '};
-  expect(
-    names(
-      account('a', {...blank, name: ' A. Example '}),
-      account('b', none),
-      account('c', {...none, cashAccountType: ' '}),
-    ),
-  ).toEqual(['A. Example', 'Current account', 'Bank account']);
-});
-
 test('accounts with one name are told apart by the first details that differ, and by no others', () => {
   expect(names(account('a'), account('b', {bankName: 'Other Bank'}))).toEqual([
     'Example Bank · A. Example',

@@ -56,14 +56,12 @@ export function RowBones({
   look = 'list',
   cells = false,
   marked = true,
-  dotted = false,
   ...grid
 }: Omit<BoneGridProps, 'children'> & {
   rows?: RowWords[];
   look?: 'list' | 'wrapped';
   cells?: boolean;
   marked?: boolean;
-  dotted?: boolean;
   largeMark?: boolean;
 }) {
   return (
@@ -95,7 +93,7 @@ export function RowBones({
         return (
           <RowShape
             look={look}
-            leading={marked && <LineBone className={dotted ? 'size-2.5' : 'size-mark'} />}
+            leading={marked && <LineBone className='size-mark' />}
             {...words}
             lead={wordsOf(lead)}
             cells={

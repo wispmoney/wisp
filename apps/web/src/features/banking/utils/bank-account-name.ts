@@ -8,9 +8,7 @@ type NameSources = Pick<BankAccount, 'alias' | 'details' | 'name' | 'cashAccount
 
 // Enable Banking: an account's name from the bank is often just the holder's name.
 export const realAccountName = (account: NameSources) =>
-  realText(account.alias)?.trim() ||
-  realText(account.details)?.trim() ||
-  realText(account.name)?.trim() ||
+  realText(account.alias || account.details || account.name) ||
   formatAccountType(account.cashAccountType) ||
   'Bank account';
 
@@ -37,7 +35,7 @@ const typeOf = (account: Omit<NamedAccount, 'id' | 'bankName' | 'currency'>) => 
   return type === realAccountName(account) ? null : type;
 };
 const DETAILS = [bankOf, ({currency}: NamedAccount) => currency, typeOf, lastDigits];
-const nameKey = (account: NamedAccount) => realAccountName(account).toLowerCase();
+const nameKey = (account: NamedAccount) => realAccountName(account).trim().toLowerCase();
 
 export function realAccountNames(accounts: readonly NamedAccount[]) {
   const tellApart = (account: NamedAccount) => {
@@ -51,7 +49,7 @@ export function realAccountNames(accounts: readonly NamedAccount[]) {
     const shown = (detail: (typeof DETAILS)[number]) => needed.includes(detail) && detail(account);
     return [
       shown(bankOf),
-      realAccountName(account),
+      realAccountName(account).trim(),
       ...DETAILS.filter((detail) => detail !== bankOf).map(shown),
     ]
       .filter(Boolean)
@@ -98,7 +96,7 @@ export function lastDigits({maskedIdentifier}: Pick<BankAccount, 'maskedIdentifi
 }
 
 export function formatAccountType(value: string | null) {
-  if (!value?.trim()) return null;
+  if (!value) return null;
   const normalized = value.toUpperCase();
   if (normalized === 'CACC') return 'Current account';
   if (normalized === 'SVGS') return 'Savings';

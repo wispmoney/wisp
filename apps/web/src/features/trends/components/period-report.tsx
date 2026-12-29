@@ -23,12 +23,11 @@ import {
 } from '@/features/reporting-currency/api/use-reporting-currency';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useIsInTime} from '@/hooks/use-is-in-time';
-import {type KeptRoom, useSettledRoom} from '@/hooks/use-kept-room';
+import type {KeptRoom} from '@/hooks/use-kept-room';
 import {dayLabel} from '@/utils/day-labels';
 
 import type {useCategories} from '../api/report-reads';
 import {useFiguresAccepted} from '../api/use-figures-accepted';
-import {useIsEarlierBalanceIn} from '../hooks/use-is-earlier-balance-in';
 import {useWaitsForNotes} from '../hooks/use-waits-for-notes';
 import type {TrendsSearch} from '../types/trends-search';
 import {currenciesOf, missingRateRooms} from '../utils/missing-rate-rooms';
@@ -51,7 +50,7 @@ import {
 import {SpendingBreakdown} from './spending-breakdown';
 import {UncountedNote} from './uncounted-note';
 
-type BreakdownProps = {figures: ReportFigures; columns: HTMLElement | null; room: KeptRoom};
+type BreakdownProps = {figures: ReportFigures; columns: HTMLElement | null};
 
 const VIEWS: Record<
   NonNullable<TrendsSearch['view']> | 'spending',
@@ -153,11 +152,6 @@ export function PeriodReport({
   });
   usePageContent(pace !== undefined && spending !== undefined);
 
-  const hasSeveral = (accounts?.length ?? answered.accountNames.size) !== 1;
-  const isEarlierBalanceIn = useIsEarlierBalanceIn(
-    {today, choice, period, compare: search.compare, calendar},
-    search.view === 'balance' && hasSeveral,
-  );
   const failure = pace ? undefined : totalFailure;
   const {isTogether, reachable, currencies, fallbackCurrency, ...fixed} = useWaitsForNotes({
     round,
@@ -166,12 +160,11 @@ export function PeriodReport({
     hasTotal: reading.pace !== undefined,
     hasFigures: pace !== undefined,
     hasFailed: failure !== undefined,
-    areAnswersIn: areAnswersIn && isEarlierBalanceIn,
+    areAnswersIn,
     total: pace,
     accountNames: answered.accountNames,
     basis: {
       reachable: answered.reachable,
-      missingRooms: answered.missingRooms,
       startedAccounts: answered.startedAccounts,
       unscoped: answered.unscoped,
       currencies: currenciesOf(connections.bankConnections),
@@ -184,7 +177,6 @@ export function PeriodReport({
     : pace && noPaceData(pace, period, {words, isAwaited});
   const isPeriodKnown = !isTogether || notCovered === null;
   const missing = isTogether ? null : notCovered;
-  useSettledRoom(room, columns, {isSettled: Boolean(missing), answer: round});
   const notesAbove = !isTogether && (
     <SpendingNotes
       part={PART}
@@ -236,7 +228,7 @@ export function PeriodReport({
           {(pickedDay) => readingOf({...figures, pickedDay})}
         </PickedDayKeeper>
       </section>
-      {breakdown?.({figures, columns, room}) ?? (
+      {breakdown?.({figures, columns}) ?? (
         <SpendingBreakdown
           {...{figures, columns, room, search, isVisitInTime, categoriesFailure}}
           spending={isPeriodKnown ? spending : undefined}
@@ -265,7 +257,6 @@ function PeriodSpending(figures: ReadingProps) {
       pace={pace}
       unscoped={notes.unscoped}
       room={notes.room}
-      missingRooms={notes.missingRooms}
       startedAccounts={notes.startedAccounts}
       fallbackCurrency={figures.fallbackCurrency}
       names={notes.names}

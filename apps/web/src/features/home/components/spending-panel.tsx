@@ -15,7 +15,6 @@ import {SpendingReading} from '@/features/banking/components/spending-reading';
 import {againstOf} from '@/features/banking/utils/against';
 import {flowDrill} from '@/features/banking/utils/drill-links';
 import type {MissingData} from '@/features/banking/utils/no-data';
-import type {MissingRuns} from '@/features/banking/utils/scope-notes';
 import type {ScopeNotes} from '@/features/banking/utils/scope-notes';
 import {type ShownPeriod, comparisonOf, periodSearch} from '@/features/banking/utils/shown-period';
 import {chosenAccounts, comparedCents, ninesOver} from '@/features/banking/utils/spending-days';
@@ -44,7 +43,6 @@ type SpendingPanelProps = {
   remembersAs: {notes: RoomKey; delta: RoomKey};
   rooms: {notes?: number; delta?: number};
   room: ScopedSpendingPace[];
-  missingRooms: MissingRuns[];
   unscoped: ScopedSpendingPace | undefined;
   periodDays: PeriodDays | undefined;
   pickedDay: PickedDay;
@@ -69,7 +67,6 @@ export function SpendingPanel({
   remembersAs,
   rooms,
   room,
-  missingRooms,
   unscoped,
   periodDays,
   pickedDay,
@@ -132,7 +129,6 @@ export function SpendingPanel({
         pace={pace}
         unscoped={unscoped}
         room={room}
-        missingRooms={missingRooms}
         startedAccounts={startedAccounts}
         fallbackCurrency={fallbackCurrency}
         names={names}

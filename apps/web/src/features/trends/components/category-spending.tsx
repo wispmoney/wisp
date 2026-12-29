@@ -10,11 +10,10 @@ import {PeriodBars} from '@/components/charts/period-bars';
 import {MoneyWords} from '@/components/core/figure';
 import {WordBone} from '@/components/core/line-bone';
 import {Total, TotalBone} from '@/components/core/total';
-import {MissingDays} from '@/features/banking/components/missing-days';
 import {NewAccounts} from '@/features/banking/components/new-accounts';
 import {DELTA} from '@/features/banking/components/spending-comparison';
 import {categoryColour} from '@/features/banking/utils/bank-transaction-category-meta';
-import {joinedAccounts} from '@/features/banking/utils/scope-notes';
+import {joinedAccounts, missingDaysNote} from '@/features/banking/utils/scope-notes';
 import {
   type Calendar,
   LONGEST_RANGE_IN_A_YEAR,
@@ -159,7 +158,7 @@ export function CategorySpending({
   );
   const [first, last] = [bars[0], bars[bars.length - 1]];
   const joined = joinedAccounts(scope);
-  const {missingDays} = scope;
+  const missingDays = scope.missingDays.map((run) => missingDaysNote(run, names, today)).join('. ');
   return (
     <>
       <Head
@@ -182,11 +181,11 @@ export function CategorySpending({
             </span>
           </p>
         )}
-        {(joined.length > 0 || missingDays.length > 0) && (
+        {(joined.length > 0 || missingDays) && (
           <p className='basis-full text-balance'>
-            {joined.length > 0 && <NewAccounts accounts={joined} names={names} />}
-            {joined.length > 0 && missingDays.length > 0 && '. '}
-            {missingDays.length > 0 && <MissingDays days={missingDays} names={names} />}
+            {joined.length > 0 && <NewAccounts accounts={joined} names={names} today={today} />}
+            {joined.length > 0 && missingDays && '. '}
+            {missingDays}
           </p>
         )}
       </Head>

@@ -62,5 +62,17 @@ export function formatMoney(value: string | number, currency: string | null) {
 export const formatMoneyWithCode = (value: string | number, code: string) =>
   `${formatMoney(value, null)} ${code}`;
 
+export const formatAxisMoney = (amount: number, currency: string) =>
+  shown(
+    getFormatter(`axis:${currency}`, {
+      notation: 'compact',
+      maximumFractionDigits: 1,
+      style: 'currency',
+      currency,
+      currencyDisplay: 'narrowSymbol',
+    }),
+    amount,
+  );
+
 export const centsMoney = (cents: number, currency: string) =>
   formatCurrency(cents / 100, currency);

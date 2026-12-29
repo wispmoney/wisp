@@ -82,7 +82,6 @@ export function RowLine({
   detail,
   value,
   over,
-  wholeTitle,
 }: {
   look?: 'list' | 'wrapped' | 'ruled' | 'way';
   leading?: ReactNode;
@@ -90,11 +89,10 @@ export function RowLine({
   detail?: ReactNode;
   value?: ReactNode;
   over?: ReactNode;
-  wholeTitle?: boolean;
 }) {
   if (look !== 'list') {
     const icon = look !== 'wrapped' && <ChevronRight className='invisible' />;
-    const line = drawFree({look, leading, title, detail, value, icon, wholeTitle});
+    const line = drawFree({look, leading, title, detail, value, icon});
     if (!over) return <div {...line} />;
     return (
       <div
@@ -306,20 +304,15 @@ function drawFree({
   icon,
   iconTone = 'quiet',
   attention = false,
-  wholeTitle = false,
-}: Drawing & {look: keyof typeof FREE_LOOKS; wholeTitle?: boolean}): Drawn {
+}: Drawing & {look: keyof typeof FREE_LOOKS}): Drawn {
   const gap = FREE_GAPS[look];
-  const titleBeside =
-    look === 'wrapped' && typeof title === 'string'
-      ? {flexBasis: `max(var(--spacing-title-room), ${Math.ceil(title.length / 2)}ch)`}
-      : undefined;
   const text = (
     <>
       {leading}
       <span className='min-w-0 flex-1'>
         <span
           className={cn(
-            look === 'place' || wholeTitle ? 'block' : 'line-clamp-3',
+            look === 'place' ? 'block' : 'line-clamp-3',
             'text-pretty wrap-anywhere',
             attention && 'text-attention',
           )}
@@ -352,7 +345,6 @@ function drawFree({
         {amount ? (
           <span className={cn('flex min-w-0 flex-1 flex-wrap items-center', gap)}>
             <span
-              style={leading ? undefined : titleBeside}
               className={cn(
                 'flex min-w-0 items-center',
                 gap,

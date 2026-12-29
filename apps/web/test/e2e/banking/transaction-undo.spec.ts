@@ -90,7 +90,7 @@ for (const {outcome, prepare, text, afterRefresh, category} of [
     prepare: () => Promise.resolve(),
     text: 'Undone.',
     afterRefresh: {message: [], announced: 'Change undone'},
-    category: 'Choose a category',
+    category: 'Choose category',
   },
   {
     outcome: 'that it left alone a transaction changed since',
@@ -104,7 +104,7 @@ for (const {outcome, prepare, text, afterRefresh, category} of [
       message: ['Undone, except 1 transaction that changed since.'],
       announced: 'Undone, except 1 transaction that changed since.',
     },
-    category: 'Choose a category',
+    category: 'Choose category',
   },
   {
     outcome: "that the change can't be undone any more",
@@ -267,7 +267,7 @@ test('when only the answer to Undo is lost, Wisp says it is unsure, and Undo aga
   await expect(details.message).toHaveText("Couldn't confirm the undo. Press Undo again.");
   await details.undo.click();
   await expect(details.root.getByRole('status')).toHaveText('Change undone');
-  await expect(details.category).toContainText('Choose a category');
+  await expect(details.category).toContainText('Choose category');
   expect(await stored(page, ids.slice(0, 2))).toEqual([UNCATEGORIZED, UNCATEGORIZED]);
 });
 

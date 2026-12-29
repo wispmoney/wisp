@@ -1,10 +1,5 @@
 import {type APIRequestContext, type Page, type Request, expect} from '@playwright/test';
-import type {
-  BankConnection,
-  BankImportList,
-  BankImportSummary,
-  UpdateBankAccountRequest,
-} from '@wisp/contracts';
+import type {BankImportList, BankImportSummary} from '@wisp/contracts';
 import {addDays, format} from 'date-fns';
 
 import {API_URL, APP_ORIGIN_HEADERS} from '../fixtures';
@@ -12,7 +7,6 @@ import {fulfillJson} from './api-mocks';
 
 export const EXAMPLE_IBAN = 'NL91ABNA0417164300';
 export const OTHER_IBAN = 'DE89370400440532013000';
-export const THIRD_IBAN = 'FR1420041010050500013M02606';
 
 export type StatementEntry = {
   amount: string;
@@ -222,20 +216,4 @@ export async function watchImportPosts(page: Page) {
       await route.fallback();
     });
   return sent;
-}
-
-export async function nameNewAccounts(request: APIRequestContext, names: string[]) {
-  const connections = await request.get(`${API_URL}/bank-connections`);
-  const banks = (await connections.json()) as BankConnection[];
-  const unnamed = banks.flatMap(({id, bankAccounts}) =>
-    bankAccounts.filter(({alias}) => !alias).map((account) => ({id, account})),
-  );
-  for (const [i, {id, account}] of unnamed.entries())
-    await expect(
-      await request.patch(`${API_URL}/bank-connections/${id}/accounts/${account.id}`, {
-        data: {alias: names[i]} satisfies UpdateBankAccountRequest,
-        headers: APP_ORIGIN_HEADERS,
-      }),
-    ).toBeOK();
-  return unnamed.map(({account}) => account.id);
 }

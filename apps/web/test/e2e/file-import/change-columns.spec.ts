@@ -8,7 +8,6 @@ import type {
 import {bankImportLayoutErrorMessage} from '@wisp/contracts';
 
 import {dateExample, dayCount, layoutProposal} from '../../data/bank-import-layout-proposal.data';
-import {withIban} from '../../data/home-bank-data.data';
 import {API_URL, addDataPage, expect, test} from '../../fixtures';
 import {columnCheck} from '../../parts/column-check';
 import {fulfillJson, holdRequests, loseReplies} from '../../utils/api-mocks';
@@ -25,7 +24,6 @@ import {
   sentForm,
   statement,
 } from '../../utils/file-import';
-import {setAmountsHidden} from '../../utils/hidden-amounts';
 import {
   animationsSettled,
   atLargeText,
@@ -55,7 +53,6 @@ const layoutRefused = (
 };
 
 const unreadable = layoutRefused(400, {code: 'layout_unreadable'});
-const FILE = 'NL91ABNA0417164300_export.csv';
 const CHANGED = {code: 'preview_changed'} as const;
 
 const mappingIn = (request: Request) =>
@@ -110,7 +107,7 @@ async function openColumns(
   });
   await page.goto('/accounts');
   const dialog = await openImport(page);
-  await dialog.getByTestId('bank-import-file-input').setInputFiles([statement(FILE)]);
+  await dialog.getByTestId('bank-import-file-input').setInputFiles([statement('export.csv')]);
   await dialog.getByRole('button', {name: 'Work out the columns'}).click();
   const [check, changes] = [columnCheck(page), columnChanges(page)];
   await changes.open.click();
@@ -167,7 +164,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     await expect(check.heading).toBeFocused();
     await expect(check.rows.first()).toContainText('Sample Books');
     await expect(check.bank).toHaveText('Example Bank');
-    expect(sentForm(corrections[0]).files).toEqual([FILE]);
+    expect(sentForm(corrections[0]).files).toEqual(['export.csv']);
     expect(mappingIn(corrections[0])).toEqual({
       ...mapping,
       columns: expect.arrayContaining(
@@ -179,50 +176,6 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     await page.keyboard.press('Enter');
     await importFound(dialog);
     expect(api.confirms).toEqual([{bankName: 'Example Bank', version: 'corrected'}]);
-  });
-
-  test("while amounts are hidden, the file's rows show theirs under a line that says so, and the totals stay hidden", async ({
-    page,
-  }) => {
-    await setAmountsHidden(page);
-    const {preview, mapping, fileColumns, dateExample} = layoutProposal();
-    const ownWords: Record<number, object> = {
-      3: {example: `${withIban('Example Shop').slice(0, -1)}…`},
-      4: {example: withIban('Card payment')},
-      6: {header: withIban('Haben')},
-    };
-    const withOwn = <Column extends {column: number}>(column: Column) =>
-      Object.assign(column, ownWords[column.column]);
-    const {dialog, check, changes} = await openColumns(page, {
-      mapping: {...mapping, columns: mapping.columns.map(withOwn)},
-      fileColumns: fileColumns.map(withOwn),
-      dateExample: {...dateExample, written: withIban('02.03.2026')},
-      preview: {
-        ...preview,
-        firstRows: preview.firstRows.map((row) => ({...row, balanceAfter: '1250.00'})),
-      },
-    });
-    const line = dialog.getByText('Amounts are visible here so you can check them.');
-    await expect(changes.row('Soll')).toContainText('12,50');
-    await expect(changes.row('Auftraggeber/Empfänger')).toContainText('Example Shop ••…');
-    await expect(changes.choice('Haben ••4300')).toBeVisible();
-    await expect(line).toBeVisible();
-    await changes.choose('Verwendungszweck', 'Date');
-    await expect(changes.dates).toContainText('Card payment ••4300');
-    await expect(dialog).toContainText("Card payment ••4300 doesn't fit this date order.");
-    await expect(dialog).not.toContainText(/NL91/);
-    await page.goBack();
-    await expect(line).toBeVisible();
-    await expect(check.rows.first()).toContainText('-€12.50');
-    await expect(check.rows.first()).toContainText('Balance €1,250.00');
-    await expect(check.rows.nth(2)).toContainText('+€2,500.00');
-    await expect(check.totals).toContainText('+€••••');
-    await expect(check.dates).toContainText('02.03.2026 ••4300');
-    await check.howRead.click();
-    await expect(dialog.getByText('Column 6 "Haben ••4300"', {exact: true})).toBeVisible();
-    await expect(dialog).not.toContainText(/NL91/);
-    const [said, firstRow] = [await boxOf(line), await boxOf(check.rows.first())];
-    expect(said.y + said.height).toBeLessThanOrEqual(firstRow.y);
   });
 
   test('two amount columns take the place of one, and Show transactions waits for both', async ({

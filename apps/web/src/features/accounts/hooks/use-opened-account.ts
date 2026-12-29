@@ -3,20 +3,17 @@ import {useCallback, useEffect, useRef} from 'react';
 
 import {useHistoryStepBack} from '@/hooks/use-history-step-back';
 import {useListedRow} from '@/hooks/use-listed-row';
-import {useShownEntry, withoutOpener} from '@/hooks/use-shown-entry';
+import {withoutOpener} from '@/hooks/use-shown-entry';
 import {holdPageScroll, isPartlyInView, keepInPlace, keepRowInView} from '@/utils/page-scroller';
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
     accountOpenedAt?: number;
-    isAccountFromMix?: boolean;
     isFromHome?: boolean;
   }
 }
 
 export const accountRow = (accountId: string) => `account-row-${accountId}`;
-
-export const mixRow = (accountId: string) => `account-mix-${accountId}`;
 
 const ROWS = 'main [data-testid^="account-row-"]';
 
@@ -30,23 +27,18 @@ export function useOpenedAccount({accountId, range, day}: View) {
   const {remember, rowOrNearest, buttonOf} = useListedRow(ROWS, accountId && accountRow(accountId));
   const {stepBackBefore} = useHistoryStepBack();
   const shown = useRef<View>({});
-  const {isAccountFromMix: isFromMix} = useShownEntry();
-  const lastOpened = useRef<{id: string; isFromMix?: boolean}>(undefined);
+  const lastOpened = useRef<string>(undefined);
 
   const returnFocus = useCallback(() => {
+    const id = lastOpened.current;
     const isOpenAgain = accountIn(router.state.location) !== undefined;
-    if (!lastOpened.current || isOpenAgain) return;
-    const {id, isFromMix} = lastOpened.current;
-    const inMix = isFromMix ? buttonOf(mixRow(id)) : null;
-    const row = inMix ?? rowOrNearest(accountRow(id));
-    row?.focus({preventScroll: true});
-    if (row && (inMix || !isPartlyInView(row))) row.scrollIntoView({block: 'nearest'});
-  }, [router, rowOrNearest, buttonOf]);
+    if (id && !isOpenAgain) rowOrNearest(accountRow(id))?.focus({preventScroll: true});
+  }, [router, rowOrNearest]);
 
   useEffect(() => {
     const before = shown.current;
     shown.current = {accountId, range, day};
-    if (accountId) lastOpened.current = {id: accountId, isFromMix};
+    if (accountId) lastOpened.current = accountId;
     if (!before.accountId || accountId) return;
     returnFocus();
     if (before.range === range && before.day === day) return;
@@ -56,34 +48,30 @@ export function useOpenedAccount({accountId, range, day}: View) {
       replace: true,
       resetScroll: false,
     });
-  }, [accountId, isFromMix, range, day, navigate, returnFocus]);
+  }, [accountId, range, day, navigate, returnFocus]);
 
   useEffect(
     () =>
       router.subscribe('onBeforeLoad', ({fromLocation, toLocation, pathChanged}) => {
         const closing = accountIn(fromLocation);
         if (pathChanged || !closing || accountIn(toLocation)) return;
-        const {isAccountFromMix} = fromLocation!.state;
-        const row = isAccountFromMix ? null : rowOrNearest(accountRow(closing));
-        if (row?.closest(ROWS) && isPartlyInView(row)) row.scrollIntoView({block: 'nearest'});
+        const row = rowOrNearest(accountRow(closing));
+        if (row && isPartlyInView(row)) row.scrollIntoView({block: 'nearest'});
         keepRowInView(ROWS, row);
         holdPageScroll();
       }),
     [router, rowOrNearest],
   );
 
-  const openAccount = (id: string, from: 'list' | 'mix' = 'list') => {
+  const openAccount = (id: string) => {
     const row = accountRow(id);
-    const button = from === 'list' ? buttonOf(row) : null;
+    const button = buttonOf(row);
     remember(row);
     if (button) keepInPlace(button);
     const {__TSR_index: index} = router.history.location.state;
     void navigate({
       search: (prev) => ({...prev, accountId: id}),
-      state: (prev) => ({
-        ...(accountId ? withoutOpener(prev) : {accountOpenedAt: index + 1}),
-        isAccountFromMix: from === 'mix',
-      }),
+      state: accountId ? withoutOpener : {accountOpenedAt: index + 1},
       replace: Boolean(accountId),
       resetScroll: false,
     });

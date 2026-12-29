@@ -24,7 +24,7 @@ export const burgerPayment = (
   ...overrides,
 });
 
-const pendingBurgerPayment = (transactionDate: string, amount: string) =>
+export const pendingBurgerPayment = (transactionDate: string, amount: string) =>
   burgerPayment(null, amount, BURGER_NL, {pending: true, transactionDate});
 
 export const burgerYear = (): TestBankTransactionInput[] => [

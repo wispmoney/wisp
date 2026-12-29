@@ -1,9 +1,6 @@
-import {shownFileName} from '@/utils/account-numbers';
-
 import {fileNameTail, formatFileSize} from '../utils/import-format';
 
-export function FileName({name: real}: {name: string}) {
-  const name = shownFileName(real);
+export function FileName({name}: {name: string}) {
   const {head, tail} = fileNameTail(name);
   return (
     <span title={name} className='relative flex min-w-0'>
