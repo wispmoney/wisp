@@ -686,9 +686,12 @@ export function ReportParts() {
               />
             </div>
           </Specimen>
-          <Specimen state='Share beside its own number, and none'>
+          <Specimen state='Share beside its own number, a tiny one of an account, and none'>
             <div data-sample='share-bar'>
               <ShareBar share={0.4} />
+            </div>
+            <div data-sample='share-bar-ink' className='pt-3'>
+              <ShareBar share={0.001} tone='ink' />
             </div>
             <div data-sample='share-bar-none' className='pt-3'>
               <ShareBar share={0} />

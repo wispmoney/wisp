@@ -57,7 +57,7 @@ export function RowBones({
   cells = false,
   marked = true,
   leadsOn = false,
-  dotted = false,
+  barred = false,
   ...grid
 }: Omit<BoneGridProps, 'children'> & {
   rows?: RowWords[];
@@ -65,7 +65,7 @@ export function RowBones({
   cells?: boolean;
   marked?: boolean;
   leadsOn?: boolean;
-  dotted?: boolean;
+  barred?: boolean;
   largeMark?: boolean;
 }) {
   return (
@@ -81,7 +81,13 @@ export function RowBones({
         } = rows[index % rows.length];
         const words = {
           title: wordsOf(title),
-          detail: wordsOf(detail),
+          detail: barred ? (
+            <span data-share-bar className='block pt-1 pb-0.5'>
+              <LineBone className='h-impact-track w-full' />
+            </span>
+          ) : (
+            wordsOf(detail)
+          ),
           value: value && (
             <Figure size='amount' longest={{text: value}}>
               <WordBone words={value} />
@@ -97,7 +103,7 @@ export function RowBones({
         return (
           <RowShape
             look={look}
-            leading={marked && <LineBone className={dotted ? 'size-2.5' : 'size-mark'} />}
+            leading={marked && <LineBone className='size-mark' />}
             {...words}
             lead={wordsOf(lead)}
             cells={

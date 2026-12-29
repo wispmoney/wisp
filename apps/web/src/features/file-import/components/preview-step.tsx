@@ -19,6 +19,7 @@ import {currencyOptions} from '@/utils/currency-options';
 import {CURRENCY_SEARCH} from '@/utils/currency-search';
 
 import {readingWords} from '../utils/import-format';
+import {COLUMNS_TITLE, type ImportStep} from '../utils/import-step';
 import {
   END_CHECK_COPY,
   OTHER_BANK,
@@ -39,10 +40,9 @@ import {ImportBankMark} from './import-bank-mark';
 import {ImportFrame} from './import-frame';
 import {LayoutBankField} from './layout-bank-field';
 import {PreviewList, PreviewTotals} from './preview-rows';
-import {COLUMNS_TITLE, type ImportStep} from './use-file-import';
+import {useRereadFailure} from './use-reread-failure';
 
 const SAVE_FAILED = "Couldn't save these columns";
-const READ_FAILED = "Couldn't read your file again";
 
 type ColumnsStep = Extract<ImportStep, {kind: 'preview'}>;
 
@@ -73,13 +73,10 @@ export function PreviewStep({
   const [refusal, setRefusal] = useState<string>();
   const {inPlace, giveWay, attempt} = useFailureInPlace(`${SAVE_FAILED}. Try again.`, {
     toastId: 'bank-import-layout-confirm-failed',
-    toast: {title: SAVE_FAILED, description: 'Try again in a moment.'},
+    toast: {title: SAVE_FAILED, description: 'Try again.'},
   });
   const [isRereading, setIsRereading] = useState(false);
-  const reread = useFailureInPlace(`${READ_FAILED}. Try again.`, {
-    toastId: 'bank-import-columns-failed',
-    toast: {title: READ_FAILED, description: 'Try again in a moment.'},
-  });
+  const reread = useRereadFailure();
   const busy = isSaving || isReading || isRereading;
   const said = refusal ?? inPlace.text;
   const bankChoice = typed?.bank ?? guessedBankChoice(proposal.bankName, banks);
@@ -136,7 +133,7 @@ export function PreviewStep({
       setupStep={2}
       title={COLUMNS_TITLE}
       art={<ImportBankMark size='way' bank={pickedBank(bankId)} />}
-      description={<FileWords files={[files[step.file - 1]]}>{previewWords(preview)}</FileWords>}
+      description={<FileWords files={[step.file]}>{previewWords(preview)}</FileWords>}
       side={
         <>
           <div className='pb-3'>

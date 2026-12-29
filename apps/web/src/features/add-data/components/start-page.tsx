@@ -8,7 +8,7 @@ import {WayBone} from '@/components/core/row-bones';
 import {StepPage} from '@/components/core/step-page';
 import {BankMark} from '@/features/banking/components/bank-mark';
 import {ImportBankMark} from '@/features/file-import/components/import-bank-mark';
-import type {ImportStep} from '@/features/file-import/components/use-file-import';
+import type {ImportStep} from '@/features/file-import/utils/import-step';
 import {pickedBank} from '@/features/file-import/utils/picked-bank';
 import type {Failure} from '@/hooks/use-held-failure';
 import type {Opener} from '@/hooks/use-return-focus';

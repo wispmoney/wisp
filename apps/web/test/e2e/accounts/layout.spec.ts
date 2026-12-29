@@ -1,4 +1,4 @@
-import type {Locator, Page, TestInfo} from '@playwright/test';
+import type {Locator, Page, Request, TestInfo} from '@playwright/test';
 import type {
   BankConnection,
   BankImportList,
@@ -11,6 +11,7 @@ import {addMonths, differenceInCalendarDays, format, subDays, subMonths} from 'd
 
 import {bankImport} from '../../data/bank-import.data';
 import {API_URL, APP_ORIGIN_HEADERS, accountsPage, addDataPage, expect, test} from '../../fixtures';
+import {loseDollarRate} from '../../utils/accounts';
 import {holdRequests, mockApi, mockBankRefresh} from '../../utils/api-mocks';
 import {
   allOf,
@@ -448,7 +449,6 @@ for (const {width, theme} of CASES) {
       await expectTheme(page, theme);
       const accounts = accountsPage(page);
       await expect(accounts.accounts).toHaveCount(data.accounts);
-      await expect(accounts.main.getByText(/^Synced /).first()).toBeVisible();
       await expectRowsWhole(page, width, 1);
       await expect(accounts.totalFigure).toContainText('€');
       await expectTotalWhole(page, width);
@@ -488,7 +488,9 @@ for (const {width, theme} of CASES) {
         accounts.main.getByText(/^You may already import \d+ of these accounts/),
       ).toBeVisible();
       await expect(accounts.bank('Unknown bank')).toBeVisible();
-      await expect(accounts.main.getByRole('button', {name: 'Import a newer file'})).toHaveCount(2);
+      await expect(accounts.main.getByRole('button', {name: 'Add a newer statement'})).toHaveCount(
+        2,
+      );
       await expectRowsWhole(page, width, 0);
       await expect(accounts.totalFigure).toHaveCount(0);
       await expectNoHorizontalOverflow(page);
@@ -641,17 +643,25 @@ for (const {width, text} of [
     await setTextSize(page, `${text}%`);
     const {total, loading, balanceRange} = accountsPage(page);
     const banks = await holdRequests(page, `${API_URL}/bank-connections`);
-    const trend = await holdRequests(page, `${API_URL}/bank-transactions/balance-trend?**`);
+    await loseDollarRate(page);
+    const isAllTime = (request: Request) =>
+      new URL(request.url()).searchParams.get('from')! < day(500);
+    const trends = `${API_URL}/bank-transactions/balance-trend?**`;
+    const allTime = await holdRequests(page, trends, {when: isAllTime});
+    const year = await holdRequests(page, trends, {when: (request) => !isAllTime(request)});
     const range = balanceRange(total);
     await page.goto('/accounts');
     await expect(loading).toBeVisible();
     await expect(range).toBeVisible();
     banks();
+    await expect.poll(() => allTime.held.length).toBeGreaterThan(0);
+    await expect(range).toBeHidden();
+    allTime();
     await expect(total.getByText(/^No total, because an exchange rate/)).toBeVisible();
     await expect(range).toBeVisible();
     const place = await boxOf(range);
-    trend();
-    await expect(total).not.toHaveAttribute('aria-busy');
+    year();
+    await expect(total.getByRole('slider')).toBeVisible();
     expect(await boxOf(range)).toEqual(place);
   });
 

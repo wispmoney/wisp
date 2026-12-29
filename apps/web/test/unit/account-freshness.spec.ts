@@ -29,7 +29,7 @@ test('an imported account runs up to its own last covered day', () => {
   expect(freshness(files, '2025-12-31')).toMatchObject({label: 'Imported · up to 31 Dec 2025'});
 });
 
-test('an imported account covered more than 35 days ago turns amber and offers a newer file, unless its bank also syncs', () => {
+test('an imported account covered more than 35 days ago turns amber and offers a newer statement, unless its bank also syncs', () => {
   expect(freshness(files, '2026-10-22')).toMatchObject({tone: 'ok', action: null});
   expect(freshness(files, '2026-10-21')).toEqual({
     tone: 'warning',
@@ -75,19 +75,17 @@ test('without bank sync a bank account says only how far its data runs', () => {
 
 test('a wait of 1,000 days or more is written like every other count', () => {
   expect(freshness(files, '2023-08-14')).toMatchObject({detail: `${formatCount(1200)} days ago`});
-  const lastSuccessfulSyncAt = new Date(NOW - 1200 * DAY).toISOString();
-  expect(freshness({...MOCK_CONNECTION, lastSuccessfulSyncAt})).toMatchObject({
-    label: `Synced ${formatCount(1200)} days ago`,
-  });
 });
 
-test('a synced account says how long ago its last successful sync was', () => {
+test('a synced account says how long ago its last successful sync was, and after 24 hours without one the day of the last, quietly', () => {
   const synced = (ago: number) =>
     freshness({...MOCK_CONNECTION, lastSuccessfulSyncAt: new Date(NOW - ago).toISOString()});
   expect(synced(20_000)).toEqual({tone: 'ok', label: 'Synced just now', action: null});
   expect(synced(5 * 60_000)).toMatchObject({tone: 'ok', label: 'Synced 5 min ago'});
   expect(synced(2 * HOUR + 59 * 60_000)).toMatchObject({tone: 'ok', label: 'Synced 2h ago'});
-  expect(synced(3 * DAY)).toEqual({tone: 'warning', label: 'Synced 3 days ago', action: null});
+  expect(synced(DAY - 1)).toMatchObject({tone: 'ok', label: 'Synced 23h ago'});
+  expect(synced(DAY)).toEqual({tone: 'quiet', label: 'No updates since 25 Nov', action: null});
+  expect(synced(365 * DAY)).toMatchObject({label: 'No updates since 26 Nov 2025'});
   expect(freshness({...MOCK_CONNECTION, lastSuccessfulSyncAt: null})).toEqual({
     tone: 'quiet',
     label: 'Not synced yet',

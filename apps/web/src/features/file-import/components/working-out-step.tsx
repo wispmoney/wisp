@@ -2,12 +2,12 @@ import {Button} from '@/components/core/button';
 import {PreviewRowBones} from '@/components/core/preview-row';
 import {StepHint} from '@/components/core/step-page';
 
+import {COLUMNS_TITLE} from '../utils/import-step';
 import {PREVIEW_COPY} from '../utils/layout-mapping';
 import {type PickedBankId, pickedBank} from '../utils/picked-bank';
 import {FileWords} from './file-words';
 import {ImportBankMark} from './import-bank-mark';
 import {ImportFrame} from './import-frame';
-import {COLUMNS_TITLE} from './use-file-import';
 
 const SHOWN_ROWS = 7;
 

@@ -27,7 +27,7 @@ import {GroupBones} from '@/components/shared/group-bones';
 import {BalanceChangeRoom} from '@/features/accounts/components/balance-change';
 import {BankBones} from '@/features/accounts/components/bank-bones';
 import {TotalLabel} from '@/features/accounts/components/total-label';
-import {RANGE_TABS} from '@/features/accounts/utils/balance-range';
+import {RANGE_TABS} from '@/features/banking/utils/balance-range';
 import {SETUP_TITLE, SKIP_SETUP} from '@/features/add-data/utils/first-setup-copy';
 import {ReadingHead} from '@/features/banking/components/reading-head';
 import {balancesLineRoom, reportLineRoom} from '@/features/banking/utils/line-room';
@@ -356,13 +356,10 @@ const accounts: OpeningPage = {
         side={
           <div data-mix>
             <SectionHeading title={<WordBone words='Where your money is' />} />
-            <div data-share-bar className='pt-1 pb-2'>
-              <LineBone className='h-share-bar' />
-            </div>
             <RowBones
               count={2}
               look='wrapped'
-              dotted
+              barred
               rows={[{title: 'Example account', value: '50.0%'}]}
             />
           </div>

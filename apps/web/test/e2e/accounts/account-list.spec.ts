@@ -11,6 +11,7 @@ import type {
 } from '@wisp/contracts';
 import {format, subDays} from 'date-fns';
 
+import {shortDate} from '../../../src/features/banking/utils/account-freshness';
 import {
   API_URL,
   APP_ORIGIN_HEADERS,
@@ -57,6 +58,7 @@ const MONOCHROME_LOGO_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 40"><rect x="8" y="8" width="144" height="24" fill="#000"/></svg>';
 const DAY = 24 * 60 * 60_000;
 const day = (daysAgo: number) => format(subDays(new Date(), daysAgo), 'yyyy-MM-dd');
+const shortDay = (daysAgo: number) => shortDate(day(daysAgo));
 
 const checking: TestBankAccountInput = {
   name: 'Example Checking',
@@ -119,7 +121,7 @@ async function dailySpending(page: Page, bankData: BankData) {
   return bankAccounts[0].id;
 }
 
-test('lists accounts by bank with the total, how current each is, and the bank’s logo on its plate in both themes', async ({
+test('lists accounts by bank with the total, since when a bank had no updates, and the bank’s logo on its plate in both themes', async ({
   page,
   bankData,
 }) => {
@@ -133,9 +135,8 @@ test('lists accounts by bank with the total, how current each is, and the bank�
   const row = region.getByRole('button', {name: /^Daily spending/});
   await expect(row).toContainText('Current account');
   await expect(row).toContainText('€123.45');
-  const freshness = region.getByText('Synced 35 days ago');
-  await expect(freshness).toBeVisible();
-  await expect(freshness).toHaveAttribute('data-tone', 'warning');
+  await expect(region.getByText(`No updates since ${shortDay(35)}`)).toBeVisible();
+  await expect(accounts.attention).toHaveCount(0);
 
   const bankLogo = region.getByTestId('account-bank-logo');
   for (const theme of ['light', 'dark'] as const) {
@@ -143,8 +144,8 @@ test('lists accounts by bank with the total, how current each is, and the bank�
     await page.reload();
     await expectTheme(page, theme);
     await expect(bankLogo.locator('img:visible')).toHaveAttribute('src', LOGO_URL);
-    await expect(bankLogo).toHaveCSS('width', '31px');
-    await expect(bankLogo).toHaveCSS('height', '31px');
+    await expect(bankLogo).toHaveCSS('width', '32px');
+    await expect(bankLogo).toHaveCSS('height', '32px');
     await expectLogoPlate(bankLogo);
   }
 });
@@ -173,7 +174,7 @@ test('opens an account in the panel without moving its row, and closing it by it
   await expect(accounts.panelName('Daily spending')).toBeVisible();
   await expect(accounts.panelBalance).toHaveText('€123.45');
   for (const [label, value] of [
-    ['Status', 'Synced 35 days ago'],
+    ['Status', `No updates since ${shortDay(35)}`],
     ['Access until', '1 Jan 2030'],
     ['Bank', BANK],
   ])
@@ -275,21 +276,19 @@ test.describe('the Accounts total on a 320px phone', () => {
       await expect(accounts.totalFigure).toHaveText(total);
     });
 
-  for (const {name, accountsShown, reason, hasRange} of [
+  for (const {name, accountsShown, reason} of [
     {
-      name: 'names both currencies when neither can be converted into a main one',
+      name: 'names both currencies, without a chart or its ranges, when neither can ever be converted into a main one',
       accountsShown: [checking, {...savings, currency: 'USD'}],
       reason: /^No total, because an exchange rate for EUR and USD is missing$/,
-      hasRange: true,
     },
     {
-      name: 'says that no balance is known instead of a total',
+      name: 'says that no balance is known instead of a total, without a chart or its ranges',
       accountsShown: [
         {...checking, balance: undefined},
         {...savings, balance: undefined},
       ],
       reason: /^No balance known for \d/,
-      hasRange: false,
     },
   ])
     test(name, async ({page, bankData}) => {
@@ -297,8 +296,37 @@ test.describe('the Accounts total on a 320px phone', () => {
       const accounts = await show(page, bankData, accountsShown);
       await expect(accounts.total.getByRole('paragraph').filter({hasText: reason})).toBeVisible();
       await expect(accounts.totalFigure).toHaveCount(0);
-      await expect(accounts.balanceRange(accounts.total)).toHaveCount(hasRange ? 1 : 0);
+      await expect(accounts.total.getByTestId('chart-room')).toHaveCount(0);
+      await expect(accounts.balanceRange(accounts.total)).toHaveCount(0);
     });
+
+  test('without a total in any range there is no chart or range, and with one in another range alone both stay and lead to it', async ({
+    page,
+    bankData,
+  }) => {
+    await loseDollarRate(page, 'always');
+    const {accounts} = await showDollars(page, bankData, '50.00', null);
+    const range = accounts.balanceRange(accounts.total);
+    await expect(accounts.total).toContainText(
+      'No total, because an exchange rate for USD is missing',
+    );
+    await expect(accounts.total.getByTestId('chart-room')).toHaveCount(0);
+    await expect(range).toHaveCount(0);
+    const [said, first] = await Promise.all([boxOf(accounts.total), boxOf(accounts.banks.first())]);
+    expect(first.y - (said.y + said.height)).toBeLessThan(40);
+
+    await loseDollarRate(page, 'aYearAgo');
+    await page.reload();
+    await expect(accounts.total.getByTestId('chart-room')).toBeEmpty();
+    await expect(accounts.balanceLine(accounts.total)).toHaveCount(0);
+    await range.getByRole('tab', {name: 'All time'}).click();
+    await expect(accounts.balanceLine(accounts.total)).toHaveAttribute('aria-valuetext', /€30\.00/);
+
+    await loseDollarRate(page, 'atMonthEnds');
+    await page.goto('/accounts');
+    await range.getByRole('tab', {name: '3 months'}).click();
+    await expect(accounts.balanceLine(accounts.total)).toHaveAttribute('aria-valuetext', /€30\.00/);
+  });
 
   test('shows zero balances and their total as €0.00', async ({page, bankData}) => {
     const accounts = await show(page, bankData, [
@@ -390,10 +418,10 @@ test.describe('the Accounts total on a 320px phone', () => {
     await loseDollarRate(page);
     const {accounts} = await showDollars(page, bankData, '50.00', null);
     const reason = 'No total, because an exchange rate for USD is missing';
-    const said = accounts.total.getByText(/^No /).filter({visible: true});
+    const said = accounts.total.getByText(/^(No |The line )/).filter({visible: true});
     await expect(said).toHaveText([
       reason,
-      /^No total after \d+ \w+( \d{4})?, because an exchange rate for USD is missing$/,
+      /^The line stops after \d+ \w+( \d{4})?, because an exchange rate for USD is missing$/,
     ]);
     await expect(accounts.totalFigure).toHaveCount(0);
     await expect(accounts.total.getByRole('slider')).toHaveAttribute('aria-valuetext', /€30\.00/);
@@ -417,8 +445,8 @@ test.describe('the Accounts total on a 320px phone', () => {
     const emptied = [checking, savings].map((account) => ({...account, balance: '0.00'}));
     const {accounts} = await showDollars(page, bankData, '50.00', null, emptied);
     await expect(accounts.totalFigure).toHaveText('$50.00');
-    await expect(accounts.total.getByText(/^No /).filter({visible: true})).toHaveText([
-      /^No total after \d+ \w+( \d{4})?, because an exchange rate for USD is missing$/,
+    await expect(accounts.total.getByText(/^(No |The line )/).filter({visible: true})).toHaveText([
+      /^The line stops after \d+ \w+( \d{4})?, because an exchange rate for USD is missing$/,
     ]);
     await expect(accounts.total.getByRole('slider')).toHaveAttribute('aria-valuetext', /€30\.00/);
   });
@@ -528,7 +556,7 @@ async function importedAccounts(page: Page, bankData: BankData) {
   return {pocketId: pocket.id};
 }
 
-test('lists imported accounts under their bank or Unknown bank, and offers a newer file for a stale one', async ({
+test('lists imported accounts under their bank or Unknown bank, and offers to add a newer statement to a stale one', async ({
   page,
   bankData,
 }) => {
@@ -537,32 +565,27 @@ test('lists imported accounts under their bank or Unknown bank, and offers a new
 
   const accounts = accountsPage(page);
   const example = accounts.bank(BANK);
-  await expect(example.getByText('Synced 2h ago')).toBeVisible();
+  await expect(example.getByText(/Synced|No updates/)).toHaveCount(0);
   await expect(example.getByRole('listitem')).toHaveCount(2);
-  const oldImport = accounts
-    .account('Example Card')
-    .getByText(/^Imported · up to/)
-    .filter({
-      visible: true,
-    });
-  await expect(oldImport).toHaveAttribute('data-tone', 'quiet');
-  await expect(example.getByRole('button', {name: 'Import a newer file'})).toHaveCount(0);
+  await expect(accounts.account('Example Card')).toContainText('Imported');
+  await expect(example.getByRole('button', {name: 'Add a newer statement'})).toHaveCount(0);
   const ing = accounts.bank('ING');
   await expect(ing.getByTestId('account-bank-logo').locator('img:visible')).toHaveAttribute(
     'src',
     ING_LOGO_URL,
   );
-  const staleLine = ing.getByText(/^Imported · up to .+ · 40 days ago$/);
-  await expect(staleLine).toBeVisible();
+  const staleSince = shortDay(40);
+  await expect(ing.getByText(`Nothing after ${staleSince}`)).toBeVisible();
   const unknownBank = accounts.bank('Unknown bank');
-  await expect(unknownBank.getByText(/^Imported · up to/)).toBeVisible();
+  await expect(accounts.account('Example Pocket')).toContainText('Imported');
+  await expect(unknownBank.getByText(/nothing after/i)).toHaveCount(0);
   await expect(accounts.banks.last()).toHaveAccessibleName('Unknown bank');
   await expect(accounts.attention).toHaveCount(0);
 
-  await ing.getByRole('button', {name: 'Import a newer file'}).click();
+  await ing.getByRole('button', {name: 'Add a newer statement'}).click();
   await expect(addDataPage(page).heading('Find your bank')).toBeFocused();
   await addDataPage(page).root.getByRole('button', {name: 'Accounts', exact: true}).click();
-  await expect(ing.getByRole('button', {name: 'Import a newer file'})).toBeFocused();
+  await expect(ing.getByRole('button', {name: 'Add a newer statement'})).toBeFocused();
 });
 
 test('changes an imported account’s bank from its panel, which moves it under that bank', async ({
@@ -573,7 +596,7 @@ test('changes an imported account’s bank from its panel, which moves it under 
   await page.goto(`/accounts?accountId=${pocketId}`);
   const accounts = accountsPage(page);
   const ing = accounts.bank('ING');
-  const staleLine = ing.getByText(/^Imported · up to .+ · 40 days ago$/);
+  const staleLine = ing.getByText(`Example Wallet · nothing after ${shortDay(40)}`);
   await expect(accounts.panel).toContainText('Unknown bank');
   const bank = accounts.edit('Bank');
   await expect(bank).toHaveText('BankChoose a bank');
@@ -600,14 +623,7 @@ test('changes an imported account’s bank from its panel, which moves it under 
   await choice('ING').click();
   await expect(ing.getByRole('button', {name: /^Example Pocket/})).toBeVisible();
   await expect(staleLine).toBeVisible();
-  await expect(ing.getByRole('button', {name: 'Import a newer file'})).toBeVisible();
-  const rowFreshness = (name: string) =>
-    accounts
-      .account(name)
-      .getByText(/^Imported · up to/)
-      .filter({visible: true});
-  await expect(rowFreshness('Example Wallet')).toHaveAttribute('data-tone', 'warning');
-  await expect(rowFreshness('Example Pocket')).toHaveAttribute('data-tone', 'ok');
+  await expect(ing.getByRole('button', {name: 'Add a newer statement'})).toBeVisible();
   await expectAccessible(page);
 });
 

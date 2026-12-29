@@ -1,11 +1,11 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 import type {BankConnectionRemoveRequest} from '@wisp/contracts';
 
+import {invalidateAfterImportChange} from '@/features/banking/api/invalidate-after-import-change';
 import {
   type BankRemoval,
   DELETE_BANK_CONNECTION_KEY,
 } from '@/features/banking/api/running-bank-removal';
-import {invalidateAfterImportChange} from '@/features/file-import/api/use-bank-imports';
 import {HttpError, api} from '@/utils/api';
 
 export const useDeleteBankConnection = () => {

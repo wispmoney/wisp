@@ -7,9 +7,10 @@ import {useGetBankBalanceTrend} from '@/features/banking/api/use-get-bank-balanc
 import {type LineWords, ReadingLine} from '@/features/banking/components/reading-line';
 import {DELTA, DeltaBone} from '@/features/banking/components/spending-comparison';
 import {useReadDay} from '@/features/banking/hooks/use-read-day';
+import {type BalanceRange, RANGE_TABS, trendWindow} from '@/features/banking/utils/balance-range';
 import {periodDrill} from '@/features/banking/utils/drill-links';
 import {POINT_TABLES, balancesLineRoom, transactionsIn} from '@/features/banking/utils/line-room';
-import {currenciesOf, lacksRateFor, noTotalAfter} from '@/features/banking/utils/missing-rates';
+import {currenciesOf, lacksRateFor, lineStopsAfter} from '@/features/banking/utils/missing-rates';
 import {ownerMonthStart} from '@/features/banking/utils/owner-months';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
@@ -20,7 +21,6 @@ import {useFocusOpener} from '@/hooks/use-opener';
 import type {PickedDay} from '@/hooks/use-picked-day';
 import {datedRangeLabel} from '@/utils/day-labels';
 
-import {type BalanceRange, RANGE_TABS, trendWindow} from '../utils/balance-range';
 import {type BalanceNow, type CountedAccount, balanceReadings} from '../utils/balance-readings';
 import {BalanceChange, BalanceChangeRoom, LONGEST_DATE} from './balance-change';
 import {TotalNotes} from './total-notes';
@@ -79,7 +79,7 @@ export function useBalanceOverTime({
   const soFar = (day: ReadingDay) => (day.isRunning ? ' so far' : '');
 
   const deltaWords = () => {
-    if (!trend) return failure ? null : <DeltaBone />;
+    if (!trend) return failure ? null : <DeltaBone isBalance />;
     if (reading.noDataAfter) return `No data after ${dateLabel(reading.noDataAfter)}`;
     if (day?.lacksRate) return null;
     if (day && !day.known) return `No balance known for ${dateLabel(day.date)}`;
@@ -108,7 +108,6 @@ export function useBalanceOverTime({
     only: transactionsIn(today),
     ...balancesLineRoom({today, startDay}),
     row: (day) => dateLabel(day.date) + soFar(day),
-    noChart: onlyAccount && 'No balance known yet',
     table: {
       title: POINT_TABLES[interval],
       caption: `${subject} at the end of each ${interval}`,
@@ -144,7 +143,7 @@ export function useBalanceOverTime({
   );
   const whyItStops = noRateAfter && (
     <p className={WHY_IT_STOPS}>
-      {noTotalAfter(
+      {lineStopsAfter(
         dateLabel(noRateAfter.date),
         lacksRateFor(currenciesOf(counted, noRateAfter.accounts)),
       )}
@@ -153,7 +152,7 @@ export function useBalanceOverTime({
   const missing =
     withoutRate.length > 0 &&
     (!trend || whyItStops) &&
-    noTotalAfter(LONGEST_DATE, lacksRateFor(withoutRate));
+    lineStopsAfter(LONGEST_DATE, lacksRateFor(withoutRate));
   const drawn =
     failure && !trend ? (
       <HoldRoom room={[chart(true)]}>

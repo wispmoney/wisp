@@ -6,21 +6,23 @@ import {readScoped} from './report-scope';
 
 const BALANCE_TREND_REFRESH_MS = 5 * 60_000;
 
+type Counted = {onlyAccount?: string; accounts?: string[]};
+
 const balanceTrendQueryOptions = (
   interval: BalanceTrendInterval,
   from: string,
   to: string,
   asOf: string,
-  onlyAccount: string | undefined,
+  {onlyAccount, accounts}: Counted,
 ) =>
   queryOptions({
-    queryKey: dashboardQueryKeys.balanceTrend(interval, from, to, asOf, onlyAccount),
+    queryKey: dashboardQueryKeys.balanceTrend(interval, from, to, asOf, onlyAccount, accounts),
     queryFn: ({client}) =>
       readScoped<ScopedBankBalanceTrend>(
         client,
         '/bank-transactions/balance-trend',
         asOf,
-        {accounts: onlyAccount ? [onlyAccount] : undefined, period: undefined},
+        {accounts: onlyAccount ? [onlyAccount] : accounts, period: undefined},
         {interval, from, to, ...(onlyAccount && {outOfDate: 'carryOn'})},
       ),
     refetchInterval: BALANCE_TREND_REFRESH_MS,
@@ -33,5 +35,5 @@ export const useGetBankBalanceTrend = (
   from: string,
   to: string,
   asOf: string,
-  {enabled = true, onlyAccount}: {enabled?: boolean; onlyAccount?: string} = {},
-) => useQuery({...balanceTrendQueryOptions(interval, from, to, asOf, onlyAccount), enabled});
+  {enabled = true, ...counted}: Counted & {enabled?: boolean} = {},
+) => useQuery({...balanceTrendQueryOptions(interval, from, to, asOf, counted), enabled});

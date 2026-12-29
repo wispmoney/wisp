@@ -1,7 +1,6 @@
 import {ChevronRight} from 'lucide-react';
 import {useMemo, useState} from 'react';
 
-import {EmptyChart} from '@/components/charts/empty-chart';
 import {LineChart} from '@/components/charts/line-chart';
 import {ChartRoom} from '@/components/charts/plot-frame';
 import type {ZeroLine} from '@/components/charts/value-scale';
@@ -27,7 +26,7 @@ export type LineWords = LineRoom & {
   only?: (day: ReadingDay) => string;
   nothing?: (day: string) => string;
   row?: (day: ReadingDay) => string;
-  noChart?: string;
+  tableTitles?: string[];
   table: DayNames;
 };
 
@@ -129,14 +128,6 @@ export function ReadingLine({
             const rows = {to: '/transactions', search: links.through ?? links.only} as const;
             leave({part, name: 'chart'}, rows, pickedDay.takeAlong(pickedDay.day));
           }}
-        />
-      );
-    if (!isLoading && words.noChart)
-      return (
-        <EmptyChart
-          size='section'
-          title={words.noChart}
-          detail='It appears once your bank or a file gives one.'
         />
       );
     return (

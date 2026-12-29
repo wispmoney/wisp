@@ -2081,13 +2081,16 @@ export function Catalogue() {
               </PhoneFrameProvider>
             </div>
           </Specimen>
-          <Specimen state='Mark of a bank: initials, a logo, no name'>
-            <div className='flex gap-3'>
+          <Specimen state='Mark of a bank: initials, a logo, in a row, no name'>
+            <div className='flex items-start gap-3'>
               <span data-sample='bank-mark-initials'>
                 <BankMark name='Wide Mwsample' />
               </span>
               <span data-sample='bank-mark-logo'>
                 <BankMark name='Example Bank' artwork={{logoUrl: BANK_LOGO}} />
+              </span>
+              <span data-sample='bank-mark-row'>
+                <BankMark size='row' name='Example Bank' artwork={{logoUrl: BANK_LOGO}} />
               </span>
               <span data-sample='bank-mark-unnamed'>
                 <BankMark name={null} />
@@ -2334,12 +2337,12 @@ export function Catalogue() {
             <RowBones count={2} marked={false} />
           </div>
         </Specimen>
-        <Specimen state='Loading rows with a dot, whose texts wrap'>
-          <div data-sample='bones-dot'>
+        <Specimen state='Loading rows with a bar, whose texts wrap'>
+          <div data-sample='bones-barred'>
             <RowBones
               count={2}
               look='wrapped'
-              dotted
+              barred
               rows={[{title: 'Example account', value: '50.0%'}]}
             />
           </div>

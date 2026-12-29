@@ -13,7 +13,6 @@ import {PropertyControl} from '@/components/core/property-row';
 import {Select, type ShortOption} from '@/components/core/select';
 import {StepAction} from '@/components/core/step-form';
 import {StepHint} from '@/components/core/step-page';
-import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {NetworkError} from '@/utils/api';
 
 import {
@@ -31,6 +30,10 @@ import {
   misfitWords,
 } from '../utils/columns-draft';
 import {readingWords} from '../utils/import-format';
+import {
+  CHANGE_COLUMNS_TITLE,
+  type ChangeColumnsStep as ChangeColumnsStepState,
+} from '../utils/import-step';
 import {type ShownProposal, shownProposal} from '../utils/layout-mapping';
 import {type PickedBankId, pickedBank} from '../utils/picked-bank';
 import {layoutRefusal} from '../utils/refusal-copy';
@@ -40,12 +43,8 @@ import {DateReadings} from './date-readings';
 import {FileWords} from './file-words';
 import {ImportBankMark} from './import-bank-mark';
 import {ImportFrame} from './import-frame';
-import {
-  CHANGE_COLUMNS_TITLE,
-  type ChangeColumnsStep as ChangeColumnsStepState,
-} from './use-file-import';
+import {READ_FAILED, useRereadFailure} from './use-reread-failure';
 
-const READ_FAILED = "Couldn't read your file again";
 const LOST = 'The connection was lost while reading your file. Try again.';
 const MINUS_MEANS = [
   {value: 'moneyOut', label: 'Money out'},
@@ -77,16 +76,11 @@ export function ChangeColumnsStep({
   onShow: (mapping: CorrectBankImportLayoutProposalRequest) => Promise<void>;
 }) {
   const formId = useId();
-  const {files} = step;
   const proposal = shownProposal(step.proposal);
-  const file = files.slice(step.file - 1, step.file);
   const draft = step.draft ?? draftOf(proposal.mapping);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string>();
-  const {inPlace, giveWay, attempt} = useFailureInPlace(`${READ_FAILED}. Try again.`, {
-    toastId: 'bank-import-columns-failed',
-    toast: {title: READ_FAILED, description: 'Try again in a moment.'},
-  });
+  const {inPlace, giveWay, attempt} = useRereadFailure();
   const cell = dateCell(proposal, draft);
   const shape = cell ?? dateCell(proposal, draftOf(proposal.mapping));
   const reading = cell && readDate(cell, draft.dateFormat);
@@ -131,7 +125,7 @@ export function ChangeColumnsStep({
       setupStep={2}
       title={CHANGE_COLUMNS_TITLE}
       art={<ImportBankMark size='way' bank={pickedBank(bankId)} />}
-      description={<FileWords files={file} />}
+      description={<FileWords files={[step.file]} />}
       side={<DateReadings reading={reading} counts={shape !== null && countsDays(shape)} />}
       body={
         <form
@@ -218,7 +212,7 @@ export function ChangeColumnsStep({
             form={formId}
             disabled={problem !== null}
             busy={busy}
-            busyLabel={readingWords(file)}
+            busyLabel={readingWords([step.file])}
           >
             Show transactions
           </Button>

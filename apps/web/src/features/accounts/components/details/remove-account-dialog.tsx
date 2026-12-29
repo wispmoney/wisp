@@ -7,14 +7,14 @@ import {FailedLoad} from '@/components/core/failed-load';
 import {notice} from '@/components/core/notice';
 import {useAccountName} from '@/features/banking/api/use-account-names';
 import {
-  bankConnectionsQueryOptions,
-  useGetAllBankConnections,
-} from '@/features/banking/api/use-get-all-bank-connections';
-import {
   useIsAccountRemoval,
   useRemoveBankAccount,
   useUpdateBankAccount,
-} from '@/features/file-import/api/use-bank-account-settings';
+} from '@/features/banking/api/use-bank-account-settings';
+import {
+  bankConnectionsQueryOptions,
+  useGetAllBankConnections,
+} from '@/features/banking/api/use-get-all-bank-connections';
 import {
   bankImportsQueryOptions,
   type useBankImports,
@@ -58,10 +58,10 @@ export function RemoveAccountDialog({
     setWasOpen(open);
     if (open) setTyped('');
   }
-  const deleting = useFailureReport(`Couldn't delete ${name}. Try again in a moment.`, {
+  const deleting = useFailureReport(`Couldn't delete ${name}. Try again.`, {
     toastId: `account-remove-failed-${account.id}`,
   });
-  const hiding = useFailureReport(`Couldn't hide ${name}. Try again in a moment.`, {
+  const hiding = useFailureReport(`Couldn't hide ${name}. Try again.`, {
     toastId: `account-hidden-failed-${account.id}`,
   });
   const {trackOpen: trackDeleting} = deleting;

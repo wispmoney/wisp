@@ -1,9 +1,9 @@
 import type {BankAccount, BankConnection} from '@wisp/contracts';
 import {useState} from 'react';
 
+import {useUpdateBankAccount} from '@/features/banking/api/use-bank-account-settings';
 import {useNameField} from '@/features/banking/hooks/use-name-field';
 import {aliasOf, realAccountName} from '@/features/banking/utils/bank-account-name';
-import {useUpdateBankAccount} from '@/features/file-import/api/use-bank-account-settings';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 
 const RENAME_FAILED = "Couldn't rename the account. Try again.";

@@ -329,6 +329,17 @@ for (const width of [390, 1280])
       'No data yet',
     ]);
     const group = (name: string) => list.getByRole('region', {name});
+    const rules = await list.getByRole('region').evaluateAll((groups) =>
+      groups.map((one) => {
+        const {borderTopWidth, marginTop, paddingTop} = getComputedStyle(one);
+        return {line: borderTopWidth, isEven: marginTop === paddingTop};
+      }),
+    );
+    expect(rules).toEqual([
+      {line: '0px', isEven: true},
+      {line: '1px', isEven: true},
+      {line: '1px', isEven: true},
+    ]);
     const behind = group('Your totals stop at 2 Oct');
     await expect(behind.getByRole('listitem')).toHaveText([
       'Holiday savingsNo data after 2 Oct',

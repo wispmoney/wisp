@@ -20,7 +20,8 @@ export function lacksRateFor(currencies: string[]) {
 
 export const noTotal = (reason: string) => `No total, ${reason}`;
 
-export const noTotalAfter = (date: string, reason: string) => `No total after ${date}, ${reason}`;
+export const lineStopsAfter = (date: string, reason: string) =>
+  `The line stops after ${date}, ${reason}`;
 
 export function noRateFor(currencies: string[]): FittingTexts {
   const count = namesOf(currencies).length;

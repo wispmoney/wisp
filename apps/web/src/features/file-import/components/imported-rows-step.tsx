@@ -17,9 +17,9 @@ import {countLabel} from '@/utils/count-label';
 
 import {useImportedTransactions} from '../api/use-imported-transactions';
 import {IMPORTED_ROWS_TITLE} from '../utils/import-format';
+import type {RowsView} from '../utils/import-step';
 import {PaymentPreview} from './preview-rows';
 import {RowsPage} from './rows-page';
-import type {RowsView} from './use-file-import';
 import {importAccountName, useKnownAccounts} from './use-known-accounts';
 
 const FIRST_BONES = 16;

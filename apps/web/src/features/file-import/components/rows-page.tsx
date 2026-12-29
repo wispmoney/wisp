@@ -14,8 +14,8 @@ import {cn} from '@/utils/cn';
 import {formatCount} from '@/utils/count';
 import {countLabel} from '@/utils/count-label';
 
+import type {RowsView} from '../utils/import-step';
 import {ImportFrame} from './import-frame';
-import type {RowsView} from './use-file-import';
 
 export function RowsWay({
   look,

@@ -2,7 +2,7 @@ import type {BankAccount} from '@wisp/contracts';
 
 import {AmountField} from '@/components/core/field';
 import {useAccountName} from '@/features/banking/api/use-account-names';
-import {BALANCE_HELP, balanceLabel} from '@/features/file-import/utils/balance-copy';
+import {BALANCE_HELP, balanceLabel} from '@/features/banking/utils/balance-copy';
 
 import {useBalanceEdit} from '../../hooks/use-balance-edit';
 import {EditStep} from './edit-step';

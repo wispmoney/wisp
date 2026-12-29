@@ -87,7 +87,7 @@ test('beside the list, each account has its share of the total, and opening one 
 }) => {
   await page.setViewportSize({width: 1440, height: 900});
   await withDollarsWorth(page, '100.00');
-  const {mix, mixRows, mixParts, totalFigure, panel, closePanel, accounts} = await openAccounts(
+  const {mix, mixRows, mixBars, totalFigure, panel, closePanel, accounts} = await openAccounts(
     page,
     bankData,
     [current, savings, dollars],
@@ -95,11 +95,18 @@ test('beside the list, each account has its share of the total, and opening one 
 
   await expect(totalFigure).toHaveText('€2,000.00');
   await expect(mixRows).toHaveText([
-    /^Example Savings65\.0%$/,
-    /^Example Current30\.0%$/,
-    /^Example Dollars5\.0%$/,
+    /Example Savings65\.0%$/,
+    /Example Current30\.0%$/,
+    /Example Dollars5\.0%$/,
   ]);
-  await expect(mixParts).toHaveCount(3);
+  await expect(mix.getByTestId('account-bank-logo')).toHaveCount(3);
+  const bars = await Promise.all((await mixBars.all()).map(boxOf));
+  const filled = await Promise.all((await mixBars.locator('> span').all()).map(boxOf));
+  for (const [index, share] of [0.65, 0.3, 0.05].entries()) {
+    expect(bars[index]).toMatchObject({x: bars[0].x, width: bars[0].width});
+    expect(filled[index].x).toBe(bars[0].x);
+    expect(filled[index].width / bars[0].width).toBeCloseTo(share, 2);
+  }
   await expectAccessible(page);
 
   await animationsSettled(mix);
@@ -123,17 +130,17 @@ test('with a balance below zero there is no bar, and each account has its amount
   bankData,
 }) => {
   await withDollarsWorth(page, '100.00');
-  const {mixRows, mixParts} = await openAccounts(page, bankData, [
+  const {mixRows, mixBars} = await openAccounts(page, bankData, [
     {...current, alias: `Example ${EXAMPLE_IBAN}`, balance: '-40.00'},
     savings,
     dollars,
   ]);
   await expect(mixRows).toHaveText([
-    /^Example Savings€1,300\.00$/,
-    /^Example Dollars€100\.00$/,
-    new RegExp(`^Example ${EXAMPLE_IBAN}-€40\\.00$`),
+    /Example Savings€1,300\.00$/,
+    /Example Dollars€100\.00$/,
+    new RegExp(`Example ${EXAMPLE_IBAN}-€40\\.00$`),
   ]);
-  await expect(mixParts).toHaveCount(0);
+  await expect(mixBars).toHaveCount(0);
 
   await hideAmountsElsewhere(page);
   await expect(mixRows).toContainText(['••••', '••••', '••••']);
@@ -187,7 +194,7 @@ for (const {when, breaks} of [
       current,
       savings,
     ]);
-    const shares = [/^Example Savings68\.4%$/, /^Example Current31\.6%$/];
+    const shares = [/Example Savings68\.4%$/, /Example Current31\.6%$/];
     await expect(mixRows).toHaveText(shares);
     await breaks(page);
     await mixRows.first().click();
@@ -197,21 +204,22 @@ for (const {when, breaks} of [
     await expect(mixRows).toHaveText(shares);
   });
 
-test('accounts without a balance or an exchange rate stand last with the reason', async ({
+test('when only one account can be counted it has its amount, without a share or a bar, and the others stand below with the reason', async ({
   page,
   bankData,
 }) => {
   await withDollarsWorth(page, null);
-  const {mixRows} = await openAccounts(page, bankData, [
+  const {mixRows, mixBars} = await openAccounts(page, bankData, [
     {...savings, balance: undefined},
     dollars,
     current,
   ]);
   await expect(mixRows).toHaveText([
-    /^Example Current100\.0%$/,
-    /^Example SavingsNo balance known—$/,
-    /^Example DollarsNot counted, because an exchange rate for USD is missing—$/,
+    /Example Current€600\.00$/,
+    /Example SavingsNo balance known—$/,
+    /Example DollarsNot counted, because an exchange rate for USD is missing—$/,
   ]);
+  await expect(mixBars).toHaveCount(0);
 });
 
 test('one shown account has no shares', async ({page, bankData}) => {

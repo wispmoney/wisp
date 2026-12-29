@@ -13,7 +13,6 @@ import {
   layoutShifts,
   pageColumn,
   pageScroller,
-  pastTheCover,
   wheelPage,
 } from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
@@ -330,7 +329,7 @@ test('on a phone, the title and the switch of Trends cover the top edge of a scr
   expect(header.y).toBeCloseTo((await boxOf(pageScroller(page))).y - UNDER_THE_LID, 1);
 });
 
-test('keeps the title row of Accounts at the top while the page scrolls, with a hairline under it, the label of the section under it pinned below it, and the total once its figure scrolls under', async ({
+test('keeps the title row of Accounts at the top while the page scrolls with a hairline under it, and the total once its figure scrolls under', async ({
   page,
   bankData,
 }) => {
@@ -342,60 +341,23 @@ test('keeps the title row of Accounts at the top while the page scrolls, with a 
       bankName: `Example Bank ${n}`,
       accounts: [{balance: `${n}00.00`}, {alias: 'Savings', balance: `${n}000.00`}],
     });
-  const [path, name, sections, which] = [
-    '/accounts',
-    'Accounts',
-    'section:has(> [data-group-heading])',
-    1,
-  ] as const;
-  await page.goto(path);
-  const heading = page.getByRole('heading', {name, exact: true, level: 1});
+  await page.goto('/accounts');
+  const heading = page.getByRole('heading', {name: 'Accounts', exact: true, level: 1});
   const header = page.getByTestId('page-title-row').filter({has: heading});
   await expect(header).not.toHaveAttribute('data-stuck');
   const scroller = pageScroller(page);
   await expect
     .poll(() => scroller.evaluate((element) => element.scrollHeight - element.clientHeight), {
-      message: `${path} renders all its rows`,
+      message: 'Accounts renders all its rows',
     })
     .toBeGreaterThan(300);
   await expectLoaded(page);
   await scroller.evaluate((element) => element.scrollBy(0, 300));
-  await expect(header, path).toHaveAttribute('data-stuck', 'true');
-  expect(await scroller.evaluate((element) => element.scrollTop), path).toBeGreaterThan(100);
+  await expect(header).toHaveAttribute('data-stuck', 'true');
+  expect(await scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
   const [row, shown] = await Promise.all([boxOf(header), boxOf(scroller)]);
-  expect(row.y, path).toBeCloseTo(shown.y - UNDER_THE_LID, 1);
-  const covered = row.height - UNDER_THE_LID;
-  await expect(header, path).toHaveCSS('border-bottom-color', await themeColour(page, 'rule'));
-
-  const pinned = await scroller.evaluate(
-    async (element, {under, sections, which}) => {
-      const top = () => element.getBoundingClientRect().top;
-      const section = element.querySelectorAll(sections)[which];
-      element.scrollBy(0, section.getBoundingClientRect().top - top() - under + 8);
-      await new Promise(requestAnimationFrame);
-      return {
-        label: section.firstElementChild!.getBoundingClientRect().top - top(),
-        section: section.getBoundingClientRect().top - top(),
-      };
-    },
-    {under: covered, sections, which},
-  );
-  expect(pinned.section, path).toBeLessThan(covered);
-  expect(pinned.label, path).toBeCloseTo(covered, 0);
-  const section = page.locator(`main ${sections}`).nth(which);
-  expect(
-    await pastTheCover(section.locator('> :first-child'), section.locator('li, li button')),
-    path,
-  ).toEqual([]);
-
-  const bankSection = page.locator('section:has(> [data-group-heading])').nth(1);
-  const bar = await bankSection.evaluate((section) => {
-    const heading = section.firstElementChild!;
-    const box = heading.getBoundingClientRect();
-    return box.top + box.height / 2 + parseFloat(getComputedStyle(heading).borderTopWidth) / 2;
-  });
-  const logo = await boxOf(bankSection.getByTestId('account-bank-logo').first());
-  expect(logo.y + logo.height / 2).toBeCloseTo(bar, 1);
+  expect(row.y).toBeCloseTo(shown.y - UNDER_THE_LID, 1);
+  await expect(header).toHaveCSS('border-bottom-color', await themeColour(page, 'rule'));
 
   const total = page.getByTestId('accounts-header-total');
   const figure = await accountsPage(page)

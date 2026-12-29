@@ -18,11 +18,13 @@ import {
   bankConnectionsQueryOptions,
   useGetAllBankConnections,
 } from '@/features/banking/api/use-get-all-bank-connections';
+import {AllHiddenMessage} from '@/features/banking/components/all-hidden-message';
 import {FirstFetchFailedMessage} from '@/features/banking/components/first-fetch-failed';
 import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
 import {attentionCount, coveredThroughOf} from '@/features/banking/utils/account-freshness';
 import {groupAccounts, importedBesideSync} from '@/features/banking/utils/account-groups';
-import {isConnectedBank, isFileConnection} from '@/features/banking/utils/bank-sync-status';
+import type {BalanceRange} from '@/features/banking/utils/balance-range';
+import {isConnectedBank, newestSyncedConnection} from '@/features/banking/utils/bank-sync-status';
 import {failedFirstFetch, hasAnswered} from '@/features/banking/utils/first-fetch';
 import {isMessageAlone, withoutCurrency} from '@/features/banking/utils/page-state';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
@@ -51,7 +53,6 @@ import {useJoinReview} from '../hooks/use-join-review';
 import {useOpenedAccount} from '../hooks/use-opened-account';
 import {ownerBanks} from '../utils/account-labels';
 import {accountMix} from '../utils/account-mix';
-import type {BalanceRange} from '../utils/balance-range';
 import {shownAccounts} from '../utils/missing-total';
 import {MoneyMix, MoneyMixBones} from './account-mix';
 import {AccountsBones, AccountsList} from './accounts-list';
@@ -123,9 +124,7 @@ function Accounts({search}: AccountsPageProps) {
           queryClient.fetchQuery({...bankConnectionsQueryOptions, staleTime: 0}),
         ])
           .then(([open, latest]) => {
-            const newest = latest
-              .filter((connection) => !isFileConnection(connection))
-              .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+            const newest = newestSyncedConnection(latest);
             if (
               isHere() &&
               newest &&
@@ -177,6 +176,7 @@ function Accounts({search}: AccountsPageProps) {
       return <FirstFetchMessage page='accounts' connections={state.connections} />;
     if (state.is === 'bankFailed')
       return <FirstFetchFailedMessage page='accounts' connections={state.connections} />;
+    if (state.is === 'allHidden') return <AllHiddenMessage page='accounts' />;
     if (isBlank && isFailureNamed) return bankFailure;
     if (isBlank || state.is === 'nothing') return <AddFirstData page='accounts' />;
     if (recalculating) return <RecalculatingTotals currency={state.currency} />;

@@ -8,8 +8,15 @@ export const dashboardQueryKeys = {
   root: ['bank-dashboard'] as const,
   cashFlow: (interval: string, from: string, to: string, asOf: string) =>
     ['bank-dashboard', 'cash-flow', interval, from, to, asOf] as const,
-  balanceTrend: (interval: string, from: string, to: string, asOf: string, onlyAccount?: string) =>
-    ['bank-dashboard', 'balance-trend', interval, from, to, asOf, onlyAccount] as const,
+  balanceTrend: (
+    interval: string,
+    from: string,
+    to: string,
+    asOf: string,
+    onlyAccount?: string,
+    accounts?: string[],
+  ) =>
+    ['bank-dashboard', 'balance-trend', interval, from, to, asOf, onlyAccount, accounts] as const,
   scopedBalanceTrend: (interval: string, asOf: string, choice: ReportChoice) =>
     ['bank-dashboard', 'scoped-balance-trend', interval, ...choiceKey(asOf, choice)] as const,
   scopedSources: (interval: string, asOf: string, choice: ReportChoice) =>

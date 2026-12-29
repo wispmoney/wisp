@@ -1,5 +1,7 @@
 import {type BankAccount, type BankConnection, bankNameKey} from '@wisp/contracts';
 
+import {toCents} from '@/utils/money';
+
 import {connectionProblem} from './account-freshness';
 import {isFileConnection} from './bank-sync-status';
 
@@ -98,14 +100,12 @@ export function accountBalance(account: BankAccount): Money | null {
   return {amount: Number(primary.amount), currency: primary.currency};
 }
 
-const cents = (value: number) => Math.round(value * 100);
-
 function oneCurrencyTotal(entries: AccountEntry[]): Money | null {
   const balances = entries.flatMap(({account}) => accountBalance(account) ?? []);
   if (balances.length === 0) return null;
   const [{currency}] = balances;
   if (balances.some((balance) => balance.currency !== currency)) return null;
-  return {amount: balances.reduce((sum, {amount}) => sum + cents(amount), 0) / 100, currency};
+  return {amount: balances.reduce((sum, {amount}) => sum + toCents(amount), 0) / 100, currency};
 }
 
 export function centsInTotal(entries: AccountEntry[]) {
@@ -122,9 +122,9 @@ export function centsInTotal(entries: AccountEntry[]) {
       const balance = balances[index];
       if (!balance) return null;
       if (balance.amount === 0) return 0;
-      if (balance.currency === currency) return cents(balance.amount);
+      if (balance.currency === currency) return toCents(balance.amount);
       const converted = account.currentBalanceInBaseCurrency;
-      return converted ? cents(Number(converted)) : null;
+      return converted ? toCents(converted) : null;
     }),
   };
 }

@@ -236,7 +236,7 @@ for (const width of [390, 1440])
     await expect(room).toHaveCount(0);
   });
 
-test('while all accounts are hidden, every report says so and leads to Accounts, which leaves out the chart and its choice', async ({
+test('while all accounts are hidden, each page of figures has only its title and that message, which leads to Accounts, which shows that message right above the hidden accounts, without a total or chart', async ({
   page,
   bankData,
 }) => {
@@ -261,15 +261,28 @@ test('while all accounts are hidden, every report says so and leads to Accounts,
     await expect(main.getByText('All your accounts are hidden', {exact: true})).toHaveCount(1);
     await expect(main.getByText('Show one to see its figures here.')).toBeVisible();
     await expect(main.getByText(/transactions arrive/)).toHaveCount(0);
+    await expect(main.getByRole('heading', {level: 1})).toBeVisible();
+    await expect(main.getByTestId('chart-room')).toHaveCount(0);
+    await expect(main.getByText('Total balance').filter({visible: true})).toHaveCount(0);
+    await expect(main.getByRole('tab')).toHaveCount(0);
+    await expect(main.getByRole('button', {name: /2026/})).toHaveCount(0);
   }
   await main.getByRole('link', {name: 'Open Accounts'}).click();
-  const {total, balanceRange} = accountsPage(page);
-  await expect(total).toContainText('All your accounts are hidden. Show one to see your total.');
-  await expect(balanceRange(total)).toHaveCount(0);
-  await expect(main.getByRole('button', {name: /Hidden accounts/})).toBeVisible();
+  const {total, balanceRange, hiddenAccounts, hiddenList} = accountsPage(page);
+  const detail = main.getByText('Show one to see its balance here.');
+  await expect(main.getByText('All your accounts are hidden', {exact: true})).toBeVisible();
+  await expect(total).toHaveCount(0);
+  await expect(balanceRange(main)).toHaveCount(0);
+  const [said, below] = await Promise.all([boxOf(detail), boxOf(hiddenAccounts)]);
+  expect(below.y - (said.y + said.height)).toBeLessThan(40);
+  await expect(hiddenList.getByRole('button', {name: /^Example Account/})).toBeVisible();
+  await hiddenAccounts.click();
+  await expect(hiddenList).toBeHidden();
   await page.setViewportSize({width: 390, height: 844});
   await page.goto('/');
-  await expect(home(page).phoneBalance).toHaveText('Total balance—');
+  await expect(main.getByRole('heading', {name: 'Home', level: 1})).toBeVisible();
+  await expect(main.getByText('All your accounts are hidden', {exact: true})).toBeVisible();
+  await expect(home(page).phoneBalance).toHaveCount(0);
 });
 
 test('a hidden account’s balance counts for none of the shown accounts, on Accounts and in Trends', async ({
@@ -308,7 +321,8 @@ test('a hidden account’s balance counts for none of the shown accounts, on Acc
   );
   expect(hidden.status()).toBe(200);
   await page.goto('/trends?view=balance&period=2026-10-01');
-  await expect(balance).toContainText('No balance for these days');
+  await expect(balance).toContainText('No balance yet');
+  await expect(balance.getByTestId('chart-room')).toHaveCount(0);
   await expect(byAccount).toHaveCount(0);
   await page.goto('/accounts');
   await expect(main.getByRole('button', {name: /Hidden accounts/})).toBeVisible();

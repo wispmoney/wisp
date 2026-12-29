@@ -226,7 +226,6 @@ test.describe('a bank sync that is fine for now', () => {
       await page.goto('/accounts');
       const accounts = accountsPage(page);
       await expect(accounts.totalFigure).toHaveText('€1,335.00');
-      await expect(accounts.bank(BANK).getByText('Synced 1h ago')).toBeVisible();
       const renamed = await page.request.patch(
         `${API_URL}/bank-connections/${connectionId}/accounts/${bankAccounts[0].id}`,
         {
@@ -277,7 +276,7 @@ test('reconnects an expired bank from its problem line after a failed start, and
   await expect(region.getByText('Access expired', {exact: true})).toBeVisible();
   await region.getByRole('button', {name: 'Reconnect'}).click();
   const startFailed = toasts(page).filter({hasText: "Couldn't reconnect the bank"});
-  await expect(startFailed).toHaveText("Couldn't reconnect the bankTry again in a moment.");
+  await expect(startFailed).toHaveText("Couldn't reconnect the bankTry again.");
   expect(await countAfterToasts(page, startFailed)).toBe(1);
 
   await accounts.account('Example Checking').click();
@@ -568,9 +567,7 @@ test.describe('an account without bank sync', () => {
     const row = accounts.account('Example Checking');
     await expect(row).toContainText('Current account · ••1234');
     await expect(row).toContainText('€1,234.56');
-    const freshness = accounts.bank(BANK).getByText('Up to 1 May 2025');
-    await expect(freshness).toBeVisible();
-    await expect(freshness).toHaveAttribute('data-tone', 'quiet');
+    await expect(accounts.bank(BANK).getByText('Up to 1 May 2025')).toBeVisible();
     await expect(accounts.attention).toHaveCount(0);
     await expect(page.getByRole('button', {name: /Reconnect/})).toHaveCount(0);
     await expect(page.getByText(/sync|Access/i)).toHaveCount(0);
