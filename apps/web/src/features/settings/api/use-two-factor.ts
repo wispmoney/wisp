@@ -10,10 +10,13 @@ import {
 } from '@wisp/contracts';
 
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
-import {HttpError, api} from '@/utils/api';
+import {HttpError, api, errorCode} from '@/utils/api';
 import {useWritesTo} from '@/utils/unconfirmed-write';
 
 import {handOverOutsideCache} from './hand-over-outside-cache';
+
+export const isAlreadyOn = (error: unknown) =>
+  errorCode(error, ['two_factor_already_on']) !== undefined;
 
 const useStoreTwoFactor = (twoFactorEnabled: boolean) => {
   const queryClient = useQueryClient();
@@ -22,11 +25,14 @@ const useStoreTwoFactor = (twoFactorEnabled: boolean) => {
       queryClient.setQueryData<Account>(CURRENT_ACCOUNT_KEY, (account) =>
         account ? {...account, twoFactorEnabled} : account,
       ),
+    readsAgainOn: isAlreadyOn,
   });
 };
 
-export const useStartTwoFactorSetup = (onStarted: (setup: TwoFactorSetup) => void) =>
-  useMutation<void, HttpError, TwoFactorSetupRequest>({
+export const useStartTwoFactorSetup = (onStarted: (setup: TwoFactorSetup) => void) => {
+  const {onError} = useWritesTo([{queryKey: CURRENT_ACCOUNT_KEY}], {readsAgainOn: isAlreadyOn});
+  return useMutation<void, HttpError, TwoFactorSetupRequest>({
+    onError: (error) => onError(error),
     mutationFn: handOverOutsideCache(
       (dto: TwoFactorSetupRequest) =>
         api.post<TwoFactorSetup>('/auth/two-factor/setup', dto, {
@@ -36,6 +42,7 @@ export const useStartTwoFactorSetup = (onStarted: (setup: TwoFactorSetup) => voi
       onStarted,
     ),
   });
+};
 
 export const useEnableTwoFactor = (onEnabled: (backupCodes: string[]) => void) => {
   const writes = useStoreTwoFactor(true);
