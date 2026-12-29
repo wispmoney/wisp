@@ -123,7 +123,7 @@ export function SpendingPanel({
           names={names}
         />
       </RememberedRoom>
-      <ClosingRoom isClosed={nothing !== undefined}>
+      <ClosingRoom isClosed={nothing !== undefined} isLoading={!pace && !nothing && !failed}>
         <SpendingReading
           nothing={nothing}
           key={JSON.stringify([search.accounts, period.query])}
