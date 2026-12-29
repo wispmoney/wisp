@@ -187,6 +187,12 @@ export async function pastTheCover(inside: Locator, rows: Locator) {
   );
 }
 
+export const isUncovered = (part: Locator) =>
+  part.evaluate((element) => {
+    const {x, y, width, height} = element.getBoundingClientRect();
+    return element.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+  });
+
 /** WebKit: scrolls to what took focus some frames later. */
 export const outOfReach = (controls: Locator) =>
   controls.evaluateAll(async (all) => {

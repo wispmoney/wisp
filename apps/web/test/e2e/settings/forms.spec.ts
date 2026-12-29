@@ -17,13 +17,14 @@ import {
   fulfillJson,
   holdRequests,
 } from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {
   animationsSettled,
   atLargeText,
   boxOf,
+  isUncovered,
   layoutShifts,
   openPhoneKeyboard,
-  outOfReach,
 } from '../../utils/layout';
 import {watchSteps} from '../../utils/steps';
 import {countAfterToasts, toasts} from '../../utils/toasts';
@@ -329,7 +330,7 @@ for (const {title, intro, path, open, field, typed, more, whyOff, ...sends} of [
       await expectNoAnswerInPlace(page, failing);
     });
 
-  test(`above a phone's keyboard with 150% text, each field of "${title}" stays in view under a failure, and its button can be reached`, async ({
+  test(`above a phone's keyboard with 150% text, each field of "${title}" stays in view under a failure, also while the keyboard closes, and its button can be reached`, async ({
     page,
     freshAccount,
   }) => {
@@ -344,15 +345,21 @@ for (const {title, intro, path, open, field, typed, more, whyOff, ...sends} of [
       await form.getByRole('button', {name: sends.submit}).click();
       const failure = form.getByRole('alert').filter({hasText: /./});
       await expect(failure).toHaveText(sends.said);
-      await openPhoneKeyboard(page, 200);
-      const inView = async (part: Locator) => {
+      const inView = async (part: Locator, above = 200) => {
         const {y, height} = await boxOf(part);
-        return y >= 0 && y + height <= 200 && (await outOfReach(part)).length === 0;
+        return y >= 0 && y + height <= above && (await isUncovered(part));
       };
       for (const input of await form.locator('input:visible').all()) {
         await input.focus();
-        await expect.poll(() => inView(input)).toBe(true);
+        for (const above of [390, 430]) {
+          await openPhoneKeyboard(page, 200);
+          await expect.poll(() => inView(input)).toBe(true);
+          await openPhoneKeyboard(page, above);
+          await nextFrames(page);
+          expect(await inView(input, above), `${above} px`).toBe(true);
+        }
       }
+      await openPhoneKeyboard(page, 200);
       const again = form.getByRole('button', {name: 'Try again'});
       await again.hover();
       await expect.poll(() => inView(again)).toBe(true);
