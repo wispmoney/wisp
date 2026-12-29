@@ -34,6 +34,7 @@ export type SearchPanelProps = {
   onClosed: () => void;
 };
 
+const FIELD = 'Search pages, merchants and transactions';
 const GREY_MERCHANT: RowWords[] = [{title: 'Example Market', detail: '20 transactions'}];
 
 const isHidden = (opener: HTMLElement | null) => !!opener?.isConnected && !isShown(opener);
@@ -71,7 +72,12 @@ export function SearchPanel({
   const {transactions, transactionsFailure, merchantsFailure} = found;
   const rows = transactions?.transactions.slice(0, TRANSACTIONS) ?? [];
   const haveBothFailed = Boolean(transactionsFailure && merchantsFailure);
-  const all = query === '' ? {} : {search: query};
+  const resultsOf = (search: string) => (search === '' ? {} : {search});
+  const hasMore = transactions && transactions.total > rows.length;
+  const seeResults = hasMore
+    ? `See all ${countLabel(transactions.total, 'transaction')}`
+    : 'See results in Transactions';
+  const allLink = isSearching ? seeResults : 'View all transactions';
 
   const openFromField = (event: KeyboardEvent) => {
     event.preventDefault();
@@ -80,7 +86,7 @@ export function SearchPanel({
     if (firstRow) return firstRow.click();
     if (hasNoTransaction && isNothing(found)) return;
     onClose();
-    void navigate({to: '/transactions', search: all});
+    void navigate({to: '/transactions', search: resultsOf(query)});
   };
   const pressKey = (event: KeyboardEvent) => {
     if (event.nativeEvent.isComposing) return;
@@ -119,8 +125,8 @@ export function SearchPanel({
         search={
           <SearchField
             ref={field}
-            label='Search pages, merchants and transactions'
-            placeholder='Search'
+            label={FIELD}
+            shortHint='Search'
             value={text}
             maxLength={BANK_TRANSACTION_SEARCH_MAX_LENGTH}
             autoComplete='off'
@@ -162,19 +168,12 @@ export function SearchPanel({
           )}
           {!found.areMerchantsLast && merchantGroup}
           {isNothing(found) && (
-            <p className='py-4 font-text text-copy text-balance wrap-anywhere text-ink-quiet'>
+            <p className='py-4 font-text text-copy text-pretty wrap-anywhere text-ink-quiet'>
               {`No matches for "${found.text}". Try a merchant, note, date or exact amount.`}
             </p>
           )}
           {transactions?.total !== 0 && (
-            <ResultGroup
-              name={isSearching ? 'Transactions' : 'Recent transactions'}
-              note={
-                isSearching && transactions && transactions.total > rows.length
-                  ? `${transactions.total.toLocaleString()} in all`
-                  : undefined
-              }
-            >
+            <ResultGroup name={isSearching ? 'Transactions' : 'Recent transactions'}>
               {transactionsFailure && (
                 <FailedLoad
                   size='line'
@@ -202,20 +201,18 @@ export function SearchPanel({
           )}
           {!isSearching && transactions?.total === 0 && (
             <div className='py-4 font-text text-copy text-ink-quiet'>
-              <p className='text-balance'>No transactions yet. Add data to find them here.</p>
+              <p className='text-pretty'>No transactions yet. Add data to find them here.</p>
               <TextLink to={ADD_DATA_PATH}>Add data</TextLink>
             </div>
           )}
           {rows.length > 0 && (
             <div className='mt-2 flex justify-center border-t border-rule pt-1'>
-              <TextLink to='/transactions' search={all}>
-                <span className='[gap:inherit] text-center text-balance'>
-                  {isSearching ? 'See results in ' : 'View all '}
-                  <span className='inline-flex items-center [gap:inherit]'>
-                    {isSearching ? 'Transactions' : 'transactions'}
-                    <ArrowRight aria-hidden />
-                  </span>
-                </span>
+              <TextLink
+                to='/transactions'
+                search={resultsOf(found.text)}
+                trailingIcon={<ArrowRight aria-hidden />}
+              >
+                {allLink}
               </TextLink>
             </div>
           )}

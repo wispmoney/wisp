@@ -1,4 +1,4 @@
-import {type ReactNode, useRef, useState} from 'react';
+import {type CSSProperties, type ReactNode, useRef, useState} from 'react';
 
 import {useMeasured, widthOf} from '@/components/core/use-measured';
 import {cn} from '@/utils/cn';
@@ -8,12 +8,14 @@ import {type RoomKey, readSectionCounts, rememberRoom, roomOf} from '../utils/se
 
 export function KeptRoom({
   isKept,
+  isGone,
   isLoading,
   remembersAs,
   isRemembered,
   children,
 }: {
   isKept: boolean;
+  isGone: boolean;
   isLoading: boolean;
   remembersAs?: RoomKey;
   isRemembered: boolean;
@@ -25,7 +27,7 @@ export function KeptRoom({
   const hasHeadingFont = useHeadingFont();
   useMeasured(
     room,
-    `${isKept} ${isLoading} ${isRemembered} ${hasHeadingFont} ${kept.width}`,
+    `${isGone} ${isKept} ${isLoading} ${isRemembered} ${hasHeadingFont} ${kept.width}`,
     () => [],
     (element) => {
       const width = widthOf(element);
@@ -39,6 +41,13 @@ export function KeptRoom({
   const style = hasHeadingFont
     ? {[isLoading ? 'height' : 'minHeight']: kept.height || undefined}
     : {minHeight: remembered || undefined};
+  if (isGone)
+    return kept.height > 0 ? (
+      <div
+        className='-mt-8 folds-away'
+        style={{'--folds-from': `${kept.height}px`} as CSSProperties}
+      />
+    ) : null;
   return (
     <div ref={room} style={style} className={cn('empty:hidden', isLoading && 'overflow-hidden')}>
       {children}

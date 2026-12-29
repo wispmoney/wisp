@@ -145,7 +145,7 @@ export const test = base.extend<Fixtures>({
 export {expect};
 export {accountDeletion} from './parts/account-deletion';
 export {accountsPage} from './parts/accounts-page';
-export {addDataPage} from './parts/add-data-page';
+export {addDataPage, openStatementStep} from './parts/add-data-page';
 export {categorizeWalk} from './parts/categorize-walk';
 export {duplicates} from './parts/duplicates';
 export {filterPanel} from './parts/filter-panel';
@@ -157,6 +157,7 @@ export {organizeSheet} from './parts/organize-sheet';
 export {profileSettings} from './parts/profile-settings';
 export {securitySettings} from './parts/security-settings';
 export {bulkEditing, messages, notice, transactionsMenu} from './parts/bulk-editing';
+export {openQuickSearch, quickSearch} from './parts/quick-search';
 export {settingsDialog} from './parts/settings-dialog';
 export {sidebar} from './parts/sidebar';
 export {signupForm} from './parts/signup-form';

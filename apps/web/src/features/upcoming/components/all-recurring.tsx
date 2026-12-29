@@ -19,7 +19,7 @@ const VIEWS = [
   {value: 'hidden', label: 'Hidden'},
 ] as const satisfies {value: RecurringView; label: string}[];
 
-export type AllRecurringProps = {
+type AllRecurringProps = {
   view: RecurringView;
   month: string | undefined;
   lists: RecurringSeriesLists | undefined;

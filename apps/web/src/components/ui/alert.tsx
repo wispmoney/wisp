@@ -27,7 +27,7 @@ function AlertDescription({className, ...props}: React.ComponentProps<'div'>) {
   return (
     <div
       className={cn(
-        'col-start-2 max-w-[60ch] text-body-small text-balance wrap-anywhere text-foreground',
+        'col-start-2 max-w-[60ch] text-body-small text-pretty wrap-anywhere text-foreground',
         className,
       )}
       {...props}

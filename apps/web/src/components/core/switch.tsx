@@ -113,7 +113,7 @@ export function Switch({
         {hasLine && (
           <span
             id={detailId}
-            className='mt-0.75 block text-detail text-balance wrap-anywhere text-ink-quiet'
+            className='mt-0.75 block text-detail text-pretty wrap-anywhere text-ink-quiet'
           >
             {line}
           </span>

@@ -55,7 +55,7 @@ export function HomeScreenSteps() {
   return (
     <div className='flex flex-col gap-4 font-text text-copy text-ink'>
       {!guide.mayBeShortcut && (
-        <p className='text-balance text-ink-quiet'>
+        <p className='text-pretty text-ink-quiet'>
           It opens from its own icon, without the browser&apos;s address bar.
         </p>
       )}
@@ -65,7 +65,7 @@ export function HomeScreenSteps() {
         />
       )}
       {guide.note && (
-        <p className={cn('text-balance', !guide.elsewhere && 'text-ink-quiet')}>{guide.note}</p>
+        <p className={cn('text-pretty', !guide.elsewhere && 'text-ink-quiet')}>{guide.note}</p>
       )}
     </div>
   );

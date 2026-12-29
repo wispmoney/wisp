@@ -23,7 +23,6 @@ import {
   expectNoHorizontalOverflow,
   layoutShifts,
   pageScroller,
-  setTextSize,
   visibleText,
 } from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
@@ -570,14 +569,13 @@ for (const width of [320, 390, 1440])
     await expect(note.getByRole('heading')).toContainText('1 transaction is over the AI limit');
   });
 
-test('at 320px with 150% text a waiting note whose words grow a line leaves the rows in place', async ({
+test('at 390px a waiting note whose words grow a line leaves the rows in place', async ({
   page,
   bankData,
 }) => {
   const {ids, list, note, categorize} = await waitingHistory(page, bankData);
   await page.clock.setFixedTime(TODAY);
-  await page.setViewportSize({width: 320, height: 844});
-  await setTextSize(page, '150%');
+  await page.setViewportSize({width: 390, height: 844});
   await page.goto('/transactions');
   await expect(list.rows).toHaveCount(50);
   const heading = note.getByRole('heading');

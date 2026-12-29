@@ -117,7 +117,7 @@ test('when the reminders fail to load, To do lists the rest and Try again adds t
 }) => {
   await bankData({
     bankName: 'Example Bank',
-    accounts: [{transactions: [toCategorize('2026-11-02', '-12.00', 'Example Kiosk')]}],
+    accounts: [{transactions: [toCategorize(daysAgo(0).slice(0, 10), '-12.00', 'Example Kiosk')]}],
   });
   await statementFiles(bankData);
   let failing = true;

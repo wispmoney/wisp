@@ -53,7 +53,7 @@ export function PlotFrame({
       <div
         aria-hidden
         data-chart-axis=''
-        className='relative text-axis text-ink-quiet tabular-nums outline-axis'
+        className='relative text-axis text-ink-quiet tabular-nums'
       >
         <span className='invisible block h-0 overflow-hidden whitespace-pre-line'>
           {room.join('\n')}
@@ -82,7 +82,7 @@ export function ChartRoom(props: ChartRoomProps) {
     return (
       <div
         data-testid='chart-room'
-        className='mb-chart-after grid h-chart content-center font-text text-detail text-balance text-ink-quiet'
+        className='mb-chart-after grid h-chart content-center font-text text-detail text-pretty text-ink-quiet'
       >
         {props.children}
       </div>

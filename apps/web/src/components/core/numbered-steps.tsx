@@ -29,11 +29,11 @@ export function NumberedSteps({label, steps}: NumberedStepsProps) {
             </span>
           )}
           {body === undefined ? (
-            <span className='min-w-0 flex-1 pt-0.75 text-balance wrap-anywhere'>{title}</span>
+            <span className='min-w-0 flex-1 pt-0.75 text-pretty wrap-anywhere'>{title}</span>
           ) : (
             <div className='min-w-0 flex-1'>
               <h3 className='pt-0.75 text-balance wrap-anywhere'>{title}</h3>
-              <div className='pt-2 text-balance'>{body}</div>
+              <div className='pt-2 text-pretty'>{body}</div>
             </div>
           )}
         </li>

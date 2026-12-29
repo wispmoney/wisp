@@ -623,6 +623,7 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
         {
           bankAccountId: HOME_ACCOUNT_ID,
           source: 'sync',
+          coveredFrom: start,
           coveredThrough: asOf,
           ranges: [{from: start, to: asOf}],
         },

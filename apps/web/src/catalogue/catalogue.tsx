@@ -35,7 +35,7 @@ import wordmarkLight from '@/assets/brand/wisp-light.svg';
 import {ChartRoom} from '@/components/charts/plot-frame';
 import {Badge} from '@/components/core/badge';
 import {BrandSymbol} from '@/components/core/brand-symbol';
-import {Button, InlineAction, LinkEnd, ListAnchor, TextLink} from '@/components/core/button';
+import {Button, InlineAction, LinkWords, ListAnchor, TextLink} from '@/components/core/button';
 import {ChipLine} from '@/components/core/chip-line';
 import {SearchField} from '@/components/core/field';
 import {Figure, FigureRoom, MoneyWords} from '@/components/core/figure';
@@ -48,6 +48,7 @@ import {LayerHeader} from '@/components/core/layer';
 import {BoneOver, LineBone, WordBone, WordsBone} from '@/components/core/line-bone';
 import {ListEnd, LoadedListEnd, type NextPages} from '@/components/core/list-end';
 import {Mark, MarkBone} from '@/components/core/mark';
+import {MessageFrame} from '@/components/core/message-frame';
 import {OpenMessage} from '@/components/core/open-message';
 import {
   PageColumns,
@@ -125,6 +126,22 @@ const BAR_ACTION = <BarAction icon={<Shapes />}>Category</BarAction>;
 const LONG_AMOUNT = '€1,250.50 – €1,234,567.50';
 const CHIPS = ['Last 30 days', 'Groceries +2', LONG_NAME, LONG_AMOUNT, 'Largest in first'];
 const CHIP_SETTINGS = {};
+
+function KeptRoom() {
+  const words = useRef<HTMLSpanElement>(null);
+  return (
+    <Specimen state='Room kept where a button was'>
+      <p data-sample='keeps-room' className='flex w-44 justify-between font-text'>
+        <span ref={words} tabIndex={-1} className='outline-none'>
+          Added
+        </span>
+        <KeepsRoom gone returnTo={words}>
+          <Button variant='text'>Add</Button>
+        </KeepsRoom>
+      </p>
+    </Specimen>
+  );
+}
 
 function ChipLineDemo() {
   const chips = useRef<HTMLDivElement>(null);
@@ -400,6 +417,7 @@ const FIGURE_SIZES: Record<ComponentProps<typeof Figure>['size'], string> = {
   delta: 'Comparison',
   link: 'Link',
   detail: 'Detail',
+  'table-cell': 'Cell of a chart table',
 };
 const LONG_FIGURE = '−€123,456,789.12';
 
@@ -597,13 +615,7 @@ export function Catalogue() {
               </HoldRoom>
             </p>
           </Specimen>
-          <Specimen state='Room kept where a button was, with words in its place'>
-            <p data-sample='keeps-room' className='flex w-44 justify-end'>
-              <KeepsRoom gone instead='Added'>
-                <Button variant='text'>Add</Button>
-              </KeepsRoom>
-            </p>
-          </Specimen>
+          <KeptRoom />
           <Specimen state='Room held for longer text, at the end of a line'>
             <div data-sample='hold-room-end' className='flex w-80 max-w-full font-text'>
               <HoldRoom align='end' room={['The longest month']}>
@@ -898,13 +910,17 @@ export function Catalogue() {
         <h3 className='pt-8 pb-3 font-text text-row'>Text link</h3>
         <Specimens>
           <Specimen state='Default'>
-            <TextLink data-sample='link-text' to='/'>
+            <TextLink data-sample='link-text' to='/' trailingIcon={<ArrowRight aria-hidden />}>
               Merchant history
-              <ArrowRight aria-hidden />
             </TextLink>
           </Specimen>
           <Specimen state='Hover'>
-            <TextLink data-sample='link-text-hover' data-force='hover' to='/'>
+            <TextLink
+              data-sample='link-text-hover'
+              data-force='hover'
+              to='/'
+              trailingIcon={<ArrowRight aria-hidden />}
+            >
               Merchant history
             </TextLink>
           </Specimen>
@@ -957,12 +973,21 @@ export function Catalogue() {
               </ListAnchor>
             </div>
           </Specimen>
+          <Specimen state='Its words alone, as they hold the room of a link'>
+            <span data-sample='link-words' className='text-link'>
+              <LinkWords trailingIcon={<ArrowRight aria-hidden className='size-4' />}>
+                Merchant history
+              </LinkWords>
+            </span>
+          </Specimen>
           <Specimen state='On two lines, its arrow after the last word'>
             <div className='w-28'>
-              <TextLink data-sample='link-text-wrapped' to='/'>
-                <span>
-                  On 18 June: <LinkEnd icon={<ArrowRight aria-hidden />}>€1,109.09</LinkEnd>
-                </span>
+              <TextLink
+                data-sample='link-text-wrapped'
+                to='/'
+                trailingIcon={<ArrowRight aria-hidden />}
+              >
+                On 18 June: €1,109.09
               </TextLink>
             </div>
           </Specimen>
@@ -1454,12 +1479,63 @@ export function Catalogue() {
               action={<Button variant='text'>Install</Button>}
             />
           </Specimen>
+          <Specimen state='Can be closed'>
+            <OpenMessage
+              data-sample='page-message-closable'
+              icon={<Clock3 aria-hidden />}
+              title='12 transactions wait for a category'
+              detail='Until then they count as uncategorized.'
+              action={<Button variant='soft'>Show</Button>}
+              onClose={() => undefined}
+            />
+          </Specimen>
+          <Specimen state='With a list'>
+            <OpenMessage
+              data-sample='page-message-list'
+              icon={<Clock3 aria-hidden />}
+              title='No statement for some days'
+              detail='Their transactions are missing.'
+              action={<Button variant='text'>Import a statement</Button>}
+            >
+              <ul>
+                <li>
+                  <RowLine look='wrapped' title='2 Mar – 10 Mar 2026' value='-€75.00' />
+                </li>
+              </ul>
+            </OpenMessage>
+          </Specimen>
+          <Specimen state='Frames'>
+            <div className='flex flex-col gap-3'>
+              <MessageFrame
+                kind='info'
+                look='line'
+                data-sample='message-line'
+                aria-label='Main currency'
+                onClose={() => undefined}
+              >
+                <p>Totals are in EUR.</p>
+              </MessageFrame>
+              <MessageFrame
+                kind='warning'
+                look='row'
+                data-sample='message-warning'
+                aria-label='A warning'
+              >
+                <p>A warning about your money</p>
+              </MessageFrame>
+              <MessageFrame kind='failure' data-sample='message-failure' aria-label='A failure'>
+                <p>A failure at your bank</p>
+              </MessageFrame>
+            </div>
+          </Specimen>
           <Specimen state='Long text'>
             <OpenMessage
               kind='failure'
+              data-sample='page-message-long'
               title={LONG_NAME}
               detail={UNBROKEN}
               action={<Button variant='text'>Reconnect</Button>}
+              onClose={() => undefined}
             />
           </Specimen>
         </Specimens>

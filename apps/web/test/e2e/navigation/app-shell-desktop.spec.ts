@@ -16,6 +16,7 @@ import {
 import {EMPTY_REVIEW_COUNTS, errorReply, holdRequests, mockApi} from '../../utils/api-mocks';
 import {addHistory} from '../../utils/app-shell';
 import {
+  allOf,
   animationsSettled,
   atLargeText,
   atUsualText,
@@ -122,7 +123,7 @@ test.describe('the top bar', () => {
         await page.setViewportSize({width, height: 700});
         await setTextSize(page, size);
         const links = sidebar(page).navigation.getByRole('link');
-        const places = async () => Promise.all((await links.all()).map(boxOf));
+        const places = async () => Promise.all((await allOf(links)).map(boxOf));
         const release = await holdRequests(page, REVIEW_COUNTS);
         await page.goto('/transactions');
         let before;

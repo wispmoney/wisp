@@ -83,7 +83,7 @@ test('the account chooser counts only the ticked accounts', async ({page}) => {
   await choices.getByRole('button', {name: /^Current account/}).click();
   await choices.getByRole('button', {name: 'Show 1 account'}).click();
   await expect(spentFigure(page)).toContainText('€0.00');
-  await expect(page.getByRole('main')).toContainText('No spending in this period.');
+  await expect(page.getByRole('main')).toContainText('No spending in this period');
   expect(accountsOf(page)).toHaveLength(1);
 });
 

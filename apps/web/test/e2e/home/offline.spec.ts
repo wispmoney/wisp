@@ -32,6 +32,7 @@ import {fulfillJson, holdRequests, mockApi, worstCaseReply} from '../../utils/ap
 import {nextFrames} from '../../utils/bank-refresh';
 import {skipClock} from '../../utils/clock';
 import {
+  allOf,
   atLargeText,
   atUsualText,
   boxOf,
@@ -220,7 +221,7 @@ test.describe('saved Home', () => {
       await expectLoaded(page);
       const check = async () => {
         const inHeader = async () => {
-          const controls = await header.getByRole('link').or(header.getByRole('button')).all();
+          const controls = await allOf(header.getByRole('link').or(header.getByRole('button')));
           return Promise.all([header, ...controls].map(boxOf));
         };
         const before = await inHeader();

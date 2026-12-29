@@ -23,6 +23,19 @@ function WholeAmounts({children}: {children: ReactNode}) {
   ));
 }
 
+const FIRST_WORD_MARK_ROOM = {
+  cell: 'pl-[calc(var(--spacing-cell-mark)+--spacing(1.5))]',
+  icon: 'pl-5.5',
+} as const;
+
+function FirstWordMark({children}: {children: ReactNode}) {
+  return (
+    <span className='relative'>
+      <span className='absolute top-1/2 right-0 flex -translate-y-1/2 pr-1.5'>{children}</span>
+    </span>
+  );
+}
+
 type SaveState = 'idle' | 'saving' | 'saved';
 
 const PRESSED_VALUE = {
@@ -36,6 +49,7 @@ type Data = {[data: `data-${string}`]: string | undefined};
 type PropertyRowProps = Data & {
   label: ReactNode;
   mark?: ReactNode;
+  markSize?: keyof typeof FIRST_WORD_MARK_ROOM;
   oneLine?: boolean;
 } & (
     | {
@@ -91,6 +105,7 @@ export function PropertyRow({
   label,
   value,
   mark,
+  markSize = 'cell',
   oneLine = false,
   loading = false,
   onClick,
@@ -100,6 +115,7 @@ export function PropertyRow({
   top = false,
   ...data
 }: PropertyRowProps) {
+  const isMarkInWords = Boolean(mark) && look === 'text' && !oneLine;
   const shown = loading ? (
     <>
       {mark}
@@ -107,7 +123,7 @@ export function PropertyRow({
     </>
   ) : (
     <>
-      {mark}
+      {!isMarkInWords && mark}
       {look === 'labels' ? (
         value
       ) : (
@@ -115,8 +131,10 @@ export function PropertyRow({
           className={cn(
             oneLine ? 'w-0 grow truncate' : 'min-w-0',
             look === 'note' && 'line-clamp-3 wrap-anywhere whitespace-pre-line',
+            isMarkInWords && FIRST_WORD_MARK_ROOM[markSize],
           )}
         >
+          {isMarkInWords && <FirstWordMark>{mark}</FirstWordMark>}
           <WholeAmounts>{value}</WholeAmounts>
         </span>
       )}
@@ -286,7 +304,7 @@ export function PropertyGroup({
         )}
       </div>
       {detail && (
-        <p className='pb-2.5 text-detail text-balance wrap-anywhere text-ink-quiet'>{detail}</p>
+        <p className='pb-2.5 text-detail text-pretty wrap-anywhere text-ink-quiet'>{detail}</p>
       )}
       {rows}
     </section>
