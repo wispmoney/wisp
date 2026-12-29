@@ -464,7 +464,12 @@ for (const {width, theme} of CASES) {
       await bankData({
         bankName: 'Example Bank',
         accounts: [
-          {name: 'Example Checking', balance: '987654321.98'},
+          {
+            name: 'Example Checking',
+            balance: '987654321.98',
+            transactionsFetchedThrough: day(2),
+            transactions: [{amount: '-10.00', bookingDate: day(60)}],
+          },
           {name: 'Example Savings', balance: '987654321.98'},
         ],
       });
@@ -661,7 +666,7 @@ for (const {width, text} of [
     await expect(range).toBeVisible();
     banks();
     await expect.poll(() => allTime.held.length).toBeGreaterThan(0);
-    await expect(range).toBeHidden();
+    await expect(range).toBeVisible();
     allTime();
     await expect(total.getByText(/^No total, because an exchange rate/)).toBeVisible();
     await expect(range).toBeVisible();
