@@ -198,6 +198,7 @@ test('with months that start on the 25th, the effect and the ready-made dates co
       {
         ...FETCHED,
         transactions: [
+          payment('2026-11-18', '-2.00', {leftOutOfTotals: true}),
           payment('2026-11-20', '-4.00'),
           payment('2026-11-24', '-3.00'),
           payment('2026-11-26', '-8.10'),
@@ -218,15 +219,16 @@ test('with months that start on the 25th, the effect and the ready-made dates co
 
   const similar = (name: RegExp) => details.similar.getByRole('checkbox', {name});
   const elsewhere = details.effect.getByRole('status');
-  const reviewPlaces = () => Promise.all([details.effect, similar(/^All 3/)].map(boxOf));
+  const reviewPlaces = () => Promise.all([details.effect, similar(/^All 4/)].map(boxOf));
   await animationsSettled(details.root);
   const still = await reviewPlaces();
   for (const [tick, will, line] of [
     [/-€8\.10/, '€0.00', ''],
     [/-€3\.00/, '€0.00', "1 of these is in another month, so it doesn't count here."],
     [/-€8\.10/, '€8.10', "1 of these is in another month, so it doesn't count here."],
-    [/^All 3/, '€0.00', "2 of these are in other months, so they don't count here."],
-    [/^All 3/, '€8.10', ''],
+    [/-€2\.00/, '€8.10', "2 of these are in other months, so they don't count here."],
+    [/^All 4/, '€0.00', "3 of these are in other months, so they don't count here."],
+    [/^All 4/, '€8.10', ''],
   ] as const) {
     await similar(tick).click();
     await expect(details.effect).toContainText(`Uncategorized€20.50 becomes ${will}`);

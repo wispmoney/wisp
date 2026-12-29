@@ -2,6 +2,7 @@ import {useMutationState} from '@tanstack/react-query';
 import type {BankAccountJoinRequest, BankConnection} from '@wisp/contracts';
 
 import {useIsAccountRemoval} from '@/features/banking/api/use-bank-account-settings';
+import {isUnconfirmed} from '@/utils/unconfirmed-write';
 
 import {JOIN_ACCOUNTS_KEY} from '../api/use-join-accounts';
 import {type JoinToUndo, UNDO_JOIN_KEY} from '../api/use-undo-join';
@@ -10,7 +11,10 @@ export function useJoinedInto(accountId: string | undefined, connections: BankCo
   const isRemoved = useIsAccountRemoval(accountId ?? '', 'success');
   const sent = useMutationState({
     filters: {mutationKey: JOIN_ACCOUNTS_KEY},
-    select: ({state}) => (state.variables as BankAccountJoinRequest | undefined)?.join ?? [],
+    select: ({state}) =>
+      state.status === 'error' && !isUnconfirmed(state.error)
+        ? []
+        : ((state.variables as BankAccountJoinRequest | undefined)?.join ?? []),
   });
   const undone = useMutationState({
     filters: {mutationKey: UNDO_JOIN_KEY, status: 'success'},

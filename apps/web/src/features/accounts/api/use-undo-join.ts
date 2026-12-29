@@ -24,5 +24,12 @@ export function useUndoJoin() {
     onSuccess: (_, {undoId}) => dropJoinUndo(queryClient, undoId),
     onSettled: () => invalidateAfterImportChange(queryClient),
   });
-  return {undoJoin: mutateAsync, isPending};
+  const undoJoin = (join: JoinToUndo) =>
+    mutateAsync(join).catch((error: unknown) => {
+      const sent = queryClient.getMutationCache();
+      for (const failed of sent.findAll({mutationKey: UNDO_JOIN_KEY, status: 'error'}))
+        sent.remove(failed);
+      throw error;
+    });
+  return {undoJoin, isPending};
 }
