@@ -28,7 +28,7 @@ Playwright deals tests to the shards by count, in path order, and cuts a file on
 - After a change to the catalogue or a core part, run `npx playwright test test/catalogue/measurements.spec.ts --project=catalogue -g "320px"`, which checks both themes.
 - Test mode never queues currency conversion: after a reporting-currency change, "recalculating" holds until the next `bankData` call converts.
 - The stack has no push keys: Notifications tests use `withPushKey`. A spec mocking reads on a real-data page sets `serviceWorkers: 'block'`, or the offline shell answers some reads before `page.route`.
-- Run the full suite locally only for cross-cutting changes (`src/utils/api.ts`, `src/query-client.ts`, routing, auth, providers, shared layout or `src/components/ui`) or to reproduce a CI failure the logs do not explain.
+- Run the full suite locally only for cross-cutting changes (`src/utils/api.ts`, `src/query-client.ts`, routing, auth, providers or shared layout) or to reproduce a CI failure the logs do not explain.
 
 ## Local runs and shared servers
 

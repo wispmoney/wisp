@@ -152,5 +152,5 @@ Tone and which sentences stay: `docs/wording.md` at the repository root.
 
 ## Enforcement
 
-- Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes (`isOneOff`), custom focus rings, own scrolling boxes, components restyled in use and the older colours, type styles and corners. An exception is a disable comment with its reason; for restyling, an entry in `eslint.config.js`.
+- Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes (`isOneOff`), custom focus rings, own scrolling boxes, components restyled in use and the older typeface and corners. An exception is a disable comment with its reason; for restyling, an entry in `eslint.config.js`.
 - The catalogue: `npm run dev`, then `/catalogue.html` (`?theme=dark`, `?logged-out`, `?section=buttons,tabs`, `?headings` alone).

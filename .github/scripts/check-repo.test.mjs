@@ -182,7 +182,7 @@ test('accepts kebab-case web source and test paths, and route parameters and the
   assert.deepEqual(
     run({
       'apps/web/src/features/bank-accounts/hooks/use-bank-accounts.ts': '',
-      'apps/web/src/components/ui/date-picker.tsx': '',
+      'apps/web/src/components/core/date-picker.tsx': '',
       'apps/web/src/routes/accounts/$accountId.tsx': '',
       'apps/web/src/routes/__root.tsx': '',
       'apps/web/test/e2e/bank-accounts.spec.ts': '',
