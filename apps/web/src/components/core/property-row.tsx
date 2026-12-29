@@ -23,7 +23,10 @@ function WholeAmounts({children}: {children: ReactNode}) {
   ));
 }
 
-const FIRST_WORD_MARK_ROOM = 'pl-[calc(var(--spacing-cell-mark)+--spacing(1.5))]';
+const FIRST_WORD_MARK_ROOM = {
+  cell: 'pl-[calc(var(--spacing-cell-mark)+--spacing(1.5))]',
+  icon: 'pl-5.5',
+} as const;
 
 function FirstWordMark({children}: {children: ReactNode}) {
   return (
@@ -46,6 +49,7 @@ type Data = {[data: `data-${string}`]: string | undefined};
 type PropertyRowProps = Data & {
   label: ReactNode;
   mark?: ReactNode;
+  markSize?: keyof typeof FIRST_WORD_MARK_ROOM;
   oneLine?: boolean;
 } & (
     | {
@@ -101,6 +105,7 @@ export function PropertyRow({
   label,
   value,
   mark,
+  markSize = 'cell',
   oneLine = false,
   loading = false,
   onClick,
@@ -126,7 +131,7 @@ export function PropertyRow({
           className={cn(
             oneLine ? 'w-0 grow truncate' : 'min-w-0',
             look === 'note' && 'line-clamp-3 wrap-anywhere whitespace-pre-line',
-            isMarkInWords && FIRST_WORD_MARK_ROOM,
+            isMarkInWords && FIRST_WORD_MARK_ROOM[markSize],
           )}
         >
           {isMarkInWords && <FirstWordMark>{mark}</FirstWordMark>}
