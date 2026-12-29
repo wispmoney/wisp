@@ -2,7 +2,12 @@ import type {TestBankAccountInput, UpdateBankAccountRequest} from '@wisp/contrac
 import {format, subDays} from 'date-fns';
 
 import {API_URL, APP_ORIGIN_HEADERS, accountsPage, expect, test} from '../../fixtures';
-import {errorReply, holdRequests, mockBankRefresh} from '../../utils/api-mocks';
+import {
+  errorReply,
+  holdRequests,
+  mockBankRefresh,
+  transformBankConnections,
+} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, pageScroller, wheelIntoView, wheelPage} from '../../utils/layout';
 import {reconnect} from '../../utils/requests';
 import {sent} from '../../utils/sent-requests';
@@ -138,6 +143,30 @@ for (const width of [390, 1480])
     await expect(hideSwitch).toBeFocused();
     await expect(name).toBeVisible();
   });
+
+test('hidden accounts whose bank has given nothing yet stand under the message that all are hidden', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    bankName: BANK,
+    accounts: [{name: 'Example Checking', hidden: true}],
+  });
+  await transformBankConnections(page, (connections) =>
+    connections.map((connection) => ({
+      ...connection,
+      lastSyncedAt: null,
+      lastSuccessfulSyncAt: null,
+      syncStatus: 'PARTIAL',
+    })),
+  );
+  await page.goto('/accounts');
+  const {hiddenList, total} = accountsPage(page);
+  await expect(page.getByText('All your accounts are hidden', {exact: true})).toHaveCount(1);
+  await expect(page.getByText('Show one to see its balance here.')).toBeVisible();
+  await expect(hiddenList.getByRole('button', {name: /^Example Checking/})).toBeVisible();
+  await expect(total).toHaveCount(0);
+});
 
 test('the switch that hides an account keeps what is below it in place while offline and while saving', async ({
   page,
