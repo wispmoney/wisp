@@ -112,6 +112,9 @@ async function paintedArea(page: Page, sample: string, kind: 'fill' | 'ring') {
 const colourAt = (value: (typeof COLOURS)[string], width: Width, theme: Theme) =>
   width === 'wide' ? value[`${theme}Wide`] : value[theme];
 
+const isSameHover = (a: Expectation | undefined, b: Expectation | undefined) =>
+  Boolean(a?.opensOnHover && b?.opensOnHover && a.opener === b.opener);
+
 async function openSample(page: Page, expected: Expectation) {
   if (!expected.opener) return;
   const opener = page.locator(located(expected.opener));
@@ -130,8 +133,7 @@ async function closeSample(page: Page, expected: Expectation) {
   const close = page
     .locator(located(expected.sample))
     .getByRole('button', {name: expected.closedBy ?? 'Close', disabled: false});
-  if (expected.opensOnHover) await page.mouse.move(0, 0);
-  else if (await close.count()) await close.click();
+  if (await close.count()) await close.click();
   else await page.keyboard.press('Escape');
   await expect(page.locator(located(expected.sample))).toHaveCount(0);
   if (!expected.opensOnHover)
@@ -198,10 +200,10 @@ for (const theme of THEMES) {
       for (const [component, expectations] of Object.entries(COMPONENTS)) {
         test(component, async ({page}) => {
           await openCatalogue(page, {sections: COMPONENT_SECTIONS[component], theme});
-          for (const expected of expectations) {
-            await openSample(page, expected);
+          for (const [at, expected] of expectations.entries()) {
+            if (!isSameHover(expectations[at - 1], expected)) await openSample(page, expected);
             await expectDrawn(page, expected, width, theme);
-            await closeSample(page, expected);
+            if (!isSameHover(expected, expectations[at + 1])) await closeSample(page, expected);
           }
         });
       }
