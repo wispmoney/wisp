@@ -447,7 +447,7 @@ function Ledger({searchParams: asked}: PageProps) {
       return <FailedLoad size='line' isInRow title={COUNTS_FAILED} failure={countsFailure} />;
     if (!reviewCounts) return null;
     if (reviewCounts.categorizing > 0)
-      return <span>{reviewCounts.categorizing.toLocaleString()} categorizing</span>;
+      return <span>{reviewCounts.categorizing.toLocaleString()} being categorized</span>;
     return <span>{ALL_CATEGORIZED}</span>;
   };
 

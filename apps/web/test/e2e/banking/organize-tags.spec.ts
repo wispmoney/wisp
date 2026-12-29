@@ -314,7 +314,9 @@ test('Merge tags says how many transactions have both tags only when they were c
   await page.clock.install();
   await refocus(page);
   await pastTheRetries(page, sheet.failure);
-  await expect(sheet.failure).toContainText("Couldn't count");
+  await expect(sheet.failure).toContainText(
+    "Couldn't count the transactions with both tags. You can still merge them.",
+  );
   await expect(sheet.merged).toContainText('Not counted');
   await page.unroute(BOTH);
   await sheet.root.getByRole('button', {name: 'Try again'}).click();
@@ -508,7 +510,9 @@ test('a merge whose result can’t be counted can be counted again or done anywa
   await page.clock.install();
   const sheet = await openMergeByAddress(page, 'Rome trip', 'Italy');
   await pastTheRetries(page, sheet.failure);
-  await expect(sheet.failure).toContainText("Couldn't count");
+  await expect(sheet.failure).toContainText(
+    "Couldn't count the transactions with both tags. You can still merge them.",
+  );
   await expect(sheet.merged).toContainText('Not counted');
   await expect(sheet.commit).toBeEnabled();
   await page.unroute(BOTH);

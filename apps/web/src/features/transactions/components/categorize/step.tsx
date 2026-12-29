@@ -109,7 +109,7 @@ export function Step({
 
   const reason = (() => {
     if (!online) return offlineReason('save');
-    return ticked.length === 0 ? 'Tick a payment first' : null;
+    return ticked.length === 0 ? 'Tick a transaction first' : null;
   })();
   const lockOf = (category: string) => {
     if (reason) return 'off';

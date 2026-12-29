@@ -266,11 +266,11 @@ test('with no payment ticked, no category can be pressed and the reason stands i
   const before = await places();
   for (const tick of await ticks.all()) await tick.click();
   expect(layoutShifts(before, await places()), 'the reason has its room').toEqual([]);
-  await expect(walk.header).toContainText('Tick a payment first');
+  await expect(walk.header).toContainText('Tick a transaction first');
   await expect(walk.amount).toHaveCount(0);
   await atLargeText(page, async () => {
     const [button, reason] = await Promise.all(
-      [walk.payments, walk.header.getByText('Tick a payment')].map(boxOf),
+      [walk.payments, walk.header.getByText('Tick a transaction')].map(boxOf),
     );
     expect(reason.y).toBeGreaterThanOrEqual(button.y + button.height - 1);
   });
