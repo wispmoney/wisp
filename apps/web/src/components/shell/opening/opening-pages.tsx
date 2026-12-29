@@ -28,6 +28,7 @@ import {BalanceChangeRoom} from '@/features/accounts/components/balance-change';
 import {BankBones} from '@/features/accounts/components/bank-bones';
 import {TotalLabel} from '@/features/accounts/components/total-label';
 import {RANGE_TABS} from '@/features/accounts/utils/balance-range';
+import {SETUP_TITLE, SKIP_SETUP} from '@/features/add-data/utils/first-setup-copy';
 import {balancesLineRoom, reportLineRoom} from '@/features/banking/utils/line-room';
 import {SectionRowBones} from '@/features/home/components/home-bones';
 import {HOME_SECTIONS} from '@/features/home/utils/section-names';
@@ -419,18 +420,20 @@ function stepPage({
   top,
   title,
   ribbon = 'room',
+  isRibbonTall,
   children,
 }: {
   top: ReactNode;
   title: string;
   ribbon?: StepRibbon;
+  isRibbonTall?: boolean;
   children?: ReactNode;
 }) {
   return (
     <StepSheet top={top}>
       <div className={stepColumns(ribbon)}>
         <div className='step-lead'>
-          <RibbonPlace ribbon={ribbon} />
+          <RibbonPlace ribbon={ribbon} isTall={isRibbonTall} />
           <div data-part='title' className={STEP_TITLE}>
             {title.split(' ').length < 4 && <LineFitCopy words={title} />}
             <span className='tracking-(--text-step-title--letter-spacing)'>
@@ -511,6 +514,17 @@ export const PAGES_OUTSIDE: Record<Outside, ReactNode> = {
   reset: stepPage({top: accessTop, title: 'Reset your password'}),
   link: stepPage({top: accessTop, title: 'Check your email'}),
   addData: stepPage({top: <WordBone words='Home' />, title: 'Add data', ribbon: 'weave'}),
+  setup: stepPage({
+    top: (
+      <>
+        <WordmarkPicture />
+        <WordBone words={SKIP_SETUP} />
+      </>
+    ),
+    title: SETUP_TITLE,
+    ribbon: 'weave',
+    isRibbonTall: true,
+  }),
   step: stepPage({top: <WordBone words='Accounts' />, title: 'Add your data'}),
   document: documentPage,
 };

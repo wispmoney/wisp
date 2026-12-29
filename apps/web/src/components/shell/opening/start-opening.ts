@@ -5,7 +5,7 @@ import {daysAfter} from '@/utils/calendar-days';
 import {readKnownSizes} from '@/utils/known-sizes';
 import {TITLE_FONT, hasFont} from '@/utils/start-font';
 import {readStorage} from '@/utils/storage';
-import {SAVED_DATA_KEY} from '@/utils/storage-keys';
+import {IN_SETUP, SAVED_DATA_KEY} from '@/utils/storage-keys';
 import {textSizeNow} from '@/utils/text-size';
 
 import {type OpeningKind, isGuess, isOutside, openingKind} from './opening-kind';
@@ -57,10 +57,20 @@ function markCurrent(frame: HTMLElement, kind: OpeningKind) {
   tab.prepend(fill);
 }
 
+function keepNeeds(frame: HTMLElement, count: number, isRoomKnown: boolean) {
+  const needs = frame.querySelector('[data-needs]');
+  if (count === 0) needs?.remove();
+  if (isRoomKnown) return;
+  const row = needs?.querySelector('[data-bone-row]');
+  for (let more = 1; more < count; more++) row?.after(row.cloneNode(true));
+}
+
 function keepRooms(frame: HTMLElement) {
   const sizes = readKnownSizes();
-  if (sizes['home.needs'] === 0) frame.querySelector('[data-needs]')?.remove();
-  if (sizes['home.windowWidth'] !== innerWidth || sizes['home.textSize'] !== textSizeNow()) return;
+  const hasSameLayout =
+    sizes['home.windowWidth'] === innerWidth && sizes['home.textSize'] === textSizeNow();
+  keepNeeds(frame, sizes['home.needs'] ?? 1, hasSameLayout && sizes['home.needsRoom'] > 0);
+  if (!hasSameLayout) return;
   for (const room of frame.querySelectorAll<HTMLElement>('[data-room]')) {
     const height = sizes[`home.${room.dataset.room}`];
     if (height > 0) room.style.height = `${height}px`;
@@ -173,6 +183,7 @@ export function startOpening({base, files, code, ...markup}: Opening) {
   const address = {
     path: `/${location.pathname.slice(base.length)}`,
     hasSavedAccount: readStorage('local', SAVED_DATA_KEY) !== null,
+    isInSetup: readKnownSizes()[IN_SETUP] === 1,
   };
   const kind = openingKind({...address, hasSearch: location.search !== ''});
   const tab = openingKind({...address, hasSearch: false});

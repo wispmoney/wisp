@@ -846,8 +846,18 @@ export const setTextSize = (page: Page, text: string) =>
   page.addInitScript((size) => {
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(`html { font-size: ${size}; }`);
-    document.adoptedStyleSheets = [sheet];
+    document.adoptedStyleSheets.push(sheet);
   }, text);
+
+/** Android: has no Georgia and draws Noto Serif, which is this much wider than Liberation Serif. */
+export const useAndroidSerif = (page: Page) =>
+  page.addInitScript(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(
+      "@font-face { font-family: Georgia; src: local('Liberation Serif'); size-adjust: 124%; }",
+    );
+    document.adoptedStyleSheets.push(sheet);
+  });
 
 export const HOME_INDICATOR = 34;
 

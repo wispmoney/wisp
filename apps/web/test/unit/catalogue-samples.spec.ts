@@ -18,6 +18,7 @@ const EXCEPTIONS = {
     'only tells the screen what happened': ['onClosed', 'onLight', 'onOpenChange', 'onQueryChange'],
     'only read aloud': ['announced', 'spoken', 'titleAs'],
     'only the room an amount is fitted to': ['longest'],
+    'only while the page waits for its data': ['stands'],
     'only where the next step is scrolled to': ['placesItself', 'stepId'],
   },
   notAsked: {

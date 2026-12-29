@@ -16,7 +16,7 @@ import {
 } from '../../fixtures';
 import {holdRequests, mockApi} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
-import {expectLoaded, setTextSize, storeTheme} from '../../utils/layout';
+import {boxOf, expectLoaded, setTextSize, storeTheme, useAndroidSerif} from '../../utils/layout';
 import {
   MAIN_CODE,
   openBeforeCode,
@@ -245,6 +245,65 @@ test.describe('before the app code runs', () => {
         });
     });
 
+  test('Home opened in another window size draws a row for each task it had', async ({
+    page,
+    bankData,
+  }) => {
+    const bank = {syncStatus: 'EXPIRED' as const, accounts: [{balance: '100.00'}]};
+    for (const bankName of ['Example Bank', 'Sample Bank']) await bankData({...bank, bankName});
+    await page.setViewportSize({width: 1440, height: 900});
+    await page.goto('/');
+    const tasks = home(page).section('Needs you').getByRole('listitem');
+    await expect(tasks).toHaveCount(2);
+    await expectLoaded(page.getByRole('main'));
+    await page.goto('about:blank');
+    await page.setViewportSize({width: 1240, height: 900});
+    const release = await openBeforeCode(page, '/');
+    try {
+      const {part} = openingFrame(page);
+      await expect(part('needs').locator('[data-bone-row]')).toHaveCount(2);
+      const drawn = await boxOf(part('needs'));
+      release();
+      await expect(tasks).toHaveCount(2);
+      const {height} = await boxOf(home(page).section('Needs you'));
+      expect(Math.abs(height - drawn.height)).toBeLessThanOrEqual(1);
+    } finally {
+      release();
+    }
+  });
+
+  test.describe('during first setup', () => {
+    test.use({inSetup: true});
+
+    test("a reload of Add data draws setup's own title and ribbon until setup is done", async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      await saveAccountOnDevice(page);
+      const heading = title(page, 'Your accounts in one place');
+      const {frame, part} = openingFrame(page);
+      const reload = async (shown: Locator) => {
+        const release = await openBeforeCode(page, '/add-data');
+        try {
+          const expectSamePlaces = await takesPlaceOf({title: part('title')}, {title: shown});
+          release();
+          await expect(frame).toHaveCount(0);
+          await expectSamePlaces();
+        } finally {
+          release();
+        }
+        await page.unroute(MAIN_CODE);
+      };
+      for (const {width, height} of SIZES) {
+        await page.setViewportSize({width, height});
+        await reload(heading);
+      }
+      await page.getByRole('button', {name: 'Skip for now'}).click();
+      await expect(page).toHaveURL('/');
+      await reload(title(page, 'Add data'));
+    });
+  });
+
   test('a person whose session has ended sees the login page once the check answers', async ({
     page,
     freshAccount: _account,
@@ -303,7 +362,7 @@ test.describe('before the app code runs', () => {
     });
 
   for (const {path, width, textSize, below, arrive} of [
-    {path: '/trends', width: 320, textSize: '100%', below: 'tablist', arrive: saveAccountOnDevice},
+    {path: '/trends', width: 390, textSize: '130%', below: 'tablist', arrive: saveAccountOnDevice},
     {
       path: '/signup',
       width: 390,
@@ -312,12 +371,13 @@ test.describe('before the app code runs', () => {
       arrive: (page: Page) => page.context().clearCookies(),
     },
   ])
-    test(`a title font that comes late moves nothing below the title of ${path}`, async ({
+    test(`a title font that comes late, after Android's own serif, moves nothing below the title of ${path}`, async ({
       page,
       freshAccount: _account,
     }) => {
       await page.setViewportSize({width, height: 800});
       await setTextSize(page, textSize);
+      await useAndroidSerif(page);
       await arrive(page);
       const font = await holdRequests(page, '**/newsreader-latin-opsz-normal*');
       const code = await holdRequests(page, MAIN_CODE);

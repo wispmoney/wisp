@@ -3,12 +3,14 @@ export const PAGE_TITLE =
 export const TITLE_BESIDE_SIGN = 'max-wide:text-[length:var(--text-title-beside-sign)]';
 
 const TITLE_ROOMS: Record<string, string> = {
-  Transactions: '5.3em',
-  Trends: '2.9em',
-  Upcoming: '4.3em',
-  Accounts: '3.8em',
+  Transactions: '5.7em',
+  Trends: '3.15em',
+  Upcoming: '4.6em',
 };
-export const roomInAnyFont = (title: unknown) => ({minWidth: TITLE_ROOMS[String(title)]});
+export const roomInAnyFont = (title: unknown) => {
+  const room = TITLE_ROOMS[String(title)];
+  return room ? {minWidth: `min(${room}, 100vw - 2 * var(--spacing-edge))`} : undefined;
+};
 
 export const TITLE_ROW =
   'pinned-paper top-0 z-20 flex items-center gap-2 border-b border-transparent transition-colors duration-change *:has-[+h1,+*_h1]:mr-1 data-stuck:border-rule short:top-auto';
