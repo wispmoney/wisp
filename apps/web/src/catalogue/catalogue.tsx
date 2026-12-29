@@ -1847,6 +1847,11 @@ export function Catalogue() {
               />
             </div>
           </Specimen>
+          <Specimen state='Line whose title is never cut'>
+            <div data-sample='row-line-whole' className='w-44'>
+              <RowLine look='wrapped' wholeTitle title={LONG_NAME} value='−€1,234.56' />
+            </div>
+          </Specimen>
           <Specimen state='Line with the large bank mark'>
             <div data-sample='row-line-large'>
               <RowLine
