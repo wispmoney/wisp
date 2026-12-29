@@ -57,8 +57,12 @@ export function PopupContent({whole, onParts, className, children}: PopupContent
     sizes.observe(foot);
     return () => sizes.disconnect();
   }, [onParts]);
+  const wasWhole = useRef(whole);
   useEffect(() => {
     const scroller = content.current!;
+    const isPinnedAgain = wasWhole.current && !whole;
+    wasWhole.current = whole;
+    if (isPinnedAgain) scroller.querySelector('input:focus')?.scrollIntoView({block: 'nearest'});
     if (!whole) return;
     const keepTypingInView = () => {
       const field = scroller.querySelector('input:focus');
