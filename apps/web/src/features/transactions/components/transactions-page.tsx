@@ -183,10 +183,13 @@ function Ledger({searchParams: asked}: PageProps) {
       const origin = pickingFrom.current;
       const fallback = document.querySelector<HTMLElement>('main [data-details-fallback]');
       const canReturn = canTakeFocusBack(origin) && !origin.matches(':disabled');
-      (canReturn ? origin : fallback)?.focus({
-        preventScroll: !showsReturn.current,
+      const target = canReturn ? origin : fallback;
+      target?.focus({
+        preventScroll: true,
         ...(endedWithoutRing.current && !showsReturn.current && {focusVisible: false}),
       });
+      // WebKit: scrolls to what takes the focus a moment later, after the page's place has been read.
+      if (showsReturn.current) target?.scrollIntoView({block: 'nearest'});
     }
     showsReturn.current = false;
     endedWithoutRing.current = false;
