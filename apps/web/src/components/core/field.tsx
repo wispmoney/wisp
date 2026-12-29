@@ -478,7 +478,7 @@ export function SearchField({
   useMeasured(
     wholeHint,
     shortHint === undefined ? null : `${label}${Boolean(onClear)}`,
-    (hint) => [hint.parentElement!],
+    (hint) => [hint.closest('label')!.querySelector('input')!],
     (hint, [room]) => setFits(widthOf(hint) <= widthOf(room)),
   );
   const field = cloneElement(input, {
@@ -491,16 +491,13 @@ export function SearchField({
   return (
     <label data-field className={cn(FIELD_BOX, fromRow && 'from-row')}>
       <Search aria-hidden />
-      {shortHint === undefined ? (
-        field
-      ) : (
-        <span className='relative flex min-w-0 flex-1'>
-          {field}
+      {field}
+      {shortHint !== undefined && (
+        <span aria-hidden className='invisible absolute size-0 overflow-clip'>
           <span
             ref={wholeHint}
-            aria-hidden
             data-label={label}
-            className='invisible absolute text-field whitespace-nowrap after:content-[attr(data-label)]'
+            className='block w-max text-field after:content-[attr(data-label)]'
           />
         </span>
       )}
