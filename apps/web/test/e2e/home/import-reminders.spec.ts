@@ -462,39 +462,43 @@ test('a reminder that fails to turn on is off again and says why, and a second p
   await expectNextEmail(page, 'Example Savings', ids[1], 1, 'Last imported 36 days ago');
 });
 
-test('offline, the reminders keep their dates, one line says why nothing can be changed, and an open day grid takes no press', async ({
-  page,
-  context,
-  bankData,
-}) => {
-  const ids = await statementFiles(bankData);
-  await remindOnThe5th(page, ids.slice(1, 2));
-  const saves = recordSaves(page);
-  await page.goto('/settings/notifications');
-  await expectNextEmail(page, 'Example Savings', ids[1], 5, 'Last imported 36 days ago');
-  await sendOn(page).click();
-  const days = page.getByRole('dialog', {name: 'Day of the month'});
-  await animationsSettled(days);
-  const twelfth = days.getByRole('radio', {name: '12th', exact: true});
-  const before = await boxOf(twelfth);
+for (const width of [390, 1440]) {
+  test(`at ${width}px and offline, the reminders keep their dates, one line says why nothing can be changed, and an open day grid keeps its place and takes no press`, async ({
+    page,
+    context,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 844});
+    const ids = await statementFiles(bankData);
+    await remindOnThe5th(page, ids.slice(1, 2));
+    const saves = recordSaves(page);
+    await page.goto('/settings/notifications');
+    await expectNextEmail(page, 'Example Savings', ids[1], 5, 'Last imported 36 days ago');
+    await sendOn(page).click();
+    const days = page.getByRole('dialog', {name: 'Day of the month'});
+    await animationsSettled(days);
+    const twelfth = days.getByRole('radio', {name: '12th', exact: true});
+    const boxes = () => Promise.all([days, twelfth].map(boxOf));
+    const before = await boxes();
 
-  await context.setOffline(true);
-  await expect(days.getByRole('status')).toHaveText('Offline\u00a0· Connect to save');
-  expect(await boxOf(twelfth)).toEqual(before);
-  await expect(twelfth).toBeDisabled();
-  await twelfth.press('Enter');
-  await expect(days).toBeVisible();
-  await page.keyboard.press('Escape');
+    await context.setOffline(true);
+    await expect(days.getByRole('status')).toHaveText('Offline\u00a0· Connect to save');
+    expect(await boxes()).toEqual(before);
+    await expect(twelfth).toBeDisabled();
+    await twelfth.press('Enter');
+    await expect(days).toBeVisible();
+    await page.keyboard.press('Escape');
 
-  await expect(emails(page).getByText('Offline\u00a0· Connect to save')).toHaveCount(1);
-  const savings = reminderSwitch(page, 'Example Savings');
-  await expect(savings).toBeDisabled();
-  await expect(savings).toHaveAccessibleDescription(
-    /^Next email on 5 .*\s· Last imported 36 days ago$/,
-  );
-  await expect(sendOn(page)).toBeDisabled();
-  expect(saves).toEqual([]);
-});
+    await expect(emails(page).getByText('Offline\u00a0· Connect to save')).toHaveCount(1);
+    const savings = reminderSwitch(page, 'Example Savings');
+    await expect(savings).toBeDisabled();
+    await expect(savings).toHaveAccessibleDescription(
+      /^Next email on 5 .*\s· Last imported 36 days ago$/,
+    );
+    await expect(sendOn(page)).toBeDisabled();
+    expect(saves).toEqual([]);
+  });
+}
 
 test('on a phone, the reminders load in rows as high as the real ones', async ({
   page,

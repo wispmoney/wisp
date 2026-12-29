@@ -4,10 +4,13 @@ import {useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {DayGrid} from '@/components/core/day-grid';
+import {HoldRoom} from '@/components/core/hold-room';
 import {Layer} from '@/components/core/layer';
 import {useIsOnline} from '@/hooks/use-connection';
 import {offlineReason} from '@/utils/offline-reason';
 import {ordinal} from '@/utils/ordinal';
+
+const OFFLINE = offlineReason('save');
 
 export function ReminderDay({
   day,
@@ -53,8 +56,10 @@ export function ReminderDay({
               onChange(next);
             }}
           />
-          <p role='status' className='text-detail text-ink-quiet not-empty:mt-1.5'>
-            {!online && offlineReason('save')}
+          <p role='status' className='-mb-2 pt-0.5 text-detail text-ink-quiet'>
+            <HoldRoom as='text' room={[OFFLINE]}>
+              {!online && OFFLINE}
+            </HoldRoom>
           </p>
         </div>
       </Layer>
