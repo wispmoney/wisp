@@ -5,6 +5,7 @@ import {type ComponentProps, type ReactNode, useEffect} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {Figure, FigureRoom} from '@/components/core/figure';
+import {FittingText} from '@/components/core/fitting-text';
 import {HoldRoom} from '@/components/core/hold-room';
 import {LineBone, WordBone} from '@/components/core/line-bone';
 import {Mark} from '@/components/core/mark';
@@ -22,6 +23,12 @@ import {
   groupAccounts,
 } from '@/features/banking/utils/account-groups';
 import {balanceDays} from '@/features/banking/utils/balance-day';
+import {
+  currenciesWithoutRate,
+  lacksRateFor,
+  noRateFor,
+  noTotal,
+} from '@/features/banking/utils/missing-rates';
 import {useBankSync} from '@/hooks/use-current-account';
 import type {Failure} from '@/hooks/use-held-failure';
 import {type OpenerLink, useOpenerLinks} from '@/hooks/use-opener';
@@ -62,6 +69,7 @@ function useBalance({connections, now, isAwaited}: Omit<BalanceProps, 'failure'>
   );
   return {
     total: total ?? (isAwaited ? undefined : null),
+    withoutRate: total || isAwaited ? [] : currenciesWithoutRate(accounts),
     accounts,
     day: balanceDays(connections)?.oldest,
   };
@@ -90,11 +98,32 @@ function FailedBalance({failure}: {failure: Failure}) {
   );
 }
 
+function CountAndDay({balance, now}: {balance: ReturnType<typeof useBalance>; now: number}) {
+  if (!balance) return <WordBone className='w-24' />;
+  const {accounts, day, withoutRate} = balance;
+  if (withoutRate.length > 0)
+    return (
+      <>
+        <span aria-hidden className='min-w-0 flex-1'>
+          <FittingText texts={noRateFor(withoutRate)} />
+        </span>
+        <span className='sr-only'>{noTotal(lacksRateFor(withoutRate))}</span>
+      </>
+    );
+  return (
+    <>
+      <span className='max-w-full truncate'>
+        {accounts.length > 0 ? countLabel(accounts.length, 'account') : 'Total balance'}
+      </span>
+      {day && <span className='shrink-0 whitespace-pre'> · {shortDate(day, now)}</span>}
+    </>
+  );
+}
+
 function BalanceLink({now, ...read}: Omit<BalanceProps, 'failure'>) {
   const linkFrom = useOpenerLinks('balance');
   const balance = useBalance({now, ...read});
   const total = totalText(balance);
-  const count = balance?.accounts.length ?? 0;
   return (
     <FigureRoom longest={total} className='flex'>
       <Link
@@ -104,18 +133,7 @@ function BalanceLink({now, ...read}: Omit<BalanceProps, 'failure'>) {
         className='hit-area flex min-h-control min-w-0 flex-col justify-center rounded-focus font-text focus-inside hit-side'
       >
         <small className='flex h-lh flex-wrap overflow-hidden text-detail text-ink-quiet'>
-          {balance ? (
-            <>
-              <span className='max-w-full truncate'>
-                {count > 0 ? countLabel(count, 'account') : 'Total balance'}
-              </span>
-              {balance.day && (
-                <span className='shrink-0 whitespace-pre'> · {shortDate(balance.day, now)}</span>
-              )}
-            </>
-          ) : (
-            <WordBone className='w-24' />
-          )}
+          <CountAndDay balance={balance} now={now} />
         </small>
         <strong data-sweeps={read.isAwaited || undefined} className='flex text-ink'>
           <Figure size='portfolio' longest={total}>
@@ -218,7 +236,7 @@ function BalanceDetail({
   const shown = balance?.accounts.slice(0, rows?.shown) ?? [];
   const rest = balance?.accounts.slice(shown.length) ?? [];
   const artwork = useBankArtwork(shown.map(({bank}) => bank.name));
-  const figure = useRememberedRoom<HTMLParagraphElement>('balanceRoom', balance !== undefined);
+  const figure = useRememberedRoom<HTMLDivElement>('balanceRoom', balance !== undefined);
   const list = useRememberedRoom<HTMLUListElement>('accountsRoom', balance !== undefined);
   const count = balance?.accounts.length;
   const hasDay = balance ? balance.day !== undefined : accounts.hasDay;
@@ -236,15 +254,21 @@ function BalanceDetail({
             Total balance
             <ChevronRight aria-hidden className='size-4 icon-stroke' />
           </h2>
-          <p
+          <div
             ref={figure}
             style={!balance && accounts.total ? {height: accounts.total} : undefined}
-            className='flex text-ink'
           >
-            <Figure size='side-total' longest={totalText(balance)}>
-              <BalanceTotal balance={balance} />
-            </Figure>
-          </p>
+            <p className='flex text-ink'>
+              <Figure size='side-total' longest={totalText(balance)}>
+                <BalanceTotal balance={balance} />
+              </Figure>
+            </p>
+            {balance && balance.withoutRate.length > 0 && (
+              <p className='text-detail text-pretty text-ink-quiet'>
+                {noTotal(lacksRateFor(balance.withoutRate))}
+              </p>
+            )}
+          </div>
         </Link>
         <AddDataButton />
       </div>
