@@ -2,6 +2,7 @@ import {ListTodo} from 'lucide-react';
 import {useRef, useState} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
+import {HoldRoom} from '@/components/core/hold-room';
 import {IconButton} from '@/components/core/icon-button';
 import {Layer} from '@/components/core/layer';
 import {LineBone, WordBone} from '@/components/core/line-bone';
@@ -71,9 +72,14 @@ function ToDoBody({
 }: ReturnType<typeof useTasks> & {actions: TaskActions}) {
   if (!tasks)
     return failure ? (
-      <FailedLoad title="Couldn't load what to do" failure={failure} />
+      <HoldRoom room={[<TaskBones key='tasks' />]}>
+        <FailedLoad title="Couldn't load what to do" failure={failure} />
+      </HoldRoom>
     ) : (
-      <TaskBones />
+      <div aria-busy>
+        <LoadingLabel>Loading what to do</LoadingLabel>
+        <TaskBones />
+      </div>
     );
   return (
     <>
@@ -92,18 +98,15 @@ function ToDoBody({
 
 function TaskBones() {
   return (
-    <div aria-busy>
-      <LoadingLabel>Loading what to do</LoadingLabel>
-      <BoneGrid count={LOADING_ROWS}>
-        {() => (
-          <TaskRow
-            icon={<LineBone className='size-mark' />}
-            title={<WordBone words='30 uncategorized transactions' />}
-            detail={<WordBone words='Choose their categories' />}
-            action={{label: 'Categorize', isBone: true}}
-          />
-        )}
-      </BoneGrid>
-    </div>
+    <BoneGrid count={LOADING_ROWS}>
+      {() => (
+        <TaskRow
+          icon={<LineBone className='size-mark' />}
+          title={<WordBone words='30 uncategorized transactions' />}
+          detail={<WordBone words='Choose their categories' />}
+          action={{label: 'Categorize', isBone: true}}
+        />
+      )}
+    </BoneGrid>
   );
 }

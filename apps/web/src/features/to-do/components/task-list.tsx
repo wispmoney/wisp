@@ -4,19 +4,19 @@ import {type ComponentProps, type MouseEvent, useEffect, useRef, useState} from 
 
 import {RowList} from '@/components/core/row-list';
 import {TaskRow} from '@/components/core/task-row';
-import {useFollowFocus} from '@/components/core/use-retry';
+import {placeOf, useFollowFocus} from '@/components/core/use-retry';
 import {useConnectBank} from '@/features/add-data/api/use-connect-bank';
 import {useCloseTask} from '@/features/banking/api/closed-tasks';
-import {shortDate} from '@/features/banking/utils/account-freshness';
 import {
   formatWaitingMeanwhile,
   formatWaitingTransactions,
+  unbrokenDate,
 } from '@/features/banking/utils/formatters';
 import type {InstallPress} from '@/features/install/components/use-install-steps';
 import {installGuide} from '@/features/install/utils/install-guide';
-import {useNow} from '@/hooks/use-now';
 import {type PageLink, useOpenerLinks} from '@/hooks/use-opener';
 import {countLabel} from '@/utils/count-label';
+import {guardsNextPress} from '@/utils/double-press';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
 import {useCloseReminderStep} from '../api/use-close-reminder-step';
@@ -69,6 +69,13 @@ function useClosing() {
   };
 }
 
+function nearestClose(row: HTMLElement) {
+  const near = row.nextElementSibling ?? row.previousElementSibling;
+  const close = near?.querySelector<HTMLElement>('[data-task-close]');
+  const place = placeOf(row);
+  return () => (close?.isConnected ? close : place());
+}
+
 type TaskItemProps = TaskActions & {
   task: Task;
   isBack: boolean;
@@ -77,7 +84,7 @@ type TaskItemProps = TaskActions & {
 };
 
 function TaskItem({task, isBack, onClose, onLanded, ...actions}: TaskItemProps) {
-  const followFocus = useFollowFocus();
+  const followFocus = useFollowFocus(nearestClose);
   const closeButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (isBack) closeButton.current?.focus({preventScroll: true});
@@ -87,6 +94,7 @@ function TaskItem({task, isBack, onClose, onLanded, ...actions}: TaskItemProps) 
     closeRef: closeButton,
     onClose: (event: MouseEvent<HTMLButtonElement>) => {
       followFocus(event.currentTarget.closest('li')!, onLanded);
+      guardsNextPress();
       onClose();
     },
   };
@@ -102,7 +110,6 @@ function TaskWords({
   onImport,
   installPress,
 }: TaskActions & {task: Task; row: Row}) {
-  const now = useNow();
   const links = useOpenerLinks('to-do');
   const linkTo = (link: PageLink) => {
     const opener = links('open', link);
@@ -126,7 +133,7 @@ function TaskWords({
           title={`${task.bank.aspspName} doesn't sync`}
           detail={
             since
-              ? `No updates since ${shortDate(since, now)}. Wisp keeps trying.`
+              ? `No updates since ${unbrokenDate(since)}. Wisp keeps trying.`
               : 'Wisp keeps trying.'
           }
           action={{label: 'Show', link: linkTo({to: '/accounts'})}}

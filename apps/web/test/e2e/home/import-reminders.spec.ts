@@ -183,7 +183,10 @@ for (const {name, viewport} of [
       await expectNoHorizontalOverflow(page);
       await expectAccessible(page);
 
-      await toDo(page).rows.first().getByRole('button', {name: 'Import', exact: true}).click();
+      await toDo(page)
+        .rows.first()
+        .getByRole('button', {name: /^Import your /})
+        .click();
       const sheet = addDataPage(page).root;
       await expect(sheet.getByRole('heading', {name: 'Find your bank'})).toBeVisible();
       await page.goBack();

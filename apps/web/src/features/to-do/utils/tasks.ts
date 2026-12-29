@@ -40,6 +40,8 @@ const accessTask = (bank: BankConnection, status: 'ending' | 'ended', now: numbe
   };
 };
 
+const endOf = ({consentValidUntil}: BankConnection) => Date.parse(consentValidUntil ?? '');
+
 const areOpen = (tasks: Task[], closedTasks: readonly ClosedTask[], now: number) =>
   tasks.filter(({open}) => !open || !isTaskClosed(open, closedTasks, now));
 
@@ -52,7 +54,10 @@ export function urgentTasks(
 ): Task[] {
   const tasks: Task[] = [
     ...connections.filter(hasEnded).map((bank) => accessTask(bank, 'ended', now)),
-    ...connections.filter(isConsentEndingSoon).map((bank) => accessTask(bank, 'ending', now)),
+    ...connections
+      .filter(isConsentEndingSoon)
+      .sort((one, other) => endOf(one) - endOf(other))
+      .map((bank) => accessTask(bank, 'ending', now)),
   ];
   for (const bank of connections)
     if (!hasEnded(bank) && getAutomaticSyncProblem(bank))

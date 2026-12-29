@@ -80,7 +80,7 @@ test('To do lists what is broken or ends soon before the rest, its button says h
   page,
   bankData,
 }) => {
-  for (const bank of [ENDS_IN_3_DAYS, FAILING, ENDED, ENDS_IN_10_DAYS, ENDS_TODAY])
+  for (const bank of [ENDS_TODAY, FAILING, ENDED, ENDS_IN_10_DAYS, ENDS_IN_3_DAYS])
     await bankData(bank);
   const bank = 'https://bank.example.com/authorize';
   await bankProvider(page, bank, (route) =>
@@ -101,7 +101,7 @@ test('To do lists what is broken or ends soon before the rest, its button says h
     'Reconnect Example BankIts access ended, so it no longer syncsReconnect',
     'Reconnect Example Evening BankIts access ends todayReconnect',
     'Reconnect Sample BankIts access ends in 3 daysReconnect',
-    "Example Quiet Bank doesn't syncNo updates since 3 Nov. Wisp keeps trying.Show",
+    "Example Quiet Bank doesn't syncNo updates since 3\u00a0Nov. Wisp keeps trying.Show",
     '3 uncategorized transactionsChoose their categoriesCategorize',
   ]);
   await expect(panel.getByRole('button', {name: /^Close task: /})).toHaveCount(5);
@@ -156,7 +156,7 @@ test('closed tasks move focus to the next row, stay closed on another device, an
     panel.getByRole('button', {name: `Close task: ${title}`, exact: true});
   await closeOf('Reconnect Example Bank').press('Enter');
   await expect(rows).toHaveCount(2);
-  await expect(rows.first().getByRole('link', {name: 'Show'})).toBeFocused();
+  await expect(closeOf("Example Quiet Bank doesn't sync")).toBeFocused();
   await closeOf('3 uncategorized transactions').press('Enter');
   await expect(rows).toHaveText([/^Example Quiet Bank/]);
   await expect(closeOf("Example Quiet Bank doesn't sync")).toBeFocused();
@@ -187,6 +187,22 @@ test('closed tasks move focus to the next row, stay closed on another device, an
   await expect(button).toHaveAccessibleName('To do');
   await expectLoaded(page);
   expect(layoutShifts(place, await boxOf(button))).toEqual([]);
+});
+
+test('a double click on an X closes one task, and the next task under the pointer stays', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(ENDED);
+  await bankData(FAILING);
+  await page.goto('/');
+  const {rows, open, panel} = toDo(page);
+  await open();
+  await animationsSettled(panel);
+  await rows.first().locator('[data-task-close]').dblclick({delay: 60});
+  await expect(rows).toHaveText([/^Example Quiet Bank/, /^3 uncategorized/]);
+  await rows.first().locator('[data-task-close]').press('Enter');
+  await expect(rows).toHaveText([/^3 uncategorized/]);
 });
 
 test('a task that fails to close comes back with the focus, and says so once', async ({
