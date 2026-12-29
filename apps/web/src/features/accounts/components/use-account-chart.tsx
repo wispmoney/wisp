@@ -5,7 +5,8 @@ import {ResetButton} from '@/features/banking/components/figure-beside-reset';
 import {accountBalance} from '@/features/banking/utils/account-groups';
 import {usePickedDay} from '@/hooks/use-picked-day';
 import {useKeepInEntry, useShownEntry} from '@/hooks/use-shown-entry';
-import {formatCurrency} from '@/utils/format-currency';
+import {longestOf} from '@/utils/figure-text';
+import {formatMoney} from '@/utils/money';
 
 import type {BalanceRange} from '../utils/balance-range';
 import {useBalanceOverTime} from './use-balance-over-time';
@@ -41,7 +42,7 @@ export function useAccountChart(account: BankAccount) {
     onlyAccount: account.id,
   });
   const figureOf = (cents: number | null) =>
-    cents === null ? '—' : formatCurrency(cents / 100, account.currency);
+    cents === null ? '—' : formatMoney(cents / 100, account.currency);
   const chart = (
     <section aria-label='Balance' data-opener-part={PART} className='@container'>
       <div className='flex items-baseline justify-between gap-x-4 font-text text-delta text-ink-quiet'>
@@ -58,7 +59,7 @@ export function useAccountChart(account: BankAccount) {
   );
   return {
     figure: day && figureOf(reading.cents),
-    longest: day ? Math.max(...days.map(({through}) => figureOf(through).length)) : 0,
+    longest: day && longestOf(days.map(({through}) => ({text: figureOf(through)}))),
     chart,
   };
 }

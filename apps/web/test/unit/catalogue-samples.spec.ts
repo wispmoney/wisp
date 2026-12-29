@@ -20,6 +20,8 @@ const EXCEPTIONS = {
     'only read aloud': ['announced', 'spoken', 'titleAs'],
     'only the room an amount is fitted to': ['longest'],
     'only where the next step is scrolled to': ['placesItself', 'stepId'],
+    'only for a copy nobody sees': ['Switch still'],
+    'only where Back finds it scrolled to': ['keepsPlace'],
   },
   notAsked: {
     'draws nothing: tells the headings below it where to stop': ['GroupTop'],
@@ -48,7 +50,9 @@ const EXCEPTIONS = {
     Row: ['FittingText wraps'],
     WayBone: ['RowLine look=way'],
     DataTable: ['ScrollArea sideways'],
+    ScrollArea: ['ScrollEdge isAlsoWide'],
     Meter: ['ShareBar tone=problem'],
+    StepAction: ['FormMessage room'],
   },
 };
 const PROGRAM = {timeout: 60_000};

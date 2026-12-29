@@ -27,13 +27,14 @@ export function useConnectBank() {
     window.location.assign(authorizationUrl);
   };
 
-  const reconnect = async (connection: BankConnection) => {
+  const reconnect = async (connection: BankConnection, report?: (error: unknown) => void) => {
     try {
       await connect(
         {name: connection.aspspName, country: connection.aspspCountry},
         {index: null, href: router.state.location.href, firstRun: false},
       );
     } catch (error) {
+      if (report) return report(error);
       if (wasToasted(error) || reportedAsOfflineOrRateLimit(error)) return;
       notice.failure("Couldn't reconnect the bank", {
         description: 'Try again in a moment.',

@@ -486,7 +486,7 @@ test('the wheel over a side panel whose rows all fit scrolls the page', async ({
   page,
   bankData,
 }) => {
-  await page.setViewportSize({width: 1440, height: 600});
+  await page.setViewportSize({width: 1440, height: 560});
   await openTrends(page, bankData, tagSpendingBankData(), '/trends?period=2026-10-01');
   await expectLoaded(page);
   await categoryRows(page).first().hover();
@@ -706,7 +706,7 @@ for (const {by, read, section, shows} of [
     by: 'tag',
     read: '**/tags/spending?**',
     section: byTag,
-    shows: 'No tagged spending in this period.',
+    shows: 'No tagged spending in this period',
   },
 ])
   test(`spending by ${by} that fails to load says so and loads again on request`, async ({

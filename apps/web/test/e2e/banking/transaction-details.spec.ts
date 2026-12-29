@@ -24,6 +24,7 @@ import {errorReply, fulfillError, holdRequests} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {recordLayerFromLoad, settledLayerFrames} from '../../utils/layer-frames';
 import {
+  allOf,
   animationsSettled,
   atLargeText,
   boxOf,
@@ -375,7 +376,7 @@ test('reopens a transaction from the list and from its shareable address with wh
     element.scrollTo(0, element.scrollHeight - element.clientHeight - 250),
   );
   await animationsSettled(lastRow);
-  const rows = await list.rows.all();
+  const rows = await allOf(list.rows);
   const bottoms = await Promise.all(
     rows.map(async (row) => {
       const box = await boxOf(row);

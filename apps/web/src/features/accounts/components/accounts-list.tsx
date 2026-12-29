@@ -18,6 +18,7 @@ import {
 import {failedFirstFetch} from '@/features/banking/utils/first-fetch';
 import {longestOf} from '@/utils/figure-text';
 
+import {useHasBalance} from '../hooks/use-has-balance';
 import {useImportHistory} from '../hooks/use-import-history';
 import {balanceText} from '../utils/row-balance';
 import {TotalSection} from './account-charts';
@@ -31,8 +32,11 @@ type LineOfTotal = Pick<ComponentProps<typeof TotalSection>, 'range' | 'onRange'
 export function AccountsList({
   connections,
   isPending,
+  isAsking,
   recalculating,
   bankFailure,
+  isFailureNamed,
+  hasNothingYet,
   candidates,
   awaitsCoverage,
   line,
@@ -42,8 +46,11 @@ export function AccountsList({
 }: Omit<ListProps, 'artwork'> & {
   connections: BankConnection[];
   isPending: boolean;
+  isAsking: boolean;
   recalculating: boolean;
   bankFailure: ReactNode;
+  isFailureNamed: boolean;
+  hasNothingYet: boolean;
   candidates: BankAccountJoinCandidate[];
   awaitsCoverage: boolean;
   line: LineOfTotal;
@@ -63,7 +70,11 @@ export function AccountsList({
     ),
   );
 
-  if (isPending)
+  const hasBalance = useHasBalance(connections, {
+    isAsked: !isPending && !isAsking && !hasNothingYet,
+  });
+
+  if (isPending || hasBalance === undefined)
     return (
       <div className='only-bones'>
         <AccountsBones {...line} />
@@ -74,7 +85,7 @@ export function AccountsList({
   const synced = connections.filter((connection) => !isFileConnection(connection));
   const asksToReconnect =
     bankSync &&
-    !(bankFailure && synced.every(failedFirstFetch)) &&
+    !(isFailureNamed && synced.every(failedFirstFetch)) &&
     synced.length > 0 &&
     synced.every(
       (connection) => isReauthorizationRequired(connection) || !isConnectedBank(connection),
@@ -86,6 +97,8 @@ export function AccountsList({
 
   const frame = {
     sweeps: recalculating,
+    hasTotal: !hasNothingYet && (!isAsking || total !== null),
+    hasBalance,
     connections,
     total: recalculating ? (total ?? undefined) : total,
     figureRef: totalRef,
@@ -195,15 +208,17 @@ function HiddenAccounts({
 
 function AccountsFrame({
   sweeps = false,
+  hasTotal = true,
   children,
   ...total
 }: ComponentProps<typeof TotalSection> & {
   sweeps?: boolean;
+  hasTotal?: boolean;
   children: ReactNode;
 }) {
   return (
     <div data-sweeps={sweeps || undefined}>
-      <TotalSection {...total} />
+      {hasTotal && <TotalSection {...total} />}
       {children}
     </div>
   );

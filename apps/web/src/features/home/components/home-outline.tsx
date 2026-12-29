@@ -2,8 +2,8 @@ import type {ReactNode} from 'react';
 
 import {PageColumns} from '@/components/core/page-columns';
 import {useWide} from '@/components/core/use-wide';
+import {MessageAbove} from '@/components/shared/lone-message';
 import {Outline} from '@/components/shared/outline';
-import type {OutlineLook} from '@/components/shared/use-outline';
 import {usePickedDay} from '@/hooks/use-picked-day';
 
 import type {HomePeriod} from '../hooks/use-home-period';
@@ -13,17 +13,16 @@ import type {HomeSectionKey} from '../utils/section-names';
 import {BalanceColumn} from './balance-summary';
 import {CountedRange} from './counted-range';
 import {LoadingSection} from './home-section';
-import {HomeMessage, HomeStack} from './home-stack';
+import {HomeStack} from './home-stack';
 import {AllTransactionsLink} from './latest-transactions';
 import {SpendingPanel} from './spending-panel';
 
-type OutlineProps = {look: OutlineLook; message: ReactNode; now: number; chosen: HomePeriod};
+type OutlineProps = {message: ReactNode; now: number; chosen: HomePeriod};
 
-export function HomeOutline({look, message, now, chosen}: OutlineProps) {
+export function HomeOutline({message, now, chosen}: OutlineProps) {
   const wide = useWide();
   const {main, side} = sectionColumns(wide);
   const sectionOf = (part: HomeSectionKey) => {
-    if (part === 'needs') return null;
     const counts = {
       categories: USUAL_COUNTS.categories,
       standsOut: USUAL_COUNTS.standsOut,
@@ -46,8 +45,8 @@ export function HomeOutline({look, message, now, chosen}: OutlineProps) {
       sideLabel={null}
       main={
         <>
-          <HomeMessage>{message}</HomeMessage>
-          <Outline look={look}>
+          <MessageAbove>{message}</MessageAbove>
+          <Outline>
             <HomeStack>
               <OutlinedSpending chosen={chosen} />
               {main.map(sectionOf)}
@@ -57,7 +56,7 @@ export function HomeOutline({look, message, now, chosen}: OutlineProps) {
       }
       side={
         wide && (
-          <Outline look={look}>
+          <Outline>
             <HomeStack>
               <BalanceColumn
                 connections={undefined}
@@ -86,7 +85,6 @@ function OutlinedSpending({chosen: {asked, calendar}}: {chosen: HomePeriod}) {
       shown={undefined}
       unscoped={undefined}
       firstDate={undefined}
-      missing={undefined}
       remembersAs={{notes: 'notesRoom', delta: 'deltaRoom'}}
       rooms={{}}
       room={[]}

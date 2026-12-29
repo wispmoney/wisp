@@ -8,6 +8,7 @@ import {
   expect,
 } from '@playwright/test';
 import {
+  type BankAccount,
   type BankAccountJoinCandidate,
   type BankAccountJoinUndoError,
   type BankConnection,
@@ -360,6 +361,18 @@ export function transformBankConnections(
     const response = await route.fetch();
     const connections = (await response.json()) as BankConnection[];
     await fulfillJson<BankConnection[]>(route, transform(connections), response);
+  });
+}
+
+export function transformSavedAccount(
+  page: Page,
+  transform: (account: BankAccount) => BankAccount,
+) {
+  const url = /\/bank-connections\/[^/]+\/accounts\/[^/]+$/;
+  return routeMatching(page, url, {method: 'PATCH'}, async (route) => {
+    const response = await route.fetch();
+    const account = (await response.json()) as BankAccount;
+    await fulfillJson<BankAccount>(route, transform(account), response);
   });
 }
 

@@ -2,8 +2,10 @@ import {getRouteApi} from '@tanstack/react-router';
 import {useEffect} from 'react';
 
 import {PageFrame} from '@/components/core/page-columns';
+import {PageTitle} from '@/components/core/page-title';
 import {useWide} from '@/components/core/use-wide';
 import {SettingsButton} from '@/components/shared/layout/settings-button';
+import {LoneMessage} from '@/components/shared/lone-message';
 import {WaitingPage} from '@/components/shared/waiting-message';
 import {AddDataButton} from '@/features/add-data/components/add-data-button';
 import {AddFirstData} from '@/features/add-data/components/add-first-data';
@@ -14,8 +16,8 @@ import {useSpendingReading} from '@/features/banking/api/use-spending-reading';
 import {FirstFetchFailedMessage} from '@/features/banking/components/first-fetch-failed';
 import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
 import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
-import {awaitsTransactions, isArriving} from '@/features/banking/utils/first-fetch';
-import {type PageState, outlineLookOf} from '@/features/banking/utils/page-state';
+import {arrivalOf, isArriving} from '@/features/banking/utils/first-fetch';
+import {type PageState, isMessageAlone} from '@/features/banking/utils/page-state';
 import {
   asksForCurrency,
   reportingCurrencyKnown,
@@ -28,6 +30,7 @@ import {
   ReportingCurrencySetup,
 } from '@/features/reporting-currency/components/reporting-currency-setup';
 import {useCurrencyNote} from '@/features/reporting-currency/hooks/use-currency-note';
+import {ToDoButton} from '@/features/to-do/components/to-do-button';
 import {useCurrentAccountId} from '@/hooks/use-current-account';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useNow} from '@/hooks/use-now';
@@ -52,19 +55,26 @@ export function HomePage() {
   const firstHome = useFirstHome();
   const banks = bankConnections?.filter(isConnectedBank);
   const isArrivingFirst = banks?.some(isArriving) && banks.every(isArriving);
+  const isAlone = isMessageAlone(start.state);
+  const isTitleInRow = isAlone && !wide;
   useForgetSectionLayout();
   return (
     <PageFrame
       className='mb-6'
       phoneRow={
         <>
-          <BalanceButton
-            connections={banks}
-            isAwaited={start.settings?.recalculating || isArrivingFirst}
-            failure={wide || start.connections ? undefined : start.failure}
-            now={now}
-          />
+          {isTitleInRow ? (
+            <PageTitle>Home</PageTitle>
+          ) : (
+            <BalanceButton
+              connections={banks}
+              isAwaited={start.settings?.recalculating || isArrivingFirst}
+              failure={wide || start.connections ? undefined : start.failure}
+              now={now}
+            />
+          )}
           <AddDataButton className='ml-auto' />
+          {!wide && <ToDoButton />}
           <SettingsButton
             data-opener-part='title'
             data-report-opener={settings['data-report-opener']}
@@ -74,7 +84,7 @@ export function HomePage() {
         </>
       }
     >
-      <h1 className='sr-only'>Home</h1>
+      {isAlone ? wide && <PageTitle>Home</PageTitle> : <h1 className='sr-only'>Home</h1>}
       <WaitingPage name='Home'>
         <HomeBody start={start} firstHome={firstHome} />
       </WaitingPage>
@@ -140,10 +150,11 @@ function wholeMessage(state: PageState) {
     case 'asking':
       return <ReportingCurrencySetup />;
     case 'firstFetch':
-      return <FirstFetchMessage connections={state.connections} />;
+      return <FirstFetchMessage page='home' connections={state.connections} />;
+    case 'bankFailed':
+      return <FirstFetchFailedMessage page='home' connections={state.connections} />;
     case 'unread':
     case 'recalculating':
-    case 'bankFailed':
     case 'failed':
     case 'offline':
     case 'data':
@@ -158,11 +169,13 @@ function HomeBody({start, firstHome}: {start: Start; firstHome: FirstHome | null
   const {chosen, state, settings, isCurrencyKnown, isFigureKnown} = start;
   const whole = wholeMessage(state);
   if (whole)
-    return <HomeOutline now={now} chosen={chosen} look={outlineLookOf(state)} message={whole} />;
+    return isMessageAlone(state) ? (
+      <LoneMessage>{whole}</LoneMessage>
+    ) : (
+      <HomeOutline now={now} chosen={chosen} message={whole} />
+    );
   const recalculating = state.is === 'recalculating';
   const messageOf = () => {
-    if (state.is === 'bankFailed')
-      return <FirstFetchFailedMessage page='home' connections={state.connections} />;
     if (recalculating) return <RecalculatingTotals currency={state.currency} />;
     if (state.is === 'unread' || !settings) return undefined;
     return asksForCurrency(settings) ? (
@@ -182,7 +195,7 @@ function HomeBody({start, firstHome}: {start: Start; firstHome: FirstHome | null
       }
       recalculating={recalculating}
       message={messageOf()}
-      isAwaited={awaitsTransactions(start.connections)}
+      arrival={arrivalOf(start.connections)}
       search={search}
       chosen={chosen}
       mayBeEmpty={start.mayBeEmpty}

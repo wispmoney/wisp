@@ -19,6 +19,7 @@ const LOOK = {
   delta: 'font-text fit-delta tabular-nums',
   link: 'font-text fit-link',
   detail: 'font-text fit-detail tabular-nums',
+  'table-cell': 'font-text fit-row tabular-nums wide:fit-detail',
 } as const;
 
 export function Figure({

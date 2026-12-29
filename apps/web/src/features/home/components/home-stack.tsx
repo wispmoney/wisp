@@ -1,6 +1,5 @@
 import type {ReactNode} from 'react';
 
-import {MessagePlace} from '@/components/shared/message-place';
 import {cn} from '@/utils/cn';
 
 export function HomeStack({
@@ -21,7 +20,3 @@ export function HomeStack({
     </div>
   );
 }
-
-export const HomeMessage = ({children}: {children: ReactNode}) => (
-  <MessagePlace className='pb-8 max-wide:pt-8'>{children}</MessagePlace>
-);

@@ -10,6 +10,7 @@ import {
 import {expect, merchantPanel, test} from '../../fixtures';
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {
+  allOf,
   animationsSettled,
   atLargeText,
   atUsualText,
@@ -53,11 +54,13 @@ const wordsOutsideCells = (table: Locator) =>
       range.selectNodeContents(cell);
       return {row: cell.parentElement, text: cell.textContent, box: range.getBoundingClientRect()};
     });
+    // Safari: rounds a font's height up, so the boxes of two lines one below the other share a pixel.
+    const isOnLineOf = (a: DOMRect, b: DOMRect) => {
+      const middle = (a.top + a.bottom) / 2;
+      return middle > b.top && middle < b.bottom;
+    };
     const isOver = (a: DOMRect, b: DOMRect) =>
-      a.left < b.right - 0.5 &&
-      b.left < a.right - 0.5 &&
-      a.top < b.bottom - 0.5 &&
-      b.top < a.bottom - 0.5;
+      a.left < b.right - 0.5 && b.left < a.right - 0.5 && (isOnLineOf(a, b) || isOnLineOf(b, a));
     return words
       .filter(
         ({row, box}, index) =>
@@ -252,7 +255,7 @@ for (const width of [390, 1280]) {
       `/trends/categories/EATING_OUT?interval=month&period=2026-07-01&merchant=${merchant}`,
     );
     await expect(details.name(BURGER)).toBeVisible();
-    await expect(page.getByText('No data for July 2026')).toBeAttached();
+    await expect(page.getByText('No data this far back')).toBeAttached();
     await rateLimited(page, /\/bank-transactions\/breakdown\?/, {
       body: {statusCode: 429, message: 'Too Many Requests'},
     });
@@ -284,13 +287,13 @@ for (const width of [320, 390, 1000]) {
       try {
         await expect(details.root.getByRole('status', {name: 'Loading merchant'})).toBeVisible();
         await animationsSettled(details.root);
-        const waiting = (await Promise.all((await labels.all()).map(boxOf))).map(({y}) => y);
+        const waiting = (await Promise.all((await allOf(labels)).map(boxOf))).map(({y}) => y);
         const firstRow = details.root.locator('[data-bone-row]').first();
         const rowAwaited = await boxOf(firstRow);
         releaseMerchant();
         await expect(details.name(BURGER)).toBeVisible();
         expect(layoutShifts(rowAwaited, await boxOf(firstRow))).toEqual([]);
-        const shown = (await Promise.all((await labels.all()).map(boxOf))).map(({y}) => y);
+        const shown = (await Promise.all((await allOf(labels)).map(boxOf))).map(({y}) => y);
         expect(layoutShifts(waiting, shown)).toEqual([]);
 
         const parts = async () => ({
@@ -320,7 +323,7 @@ for (const width of [320, 390, 1000]) {
         details.root.getByRole('group', {name: 'Merchant', exact: true}),
       );
       const parts = details.root.locator('dt, dd, h2, h3, a, button').filter({visible: true});
-      const ends = (await Promise.all((await parts.all()).map(boxOf))).map(
+      const ends = (await Promise.all((await allOf(parts)).map(boxOf))).map(
         (box) => box.x + box.width,
       );
       expect(Math.max(...ends)).toBeLessThanOrEqual(x + room);
@@ -396,6 +399,8 @@ for (const [width, size, atSize, income] of [
         await expect(details.chart).toBeVisible();
         await animationsSettled(details.root);
         await wheelTo(details.root, details.interval('Week'), 200);
+        // Playwright: a click first scrolls its target clear of the scroll padding, which a mouse doesn't.
+        await details.interval('Week').click({trial: true});
         const byMonth = await places();
         for (const interval of ['Week', 'Year', 'Month'] as const) {
           await details.interval(interval).click();

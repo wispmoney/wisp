@@ -26,6 +26,7 @@ import {
 } from '../../fixtures';
 import {holdRequests, mockApi} from '../../utils/api-mocks';
 import {
+  allOf,
   animationsSettled,
   atLargeText,
   atUsualText,
@@ -167,7 +168,7 @@ test('on a phone, the order sheet has 44px options, and Largest out first dates 
   const sort = sortMenu(page);
   await sort.open();
   await animationsSettled(sort.root);
-  for (const option of await sort.orders.all())
+  for (const option of await allOf(sort.orders))
     expect((await boxOf(option)).height).toBeGreaterThanOrEqual(44);
   await expect(sort.picked).toHaveText('Newest first');
   await sort.order('Largest out first').click();
@@ -337,7 +338,7 @@ const LONG_REFERENCE =
 
 const clippedAmounts = async (page: Page) => {
   const clipped: string[] = [];
-  for (const row of await transactionList(page).rows.all()) {
+  for (const row of await allOf(transactionList(page).rows)) {
     const {amount, root} = rowParts(row);
     const [text, amountBox, rowBox, cut] = await Promise.all([
       amount.textContent(),
@@ -537,7 +538,7 @@ for (const width of [390, 320])
       expect(await outsideDetails(page)).toEqual([]);
       expect(await details.amount.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
       for (const property of [details.category, details.tags, details.note, details.inTotals]) {
-        const [label, value] = await property.locator('> span').all();
+        const [label, value] = await allOf(property.locator('> span'));
         const [row, labelBox, valueBox] = await Promise.all([
           boxOf(property),
           boxOf(label),
@@ -601,7 +602,7 @@ for (const {width, at, text} of [
     }
   });
 
-test('an account without transactions says none are here yet once the list has loaded, and offers a statement or a bank over the outline of the list', async ({
+test('an account without transactions says none are here yet once the list has loaded, and offers a statement or a bank', async ({
   page,
   freshAccount: _account,
 }) => {
@@ -626,10 +627,8 @@ test('an account without transactions says none are here yet once the list has l
   }
   await expect(empty).toBeVisible();
   const main = page.getByRole('main');
-  await expect(page.locator('[data-outline=still]').first()).toBeVisible();
-  await expect(page.locator('[data-outline=still]').filter({hasText: 'In this view'})).toHaveText(
-    'In this viewSpendingIncomeLeft over',
-  );
+  await expect(main.getByRole('searchbox')).toHaveCount(0);
+  await expect(main.getByText('In this view')).toHaveCount(0);
   await expect(main.getByRole('button', {name: 'Add a statement'})).toBeVisible();
   await main.getByRole('button', {name: 'Connect a bank'}).click();
   await expect(addDataPage(page).heading('Find your bank')).toBeVisible();

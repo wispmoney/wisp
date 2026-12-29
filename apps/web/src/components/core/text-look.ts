@@ -16,7 +16,7 @@ export const QUIET_LOOK = cn(
 export const NOTE_LOOK =
   'rounded-focus hit-side text-ink-quiet underline-offset-3 hover:text-ink hover:underline active:text-ink';
 
-export const LIST_LOOK = cn(QUIET, 'py-1 text-copy text-balance wrap-anywhere text-ink-soft');
+export const LIST_LOOK = cn(QUIET, 'py-1 text-copy text-pretty wrap-anywhere text-ink-soft');
 
 export const TEXT_STATES =
   'enabled:not-aria-disabled:hover:underline disabled:text-ink-quiet aria-disabled:not-aria-busy:text-ink-quiet';
@@ -27,5 +27,3 @@ export const TEXT_ROOM = 'min-h-link';
 
 export const IN_SENTENCE =
   'text-[length:inherit] tracking-[inherit] [font-weight:var(--text-link--font-weight)]';
-
-export const HOLDS_FOCUS = 'rounded-focus focus-ring focus-outside';

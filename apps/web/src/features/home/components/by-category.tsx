@@ -1,6 +1,7 @@
 import type {ScopedSpendingPace} from '@wisp/contracts';
 import {Ellipsis} from 'lucide-react';
 
+import {EmptyText} from '@/components/core/empty-text';
 import {FigureRoom} from '@/components/core/figure';
 import {Mark} from '@/components/core/mark';
 import {RowList} from '@/components/core/row-list';
@@ -16,7 +17,7 @@ import {centsMoney} from '@/utils/money';
 import type {CountedDays, PeriodDays} from '../utils/counted-days';
 import {categoryRowCount} from '../utils/section-counts';
 import {CountedRange} from './counted-range';
-import {HomeSection, SectionNote} from './home-section';
+import {HomeSection} from './home-section';
 import {RememberedRoom} from './remembered-room';
 
 const sum = (cents: (number | null)[]) =>
@@ -81,7 +82,7 @@ export function ByCategory({
     >
       <RememberedRoom as={`${remembersAs}Room`} height={usualRoom}>
         {categories.length === 0 ? (
-          <SectionNote>No spending in this period.</SectionNote>
+          <EmptyText title='No spending in this period' />
         ) : (
           <>
             <div className='pt-1 pb-2'>

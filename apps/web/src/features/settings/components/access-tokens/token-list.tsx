@@ -78,7 +78,7 @@ export function TokenList({
     return (
       <>
         {tokens.length === 0 ? (
-          <p className='text-copy text-balance text-ink-quiet'>{NO_TOKENS}</p>
+          <p className='text-copy text-pretty text-ink-quiet'>{NO_TOKENS}</p>
         ) : (
           <RowList ref={list}>
             {tokens.map((token, index) => (

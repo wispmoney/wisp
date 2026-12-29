@@ -9,6 +9,7 @@ import {Comparison, DELTA, DeltaBone} from '@/features/banking/components/spendi
 import {useReadDay} from '@/features/banking/hooks/use-read-day';
 import {periodDrill} from '@/features/banking/utils/drill-links';
 import {POINT_TABLES, balancesLineRoom, transactionsIn} from '@/features/banking/utils/line-room';
+import {currenciesOf, lacksRateFor, noTotalAfter} from '@/features/banking/utils/missing-rates';
 import {ownerMonthStart} from '@/features/banking/utils/owner-months';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
 import {ROOM_CENTS} from '@/features/banking/utils/spending-days';
@@ -23,6 +24,9 @@ import {datedRangeLabel} from '@/utils/day-labels';
 import {type BalanceRange, trendWindow} from '../utils/balance-range';
 import {type BalanceNow, type CountedAccount, balanceReadings} from '../utils/balance-readings';
 import {TotalNotes} from './total-notes';
+
+const WHY_IT_STOPS =
+  'min-h-control content-center py-2 font-text text-control text-pretty wrap-anywhere text-ink-quiet';
 
 const RANGES = [
   {value: '3m', label: '3M', spokenLabel: '3M, 3 months'},
@@ -41,6 +45,7 @@ type BalanceOverTime = {
   pickedDay: PickedDay;
   now: BalanceNow | undefined;
   counted: CountedAccount[];
+  withoutRate?: string[];
   onlyAccount?: string;
   isWaiting?: boolean;
 };
@@ -53,6 +58,7 @@ export function useBalanceOverTime({
   pickedDay,
   now,
   counted,
+  withoutRate = [],
   onlyAccount,
   isWaiting = false,
 }: BalanceOverTime) {
@@ -69,8 +75,9 @@ export function useBalanceOverTime({
   const failure = useHeldFailure(read, {scope: `${range} ${today}`});
   const lastCovered = onlyAccount && trend?.scope.outOfDate[0]?.coveredThrough;
   const readings = balanceReadings(trend, {counted, now, coveredThrough: lastCovered});
-  const {currency, days, since} = readings;
-  const readDay = useReadDay(days, null, pickedDay, {picksRest: true});
+  const {currency, days, since, noRateAfter} = readings;
+  const lastWithTotal = noRateAfter && days.find(({date}) => date === noRateAfter.date);
+  const readDay = useReadDay(days, lastWithTotal ?? null, pickedDay, {picksRest: true});
   const day = readDay.isRead ? days.find(({date}) => date === readDay.day?.date) : undefined;
   const reading = day ? readings.on(day) : readings.atRest;
   const isKnownAtAll = days.some(({known}) => known);
@@ -153,6 +160,18 @@ export function useBalanceOverTime({
       hasNoChart={!isKnownAtAll}
     />
   );
+  const whyItStops = noRateAfter && (
+    <p className={WHY_IT_STOPS}>
+      {noTotalAfter(
+        dateLabel(noRateAfter.date),
+        lacksRateFor(currenciesOf(counted, noRateAfter.accounts)),
+      )}
+    </p>
+  );
+  const missing =
+    withoutRate.length > 0 &&
+    (!trend || whyItStops) &&
+    noTotalAfter(LONGEST_DATE, lacksRateFor(withoutRate));
   const drawn =
     failure && !trend ? (
       <HoldRoom room={[chart(true)]}>
@@ -182,6 +201,17 @@ export function useBalanceOverTime({
           }}
           items={RANGES}
         />
+        <HoldRoom
+          room={[
+            missing && (
+              <p key='missing' className={WHY_IT_STOPS}>
+                {missing}
+              </p>
+            ),
+          ]}
+        >
+          {whyItStops}
+        </HoldRoom>
         {!onlyAccount && <TotalNotes scope={trend?.scope} />}
       </>
     ),

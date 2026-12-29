@@ -1,8 +1,9 @@
 import {ScrollArea as BaseScrollArea} from '@base-ui/react/scroll-area';
-import {type ComponentProps, type ReactNode, useRef, useState} from 'react';
+import {type ComponentProps, type ReactNode, type RefObject, useRef, useState} from 'react';
 
 import {cn} from '@/utils/cn';
 
+import {EdgeFades} from './edge-fades';
 import {keepFocusClear} from './keep-focus-clear';
 import {useMeasured} from './use-measured';
 
@@ -31,6 +32,7 @@ export function ScrollArea({
   children,
   ...props
 }: ScrollAreaProps) {
+  const view = useRef<HTMLDivElement>(null);
   const overscroll = cn(
     !isBesidePage && !sideways && 'overscroll-contain',
     isBesidePage && 'overscroll-auto data-has-overflow-y:overscroll-contain',
@@ -42,35 +44,47 @@ export function ScrollArea({
   };
   if (COARSE_POINTER)
     return (
-      <TouchScroller
-        label={label}
-        sideways={sideways}
-        {...page}
+      <div
         {...props}
-        className={cn(
-          'relative overflow-auto focus-ring focus-inside focus-visible:z-31',
-          overscroll,
-          className,
-          viewportClassName,
-        )}
+        className={cn('scroll-ring relative flex flex-col', !isPage && 'isolate', className)}
       >
-        {children}
-      </TouchScroller>
+        <TouchScroller
+          box={view}
+          label={label}
+          sideways={sideways}
+          {...page}
+          className={cn(
+            'relative min-h-0 flex-1 overflow-auto rounded-[inherit] outline-none',
+            !isPage && 'fade-room',
+            overscroll,
+            viewportClassName,
+          )}
+        >
+          {children}
+        </TouchScroller>
+        {!isPage && <EdgeFades scroller={view} />}
+      </div>
     );
   return (
-    <BaseScrollArea.Root {...props} className={cn('scroll-ring relative flex flex-col', className)}>
+    <BaseScrollArea.Root
+      {...props}
+      className={cn('scroll-ring relative flex flex-col', !isPage && 'isolate', className)}
+    >
       <BaseScrollArea.Viewport
+        ref={view}
         role='group'
         aria-label={label}
         {...page}
         className={cn(
-          'relative min-h-0 flex-1 rounded-[inherit] outline-none',
+          'relative min-h-0 flex-1 rounded-[inherit] overflow-lengths-stay outline-none',
+          !isPage && 'fade-room',
           overscroll,
           viewportClassName,
         )}
       >
         {children}
       </BaseScrollArea.Viewport>
+      {!isPage && <EdgeFades scroller={view} />}
       {sideways ? (
         <BaseScrollArea.Scrollbar
           orientation='horizontal'
@@ -89,11 +103,15 @@ export function ScrollArea({
 
 // Safari: a scrolling box takes the keyboard's focus only with a tab stop of its own.
 function TouchScroller({
+  box,
   label,
   sideways,
   ...props
-}: ComponentProps<'div'> & {label: string; sideways: boolean}) {
-  const box = useRef<HTMLDivElement>(null);
+}: ComponentProps<'div'> & {
+  box: RefObject<HTMLDivElement | null>;
+  label: string;
+  sideways: boolean;
+}) {
   const [overflows, setOverflows] = useState(false);
   useMeasured(
     box,

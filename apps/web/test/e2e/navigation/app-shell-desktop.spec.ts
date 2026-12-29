@@ -10,11 +10,13 @@ import {
   settingsDialog,
   sidebar,
   test,
+  toDo,
   transactionList,
 } from '../../fixtures';
 import {EMPTY_REVIEW_COUNTS, errorReply, holdRequests, mockApi} from '../../utils/api-mocks';
 import {addHistory} from '../../utils/app-shell';
 import {
+  allOf,
   animationsSettled,
   atLargeText,
   atUsualText,
@@ -85,7 +87,7 @@ test.describe('the top bar', () => {
     await addHistory(page, bankData);
   });
 
-  test('spans the window with the wordmark, every page with the uncategorized count, and Search and Settings at its end', async ({
+  test('spans the window with the wordmark, every page with the uncategorized count, and Search, To do and Settings at its end', async ({
     page,
   }) => {
     await page.goto('/');
@@ -107,8 +109,9 @@ test.describe('the top bar', () => {
     await expect(settings).toHaveCount(1);
     const end = await boxOf(settings);
     expect(end).toMatchObject({x: 1440 - 72 - 34, width: 34, height: 34});
-    const beside = await boxOf(search);
-    expect(beside.x + beside.width).toBe(end.x - 8);
+    const [searchBox, toDoBox] = [await boxOf(search), await boxOf(toDo(page).button)];
+    expect(toDoBox.x + toDoBox.width).toBe(end.x - 12);
+    expect(searchBox.x + searchBox.width).toBe(toDoBox.x - 12);
     await expect(topBar.getByText('owner@example.com')).toHaveCount(0);
   });
 
@@ -120,7 +123,7 @@ test.describe('the top bar', () => {
         await page.setViewportSize({width, height: 700});
         await setTextSize(page, size);
         const links = sidebar(page).navigation.getByRole('link');
-        const places = async () => Promise.all((await links.all()).map(boxOf));
+        const places = async () => Promise.all((await allOf(links)).map(boxOf));
         const release = await holdRequests(page, REVIEW_COUNTS);
         await page.goto('/transactions');
         let before;

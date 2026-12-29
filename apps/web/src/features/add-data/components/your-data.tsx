@@ -65,7 +65,7 @@ export function YourData({
         </Button>,
       )}
       <Layer open={open} title={TITLE} opener={() => opener.current} onClose={() => setOpen(false)}>
-        <dl className='divide-y divide-rule font-text text-copy text-balance text-ink-soft [&_dd]:mt-1 [&_dt]:text-nav-title [&_dt]:text-ink [&>div]:py-3.25'>
+        <dl className='divide-y divide-rule font-text text-copy text-pretty text-ink-soft [&_dd]:mt-1 [&_dt]:text-nav-title [&_dt]:text-balance [&_dt]:text-ink [&>div]:py-3.25'>
           {POINTS.map(([title, text]) => (
             <div key={title}>
               <dt>{title}</dt>

@@ -2,6 +2,7 @@ import {type ReactNode, useEffect, useLayoutEffect, useRef} from 'react';
 
 import {cn} from '@/utils/cn';
 
+import {EdgeFades} from './edge-fades';
 import type {PopupParts} from './popup-geometry';
 
 const lengthOf = (styles: CSSStyleDeclaration, names: string[]) =>
@@ -9,6 +10,8 @@ const lengthOf = (styles: CSSStyleDeclaration, names: string[]) =>
 
 const heightOf = (part: HTMLElement | null) =>
   part ? part.offsetHeight + lengthOf(getComputedStyle(part), ['margin-top', 'margin-bottom']) : 0;
+
+const popupAround = (content: HTMLElement) => content.closest<HTMLElement>('[data-layer]')!;
 
 const hiddenIn = (scroller: Element) => scroller.scrollHeight - scroller.clientHeight;
 
@@ -19,11 +22,11 @@ function listHeight(content: HTMLElement) {
     content,
     ...content.querySelectorAll('[data-popup-body], [data-popup-body] > *'),
   ];
-  return content.parentElement!.offsetHeight + Math.max(...scrollers.map(hiddenIn));
+  return popupAround(content).offsetHeight + Math.max(...scrollers.map(hiddenIn));
 }
 
 function partsOf(content: HTMLElement): PopupParts {
-  const frame = getComputedStyle(content.parentElement!);
+  const frame = getComputedStyle(popupAround(content));
   return {
     header: heightOf(content.querySelector(':scope > header')),
     footer: heightOf(content.querySelector(':scope > footer')),
@@ -81,15 +84,20 @@ export function PopupContent({whole, onParts, className, children}: PopupContent
   }, [whole]);
   return (
     <div
-      ref={content}
-      data-popup-content
       data-whole={whole || undefined}
       className={cn(
-        'contents whole:flex whole:min-h-0 whole:scroll-py-focus-room whole:flex-col whole:overflow-y-auto whole:overscroll-contain',
+        'contents whole:relative whole:isolate whole:-mx-(--popup-bleed) whole:flex whole:min-h-0 whole:flex-col',
         className,
       )}
     >
-      {children}
+      <div
+        ref={content}
+        data-popup-content
+        className='contents whole:flex whole:min-h-0 whole:fade-room whole:flex-col whole:overflow-y-auto whole:overscroll-contain whole:px-(--popup-bleed)'
+      >
+        {children}
+      </div>
+      <EdgeFades scroller={content} />
     </div>
   );
 }
