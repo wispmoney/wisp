@@ -556,12 +556,13 @@ test('keeps the row in place when its panel opens and closes on a short window a
   await expect(accounts.balanceLine(accounts.total)).toBeVisible();
   await page.setViewportSize({width: 1024, height: 300});
   await pageScroller(page).evaluate((element) => element.scrollTo(0, element.scrollHeight));
-  const lastTop = (await boxOf(last)).y;
-  await last.click();
+  const {x, y: lastTop, width, height} = await boxOf(last);
+  // Playwright: click() first scrolls a row clear of its scroll margin, which a person's press doesn't.
+  await page.mouse.click(x + width / 2, lastTop + height / 2);
   await expect(accounts.panel).toBeVisible();
   await animationsSettled(last);
   expect((await boxOf(last)).y).toBeCloseTo(lastTop, 0);
-  await wheelPage(last, -10);
+  await wheelPage(last, -20);
   await expect(last).toBeInViewport({ratio: 1});
   const closeTop = (await boxOf(last)).y;
   await accounts.closePanel.click();

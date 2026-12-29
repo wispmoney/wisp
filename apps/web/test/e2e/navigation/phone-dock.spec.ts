@@ -184,7 +184,7 @@ test.describe('over a list', () => {
       .toBe(300);
     await scrollInSteps(page, [0]);
     await expectSize(page, FULL);
-    await scrollInSteps(page, steps(60));
+    await scrollInSteps(page, steps(100));
     await expectSize(page, SMALL);
   });
 

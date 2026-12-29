@@ -46,7 +46,9 @@ export function spent(page: Page) {
   return {
     label: figure.getByRole('paragraph').filter({hasText: /^Spent/}),
     amount: figure.getByRole('link', {name: /^Spending up to and including /}),
-    delta: figure.getByRole('paragraph').filter({hasText: /\b(than|as|with) |^No data for /}),
+    delta: figure
+      .getByRole('paragraph')
+      .filter({hasText: /\b(than|as|with) |^No data for | no data for /}),
     chart: figure.getByRole('slider', {name: 'Spending up to and including the day'}),
   };
 }
