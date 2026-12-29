@@ -210,12 +210,9 @@ export const Section = ({
 );
 
 export const Balance = () => (
-  <FigureRoom
-    longest={{text: '€10,000.00', cents: 2}}
-    className='flex [--figure-beside:--spacing(3)]'
-  >
-    <span className='flex min-h-control min-w-0 flex-col justify-center pr-3 font-text'>
-      <small className='flex text-detail'>
+  <FigureRoom longest={{text: '€10,000.00', cents: 2}} className='flex'>
+    <span className='flex min-h-control min-w-0 flex-col justify-center font-text'>
+      <small className='flex h-lh flex-wrap overflow-hidden text-detail'>
         <WordBone className='w-24' />
       </small>
       <strong className='flex'>

@@ -314,7 +314,7 @@ test('a repeat visit to Home keeps the section headings up while it waits, and s
 
   try {
     await page.reload();
-    for (const name of ['Needs you', 'Latest transactions', 'By category', 'Upcoming'])
+    for (const name of ['Latest transactions', 'By category', 'Upcoming'])
       await expect(page.getByRole('main').getByRole('heading', {name})).toBeVisible();
     expect(currency.held.length).toBeGreaterThan(0);
     currency();

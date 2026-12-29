@@ -29,6 +29,7 @@ import {BankBones} from '@/features/accounts/components/bank-bones';
 import {TotalLabel} from '@/features/accounts/components/total-label';
 import {RANGE_TABS} from '@/features/accounts/utils/balance-range';
 import {SETUP_TITLE, SKIP_SETUP} from '@/features/add-data/utils/first-setup-copy';
+import {ReadingHead} from '@/features/banking/components/reading-head';
 import {balancesLineRoom, reportLineRoom} from '@/features/banking/utils/line-room';
 import {SETTINGS_SECTIONS} from '@/features/settings/sections';
 import {
@@ -119,10 +120,12 @@ const home: OpeningPage = {
                 </TitleLine>
               </div>
               <div data-room='notesRoom' />
-              <Total />
-              <div data-room='deltaRoom'>
-                <Delta room={<SpendingDeltaRoom />} />
-              </div>
+              <ReadingHead>
+                <Total />
+                <div data-room='deltaRoom'>
+                  <Delta room={<SpendingDeltaRoom />} />
+                </div>
+              </ReadingHead>
               <ChartBones />
               <DayLineBones title='Day by day' />
               <StatBones />
@@ -232,13 +235,15 @@ const trends: OpeningPage = {
               />
             </div>
             <div className='@container'>
-              <ReadingLabel>
-                <WordBone className='w-24' />
-              </ReadingLabel>
-              <ReportTotal />
-              <div data-room='deltaRoom'>
-                <ReportDeltaBones />
-              </div>
+              <ReadingHead>
+                <ReadingLabel>
+                  <WordBone className='w-24' />
+                </ReadingLabel>
+                <ReportTotal />
+                <div data-room='deltaRoom'>
+                  <ReportDeltaBones />
+                </div>
+              </ReadingHead>
               <ChartBones />
               <DayLineBones title='Day by day' {...reportLineRoom(CALENDAR)} />
             </div>
