@@ -103,9 +103,10 @@ export function Overview({
       <JoinUndo account={account} />
       <div className='pb-4'>{line.chart}</div>
       <PropertyGroup>
-        <PropertyRow label='Name' value={name} onClick={() => onEdit('name')} />
+        <PropertyRow data-opens='name' label='Name' value={name} onClick={() => onEdit('name')} />
         {isImported && !importOff && (
           <PropertyRow
+            data-opens='balance'
             label='Balance'
             value={balanceSource(account)}
             onClick={() => onEdit('balance')}
@@ -125,6 +126,7 @@ export function Overview({
         <PropertyRow label='Type' value={formatAccountType(account.cashAccountType) ?? 'Account'} />
         {isImported ? (
           <PropertyRow
+            data-opens='bank'
             label='Bank'
             value={account.bankName ?? 'Choose a bank'}
             onClick={() => onEdit('bank')}
