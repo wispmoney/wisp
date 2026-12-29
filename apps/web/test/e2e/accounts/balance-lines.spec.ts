@@ -65,7 +65,7 @@ const ONE_LARGE_CHANGE = {
 
 async function totalBalanceLine(page: Page, bankData: BankData, width = 1280, money = STEADY) {
   await page.setViewportSize({width, height: 900});
-  const {bankAccounts} = await bankData({
+  await bankData({
     bankName: BANK,
     accounts: [
       {name: 'Example Hidden', balance: '5.00', hidden: true},
@@ -80,7 +80,6 @@ async function totalBalanceLine(page: Page, bankData: BankData, width = 1280, mo
   const accounts = accountsPage(page);
   const {total} = accounts;
   return {
-    shownId: bankAccounts[1].id,
     accounts,
     total,
     replies,
@@ -279,10 +278,7 @@ test('a read month opens its transactions from the line and from the table, and 
   page,
   bankData,
 }) => {
-  const {shownId, accounts, total, label, chart, latest, now} = await totalBalanceLine(
-    page,
-    bankData,
-  );
+  const {accounts, total, label, chart, latest, now} = await totalBalanceLine(page, bankData);
   await page.goto('/accounts');
   await chart.focus();
   await page.keyboard.press('Home');
@@ -291,12 +287,14 @@ test('a read month opens its transactions from the line and from the table, and 
   await expect(label).toHaveText(`Total balance on ${first}`);
   const opened = () => {
     const {searchParams} = new URL(page.url());
-    return ['date', 'bankAccountIds'].map((key) => JSON.parse(searchParams.get(key)!) as unknown);
+    return Object.fromEntries(
+      [...searchParams].map(([key, value]) => [key, JSON.parse(value) as unknown]),
+    );
   };
 
   await accounts.transactionsOf(total).click();
   await expect(page).toHaveURL(/\/transactions\?/);
-  expect(opened()).toEqual([{from: periods[0].start, to: periods[0].end}, [shownId]]);
+  expect(opened()).toEqual({date: {from: periods[0].start, to: periods[0].end}});
   await page.goBack();
   await expect(label).toHaveText(`Total balance on ${first}`);
   await expect(accounts.transactionsOf(total)).toBeFocused();
@@ -308,7 +306,7 @@ test('a read month opens its transactions from the line and from the table, and 
   await expect(rows.nth(11)).toContainText('+€10.00');
   await rows.nth(11).getByRole('link').click();
   await expect(page).toHaveURL(/\/transactions\?/);
-  expect(opened()).toEqual([{from: periods[1].start, to: periods[1].end}, [shownId]]);
+  expect(opened()).toEqual({date: {from: periods[1].start, to: periods[1].end}});
   await page.goBack();
   await expect(label).toHaveText(`Total balance on ${shortLabel(periods[1].end, now)}`);
   await expect(accounts.openTable(total)).toBeFocused();

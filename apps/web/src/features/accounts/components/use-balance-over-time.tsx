@@ -8,11 +8,11 @@ import {type LineWords, ReadingLine} from '@/features/banking/components/reading
 import {DELTA, DeltaBone} from '@/features/banking/components/spending-comparison';
 import {useReadDay} from '@/features/banking/hooks/use-read-day';
 import {type BalanceRange, RANGE_TABS, trendWindow} from '@/features/banking/utils/balance-range';
-import {periodDrill} from '@/features/banking/utils/drill-links';
 import {POINT_TABLES, balancesLineRoom, transactionsIn} from '@/features/banking/utils/line-room';
 import {currenciesOf, lacksRateFor, lineStopsAfter} from '@/features/banking/utils/missing-rates';
 import {ownerMonthStart} from '@/features/banking/utils/owner-months';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
+import {balanceDrill} from '@/features/banking/utils/spending-days';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useLocalDate} from '@/hooks/use-local-date';
@@ -139,11 +139,8 @@ export function useBalanceOverTime({
       currency={currency}
       fallbackCurrency={roomCurrency}
       words={words}
-      linksOf={({from, date}) => {
-        const rows = {
-          ...periodDrill(from ?? date, date),
-          bankAccountIds: counted.map(({id}) => id),
-        };
+      linksOf={(day) => {
+        const rows = balanceDrill(day, trend, onlyAccount ? [onlyAccount] : undefined);
         return {only: rows, through: rows};
       }}
       isDated={interval !== 'day'}

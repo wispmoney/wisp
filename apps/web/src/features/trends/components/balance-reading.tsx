@@ -2,12 +2,12 @@ import {FailedLoad} from '@/components/core/failed-load';
 import {PeriodReading} from '@/features/banking/components/period-reading';
 import {Comparison, DeltaBone} from '@/features/banking/components/spending-comparison';
 import {useHasLine} from '@/features/banking/hooks/use-has-line';
-import {periodDrill} from '@/features/banking/utils/drill-links';
 import {noBalanceIn} from '@/features/banking/utils/empty-period';
 import {hasBalanceOf, hasTotalOf, withoutRate} from '@/features/banking/utils/known-accounts';
 import {POINT_TABLES, reportLineRoom, transactionsIn} from '@/features/banking/utils/line-room';
 import {lacksRateFor, noTotal} from '@/features/banking/utils/missing-rates';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
+import {balanceDrill} from '@/features/banking/utils/spending-days';
 import type {Uncompared} from '@/features/banking/utils/uncompared';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {datedRangeLabel, dayLabel, longDayLabel} from '@/utils/day-labels';
@@ -156,9 +156,7 @@ export function BalanceReading(figures: ReadingProps) {
       pageStep={interval === 'day' ? 7 : undefined}
       isDated={interval !== 'day'}
       nameOf={nameOf}
-      linksOf={({from, date}) => ({
-        only: {...periodDrill(from ?? date, date), bankAccountIds: known?.scope.bankAccountIds},
-      })}
+      linksOf={(day) => ({only: balanceDrill(day, known, choice.accounts)})}
       words={{
         chart: `Balance at the end of the ${interval}`,
         spoken: (amount) => `balance ${amount}`,

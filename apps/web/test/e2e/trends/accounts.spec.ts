@@ -11,10 +11,12 @@ import {movedPlaces, placedOn, recordPlaces} from '../../utils/placed';
 import {
   byCategory,
   categoryRows,
+  chosenAddress,
   groupBy,
   listedDates,
   spent,
   spentFigure,
+  viewed,
 } from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -73,6 +75,13 @@ for (const width of [390, 1440])
     await page.goBack();
     await expect(leaveOut).toBeFocused();
     await expect(amount).toHaveText('€965.00');
+
+    await page.goto(`/trends?view=balance&${chosenAddress([current])}`);
+    const balance = viewed(page, 'balance');
+    await balance.chart.press('ArrowLeft');
+    await balance.dayLink.click();
+    await expect(page).toHaveURL(/\/transactions\?/);
+    expect(chosenIn(page)).toEqual([current]);
   });
 
 test('the account chooser counts only the ticked accounts', async ({page}) => {
