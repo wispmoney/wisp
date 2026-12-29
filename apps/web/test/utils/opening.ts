@@ -58,7 +58,7 @@ export async function takesPlaceOf(drawn: Record<string, Locator>, real: Record<
   };
 }
 
-export const setTextSize = (page: Page, size: string) =>
+export const startWithTextSize = (page: Page, size: string) =>
   page.addInitScript((fontSize) => {
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(`html { font-size: ${fontSize}; }`);

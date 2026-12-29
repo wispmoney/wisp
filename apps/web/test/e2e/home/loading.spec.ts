@@ -17,6 +17,7 @@ import {
 } from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {boxOf, expectLoaded, layoutShifts, setTextSize, visibleText} from '../../utils/layout';
+import {startWithTextSize} from '../../utils/opening';
 import {movedPlaces, placedOn, recordPlaces} from '../../utils/placed';
 import {READ_TRIES, recordQueries} from '../../utils/requests';
 import {countAfterToasts, setToastsPaused, toasts} from '../../utils/toasts';
@@ -140,7 +141,7 @@ for (const {width, text} of [
     ]);
     await page.setViewportSize({width, height: width > 500 ? 900 : 844});
     await recordShifts(page);
-    await setTextSize(page, text);
+    await startWithTextSize(page, text);
     await page.addInitScript(() => localStorage.removeItem('wisp-offline-cache'));
     await page.goto('/');
     await expect(home(page).section('Coming up')).toContainText('Example Mobile');

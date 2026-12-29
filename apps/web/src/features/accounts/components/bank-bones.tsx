@@ -11,6 +11,7 @@ export function BankBones() {
           mark={<LineBone className='size-bank-mark' />}
           name={<WordBone className='w-32' />}
           detail={<WordBone className='w-24' />}
+          value={<WordBone words={ACCOUNT_WORDS[0].value} />}
         />
         <RowBones count={2} rows={ACCOUNT_WORDS} />
       </div>

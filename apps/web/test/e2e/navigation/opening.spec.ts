@@ -2,16 +2,16 @@ import type {Locator, Page, Route} from '@playwright/test';
 import type {ScopedRecurringSeriesLists} from '@wisp/contracts';
 
 import {dueBill} from '../../data/due-bill.data';
+import {HOME_NOW, homeBankData} from '../../data/home-bank-data.data';
 import {recurringLists} from '../../data/recurring.data';
 import {API_URL, expect, home, loginForm, sidebar, test} from '../../fixtures';
 import {holdRequests, mockApi} from '../../utils/api-mocks';
-import {addHistory} from '../../utils/app-shell';
 import {
   MAIN_CODE,
   openBeforeCode,
   openingFrame,
   saveAccountOnDevice,
-  setTextSize,
+  startWithTextSize,
   takesPlaceOf,
 } from '../../utils/opening';
 import {calendarDay} from '../../utils/upcoming';
@@ -134,8 +134,15 @@ test.describe('before the app code runs', () => {
     }) => {
       test.setTimeout(60_000);
       await page.setViewportSize(viewport);
-      await setTextSize(page, textSize);
-      await addHistory(page, bankData);
+      await startWithTextSize(page, textSize);
+      await page.clock.setFixedTime(HOME_NOW);
+      const history = homeBankData();
+      const main = {...history.accounts[0], balance: '500.00'};
+      const transactions = main.transactions!.filter((_, index) => index % 20 === 0);
+      await bankData({
+        ...history,
+        accounts: [main, {...main, name: 'Example Savings', transactions}],
+      });
       await saveAccountOnDevice(page);
       await expect(home(page).dayByDay).toBeVisible();
       const bill = dueBill(1, 'Example Phone', DUE);
@@ -204,7 +211,7 @@ test.describe('before the app code runs', () => {
         if (/newsreader-latin/.test(request.url())) titleFonts.push(request.url());
       });
       await page.setViewportSize(viewport);
-      await setTextSize(page, textSize);
+      await startWithTextSize(page, textSize);
       const heading = page.getByRole('heading', {level: 1});
       const field = page.locator('[data-field]').first();
       for (const [path, parts] of Object.entries<Record<string, Locator>>({
