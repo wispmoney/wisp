@@ -395,7 +395,7 @@ test.describe('quick search', () => {
     await field.fill('export');
     await expect(pages.getByRole('link')).toHaveText(/Your data/);
     await field.fill('imports');
-    await expect(layer).toContainText('No matches for "imports".');
+    await expect(layer).toContainText('No matches for "imports"');
   });
 
   test('offline, pages and the latest transactions can be opened, and a search says why it waits', async ({

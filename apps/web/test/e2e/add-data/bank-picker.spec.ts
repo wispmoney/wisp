@@ -120,6 +120,7 @@ test.describe('the bank picker in Add data', () => {
     await expect(rows).toHaveCount(FRENCH.length + SEVERAL_COUNTRIES.length + 1);
 
     await bankSearch.fill('bourso');
+    await chooseCountry('All countries', 'France');
     await sheet.getByRole('option', {name: BOURSOBANK.name}).click();
     await expect(heading('Get your file from BoursoBank')).toBeFocused();
     const steps = sheet.getByRole('list', {name: 'How to get the file from BoursoBank'});

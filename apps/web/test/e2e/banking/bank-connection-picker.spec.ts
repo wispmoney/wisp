@@ -257,7 +257,7 @@ test.describe('Find your bank', () => {
         release();
       }
       await expect(root.getByRole('status')).toContainText([
-        'No banks in Austria can be connected yet.',
+        'No banks in Austria can be connected yet',
       ]);
       await expect(country).toHaveText('Austria');
       await expect(banks).toHaveCount(0);
@@ -272,7 +272,7 @@ test.describe('Find your bank', () => {
       const release = await holdRequests(page, '**/bank-connections');
       try {
         await page.goto('/add-data?step=find');
-        await expect(parts(page).root.getByText('No banks can be connected yet.')).toBeVisible();
+        await expect(parts(page).root.getByText('No banks can be connected yet')).toBeVisible();
       } finally {
         release();
       }
@@ -600,7 +600,7 @@ test.describe('Find your bank', () => {
     await mockPickerPage(page, {banks: []});
     await page.goto('/accounts');
     const picker = await addDataPage(page).openConnect();
-    await expect(picker.getByRole('status')).toContainText('No banks can be connected yet.');
+    await expect(picker.getByRole('status')).toContainText('No banks can be connected yet');
   });
 
   for (const {width, theme} of [

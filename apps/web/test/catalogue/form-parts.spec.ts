@@ -546,7 +546,7 @@ for (const [name, viewport, standsAt] of [
         ['select-field-loading', 'Loading banks'],
         ['select-field-failed', "Couldn't load the banks"],
         ['select-field-offline', "Couldn't load the banks"],
-        ['select-field-none', 'No other tags yet.'],
+        ['select-field-none', 'No other tags yet'],
       ]) {
         await sample(page, name).getByRole('button').click();
         await expect(layer(page).getByText(says).first()).toBeAttached();
