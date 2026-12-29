@@ -1499,6 +1499,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: 'a, button',
       ...paint('color', ACTION),
     },
+    {
+      sample: SHEET,
+      opener: '[data-notes="Several accounts of each kind"] button',
+      part: 'h3',
+      both: {fontFamily: GEIST, fontSize: 13},
+      ...paint('color', INK_QUIET),
+    },
   ],
   'Page before its data': [
     {sample: 'outline-still', part: '[data-outline] h3', ...paint('color', INK_QUIET)},
@@ -1664,6 +1671,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: SHEET,
       opener: 'above-open',
+      both: {borderRadius: '28px 28px 0px 0px', width: 390},
+      wide: {borderRadius: '20px', width: 370},
+    },
+    {
+      sample: SHEET,
+      opener: 'start-open',
       both: {borderRadius: '28px 28px 0px 0px', width: 390},
       wide: {borderRadius: '20px', width: 370},
     },
@@ -3285,17 +3298,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   Tasks: [
     {sample: 'task-neutral', part: 'div', both: {height: 64}, wide: {height: 51}},
     {sample: 'task-urgent', part: '[aria-hidden]', ...paint('color', ATTENTION)},
-    {
-      sample: 'task-filled',
-      part: 'button',
-      both: {height: 48, paddingLeft: 24, paddingRight: 24},
-      wide: {height: 40},
-      ...paint('backgroundColor', ACTION),
-    },
+    {sample: 'task-urgent', part: 'button', ...paint('color', ACTION)},
+    {sample: 'task-neutral', part: 'a', ...paint('color', ACTION)},
     {sample: 'task-wrapped', part: '[aria-hidden] + div', both: {rowGap: 6}},
     {sample: 'task-neutral', part: '[aria-hidden]', ...paint('color', INK_SOFT)},
     {sample: 'task-close', both: {height: 75.58}, wide: {height: 53.88}},
-    {sample: 'task-long', both: {height: 162.5}, wide: {height: 88.75}},
+    {sample: 'task-long', both: {height: 169.08}, wide: {height: 71.48}},
   ],
   'Rows with a switch': [
     {
@@ -3746,6 +3754,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {fontSize: 12.8},
       ...paint('color', INK_QUIET),
     },
+    {sample: 'row-line-whole', part: '.text-pretty', both: {overflowX: 'visible'}},
+    {sample: 'row-line-wraps', part: '.text-pretty', both: {overflowX: 'hidden'}},
     {
       sample: 'row-line-wraps',
       part: '.text-detail',

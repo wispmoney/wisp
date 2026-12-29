@@ -264,7 +264,7 @@ test('a task that is starting keeps focus and its size, and takes no second pres
   page,
 }) => {
   await openCatalogue(page);
-  const reconnect = sample(page, 'task-reconnect');
+  const reconnect = sample(page, 'task-reconnect').getByRole('button');
   const before = await placesIn(reconnect);
   await reconnect.press('Enter');
   await expect(reconnect).toHaveAccessibleName('Starting…');

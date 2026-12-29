@@ -81,7 +81,7 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 ## Controls
 
 - A view has one filled button: the action that finishes the task. Its label names the result ("Show 6 transactions"). At a layer's foot it has the same room below as beside it.
-- Light actions (Clear) are coloured text, whose letters line up with the text around them: the press area reaches past them, but never over the next word. An unusable one keeps its place and focus, greyed out. Icon buttons have a soft fill and a spoken name.
+- Light actions (Clear, a task row's Reconnect) are coloured text, whose letters line up with the text around them: the press area reaches past them, but never over the next word. An unusable one keeps its place and focus, greyed out. Icon buttons have a soft fill and a spoken name.
 - A control has one place on a screen; its choice may show as a chip that opens it.
 - Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, its value stays on its label's line and ends in "…", down to the room of a short word, then the label does; the details may wrap it. Keyboard focus is one uncovered outline.
 - Pressing, hovering, focusing or loading moves and resizes nothing; the dock changes only inside its place.
@@ -91,7 +91,7 @@ A phone sheet and a desktop panel or popover share one content and its unfinishe
 
 A round mark starts a row and only decorates. One part draws each kind.
 
-- **A payment or a merchant** (`PaymentMark`, `MerchantMark`), wherever a row can show a logo: the logo wins, in its own colours, with a thin ring so a white one has an edge. Without one, the circle is solid in the category's colour, light in the dark theme, to weigh like a logo. A payment has its category's icon on it, a merchant the first letter or digit of its name, in its main category's colour. Without a category it is grey: a payment has a question mark, a merchant keeps its letter, also in Categorize. Payments outside Wisp have none.
+- **A payment or a merchant** (`PaymentMark`, `MerchantMark`), in any row: a logo wins, in its own colours, with a thin ring so a white one has an edge. Without one, the circle is solid in the category's colour, light in the dark theme, to weigh like a logo. A payment has its category's icon on it, a merchant the first letter or digit of its name, in its main category's colour. Without a category it is grey: a payment has a question mark, a merchant keeps its letter, also in Categorize. Payments outside Wisp have none.
 - **A category by itself** (`CategoryMark`): its icon in its own colour on a pale circle.
 - **A tag** is a small neutral label, its name after a dot in its colour (`TagLabel`). In tooltips, only dot and name; one shown whole opens none. Without room, an icon in the first tag's colour stands for tags, with their number from two on. The tag list has it on a pale circle (`TagMark`).
 - **An account** has its bank's logo, or its initials; under its bank's heading, its type's icon.

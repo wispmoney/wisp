@@ -5,6 +5,7 @@ import {useCallback, useMemo} from 'react';
 import {areAmountsHidden} from '@/utils/hidden-amounts';
 
 import {accountName, accountNames, realAccountNames} from '../utils/bank-account-name';
+import type {ListNames} from '../utils/scope-notes';
 import {bankConnectionsQueryOptions} from './use-get-all-bank-connections';
 
 export function useRealAccountNames() {
@@ -31,4 +32,14 @@ export function useAccountName() {
       names.get(account.id) ?? accountName(account),
     [names],
   );
+}
+
+export function useListNames(known: (id: string) => string): ListNames {
+  const {data, fetchStatus} = useQuery({...bankConnectionsQueryOptions, enabled: false});
+  const areHidden = areAmountsHidden();
+  const names = useMemo(() => {
+    const accounts = (data ?? []).flatMap(({bankAccounts}) => bankAccounts);
+    return accountNames(realAccountNames(accounts), areHidden);
+  }, [data, areHidden]);
+  return (id) => names.get(id) ?? (fetchStatus === 'fetching' ? undefined : known(id));
 }
