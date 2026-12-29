@@ -214,7 +214,7 @@ test('with months that start on the 25th, the effect and the ready-made dates co
   await row(page, '-€12.40').open.click();
   const details = transactionDetails(page);
   await chooseCategory(page, 'Groceries');
-  await expect(details.effect).toHaveAccessibleName('25 Nov – 24 Dec · All visible accounts');
+  await expect(details.effect).toHaveAccessibleName('25 Nov – 24 Dec · All accounts');
   await expect(details.effect).toContainText('Uncategorized€20.50 becomes €8.10');
 
   const similar = (name: RegExp) => details.similar.getByRole('checkbox', {name});

@@ -85,7 +85,7 @@ test('one payment has one date and no rhythm, refunds alone have no dates', () =
   });
 });
 
-test('the total says what it is, and a merchant outside every total says how many payments there are', () => {
+test('the total says what it is, and a merchant outside every total says how many transactions there are', () => {
   expect(merchantTotal(merchant({paymentCount: 1234, count: 1236}))).toEqual({
     text: '€90.40',
     isIncome: false,
@@ -102,7 +102,7 @@ test('the total says what it is, and a merchant outside every total says how man
     excluded: {missingBaseAmount: 0, leftOutOrHidden: 3},
   });
   expect(merchantTotal(uncounted)).toMatchObject({
-    text: '3 payments',
+    text: '3 transactions',
     caption: 'Not in totals · since Oct 2025',
   });
   expect(labels(uncounted)).toEqual([]);

@@ -324,6 +324,7 @@ function RecurringRow({
   const reading = useGetBankTransactionRecurring(transaction, asOf);
   const failure = useHeldFailure(reading);
   const {data: series} = reading;
+  const title = transaction.direction === 'INCOME' ? 'Recurring income' : RECURRING_ROOM.title;
   if (series)
     return (
       <RowLink
@@ -336,7 +337,7 @@ function RecurringRow({
           inView.onBack();
         }}
         data-testid='recurring-series'
-        title={RECURRING_ROOM.title}
+        title={title}
         detail={
           <HeldDetail room={RECURRING_ROOM.room}>
             {[
@@ -353,9 +354,10 @@ function RecurringRow({
   return (
     <UnreadRow
       {...RECURRING_ROOM}
-      loading='Loading recurring payment'
+      title={title}
+      loading={`Loading ${title.toLowerCase()}`}
       failure={failure}
-      failed="Couldn't load this recurring payment"
+      failed={`Couldn't load this ${title.toLowerCase()}`}
     />
   );
 }

@@ -17,7 +17,12 @@ export const OFFLINE = 'Offline\u00a0· Connect to change this';
 
 export const paymentsLabel = (count: number) => countLabel(count, 'payment');
 export const windowCount = (count: number, direction: RecurringSeriesDirection) =>
-  `${countLabel(count, direction === 'INCOME' ? 'payment' : 'bill')} in the next 30 days`;
+  `${direction === 'INCOME' ? `${formatCount(count)} expected` : countLabel(count, 'bill')} in the next 30 days`;
+
+export const seriesWords = (direction: RecurringSeriesDirection) =>
+  direction === 'INCOME'
+    ? {rows: 'transactions', title: 'Transactions', latest: 'Last received', next: 'Next expected'}
+    : {rows: 'payments', title: 'Payments', latest: 'Latest payment', next: 'Next payment'};
 
 export const monthYear = (date: string) => formatMonth(date.slice(0, 7), 'MMM yyyy');
 
@@ -64,7 +69,7 @@ export function exactAmount(
 }
 
 const kindCount = (count: number, direction: RecurringSeriesDirection) =>
-  countLabel(count, direction === 'INCOME' ? 'income payment' : 'bill');
+  direction === 'INCOME' ? `${formatCount(count)} recurring income` : countLabel(count, 'bill');
 
 function spokenKind(
   items: readonly MonthItem[],
@@ -89,5 +94,5 @@ export const spokenPayments = (items: readonly MonthItem[], currency: string | n
     .join(', ');
 
 export function leftOutLine(count: number) {
-  return `${formatCount(count)} more ${count === 1 ? 'is' : 'are'} left out of the figures until their payments are converted.`;
+  return `${formatCount(count)} more ${count === 1 ? "isn't" : "aren't"} counted yet.`;
 }

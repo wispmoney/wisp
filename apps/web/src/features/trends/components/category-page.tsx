@@ -72,7 +72,7 @@ export function CategoryPage({category, search}: {category: string; search: Cate
         <UnderTitleRow title={title}>
           <StateBlock
             icon={<FileQuestion />}
-            title='No category at this address'
+            title="Couldn't find this category"
             detail='Choose a category in Trends.'
             action={<ButtonLink {...trends}>Open Trends</ButtonLink>}
           />

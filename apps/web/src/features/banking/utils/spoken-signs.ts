@@ -5,7 +5,7 @@ import {isPendingBankTransaction} from './formatters';
 export type Signed = Pick<BankTransaction, 'note' | 'tags' | 'recurring' | 'transactionStatus'>;
 
 export const PENDING_SIGN = 'Pending';
-export const RECURRING_SIGN = 'Recurring payment';
+export const RECURRING_SIGN = 'Recurring';
 const SPOKEN_NOTE_LENGTH = 100;
 
 export const hasSigns = ({note, tags, recurring}: Signed) =>

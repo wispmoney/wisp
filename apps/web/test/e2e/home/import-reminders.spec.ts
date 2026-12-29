@@ -131,8 +131,8 @@ test('when the reminders fail to load, To do lists the rest and Try again adds t
   const {panel: section, rows} = toDo(page);
   await toDo(page).open();
   await expect(rows).toHaveText([/uncategorized/]);
-  await expect(section).toContainText("Couldn't check for new statements");
-  expect(await countAfterToasts(page, page.getByText("Couldn't check for new statements"))).toBe(1);
+  await expect(section).toContainText("Couldn't check your last imports");
+  expect(await countAfterToasts(page, page.getByText("Couldn't check your last imports"))).toBe(1);
   failing = false;
   const release = await holdRequests(page, `${API_URL}/import-reminders`);
   const retry = section.getByRole('button', {name: /^Try/});
@@ -147,16 +147,16 @@ test('when the reminders fail to load, To do lists the rest and Try again adds t
   } finally {
     release();
   }
-  await expect(rows.first()).toContainText('Import your Example Card statement');
+  await expect(rows.first()).toContainText('Add your Example Card statement');
   await expect(section.getByRole('alert')).toHaveCount(0);
 
   failing = true;
   await refocus(page);
-  await expect(section).toContainText("Couldn't check for new statements");
-  await expect(rows.first()).toContainText('Import your Example Card statement');
+  await expect(section).toContainText("Couldn't check your last imports");
+  await expect(rows.first()).toContainText('Add your Example Card statement');
   failing = false;
   await retry.click();
-  await expect(section).not.toContainText("Couldn't check for new statements");
+  await expect(section).not.toContainText("Couldn't check your last imports");
 });
 
 for (const {name, viewport} of [
@@ -177,8 +177,8 @@ for (const {name, viewport} of [
 
       await toDo(page).open();
       await expect(toDo(page).rows).toHaveText([
-        /^Import your Example Card statementLast imported 40 days agoImport$/,
-        /^Import your Example Savings statementLast imported 36 days agoImport$/,
+        /^Add your Example Card statementLast imported 40 days agoAdd$/,
+        /^Add your Example Savings statementLast imported 36 days agoAdd$/,
         /^Set an import reminderGet an email when a new statement is dueSet$/,
       ]);
       await expectNoHorizontalOverflow(page);
@@ -186,7 +186,7 @@ for (const {name, viewport} of [
 
       await toDo(page)
         .rows.first()
-        .getByRole('button', {name: /^Import your /})
+        .getByRole('button', {name: /^Add your /})
         .click();
       const sheet = addDataPage(page).root;
       await expect(sheet.getByRole('heading', {name: 'Find your bank'})).toBeVisible();
@@ -270,8 +270,8 @@ for (const {name, viewport} of [
       await page.goto('/');
       await toDo(page).open();
       await expect(toDo(page).rows).toHaveText([
-        /^Import your Example Card/,
-        /^Import your Example Savings/,
+        /^Add your Example Card/,
+        /^Add your Example Savings/,
       ]);
     });
   });
@@ -526,10 +526,7 @@ test('the question to set a reminder can be closed for good, and a close that fa
   await statementFiles(bankData);
   await page.goto('/');
   await toDo(page).open();
-  const outOfDate = [
-    /^Import your Example Card statement/,
-    /^Import your Example Savings statement/,
-  ];
+  const outOfDate = [/^Add your Example Card statement/, /^Add your Example Savings statement/];
   const reminder = toDo(page).rows.filter({hasText: 'Set an import reminder'});
   const close = reminder.getByRole('button', {name: /^Close task: /});
 

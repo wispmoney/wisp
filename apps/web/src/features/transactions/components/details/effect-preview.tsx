@@ -125,7 +125,7 @@ export function EffectPreview({
           className={cn('col-start-1 row-start-1 flex flex-col gap-2.5', failed && 'invisible')}
         >
           <h3 id='effect-heading' className='font-text text-effect-heading text-ink-quiet'>
-            {name} · All visible accounts
+            {name} · All accounts
           </h3>
           {above.map((line) => {
             const {key, will} = line;

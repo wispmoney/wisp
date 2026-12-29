@@ -61,7 +61,7 @@ const STAGES: Record<SyncState, readonly (readonly [Stage, string])[]> = {
     ['done', 'Access approved'],
     ['failed', "Couldn't get your transactions yet. Wisp tries again on its own."],
   ],
-  expired: [['failed', 'Its access ended, so it no longer syncs']],
+  expired: [['failed', 'Its access has ended, so it no longer syncs']],
 };
 
 const LIKELY_ROWS = 2;

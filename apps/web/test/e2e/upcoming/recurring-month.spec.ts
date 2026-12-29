@@ -180,7 +180,7 @@ for (const viewport of [
       await page.getByRole('tab', {name: 'Income'}).click();
       await expect(page).toHaveURL(/[?&]kind=income/);
       await expect(figureOf(page)).toContainText('€2,500.00');
-      await expect(figureOf(page)).toContainText('1 payment in the next 30 days');
+      await expect(figureOf(page)).toContainText('1 expected in the next 30 days');
       await expect(doneThisMonth(page)).toHaveCount(0);
       await expect(section(page, 'Sunday 25 October')).toContainText('Example Employer');
       expect((await boxOf(calendar(page))).y).toBe(calendarTop);
@@ -317,11 +317,11 @@ for (const viewport of [
       await hideSwitch(page).click();
       await expect(hideSwitch(page)).toHaveAccessibleDescription(/^It goes on/);
       await closeDetails(page);
-      await expect(page.getByText('Hidden from recurring payments.')).toBeVisible();
+      await expect(page.getByText('Hidden from recurring.')).toBeVisible();
       await expect(figureOf(page)).toContainText('€69.99');
       await expect(section(page, 'Late')).toBeHidden();
       await page.getByRole('button', {name: 'Undo'}).click();
-      await expect(page.getByText('Hidden from recurring payments.')).toBeHidden();
+      await expect(page.getByText('Hidden from recurring.')).toBeHidden();
       await expect(row(section(page, 'Late'), ENERGY)).toBeVisible();
     });
 
@@ -496,12 +496,12 @@ test('Undo brings a hidden bill back while Settings is open, and leaves Settings
   await page.goto('/upcoming');
   await row(section(page, 'Late'), ENERGY).getByRole('button').first().click();
   await hideSwitch(page).click();
-  await expect(page.getByText('Hidden from recurring payments.')).toBeVisible();
+  await expect(page.getByText('Hidden from recurring.')).toBeVisible();
   await closeDetails(page);
   await page.getByRole('link', {name: 'Settings', exact: true}).click();
   await expect(settingsDialog(page).root).toBeVisible();
   await page.getByRole('button', {name: 'Undo'}).click();
-  await expect(page.getByText('Hidden from recurring payments.')).toBeHidden();
+  await expect(page.getByText('Hidden from recurring.')).toBeHidden();
   await expect(settingsDialog(page).root).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(settingsDialog(page).root).toBeHidden();

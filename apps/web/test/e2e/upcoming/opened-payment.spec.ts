@@ -213,7 +213,7 @@ for (const width of [390, 1280])
     await listed(page).first().getByRole('link').click();
     const details = transactionDetails(page);
     await expect(details.aroundRows).toHaveText([
-      /^29 Oct.*This payment · €1\.50 more than before-€12\.99$/,
+      /^29 Oct.*This one · €1\.50 more than before-€12\.99$/,
       /^29 Sep.*€1\.50 less than before-€11\.49$/,
       /^29 Aug.*€2\.00 more than before-€12\.99$/,
     ]);
@@ -251,7 +251,7 @@ test('the merchant of an opened payment and its table open as steps that Back an
   await page.keyboard.press('Escape');
   await expect(details.merchant).toBeFocused();
   await details.merchant.click();
-  await rows.filter({hasText: 'This payment'}).click();
+  await rows.filter({hasText: 'This one'}).click();
   await expect(details.step).toHaveText('Transaction');
   await expect(details.merchant).toBeFocused();
   await details.merchant.click();

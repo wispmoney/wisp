@@ -41,7 +41,7 @@ test('a refund’s details open its merchant, whose total is what was paid less 
   await expect(merchant.factValues).toHaveText(['€60.00', '10 Mar 2025', '€20.00']);
   await expect(merchant.all).toHaveText('All 2');
   await expect(merchant.rows).toHaveText([
-    new RegExp(`^${OUTFITTER}14 Mar 2025 · This payment.*\\+€20\\.00$`),
+    new RegExp(`^${OUTFITTER}14 Mar 2025 · This one.*\\+€20\\.00$`),
     new RegExp(`^${OUTFITTER}10 Mar 2025.*-€60\\.00$`),
   ]);
 });
@@ -79,7 +79,7 @@ test('a payment on a hidden account opens a merchant with a count and no total, 
   await page.goto(`/transactions?transactionId=${hidden}`);
   await expect(row).toHaveText(`Merchant${OUTFITTER} · 3 transactions`);
   await row.click();
-  await expect(merchant.total).toHaveText('3 payments');
+  await expect(merchant.total).toHaveText('3 transactions');
   await expect(merchant.caption).toHaveText('Not in totals · since Sep 2026');
   await expect(merchant.all).toHaveText('All 3');
   await expect(merchant.factLabels).toHaveCount(0);

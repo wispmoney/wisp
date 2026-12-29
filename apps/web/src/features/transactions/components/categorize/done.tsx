@@ -47,8 +47,8 @@ export function Done({
   };
   const heading = () => {
     if (walk.unconfirmed.length > 0)
-      return `${countLabel(walk.unconfirmed.length, 'payment')} not confirmed`;
-    return skipped > 0 ? `${countLabel(skipped, 'payment')} skipped` : 'All done';
+      return `${countLabel(walk.unconfirmed.length, 'transaction')} not confirmed`;
+    return skipped > 0 ? `${countLabel(skipped, 'transaction')} skipped` : 'All done';
   };
   return (
     <section aria-labelledby='categorize-done' className='pt-8 wide:pt-6'>

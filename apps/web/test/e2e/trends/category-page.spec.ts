@@ -517,7 +517,7 @@ test('merchants and transactions that cannot load say so on their own, and an un
 
   await page.goto('/trends/categories/NO_SUCH');
   await expect(page.getByRole('heading', {level: 1})).toHaveText("Couldn't find this category");
-  await expect(page.getByRole('main')).toContainText('No category at this address');
+  await expect(page.getByRole('main')).toContainText("Couldn't find this category");
   await page.getByRole('link', {name: 'Open Trends'}).click();
   await expect(spent(page).amount).toBeVisible();
 });

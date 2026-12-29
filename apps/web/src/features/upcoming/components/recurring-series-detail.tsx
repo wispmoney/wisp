@@ -32,6 +32,7 @@ import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-
 import type {Failure} from '@/hooks/use-held-failure';
 import {withoutIbans} from '@/utils/account-numbers';
 import {cn} from '@/utils/cn';
+import {countLabel} from '@/utils/count-label';
 import {dayLabelSeenFrom} from '@/utils/day-labels';
 import {longestOf} from '@/utils/figure-text';
 import {unlessHidden} from '@/utils/hidden-amounts';
@@ -43,7 +44,7 @@ import {scrollerOf} from '@/utils/scroller-of';
 import type {SeriesUpdates} from '../api/use-update-recurring-series';
 import {paidSince, paidSinceSentence} from '../utils/cancelling';
 import {type PaymentPoint, chartTitle, drawingOf, pointsShown} from '../utils/payment-points';
-import {monthYear, paymentsLabel} from '../utils/words';
+import {monthYear, seriesWords} from '../utils/words';
 import {CancelledAnswers} from './cancelled-answers';
 import type {PaymentChart} from './payment-chart';
 import {SeriesSwitches} from './series-switches';
@@ -192,9 +193,9 @@ export function RecurringSeriesDetail({
           <SeriesSwitches series={series} asOf={asOf} updates={updates} />
           <PanelPayments
             withoutRecurring
-            title='Payments'
-            noun='payments'
-            label={`Payments ${series.direction === 'INCOME' ? 'from' : 'to'} ${withoutIbans(series.name)}`}
+            title={seriesWords(series.direction).title}
+            noun={seriesWords(series.direction).rows}
+            label={`${seriesWords(series.direction).title} ${series.direction === 'INCOME' ? 'from' : 'to'} ${withoutIbans(series.name)}`}
             count={series.transactionCount}
             main={main}
             payments={payments}
@@ -274,7 +275,7 @@ function ChartSection({
   children: ReactNode;
 }) {
   const instead = failure ? (
-    <p className='py-3 text-detail text-ink-quiet'>The chart appears once the payments load</p>
+    <p className='py-3 text-detail text-ink-quiet'>The chart appears once they load</p>
   ) : (
     chartFailure && (
       <FailedLoad titleAs='h3' title="Couldn't load the chart" failure={chartFailure} />
@@ -326,7 +327,9 @@ function PriceHistory({series}: {series: RecurringSeries}) {
                 >
                   {period(run, index === 0 && series.status !== 'ENDED')}
                 </HoldRoom>
-                <span className='block text-detail'>{paymentsLabel(run.count)}</span>
+                <span className='block text-detail'>
+                  {countLabel(run.count, series.direction === 'INCOME' ? 'transaction' : 'payment')}
+                </span>
               </>
             }
             value={
@@ -405,6 +408,7 @@ function FactRows({
   const isVariable = series.amountKind === 'VARIABLE';
   const yearly = isVariable ? formatEstimate : formatWholeMoney;
   const price = series.direction === 'INCOME' ? 'Amount' : 'Price';
+  const words = seriesWords(series.direction);
   return (
     <>
       <WhenDue series={series} asOf={asOf} awaited={awaited} loading={loading} />
@@ -416,7 +420,7 @@ function FactRows({
       {flags.includes('HIGHER_THAN_USUAL') && (
         <Fact
           loading={loading}
-          label='Latest payment'
+          label={words.latest}
           value={
             <span className={RISE[riseTone(series)]}>
               {unlessHidden(
@@ -436,7 +440,7 @@ function FactRows({
       )}
       <Fact
         loading={loading}
-        label='Payments'
+        label={words.title}
         value={
           <>
             {series.transactionCount}
@@ -470,7 +474,13 @@ function WhenDue({
   const {nextExpectedDate: date, lastDate, status, flags} = series;
   const relative = formatRelativeDays(date, asOf);
   if (status === 'ENDED')
-    return <Fact loading={loading} label='Latest payment' value={weekday(lastDate)} />;
+    return (
+      <Fact
+        loading={loading}
+        label={seriesWords(series.direction).latest}
+        value={weekday(lastDate)}
+      />
+    );
   if (flags.includes('LATE'))
     return (
       <Fact
@@ -505,7 +515,7 @@ function WhenDue({
   return (
     <Fact
       loading={loading}
-      label='Next payment'
+      label={seriesWords(series.direction).next}
       value={
         <>
           {weekday(date)}

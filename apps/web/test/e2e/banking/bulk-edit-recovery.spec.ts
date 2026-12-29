@@ -48,7 +48,7 @@ const PHONE = {viewport: {width: 390, height: 844}, hasTouch: true};
 const DESKTOP = {viewport: {width: 1280, height: 900}, hasTouch: false};
 
 const CHECK_AGAIN = "Couldn't confirm · Check again";
-const UNCONFIRMED = "Can't reach Wisp to check whether the change was saved.";
+const UNCONFIRMED = "Couldn't confirm the change was saved.";
 
 type Bulk = ReturnType<typeof bulkEditing>;
 
@@ -388,7 +388,7 @@ test.describe('failures', () => {
       release();
     }
     await expect(messages(page)).toHaveText(
-      "Couldn't confirm whether the change was saved. Check it before you try again.",
+      "Couldn't confirm the change was saved. Check it before you try again.",
     );
     expect(await countAfterToasts(page, messages(page))).toBe(1);
   });
@@ -448,7 +448,7 @@ test.describe('failures', () => {
     await page.getByRole('link', {name: 'Home', exact: true}).click();
     await expect(transactionList(page).title).toHaveCount(0);
     await expect(messages(page)).toHaveText(
-      "Couldn't confirm whether the change was saved. Check it before you try again.",
+      "Couldn't confirm the change was saved. Check it before you try again.",
     );
     expect(await countAfterToasts(page, messages(page))).toBe(1);
   });

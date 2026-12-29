@@ -317,7 +317,7 @@ test('when the recurring payments fail to load, a first load says so and a refre
   await at(page, '2026-10-15');
   await rateLimited(page, LISTS);
   await page.goto('/upcoming');
-  await expect(page.getByText("Couldn't load recurring payments")).toBeVisible();
+  await expect(page.getByText("Couldn't load your bills and income")).toBeVisible();
   await expect(page.getByRole('button', {name: 'All recurring'})).toHaveCount(0);
   await page.unroute(LISTS);
   await page.getByRole('button', {name: 'Try again'}).click();
@@ -328,5 +328,5 @@ test('when the recurring payments fail to load, a first load says so and a refre
   await reconnect(page);
   await refused;
   await expect(figureOf(page)).toContainText('in the next 30 days');
-  await expect(page.getByText("Couldn't load recurring payments")).toHaveCount(0);
+  await expect(page.getByText("Couldn't load your bills and income")).toHaveCount(0);
 });

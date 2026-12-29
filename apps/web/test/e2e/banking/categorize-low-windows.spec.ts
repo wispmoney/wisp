@@ -55,7 +55,7 @@ for (const {viewport, at, text} of [
       await expect(walk.onTop(/^Groceries/)).toBeInViewport({ratio: 0.9});
       await walk.payments.click();
       const ticks = walk.root
-        .getByRole('group', {name: 'Payments', exact: true})
+        .getByRole('group', {name: 'Transactions', exact: true})
         .getByRole('checkbox');
       for (const tick of await allOf(ticks)) await tick.click();
       await page.mouse.wheel(0, 2000);

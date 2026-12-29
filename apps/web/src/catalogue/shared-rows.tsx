@@ -329,7 +329,7 @@ function PropertyRows() {
           <FoldStep title='Import history' onClick={nothing} />
         </div>
         <div data-sample='fold-step-value'>
-          <FoldStep title='Import history' value='2 to review' onClick={nothing} />
+          <FoldStep title='Import history' value='2 possible duplicates' onClick={nothing} />
         </div>
         <Fold title={LONG_NAME}>
           <FactsList facts={[['Booking date', '18 Jun 2026']]} />

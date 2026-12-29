@@ -937,7 +937,7 @@ export function bankImportLayoutErrorMessage({
 		case 'preview_closed':
 			return 'This preview is no longer open.';
 		case 'preview_unusable':
-			return "Can't use this preview anymore. Work out the columns again.";
+			return "Can't use this preview any more. Work out the columns again.";
 		case 'preview_changed':
 			return 'These columns were changed in the meantime. Check the transactions again.';
 		case 'other_file':

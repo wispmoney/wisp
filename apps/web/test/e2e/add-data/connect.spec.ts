@@ -459,9 +459,11 @@ test.describe('Connect a bank from Add data', () => {
     await animationsSettled(root);
     expect(await boxOf(leave)).toEqual(place);
     const ended = root.locator('[data-gives-way]', {
-      hasText: 'Its access ended, so it no longer syncs',
+      hasText: 'Its access has ended, so it no longer syncs',
     });
-    await expect(root.getByRole('status')).toHaveText('Its access ended, so it no longer syncs');
+    await expect(root.getByRole('status')).toHaveText(
+      'Its access has ended, so it no longer syncs',
+    );
     await expect(ended).toHaveCSS('opacity', '1');
     const reconnect = root.getByRole('button', {name: 'Reconnect'});
     const line = await boxOf(root.getByRole('status'));

@@ -34,7 +34,13 @@ import {
   joinAnswer,
   joinEntries,
 } from '../utils/join-choices';
-import {JOIN_FAILED, JOIN_QUESTION, JOIN_UNAVAILABLE, SYNC_RUNNING} from '../utils/join-copy';
+import {
+  JOIN_FAILED,
+  JOIN_QUESTION,
+  JOIN_UNAVAILABLE,
+  KEEP_APART_FAILED,
+  SYNC_RUNNING,
+} from '../utils/join-copy';
 
 const APART = 'apart';
 const ASKED_ONCE = "You won't be asked again.";
@@ -103,9 +109,12 @@ function Question({
   const [choices, setChoices] = useState<JoinChoices>({});
   const {joinAccounts, isPending} = useJoinAccounts();
   const {isRead, failure: readFailure} = useFreshPairs({open, sending: isPending});
-  const failure = useFailureReport([JOIN_FAILED, SYNC_RUNNING, JOIN_UNAVAILABLE], {
-    toastId: `join-failed-${connection.id}`,
-  });
+  const failure = useFailureReport(
+    [JOIN_FAILED, KEEP_APART_FAILED, SYNC_RUNNING, JOIN_UNAVAILABLE],
+    {
+      toastId: `join-failed-${connection.id}`,
+    },
+  );
   const {trackOpen, giveWay} = failure;
   useEffect(() => trackOpen(open), [open, trackOpen]);
   const accountName = useAccountName();
@@ -123,7 +132,7 @@ function Question({
   };
 
   const send = async () => {
-    const report = failure.attempt();
+    const report = failure.attempt(count === 0 ? KEEP_APART_FAILED : JOIN_FAILED);
     try {
       await joinAccounts(answer);
       onClose();

@@ -145,7 +145,7 @@ test.describe('a merchant opened from its category on a phone', () => {
       'First payment20 Oct 2025',
       'Latest payment14 Oct 2026',
       'Refunded€10.00',
-      'Not in totals2 transactions without a converted amount',
+      'Not in totals2 transactions, not counted yet',
     ]);
     await animationsSettled(details.root);
     const tops = await Promise.all(
@@ -312,7 +312,7 @@ for (const {what, overrides, facts} of [
   {
     what: 'without a converted amount',
     overrides: [UNCONVERTED, UNCONVERTED, UNCONVERTED],
-    facts: ['Not in totals3 transactions without a converted amount'],
+    facts: ['Not in totals3 transactions, not counted yet'],
   },
   {
     what: 'left out of totals or without a converted amount',
@@ -332,7 +332,7 @@ for (const {what, overrides, facts} of [
       ]),
     );
     const {details} = await openBurger(page);
-    await expect(details.total).toHaveText('3 payments');
+    await expect(details.total).toHaveText('3 transactions');
     await expect(details.caption).toHaveText('Not in totals · since Aug 2026');
     await expect(details.all).toHaveText('All 3');
     await expect(details.facts).toHaveText(facts);
@@ -382,9 +382,9 @@ for (const {what, data, count, since, facts, chart} of [
   {
     what: 'whose every payment counts',
     data: fetchedToday([pay('2026-10-05', '60.00'), pay('2026-09-05', '40.00')]),
-    count: '2 payments',
+    count: '2 transactions',
     since: 'since Sep 2026',
-    facts: ['First payment5 Sep 2026', 'Latest payment5 Oct 2026'],
+    facts: ['First received5 Sep 2026', 'Last received5 Oct 2026'],
     chart: 0,
   },
   {
@@ -394,17 +394,17 @@ for (const {what, data, count, since, facts, chart} of [
       pay('2026-10-12', '50.00', LEFT_OUT),
       pay('2026-09-05', '50.00', LEFT_OUT),
     ]),
-    count: '1 payment',
+    count: '1 transaction',
     since: 'since Oct 2026',
-    facts: ['Paid on5 Oct 2026', 'Not in totals2 transactions'],
+    facts: ['Received on5 Oct 2026', 'Not in totals2 transactions'],
     chart: 1,
   },
   {
     what: 'the owner pays from a hidden account',
     data: withHidden([pay('2026-10-05', '100.00')], [burgerPayment('2026-09-05', '-50.00')]),
-    count: '1 payment',
+    count: '1 transaction',
     since: 'since Oct 2026',
-    facts: ['Paid on5 Oct 2026', 'Not in totals1 transaction'],
+    facts: ['Received on5 Oct 2026', 'Not in totals1 transaction'],
     chart: 0,
   },
 ])
@@ -432,7 +432,7 @@ for (const {what, account, overrides, excluded} of [
     account: (shown: TestBankTransactionInput[], others: TestBankTransactionInput[]) =>
       fetchedToday([...shown, ...others]),
     overrides: UNCONVERTED,
-    excluded: '2 transactions without a converted amount',
+    excluded: '2 transactions, not counted yet',
   },
 ])
   test(`a merchant with a counted refund and every payment ${what} leads with the money back, without a chart`, async ({
