@@ -7,7 +7,12 @@ export type FoundPage = Pick<LinkProps, 'to' | 'search'> & {
   label: string;
   icon: LucideIcon;
   isIn?: string;
+  alsoFoundBy?: readonly string[];
 };
 
 export const findPages = (pages: readonly FoundPage[], query: string) =>
-  query ? pages.filter(({label}) => matchesWordStart(label, query)) : [];
+  query
+    ? pages.filter(({label, alsoFoundBy = []}) =>
+        [label, ...alsoFoundBy].some((words) => matchesWordStart(words, query)),
+      )
+    : [];

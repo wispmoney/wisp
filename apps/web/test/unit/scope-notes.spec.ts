@@ -11,6 +11,7 @@ import {
   missingDaysWords,
   newAccountsWords,
   reachableMissingDays,
+  startedInWindow,
 } from '../../src/features/banking/utils/scope-notes';
 
 const TODAY = '2026-11-12';
@@ -40,17 +41,17 @@ const listed = (notes: Partial<ScopeNotes>) =>
 describe('the line above a report about accounts without recent data', () => {
   test.each<[string, Partial<ScopeNotes>, string | undefined]>([
     ['nothing missing', {}, undefined],
-    ['one account behind', {behind: [late('Savings')]}, 'Savings has no data after 2 Nov'],
+    ['one account behind', {behind: [late('Savings')]}, 'Savings has no data after 2\u00a0Nov'],
     [
       'every account equally behind',
       {behind: [late('Savings'), late('Current')], others: []},
       undefined,
     ],
-    ['one old account', {outOfDate: [old('Card')]}, 'Card has no data after 31 Aug'],
+    ['one old account', {outOfDate: [old('Card')]}, 'Card has no data after 31\u00a0Aug'],
     [
       'a last day in an earlier year',
       {outOfDate: [old('Card', '2025-08-31')]},
-      'Card has no data after 31 Aug 2025',
+      'Card has no data after 31\u00a0Aug\u00a02025',
     ],
     ['one account without any data', {outOfDate: [empty('Shared')]}, 'Shared has no data yet'],
     [
@@ -81,14 +82,14 @@ describe('the line above a report about accounts without recent data', () => {
       }),
     ).toEqual([
       {
-        title: 'Your totals stop at 2 Nov',
-        accounts: ['Savings: No data after 2 Nov', 'Bills: No data after 2 Nov'],
+        title: 'Your totals stop at 2\u00a0Nov',
+        accounts: ['Savings: No data after 2\u00a0Nov', 'Bills: No data after 2\u00a0Nov'],
         note: undefined,
         action: 'Leave them out',
       },
       {
         title: 'No data for over a month',
-        accounts: ['Card: No data after 31 Aug', 'Joint: No data after 31 Aug 2025'],
+        accounts: ['Card: No data after 31\u00a0Aug', 'Joint: No data after 31\u00a0Aug\u00a02025'],
         note: "These don't hold your totals back. Their older transactions still count.",
         action: undefined,
       },
@@ -130,7 +131,9 @@ describe('the note on days without data between two statements', () => {
   const other = run('Card', '2026-10-06');
 
   test('names the days of one account, and counts any more, which its list names with their days', () => {
-    expect(missingDaysWords([one], same, {today: TODAY})).toBe('Savings has no data for 5 – 6 Oct');
+    expect(missingDaysWords([one], same, {today: TODAY})).toBe(
+      'Savings has no data for 5\u00a0–\u00a06\u00a0Oct',
+    );
     expect(missingDaysWords([one, later], same, {today: TODAY})).toBe(
       'Savings has no data for some days',
     );
@@ -138,8 +141,8 @@ describe('the note on days without data between two statements', () => {
       '2 accounts have no data for some days',
     );
     expect(listedMissingDays([one, later, other], same, {today: TODAY})).toEqual([
-      {id: 'Savings', name: 'Savings', detail: '5 – 6 Oct, 9 Oct'},
-      {id: 'Card', name: 'Card', detail: '6 Oct'},
+      {id: 'Savings', name: 'Savings', detail: '5\u00a0–\u00a06\u00a0Oct, 9\u00a0Oct'},
+      {id: 'Card', name: 'Card', detail: '6\u00a0Oct'},
     ]);
   });
 
@@ -147,19 +150,24 @@ describe('the note on days without data between two statements', () => {
     const lastYear = run('Savings', '2025-10-05');
     const overNewYear = run('Card', '2025-12-30', '2026-01-02');
     const today = {today: TODAY};
-    expect(missingDaysWords([lastYear], same, today)).toBe('Savings has no data for 5 Oct 2025');
+    expect(missingDaysWords([lastYear], same, today)).toBe(
+      'Savings has no data for 5\u00a0Oct\u00a02025',
+    );
     expect(missingDaysWords([lastYear, other], same, {...today, on: '2025-10-05'})).toBe(
-      '2 accounts have no data for 5 Oct 2025',
+      '2 accounts have no data for 5\u00a0Oct\u00a02025',
     );
     expect(
       listedMissingDays([lastYear, one, overNewYear], same, today).map(({detail}) => detail),
-    ).toEqual(['5 Oct 2025, 5 – 6 Oct', '30 Dec 2025 – 2 Jan 2026']);
+    ).toEqual([
+      '5\u00a0Oct\u00a02025, 5\u00a0–\u00a06\u00a0Oct',
+      '30\u00a0Dec\u00a02025\u00a0– 2\u00a0Jan\u00a02026',
+    ]);
   });
 
   test('about one day, it says that day, which its list leaves out', () => {
     const on = '2026-10-06';
     expect(missingDaysWords([one, other], same, {on, today: TODAY})).toBe(
-      '2 accounts have no data for 6 Oct',
+      '2 accounts have no data for 6\u00a0Oct',
     );
     expect(listedMissingDays([one, other], same, {on, today: TODAY})).toEqual([
       {id: 'Savings', name: 'Savings', detail: undefined},
@@ -171,6 +179,7 @@ describe('the note on days without data between two statements', () => {
     const gapped = {
       bankAccountId: 'Card',
       source: 'file' as const,
+      coveredFrom: '2026-09-01',
       coveredThrough: '2026-10-14',
       ranges: [
         {from: '2026-09-01', to: '2026-10-09'},
@@ -180,6 +189,7 @@ describe('the note on days without data between two statements', () => {
     const behind = {
       bankAccountId: 'Savings',
       source: 'file' as const,
+      coveredFrom: '2026-09-01',
       coveredThrough: '2026-10-08',
       ranges: [{from: '2026-09-01', to: '2026-10-08'}],
     };
@@ -194,17 +204,35 @@ describe('the note on days without data between two statements', () => {
 });
 
 describe('the note on accounts that joined later', () => {
+  test('covers accounts whose first covered day is in the window, not one with a gap at its start', () => {
+    const covered = (bankAccountId: string, coveredFrom: string | null) => ({
+      bankAccountId,
+      source: 'file' as const,
+      coveredFrom,
+      coveredThrough: coveredFrom && '2026-11-02',
+      ranges: coveredFrom ? [{from: '2026-10-20', to: '2026-11-02'}] : [],
+    });
+    const accounts = [
+      covered('Current', '2026-10-20'),
+      covered('Gapped', '2026-01-05'),
+      covered('Empty', null),
+    ];
+    expect(
+      startedInWindow({from: '2026-10-14', to: TODAY, lastCoveredDay: '2026-11-02', accounts}),
+    ).toEqual([{bankAccountId: 'Current', coveredFrom: '2026-10-20'}]);
+  });
+
   const savings = {bankAccountId: 'Savings', coveredFrom: '2026-10-06'};
   const card = {bankAccountId: 'Card', coveredFrom: '2025-12-10'};
 
   test('names one account, and counts several, which its list names with their first day', () => {
-    expect(newAccountsWords([savings], same, TODAY)).toBe('Savings counts from 6 Oct');
+    expect(newAccountsWords([savings], same, TODAY)).toBe('Savings counts from 6\u00a0Oct');
     expect(newAccountsWords([savings, card], same, TODAY)).toBe(
       '2 accounts count from a later date',
     );
     expect(listedNewAccounts([savings, card], same, TODAY)).toEqual([
-      {id: 'Savings', name: 'Savings', detail: 'Counts from 6 Oct'},
-      {id: 'Card', name: 'Card', detail: 'Counts from 10 Dec 2025'},
+      {id: 'Savings', name: 'Savings', detail: 'Counts from 6\u00a0Oct'},
+      {id: 'Card', name: 'Card', detail: 'Counts from 10\u00a0Dec\u00a02025'},
     ]);
   });
 });

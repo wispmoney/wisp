@@ -1,6 +1,11 @@
 import type {BankBalanceTrendPeriod, ReportScope, ScopedBankBalanceTrend} from '@wisp/contracts';
 
-import {knowsSameAccounts, withoutRate} from '@/features/banking/utils/known-accounts';
+import {
+  balancesOf,
+  hasBalanceOf,
+  knowsSameAccounts,
+  withoutRate,
+} from '@/features/banking/utils/known-accounts';
 import {toCents} from '@/utils/money';
 
 type AccountBalance = BankBalanceTrendPeriod['accounts'][number];
@@ -17,6 +22,7 @@ export type KnownBalances = Pick<ScopedBankBalanceTrend, 'baseCurrency' | 'inter
   scope: ReportScope;
   days: KnownBalance[];
   latest: KnownBalance | undefined;
+  hasBalance: boolean;
 };
 
 export function knownBalances({
@@ -25,8 +31,7 @@ export function knownBalances({
   periods,
   scope,
 }: ScopedBankBalanceTrend): KnownBalances {
-  const countedOf = ({accounts}: BankBalanceTrendPeriod) =>
-    accounts.filter(({id}) => scope.bankAccountIds.includes(id));
+  const countedOf = (period: BankBalanceTrendPeriod) => balancesOf(period, scope.bankAccountIds);
   const lastKnown = periods.filter(({total}) => total !== null).pop();
   const days = periods.map((period) => {
     const {start, end, total} = period;
@@ -43,5 +48,12 @@ export function knownBalances({
       accounts,
     };
   });
-  return {baseCurrency, interval, scope, days, latest: days[days.length - 1]};
+  return {
+    baseCurrency,
+    interval,
+    scope,
+    days,
+    latest: days[days.length - 1],
+    hasBalance: hasBalanceOf(periods, scope.bankAccountIds),
+  };
 }

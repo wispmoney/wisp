@@ -13,8 +13,6 @@ import {SmallCents} from '@/components/core/total';
 import {AddDataButton} from '@/features/add-data/components/add-data-button';
 import {useAccountNames} from '@/features/banking/api/use-account-names';
 import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
-import {useBanksToCheck} from '@/features/banking/api/use-banks-to-check';
-import {BankDot} from '@/features/banking/components/bank-dot';
 import {BankMark} from '@/features/banking/components/bank-mark';
 import {shortDate} from '@/features/banking/utils/account-freshness';
 import {
@@ -35,6 +33,7 @@ import {useBankSync} from '@/hooks/use-current-account';
 import type {Failure} from '@/hooks/use-held-failure';
 import {type OpenerLink, useOpenerLinks} from '@/hooks/use-opener';
 import {cn} from '@/utils/cn';
+import {countLabel} from '@/utils/count-label';
 import {type FigureText, smallCents} from '@/utils/figure-text';
 import {formatMoney} from '@/utils/money';
 
@@ -81,20 +80,21 @@ export function BalanceButton({failure, ...balance}: BalanceProps) {
 }
 
 function FailedBalance({failure}: {failure: Failure}) {
+  const usual = totalText(undefined);
   return (
-    <div className='relative min-w-0 flex-1 font-text'>
-      <span aria-hidden className='invisible flex min-h-control flex-col justify-center'>
+    <FigureRoom longest={usual} className='relative'>
+      <span aria-hidden className='invisible flex min-h-control flex-col justify-center font-text'>
         <small className='text-detail'>{'\u00a0'}</small>
         <strong className='flex'>
-          <Figure size='portfolio' longest={{text: '0'}}>
+          <Figure size='portfolio' longest={usual}>
             {'\u00a0'}
           </Figure>
         </strong>
       </span>
-      <div data-opener-part='balance' className='absolute inset-0 flex items-center'>
+      <div data-opener-part='balance' className='absolute inset-0 flex items-center font-text'>
         <FailedLoad size='header' title="Couldn't load your balance" failure={failure} />
       </div>
-    </div>
+    </FigureRoom>
   );
 }
 
@@ -112,8 +112,8 @@ function CountAndDay({balance, now}: {balance: ReturnType<typeof useBalance>; no
     );
   return (
     <>
-      <span className='truncate'>
-        {accounts.length === 1 ? '1 account' : `${accounts.length} accounts`}
+      <span className='max-w-full truncate'>
+        {accounts.length > 0 ? countLabel(accounts.length, 'account') : 'Total balance'}
       </span>
       {day && <span className='shrink-0 whitespace-pre'> · {shortDate(day, now)}</span>}
     </>
@@ -123,25 +123,22 @@ function CountAndDay({balance, now}: {balance: ReturnType<typeof useBalance>; no
 function BalanceLink({now, ...read}: Omit<BalanceProps, 'failure'>) {
   const linkFrom = useOpenerLinks('balance');
   const balance = useBalance({now, ...read});
-  const banksToCheck = useBanksToCheck();
   const total = totalText(balance);
   return (
-    <FigureRoom longest={total} className='flex [--figure-beside:--spacing(3)]'>
+    <FigureRoom longest={total} className='flex'>
       <Link
         {...linkFrom('total', {to: '/accounts', state: FROM_HOME})}
         data-opener-part='balance'
         data-testid='balance'
-        className='hit-area relative flex min-h-control min-w-0 flex-col justify-center rounded-focus pr-3 font-text focus-inside hit-side'
+        className='hit-area flex min-h-control min-w-0 flex-col justify-center rounded-focus font-text focus-inside hit-side'
       >
-        {banksToCheck && <BankDot className='absolute top-1.5 right-0' />}
-        <small className='flex text-detail text-ink-quiet'>
+        <small className='flex h-lh flex-wrap overflow-hidden text-detail text-ink-quiet'>
           <CountAndDay balance={balance} now={now} />
         </small>
         <strong data-sweeps={read.isAwaited || undefined} className='flex text-ink'>
           <Figure size='portfolio' longest={total}>
             <BalanceTotal balance={balance} />
           </Figure>
-          {banksToCheck && <span className='sr-only'>, {banksToCheck}</span>}
         </strong>
       </Link>
     </FigureRoom>
@@ -267,7 +264,7 @@ function BalanceDetail({
               </Figure>
             </p>
             {balance && balance.withoutRate.length > 0 && (
-              <p className='text-detail text-balance text-ink-quiet'>
+              <p className='text-detail text-pretty text-ink-quiet'>
                 {noTotal(lacksRateFor(balance.withoutRate))}
               </p>
             )}

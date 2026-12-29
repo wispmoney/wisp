@@ -419,6 +419,24 @@ test.describe('importing statement files', () => {
       /^2 Mar – 10 Mar 2026\s*-€75\.00 not in Wisp$/,
     ]);
     await expect(files.sheet.getByText('2 transactions', {exact: true})).toBeVisible();
+    const drawn = await gaps.evaluate((frame) => {
+      const edge = frame.getBoundingClientRect();
+      const around = [...frame.parentElement!.parentElement!.querySelectorAll('*')]
+        .filter((part) => !frame.contains(part))
+        .flatMap((part) => {
+          const {top, bottom} = part.getBoundingClientRect();
+          const {borderTopWidth, borderBottomWidth} = getComputedStyle(part);
+          return [
+            ...(parseFloat(borderTopWidth) > 0 ? [top] : []),
+            ...(parseFloat(borderBottomWidth) > 0 ? [bottom] : []),
+          ];
+        });
+      return {
+        frame: getComputedStyle(frame).borderTopWidth,
+        linesBeside: around.filter((y) => y > edge.top - 24 && y < edge.bottom + 24),
+      };
+    });
+    expect(drawn).toEqual({frame: '1px', linesBeside: []});
 
     await gaps.getByRole('button', {name: 'Add a statement'}).click();
     await expect(gaps).toBeHidden();

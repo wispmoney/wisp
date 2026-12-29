@@ -161,7 +161,7 @@ export function AddDataSteps({
         case 'import':
           return openNew({bankId: ask.bankId});
         case 'connect':
-          return openConnect();
+          return bankSync && connectingBank(accountId) ? go(START) : openConnect();
         case 'show':
           return show(ask.step);
         case 'drop':
@@ -178,7 +178,7 @@ export function AddDataSteps({
         }
       }
     },
-    [accountId, go, importDropped, openConnect, openNew, router, show],
+    [accountId, bankSync, go, importDropped, openConnect, openNew, router, show],
   );
   useImperativeHandle(ref, () => ({answer}), [answer]);
 

@@ -15,7 +15,7 @@ const NOT_AN_AMOUNT = 'Enter an amount, such as 25 or 25.50.';
 const AMOUNTS_SWAPPED = 'The lowest amount is above the highest.';
 export const AMOUNT_ERRORS = [NOT_AN_AMOUNT, AMOUNTS_SWAPPED] as const;
 
-export type DatesError = {field: 'from' | 'to'; text: string};
+type DatesError = {field: 'from' | 'to'; text: string};
 
 export function datesError(filters: Filters): DatesError | null {
   const {from, to} = filters.date ?? {};
@@ -35,7 +35,7 @@ export const amountTextOf = (filters: Filters): AmountText => {
   return {exact: isExactAmount(filters.amount ?? {}), min, max};
 };
 
-export type AmountRead = {
+type AmountRead = {
   amount?: Filters['amount'];
   error?: string;
   shown?: string;

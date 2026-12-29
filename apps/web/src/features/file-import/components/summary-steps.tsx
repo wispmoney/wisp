@@ -14,7 +14,7 @@ import {countsIn} from '../utils/preview-counts';
 import {ImportFrame} from './import-frame';
 import {ImportSummaryBody} from './import-summary';
 import {LoadingImport} from './opening-import';
-import {type ImportStep} from './use-file-import';
+import type {ImportStep, LeftList} from './use-file-import';
 import {REMOVE_FAILED, useRemoveImport} from './use-remove-import';
 import {useSummaryReads} from './use-summary-reads';
 
@@ -27,7 +27,7 @@ export function SummaryStep({
   onClose,
 }: {
   summary: BankImportSummary;
-  leftList: boolean;
+  leftList: LeftList | null;
   originName: string;
   onStep: (step: ImportStep) => void;
   onImport: () => void;
@@ -57,6 +57,7 @@ export function SummaryStep({
             {...reads}
             leftList={leftList}
             onRows={() => onStep({kind: 'listed', summary})}
+            onNeverSent={(list) => onStep({kind: 'neverSent', summary, list})}
             onReview={() => onStep({kind: 'review', summary, at: 1, answers: {}})}
             onImport={onImport}
           />

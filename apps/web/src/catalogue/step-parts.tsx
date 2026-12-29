@@ -628,7 +628,7 @@ function FileParts() {
                 {label: 'New', count: 1_234_567},
                 {label: 'Already in Wisp', count: 63},
                 {label: 'Possible duplicates', count: 5},
-                {label: "Not in bank's records", count: 3},
+                {label: 'Not sent by your bank', count: 3},
               ]}
             />
           </div>

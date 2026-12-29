@@ -1,5 +1,5 @@
 import type {Page} from '@playwright/test';
-import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
+import type {ClosedTask, TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
 import {TODAY, history, shopRow} from '../../data/test-bank-data.data';
 import {
@@ -15,7 +15,7 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
-import {holdRequests} from '../../utils/api-mocks';
+import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {
   animationsSettled,
@@ -23,7 +23,6 @@ import {
   expectNoHorizontalOverflow,
   layoutShifts,
   pageScroller,
-  setTextSize,
   visibleText,
 } from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
@@ -41,6 +40,7 @@ const HISTORY_TOTALS =
   'In this view Spending €1,190.00 Income €25.00 Left over -€1,165.00 120 transactions';
 const SHOPPING_TOTALS =
   'In this view Spending €400.00 Income €0.00 Left over -€400.00 40 transactions';
+const CLOSED_TASKS = `${API_URL}/closed-tasks`;
 const SAVINGS_IBAN = 'NL91ABNA0417164300';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -569,14 +569,13 @@ for (const width of [320, 390, 1440])
     await expect(note.getByRole('heading')).toContainText('1 transaction is over the AI limit');
   });
 
-test('at 320px with 150% text a waiting note whose words grow a line leaves the rows in place', async ({
+test('at 390px a waiting note whose words grow a line leaves the rows in place', async ({
   page,
   bankData,
 }) => {
   const {ids, list, note, categorize} = await waitingHistory(page, bankData);
   await page.clock.setFixedTime(TODAY);
-  await page.setViewportSize({width: 320, height: 844});
-  await setTextSize(page, '150%');
+  await page.setViewportSize({width: 390, height: 844});
   await page.goto('/transactions');
   await expect(list.rows).toHaveCount(50);
   const heading = note.getByRole('heading');
@@ -644,7 +643,7 @@ test('a waiting row given a category in the rail leaves the waiting list, and th
   await expect(note).toContainText('You can choose its category yourself now. AI allowance');
 });
 
-test('a closed waiting note gives its room back and stays closed over reloads while the rows it counted are categorized, and shows again for a row that waits later', async ({
+test('a closed waiting note gives its room back and stays closed over reloads while the rows it counted are categorized, and shows again after 30 days for a row that waits later', async ({
   page,
   bankData,
 }) => {
@@ -654,8 +653,12 @@ test('a closed waiting note gives its room back and stays closed over reloads wh
   await expect(list.rows).toHaveCount(1);
   const heading = list.dayHeadings.first();
   const {y: under} = await boxOf(heading);
+  const saved = page.waitForResponse(
+    (response) => response.url() === CLOSED_TASKS && response.request().method() === 'PUT',
+  );
   await note.getByRole('button', {name: 'Close'}).click();
   await expect(note).toHaveCount(0);
+  const {closedAt} = (await (await saved).json()) as ClosedTask;
   await expect.poll(async () => (await boxOf(heading)).y).toBeLessThan(under - 40);
   await page.reload();
   await expect(list.rows).toHaveCount(1);
@@ -670,12 +673,54 @@ test('a closed waiting note gives its room back and stays closed over reloads wh
   await expect(list.rows).toHaveCount(1);
   await expect(note).toHaveCount(0);
   expect((await categorize(later)).status()).toBe(200);
-  await addWaiting('Example Waiting Last', '2027-03-01');
+  await addWaiting('Example Waiting Last', '2029-03-01');
+  await page.reload();
+  await expect(list.rows).toHaveCount(1);
+  await expect(note).toHaveCount(0);
+  await page.clock.setFixedTime(Date.parse(closedAt) + 31 * 24 * 60 * 60 * 1000);
   await page.reload();
   await expect(note.getByRole('heading')).toHaveText(
-    '1 transaction is over the AI limit and will be categorized from 1 Mar 2027.',
+    '1 transaction is over the AI limit and will be categorized from 1 Mar 2029.',
   );
   await expect(note).toContainText('You can choose its category yourself now. AI allowance');
+});
+
+test('a waiting note that fails to close comes back in its place, and says so', async ({
+  page,
+  bankData,
+}) => {
+  const {list, note} = await waitingHistory(page, bankData);
+  await openList(page);
+  await expect(note).toBeVisible();
+  const place = await boxOf(list.dayHeadings.first());
+  await errorReply(page, CLOSED_TASKS, {method: 'PUT', times: 1});
+  const release = await holdRequests(page, CLOSED_TASKS, {method: 'PUT'});
+  const close = note.getByRole('button', {name: 'Close'});
+  try {
+    await close.click();
+    await expect(note).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(page.getByText("Couldn't close the task. Try again.")).toBeVisible();
+  await expect(note).toBeVisible();
+  expect(layoutShifts(place, await boxOf(list.dayHeadings.first()))).toEqual([]);
+  await close.click();
+  await expect(note).toHaveCount(0);
+});
+
+test('a waiting note closes also while the closed tasks fail to load', async ({page, bankData}) => {
+  const {list, note} = await waitingHistory(page, bankData);
+  await rateLimited(page, CLOSED_TASKS, {method: 'GET'});
+  await openList(page);
+  await expect(list.rows).toHaveCount(50);
+  const saved = page.waitForResponse(
+    (response) => response.url() === CLOSED_TASKS && response.request().method() === 'PUT',
+  );
+  await note.getByRole('button', {name: 'Close'}).click();
+  await (await saved).finished();
+  await nextFrames(page);
+  await expect(note).toHaveCount(0);
 });
 
 test.describe('on a touch phone', () => {

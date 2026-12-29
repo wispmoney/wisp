@@ -6,6 +6,7 @@ import type {
   BankImportDateFormat,
   BankImportErrorCode,
   BankImportLayoutProposal,
+  BankImportNeverSentKind,
   BankImportPreview,
   BankImportSummary,
   ConfirmBankImportLayoutProposalRequest,
@@ -45,6 +46,7 @@ import {type ColumnsDraft, correctionOf, draftOf} from '../utils/columns-draft';
 import type {DuplicateAnswers} from '../utils/duplicate-answers';
 import {importedAccountIds, typedAlias} from '../utils/found-accounts';
 import {summaryTitle} from '../utils/import-format';
+import {neverSentCount} from '../utils/never-sent-rows';
 import {type PickedBankId, isPickable, likelyPickerCountry} from '../utils/picked-bank';
 import {
   type ImportFailure,
@@ -118,19 +120,32 @@ export type ImportStep =
   | ReviewStep
   | {kind: 'remove'; summary: BankImportSummary}
   | {kind: 'listed'; summary: BankImportSummary}
+  | {kind: 'neverSent'; summary: BankImportSummary; list: BankImportNeverSentKind}
   | {kind: 'tell'; back: ChooseStep}
   | {kind: 'told'}
   | {kind: 'opening'; to: OpenedAt; importId: string; question?: number; error?: unknown};
 
-type OpenedAt = 'summary' | 'duplicates' | 'remove' | 'rows';
+type OpenedAt = 'summary' | 'duplicates' | 'remove' | 'rows' | 'not-added' | 'sync-removed';
+
+export type LeftList = 'rows' | BankImportNeverSentKind;
 
 type ImportedStep = Extract<
   ImportStep,
-  {kind: 'summary' | 'review' | 'remove' | 'listed' | 'opening'}
+  {kind: 'summary' | 'review' | 'remove' | 'listed' | 'neverSent' | 'opening'}
 >;
 
 const isImported = (step: ImportStep): step is ImportedStep =>
   step.kind === 'opening' || 'summary' in step;
+
+type ListStep = Extract<ImportStep, {kind: 'listed' | 'neverSent'}>;
+
+const isList = (step: ImportStep | null): step is ListStep =>
+  step?.kind === 'listed' || step?.kind === 'neverSent';
+
+const listOf = (step: ImportStep | null, isListing: boolean): LeftList | null => {
+  if (step?.kind === 'neverSent') return step.list;
+  return isListing || step?.kind === 'listed' ? 'rows' : null;
+};
 
 export type ImportPlace = {
   show: (
@@ -246,7 +261,7 @@ export function useFileImport(place: ImportPlace) {
     isListingRef.current = next;
     setIsListing(next);
   }, []);
-  const [leftList, setLeftList] = useState(false);
+  const [leftList, setLeftList] = useState<LeftList | null>(null);
   const rowsViews = useRef(new Map<string, RowsView>());
   const rowsViewOf = useCallback((id: string) => {
     const view = rowsViews.current.get(id) ?? newRowsView();
@@ -289,7 +304,7 @@ export function useFileImport(place: ImportPlace) {
         CHECK.includes(next.kind) &&
         !buildingHome(next, firstRunRef.current);
       list(false);
-      setLeftList(false);
+      setLeftList(null);
       putCurrent(next);
       if (showsCurrent())
         place.show(address, {
@@ -316,7 +331,7 @@ export function useFileImport(place: ImportPlace) {
       const shown = importedRef.current;
       const goesOn = shown?.kind === 'review' && next.kind === 'review' && next.at > shown.at;
       putImported(next);
-      setLeftList(false);
+      setLeftList(null);
       if (openRef.current)
         place.show(importAddress(next, null), goesOn ? {replace: false} : undefined);
     },
@@ -633,7 +648,7 @@ export function useFileImport(place: ImportPlace) {
 
   const openRows = useCallback(() => {
     list(true);
-    setLeftList(false);
+    setLeftList(null);
     place.show(
       {...importAddress(currentRef.current, bankRef.current), step: 'rows'},
       {replace: false},
@@ -799,6 +814,11 @@ export function useFileImport(place: ImportPlace) {
         if (!summary) return miss();
         if (to === 'remove') return putImported({kind: 'remove', summary});
         if (to === 'rows') return putImported({kind: 'listed', summary});
+        if (to === 'not-added' || to === 'sync-removed') {
+          const list = to === 'not-added' ? 'not_in_bank' : 'removed_by_sync';
+          if (neverSentCount(summary, list) > 0)
+            return putImported({kind: 'neverSent', summary, list});
+        }
         if (to === 'duplicates' && summary.rowsDoubtful > 0)
           return putImported({kind: 'review', summary, at: question ?? 1, answers: {}});
         setStep({kind: 'summary', summary});
@@ -814,12 +834,13 @@ export function useFileImport(place: ImportPlace) {
       const {step: to, bank, import: importId, question} = address;
       const wasShown = showsCurrent();
       setOpen(true);
-      const hadList = isListingRef.current || importedRef.current?.kind === 'listed';
-      setLeftList(hadList && to !== 'rows');
+      setLeftList(to === 'rows' ? null : listOf(importedRef.current, isListingRef.current));
       if (
         to === 'summary' ||
         to === 'duplicates' ||
         to === 'remove' ||
+        to === 'not-added' ||
+        to === 'sync-removed' ||
         (to === 'rows' && importId)
       ) {
         if (!importId) return miss();
@@ -827,7 +848,7 @@ export function useFileImport(place: ImportPlace) {
         if (shown && addressKey(importAddress(shown, null)) === addressKey(address)) return;
         if (to === 'duplicates' && shown?.kind === 'review' && shown.summary.id === importId)
           return putImported({...shown, at: question ?? 1});
-        if (to === 'summary' && shown?.kind === 'listed' && shown.summary.id === importId)
+        if (to === 'summary' && isList(shown) && shown.summary.id === importId)
           return putImported({kind: 'summary', summary: shown.summary});
         return void openImported(to, importId, question);
       }
