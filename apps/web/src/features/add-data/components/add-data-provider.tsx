@@ -17,7 +17,7 @@ import {isInSetup, useBankSync, useCurrentAccount} from '@/hooks/use-current-acc
 import {useKnownSize} from '@/hooks/use-known-size';
 import {type Opener, useReturnFocus} from '@/hooks/use-return-focus';
 import {takeConnectingBank} from '@/utils/connecting-bank';
-import {IN_SETUP} from '@/utils/storage-keys';
+import {IN_SETUP} from '@/utils/known-sizes';
 
 import {useConnectBank} from '../api/use-connect-bank';
 import {
@@ -57,7 +57,7 @@ export function AddDataProvider({children}: {children: ReactNode}) {
   const rememberOpener = useReturnFocus('Add data');
   const {currentAccount} = useCurrentAccount({skipFetch: true});
   const accountId = currentAccount?.id;
-  useKnownSize(IN_SETUP, currentAccount && Number(isInSetup(currentAccount)));
+  useKnownSize(IN_SETUP, currentAccount ? Number(isInSetup(currentAccount)) : undefined);
   const firstRunRef = useRef(false);
 
   const ask = useCallback(

@@ -2,10 +2,10 @@ import {amountsHaveRoom, calendarWeeks, weekHeight} from '@/components/core/cale
 import {WIDEST_STAND_IN, lineFit} from '@/components/core/line-fit';
 import {mayHavePayments, rememberedPaymentDays} from '@/features/upcoming/utils/payment-days';
 import {daysAfter} from '@/utils/calendar-days';
-import {readKnownSizes} from '@/utils/known-sizes';
-import {TITLE_FONT, hasFont} from '@/utils/start-font';
+import {IN_SETUP, readKnownSizes} from '@/utils/known-sizes';
+import {TITLE_FONT, hasFont, startFont} from '@/utils/start-font';
 import {readStorage} from '@/utils/storage';
-import {IN_SETUP, SAVED_DATA_KEY} from '@/utils/storage-keys';
+import {SAVED_DATA_KEY} from '@/utils/storage-keys';
 import {textSizeNow} from '@/utils/text-size';
 
 import {type OpeningKind, isGuess, isOutside, openingKind} from './opening-kind';
@@ -158,8 +158,8 @@ function draw(
     markCurrent(frame, tab);
   }
   if (isGuessed) skipTitleFont(frame);
-  root.after(frame);
   keepRooms(frame);
+  root.after(frame);
   placeDays(frame);
   placePills(frame);
   fitTitle(frame);
@@ -179,6 +179,13 @@ function draw(
   addEventListener('error', endWithoutCode, true);
 }
 
+function startFonts(kind: OpeningKind, isGuessed: boolean) {
+  void startFont('Geist Variable');
+  if (kind !== 'transactions' && !isOutside(kind)) void startFont('Inter Variable');
+  if (kind === 'home') void startFont('Newsreader Figures');
+  if (!isGuessed) void startFont(TITLE_FONT);
+}
+
 export function startOpening({base, files, code, ...markup}: Opening) {
   const address = {
     path: `/${location.pathname.slice(base.length)}`,
@@ -189,5 +196,6 @@ export function startOpening({base, files, code, ...markup}: Opening) {
   const tab = openingKind({...address, hasSearch: false});
   const isGuessed = isGuess(address.path, kind);
   if (!isGuessed) preload((code[kind] ?? []).map((index) => base + files[index]));
+  if (navigator.serviceWorker?.controller) startFonts(kind, isGuessed);
   if (isDrawable()) draw(kind, tab, isGuessed, markup);
 }

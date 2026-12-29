@@ -1,6 +1,7 @@
 import {readStorage, writeStorage} from '@/utils/storage';
 
 const KEY = 'wisp-known-sizes';
+export const IN_SETUP = 'account.isInSetup';
 
 type KnownSizes = Record<string, number>;
 
