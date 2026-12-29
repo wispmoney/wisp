@@ -2599,6 +2599,7 @@
     }
   }
   .dark {
+    color-scheme: dark;
     --color-ink: #faf7f6;
     --color-ink-soft: #ede6e8;
     --color-ink-quiet: #b9adb4;
