@@ -3293,7 +3293,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', INK_QUIET),
     },
     {
-      sample: 'row-link-attention',
+      sample: 'row-link-negative',
       part: '[aria-hidden]:last-child svg',
       ...paint('color', COLOURS.negative),
     },

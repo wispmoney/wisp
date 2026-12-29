@@ -1,4 +1,5 @@
 import {
+  ArrowUpRight,
   Bell,
   Check,
   ChevronRight,
@@ -517,6 +518,13 @@ function LinkRows() {
           title='Reconnect Example Bank'
           detail='Its consent ends in 3 days.'
           attention
+        />
+        <RowLink
+          data-sample='row-link-negative'
+          to='/'
+          leading={BASKET}
+          title='Example Streaming costs more'
+          icon={<ArrowUpRight />}
           iconTone='negative'
         />
         <RowLink
