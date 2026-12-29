@@ -1,5 +1,4 @@
 import {OTHER_BANK_ID, bankShortName} from '@wisp/contracts';
-import {format, parseISO} from 'date-fns';
 
 import {BELOW_STEP_TOP} from '@/components/core/pinned-search';
 import {Row} from '@/components/core/row';
@@ -7,6 +6,7 @@ import {WayBone} from '@/components/core/row-bones';
 import {BankFinder} from '@/features/banking/components/bank-finder';
 import {type BankSearch, searchesEverywhere} from '@/features/banking/utils/bank-search';
 import {countryOptions} from '@/features/banking/utils/country-options';
+import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {cn} from '@/utils/cn';
 import {countryName} from '@/utils/countries';
 
@@ -77,7 +77,7 @@ function YourBanks({onPick}: Pick<FindBankStepProps, 'onPick'>) {
   );
 }
 
-const lastImported = (at: string) => `Last imported ${format(parseISO(at), 'd MMM yyyy')}`;
+const lastImported = (at: string) => `Last imported ${formatBankTransactionCompactDate(at)}`;
 
 function AllBanks({country, onCountry, search, onSearch, onPick}: FindBankStepProps) {
   const everywhere = searchesEverywhere(search);

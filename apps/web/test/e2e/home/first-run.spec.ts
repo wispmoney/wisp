@@ -32,7 +32,12 @@ import {
   layoutShifts,
 } from '../../utils/layout';
 import {refocus} from '../../utils/saved-data';
-import {camt053, importStatements, statementFile} from '../../utils/statement-files';
+import {
+  camt053,
+  importStatements,
+  statementFile,
+  withAmsterdamYear,
+} from '../../utils/statement-files';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const STATEMENT = [
@@ -114,7 +119,9 @@ async function pickAbnAmro(sheet: Locator) {
 
 async function checkAndImport(sheet: Locator) {
   await expect(sheet.getByRole('heading', {name: 'Check before you import'})).toBeVisible();
-  await expect(sheet.getByText('3 transactions · 2 Mar – 10 Mar 2026')).toBeVisible();
+  await expect(
+    sheet.getByText(withAmsterdamYear('3 transactions · 2 – 10 Mar', 2026), {exact: true}),
+  ).toBeVisible();
   const found = sheet
     .getByRole('listitem')
     .filter({has: sheet.page().getByRole('textbox', {name: /^Account name/})});
@@ -560,7 +567,7 @@ test.describe('First run on an iPhone', () => {
 });
 
 test.describe('First run without bank sync', () => {
-  test.use({serviceWorkers: 'block'});
+  test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
   test.beforeEach(async ({page, freshAccount: _account}) => {
     await stackSetting(page, `${API_URL}/accounts/me`, async (route) => {

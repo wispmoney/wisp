@@ -9,6 +9,7 @@ import {Mark} from '@/components/core/mark';
 import {Row} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {RowList} from '@/components/core/row-list';
+import {LoadingLabel} from '@/components/shared/loading';
 import {useGrownList} from '@/hooks/use-grown-list';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useKnownSize} from '@/hooks/use-known-size';
@@ -45,7 +46,7 @@ export function ImportsList({
   if (!imports)
     return (
       <div role='status'>
-        <span className='sr-only'>Loading imports</span>
+        <LoadingLabel>Loading imports</LoadingLabel>
         {bones}
       </div>
     );

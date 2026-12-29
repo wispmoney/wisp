@@ -1,13 +1,9 @@
-import {BANK_LIST, type Bank, type BankImportSummary} from '@wisp/contracts';
+import type {Bank, BankImportSummary} from '@wisp/contracts';
 
 import {pickedBank} from './picked-bank';
+import {bankOfLayout} from './supported-files';
 
 export type OwnBank = {bank: Bank; importedAt: string};
-
-function bankOfLayout(layout: string | null) {
-  const banks = layout ? BANK_LIST.filter(({layouts}) => layouts.includes(layout)) : [];
-  return banks.length === 1 ? banks[0] : null;
-}
 
 export function ownBanks(
   imports: readonly Pick<BankImportSummary, 'bankId' | 'layout' | 'createdAt'>[],
