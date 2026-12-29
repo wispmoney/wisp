@@ -414,7 +414,7 @@ test.describe('Account Settings: Email change', () => {
         await expect(emailForm(page)).toBeVisible();
         await animationsSettled(emailForm(page));
         await expect(emailForm(page).locator('button', {hasText: /./})).toHaveText([
-          /^Send verification link/,
+          /^Send confirmation link/,
         ]);
         const input = await boxOf(profileSettings(page).newEmail.locator('xpath=..'));
         const send = await boxOf(profileSettings(page).sendLink);
@@ -506,13 +506,10 @@ test.describe('Account Settings: Email change', () => {
       await profileSettings(page).requestEmailChange(email, freshAccount.password);
 
       await expect(emailForm(page).getByRole('alert').filter({hasText: /./})).toHaveText(
-        "Couldn't send a verification link. Try again.",
+        "Couldn't send the link. Try again.",
       );
       expect(
-        await countAfterToasts(
-          page,
-          page.getByText("Couldn't send a verification link. Try again."),
-        ),
+        await countAfterToasts(page, page.getByText("Couldn't send the link. Try again.")),
       ).toBe(1);
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
       await expect(profileSettings(page).newEmail).toHaveValue(email);

@@ -1857,6 +1857,11 @@ export function Catalogue() {
               />
             </div>
           </Specimen>
+          <Specimen state='Line whose title is never cut'>
+            <div data-sample='row-line-whole' className='w-44'>
+              <RowLine look='wrapped' wholeTitle title={LONG_NAME} value='−€1,234.56' />
+            </div>
+          </Specimen>
           <Specimen state='Line with the large bank mark'>
             <div data-sample='row-line-large'>
               <RowLine
@@ -2259,6 +2264,16 @@ export function Catalogue() {
         <Specimen state='Of rows without a mark'>
           <div data-sample='bones-unmarked'>
             <RowBones count={2} marked={false} />
+          </div>
+        </Specimen>
+        <Specimen state='Loading rows with a dot, whose texts wrap'>
+          <div data-sample='bones-dot'>
+            <RowBones
+              count={2}
+              look='wrapped'
+              dotted
+              rows={[{title: 'Example account', value: '50.0%'}]}
+            />
           </div>
         </Specimen>
         <Specimen state='Of rows with a date and cells from 1000 px'>

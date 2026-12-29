@@ -79,7 +79,7 @@ test.describe('statement file uploads on Accounts', () => {
 
     await expect(page.getByRole('heading', {name: 'No accounts yet'})).toBeVisible();
     await expect(
-      page.getByText('Add a statement file from your bank to see its accounts and balances here.'),
+      page.getByText('Add a statement from your bank to see its accounts and balances here.'),
     ).toBeVisible();
     const main = page.getByRole('main');
     await expect(main.getByRole('button', {name: 'Connect a bank'})).toHaveCount(1);

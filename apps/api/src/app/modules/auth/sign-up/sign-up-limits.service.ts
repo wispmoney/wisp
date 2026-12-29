@@ -9,6 +9,7 @@ import {OperatorSettingsService} from '@core/operator-settings/operator-settings
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
 
+import {AfterAnswerService} from '../services/after-answer.service';
 import {isDisposableEmail} from './disposable-email';
 import {SignUpDay} from './sign-up-day.entity';
 
@@ -22,6 +23,7 @@ export class SignUpLimitsService {
 		@InjectDataSource() private readonly dataSource: DataSource,
 		private readonly operatorSettingsService: OperatorSettingsService,
 		private readonly operatorAlertService: OperatorAlertService,
+		private readonly afterAnswer: AfterAnswerService,
 	) {}
 
 	ensureNotDisposable(email: Account['email']): void {
@@ -61,17 +63,17 @@ export class SignUpLimitsService {
 		);
 		if (taken.length === 0) throw signUpPaused();
 		if (taken[0].count === signUpDailyLimit) {
-			await this.operatorAlertService.send(
-				{
-					kind: 'sign-up-paused',
-					subject: SIGN_UP_PAUSED_ALERT_SUBJECT,
-					text: [
-						`Today's sign-ups reached the daily limit of ${signUpDailyLimit}.`,
-						'New sign-ups are refused until midnight, Amsterdam time.',
-					].join('\n'),
-				},
-				now,
-			);
+			const alert = {
+				kind: 'sign-up-paused',
+				subject: SIGN_UP_PAUSED_ALERT_SUBJECT,
+				text: [
+					`Today's sign-ups reached the daily limit of ${signUpDailyLimit}.`,
+					'New sign-ups are refused until midnight, Amsterdam time.',
+				].join('\n'),
+			};
+			this.afterAnswer.run('the alert about paused sign-ups', async () => {
+				await this.operatorAlertService.send(alert, now);
+			});
 		}
 	}
 }
