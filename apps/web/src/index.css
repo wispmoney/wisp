@@ -146,7 +146,7 @@
   --color-positive: #026956;
   --color-positive-quiet: color-mix(in srgb, var(--color-positive) 65%, var(--color-ink-quiet));
   --color-negative: #98411d;
-  --color-attention: #915400;
+  --color-attention: #755c39;
   --color-negative-ground: color-mix(in srgb, var(--color-negative) 7%, var(--color-paper));
   --color-attention-ground: color-mix(in srgb, var(--color-attention) 8%, var(--color-paper));
   --color-action-inverse: #ffa7be;
@@ -2700,7 +2700,7 @@
     --color-bloom-glow: #fd876d;
     --color-positive: #77d9bd;
     --color-negative: #ffac75;
-    --color-attention: #f2c14e;
+    --color-attention: #d7b986;
     --color-action-inverse: #98335a;
     --color-negative-inverse: #98411d;
     --color-shade: #07070955;

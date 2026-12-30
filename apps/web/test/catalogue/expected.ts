@@ -113,10 +113,10 @@ const ROW_SELECTED_PRESS = {
   darkWide: '#392f35',
 };
 const ATTENTION = {
-  light: '#915400',
-  dark: '#f2c14e',
-  lightWide: '#915400',
-  darkWide: '#f2c14e',
+  light: '#755c39',
+  dark: '#d7b986',
+  lightWide: '#755c39',
+  darkWide: '#d7b986',
 };
 
 type Themed = {light: string; dark: string; lightWide: string; darkWide: string};
