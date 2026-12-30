@@ -4,7 +4,7 @@ import {useState} from 'react';
 import {Button, TextLink} from '@/components/core/button';
 import {Choice, ChoiceBones} from '@/components/core/choice';
 import {FailedLoad} from '@/components/core/failed-load';
-import {Layer} from '@/components/core/layer';
+import {Layer, type LayerProps} from '@/components/core/layer';
 import {WordBone} from '@/components/core/line-bone';
 import {StateBlock} from '@/components/core/state-block';
 import {WidestLabel} from '@/components/core/widest-label';
@@ -18,7 +18,7 @@ import {AccountMark} from './account-mark';
 
 type AccountChooserProps = {
   open: boolean;
-  opener: HTMLElement | null;
+  opener: LayerProps['opener'];
   onClose: () => void;
   accounts: ReportAccount[] | undefined;
   failure?: Failure;
