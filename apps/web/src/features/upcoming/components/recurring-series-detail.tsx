@@ -54,7 +54,7 @@ const RISE = {negative: 'text-negative', positive: 'text-positive'} as const;
 
 const weekday = (date: string) => format(parseCalendarDate(date), 'EEE d MMM');
 
-export type PanelBanks = {
+type PanelBanks = {
   of: (item: MonthItem) => string[];
   isLoading: boolean;
   isReading: boolean;
