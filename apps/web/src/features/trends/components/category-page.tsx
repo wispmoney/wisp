@@ -64,7 +64,7 @@ export function CategoryPage({category, search}: {category: string; search: Cate
   return (
     <PageFrame className='mb-6' phoneRow={!wide && title}>
       {isCategory ? (
-        <TrendsGate title={wide && <TitleRow>{title}</TitleRow>}>
+        <TrendsGate title={wide && <TitleRow>{title}</TitleRow>} chosen={search.accounts}>
           <CategoryReport {...{title, category, search, calendar}} onChange={change} />
         </TrendsGate>
       ) : (

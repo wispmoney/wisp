@@ -366,11 +366,11 @@ for (const width of [1000, 1280])
   });
 
 for (const theme of THEMES)
-  test(`in the ${theme} theme, the list of accounts that cover part of a period parts its two groups with a line`, async ({
+  test(`in the ${theme} theme, the list of accounts that start later or have days missing parts its two groups with a line`, async ({
     page,
   }) => {
     await openCatalogue(page, {sections: ['report-scope'], theme});
-    const words = '3 accounts cover only part of this period';
+    const words = '3 accounts start later or have days missing';
     await button(page, words).click();
     const groups = page.getByRole('dialog', {name: words}).getByRole('region');
     await expect(groups).toHaveCount(2);

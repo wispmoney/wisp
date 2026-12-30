@@ -63,7 +63,8 @@ function historyStarts({periods, scope}: ScopedBankBalanceTrend) {
       ?.end;
   return (id: string) => {
     if (!scope.bankAccountIds.includes(id) || isEmpty(id)) return firstKnown(id);
-    return scope.newAccounts.find((one) => one.bankAccountId === id)?.coveredFrom ?? '';
+    const starts = [...scope.newAccounts, ...scope.laterAccounts];
+    return starts.find((one) => one.bankAccountId === id)?.coveredFrom ?? '';
   };
 }
 

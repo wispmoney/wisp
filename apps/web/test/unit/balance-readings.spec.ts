@@ -47,6 +47,7 @@ const trend = (...periods: BankBalanceTrendPeriod[]): ScopedBankBalanceTrend => 
     heldBackBy: [],
     outOfDate: [],
     newAccounts: [],
+    laterAccounts: [],
     missingDays: [],
   },
 });
@@ -316,6 +317,19 @@ test('an account whose history starts later counts as nothing until then, also w
   );
   expect(currency).toBe('GBP');
   expect(days.map(({through}) => through)).toEqual([10000, 15000, 16000]);
+});
+
+test('an account whose data starts after the last counted day leaves the line of the others whole', () => {
+  const answer = trend(
+    period('2026-09-30', null, {one: pounds('100.00'), two: unknown}),
+    period('2026-10-10', null, {one: pounds('110.00'), two: unknown}),
+  );
+  const laterAccounts = [{bankAccountId: 'two', coveredFrom: '2026-10-15'}];
+  const {days} = balanceReadings(
+    {...answer, scope: {...answer.scope, laterAccounts}},
+    {counted: [holds('one', 'GBP', 110), holds('two', 'GBP', 50)]},
+  );
+  expect(days.map(({through}) => through)).toEqual([10000, 11000]);
 });
 
 test('a line whose range starts in a gap between two statements keeps the days of the gap', () => {

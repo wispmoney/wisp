@@ -64,7 +64,12 @@ function ChosenAccounts({
   const {label, full} = labelOf(accounts);
   const chips = useRef<HTMLDivElement>(null);
   return (
-    <div role='group' aria-label='Filters in force' className='flex min-h-control items-center'>
+    <div
+      data-stands
+      role='group'
+      aria-label='Filters in force'
+      className='flex min-h-control items-center'
+    >
       <ChipLine settings={{accounts: full}} chipsRef={chips}>
         <FilterChip
           label={label}

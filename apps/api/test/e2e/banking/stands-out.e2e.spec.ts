@@ -103,6 +103,7 @@ describe('Stands out this month', () => {
 				heldBackBy: [],
 				outOfDate: [],
 				newAccounts: [],
+				laterAccounts: [],
 				missingDays: [],
 			},
 		});

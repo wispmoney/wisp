@@ -1,3 +1,4 @@
+import type {ReportScope} from '@wisp/contracts';
 import {describe, expect, test} from 'vitest';
 
 import {
@@ -14,6 +15,7 @@ import {
   reachableMissingDays,
   startedInWindow,
 } from '../../src/features/banking/utils/scope-notes';
+import {reportScope} from '../data/report-scope.data';
 
 const TODAY = '2026-11-12';
 const NONE: ScopeNotes = {chosen: undefined, behind: [], others: ['Current'], outOfDate: []};
@@ -224,13 +226,13 @@ describe('the note on accounts that joined later', () => {
     expect(coverWords({newAccounts: [savings]})).toBe('Savings counts from 6\u00a0Oct');
     expect(coverWords({newAccounts: [savings, card]})).toBe('2 accounts count from a later date');
     expect(coverGroups({newAccounts: [savings, card]})?.[0].accounts).toEqual([
-      {id: 'Savings', name: 'Savings', detail: 'Counts from 6\u00a0Oct'},
-      {id: 'Card', name: 'Card', detail: 'Counts from 10\u00a0Dec\u00a02025'},
+      {id: 'Savings', name: 'Savings', detail: 'From 6\u00a0Oct'},
+      {id: 'Card', name: 'Card', detail: 'From 10\u00a0Dec\u00a02025'},
     ]);
   });
 });
 
-describe('the one line on accounts that cover only part of a period', () => {
+describe('the one line on accounts that start later or have days missing', () => {
   const from = (bankAccountId: string, coveredFrom = '2026-10-03') => ({
     bankAccountId,
     coveredFrom,
@@ -268,20 +270,20 @@ describe('the one line on accounts that cover only part of a period', () => {
         newAccounts: [from('A'), from('B'), from('C')],
         missingDays: [lacks('D'), lacks('E'), lacks('E', '2026-10-08')],
       },
-      '5 accounts cover only part of this period',
-      ['Count from a later date', 'No data for some days'],
+      '5 accounts start later or have days missing',
+      ['Data starts later', 'No data for some days'],
     ],
     [
       'both kinds with one account in both',
       {newAccounts: [from('A'), from('B')], missingDays: [lacks('B'), lacks('C')]},
-      '3 accounts cover only part of this period',
-      ['Count from a later date', 'No data for some days'],
+      '3 accounts start later or have days missing',
+      ['Data starts later', 'No data for some days'],
     ],
     [
       'one account with both',
       {newAccounts: [from('A')], missingDays: [lacks('A')]},
-      'A covers only part of this period',
-      ['Count from a later date', 'No data for some days'],
+      'A starts later and has days missing',
+      ['Data starts later', 'No data for some days'],
     ],
   ])('%s', (_case, covered, words, titles) => {
     expect(coverWords(covered)).toBe(words);
@@ -295,19 +297,43 @@ describe('the one line on accounts that cover only part of a period', () => {
     };
     expect(coverGroups(covered)?.map(({accounts}) => accounts)).toEqual([
       [
-        {id: 'A', name: 'A', detail: '3\u00a0Oct'},
-        {id: 'B', name: 'B', detail: '10\u00a0Dec\u00a02025'},
+        {id: 'A', name: 'A', detail: 'From 3\u00a0Oct'},
+        {id: 'B', name: 'B', detail: 'From 10\u00a0Dec\u00a02025'},
       ],
       [{id: 'B', name: 'B', detail: '5\u00a0Oct, 8\u00a0Oct'}],
     ]);
   });
 
-  test('an account joins inside a period after its first day, unless all the data starts with it', () => {
-    const newAccounts = [from('A', '2026-09-20'), from('B', '2026-10-01'), from('C')];
-    const scope = {from: '2026-10-01', newAccounts, outOfDate: []};
-    expect(joinedInside({...scope, bankAccountIds: ['A', 'B', 'C']})).toEqual([from('C')]);
-    const alone = {...scope, bankAccountIds: ['C'], newAccounts: [from('C')]};
-    expect(joinedInside(alone)).toEqual([]);
+  test.each<[string, Partial<ReportScope>, string[]]>([
+    ['one that started before the period', {newAccounts: [from('A', '2026-09-20')]}, []],
+    ['one that started on its first day', {newAccounts: [from('A', '2026-10-01')]}, []],
+    ['one that started inside it', {newAccounts: [from('A')]}, ['A']],
+    ['the only one', {bankAccountIds: ['A'], newAccounts: [from('A')]}, []],
+    [
+      'the only one beside one without data',
+      {newAccounts: [from('A')], outOfDate: [empty('B')]},
+      [],
+    ],
+    [
+      'the only one beside one that starts after the period',
+      {newAccounts: [from('A')], laterAccounts: [from('B', '2026-11-05')]},
+      [],
+    ],
+    [
+      'two, with which all the data starts',
+      {newAccounts: [from('A'), from('B', '2026-10-05')]},
+      ['B'],
+    ],
+    [
+      'one that starts after the last counted day',
+      {newAccounts: [], laterAccounts: [from('B', '2026-10-15')]},
+      [],
+    ],
+  ])('named as starting later: %s', (_kind, facts, named) => {
+    const scope = {...reportScope('2026-10-01', '2026-10-31', ['A', 'B']), ...facts};
+    expect(joinedInside(scope)).toEqual(
+      scope.newAccounts.filter(({bankAccountId}) => named.includes(bankAccountId)),
+    );
   });
 
   test('the data dates tell which chosen accounts join during a period, not those its data starts with', () => {
@@ -320,8 +346,16 @@ describe('the one line on accounts that cover only part of a period', () => {
     });
     const all = [account('A', '2024-03-05'), account('B', '2025-06-09'), account('C', null)];
     const long = {start: '2007-01-01', end: '2026-12-31'};
-    expect(joinedDuring(all, undefined, long)).toEqual([from('B', '2025-06-09')]);
-    expect(joinedDuring(all, ['B', 'C'], long)).toEqual([]);
-    expect(joinedDuring(all, undefined, {start: '2026-01-01', end: '2026-12-31'})).toEqual([]);
+    expect(joinedDuring(all, undefined, long, TODAY)).toEqual([from('B', '2025-06-09')]);
+    expect(joinedDuring(all, ['B', 'C'], long, TODAY)).toEqual([]);
+    const year = {start: '2024-01-01', end: '2024-12-31'};
+    expect(joinedDuring(all, undefined, year, TODAY)).toEqual([]);
+    const late = [...all, account('D', '2026-11-05')];
+    expect(joinedDuring(late, undefined, {start: '2026-11-01', end: '2026-11-30'}, TODAY)).toEqual(
+      [],
+    );
+    expect(joinedDuring(all, undefined, {start: '2026-01-01', end: '2026-12-31'}, TODAY)).toEqual(
+      [],
+    );
   });
 });

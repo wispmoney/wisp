@@ -402,8 +402,8 @@ test('several accounts that joined later get one line on Home and in a category,
     await page.goto(path);
     await line.click();
     await expect(list.getByRole('listitem')).toHaveText([
-      'New accountCounts from 6 Oct',
-      'New savingsCounts from 9 Oct',
+      'New accountFrom 6 Oct',
+      'New savingsFrom 9 Oct',
     ]);
     await page.keyboard.press('Escape');
     await expect(line).toBeFocused();

@@ -486,8 +486,13 @@ export type ReportScope = {
 	 * their covered days ends the count. `coveredThrough` is null for an account without data.
 	 */
 	outOfDate: Array<{bankAccountId: string; coveredThrough: string | null}>;
-	/** The accounts whose first covered day is in the period, or between it and the start of the oldest one compared with. */
+	/**
+	 * The accounts whose first covered day is one of the days counted, up to `through`, or lies between them and the start
+	 * of the oldest period compared with.
+	 */
 	newAccounts: Array<{bankAccountId: string; coveredFrom: string}>;
+	/** The accounts whose first covered day is after the last day counted: they are in no figure of the period. */
+	laterAccounts: Array<{bankAccountId: string; coveredFrom: string}>;
 	/**
 	 * The runs of days inside the period missing between an account's first covered day and its last, none after the last day the accounts all cover. With
 	 * any, both sides count and nothing is compared. Days before an account's first or after an out-of-date account's last

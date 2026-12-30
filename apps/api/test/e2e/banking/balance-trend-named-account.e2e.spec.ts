@@ -63,6 +63,7 @@ describe('Balance trend of one named account', () => {
 				heldBackBy: [{bankAccountId: hidden, coveredThrough: '2026-10-15'}],
 				outOfDate: [],
 				newAccounts: [{bankAccountId: hidden, coveredFrom: '2026-08-10'}],
+				laterAccounts: [],
 				missingDays: [],
 			});
 

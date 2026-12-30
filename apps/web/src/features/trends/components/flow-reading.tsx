@@ -10,7 +10,7 @@ import type {Against} from '@/features/banking/utils/against';
 import {reportLineRoom} from '@/features/banking/utils/line-room';
 import {noTotal} from '@/features/banking/utils/missing-rates';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
-import {missingOn} from '@/features/banking/utils/scope-notes';
+import {joinedInside, missingOn} from '@/features/banking/utils/scope-notes';
 import {comparedPeriod, nameUntil, totalColumn} from '@/features/banking/utils/shown-period';
 import {comparedPace, flowLinks, newAccountsOf} from '@/features/banking/utils/spending-days';
 import {uncomparedIn} from '@/features/banking/utils/uncompared';
@@ -149,6 +149,7 @@ export function FlowReading({flow, ...figures}: ReadingProps & {flow: Flow}) {
               : `Your data ends on ${longDayLabel(through)}`
           }
           missingDays={pace.scope.missingDays}
+          newAccounts={joinedInside(pace.scope)}
           names={notes.names}
         />
       );

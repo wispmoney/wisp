@@ -14,8 +14,13 @@ import {OutlinePlace} from '@/components/shared/outline';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
 import type {useSpendingNotes} from '@/features/banking/api/use-spending-notes';
 import {CoverNote} from '@/features/banking/components/cover-note';
-import {Comparison, DELTA, DeltaRoom} from '@/features/banking/components/spending-comparison';
-import type {MissingRuns} from '@/features/banking/utils/scope-notes';
+import {
+  type AccountStarts,
+  Comparison,
+  DELTA,
+  DeltaRoom,
+} from '@/features/banking/components/spending-comparison';
+import {type MissingRuns, joinedInside} from '@/features/banking/utils/scope-notes';
 import type {Calendar, ShownPeriod} from '@/features/banking/utils/shown-period';
 import type {Uncompared} from '@/features/banking/utils/uncompared';
 import type {Failure} from '@/hooks/use-held-failure';
@@ -100,6 +105,7 @@ export function ReportDelta({
   const shared = {today, room, missingRooms, names, currency};
   const balance = balanceAgainstOf(figures, lastDay);
   const missingDays = pace?.scope.missingDays ?? [];
+  const joined = room.flatMap(({scope}) => joinedInside(scope));
   const longestRuns = (choice.accounts ?? [...accountNames.keys()]).map((bankAccountId) => [
     {bankAccountId, ...LONGEST_RUN},
   ]);
@@ -140,11 +146,13 @@ export function ReportDelta({
             names={() => 'Example current account'}
           />
         </p>,
-        ...[missingDays, ...missingRooms, ...longestRuns].map((days, i) => (
-          <p key={`ended-${i}`} className={DELTA}>
-            <UnfinishedNote text={comparedOnceEnded(period)} missingDays={days} names={names} />
-          </p>
-        )),
+        ...[missingDays, ...missingRooms, ...longestRuns]
+          .flatMap((missingDays) => [{missingDays}, {missingDays, newAccounts: joined}])
+          .map((covered, i) => (
+            <p key={`ended-${i}`} className={DELTA}>
+              <UnfinishedNote text={comparedOnceEnded(period)} {...covered} names={names} />
+            </p>
+          )),
       ]}
     >
       {children}
@@ -192,18 +200,20 @@ export function EarlierDelta({
 export function UnfinishedNote({
   text,
   missingDays,
+  newAccounts = [],
   names,
 }: {
   text: string;
   missingDays: MissingRuns;
+  newAccounts?: AccountStarts;
   names: (id: string) => string;
 }) {
   return (
     <>
       <span>{text}</span>{' '}
-      {missingDays.length > 0 && (
+      {missingDays.length + newAccounts.length > 0 && (
         <span className='basis-full'>
-          <CoverNote missingDays={missingDays} names={names} />
+          <CoverNote {...{missingDays, newAccounts, names}} />
         </span>
       )}
     </>

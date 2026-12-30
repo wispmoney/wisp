@@ -274,7 +274,7 @@ export function CategoryReport({
   };
 
   const currency = reporting.data?.currency ?? 'EUR';
-  const joined = joinedDuring(coverage.data?.accounts ?? [], accounts, period);
+  const joined = joinedDuring(coverage.data?.accounts ?? [], accounts, period, today);
   const waiting = {period, calendar, currency, joined, names};
   const content = () => {
     if (isTogether) return <LoadingCategorySpending {...waiting} isRoomKnown={false} />;
@@ -317,16 +317,14 @@ export function CategoryReport({
             {strip}
             <div className='flex flex-col gap-8'>
               <section aria-label='Spending' data-opener-part={PART} className='@container'>
-                {!isTogether && (
-                  <SpendingNotes
-                    part={PART}
-                    allFocus={ACCOUNTS_BUTTON}
-                    counted={failed ? undefined : counted}
-                    reachable={failed ? [] : reachable}
-                    chosen={accounts}
-                    names={names}
-                  />
-                )}
+                <SpendingNotes
+                  part={PART}
+                  allFocus={ACCOUNTS_BUTTON}
+                  counted={isTogether || failed ? undefined : counted}
+                  reachable={isTogether || failed ? [] : reachable}
+                  chosen={accounts}
+                  names={names}
+                />
                 {content()}
               </section>
               {hasSide && lists()}

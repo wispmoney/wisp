@@ -19,6 +19,13 @@ export type ScopeNotes = {
   outOfDate: OutOfDate[];
 };
 
+export const choiceAlone = (chosen: string[]): ScopeNotes => ({
+  chosen,
+  behind: [],
+  others: [],
+  outOfDate: [],
+});
+
 const idsOf = (accounts: readonly {bankAccountId: string}[]) =>
   accounts.map(({bankAccountId}) => bankAccountId);
 
@@ -174,12 +181,12 @@ function newAccountsWords(accounts: NewAccount[], names: Names, today: string) {
 const listedNewAccounts = (
   accounts: NewAccount[],
   names: ListNames,
-  detailOf: (account: NewAccount) => string,
+  today: string,
 ): ListedAccount[] =>
   accounts.map((account) => ({
     id: account.bankAccountId,
     name: names(account.bankAccountId),
-    detail: detailOf(account),
+    detail: `From ${firstDayOf(account, today)}`,
   }));
 
 export type PartlyCovered = {
@@ -199,13 +206,15 @@ export function coverNote(
   if (newAccounts.length > 0 && missingDays.length > 0) {
     const ids = [...new Set([...idsOf(newAccounts), ...idsOf(missingDays)])];
     const id = onlyItem(ids);
-    const who = id === undefined ? `${ids.length} accounts cover` : `${names(id)} covers`;
     return {
-      words: `${who} only part of this period`,
+      words:
+        id === undefined
+          ? `${ids.length} accounts start later or have days missing`
+          : `${names(id)} starts later and has days missing`,
       groups: (listNames) => [
         {
-          title: 'Count from a later date',
-          accounts: listedNewAccounts(newAccounts, listNames, (one) => firstDayOf(one, today)),
+          title: 'Data starts later',
+          accounts: listedNewAccounts(newAccounts, listNames, today),
         },
         {title: 'No data for some days', accounts: missing(listNames)},
       ],
@@ -218,11 +227,7 @@ export function coverNote(
         newAccounts.length > 1
           ? (listNames) => [
               {
-                accounts: listedNewAccounts(
-                  newAccounts,
-                  listNames,
-                  (one) => `Counts from ${firstDayOf(one, today)}`,
-                ),
+                accounts: listedNewAccounts(newAccounts, listNames, today),
               },
             ]
           : undefined,
@@ -234,12 +239,21 @@ export function coverNote(
   };
 }
 
-type StartedAccounts = Pick<ReportScope, 'bankAccountIds' | 'newAccounts' | 'outOfDate'>;
+type StartedAccounts = Pick<
+  ReportScope,
+  'bankAccountIds' | 'newAccounts' | 'laterAccounts' | 'outOfDate'
+>;
 
-export function joinedAccounts({bankAccountIds, newAccounts, outOfDate}: StartedAccounts) {
+export function joinedAccounts({
+  bankAccountIds,
+  newAccounts,
+  laterAccounts,
+  outOfDate,
+}: StartedAccounts) {
   const [firstStart = ''] = newAccounts.map(({coveredFrom}) => coveredFrom).sort();
   const empty = outOfDate.filter(({coveredThrough}) => coveredThrough === null);
-  const isEveryStartNew = newAccounts.length + empty.length === bankAccountIds.length;
+  const isEveryStartNew =
+    newAccounts.length + laterAccounts.length + empty.length === bankAccountIds.length;
   const dataStart = isEveryStartNew ? firstStart : '';
   return newAccounts.filter(({coveredFrom}) => coveredFrom > dataStart);
 }
@@ -254,15 +268,18 @@ export function joinedDuring(
   covered: readonly DataCoverageAccount[],
   chosen: string[] | undefined,
   {start, end}: {start: string; end: string},
+  today: string,
 ) {
   const counted = covered.filter(({bankAccountId}) => !chosen || chosen.includes(bankAccountId));
+  const [late] = notesOf(covered, chosen, today, end < today ? end : today).behind;
+  const through = late?.coveredThrough ?? end;
+  const starts = counted.flatMap(({bankAccountId, coveredFrom}) =>
+    coveredFrom ? [{bankAccountId, coveredFrom}] : [],
+  );
   return joinedAccounts({
     bankAccountIds: idsOf(counted),
-    newAccounts: counted.flatMap(({bankAccountId, coveredFrom}) =>
-      coveredFrom && coveredFrom > start && coveredFrom <= end
-        ? [{bankAccountId, coveredFrom}]
-        : [],
-    ),
+    newAccounts: starts.filter(({coveredFrom}) => coveredFrom > start && coveredFrom <= through),
+    laterAccounts: starts.filter(({coveredFrom}) => coveredFrom > through),
     outOfDate: counted.filter(({coveredThrough}) => coveredThrough === null),
   });
 }

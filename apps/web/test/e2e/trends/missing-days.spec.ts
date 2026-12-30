@@ -193,19 +193,24 @@ for (const {width, text} of [
     await setTextSize(page, text);
     const chosen = (ids: string[]) =>
       `interval=month&period=2026-10-01&accounts=${encodeURIComponent(JSON.stringify(ids))}`;
-    const line = page.getByRole('main').getByRole('button', {name: /only part of this period$/});
-    const list = page.getByRole('dialog', {name: /only part of this period$/});
-    for (const path of ['/trends?', '/trends/categories/UNCATEGORIZED?']) {
+    const line = page.getByRole('main').getByRole('button', {name: /start later or have days missing$/});
+    const list = page.getByRole('dialog', {name: /start later or have days missing$/});
+    for (const path of [
+      '/trends?',
+      '/trends?view=income&',
+      '/trends?view=left-over&',
+      '/trends/categories/UNCATEGORIZED?',
+    ]) {
       await page.goto(`${path}${chosen(accounts)}`);
-      await expect(line).toHaveText('2 accounts cover only part of this period');
+      await expect(line).toHaveText('2 accounts start later or have days missing');
       await expect(page.getByRole('button', {name: /count from|some days/})).toHaveCount(0);
       await line.click();
       await expect(list.getByRole('heading', {level: 3})).toHaveText([
-        'Count from a later date',
+        'Data starts later',
         'No data for some days',
       ]);
       await expect(list.getByRole('listitem')).toHaveText([
-        `${LONG_NAMES[1]}3 Oct`,
+        `${LONG_NAMES[1]}From 3 Oct`,
         `${LONG_NAMES[0]}${DAYS[0]}`,
         `${LONG_NAMES[1]}${DAYS[1]}`,
       ]);

@@ -451,6 +451,7 @@ const ACCOUNTS: ReportAccount[] = [
   {id: 'card', name: 'Shared card', bankName: null, currency: 'EUR', freshness: 'Imported'},
   {id: 'long', name: LONG_NAME, bankName: null, currency: 'EUR', freshness: 'Imported'},
 ];
+const ACCOUNT_NAMES = new Map(ACCOUNTS.map(({id, name}) => [id, name]));
 const nameOf = (id: string) => ACCOUNTS.find((account) => account.id === id)!.name;
 const nothing = () => undefined;
 const TODAY = '2026-10-12';
@@ -762,7 +763,7 @@ export function ReportParts() {
                   shown={notes}
                   reachable={[]}
                   choice={{
-                    labelOf: (ids) => accountsLabel(ids, ACCOUNTS),
+                    labelOf: (ids) => accountsLabel(ids, ACCOUNT_NAMES),
                     onEdit: nothing,
                     onShowAll: nothing,
                     onLeaveOut: nothing,

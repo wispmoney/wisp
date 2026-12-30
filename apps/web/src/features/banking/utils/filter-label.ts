@@ -16,9 +16,9 @@ export function severalLabel(
   };
 }
 
-export const accountsLabel = (chosen: string[], accounts: readonly {id: string; name: string}[]) =>
+export const accountsLabel = (chosen: string[], names: ReadonlyMap<string, string>) =>
   severalLabel(
-    accounts.filter(({id}) => chosen.includes(id)).map(({name}) => name),
+    [...names].filter(([id]) => chosen.includes(id)).map(([, name]) => name),
     chosen.length,
     ['bank account', 'bank accounts'],
   );

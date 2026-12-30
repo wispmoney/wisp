@@ -8,7 +8,7 @@ import {FailedLoad} from '@/components/core/failed-load';
 import {BoneOver, WordBone} from '@/components/core/line-bone';
 import {TitleLine} from '@/components/core/title-line';
 import {ClosingRoom} from '@/components/shared/closing-room';
-import {PERIOD_BUTTON, PeriodStepper} from '@/features/banking/components/period-stepper';
+import {PeriodStepper} from '@/features/banking/components/period-stepper';
 import type {AccountStarts} from '@/features/banking/components/spending-comparison';
 import {SpendingNotes} from '@/features/banking/components/spending-notes';
 import {SpendingReading} from '@/features/banking/components/spending-reading';
@@ -26,6 +26,7 @@ import {type FigureText, longestOf} from '@/utils/figure-text';
 import {centsMoney} from '@/utils/money';
 
 import {usePrefetchSpending} from '../api/use-home-reads';
+import {ALL_FOCUS} from '../utils/all-focus';
 import {type CountedDays, type PeriodDays, countedDays} from '../utils/counted-days';
 import type {HomeSearch} from '../utils/home-search';
 import type {RoomKey} from '../utils/section-counts';
@@ -119,7 +120,7 @@ export function SpendingPanel({
       <RememberedRoom as={remembersAs.notes} isRemembered={isRemembered} height={rooms.notes}>
         <SpendingNotes
           part='spending'
-          allFocus={{part: 'spending', name: PERIOD_BUTTON}}
+          allFocus={ALL_FOCUS}
           counted={failed || hasNoneAtAll ? undefined : shown}
           reachable={failed || hasNoneAtAll ? [] : reachable}
           chosen={search.accounts}

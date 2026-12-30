@@ -274,6 +274,8 @@ export function commonDayReport(
 			const {through, missingDays} = count(period);
 			const elapsed = period.end < asOf ? period.end : asOf;
 			const oldest = oldestStart ?? period.start;
+			const lastDay = through ?? lastCoveredDay ?? BEFORE_EVERY_DATE;
+			const starts = covered.map(({bankAccountId, coveredFrom}) => ({bankAccountId, coveredFrom}));
 			return {
 				bankAccountIds,
 				from: period.start,
@@ -286,9 +288,10 @@ export function commonDayReport(
 				outOfDate: accounts
 					.filter(({bankAccountId}) => !inDateIds.has(bankAccountId))
 					.map(({bankAccountId, ranges}) => ({bankAccountId, coveredThrough: ranges.at(-1)?.to ?? null})),
-				newAccounts: covered.flatMap(({bankAccountId, coveredFrom}) =>
-					oldest && coveredFrom > oldest && coveredFrom <= period.end ? [{bankAccountId, coveredFrom}] : [],
+				newAccounts: starts.filter(
+					({coveredFrom}) => oldest !== null && coveredFrom > oldest && coveredFrom <= lastDay,
 				),
+				laterAccounts: starts.filter(({coveredFrom}) => coveredFrom > lastDay),
 				missingDays,
 			};
 		},

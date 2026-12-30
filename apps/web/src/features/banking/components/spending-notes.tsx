@@ -2,9 +2,8 @@ import type {ScopedSpendingPace} from '@wisp/contracts';
 
 import {type Opener, useLeavePage} from '@/hooks/use-opener';
 
-import {useActiveBankAccounts} from '../api/use-active-bank-accounts';
-import {accountsLabel} from '../utils/filter-label';
-import {type ScopeNotes, shownNotes} from '../utils/scope-notes';
+import {useAccountsLabel} from '../api/use-accounts-label';
+import {type ScopeNotes, choiceAlone, shownNotes} from '../utils/scope-notes';
 import {AccountsChoice} from './accounts-choice';
 import {CHOSEN_ACCOUNTS, ReportNotes} from './report-notes';
 
@@ -28,7 +27,7 @@ export function SpendingNotes({
   names: (id: string) => string;
 }) {
   const leave = useLeavePage();
-  const {accounts} = useActiveBankAccounts();
+  const labelOf = useAccountsLabel();
   const chip = {part, name: CHOSEN_ACCOUNTS};
   const scopeTo = (next: string[] | undefined, from: Opener) =>
     leave(from, {
@@ -41,11 +40,11 @@ export function SpendingNotes({
     <AccountsChoice chosen={chosen} onChoose={(next) => scopeTo(next, chip)}>
       {(open) => (
         <ReportNotes
-          shown={counted && shownNotes(counted.scope, chosen)}
+          shown={counted ? shownNotes(counted.scope, chosen) : chosen && choiceAlone(chosen)}
           reachable={reachable}
           names={names}
           choice={{
-            labelOf: (ids) => accountsLabel(ids, accounts),
+            labelOf,
             onEdit: open,
             onLeaveOut: (rest) => scopeTo(rest, {part, name: 'leave-out'}),
             onShowAll: () => scopeTo(undefined, chip),
@@ -53,5 +52,29 @@ export function SpendingNotes({
         />
       )}
     </AccountsChoice>
+  );
+}
+
+const NO_NAMES = () => '';
+
+export function ChoiceInForce({
+  chosen,
+  ...place
+}: {
+  part: string;
+  allFocus: Opener;
+  chosen: string[] | undefined;
+}) {
+  if (!chosen) return null;
+  return (
+    <div data-opener-part={place.part}>
+      <SpendingNotes
+        {...place}
+        chosen={chosen}
+        counted={undefined}
+        reachable={[]}
+        names={NO_NAMES}
+      />
+    </div>
   );
 }

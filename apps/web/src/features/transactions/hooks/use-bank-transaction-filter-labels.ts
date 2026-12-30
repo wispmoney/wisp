@@ -1,6 +1,6 @@
 import {BANK_TRANSACTION_UNCATEGORIZED} from '@wisp/contracts';
 
-import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
+import {useAccountsLabel} from '@/features/banking/api/use-accounts-label';
 import {useGetTags} from '@/features/banking/api/use-notes-and-tags';
 import {
   BANK_TRANSACTION_CATEGORY_LABELS,
@@ -15,12 +15,7 @@ import {
   CATEGORY_STATUS_LABELS,
   isFilterSet,
 } from '@/features/banking/utils/drill-filters';
-import {
-  type ChipLabel,
-  accountsLabel,
-  oneLabel,
-  severalLabel,
-} from '@/features/banking/utils/filter-label';
+import {type ChipLabel, oneLabel, severalLabel} from '@/features/banking/utils/filter-label';
 import {formatBankTransactionCategorySource} from '@/features/banking/utils/formatters';
 import type {Calendar} from '@/features/banking/utils/shown-period';
 import {useMerchantName} from '@/features/merchants/api/use-merchant-name';
@@ -57,7 +52,7 @@ export function useBankTransactionFilterLabels(
   today: string,
 ) {
   const startDay = useMonthStartDay();
-  const {accounts} = useActiveBankAccounts();
+  const labelOfAccounts = useAccountsLabel();
   const reportingCurrency = useReportingCurrency().data?.currency;
   const currency = reportingCurrency ?? 'main currency';
   const {tags} = useGetTags();
@@ -92,7 +87,7 @@ export function useBankTransactionFilterLabels(
       ),
     );
   if (filters.bankAccountIds?.length)
-    chips.push({key: 'bankAccountIds', ...accountsLabel(filters.bankAccountIds, accounts)});
+    chips.push({key: 'bankAccountIds', ...labelOfAccounts(filters.bankAccountIds)});
   if (filters.categorySources?.length)
     chips.push(
       several(

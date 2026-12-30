@@ -14,6 +14,8 @@ export type Measured = Partial<{
   paddingBottom: number;
   marginLeft: number;
   marginTop: number;
+  top: number;
+  left: number;
   marginRight: number;
   backgroundSize: string;
   borderTopWidth: number;
@@ -849,7 +851,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'icon-chosen',
       part: '::before',
-      both: {top: 4, right: 4, bottom: 4, left: 4, borderRadius: '999px'},
+      both: {top: 4, left: 4, borderRadius: '999px'},
       wide: {borderRadius: '12px'},
       ...paint('backgroundColor', TINT),
     },
