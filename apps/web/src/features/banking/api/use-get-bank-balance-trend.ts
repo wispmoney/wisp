@@ -23,7 +23,7 @@ const balanceTrendQueryOptions = (
         '/bank-transactions/balance-trend',
         asOf,
         {accounts: onlyAccount ? [onlyAccount] : accounts, period: undefined},
-        {interval, from, to, ...(onlyAccount && {outOfDate: 'carryOn'})},
+        {interval, from, to, afterCoveredDays: 'carryOn'},
       ),
     refetchInterval: BALANCE_TREND_REFRESH_MS,
     staleTime: BALANCE_TREND_REFRESH_MS,

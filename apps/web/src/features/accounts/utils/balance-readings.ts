@@ -7,7 +7,7 @@ import {
   unknownIn,
   withoutRate,
 } from '@/features/banking/utils/known-accounts';
-import type {ReadingDay} from '@/features/banking/utils/reading-days';
+import {type ReadingDay, lastCovered} from '@/features/banking/utils/reading-days';
 import {toCents} from '@/utils/money';
 
 export type CountedAccount = {id: string; currency: string; amountNow: number | null};
@@ -86,12 +86,10 @@ export function balanceReadings(
   {
     counted,
     now,
-    coveredThrough,
     runningSince,
   }: {
     counted: CountedAccount[];
     now?: BalanceNow;
-    coveredThrough?: string | null;
     runningSince?: string;
   },
 ) {
@@ -99,6 +97,7 @@ export function balanceReadings(
     ? lineCurrency(trend, counted, now)
     : {currency: null, isOwn: false};
   const startOf = trend && historyStarts(trend);
+  const coveredThrough = trend?.scope.heldBackBy[0]?.coveredThrough;
   const countedIds = counted.map(({id}) => id);
   const all = (trend?.periods ?? []).map((period): Point => {
     const accounts = balancesOf(period, countedIds);
@@ -132,6 +131,7 @@ export function balanceReadings(
   });
   const first = all.findIndex(({day, hasGap}) => day.known || day.lacksRate || hasGap);
   const points = first < 0 ? [] : all.slice(first);
+  const covered = lastCovered(points.map(({day}) => day));
   const known = points.filter(({day}) => day.known);
   const latest = known.pop();
   const start = known.find(
@@ -175,12 +175,13 @@ export function balanceReadings(
     currency,
     days,
     mostToSay: Math.max(Math.abs(now?.cents ?? 0), ...changes),
+    covered,
     since: start?.day.date,
     noRateAfter,
     atRest,
     on: ({date, through, compared, carriedFrom}: BalanceLineDay): BalanceReading => ({
       date: carriedFrom ?? date,
-      cents: through,
+      cents: carriedFrom && covered ? covered.through : through,
       currency,
       change: carriedFrom ? undefined : change(compared),
       noDataAfter: carriedFrom,

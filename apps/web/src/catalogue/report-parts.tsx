@@ -58,7 +58,7 @@ function carriedOn(points: LinePoint[]) {
   const lastCovered = points[LAST_COVERED];
   return points.map((point, index) =>
     lastCovered && index > LAST_COVERED
-      ? {...point, value: lastCovered.value, carriedFrom: lastCovered.label}
+      ? {...point, value: lastCovered.value, isCarried: true}
       : point,
   );
 }
@@ -128,7 +128,7 @@ function LineSpecimen({
   const at = read ?? rest;
   const point = points[at];
   const amount = typeof point?.value === 'number' ? centsMoney(point.value, 'EUR') : 'no data';
-  const said = point?.carriedFrom ? `no data after ${point.carriedFrom}` : amount;
+  const said = point?.isCarried ? `no data after ${points[LAST_COVERED]?.label}` : amount;
   return (
     <LineChart
       points={points}

@@ -7,7 +7,11 @@ import {
 } from '../../src/features/accounts/utils/balance-readings';
 import {accountsTotal} from '../../src/features/banking/utils/account-groups';
 import {ownerMonthStart} from '../../src/features/banking/utils/owner-months';
-import {changesOf, lastCoveredPeriod} from '../../src/features/banking/utils/reading-days';
+import {
+  changesOf,
+  lastCoveredPeriod,
+  placesOf,
+} from '../../src/features/banking/utils/reading-days';
 
 type Account = Partial<BankBalanceTrendPeriod['accounts'][number]>;
 
@@ -49,6 +53,15 @@ const withNew = (
   answer: ScopedBankBalanceTrend,
   newAccounts: ReportScope['newAccounts'],
 ): ScopedBankBalanceTrend => ({...answer, scope: {...answer.scope, newAccounts}});
+
+const behind = (
+  answer: ScopedBankBalanceTrend,
+  bankAccountId: string,
+  coveredThrough: string,
+): ScopedBankBalanceTrend => ({
+  ...answer,
+  scope: {...answer.scope, heldBackBy: [{bankAccountId, coveredThrough}]},
+});
 
 const has = (amount: string): Account => ({balance: amount, ownBalance: amount});
 const unknown: Account = {unknown: true};
@@ -212,10 +225,7 @@ test("an account's line is in its own currency, starts with its history, keeps l
     [{bankAccountId: 'mine', coveredFrom: '2026-08-10'}],
   );
   const mine = {counted: [holds('mine', 'GBP', -40.05)], runningSince: '2026-11-01'};
-  const {days, since, currency, on} = balanceReadings(months, {
-    ...mine,
-    coveredThrough: '2026-10-31',
-  });
+  const {days, since, currency, on} = balanceReadings(behind(months, 'mine', '2026-10-31'), mine);
   expect(currency).toBe('GBP');
   expect(days.map(({date, through, carriedFrom}) => [date, through, carriedFrom])).toEqual([
     ['2026-08-31', 120050, undefined],
@@ -229,7 +239,7 @@ test("an account's line is in its own currency, starts with its history, keeps l
     {date: '2026-10-31', cents: -4005, noDataAfter: '2026-10-31', change: undefined},
   ]);
   const linkedFrom = (coveredThrough: string) => {
-    const covered = balanceReadings(months, {...mine, coveredThrough}).days;
+    const covered = balanceReadings(behind(months, 'mine', coveredThrough), mine).days;
     return covered.slice(-2).map((day) => {
       const {from, date, isRunning} = lastCoveredPeriod(covered, day, (date) =>
         ownerMonthStart(date, 25),
@@ -251,12 +261,42 @@ test("an account's line is in its own currency, starts with its history, keeps l
   ]);
   expect(balanceReadings(months, mine).days.some(({carriedFrom}) => carriedFrom)).toBe(false);
   const afterwards = balanceReadings(
-    trend(period('2026-10-31', null, own('-40.05')), period('2026-11-26', null, own('-40.05'))),
-    {...mine, now: {cents: -4005, currency: 'GBP'}, coveredThrough: '2026-09-12'},
+    behind(
+      trend(period('2026-10-31', null, own('-40.05')), period('2026-11-26', null, own('-40.05'))),
+      'mine',
+      '2026-09-12',
+    ),
+    {...mine, now: {cents: -4005, currency: 'GBP'}},
   );
   expect(afterwards.since).toBeUndefined();
   expect(afterwards.atRest).toEqual({cents: -4005, currency: 'GBP', noDataAfter: '2026-09-12'});
   expect(balanceReadings(months, {counted: [holds('missing', 'GBP')]}).days).toEqual([]);
+});
+
+test('a total goes on to today after the day one account stops, and a point after that day reads that day', () => {
+  const amounts = (one: string) => ({one: has(one), two: has('20.00')});
+  const {days, covered, on, atRest} = balanceReadings(
+    behind(
+      trend(
+        period('2026-10-31', '30.00', amounts('10.00')),
+        period('2026-11-13', '35.00', amounts('15.00')),
+        {...period('2026-11-26', '90.00', amounts('70.00')), start: '2026-11-14'},
+      ),
+      'two',
+      '2026-11-13',
+    ),
+    {counted: SHOWN, now: {cents: 9000, currency: 'EUR'}, runningSince: '2026-11-01'},
+  );
+  expect(covered).toMatchObject({date: '2026-11-13', through: 3500, isRunning: true});
+  expect(days.map(({through, carriedFrom}) => [through, carriedFrom])).toEqual([
+    [3000, undefined],
+    [3500, undefined],
+    [9000, '2026-11-13'],
+  ]);
+  expect(placesOf(days, (date) => `${date.slice(0, 7)}-01`)).toEqual([0, 0.5, 1]);
+  expect(placesOf(days, String)).toEqual([0, 1, 2]);
+  expect(on(days[2])).toMatchObject({date: '2026-11-13', cents: 3500, noDataAfter: '2026-11-13'});
+  expect(atRest).toMatchObject({cents: 9000, change: {cents: 3000, since: '2026-10-31'}});
 });
 
 test('an account whose history starts later counts as nothing until then, also without an exchange rate', () => {

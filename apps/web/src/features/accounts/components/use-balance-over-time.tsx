@@ -1,4 +1,4 @@
-import type {ReactNode} from 'react';
+import {type ReactNode, useMemo} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {HoldRoom} from '@/components/core/hold-room';
@@ -72,18 +72,18 @@ export function useBalanceOverTime({
   const accepted = useFiguresCurrencyAccepted();
   const trend = onlyAccount || accepted(read.data?.baseCurrency) ? read.data : undefined;
   const failure = useHeldFailure(read, {scope: `${range} ${today}`});
-  const lastCovered = onlyAccount && trend?.scope.outOfDate[0]?.coveredThrough;
-  const periodStart =
-    interval === 'day' ? undefined : (date: string) => ownerMonthStart(date, startDay);
+  const periodStart = useMemo(
+    () => (interval === 'day' ? undefined : (date: string) => ownerMonthStart(date, startDay)),
+    [interval, startDay],
+  );
   const readings = balanceReadings(trend, {
     counted,
     now,
-    coveredThrough: lastCovered,
     runningSince: periodStart?.(today) ?? today,
   });
-  const {currency, days, since, noRateAfter} = readings;
+  const {currency, days, covered, since, noRateAfter} = readings;
   const lastWithTotal = noRateAfter && days.find(({date}) => date === noRateAfter.date);
-  const readDay = useReadDay(days, lastWithTotal ?? null, pickedDay, {picksRest: true});
+  const readDay = useReadDay(days, lastWithTotal ?? covered ?? null, pickedDay, {picksRest: true});
   const day = readDay.isRead ? days.find(({date}) => date === readDay.day?.date) : undefined;
   const reading = day ? readings.on(day) : readings.atRest;
   const isKnownAtAll = days.some(({known}) => known);
@@ -151,7 +151,7 @@ export function useBalanceOverTime({
       }}
       isDated={interval !== 'day'}
       periodStart={periodStart}
-      isRunning={days[days.length - 1]?.isRunning}
+      isRunning={covered?.isRunning}
       nameOf={dateLabel}
       zero='when-near'
       pageStep={interval === 'day' ? 7 : undefined}

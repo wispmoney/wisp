@@ -44,6 +44,7 @@ export type Report = {
 export type ScopedReport = Report & {
 	bankAccountIds: readonly string[];
 	allOutOfDate: boolean;
+	covered: readonly {bankAccountId: string; coveredThrough: string}[];
 	completeDays: readonly DateRange[];
 	describe(period: ReportPeriod, oldestStart?: string): ReportScope;
 };
@@ -212,7 +213,6 @@ export function commonDayReport(
 	accounts: readonly AccountCoverage[],
 	asOf: string,
 	calendar: Calendar = CALENDAR_MONTHS,
-	{carriesOn = false}: {carriesOn?: boolean} = {},
 ): ScopedReport {
 	const bankAccountIds = accounts.map(({bankAccountId}) => bankAccountId);
 	const oldestInDate = addDays(asOf, -MAX_DAYS_BEHIND);
@@ -223,9 +223,7 @@ export function commonDayReport(
 	const inDate = covered.filter(({coveredThrough}) => coveredThrough >= oldestInDate);
 	const inDateIds = new Set(inDate.map(({bankAccountId}) => bankAccountId));
 	const days = (inDate.length > 0 ? inDate : covered).map(({coveredThrough}) => coveredThrough).sort();
-	const newestCovered = days.at(-1) ?? null;
-	const outOfDateThrough = carriesOn && newestCovered ? asOf : newestCovered;
-	const lastCoveredDay = inDate.length > 0 ? days[0] : outOfDateThrough;
+	const lastCoveredDay = (inDate.length > 0 ? days[0] : days.at(-1)) ?? null;
 
 	const gaps = accounts.flatMap(({bankAccountId, ranges}) =>
 		ranges.slice(1).map((range, index) => ({
@@ -266,6 +264,7 @@ export function commonDayReport(
 		bankAccountIds,
 		calendar,
 		lastCoveredDay,
+		covered,
 		allOutOfDate: inDate.length === 0,
 		coveredDays,
 		completeDays,

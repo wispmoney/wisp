@@ -1,4 +1,4 @@
-import type {FrameLocator, Locator, Page} from '@playwright/test';
+import {type FrameLocator, type Locator, type Page, expect} from '@playwright/test';
 
 import {boxOf} from './layout';
 
@@ -26,4 +26,20 @@ export async function linesUnderPin(chart: Locator) {
       }).length,
     pin,
   );
+}
+
+export async function expectDotWhereFaintStarts(chart: Locator) {
+  await expect(chart.locator('[data-chart-carried]')).toHaveCount(1);
+  const {dot, faint, width} = await chart.evaluate((area) => {
+    const {left, width} = area.getBoundingClientRect();
+    const start = Number(area.querySelector('[data-chart-carried]')!.getAttribute('x'));
+    const {width: drawn} = area.querySelector('svg')!.viewBox.baseVal;
+    return {
+      dot: area.querySelector('[data-chart-guide]')!.getBoundingClientRect().left - left,
+      faint: (width * start) / drawn,
+      width,
+    };
+  });
+  expect(dot).toBeCloseTo(faint, 0);
+  expect(dot).toBeLessThan(width - 1);
 }

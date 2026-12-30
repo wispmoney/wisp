@@ -15,6 +15,7 @@ import {
   worstCaseReply,
 } from '../../utils/api-mocks';
 import {animationsSettled, boxOf, wheelIntoView} from '../../utils/layout';
+import {expectDotWhereFaintStarts} from '../../utils/panel-chart';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 
 const daysAgo = (days: number) => format(subDays(new Date(), days), 'yyyy-MM-dd');
@@ -71,7 +72,7 @@ for (const [name, accounts, lastDay] of [
     await expect(panel.getByText(/ha(s|ve) no data after/)).toHaveCount(0);
   });
 
-test('the details of a hidden account that is far out of date run on faint to today, and no amount stands beside a day after the last covered one', async ({
+test('the details of a hidden account that is far out of date run on faint to today from the dot on its last covered day, and no amount stands beside a later day', async ({
   page,
   bankData,
 }) => {
@@ -91,7 +92,9 @@ test('the details of a hidden account that is far out of date run on faint to to
   const chart = parts.balanceLine(panel);
   const note = parts.balanceNote(panel);
   await expect(note).toHaveText(/^Same as on /);
-  await expect(chart.locator('[data-chart-carried]')).toHaveCount(1);
+  await expect(chart.getByText(label(lastDay), {exact: true})).toBeVisible();
+  await animationsSettled(chart);
+  await expectDotWhereFaintStarts(chart);
   await parts.balanceRange(panel).getByRole('tab', {name: '3 months'}).click();
   await expect(chart).toHaveAccessibleName('Balance at the end of each day');
   await expect(note).toHaveText(`No data after ${label(lastDay)}`);
@@ -107,7 +110,7 @@ test('the details of a hidden account that is far out of date run on faint to to
     'aria-valuetext',
     `${spoken(daysAgo(1))}, no data after ${spoken(lastDay)}`,
   );
-  await expect(chart.getByText(label(lastDay), {exact: true})).toBeVisible();
+  await expect(chart.locator('[data-chart-guide], [data-chart-pin]')).toHaveCount(0);
   await parts.openTable(panel).click();
   await expect(parts.balanceTable.getByRole('row').nth(1)).toContainText('No data');
   await expect(parts.balanceTable).not.toContainText('€');
@@ -272,7 +275,7 @@ test('a year asked for before a new balance is saved, and answered after another
   const release = await holdRequests(page, `${API_URL}/bank-transactions/balance-trend?**`, {
     serverFirst: true,
     times: 1,
-    when: (request) => /(?=.*interval=month)(?=.*outOfDate=carryOn)/.test(request.url()),
+    when: (request) => /(?=.*interval=month)(?=.*bankAccountIds)/.test(request.url()),
   });
   const {panel, ...parts} = accountsPage(page);
   const chart = parts.balanceLine(panel);

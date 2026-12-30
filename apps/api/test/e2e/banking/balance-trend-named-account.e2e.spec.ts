@@ -159,7 +159,7 @@ describe('Balance trend of one named account', () => {
 		});
 	});
 
-	it('carries on an out-of-date account named alone, hidden or not, only when asked, and never the total, several accounts or the AI assistant’s answer', async () => {
+	it('carries on one account, hidden or not, several or the total after the last day they all cover, only when asked, which the AI assistant doesn’t', async () => {
 		const outdated = (balance: string, through: string): TestBankAccountInput => ({
 			balance,
 			transactionsFetchedThrough: through,
@@ -183,25 +183,26 @@ describe('Balance trend of one named account', () => {
 			through: scope.through,
 			outOfDate: Object.fromEntries(scope.outOfDate.map((one) => [one.bankAccountId, one.coveredThrough])),
 		});
-		const carriedOn = async (id: string) => {
+		const carriedOn = async (...ids: string[]) => {
 			const {body} = await agent
 				.get(BALANCE_TREND)
-				.query({...query, ...scopeTo(id), outOfDate: 'carryOn'})
+				.query({...query, ...scopeTo(...ids), afterCoveredDays: 'carryOn'})
 				.expect(200);
 			return endsOf(body as ScopedBankBalanceTrend);
 		};
+		const goingOn = (balance: string) => [
+			['2026-08-31', balance],
+			['2026-09-30', balance],
+			[AS_OF, balance],
+		];
 
 		for (const [id, balance, through] of [
 			[older, '70.00', '2026-08-20'],
 			[hidden, '5.00', '2026-08-15'],
 		]) {
 			expect(await carriedOn(id)).toEqual({
-				ends: [
-					['2026-08-31', balance],
-					['2026-09-30', balance],
-					[AS_OF, balance],
-				],
-				through: AS_OF,
+				ends: [[through, balance], ...goingOn(balance)],
+				through,
 				outOfDate: {[id]: through},
 			});
 			expect(endsOf(await trendOf(agent, id))).toEqual({
@@ -218,11 +219,8 @@ describe('Balance trend of one named account', () => {
 		};
 		expect(endsOf(await trendOf(agent))).toEqual(together);
 		expect(endsOf(await trendOf(agent, older, newer))).toEqual(together);
-		for (const scope of [{}, scopeTo(), scopeTo(older, newer)])
-			await agent
-				.get(BALANCE_TREND)
-				.query({...query, ...scope, outOfDate: 'carryOn'})
-				.expect(400);
+		for (const ids of [[], [older, newer]])
+			expect(await carriedOn(...ids)).toEqual({...together, ends: [...together.ends, ...goingOn('100.00')]});
 
 		await listenOnLoopback();
 		const {token} = await createAccessToken({agent, credentials});
@@ -254,11 +252,18 @@ describe('Balance trend of one named account', () => {
 		const carried = async (interval: string, from: string, named = id) => {
 			const {body} = await agent
 				.get(BALANCE_TREND)
-				.query({interval, from, to: AS_OF, asOf: AS_OF, ...scopeTo(named), outOfDate: 'carryOn'})
+				.query({interval, from, to: AS_OF, asOf: AS_OF, ...scopeTo(named), afterCoveredDays: 'carryOn'})
 				.expect(200);
 			return linesOf(body as ScopedBankBalanceTrend);
 		};
 
+		expect(await carried('month', '2026-07-01')).toEqual([
+			['2026-07-31', '120.00', '120.00'],
+			['2026-08-01', '120.00', '120.00'],
+			['2026-08-31', '120.00', '120.00'],
+			['2026-09-30', '120.00', '120.00'],
+			[AS_OF, '120.00', '120.00'],
+		]);
 		const [first, ...later] = await carried('day', '2026-08-01');
 		expect(first).toEqual(['2026-08-01', '120.00', '120.00']);
 		expect(later).toHaveLength(78);
@@ -268,5 +273,49 @@ describe('Balance trend of one named account', () => {
 			[AS_OF, '120.00', '120.00'],
 		]);
 		expect(await carried('month', '2026-08-01', withoutPayments)).toEqual([[AS_OF, '12.00', '12.00']]);
+	});
+
+	it('goes on to today’s total while one account is behind: the others move, it keeps the balance of its last covered day', async () => {
+		const {agent, bankData} = await createOwner({
+			bankData: [
+				{
+					accounts: [
+						{
+							balance: '2000.00',
+							transactionsFetchedThrough: AS_OF,
+							transactions: [bankRow('2026-08-03', '10.00'), bankRow('2026-10-12', '1500.00')],
+						},
+						{
+							balance: '300.00',
+							transactionsFetchedThrough: '2026-10-05',
+							transactions: [bankRow('2026-08-03', '-40.00')],
+						},
+					],
+				},
+			],
+		});
+		const [, behind] = bankData[0].bankAccounts.map(({id}) => id);
+		const {body} = await agent
+			.get(BALANCE_TREND)
+			.query({
+				interval: 'month',
+				from: '2026-09-01',
+				to: AS_OF,
+				asOf: AS_OF,
+				...scopeTo(),
+				afterCoveredDays: 'carryOn',
+			})
+			.expect(200);
+		const {periods, scope} = body as ScopedBankBalanceTrend;
+
+		expect(periods.map(({start, end, complete, total}) => [start, end, complete, total])).toEqual([
+			['2026-09-01', '2026-09-30', true, '800.00'],
+			['2026-10-01', '2026-10-05', false, '800.00'],
+			['2026-10-06', AS_OF, false, '2300.00'],
+		]);
+		expect(scope).toMatchObject({
+			through: '2026-10-05',
+			heldBackBy: [{bankAccountId: behind, coveredThrough: '2026-10-05'}],
+		});
 	});
 });

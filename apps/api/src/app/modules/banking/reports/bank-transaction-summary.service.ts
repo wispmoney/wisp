@@ -90,6 +90,7 @@ import {
 import {
 	type ComparedStarts,
 	type Report,
+	type ScopedReport,
 	averagedPeriods,
 	countWindow,
 	isKnown,
@@ -558,22 +559,23 @@ export class BankTransactionSummaryService {
 		const starts = periodStarts(interval, from, to, asOf, calendar);
 		if (!starts) throw rangeRefusal(scope, {interval, from, to, asOf});
 
-		const carriesOn = query.outOfDate === 'carryOn';
-		const report = await this.reportScopeService.balances(owner, scope, asOf, {carriesOn});
+		const report = await this.reportScopeService.balances(owner, scope, asOf);
 		const firstDay = first ?? starts[0];
 		const description = report.describe({start: firstDay, end: to});
-		const {through, outOfDate} = description;
-		const lastKnownDay = carriesOn ? outOfDate[0]?.coveredThrough : undefined;
-		const trend = through
+		const {lastCoveredDay, covered} = report;
+		const carriesOn = query.afterCoveredDays === 'carryOn' && lastCoveredDay !== null;
+		const lastDay = carriesOn ? earlierDate(to, asOf) : description.through;
+		const trend = lastDay
 			? await this.buildBalanceTrend(
 					owner,
 					{interval, asOf},
-					starts.filter((start) => start <= through),
-					through,
+					starts.filter((start) => start <= lastDay),
+					lastDay,
 					{
 						calendar,
 						bankAccountIds: scope?.bankAccountIds ? report.bankAccountIds : undefined,
-						lastKnownDay: lastKnownDay ?? through,
+						lastCoveredDay: lastCoveredDay ?? lastDay,
+						covered,
 					},
 				)
 			: {baseCurrency: totalsCurrency(owner), interval, periods: []};
@@ -589,14 +591,23 @@ export class BankTransactionSummaryService {
 		{interval, asOf}: Pick<BankBalanceTrendQuery, 'interval' | 'asOf'>,
 		starts: readonly string[],
 		lastDay: string,
-		{bankAccountIds, calendar, lastKnownDay}: Pick<Report, 'bankAccountIds' | 'calendar'> & {lastKnownDay: string},
+		{
+			bankAccountIds,
+			calendar,
+			lastCoveredDay,
+			covered,
+		}: Pick<ScopedReport, 'calendar' | 'covered'> & Pick<Report, 'bankAccountIds'> & {lastCoveredDay: string},
 	): Promise<BankBalanceTrend> {
 		const {id: accountId} = owner;
 		const baseCurrency = totalsCurrency(owner);
-		const windows = starts.map((start) => {
+		const windows = starts.flatMap((start) => {
 			const last = periodEnd(start, interval, calendar);
 			const end = earlierDate(last, lastDay);
-			return {start, last, end, balanceDay: earlierDate(end, lastKnownDay)};
+			if (start > lastCoveredDay || end <= lastCoveredDay) return [{start, last, end}];
+			return [
+				{start, last, end: lastCoveredDay},
+				{start: addDays(lastCoveredDay, 1), last, end},
+			];
 		});
 		const {manager} = this.bankTransactionRepository;
 		const stretches = await this.balanceStretchService.find(manager, owner);
@@ -627,8 +638,10 @@ export class BankTransactionSummaryService {
 					AND a."currentBalanceAmount" IS NOT NULL AND ($6::uuid[] IS NULL OR a."id" = ANY($6::uuid[]))
 			), stretches AS (
 				SELECT * FROM jsonb_to_recordset($7::jsonb) AS s("bankAccountId" uuid, "through" date, "amount" numeric)
+			), covered AS (
+				SELECT * FROM jsonb_to_recordset($8::jsonb) AS c("bankAccountId" uuid, "coveredThrough" date)
 			), native AS (
-				SELECT a."id", a."currency", a."hidden", ends."end", ends."balanceDay", ends."end" >= a."first" AS "included",
+				SELECT a."id", a."currency", a."hidden", ends."end", ends."end" >= a."first" AS "included",
 					stretch."through" IS NULL OR stretch."amount" IS NOT NULL AS "known",
 					CASE WHEN ends."end" < (SELECT MIN("first") FROM accounts) THEN NULL WHEN stretch."through" IS NOT NULL THEN stretch."amount" - COALESCE((
 						SELECT SUM(t."amount") FROM "bank_transactions" t
@@ -641,7 +654,11 @@ export class BankTransactionSummaryService {
 								AND t."date" <= a."reported"
 							))
 					), 0) END AS "amount"
-				FROM accounts a CROSS JOIN unnest($3::date[], $8::date[]) AS ends("end", "balanceDay")
+				FROM accounts a CROSS JOIN unnest($3::date[]) AS period("end")
+				LEFT JOIN covered c ON c."bankAccountId" = a."id"
+				CROSS JOIN LATERAL (
+					SELECT period."end", LEAST(period."end", GREATEST(c."coveredThrough", $9::date)) AS "balanceDay"
+				) ends
 				LEFT JOIN LATERAL (
 					SELECT s."through", s."amount" FROM stretches s
 					WHERE s."bankAccountId" = a."id" AND s."through" >= ends."balanceDay"
@@ -657,7 +674,7 @@ export class BankTransactionSummaryService {
 				END::text AS "balance",
 				CASE WHEN n."included" THEN ROUND(n."amount", 2) END::text AS "ownBalance"
 			FROM native n
-			LEFT JOIN LATERAL (${newestRatePairSql('n."currency"', '$4::varchar', 'n."balanceDay"')}) rate ON TRUE
+			LEFT JOIN LATERAL (${newestRatePairSql('n."currency"', '$4::varchar', 'n."end"')}) rate ON TRUE
 			ORDER BY n."id"`,
 			[
 				accountId,
@@ -667,7 +684,8 @@ export class BankTransactionSummaryService {
 				asOf,
 				bankAccountIds ?? null,
 				JSON.stringify(stretches),
-				windows.map(({balanceDay}) => balanceDay),
+				JSON.stringify(covered),
+				lastCoveredDay,
 			],
 		);
 
@@ -685,7 +703,7 @@ export class BankTransactionSummaryService {
 			periods.push({
 				start,
 				end,
-				complete: last < asOf && last <= lastDay,
+				complete: last < asOf && last <= lastCoveredDay,
 				total: counted.length > 0 ? sumBalances(counted) : null,
 				unknownBalances: accounts.filter((row) => row.unknown).length,
 				accounts: accounts.map(({id, balance, ownBalance, unknown}) => ({id, balance, ownBalance, unknown})),

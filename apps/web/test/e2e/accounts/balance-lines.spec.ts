@@ -10,7 +10,7 @@ import {addDays, addMonths, format, parseISO, startOfMonth, subDays, subMonths} 
 import {API_URL, APP_ORIGIN_HEADERS, accountsPage, expect, test} from '../../fixtures';
 import {errorReply, holdRequests, mockBankRefresh} from '../../utils/api-mocks';
 import {animationsSettled, atLargeText, boxOf, layoutShifts, unevenWords} from '../../utils/layout';
-import {linesUnderPin, themeColour} from '../../utils/panel-chart';
+import {expectDotWhereFaintStarts, linesUnderPin, themeColour} from '../../utils/panel-chart';
 import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 import {startMonthOn} from '../../utils/trends';
@@ -466,7 +466,7 @@ test.describe('in a fixed time zone', () => {
     await expect(note).toHaveCount(0);
   });
 
-  test("while an import holds the total's line back, the figure and its change are today's, and the line's last point gives its own day and balance", async ({
+  test("while an import holds the total's line back, the figure and its change are today's, the line goes on faint to it from the last day both cover, and a later day reads that day", async ({
     page,
     bankData,
   }) => {
@@ -497,14 +497,24 @@ test.describe('in a fixed time zone', () => {
       ],
     });
     await page.goto('/accounts');
-    const {balanceLine, balanceNote, readLabel, total, totalFigure} = accountsPage(page);
+    const {balanceLine, balanceNote, balanceTable, openTable, readLabel, total, totalFigure} =
+      accountsPage(page);
     await expect(totalFigure).toHaveText('€5,300.00');
     await expect(balanceNote(total)).toContainText('€200.00 more than on 31 Jan');
-    await balanceLine(total).focus();
-    await page.keyboard.press('End');
+    const line = balanceLine(total);
+    await animationsSettled(line);
+    await expect(line).toHaveAttribute('aria-valuetext', /^5 December, total balance €5,100\.00/);
+    await expect(line.getByText('5 Dec', {exact: true})).toBeVisible();
+    await expectDotWhereFaintStarts(line);
+    await line.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(line).toHaveAttribute('aria-valuetext', '13 December, no data after 5 December');
     await expect(readLabel(total)).toHaveText('Total balance on 5 Dec');
     await expect(totalFigure).toHaveText('€5,100.00');
-    await expect(balanceNote(total)).toContainText('Same as on 31 Jan');
+    await expect(balanceNote(total)).toHaveText('No data after 5 Dec');
+    await openTable(total).click();
+    await expect(balanceTable.getByRole('row').nth(1)).toHaveText(/^13 Dec so farNo data$/);
+    await expect(balanceTable.getByRole('row').nth(2)).toHaveText(/^5 Dec so far€5,100\.00/);
   });
 
   test("when the owner's months start on the 15th, the total and an account end their months on the 14th, over a year and over all time", async ({

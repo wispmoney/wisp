@@ -428,6 +428,7 @@ test('a line is drawn for every state of its days', async ({page}) => {
     ...seen,
     lines: 1,
     carried: 1,
+    unfinished: 1,
   });
   expect(await drawn('A day alone between gaps')).toEqual({...seen, lines: 3, missing: 2});
   expect(await drawn('Balance crossing zero')).toEqual({...seen, lines: 1});
