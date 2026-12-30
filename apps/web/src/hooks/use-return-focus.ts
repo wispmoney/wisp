@@ -3,6 +3,7 @@ import {useCallback, useEffect, useRef} from 'react';
 
 import {canTakeFocusBack, isShown} from '@/utils/is-shown';
 import {entryKey} from '@/utils/page-scroller';
+import {untilMovedOn} from '@/utils/return-focus';
 
 export type Opener = {currentTarget: EventTarget | null};
 type Remembered = {name: string; nth: number};
@@ -74,19 +75,10 @@ function focusOnceShown({name, nth}: Remembered, fallback: string) {
     return Boolean(target);
   };
   if (attempt(false)) return undefined;
-  const observer = new MutationObserver(() => attempt(false) && stop());
   const timer = window.setTimeout(() => {
     attempt(true);
     stop();
   }, WAIT_MS);
-  const stop = () => {
-    window.clearTimeout(timer);
-    observer.disconnect();
-    document.removeEventListener('focusin', stop);
-    document.removeEventListener('pointerdown', stop);
-  };
-  observer.observe(document.body, {childList: true, subtree: true});
-  document.addEventListener('focusin', stop);
-  document.addEventListener('pointerdown', stop);
+  const stop = untilMovedOn(() => attempt(false), {onStop: () => window.clearTimeout(timer)});
   return stop;
 }

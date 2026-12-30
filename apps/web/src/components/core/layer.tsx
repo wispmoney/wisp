@@ -19,6 +19,7 @@ import {cn} from '@/utils/cn';
 import {guardsOpened} from '@/utils/double-press';
 import {isHeldKey} from '@/utils/is-held-key';
 import {canTakeFocusBack, hasFocusMovedOn} from '@/utils/is-shown';
+import {awaitOpener, returnFocusTo} from '@/utils/return-focus';
 
 import {ClosedFirst} from './closed-first';
 import {IconButton} from './icon-button';
@@ -357,6 +358,7 @@ export function Layer({
     const wanted = returnTo?.();
     if (wanted === false) return false;
     const target = wanted ?? openerOf(opener);
+    if (!wanted) awaitOpener(() => openerOf(opener));
     return canTakeFocusBack(target) ? target : true;
   };
   const titleUnlessFocused = () => (bodyNode.querySelector(':focus') ? false : titleRef.current);
@@ -584,8 +586,7 @@ function Panel({
   useEffect(() => {
     if (open) return;
     onClosed();
-    const target = openerOf(returnTo);
-    if (canTakeFocusBack(target)) target.focus({preventScroll: true});
+    returnFocusTo(() => openerOf(returnTo), {preventScroll: true});
   }, [open, onClosed, returnTo]);
   const aside = useRef<HTMLElement>(null);
   useEffect(() => {

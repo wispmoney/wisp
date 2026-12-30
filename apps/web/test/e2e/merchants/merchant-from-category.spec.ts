@@ -221,30 +221,36 @@ test('a window that crosses 1000 px keeps the merchant open with its interval, a
   await expect(row).toBeFocused();
 });
 
-test('a merchant opened by its link is there at once, and closing it stays on the category', async ({
-  page,
-}) => {
-  const id = await merchantIdOf(page, BURGER);
-  await page.goto('/upcoming');
-  await page.goto(`${CATEGORY}&merchant=${id}`);
-  const details = merchantPanel(page);
-  await expect(details.name(BURGER)).toBeVisible();
-  await details.close.click();
-  await expect(details.root).toHaveCount(0);
-  await expect(page).toHaveURL(CATEGORY);
-  await expect(merchantRow(page)).toBeFocused();
-  await page.goBack();
-  await expect(page).toHaveURL('/upcoming');
-  await page.goForward();
+for (const width of [390, 1280]) {
+  test(`at ${width}px a merchant opened by its link is there before the list, and closing it stays on the category and puts the focus on its row once that is listed`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 844});
+    const id = await merchantIdOf(page, BURGER);
+    await page.goto('/upcoming');
+    const list = await holdRequests(page, /\/merchants\?/);
+    await page.goto(`${CATEGORY}&merchant=${id}`);
+    const details = merchantPanel(page);
+    await expect(details.name(BURGER)).toBeVisible();
+    await details.close.click();
+    await expect(details.root).toHaveCount(0);
+    await expect(page).toHaveURL(CATEGORY);
+    await expect(merchantRow(page)).toHaveCount(0);
+    list();
+    await expect(merchantRow(page)).toBeFocused();
+    await page.goBack();
+    await expect(page).toHaveURL('/upcoming');
+    await page.goForward();
 
-  await merchantRow(page).click();
-  await expect(details.name(BURGER)).toBeVisible();
-  await page.reload();
-  await expect(details.name(BURGER)).toBeVisible();
-  await details.close.click();
-  await expect(details.root).toHaveCount(0);
-  await expect(page).toHaveURL(CATEGORY);
-});
+    await merchantRow(page).click();
+    await expect(details.name(BURGER)).toBeVisible();
+    await page.reload();
+    await expect(details.name(BURGER)).toBeVisible();
+    await details.close.click();
+    await expect(details.root).toHaveCount(0);
+    await expect(page).toHaveURL(CATEGORY);
+  });
+}
 
 for (const width of [390, 1280]) {
   test(`at ${width}px a merchant’s link opens it over a period without data, and over a category that failed to load`, async ({

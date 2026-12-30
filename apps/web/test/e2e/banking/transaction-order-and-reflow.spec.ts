@@ -25,6 +25,7 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {holdRequests, mockApi} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {
   allOf,
   animationsSettled,
@@ -72,6 +73,20 @@ async function phoneList(page: Page, bankData: BankData) {
   await page.setViewportSize({width: 393, height: 852});
   await page.goto('/transactions');
   return {list: transactionList(page), coffee: transactionRow(page, COFFEE)};
+}
+
+async function closedBeforeItsList(page: Page, bankData: BankData) {
+  const {bankAccounts} = await bankData({accounts: [{transactions: AUGUST}]});
+  await page.clock.setFixedTime(NOW);
+  const list = await holdRequests(page, /\/bank-transactions\?/);
+  await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
+  const details = transactionDetails(page);
+  await expect(details.heading(COFFEE)).toBeVisible();
+  await details.close.click();
+  await expect(details.root).toHaveCount(0);
+  await expect(page).toHaveURL('/transactions');
+  await expect(transactionRow(page, COFFEE).open).toHaveCount(0);
+  return {list};
 }
 
 test('on a phone, the header and search controls are touch targets inside the screen, and a row is one line with its category and tile', async ({
@@ -158,6 +173,31 @@ test('on a phone, closing a transaction from a later page with Escape or Back la
     await expect(far).toBeFocused();
     await expect(far).toBeInViewport({ratio: 1});
   }
+});
+
+for (const width of [390, 900, 1280])
+  test(`at ${width}px, closing a transaction opened by its link before the list has loaded puts the focus on its row once that is listed`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 844});
+    const {list} = await closedBeforeItsList(page, bankData);
+    list();
+    await expect(transactionRow(page, COFFEE).open).toBeFocused();
+  });
+
+test('a search field pressed after closing a transaction opened by its link keeps the focus when the list comes', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1280, height: 844});
+  const {list} = await closedBeforeItsList(page, bankData);
+  const search = page.getByRole('searchbox');
+  await search.click();
+  list();
+  await expect(transactionRow(page, COFFEE).open).toBeVisible();
+  await nextFrames(page);
+  await expect(search).toBeFocused();
 });
 
 test('on a phone, the order sheet has 44px options, and Largest out first dates each row, without a year only while the chosen dates lie within this one', async ({
