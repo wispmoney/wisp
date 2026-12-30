@@ -106,6 +106,8 @@ test('the total says what it is, and a merchant outside every total says how man
     caption: 'Not in totals\u00a0· since Oct 2025',
   });
   expect(labels(uncounted)).toEqual([]);
+  const unconverted = {missingBaseAmount: 3, leftOutOrHidden: 0};
+  expect(labels({...uncounted, excluded: unconverted})).toEqual([]);
   expect(hasPeriods(uncounted)).toBe(false);
   const excluded = {missingBaseAmount: 0, leftOutOrHidden: 0};
   expect([2, 3].map((count) => hasPeriods(merchant({count, excluded})))).toEqual([false, true]);
