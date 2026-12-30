@@ -1,4 +1,4 @@
-import {useMutation, useQueryClient} from '@tanstack/react-query';
+import {type QueryClient, useMutation, useQueryClient} from '@tanstack/react-query';
 import {
   type Account,
   INVALID_PASSWORD_CODE,
@@ -18,21 +18,31 @@ import {handOverOutsideCache} from './hand-over-outside-cache';
 export const isAlreadyOn = (error: unknown) =>
   errorCode(error, ['two_factor_already_on']) !== undefined;
 
+const storeTwoFactor = (queryClient: QueryClient, twoFactorEnabled: boolean) =>
+  queryClient.setQueryData<Account>(CURRENT_ACCOUNT_KEY, (account) =>
+    account ? {...account, twoFactorEnabled} : account,
+  );
+
 const useStoreTwoFactor = (twoFactorEnabled: boolean) => {
   const queryClient = useQueryClient();
   return useWritesTo([{queryKey: CURRENT_ACCOUNT_KEY}], {
-    stores: () =>
-      queryClient.setQueryData<Account>(CURRENT_ACCOUNT_KEY, (account) =>
-        account ? {...account, twoFactorEnabled} : account,
-      ),
-    readsAgainOn: isAlreadyOn,
+    stores: () => storeTwoFactor(queryClient, twoFactorEnabled),
   });
 };
 
+const useStoreAlreadyOn = () => {
+  const queryClient = useQueryClient();
+  return async () => {
+    await queryClient.cancelQueries({queryKey: CURRENT_ACCOUNT_KEY});
+    storeTwoFactor(queryClient, true);
+    void queryClient.invalidateQueries({queryKey: CURRENT_ACCOUNT_KEY});
+  };
+};
+
 export const useStartTwoFactorSetup = (onStarted: (setup: TwoFactorSetup) => void) => {
-  const {onError} = useWritesTo([{queryKey: CURRENT_ACCOUNT_KEY}], {readsAgainOn: isAlreadyOn});
+  const storeAlreadyOn = useStoreAlreadyOn();
   return useMutation<void, HttpError, TwoFactorSetupRequest>({
-    onError: (error) => onError(error),
+    onError: (error) => (isAlreadyOn(error) ? storeAlreadyOn() : undefined),
     mutationFn: handOverOutsideCache(
       (dto: TwoFactorSetupRequest) =>
         api.post<TwoFactorSetup>('/auth/two-factor/setup', dto, {
@@ -46,8 +56,11 @@ export const useStartTwoFactorSetup = (onStarted: (setup: TwoFactorSetup) => voi
 
 export const useEnableTwoFactor = (onEnabled: (backupCodes: string[]) => void) => {
   const writes = useStoreTwoFactor(true);
+  const storeAlreadyOn = useStoreAlreadyOn();
   return useMutation({
     ...writes,
+    onError: (error, sent: TwoFactorEnableRequest, before) =>
+      isAlreadyOn(error) ? storeAlreadyOn() : writes.onError(error, sent, before),
     meta: {savesChange: true},
     mutationFn: handOverOutsideCache(
       (dto: TwoFactorEnableRequest) =>

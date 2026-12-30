@@ -3,6 +3,7 @@ import {AUTH_ERROR_MESSAGES, type TwoFactorSetup} from '@wisp/contracts';
 import {readFile} from 'node:fs/promises';
 
 import {
+  API_URL,
   addDataPage,
   expect,
   home,
@@ -407,7 +408,7 @@ test.describe('Settings: two-factor authentication', () => {
       submit: 'Turn on',
     },
   ])
-    test(`turned on in another window, the ${step} step says so, and Done leads to Settings, which shows it as on`, async ({
+    test(`turned on in another window, the ${step} step says so, and Done leads to Settings, which shows it as on even when the account can't be read again`, async ({
       page,
       freshAccount,
     }) => {
@@ -418,8 +419,13 @@ test.describe('Settings: two-factor authentication', () => {
       await form.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
       await reach(form);
       await turnOnThroughApi(page.request, freshAccount.password);
+      await errorReply(page, `${API_URL}/accounts/me`, {method: 'GET'});
+      const readAgain = page.waitForResponse(
+        (reply) => reply.url() === `${API_URL}/accounts/me` && reply.status() === 500,
+      );
       await form.getByRole('button', {name: submit, exact: true}).click();
       await expectOnlyDone(form);
+      await readAgain;
       await form.getByRole('button', {name: 'Done', exact: true}).click();
       await expect(form).toBeHidden();
       await expect(twoFactor).toHaveAccessibleName('Two-factor authentication On');
