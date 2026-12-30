@@ -6,7 +6,7 @@ import {Fold} from '@/components/core/fold';
 import {GroupHeading} from '@/components/core/group-heading';
 import {WordBone} from '@/components/core/line-bone';
 import {RowBones} from '@/components/core/row-bones';
-import {Total} from '@/components/core/total';
+import {Total, TotalBone} from '@/components/core/total';
 import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
 import {formatAmount, isCounted, signed} from '@/features/banking/utils/recurring-format';
@@ -87,7 +87,7 @@ export function AllPaymentsBones() {
   return (
     <div role='status' aria-label='Loading your bills and income' aria-busy>
       <div aria-hidden className='flex flex-col gap-4'>
-        <Costs total={<Total amount={null} currency='EUR' />}>
+        <Costs total={<TotalBone />}>
           <WordBone className='w-32' />
         </Costs>
         {[3, 2, 2].map((count, index) => (

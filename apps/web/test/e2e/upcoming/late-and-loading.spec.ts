@@ -398,6 +398,7 @@ for (const {width, at} of [
     await page.goto('/upcoming');
     await at(page, async () => {
       await expect(page.getByRole('status', {name: 'Loading your bills and income'})).toBeVisible();
+      await expect(figureOf(page).locator('[class*=bg-bone]')).toHaveCount(2);
       await page.evaluate(() => document.fonts.ready);
       const before = (await boxOf(calendar(page))).y;
       release();
