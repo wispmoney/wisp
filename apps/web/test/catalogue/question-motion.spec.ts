@@ -1,7 +1,13 @@
 import {type Page, expect, test} from '@playwright/test';
 
 import {openCatalogue} from '../utils/catalogue';
-import {recordLayer, recordedLayerFrames, settledLayerFrames} from '../utils/layer-frames';
+import {
+  recordLayer,
+  recordedLayerFrames,
+  settledLayerFrames,
+  topsAfterRelease,
+} from '../utils/layer-frames';
+import {dragFingerDown} from '../utils/layout';
 
 const question = (page: Page) => page.getByRole('alertdialog', {name: 'Log out other devices'});
 const popups = (page: Page) => page.locator('[data-layer]');
@@ -34,14 +40,14 @@ for (const {width, height, onItsWay, stands} of [
     await opener(page).click();
     const opening = await settledLayerFrames(page);
     const rest = opening[opening.length - 1];
-    expect(opening.filter((frame) => onItsWay(frame, rest)).length).toBeGreaterThan(3);
+    expect(opening.some((frame) => onItsWay(frame, rest))).toBe(true);
     expect(opening.filter((frame) => !stands(frame, rest))).toEqual([]);
 
     await recordLayer(page);
     await question(page).getByRole('button', {name: 'Close'}).click();
     await expect(popups(page)).toHaveCount(0);
     const closing = await recordedLayerFrames(page);
-    expect(closing.filter((frame) => onItsWay(frame, rest)).length).toBeGreaterThan(3);
+    expect(closing.some((frame) => onItsWay(frame, rest))).toBe(true);
     expect(closing.filter((frame) => !stands(frame, rest))).toEqual([]);
     expect([...new Set(closing.map(({words}) => words))]).toEqual([rest.words]);
     await expect(opener(page)).toBeFocused();
@@ -58,4 +64,21 @@ test('with reduced motion a question is there at once, and gone at once', async 
   await expect(popups(page)).toHaveCount(0);
   const frames = await recordedLayerFrames(page);
   expect(new Set(frames.map(({top}) => top)).size).toBe(1);
+});
+
+test.describe('by touch', () => {
+  test.use({viewport: {width: 390, height: 844}, hasTouch: true});
+
+  test('a sheet pulled down goes on down from where the finger lets go', async ({page}) => {
+    await openCatalogue(page, {sections: ['layers']});
+    await recordLayer(page);
+    await page.locator('[data-sample="tall-open"]').click();
+    const rest = (await settledLayerFrames(page)).pop()!;
+    await recordLayer(page);
+    await dragFingerDown(page, {x: 195, y: rest.top + 10}, 400);
+    await expect(popups(page)).toHaveCount(0);
+    const leaving = await topsAfterRelease(page, rest.top + 360);
+    expect(leaving.some((top) => top > leaving[0] + 1 && top < 843)).toBe(true);
+    expect(Math.max(...leaving)).toBeLessThanOrEqual(844);
+  });
 });

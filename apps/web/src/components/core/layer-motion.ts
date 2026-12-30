@@ -6,8 +6,9 @@ import {marksLayerOpen} from './page-marks';
 
 export const SHADE =
   'shade z-40 transition-opacity duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0';
+// Base UI: a finger moves the sheet by its `transform`, which only another `transform` takes over on release.
 export const SLIDES_UP =
-  'transition-transform duration-enter ease-settle data-ending-style:translate-y-full motion-safe:data-starting-style:translate-y-full';
+  'transition-transform duration-enter ease-settle data-ending-style:transform-[translateY(100%)] motion-safe:data-starting-style:transform-[translateY(100%)]';
 export const FADES =
   'transition-[opacity,translate] duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0';
 
@@ -15,6 +16,7 @@ const isGone = (popup: HTMLElement) =>
   popup.matches('[data-closed]') && popup.getAnimations().length === 0;
 
 const MOVING = '.shade, [data-layer]';
+const MOVED_BY = ['transform', 'translate', 'scale', 'opacity'] as const;
 
 function copyOf(portal: Element) {
   const copy = portal.cloneNode(true) as HTMLElement;
@@ -23,8 +25,8 @@ function copyOf(portal: Element) {
   copy.toggleAttribute('data-leaving', true);
   for (const field of copy.querySelectorAll('[name]')) field.removeAttribute('name');
   const now = [...portal.querySelectorAll(MOVING)].map((part) => {
-    const {translate, scale, opacity} = getComputedStyle(part);
-    return {translate, scale, opacity};
+    const style = getComputedStyle(part);
+    return MOVED_BY.map((property) => style[property]);
   });
   const tops = [...portal.querySelectorAll('*')].map(({scrollTop}) => scrollTop);
   return {copy, now, tops};
@@ -38,15 +40,16 @@ function leave({copy, now, tops}: ReturnType<typeof copyOf>, place: Element) {
   });
   const moving = [...copy.querySelectorAll<HTMLElement>(MOVING)];
   moving.forEach((part, index) => {
-    for (const state of ['data-open', 'data-starting-style', 'data-ending-style'])
+    for (const state of ['data-open', 'data-swiping', 'data-starting-style', 'data-ending-style'])
       part.removeAttribute(state);
     part.toggleAttribute('data-closed', true);
-    Object.assign(part.style, now[index]);
+    part.style.removeProperty('transition');
+    MOVED_BY.forEach((property, at) => (part.style[property] = now[index]?.[at] ?? ''));
   });
   copy.getBoundingClientRect();
   for (const part of moving) {
     part.toggleAttribute('data-ending-style', true);
-    for (const property of ['translate', 'scale', 'opacity']) part.style.removeProperty(property);
+    for (const property of MOVED_BY) part.style.removeProperty(property);
   }
   const ends = moving.flatMap((part) => part.getAnimations()).map(({finished}) => finished);
   void Promise.allSettled(ends).then(() => copy.remove());

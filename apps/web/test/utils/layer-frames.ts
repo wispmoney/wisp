@@ -61,6 +61,11 @@ export async function settledLayerFrames(page: Page, {inNextStep = false} = {}) 
 export const recordedLayerFrames = (page: Page) =>
   page.evaluate(() => (window as unknown as Recording).layerFrames);
 
+export async function topsAfterRelease(page: Page, held: number) {
+  const tops = (await recordedLayerFrames(page)).map(({top}) => top);
+  return tops.slice(tops.findIndex((top) => top >= held));
+}
+
 type Slide = {tops: number[]; feet: number[]};
 
 export const recordSlideInSteps = (page: Page) =>
