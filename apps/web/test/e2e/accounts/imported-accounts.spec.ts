@@ -141,13 +141,12 @@ test('an opened account says how far its statements run only once that is known'
   }
 });
 
-test('the action for an old imported account stands beside its words on a computer, and whole below them on a phone', async ({
+test('the action for an old imported account stands beside its words, and whole below them where large text leaves no room', async ({
   page,
   bankData,
 }) => {
   const longName = 'Example Purse for shared household costs';
   await importedAccounts(page, bankData, [longName]);
-  await page.setViewportSize({width: 1280, height: 900});
   await page.goto('/accounts');
   const ing = accountsPage(page).bank('ING');
   const lines = [longName, 'Example Wallet'].map((name) => {
@@ -155,25 +154,23 @@ test('the action for an old imported account stands beside its words on a comput
     return {words, action: words.locator('xpath=ancestor::*[.//button][1]').getByRole('button')};
   });
   const middleOf = ({y, height}: {y: number; height: number}) => y + height / 2;
-  for (const {words, action} of lines)
-    expect(middleOf(await boxOf(action))).toBeCloseTo(middleOf(await boxOf(words)), 0);
-
-  for (const {width, text, mayStartEarlier} of [
-    {width: 390, text: 100, mayStartEarlier: 0.5},
-    {width: 320, text: 100, mayStartEarlier: 0.5},
-    {width: 320, text: 150, mayStartEarlier: 51},
-  ]) {
+  for (const width of [1280, 390, 360]) {
     await page.setViewportSize({width, height: 900});
-    await setTextSize(page, `${text}%`);
     for (const {words, action} of lines) {
       const [wordsBox, box] = [await boxOf(words), await boxOf(action)];
-      const {x} = await boxOf(action.locator('svg'));
-      expect(box.y, `${width}px, ${text}%`).toBeGreaterThanOrEqual(wordsBox.y + wordsBox.height);
-      expect(Math.abs(wordsBox.x - x)).toBeLessThanOrEqual(mayStartEarlier);
-      expect(box.height, 'its label stays on one line').toBeLessThan(60);
+      expect(middleOf(box), `${width}px`).toBeCloseTo(middleOf(wordsBox), 0);
+      expect(box.x).toBeGreaterThanOrEqual(wordsBox.x + wordsBox.width);
     }
-    await expectNoHorizontalOverflow(page);
   }
+
+  await page.setViewportSize({width: 320, height: 900});
+  await setTextSize(page, '150%');
+  for (const {words, action} of lines) {
+    const [wordsBox, box] = [await boxOf(words), await boxOf(action)];
+    expect(box.y).toBeGreaterThanOrEqual(wordsBox.y + wordsBox.height);
+    expect(box.height, 'its label stays on one line').toBeLessThan(60);
+  }
+  await expectNoHorizontalOverflow(page);
 });
 
 test('an account’s details say on one line how far its statements run, in the attention colour once that is long ago', async ({

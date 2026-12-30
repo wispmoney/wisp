@@ -93,10 +93,7 @@ for (const width of [390, 1480])
     await openTrends(page, bankData, cashFlowBankData(), `${GROCERIES}?span=month`);
     const {amount, region} = categorySpent(page);
     await expect(amount).toHaveText('€0.00');
-    const heading = page.getByRole('heading', {
-      name: width === 390 ? 'Top merchants' : 'Transactions',
-      exact: true,
-    });
+    const heading = page.getByRole('heading', {name: 'Transactions', exact: true});
     const [title, total, place] = await Promise.all([heading, amount, region].map(boxOf));
     expect(title.y - total.y - total.height).toBeLessThanOrEqual(40);
 

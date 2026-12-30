@@ -143,14 +143,14 @@ for (const width of [1440, 390]) {
     await expect(dialog).toBeHidden();
     const accounts = accountsPage(page);
     const review = accounts.bank(BANK).getByText(/may be duplicates$/);
-    await expect(review).toContainText('import 3 of these accounts');
+    await expect(review).toHaveText('3 accounts may be duplicates');
     expect(answers).toEqual([]);
 
     await accounts.account('Example Pot').click();
     await accounts.panel.getByRole('button', {name: 'Delete account'}).click();
     await accounts.typedDelete.fill('DELETE');
     await accounts.removal.getByRole('button', {name: 'Delete account'}).click();
-    await expect(review).toContainText('import 2 of these accounts');
+    await expect(review).toHaveText('2 accounts may be duplicates');
   });
 
   test(`Back, Escape and Close leave the question for later and return to Review, at ${width}px`, async ({
@@ -514,6 +514,7 @@ test('a review of another bank, opened while a join is sent, has its own answer 
   try {
     await dialog.getByRole('button', {name: 'Join 1 account'}).click();
     await expect.poll(() => release.held.length).toBe(1);
+    await expect(accounts.bank(second).getByText('1 account may be a duplicate')).toBeVisible();
     await accounts.bank(second).getByRole('button', {name: 'Review'}).click();
     await expect(entries).toHaveCount(1);
     await expect(dialog.getByRole('button', {name: 'Keep all apart'})).toBeEnabled();
