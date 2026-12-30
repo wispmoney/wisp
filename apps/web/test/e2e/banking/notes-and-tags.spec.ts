@@ -124,9 +124,28 @@ test.describe('notes and tags', () => {
   });
 
   test.describe('on a computer', () => {
-    test.use({viewport: {width: 1440, height: 900}});
+    const DESKTOP = {width: 1440, height: 900};
+    test.use({viewport: DESKTOP});
 
-    test('tags the rows picked for a bulk edit with a new tag', async ({page, bankData}) => {
+    const expectKeptAcrossWidths = async (
+      page: Page,
+      search: Locator,
+      layer: Locator,
+      typed: string,
+    ) => {
+      await page.setViewportSize({width: 390, height: 844});
+      await expect(layer).toHaveAttribute('data-layer', 'sheet');
+      await expect(search).toHaveValue(typed);
+      await expect(layer.getByRole('button', {name: `Add "${typed}"`})).toBeVisible();
+      await page.setViewportSize(DESKTOP);
+      await expect(layer).not.toHaveAttribute('data-layer', 'sheet');
+      await expect(search).toHaveValue(typed);
+    };
+
+    test('tags the rows picked for a bulk edit with a new tag, half typed as the window goes to phone width and back', async ({
+      page,
+      bankData,
+    }) => {
       await addPayments(bankData);
       await page.goto('/transactions');
 
@@ -135,7 +154,11 @@ test.describe('notes and tags', () => {
       const bulk = bulkEditing(page);
       await expect(bulk.count).toHaveText('2 selected');
       await bulk.tag.click();
-      await page.getByRole('combobox', {name: 'Find or add a tag'}).fill('Rome trip');
+      const search = bulk.sheet.getByRole('combobox', {name: 'Find or add a tag'});
+      await search.fill('Rome tr');
+      await expectKeptAcrossWidths(page, search, bulk.sheet, 'Rome tr');
+      await search.press('End');
+      await search.pressSequentially('ip');
       await expectAccessible(page);
       await bulk.sheet.getByRole('button', {name: 'Add "Rome trip"'}).click();
       await expect(bulk.option('Rome trip')).toHaveAttribute('aria-selected', 'true');
@@ -150,7 +173,7 @@ test.describe('notes and tags', () => {
       ]);
     });
 
-    test('tags a row from its details with a new tag in the next colour, on Try again after a refusal', async ({
+    test('tags a row from its details with a new tag in the next colour, half typed as the window goes to phone width and back, on Try again after a refusal', async ({
       page,
       bankData,
     }) => {
@@ -160,7 +183,10 @@ test.describe('notes and tags', () => {
 
       await rowButton(page, 'Example Museum').click();
       await details.tags.click();
-      await details.findTag.fill('Italy');
+      await details.findTag.fill('Ita');
+      await expectKeptAcrossWidths(page, details.findTag, details.root, 'Ita');
+      await details.findTag.press('End');
+      await details.findTag.pressSequentially('ly');
       await errorReply(page, '**/tags', {method: 'POST', times: 1});
       await animationsSettled(details.root);
       const [field, plus] = await Promise.all([
