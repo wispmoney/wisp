@@ -89,6 +89,7 @@ export function useBalanceOverTime({
   const chosenTrend = trendIn(inRange);
   const length = chosenTrend && lineLength(chosenTrend, {counted, startDay, dailyFrom: daily.from});
   const isByDay = length === 'by-day';
+  const isDaily = isByDay || range === '3m';
   const {interval, from} = isByDay ? daily : chosen;
   const byDay = useGetBankBalanceTrend(interval, from, today, today, {
     enabled: isByDay,
@@ -100,8 +101,8 @@ export function useBalanceOverTime({
   const isOneDay = trend ? length === 'one-day' : isKnownFromToday;
   const failure = useHeldFailure(read, {scope: `${range} ${today}`});
   const periodStart = useMemo(
-    () => (interval === 'day' ? undefined : (date: string) => ownerMonthStart(date, startDay)),
-    [interval, startDay],
+    () => (isDaily ? undefined : (date: string) => ownerMonthStart(date, startDay)),
+    [isDaily, startDay],
   );
   const readings = balanceReadings(trend, {
     counted,
