@@ -1,6 +1,6 @@
 import type {RecurringPriceRun, RecurringSeries} from '@wisp/contracts';
 import {format} from 'date-fns';
-import {type ReactNode, type RefObject, useLayoutEffect, useRef, useState} from 'react';
+import {type ReactNode, type RefObject, useEffect, useRef, useState} from 'react';
 
 import {LoadingBars, TableButton} from '@/components/charts/bars-frame';
 import {ChartStage} from '@/components/charts/chart-stage';
@@ -93,7 +93,7 @@ export function RecurringSeriesDetail({
   const {loaded} = payments;
   const isReading = payments.query.isFetching;
   const returnedTo = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
+  useEffect(() => {
     const pressed = pressedRef.current;
     if (!pressed) return;
     const {id, order, top} = pressed;

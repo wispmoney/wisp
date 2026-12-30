@@ -348,7 +348,7 @@ test('a payment that no longer exists says so, and Back leads to its recurring p
 }) => {
   const {ids, details} = await openByLink(page, bankData);
   const gone = `${ids[0].slice(0, -4)}ffff`;
-  await page.goto(page.url().replace(ids[0], gone));
+  await page.goto(await openedPaymentPath(page, ids[0], gone, TODAY));
   await expect(details.heading("Couldn't find this transaction")).toBeVisible();
   await expect(details.button('Try again')).toHaveCount(0);
   await details.back.click();
