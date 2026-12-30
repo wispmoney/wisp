@@ -1,7 +1,11 @@
 import type {BankAccount} from '@wisp/contracts';
 import {expect, test} from 'vitest';
 
-import {accountSubline, realAccountNames} from '../../src/features/banking/utils/bank-account-name';
+import {
+  accountSubline,
+  besideName,
+  realAccountNames,
+} from '../../src/features/banking/utils/bank-account-name';
 
 type Named = Parameters<typeof realAccountNames>[0][number];
 
@@ -85,4 +89,7 @@ test('the line below an account’s name gives its type and last digits, except 
   expect(accountSubline(daily, 'Daily\u00a0· Current account')).toBe('••4300');
   expect(accountSubline(daily, 'Example Bank\u00a0· Daily\u00a0· ••4300')).toBe('Current account');
   expect(accountSubline(account('b', {name: null}))).toBe('••4300');
+  expect(accountSubline(account('c', {alias: 'Daily · Current account'}))).toBe('••4300');
+  for (const name of ['Daily · EUR', 'Daily\u00a0· EUR'])
+    expect(besideName(name, ['EUR', '••4300'])).toBe('••4300');
 });
