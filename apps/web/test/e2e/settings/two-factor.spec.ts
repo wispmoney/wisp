@@ -16,6 +16,7 @@ import {expectAccessible} from '../../utils/accessibility';
 import {MALFORMED_REQUEST, errorReply, holdRequests} from '../../utils/api-mocks';
 import {recordCopies, refuseCopies} from '../../utils/clipboard';
 import {
+  animationsSettled,
   atLargeText,
   atTextSize,
   boxOf,
@@ -497,7 +498,7 @@ test.describe('Settings: two-factor authentication', () => {
     const turnOff = page.getByRole('dialog', {name: 'Turn off two-factor authentication'});
     await turnOff.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
     const switchKind = turnOff.getByRole('button', {name: 'Use a backup code', exact: true});
-    await switchKind.click({trial: true});
+    await animationsSettled(turnOff);
     const switchBefore = (await switchKind.boundingBox())!;
     await switchKind.click();
     const backupCode = turnOff.getByLabel('Backup code', {exact: true});
