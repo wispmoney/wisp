@@ -117,6 +117,29 @@ test.describe('choosing the main currency', () => {
     expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
   });
 
+  test("the Main currency row loads until its answer comes, and says it couldn't when the connection is lost first", async ({
+    page,
+    context,
+    freshAccount: _account,
+  }) => {
+    const release = await holdRequests(page, `${API_URL}/reporting-currency`, {
+      then: async (route) => {
+        await context.setOffline(true);
+        await route.abort('internetdisconnected');
+      },
+    });
+    const settings = settingsDialog(page).root;
+    try {
+      await page.goto('/settings/preferences');
+      await expect(settings).toContainText('Main currency');
+      await expect(settings).not.toContainText("Couldn't load");
+      release();
+      await expect(settings).toContainText("Main currencyCouldn't load");
+    } finally {
+      release();
+    }
+  });
+
   test.describe('the question on Accounts', () => {
     test.use({viewport: {width: 1440, height: 900}});
 

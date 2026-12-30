@@ -78,7 +78,7 @@ async function importedAccounts(page: Page, bankData: BankData, otherOld: string
   await patchAccount(page, files.connectionId, card.id, {bankName: 'example bank'});
   for (const {id} of [wallet, ...others])
     await patchAccount(page, files.connectionId, id, {bankName: 'ING'});
-  return {pocketId: pocket.id};
+  return {pocketId: pocket.id, walletId: wallet.id};
 }
 
 test('lists imported accounts under their bank or Unknown bank, says how far an old one runs, and offers to add a newer statement where nothing syncs', async ({
@@ -121,6 +121,24 @@ test('lists imported accounts under their bank or Unknown bank, says how far an 
   await expect(addDataPage(page).heading('Find your bank')).toBeFocused();
   await addDataPage(page).root.getByRole('button', {name: 'Accounts', exact: true}).click();
   await expect(addNewer(oldLines[1])).toBeFocused();
+});
+
+test('an opened account says how far its statements run only once that is known', async ({
+  page,
+  bankData,
+}) => {
+  const {walletId} = await importedAccounts(page, bankData);
+  const accounts = accountsPage(page);
+  const release = await holdRequests(page, '**/bank-connections/coverage?**');
+  try {
+    await page.goto(`/accounts?accountId=${walletId}`);
+    await expect(accounts.property('Type')).toBeVisible();
+    await expect(accounts.property('Status')).toHaveText('');
+    release();
+    await expect(accounts.property('Status')).toContainText('Up to');
+  } finally {
+    release();
+  }
 });
 
 test('the action for an old imported account stands beside its words on a computer, and whole below them on a phone', async ({

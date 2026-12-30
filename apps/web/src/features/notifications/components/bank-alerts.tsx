@@ -1,6 +1,8 @@
 import type {NotificationSettings} from '@wisp/contracts';
 import {type ReactNode, useState} from 'react';
 
+import {FailedLoad} from '@/components/core/failed-load';
+import {HoldRoom} from '@/components/core/hold-room';
 import {Row} from '@/components/core/row';
 import {Switch} from '@/components/core/switch';
 import {InstallButton} from '@/features/install/components/install-button';
@@ -8,6 +10,8 @@ import {offersInstall, useInstallWay} from '@/features/install/use-install';
 import {installGuide} from '@/features/install/utils/install-guide';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
+import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
+import {knowledgeOf} from '@/utils/knowledge';
 import {offlineReason} from '@/utils/offline-reason';
 import {NotificationPermissionError, type PushSupport, getPushSupport} from '@/utils/push-device';
 
@@ -41,7 +45,7 @@ const DeviceNote = ({children}: {children: ReactNode}) => (
 
 const FAILURE_ROOM = {text: undefined, room: FAILURES};
 
-export const BankAlertsLoading = ({still}: {still?: boolean}) => (
+const BankAlertsLoading = ({still}: {still?: boolean}) => (
   <Switch
     loading
     still={still}
@@ -52,51 +56,87 @@ export const BankAlertsLoading = ({still}: {still?: boolean}) => (
   />
 );
 
+const SettingsFailed = ({failure}: {failure: Failure}) => (
+  <FailedLoad size='line' title="Couldn't load notification settings" failure={failure} />
+);
+
 function currentPermission(): NotificationPermission | null {
   return 'Notification' in window ? Notification.permission : null;
 }
 
-export function BankAlerts({settings}: {settings?: NotificationSettings}) {
+const INSTALL_ROW = (
+  <Row
+    look='wrapped'
+    action
+    title='Add Wisp to your home screen to get notifications'
+    detail='Then open Wisp from there to turn them on.'
+  />
+);
+
+function browserNote(support: PushSupport, permission: NotificationPermission | null) {
+  const guide = support === 'needs-install' ? installGuide() : undefined;
+  if (guide?.noNotifications) return <DeviceNote>{guide.noNotifications}</DeviceNote>;
+  if (support !== 'supported') return <DeviceNote>{UNSUPPORTED[support]}</DeviceNote>;
+  if (permission !== 'denied') return null;
+  return (
+    <DeviceNote>
+      <span className='text-attention'>Notifications are blocked.</span> Allow them in your browser
+      or device settings, then reopen this page.
+    </DeviceNote>
+  );
+}
+
+export function BankAlerts({
+  settings,
+  failure,
+}: {
+  settings: NotificationSettings | undefined;
+  failure: Failure | undefined;
+}) {
   const [support] = useState(getPushSupport);
   const [permission, setPermission] = useState(currentPermission);
+  const installWay = useInstallWay();
+  const asksToInstall =
+    support === 'needs-install' && offersInstall(installWay) && !installGuide()?.noNotifications;
+  const note = asksToInstall ? INSTALL_ROW : browserNote(support, permission);
+  return (
+    <HoldRoom room={[<BankAlertsLoading key='usual' still />, note]}>
+      {failure ? (
+        <SettingsFailed failure={failure} />
+      ) : (
+        <DeviceAlerts
+          settings={settings}
+          note={asksToInstall ? <InstallButton way={installWay} trigger={INSTALL_ROW} /> : note}
+          onRefused={setPermission}
+        />
+      )}
+    </HoldRoom>
+  );
+}
+
+function DeviceAlerts({
+  settings,
+  note,
+  onRefused,
+}: {
+  settings: NotificationSettings | undefined;
+  note: ReactNode;
+  onRefused: (permission: NotificationPermission) => void;
+}) {
   const [asked, setAsked] = useState<boolean>();
   const online = useIsOnline();
-  const installWay = useInstallWay();
   const device = useDeviceSubscription();
+  const deviceFailure = useHeldFailure(device);
   const allow = useAllowNotifications();
   const turnOff = useTurnOffNotifications();
   const failure = useFailureInPlace(FAILURES);
 
-  const publicKey = settings?.publicKey;
-  if (settings && !publicKey)
-    return <DeviceNote>Notifications aren&apos;t available yet.</DeviceNote>;
-  if (support !== 'supported') {
-    const noNotifications = support === 'needs-install' && installGuide()?.noNotifications;
-    if (noNotifications) return <DeviceNote>{noNotifications}</DeviceNote>;
-    const canInstall = support === 'needs-install' && offersInstall(installWay);
-    if (!canInstall) return <DeviceNote>{UNSUPPORTED[support]}</DeviceNote>;
-    return (
-      <InstallButton
-        way={installWay}
-        trigger={
-          <Row
-            look='wrapped'
-            action
-            title='Add Wisp to your home screen to get notifications'
-            detail='Then open Wisp from there to turn them on.'
-          />
-        }
-      />
-    );
-  }
-  if (permission === 'denied')
-    return (
-      <DeviceNote>
-        <span className='text-attention'>Notifications are blocked.</span> Allow them in your
-        browser or device settings, then reopen this page.
-      </DeviceNote>
-    );
-  if (!settings || !publicKey || device.isPending) return <BankAlertsLoading />;
+  if (!settings) return <BankAlertsLoading />;
+  const {publicKey} = settings;
+  if (!publicKey) return <DeviceNote>Notifications aren&apos;t available yet.</DeviceNote>;
+  if (note) return note;
+  if (deviceFailure) return <SettingsFailed failure={deviceFailure} />;
+  if (knowledgeOf(device) !== 'known') return <BankAlertsLoading />;
 
   const {bankConnections} = settings.preferences;
   const change = async (on: boolean) => {
@@ -107,7 +147,7 @@ export function BankAlerts({settings}: {settings?: NotificationSettings}) {
         ? allow.mutateAsync({publicKey, bankAlertsOff: !bankConnections})
         : turnOff.mutateAsync());
     } catch (error) {
-      if (error instanceof NotificationPermissionError) setPermission(error.permission);
+      if (error instanceof NotificationPermissionError) onRefused(error.permission);
       else report(error);
     } finally {
       setAsked(undefined);

@@ -14,8 +14,6 @@ import type {
 import {HttpError, api} from '@/utils/api';
 
 import {invalidateAfterImportChange} from './invalidate-after-import-change';
-import {invalidateBankDerivedData} from './invalidate-bank-derived-data';
-import {bankQueryKeys} from './query-keys';
 import {storeBankAccount} from './use-get-all-bank-connections';
 
 type AccountRef = {connectionId: BankConnection['id']; accountId: BankAccount['id']};
@@ -36,10 +34,7 @@ export function useUpdateBankAccount({savesChange = true, failsInPlace = false} 
       ),
     onSuccess: async (account) => {
       storeBankAccount(queryClient, account);
-      await Promise.all([
-        queryClient.invalidateQueries({queryKey: bankQueryKeys.connections}),
-        invalidateBankDerivedData(queryClient),
-      ]);
+      await invalidateAfterImportChange(queryClient);
     },
   });
   return {updateBankAccount: mutateAsync, isPending, variables};

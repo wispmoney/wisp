@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Page, Route} from '@playwright/test';
 import type {
   Account,
   BankConnection,
@@ -17,6 +17,7 @@ import {
   bankProvider,
   bankSync,
   errorReply,
+  fulfillError,
   fulfillJson,
   fulfillRedirect,
   holdRequests,
@@ -601,4 +602,40 @@ test.describe('an account without bank sync', () => {
     await expectNoHorizontalOverflow(page);
     expect(bankRequests).toEqual([]);
   });
+
+  for (const {why, answer} of [
+    {why: 'fails to load', answer: (route: Route) => fulfillError(route, 429)},
+    {
+      why: 'waits for a connection',
+      answer: async (route: Route) => {
+        await route.request().frame().page().context().setOffline(true);
+        await route.abort('internetdisconnected');
+      },
+    },
+  ])
+    test(`when how far an account runs ${why}, its page and its bank say nothing about it`, async ({
+      page,
+      bankData,
+    }) => {
+      const {bankAccounts} = await bankData(
+        bank({
+          accounts: [{...checking, transactions: [{amount: '-5.00', bookingDate: '2026-10-01'}]}],
+        }),
+      );
+      const release = await holdRequests(page, '**/bank-connections/coverage?**', {then: answer});
+      const accounts = accountsPage(page);
+      try {
+        await page.goto(`/accounts?accountId=${bankAccounts[0].id}`);
+        await expect(accounts.property('Bank')).toContainText(BANK);
+        await expect(accounts.property('Status')).toHaveText('');
+        await animationsSettled(accounts.panel);
+        const place = await boxOf(accounts.property('Type'));
+        release();
+        await expect(accounts.property('Status')).toHaveText('—');
+        await expect(page.getByText(/No transactions yet|Up to/)).toHaveCount(0);
+        expect(await boxOf(accounts.property('Type'))).toEqual(place);
+      } finally {
+        release();
+      }
+    });
 });

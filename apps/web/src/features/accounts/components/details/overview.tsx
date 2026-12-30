@@ -14,9 +14,11 @@ import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
 import {BankMark} from '@/features/banking/components/bank-mark';
 import {accountBankName} from '@/features/banking/utils/account-bank-name';
 import {
+  type AccountCoverage,
   type AccountFreshness,
   PROBLEM_LOOK,
   accountFreshness,
+  restsOnCoverage,
   shortDate,
 } from '@/features/banking/utils/account-freshness';
 import type {AccountEntry} from '@/features/banking/utils/account-groups';
@@ -46,7 +48,7 @@ import {RemoveConnectionDialog} from './remove-connection-dialog';
 export type EditedPart = 'name' | 'bank' | 'balance';
 
 export type AccountContext = {
-  coveredThrough?: string | null;
+  coverage: AccountCoverage | undefined;
   besideSync: boolean;
   imports: ReturnType<typeof useBankImports>;
   bankSync: boolean;
@@ -57,7 +59,7 @@ export type AccountContext = {
 
 export function Overview({
   entry,
-  coveredThrough,
+  coverage,
   besideSync,
   imports,
   bankSync,
@@ -72,7 +74,13 @@ export function Overview({
   useLayoutEffect(placeSideScroll, []);
   const {account, connection} = entry;
   const isImported = isFileConnection(connection);
-  const freshness = accountFreshness({connection, coveredThrough, now, bankSync, besideSync});
+  const freshness = accountFreshness({
+    connection,
+    coveredThrough: coverage?.coveredThrough,
+    now,
+    bankSync,
+    besideSync,
+  });
   const bank = accountBankName(account);
   const name = useAccountName()(account);
   const artwork = useBankArtwork([account.bankName]);
@@ -114,7 +122,11 @@ export function Overview({
             onClick={() => onEdit('balance')}
           />
         )}
-        <PropertyRow label='Status' value={<Status freshness={freshness} />} />
+        {coverage?.knowledge === 'awaited' && restsOnCoverage(connection, bankSync) ? (
+          <PropertyRow label='Status' loading />
+        ) : (
+          <PropertyRow label='Status' value={freshness ? <Status freshness={freshness} /> : '—'} />
+        )}
         {!isImported && bankSync && (
           <PropertyRow
             label='Access until'
@@ -149,7 +161,7 @@ export function Overview({
           accountId={account.id}
           imports={own}
           failure={importFailure}
-          isStale={isImported && freshness.tone === 'warning'}
+          isStale={isImported && freshness?.tone === 'warning'}
           onImport={onImport}
           onOpenImport={onOpenImport}
         />
@@ -173,10 +185,10 @@ const Status = ({freshness: {tone, label, short = label}}: {freshness: AccountFr
   <span className={PROBLEM_LOOK[tone]}>{short}</span>
 );
 
-type BankProblemProps = {connection: BankConnection; freshness: AccountFreshness};
+type BankProblemProps = {connection: BankConnection; freshness: AccountFreshness | null};
 
 function BankProblem({connection, freshness}: BankProblemProps) {
-  if (!freshness.detail) return null;
+  if (!freshness?.detail) return null;
   const words = <LineWords {...problemLine(freshness)} />;
   if (freshness.action !== 'reconnect') return <div className='pb-4'>{words}</div>;
   return <Reconnect connection={connection}>{words}</Reconnect>;
