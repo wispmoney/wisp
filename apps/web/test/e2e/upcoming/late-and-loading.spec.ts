@@ -454,24 +454,40 @@ test('the line beside the calendar runs down the whole calendar, whatever the li
   }
 });
 
-for (const width of [390, 1440])
-  test(`at ${width}px, a failed read of the lists alone says so in All recurring, under its marked tab`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({width, height: 900});
-    await mockRecurringPage(page, recurringLists([PHONE]));
-    await errorReply(page, LISTS, {status: 429});
-    await page.goto('/upcoming?view=all');
-    const all = allRecurring(page);
-    await expect(all.getByText("Couldn't load your bills and income")).toBeVisible();
-    const mark = all.locator('[data-tab-pill]');
-    for (const name of ['All', 'Hidden'] as const) {
-      await viewTab(page, name).click();
-      await expect(viewTab(page, name)).toHaveAttribute('aria-selected', 'true');
-      await animationsSettled(all);
-      expect(layoutShifts(await boxOf(viewTab(page, name)), await boxOf(mark))).toEqual([]);
-    }
-  });
+test('on a phone, a failed read of the lists alone says so in All recurring, under its marked tab', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 390, height: 900});
+  await mockRecurringPage(page, recurringLists([PHONE]));
+  await errorReply(page, LISTS, {status: 429});
+  await page.goto('/upcoming?view=all');
+  const all = allRecurring(page);
+  await expect(all.getByText("Couldn't load your bills and income")).toBeVisible();
+  const mark = all.locator('[data-tab-pill]');
+  for (const name of ['All', 'Hidden'] as const) {
+    await viewTab(page, name).click();
+    await expect(viewTab(page, name)).toHaveAttribute('aria-selected', 'true');
+    await animationsSettled(all);
+    expect(layoutShifts(await boxOf(viewTab(page, name)), await boxOf(mark))).toEqual([]);
+  }
+});
+
+test('beside the list, a failed read of the lists is said once by the page, and Try again brings the page and All recurring', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await mockRecurringPage(page, recurringLists([PHONE]));
+  let fails = true;
+  await errorReply(page, LISTS, {status: 429, when: () => fails});
+  await page.goto('/upcoming?view=all');
+  await expect(page.getByText("Couldn't load your bills and income")).toHaveCount(1);
+  await expect(allRecurring(page)).toHaveCount(0);
+  fails = false;
+  await page.getByRole('button', {name: 'Try again'}).click();
+  await expect(calendar(page)).toBeVisible();
+  await expect(allRecurring(page).getByText('Example Phone')).toBeVisible();
+  await expect(page.locator(':focus')).toBeVisible();
+});
 
 async function amountTop(line: Locator, amount: string) {
   const [figure, whole] = [await boxOf(line.getByText(amount)), await boxOf(line)];
