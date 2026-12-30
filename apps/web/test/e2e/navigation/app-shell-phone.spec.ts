@@ -352,7 +352,7 @@ test.describe('on a touch phone', () => {
     const {scroller} = await phoneTransactions(page, bankData);
     await context.setOffline(true);
     const offline = page.getByRole('status').filter({hasText: /^Offline/, visible: true});
-    await expect(offline).toHaveText(/^Offline\s· updated \d\d:\d\d\s· Can't save changes$/);
+    await expect(offline).toHaveText(/^Offline · updated \d\d:\d\d · Can't save changes$/);
     await expect(offline).toBeInViewport({ratio: 1});
     const {y, height} = await boxOf(offline);
     expect((await boxOf(scroller)).y).toBeGreaterThanOrEqual(y + height);
@@ -428,7 +428,7 @@ for (const width of [768, 999])
     await expectLoaded(page);
     const status = page
       .getByRole('status')
-      .filter({hasText: /^Offline\s· updated \d\d:\d\d\s· Can't save changes$/, visible: true});
+      .filter({hasText: /^Offline · updated \d\d:\d\d · Can't save changes$/, visible: true});
     await context.setOffline(true);
     await expect(status).toBeVisible();
     expect(await statusPlace(status)).toEqual({readable: true, covers: []});

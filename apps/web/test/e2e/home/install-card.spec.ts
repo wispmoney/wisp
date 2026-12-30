@@ -77,12 +77,12 @@ test.describe('Installing Wisp on an iPhone', () => {
 
     const saved = page.waitForResponse('**/closed-tasks');
     await card.getByRole('button', {name: /^Close task: /}).press('Enter');
-    await expect(rows).toHaveText([/^3\suncategorized/]);
+    await expect(rows).toHaveText([/^3 uncategorized/]);
     await expect(panel.locator(':focus')).toHaveCount(1);
     await saved;
     await page.reload();
     await open();
-    await expect(rows).toHaveText([/^3\suncategorized/]);
+    await expect(rows).toHaveText([/^3 uncategorized/]);
   });
 
   test('Preferences opens the steps over Settings, and closing them any way leaves Settings open', async ({
@@ -152,7 +152,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     });
     await page.goto('/');
     await toDo(page).open();
-    await expect(toDo(page).rows).toHaveText([/^3\suncategorized/]);
+    await expect(toDo(page).rows).toHaveText([/^3 uncategorized/]);
 
     await page.goto('/settings/preferences');
     await expect(page.getByRole('radio', {name: 'System'})).toBeVisible();
@@ -207,7 +207,7 @@ test.describe('Installing Wisp on Android', () => {
     await card.getByRole('button', {name: STEPS, exact: true}).click();
     await expect.poll(() => installPrompts(page)).toEqual(['prompt']);
     // Chrome: its prompt opens once per event.
-    await expect(toDo(page).rows).toHaveText([/^3\suncategorized/]);
+    await expect(toDo(page).rows).toHaveText([/^3 uncategorized/]);
   });
 });
 

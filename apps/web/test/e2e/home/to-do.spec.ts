@@ -219,9 +219,9 @@ test('a double click on an X closes one task, and the next task under the pointe
   await open();
   await animationsSettled(panel);
   await rows.first().locator('[data-task-close]').dblclick({delay: 60});
-  await expect(rows).toHaveText([/^Example Quiet Bank/, /^3\suncategorized/]);
+  await expect(rows).toHaveText([/^Example Quiet Bank/, /^3 uncategorized/]);
   await rows.first().locator('[data-task-close]').press('Enter');
-  await expect(rows).toHaveText([/^3\suncategorized/]);
+  await expect(rows).toHaveText([/^3 uncategorized/]);
 });
 
 test('a task that fails to close comes back with the focus, and says so once', async ({
@@ -245,7 +245,7 @@ test('a task that fails to close comes back with the focus, and says so once', a
   }
   await expect(failure).toBeVisible();
   expect(await countAfterToasts(page, failure)).toBe(1);
-  await expect(rows).toHaveText([/^3\suncategorized/]);
+  await expect(rows).toHaveText([/^3 uncategorized/]);
   await expect(close).toBeFocused();
 });
 
@@ -275,7 +275,7 @@ test('when the closed tasks fail to load, the button names only what is urgent, 
   await open();
   failing = false;
   await panel.getByRole('button', {name: 'Try again'}).press('Enter');
-  await expect(rows).toHaveText([/^Reconnect Example Closed Bank/, /^3\suncategorized/]);
+  await expect(rows).toHaveText([/^Reconnect Example Closed Bank/, /^3 uncategorized/]);
   await expect(panel.locator(':focus')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(button).toHaveAccessibleName('To do, 2 open, 1 urgent');
@@ -304,7 +304,7 @@ test.describe('while the code of the panel is still loading', () => {
     } finally {
       release();
     }
-    await expect(rows).toHaveText([/^3\suncategorized/]);
+    await expect(rows).toHaveText([/^3 uncategorized/]);
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();
     await expect(button).toBeFocused();

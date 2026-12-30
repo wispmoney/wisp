@@ -24,7 +24,7 @@ export async function recordAnnouncements(status: Locator) {
   const said = await status.evaluateHandle((element) => {
     const lines: string[] = [];
     new MutationObserver(() => {
-      const line = element.textContent.replace(/\s+/g, ' ').trim();
+      const line = element.textContent.trim();
       if (line) lines.push(line);
     }).observe(element, {subtree: true, childList: true, characterData: true});
     return lines;

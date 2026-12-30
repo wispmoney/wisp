@@ -154,7 +154,7 @@ test.describe('What the first import brought', () => {
     const sorted = page.waitForResponse((response) => isSortedRows(new URL(response.url())));
     await files.done.click();
     const line = importedLine(page);
-    await expect(line).toHaveText(/^2\stransactions/);
+    await expect(line).toHaveText(/^2 transactions/);
     await (await sorted).finished();
     await nextFrames(page);
     await expect(line).toHaveText('2 transactions');

@@ -317,7 +317,7 @@ test.describe('importing statement files', () => {
     await expect(
       files.sheet.getByText('Everything in this file is already in Wisp.'),
     ).toBeVisible();
-    await expect(files.sheet.getByText(/^1\stransaction\s· /)).toBeVisible();
+    await expect(files.sheet.getByText(/^1 transaction · /)).toBeVisible();
     await files.sheet.getByRole('button', {name: 'Import this file'}).click();
     await expect(files.sheet.getByRole('heading', {name: 'Statement imported'})).toBeVisible();
   });

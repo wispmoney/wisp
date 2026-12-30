@@ -198,7 +198,7 @@ for (const {kind, name, rows, year, months} of histories) {
       `Per yearabout ${year}`,
     );
     await expect(paymentChart(page)).toHaveAccessibleName(
-      new RegExp(`^${rows.length}\\spayments from`),
+      new RegExp(`^${rows.length} payments from`),
     );
     await expect(monthLabels(page)).toHaveText(months);
     await expectMonthLabelsFit(page);
@@ -248,7 +248,7 @@ test('a long history states its yearly cost and charts its last 12 payments', as
 }) => {
   await openLongHistory(page, bankData);
   await expect(properties(page).filter({hasText: 'Per year'})).toHaveText('Per yearabout €96');
-  await expect(paymentChart(page)).toHaveAccessibleName(/^12\spayments from/);
+  await expect(paymentChart(page)).toHaveAccessibleName(/^12 payments from/);
   await expect(monthLabels(page)).toHaveText(['Dec', 'Feb', 'Apr', 'Jun', 'Aug', 'Oct']);
   await expectMonthLabelsFit(page);
 });
@@ -276,7 +276,7 @@ test('a varying bill from a statement file that gives only value dates charts ev
   await showAllRecurring(page);
   await openListedSeries(page, longHistory);
   await expect(listedPayments(page, longHistory)).toHaveCount(dated.length);
-  await expect(paymentChart(page)).toHaveAccessibleName(/^6\spayments from 10 May to 10 Oct,/);
+  await expect(paymentChart(page)).toHaveAccessibleName(/^6 payments from 10 May to 10 Oct,/);
 });
 
 test('a long history lists its newest payments and loads the rest while scrolling, with the focus kept', async ({

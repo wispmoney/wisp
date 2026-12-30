@@ -390,7 +390,7 @@ test.describe('the top bar', () => {
       const words = topBar.getByRole('status').locator('[data-state-line]');
       await at(page, async () => {
         await expect(words).toHaveText(
-          /^Offline\s· updated \d+\s[A-Z][a-z]{2},\s\d\d:\d\d\s· Can't save changes$/,
+          /^Offline · updated \d+ [A-Z][a-z]{2}, \d\d:\d\d · Can't save changes$/,
         );
         const [line, bar, last, profile, icon] = await Promise.all(
           [words, topBar, item('Accounts'), settings, words.locator('svg')].map(boxOf),

@@ -155,7 +155,7 @@ test.describe('transactions a bank never sent', () => {
 
     await files.back.click();
     await expect(sheet.getByText('1 transaction', {exact: true})).toBeVisible();
-    await expect(neverSent.way).toHaveText(/^3\stransactions not added/);
+    await expect(neverSent.way).toHaveText(/^3 transactions not added/);
     await expect(neverSent.way).toBeFocused();
     expect(adds).toEqual([1]);
   });
@@ -479,7 +479,7 @@ test.describe('transactions a bank never sent, against a mocked API', () => {
     const {neverSent} = statementImport(page);
     await expect(neverSent.way).toHaveText('3 transactions removedNot sent by your bank');
     expect(api.neverSentReads).toBe(0);
-    await expect(summaryBody.getByText(/^209\stransactions from/)).toBeVisible();
+    await expect(summaryBody.getByText(/^209 transactions from/)).toBeVisible();
 
     let fails = true;
     await errorReply(page, `${API_URL}/bank-imports/*/never-sent-rows`, {
@@ -754,7 +754,7 @@ test.describe('transactions a bank never sent, against a mocked API', () => {
     await expect(toasts(page)).toContainText('1 transaction added');
     await expect(neverSent.rows).toHaveText([/^Example Fee/]);
     await neverSent.tick(/^Example Fee/).click();
-    await expect(neverSent.add).toHaveText(/^Add 1\stransaction/);
+    await expect(neverSent.add).toHaveText(/^Add 1 transaction/);
     await expect(neverSent.add).toBeEnabled();
   });
 
@@ -791,7 +791,7 @@ test.describe('transactions a bank never sent, against a mocked API', () => {
       releaseOld();
     }
     await neverSent.tick(/^Example Fee/).click();
-    await expect(neverSent.add).toHaveText(/Add 1\stransaction/);
+    await expect(neverSent.add).toHaveText(/Add 1 transaction/);
     await expect(neverSent.rows).toHaveText([/^Example Fee/]);
   });
 });

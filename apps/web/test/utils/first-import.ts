@@ -8,7 +8,7 @@ export const importedLine = (page: Page) =>
   page
     .getByRole('main')
     .getByRole('paragraph')
-    .filter({hasText: /^\d+\stransactions?($|,| from)/});
+    .filter({hasText: /^\d+ transactions?($|,| from)/});
 
 export const REVIEW_COUNTS = `${API_URL}/bank-transactions/review-counts`;
 export const isSortedRows = (url: URL) =>

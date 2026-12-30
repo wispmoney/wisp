@@ -641,7 +641,7 @@ for (const {width, text} of [1440, 1000, 390, 320].flatMap((width) => [
       .getByRole('status', {name: 'Loading payments'})
       .or(details.getByRole('list', {name: /^Payments to /}));
     const parts = async () => ({
-      chart: await boxOf(details.getByRole('region', {name: /^Last \d+\spayments$/})),
+      chart: await boxOf(details.getByRole('region', {name: /^Last \d+ payments$/})),
       facts: await boxOf(details.locator('[data-facts]')),
       switches: await boxOf(cancelSwitch(page)),
       rows: (await boxOf(rows)).y,
@@ -664,7 +664,7 @@ for (const {width, text} of [1440, 1000, 390, 320].flatMap((width) => [
         expect(layoutShifts(before, await parts())).toEqual([]);
         if (text === atUsualText)
           await expectOnLineOf(
-            details.getByRole('heading', {name: /^Last \d+\spayments$/}),
+            details.getByRole('heading', {name: /^Last \d+ payments$/}),
             details.getByRole('button', {name: 'Payment by payment'}),
           );
       });

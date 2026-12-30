@@ -58,11 +58,11 @@ test('names one or two banks and counts three or more', () => {
   ]);
   expect(noDataYet(['Bank B', 'Bank C'])).toEqual([
     {text: 'No data yet from Bank B and Bank C'},
-    {text: 'No data yet from 2\u00a0banks'},
+    {text: 'No data yet from 2 banks'},
     {text: 'No data yet'},
   ]);
   expect(noDataYet(['Bank B', 'Bank C', 'Bank D'])).toEqual([
-    {text: 'No data yet from 3\u00a0banks'},
+    {text: 'No data yet from 3 banks'},
     {text: 'No data yet'},
   ]);
 });

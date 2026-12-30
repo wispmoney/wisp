@@ -477,7 +477,7 @@ for (const {width, theme} of [
     await bankData(bank({syncedAt: null}));
     await page.goto('/accounts?result=connected');
     await addDataPage(page).root.getByRole('button', {name: 'Go to Home'}).click();
-    await page.getByRole('link', {name: /^(Accounts|\d+\saccounts)/}).click();
+    await page.getByRole('link', {name: /^(Accounts|\d+ accounts)/}).click();
     const accounts = accountsPage(page);
     const row = accounts.account('Example Checking');
     await row.click();

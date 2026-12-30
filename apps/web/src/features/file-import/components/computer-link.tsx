@@ -22,7 +22,7 @@ function SentLine({
 }) {
   const [name, domain] = addressParts(email);
   return (
-    <HoldRoom as='text' room={[[COMPUTER_LINK.sentTo, `${name}\u200b${domain}`]]}>
+    <HoldRoom as='text' room={[[`${COMPUTER_LINK.sentTo}${name}`, domain]]}>
       {isSent ? (
         <>
           {COMPUTER_LINK.sentTo}

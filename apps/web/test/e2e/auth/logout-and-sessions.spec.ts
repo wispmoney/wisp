@@ -278,7 +278,7 @@ test('when a check finds another account signed in, Home shows only what that pe
   await expect(addDataPage(page).heading('Statement imported')).toBeVisible();
   await files.done.click();
   const main = page.getByRole('main');
-  const firstImport = main.getByRole('paragraph').filter({hasText: /^1\stransaction/});
+  const firstImport = main.getByRole('paragraph').filter({hasText: /^1 transaction/});
   await expect(firstImport).toBeVisible();
   await expect(main.getByText('Example Shop').first()).toBeVisible();
 

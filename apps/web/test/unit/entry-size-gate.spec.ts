@@ -36,7 +36,7 @@ function check(dist: string) {
 test('passes when the entry and its preloaded chunks are within 250 KB Brotli', () => {
   const {code, output} = check(builtApp({entry: 140_000, preloaded: 80_000, lazy: 400_000}));
 
-  expect(output).toMatch(/Entry JavaScript: 2\sfiles, 2\d\d\.\d KB Brotli \(limit 250 KB\)/);
+  expect(output).toMatch(/Entry JavaScript: 2 files, 2\d\d\.\d KB Brotli \(limit 250 KB\)/);
   expect(code).toBe(0);
 });
 

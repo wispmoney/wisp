@@ -63,24 +63,24 @@ test('a sentence about an amount says the rest while amounts are hidden', () => 
   };
   expect(said()).toEqual([
     'Groceries is €40 above usual',
-    '€240 so far · usually €200 by 17\u00a0Dec',
+    '€240 so far · usually €200 by 17 Dec',
     '+€2.00 since Nov',
     '€10–€14',
     'Was €10.00 · since 3 Nov',
     'You cancelled this on 28 Oct. Since then you paid €12.00 on 3 Nov and €12.00 on 3 Dec.',
     '2 payments from 3 Nov to 3 Dec, between €10.00 and €14.00. The dashed line marks the usual amount, €12.',
-    '1\u00a0bill, €12.00',
+    '1 bill, €12.00',
   ]);
   hideAmounts(true);
   expect(said()).toEqual([
     'Groceries is above usual',
-    'So far, to 17\u00a0Dec',
+    'So far, to 17 Dec',
     'Went up in Nov',
     'Amount varies',
     'Since 3 Nov',
     'You cancelled this on 28 Oct. Since then you paid on 3 Nov and 3 Dec.',
     '2 payments from 3 Nov to 3 Dec. The dashed line marks the usual amount.',
-    '1\u00a0bill, amount hidden',
+    '1 bill, amount hidden',
   ]);
 });
 

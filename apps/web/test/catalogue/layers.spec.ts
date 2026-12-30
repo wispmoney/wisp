@@ -426,7 +426,7 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
       const notice = toasts(page);
       await opener.click();
       await page.mouse.move(0, 0);
-      await expect(notice).toHaveText(/12\stransactions changed to Groceries/);
+      await expect(notice).toHaveText(/12 transactions changed to Groceries/);
       await page.clock.runFor(5_900);
       await expect(notice).toBeVisible();
       await page.clock.runFor(200);

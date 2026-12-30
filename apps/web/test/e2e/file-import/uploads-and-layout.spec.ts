@@ -575,7 +575,7 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
         await expectNoHorizontalOverflow(page);
         await expectNothingWiderThan(dialog);
       };
-      await expectInside(dialog.getByRole('button', {name: /^Import [\d,]+\stransactions$/}));
+      await expectInside(dialog.getByRole('button', {name: /^Import [\d,]+ transactions$/}));
       const pending = dialog.getByRole('button', {name: 'Importing…'});
       try {
         await importFound(dialog);
@@ -609,7 +609,7 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
       await dialog.getByRole('button', {name: 'Chosen files 12'}).click();
       const scroller = pageScroller(page);
       const scrolled = () => scroller.evaluate((element) => Math.round(element.scrollTop));
-      const button = dialog.getByRole('button', {name: /^Import [\d,]+\stransactions$/});
+      const button = dialog.getByRole('button', {name: /^Import [\d,]+ transactions$/});
       await wheelIntoView(page, statementImport(page).chosenFiles.last());
       await page.mouse.wheel(0, 5000);
       await scrollSettled(scroller);

@@ -57,7 +57,7 @@ test.describe('Home', () => {
     await toDo(page).open();
     await expect(toDo(page).rows).toHaveText([
       /^Add your Savings statement/,
-      /^2\suncategorized transactions/,
+      /^2 uncategorized transactions/,
       /^Set an import reminder/,
     ]);
   });

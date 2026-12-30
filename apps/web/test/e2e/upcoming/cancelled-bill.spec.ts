@@ -298,7 +298,7 @@ test.describe('when an answer about a cancelled bill is not saved', () => {
         save();
       }
 
-      await expect(warning).not.toContainText(/2\spayments|3 Oct/);
+      await expect(warning).not.toContainText(/2 payments|3 Oct/);
       await expect(warning).toContainText('10 Oct');
       await expect(warning.getByRole('button', {name: 'It was the last one'})).toBeVisible();
       expect(save.held.map((request) => request.postDataJSON() as unknown)).toEqual([

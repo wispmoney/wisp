@@ -14,8 +14,7 @@ export const dayLabelSeenFrom = (date: string, today: string) =>
 
 export const longDayLabel = (date: string) => format(parseISO(date), 'd MMMM');
 
-export const momentLabel = (time: number) =>
-  format(time, isToday(time) ? 'HH:mm' : 'd\u00a0MMM,\u00a0HH:mm');
+export const momentLabel = (time: number) => format(time, isToday(time) ? 'HH:mm' : 'd MMM, HH:mm');
 
 export function rangeLabel(from: string, to: string) {
   const start = parseISO(from);

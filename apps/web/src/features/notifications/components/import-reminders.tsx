@@ -23,9 +23,7 @@ import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
 import {useKnownSize} from '@/hooks/use-known-size';
-import {countLabel} from '@/utils/count-label';
 import {longDayLabel} from '@/utils/day-labels';
-import {dotted} from '@/utils/dotted';
 import {knowledgeOf} from '@/utils/knowledge';
 import {offlineReason} from '@/utils/offline-reason';
 import {withoutText} from '@/utils/save-failure';
@@ -45,7 +43,7 @@ const LONGEST_DATE = '2026-09-28';
 const USUAL_STATUS = 'Last imported 30 days ago';
 
 const nextEmail = (date: string, status: string) =>
-  dotted([`Next email on ${longDayLabel(date)}`, status]);
+  `Next email on ${longDayLabel(date)}\u00a0· ${status}`;
 
 export function ImportReminders() {
   const {
@@ -213,7 +211,7 @@ function lastImport({lastImportedAt, paused}: ImportReminder) {
   const days = differenceInCalendarDays(new Date(), parseISO(lastImportedAt));
   if (days <= 0) return 'Last imported today';
   if (days === 1) return 'Last imported yesterday';
-  return `Last imported ${countLabel(days, 'day')} ago`;
+  return `Last imported ${days.toLocaleString()} days ago`;
 }
 
 function ReminderSwitch({

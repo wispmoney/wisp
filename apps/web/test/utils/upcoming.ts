@@ -9,7 +9,7 @@ export const row = (scope: Page | Locator, name: string) =>
 export const section = (page: Page | Locator, name: string) =>
   page.getByRole('region', {name, exact: true});
 export const figureOf = (page: Page) =>
-  page.getByRole('region', {name: /^(Bills|Income) in the next 30\sdays$/});
+  page.getByRole('region', {name: /^(Bills|Income) in the next 30 days$/});
 export const allRecurring = (page: Page) =>
   page
     .getByRole('dialog', {name: 'All recurring', exact: true})
@@ -56,7 +56,7 @@ export const hideSwitch = (page: Page) =>
 export const cancelSwitch = (page: Page) =>
   detail(page).getByRole('switch', {name: 'I cancelled this'});
 export const paymentChart = (page: Page) =>
-  detail(page).getByRole('slider', {name: /^\d+\spayments from /});
+  detail(page).getByRole('slider', {name: /^\d+ payments from /});
 export const paymentReadout = (page: Page) => detail(page).locator('[data-chart-reading]');
 export const monthLabels = (page: Page) =>
   detail(page).locator('[data-chart-labels] span, [data-chart-pin]').filter({visible: true});

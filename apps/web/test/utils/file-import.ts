@@ -392,7 +392,7 @@ export const refused = (
 export async function importFound(dialog: Locator) {
   await expect(dialog.getByRole('heading', {name: 'Check before you import'})).toBeVisible();
   await dialog
-    .getByRole('button', {name: /^Import ([\d,]+\stransactions?|this file|these files)$/})
+    .getByRole('button', {name: /^Import ([\d,]+ transactions?|this file|these files)$/})
     .click();
 }
 
