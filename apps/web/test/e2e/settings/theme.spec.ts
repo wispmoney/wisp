@@ -61,6 +61,8 @@ test.describe('Opening Wisp signed out', () => {
 
       await expect(page.getByRole('heading', {level: 1})).toBeVisible();
       await expectTheme(page, shown);
+      const drawsNativeParts = {dark: 'dark', light: 'normal'}[shown];
+      await expect(page.locator('html')).toHaveCSS('color-scheme', drawsNativeParts);
       expect(await pageColour(page)).toBe(first);
     });
   }

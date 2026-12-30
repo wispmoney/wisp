@@ -417,7 +417,7 @@ export const brokenAmounts = (scope: Page | Locator) =>
     (root, wholePage) =>
       (wholePage ? [...root.querySelectorAll('main, [role="dialog"]')] : [root])
         .flatMap((part) => [
-          ...part.querySelectorAll('.numeric, .figure'),
+          ...part.querySelectorAll('.figure'),
           ...[...part.querySelectorAll('.tabular-nums, .tabular-nums *')].filter(
             (element) =>
               element.children.length === 0 && /^\d[\d.,]*$/.test(element.textContent.trim()),
@@ -636,7 +636,6 @@ const SCROLLER = [
   '[data-popup-body] [role="group"]',
   '[data-popup-body]',
   '[data-side-scroller] > [role="group"]',
-  '[data-radix-scroll-area-viewport]',
   '[data-page-scroller]',
 ].join(', ');
 

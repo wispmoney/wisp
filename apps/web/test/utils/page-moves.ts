@@ -16,11 +16,11 @@ export async function recordPageMoves(page: Page) {
     window.pageMoves = moves;
     const record = (target: Element) => {
       if (!target.getAnimations().length) return;
-      const isFromRight = target.matches('[class*="slide-in-from-right"]');
+      const isFromRight = target.matches('[class*="animate-in-from-right"]');
       moves.push(isFromRight ? 'from the right' : 'from the left');
     };
     new MutationObserver((changes) => {
-      const began = changes.filter(({oldValue}) => !oldValue?.includes('slide-in-from-'));
+      const began = changes.filter(({oldValue}) => !oldValue?.includes('animate-in-from-'));
       const changed = new Set(began.map(({target}) => target as Element));
       [...changed].filter((part) => part.matches('[data-page-movement]')).forEach(record);
     }).observe(document, {subtree: true, attributeFilter: ['class'], attributeOldValue: true});
@@ -41,7 +41,7 @@ export async function recordStepMoves(page: Page) {
     window.stepMoves = [];
     document.addEventListener('animationstart', ({target}) => {
       if (!(target instanceof Element) || !target.matches('[data-step]')) return;
-      const isFromRight = target.matches('[class*="slide-in-from-right"]');
+      const isFromRight = target.matches('[class*="animate-in-from-right"]');
       window.stepMoves!.push(isFromRight ? 'from the right' : 'from the left');
     });
   });

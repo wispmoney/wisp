@@ -14,8 +14,6 @@ const LOOK = {
   amount: 'font-text text-amount fit-amount tabular-nums',
   meta: 'font-text fit-meta tabular-nums',
   control: 'font-text fit-control tabular-nums',
-  body: 'figure-body fit-body tabular-nums',
-  'body-small': 'figure-body fit-body-small',
   delta: 'font-text fit-delta tabular-nums',
   link: 'font-text fit-link',
   detail: 'font-text fit-detail tabular-nums',

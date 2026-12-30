@@ -254,7 +254,7 @@ test.describe('Settings over a page', () => {
       moved.evaluate((part) => part.getAnimations().some((one) => one instanceof CSSAnimation));
     expect(await isSliding()).toBe(true);
     await page.emulateMedia({reducedMotion: 'reduce'});
-    await expect(moved).not.toHaveClass(/slide-in/);
+    await expect(moved).not.toHaveClass(/animate-in-from/);
     await page.emulateMedia({reducedMotion: 'no-preference'});
     await nextFrames(page);
     expect(await isSliding()).toBe(false);

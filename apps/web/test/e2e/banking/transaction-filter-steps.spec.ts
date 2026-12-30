@@ -340,7 +340,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const)
     const movement = await sort.root
       .locator('[data-step]')
       .evaluate((step) => getComputedStyle(step).animationName);
-    expect(movement).toBe({'no-preference': 'enter', reduce: 'none'}[reducedMotion]);
+    expect(movement).toBe({'no-preference': 'in-from-right', reduce: 'none'}[reducedMotion]);
     await expect(sort.heading).toBeFocused();
     await expect(page).not.toHaveURL(/sort/);
     expect(layoutShifts(before, await place(sort.root))).toEqual([]);
