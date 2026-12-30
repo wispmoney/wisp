@@ -22,9 +22,11 @@ import {
 import {holdRequests, mockApi, rateLimited} from '../../utils/api-mocks';
 import {
   animationsSettled,
+  atTextSize,
   boxOf,
   expectTextInside,
   layoutShifts,
+  linesOf,
   setTextSize,
 } from '../../utils/layout';
 import {chooseCategory} from '../../utils/transaction-details';
@@ -219,6 +221,12 @@ test('a one-off shows its merchant’s payments around it without comparing them
   expect((await boxOf(sign)).x).toBe((await boxOf(date)).x);
   await expect(details.allAround).toHaveText('All 6 transactions');
   await expect(details.merchant).toContainText(`${MERCHANT} · 6 transactions`);
+  await atTextSize(page, 200, async () => {
+    for (const width of [250, 290, 330, 370]) {
+      await page.setViewportSize({width, height: 844});
+      expect(await linesOf(details.merchant)).not.toContain('transactions');
+    }
+  });
   await details.allAround.click();
   await expect(page).toHaveURL(/[?&]merchantGroup=/);
 });

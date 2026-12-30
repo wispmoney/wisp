@@ -386,7 +386,7 @@ function MerchantRow({
   const read = useQuery(merchantQueryOptions(merchantGroupId));
   const failure = useHeldFailure(read);
   const {data: merchant} = read;
-  const room = dotted([name, '100 transactions']);
+  const room = dotted([name, '100\u00a0transactions']);
   if (failure || !merchant)
     return (
       <UnreadRow
@@ -406,7 +406,9 @@ function MerchantRow({
         <HeldDetail room={[room]}>
           <bdi>{withoutIbans(merchant.name)}</bdi>
           {DOT}
-          {countLabel(count ?? merchant.count, 'transaction')}
+          <span className='whitespace-nowrap'>
+            {countLabel(count ?? merchant.count, 'transaction')}
+          </span>
         </HeldDetail>
       }
       onClick={onOpen}
