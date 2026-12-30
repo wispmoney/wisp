@@ -236,7 +236,7 @@ test.describe('a merchant opened from its category on a phone', () => {
     ]);
     await expect(details.table.getByRole('row', {name: /^August 2026/})).toHaveText(/€40\.00\s*5$/);
     await animationsSettled(details.root);
-    for (const viewport of [page.viewportSize()!, {width: 390, height: 844}]) {
+    for (const viewport of [page.viewportSize()!, {width: 360, height: 800}]) {
       await page.setViewportSize(viewport);
       const august = details.table.getByRole('row', {name: /^August 2026/});
       await expect

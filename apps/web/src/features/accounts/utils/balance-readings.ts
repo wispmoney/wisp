@@ -131,7 +131,6 @@ export function balanceReadings(
   });
   const first = all.findIndex(({day, hasGap}) => day.known || day.lacksRate || hasGap);
   const points = first < 0 ? [] : all.slice(first);
-  const covered = lastCovered(points.map(({day}) => day));
   const known = points.filter(({day}) => day.known);
   const latest = known.pop();
   const start = known.find(
@@ -145,6 +144,7 @@ export function balanceReadings(
   const days = points.map((point) =>
     isCompared(point) ? {...point.day, compared: start!.day.through} : point.day,
   );
+  const covered = lastCovered(days);
   const change = (compared: number | null) =>
     compared === null || !start ? undefined : {cents: compared, since: start.day.date};
 

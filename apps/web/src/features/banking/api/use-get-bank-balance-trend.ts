@@ -6,24 +6,28 @@ import {readScoped} from './report-scope';
 
 const BALANCE_TREND_REFRESH_MS = 5 * 60_000;
 
-type Counted = {onlyAccount?: string; accounts?: string[]};
+type Counted = {onlyAccount?: string; accounts?: string[]; carriesOn?: boolean};
 
 const balanceTrendQueryOptions = (
   interval: BalanceTrendInterval,
   from: string,
   to: string,
   asOf: string,
-  {onlyAccount, accounts}: Counted,
+  {onlyAccount, accounts, carriesOn}: Counted,
 ) =>
   queryOptions({
-    queryKey: dashboardQueryKeys.balanceTrend(interval, from, to, asOf, onlyAccount, accounts),
+    queryKey: dashboardQueryKeys.balanceTrend(interval, from, to, asOf, {
+      onlyAccount,
+      accounts,
+      carriesOn,
+    }),
     queryFn: ({client}) =>
       readScoped<ScopedBankBalanceTrend>(
         client,
         '/bank-transactions/balance-trend',
         asOf,
         {accounts: onlyAccount ? [onlyAccount] : accounts, period: undefined},
-        {interval, from, to, afterCoveredDays: 'carryOn'},
+        {interval, from, to, ...(carriesOn && {afterCoveredDays: 'carryOn'})},
       ),
     refetchInterval: BALANCE_TREND_REFRESH_MS,
     staleTime: BALANCE_TREND_REFRESH_MS,

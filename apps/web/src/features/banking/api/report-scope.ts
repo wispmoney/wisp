@@ -10,6 +10,7 @@ import type {
 
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {api} from '@/utils/api';
+import {daysAfter} from '@/utils/calendar-days';
 
 import {periodAround} from '../utils/report-period';
 
@@ -34,11 +35,14 @@ export const scopedPath = (
   more: Record<string, string> & {interval?: BalanceTrendInterval} = {},
 ) => `${path}?${new URLSearchParams({asOf, ...more})}&${scopeParams(choice)}`;
 
-type Scoped = {scope: Pick<ReportScope, 'from'>; periods?: readonly {start: string}[]};
+type Scoped = {
+  scope: Pick<ReportScope, 'from'> & Partial<Pick<ReportScope, 'through'>>;
+  periods?: readonly {start: string}[];
+};
 type Interval = BalanceTrendInterval | PeriodInterval;
 
 export function fitsMonthStart(
-  {scope: {from}, periods = []}: Scoped,
+  {scope: {from, through}, periods = []}: Scoped,
   {period, listed}: {period?: Interval; listed?: Interval},
   startDay: number,
 ) {
@@ -47,9 +51,13 @@ export function fitsMonthStart(
     interval === 'day' ||
     periodAround(interval, date, startDay).from === date;
   const isCut = (index: number, start: string) => index === 0 && !!period && start === from;
+  const afterCovered = through && daysAfter(through, 1);
   return (
     (from === null || starts(period ?? listed ?? 'month', from)) &&
-    (!listed || periods.every(({start}, index) => isCut(index, start) || starts(listed, start)))
+    (!listed ||
+      periods.every(
+        ({start}, index) => isCut(index, start) || start === afterCovered || starts(listed, start),
+      ))
   );
 }
 

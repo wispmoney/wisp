@@ -728,7 +728,7 @@ test('counts are read with the figures beside them, and the line of steps stays 
   const axis = bars(page, 'Counts, all zero').locator('[data-chart-axis] > span');
   await expect(axis.filter({visible: true})).toHaveText(['0', '1', '2', '3']);
   await part.getByRole('button', {name: 'Week by week'}).click();
-  await expect(layer(page).getByRole('row').nth(5)).toHaveText('28 Sep1,284840860');
+  await expect(layer(page).getByRole('row').nth(2)).toHaveText('28 Sep1,284840860');
 });
 
 const TABLES = {
@@ -774,7 +774,7 @@ for (const width of [320, 390, 1280])
                       (cell) => cell.left >= name.right || cell.top >= name.bottom - 1,
                     ),
                     isOnOneLine: name.height < 1.5 * line,
-                    isBeside: cells.every((cell) => cell.top < name.bottom),
+                    isBeside: cells.every((cell) => cell.top < name.top + name.height / 2),
                     isInside: name.left >= box.left - 1 && name.right <= box.right,
                   };
                 }),

@@ -18,6 +18,14 @@ test('an answer fits a month start only when every period in it starts there', (
   expect(fitsMonthStart(answer(['2025-01-30', '2026-01-30']), {listed: 'year'}, 31)).toBe(false);
 });
 
+test('a month split at the last covered day fits as one month', () => {
+  const {scope, periods} = answer(['2026-09-01', '2026-10-01', '2026-10-17', '2026-11-01']);
+  const split = {scope: {...scope, through: '2026-10-16'}, periods};
+  expect(fitsMonthStart(split, {listed: 'month'}, 1)).toBe(true);
+  expect(fitsMonthStart(split, {listed: 'month'}, 17)).toBe(false);
+  expect(fitsMonthStart({scope, periods}, {listed: 'month'}, 1)).toBe(false);
+});
+
 test('a period is checked by its own length and the periods in it by theirs', () => {
   const year = answer(['2026-01-25', '2026-02-25']);
   expect(fitsMonthStart(year, {period: 'year', listed: 'month'}, 25)).toBe(true);

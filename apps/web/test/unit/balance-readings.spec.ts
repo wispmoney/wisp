@@ -287,6 +287,7 @@ test('a total goes on to today after the day one account stops, and a point afte
     ),
     {counted: SHOWN, now: {cents: 9000, currency: 'EUR'}, runningSince: '2026-11-01'},
   );
+  expect(covered).toBe(days[1]);
   expect(covered).toMatchObject({date: '2026-11-13', through: 3500, isRunning: true});
   expect(days.map(({through, carriedFrom}) => [through, carriedFrom])).toEqual([
     [3000, undefined],

@@ -68,6 +68,7 @@ export function useBalanceOverTime({
   const read = useGetBankBalanceTrend(interval, from, today, today, {
     enabled: !isWaiting,
     onlyAccount,
+    carriesOn: true,
   });
   const accepted = useFiguresCurrencyAccepted();
   const trend = onlyAccount || accepted(read.data?.baseCurrency) ? read.data : undefined;

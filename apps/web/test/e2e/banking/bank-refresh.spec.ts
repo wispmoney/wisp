@@ -519,7 +519,7 @@ test.describe('bank-derived caches', () => {
       bankQueryKeys.transactions({cashFlows: ['SPENDING']}, undefined),
       bankQueryKeys.transaction('example-transaction'),
       dashboardQueryKeys.scopedCategories('2026-10-01', {accounts: undefined, period: undefined}),
-      dashboardQueryKeys.balanceTrend('month', '2026-01-01', '2026-10-01', '2026-10-01'),
+      dashboardQueryKeys.balanceTrend('month', '2026-01-01', '2026-10-01', '2026-10-01', {}),
       dashboardQueryKeys.cashFlow('month', '2026-01-01', '2026-10-01', '2026-10-01'),
       dashboardQueryKeys.reviewCounts,
       recurringQueryKeys.lists('2026-10-01'),
