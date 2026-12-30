@@ -372,6 +372,9 @@ test.describe('in a wide window', () => {
     await page.mouse.wheel(0, 5000);
     await expect.poll(() => rows.count()).toBeGreaterThan(55);
     const all = await rows.count();
+    await page.mouse.wheel(0, -9000);
+    await expect(rows.first()).toBeInViewport();
+    const before = await boxOf(rows.first());
     const {layer, merchants} = await openQuickSearch(page);
     await page.keyboard.type('gym');
     await merchants.getByRole('link', {name: /^Example Gym/}).click();
@@ -381,6 +384,7 @@ test.describe('in a wide window', () => {
     await merchant.close.click();
     await expect(merchant.root).toHaveCount(0);
     await expect(rows).toHaveCount(all);
+    await expect.poll(async () => layoutShifts(before, await boxOf(rows.first()))).toEqual([]);
   });
 
   test('Balance in Trends closes a merchant and the transaction opened from it', async ({
