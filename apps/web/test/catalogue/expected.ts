@@ -3256,6 +3256,15 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'fold-press', part: 'button::before', ...paint('backgroundColor', ROW_SELECTED)},
     {sample: 'fold-focus', part: 'button::before', ...FOCUS_INSIDE},
     {sample: 'fold-loading', part: 'div', both: {height: 50, borderTopWidth: 1}},
+    {sample: 'fold-leading', part: 'button', both: {height: 50}},
+    {
+      sample: 'fold-leading',
+      part: '[data-row-icon]',
+      both: {width: 18, height: 18},
+      ...paint('color', INK_QUIET),
+    },
+    {sample: 'fold-leading-loading', part: 'div', both: {height: 50}},
+    {sample: 'fold-leading-loading', part: '[data-row-icon]', both: {width: 18, height: 18}},
     {
       sample: 'identity',
       part: 'h3',
