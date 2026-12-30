@@ -415,12 +415,14 @@ test('rows past the AI allowance say Waiting under a note with their count, the 
   await expect(note.getByRole('heading')).toHaveText(
     '2 transactions will be categorized from 3 Dec.',
   );
-  await expect(note).toContainText('You can choose their categories yourself now. AI allowance');
+  await expect(note).toContainText(
+    'You can choose their categories yourself now. AI allowance in Preferences',
+  );
   const [searchLine, shown] = await Promise.all([boxOf(list.toolbar), boxOf(note)]);
   expect(shown.y).toBeGreaterThanOrEqual(searchLine.y + searchLine.height);
-  await expect(note.getByRole('link', {name: 'AI allowance'})).toHaveAttribute(
+  await expect(note.getByRole('link', {name: 'AI allowance in Preferences'})).toHaveAttribute(
     'href',
-    '/settings/categorization',
+    '/settings/preferences',
   );
   await expect(row('Example Shop 3').line).toHaveText('Waiting');
   await expect(row('Example Shop 4').line).toHaveText('Waiting');
@@ -640,7 +642,9 @@ test('a waiting row given a category in the rail leaves the waiting list, and th
   await expect(note.getByRole('heading')).toHaveText(
     '1 transaction will be categorized from 15 Jan 2027.',
   );
-  await expect(note).toContainText('You can choose its category yourself now. AI allowance');
+  await expect(note).toContainText(
+    'You can choose its category yourself now. AI allowance in Preferences',
+  );
 });
 
 test('a closed waiting note gives its room back and stays closed over reloads while the rows it counted are categorized, and shows again after 30 days for a row that waits later', async ({
@@ -682,7 +686,9 @@ test('a closed waiting note gives its room back and stays closed over reloads wh
   await expect(note.getByRole('heading')).toHaveText(
     '1 transaction will be categorized from 1 Mar 2029.',
   );
-  await expect(note).toContainText('You can choose its category yourself now. AI allowance');
+  await expect(note).toContainText(
+    'You can choose its category yourself now. AI allowance in Preferences',
+  );
 });
 
 test('a waiting note that fails to close comes back in its place, and says so', async ({

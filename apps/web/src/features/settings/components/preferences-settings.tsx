@@ -3,6 +3,7 @@ import {InstallSetting} from '@/features/install/components/install-setting';
 import {ReportingCurrencyRow} from '@/features/reporting-currency/components/reporting-currency-row';
 import {useCurrentAccount} from '@/hooks/use-current-account';
 
+import {AiCategorizationSetting} from './ai-categorization-setting';
 import {HideAmountsSetting} from './hide-amounts-setting';
 import {MonthStartRow} from './month-start-row';
 import {ThemeSwitcher} from './theme-switcher';
@@ -20,6 +21,9 @@ export function PreferencesSettings() {
         <ReportingCurrencyRow />
         <MonthStartRow saved={currentAccount.monthStartDay} />
         <TimeZoneRow timeZone={currentAccount.timeZone} />
+      </PropertyGroup>
+      <PropertyGroup>
+        <AiCategorizationSetting />
       </PropertyGroup>
       <ThemeSwitcher />
       <PropertyGroup>

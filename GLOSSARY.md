@@ -21,7 +21,7 @@ How many of an account's transactions the AI may categorize: it holds a maximum 
 _Avoid_: quota, credits, AI limit
 
 **AI categorization**:
-The owner's switch for sending new transactions to the AI to be categorized. With it off, they stay **uncategorized**.
+The owner's switch in Preferences for sending new transactions to the AI to be categorized. With it off, they stay **uncategorized**.
 _Avoid_: AI switch, smart categories
 
 **AI service**:
