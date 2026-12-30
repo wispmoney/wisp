@@ -162,8 +162,8 @@ export function RemoveAccountDialog({
       <FactsList
         facts={[
           ['The account', name],
-          ['Transactions', count(transactionCount)],
-          ...(countsImports ? [['Imports', count(importCount)] satisfies [string, string]] : []),
+          ...(transactionFailure ? [] : [['Transactions', count(transactionCount)] as const]),
+          ...(countsImports && !importFailure ? [['Imports', count(importCount)] as const] : []),
         ]}
       />
       {accountFailure && (
