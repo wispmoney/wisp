@@ -2,6 +2,7 @@ import {type ReactNode, type Ref, useId} from 'react';
 
 import {cn} from '@/utils/cn';
 
+import {WAITING_SHAPE} from './bone-look';
 import {WordBone} from './line-bone';
 
 const IDENTITY = 'flex flex-col items-center text-center font-text text-balance';
@@ -47,7 +48,7 @@ export function Identity({kind, mark, title, caption, amount}: IdentityProps) {
 }
 
 const MarkBone = () => (
-  <span className={cn(IDENTITY_MARK, 'rounded-full bg-surface motion-safe:animate-breathe')} />
+  <span className={cn(IDENTITY_MARK, 'rounded-full bg-surface', WAITING_SHAPE)} />
 );
 
 export function IdentityBones() {

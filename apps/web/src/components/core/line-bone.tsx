@@ -2,17 +2,16 @@ import type {ReactNode} from 'react';
 
 import {cn} from '@/utils/cn';
 
-const ACROSS =
-  'absolute inset-x-0 top-1/2 h-[0.7em] -translate-y-1/2 rounded-full bg-bone outline-word motion-safe:animate-breathe';
+import {BONE} from './bone-look';
+
+const ACROSS = cn(
+  'absolute inset-x-0 top-1/2 h-[0.7em] -translate-y-1/2 rounded-full outline-word',
+  BONE,
+);
 
 export function LineBone({className}: {className: string}) {
   return (
-    <span
-      className={cn(
-        'block max-w-full shrink-0 outline-shape rounded-full bg-bone motion-safe:animate-breathe',
-        className,
-      )}
-    />
+    <span className={cn('block max-w-full shrink-0 outline-shape rounded-full', BONE, className)} />
   );
 }
 
@@ -37,7 +36,7 @@ export function WordBone(shape: {className: string} | {words: string}) {
   const {className} = shape;
   return (
     <span className={cn('block max-w-full', className)}>
-      <span className='inline-block h-[0.7em] w-full outline-word rounded-full bg-bone motion-safe:animate-breathe' />
+      <span className={cn('inline-block h-[0.7em] w-full outline-word rounded-full', BONE)} />
     </span>
   );
 }

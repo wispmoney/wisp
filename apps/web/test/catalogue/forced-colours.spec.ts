@@ -102,3 +102,35 @@ test('in forced colours loading rows and amounts show no sample words', async ({
   );
   expect([...new Set(colours)]).toEqual(['rgba(0, 0, 0, 0)']);
 });
+
+test('in forced colours every loading shape stands out from the page', async ({page}) => {
+  await page.emulateMedia({forcedColors: 'active'});
+  await openCatalogue(page, {
+    sections: [
+      'lists',
+      'loading',
+      'property-rows',
+      'switch-rows',
+      'outlines',
+      'payment-calendar',
+      'period-bars',
+    ],
+  });
+  const shapes = page.locator('[class*="animate-breathe"]:not(.word-bone)');
+  for (const kind of [
+    page.locator('[data-sample="bones"]').locator(shapes),
+    page.locator('[data-bar-bones]').locator(shapes),
+    page.locator('[data-switch-bone]').and(shapes),
+    page.locator('[data-sample="identity-loading"] [data-mark-room]').locator(shapes),
+    page.locator('[data-sample="payment-calendar-waits"]').locator(shapes),
+    page.locator('[data-sample="outline-totals"]').locator(shapes),
+  ])
+    await expect(kind.first(), String(kind)).toBeVisible();
+  const unseen = await shapes.evaluateAll((all) => {
+    const paper = getComputedStyle(document.body).backgroundColor;
+    return all
+      .filter((shape) => getComputedStyle(shape).backgroundColor === paper)
+      .map((shape) => shape.getAttribute('class'));
+  });
+  expect(unseen).toEqual([]);
+});
