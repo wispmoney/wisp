@@ -1,5 +1,4 @@
 import {holdsAddress} from '../../../banking/bank-text/addresses';
-
 import {MAX_LAYOUT_COLUMNS} from '../parse-limits';
 import {ISO_CURRENCY_CODES} from '../values/currency-codes';
 import {PLAIN_WORDS} from './bank-words';
