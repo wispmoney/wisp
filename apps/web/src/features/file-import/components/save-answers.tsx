@@ -29,6 +29,7 @@ import {
   answerWords,
   fileRowDate,
   fileRowName,
+  isMatchGone,
 } from '../utils/duplicate-answers';
 import {ImportFrame} from './import-frame';
 
@@ -44,10 +45,19 @@ const stopsSaving = (error: unknown) =>
 const ALREADY_ANSWERED = 'Already answered';
 const MATCH_GONE = 'Match gone';
 
-const matchesGone = (names: readonly string[]) =>
-  names.length === 1
-    ? `The match for ${names[0]} is gone. Answer it again.`
-    : `${formatCount(names.length)} matches are gone. Answer these again.`;
+function MatchesGone({names}: {names: readonly string[]}) {
+  if (names.length > 1) return `${formatCount(names.length)} matches are gone. Answer these again.`;
+  return (
+    <span className='flex flex-wrap'>
+      <span className='flex max-w-max min-w-0 grow basis-[11em] whitespace-pre'>
+        <span className='shrink-0'>The match for </span>
+        <span className='truncate'>{names[0]}</span>
+        <span className='shrink-0'> is gone. </span>
+      </span>
+      <span className='shrink-0'>Answer it again.</span>
+    </span>
+  );
+}
 
 function finishedWords(saved: number, elsewhere: number) {
   if (saved === 0)
@@ -94,7 +104,6 @@ export function SaveAnswers({
   const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
   const [elsewhere, setElsewhere] = useState<ReadonlySet<string>>(new Set());
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
-  const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const [finished, setFinished] = useState<{summary: BankImportSummary}>();
   const forgetSettled = useEffectEvent(() => onSaved(new Set([...saved, ...elsewhere])));
   useEffect(() => () => forgetSettled(), []);
@@ -108,17 +117,15 @@ export function SaveAnswers({
     `Couldn't save ${countLabel(rows.length, 'answer')}. Try again.`,
     {toastId: noticeId},
   );
-  const left = rows.filter((row) => !elsewhere.has(row.id)).length - answered.length;
-  const goneAt = answered.every(({row}) => gone.has(row.id))
-    ? rows.findIndex(({id}) => gone.has(id)) + 1
-    : 0;
+  const goneRows = rows.filter((row) => isMatchGone(row, answers) && !elsewhere.has(row.id));
+  const left = rows.filter(({id}) => !elsewhere.has(id)).length - goneRows.length - answered.length;
+  const goneAt = answered.length === 0 && goneRows.length > 0 ? rows.indexOf(goneRows[0]!) + 1 : 0;
   const locked = saving || finished !== undefined;
 
   const save = async () => {
     const report = failure.attempt();
     setSaving(true);
     setFailed(new Set());
-    setGone(new Set());
     const done = new Set<string>();
     const answeredElsewhere = new Set(elsewhere);
     const refused = new Set<string>();
@@ -154,6 +161,11 @@ export function SaveAnswers({
     const said = done.size > 0 ? `${countLabel(done.size, 'answer')} saved` : undefined;
     const forgetOnceLeft = () =>
       !isHere.current && onSaved(new Set([...done, ...answeredElsewhere]));
+    if (missed === 0 && isHere.current && goneRows.length > 0) {
+      setSaving(false);
+      setSaved(new Set());
+      return onSaved(done);
+    }
     if (missed === 0) {
       if (isHere.current && answeredElsewhere.size === 0) return onDone(latest, said);
       setSaving(false);
@@ -168,13 +180,9 @@ export function SaveAnswers({
     setSaving(false);
     setSaved(new Set());
     setFailed(refused);
-    setGone(new Set(withoutMatch.keys()));
     const title = `Couldn't save ${countLabel(missed, 'answer')}`;
     report(problem, {
-      said:
-        withoutMatch.size === missed
-          ? matchesGone(rows.flatMap(({id, row}) => (withoutMatch.has(id) ? fileRowName(row) : [])))
-          : `${title}. Try again.`,
+      said: `${title}. Try again.`,
       away: {title, description: 'Open the import to answer again.'},
     });
     onSaved(done);
@@ -185,7 +193,7 @@ export function SaveAnswers({
     const answer = answerTo(row, answers);
     if (saved.has(row.id)) return 'Saved';
     if (elsewhere.has(row.id)) return ALREADY_ANSWERED;
-    if (gone.has(row.id)) return MATCH_GONE;
+    if (isMatchGone(row, answers)) return MATCH_GONE;
     if (answer && failed.has(row.id)) return 'Not saved';
     return answerWords(row, answer);
   };
@@ -197,6 +205,13 @@ export function SaveAnswers({
     MATCH_GONE,
     ALREADY_ANSWERED,
   ];
+
+  const message = () => {
+    if (goneAt > 0 && !saving)
+      return <MatchesGone names={goneRows.map(({row}) => fileRowName(row))} />;
+    return failure.failed && failure.inPlace.text;
+  };
+  const said = message();
 
   const buttonWords = () => {
     if (finished) return 'Back to the import';
@@ -274,14 +289,14 @@ export function SaveAnswers({
       foot={
         <>
           <StepAction
-            message={failure.failed ? {kind: 'failure', text: failure.inPlace.text} : null}
+            message={said ? {kind: 'failure', text: said} : null}
             room={failure.inPlace.room}
           >
             <Button
               locked={answered.length === 0 && !finished && goneAt === 0}
               busy={saving}
               busyLabel='Saving…'
-              failed={failure.failed && answered.length > 0 && goneAt === 0}
+              failed={failure.failed && answered.length > 0}
               onClick={press}
             >
               {buttonWords()}
