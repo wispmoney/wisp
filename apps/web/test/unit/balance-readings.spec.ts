@@ -4,6 +4,8 @@ import {expect, test} from 'vitest';
 import {
   type CountedAccount,
   balanceReadings,
+  lineLength,
+  mayBeShort,
 } from '../../src/features/accounts/utils/balance-readings';
 import {accountsTotal} from '../../src/features/banking/utils/account-groups';
 import {ownerMonthStart} from '../../src/features/banking/utils/owner-months';
@@ -529,4 +531,21 @@ test('the most a sentence can say is the balance now, or a larger change among i
   expect(mostToSay('20.00', '25.00', '30.00')).toBe(3000);
   expect(mostToSay('20.00', '-1480.00', '30.00')).toBe(150_000);
   expect(balanceReadings(undefined, {counted}).mostToSay).toBe(0);
+});
+
+test('a line needs two known days: months first, else days, and one old month still counts', () => {
+  const counted = [holds('one', 'EUR')];
+  const known = (...ends: string[]) =>
+    trend(...ends.map((end) => period(end, '10.00', {one: has('10.00')})));
+  const since = (coveredFrom: string, answer: ScopedBankBalanceTrend) =>
+    withNew(answer, [{bankAccountId: 'one', coveredFrom}]);
+  const today = '2026-11-26';
+  expect(lineLength(known('2026-10-31', today), known(today), counted)).toBe('line');
+  expect(lineLength(known(today), known('2026-11-25', today), counted)).toBe('by-day');
+  expect(lineLength(since('2026-09-01', known(today)), known(today), counted)).toBe('one-day');
+  expect(lineLength(since('2025-03-02', known('2025-03-20')), known(), counted)).toBe('line');
+  expect(lineLength(since('2025-03-20', known('2025-03-20')), known(), counted)).toBe('one-day');
+  expect(mayBeShort(known('2026-11-20', today), counted, 1)).toBe(true);
+  expect(mayBeShort(known('2026-11-20', today), counted, 25)).toBe(false);
+  expect(mayBeShort(known('2026-10-31', today), counted, 1)).toBe(false);
 });

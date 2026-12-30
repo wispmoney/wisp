@@ -1,3 +1,4 @@
+import type {ScopedBankBalanceTrend} from '@wisp/contracts';
 import {type ReactNode, useMemo} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
@@ -6,6 +7,8 @@ import {Tabs} from '@/components/core/tabs';
 import {useGetBankBalanceTrend} from '@/features/banking/api/use-get-bank-balance-trend';
 import {type LineWords, ReadingLine} from '@/features/banking/components/reading-line';
 import {DELTA, DeltaBone} from '@/features/banking/components/spending-comparison';
+import {TooFewPoints} from '@/features/banking/components/too-few-points';
+import {useWholeHistory} from '@/features/banking/hooks/use-has-line';
 import {useReadDay} from '@/features/banking/hooks/use-read-day';
 import {type BalanceRange, RANGE_TABS, trendWindow} from '@/features/banking/utils/balance-range';
 import {POINT_TABLES, balancesLineRoom, transactionsIn} from '@/features/banking/utils/line-room';
@@ -21,7 +24,13 @@ import {useFocusOpener} from '@/hooks/use-opener';
 import type {PickedDay} from '@/hooks/use-picked-day';
 import {datedRangeLabel} from '@/utils/day-labels';
 
-import {type BalanceNow, type CountedAccount, balanceReadings} from '../utils/balance-readings';
+import {
+  type BalanceNow,
+  type CountedAccount,
+  balanceReadings,
+  lineLength,
+  mayBeShort,
+} from '../utils/balance-readings';
 import {
   BalanceChange,
   BalanceChangeRoom,
@@ -34,6 +43,7 @@ import {TotalNotes} from './total-notes';
 const WHY_IT_STOPS =
   'min-h-control content-center py-2 font-text text-control text-pretty wrap-anywhere text-ink-quiet';
 
+const ONE_DAY = 'The line starts once Wisp knows your balance on a second day.';
 const FAILED = "Couldn't load your earlier balances";
 
 type BalanceOverTime = {
@@ -47,6 +57,8 @@ type BalanceOverTime = {
   withoutRate?: string[];
   onlyAccount?: string;
   isWaiting?: boolean;
+  isKnownFromToday?: boolean;
+  isNeverCompared?: boolean;
 };
 
 export function useBalanceOverTime({
@@ -60,18 +72,41 @@ export function useBalanceOverTime({
   withoutRate = [],
   onlyAccount,
   isWaiting = false,
+  isKnownFromToday = false,
+  isNeverCompared = false,
 }: BalanceOverTime) {
   useFocusOpener();
   const today = useLocalDate();
   const startDay = useMonthStartDay();
-  const {interval, from} = trendWindow(range, today, startDay);
-  const read = useGetBankBalanceTrend(interval, from, today, today, {
+  const accepted = useFiguresCurrencyAccepted();
+  const trendIn = ({data}: {data: ScopedBankBalanceTrend | undefined}) =>
+    onlyAccount || accepted(data?.baseCurrency) ? data : undefined;
+  const chosen = trendWindow(range, today, startDay);
+  const inRange = useGetBankBalanceTrend(chosen.interval, chosen.from, today, today, {
     enabled: !isWaiting,
     onlyAccount,
     carriesOn: true,
   });
-  const accepted = useFiguresCurrencyAccepted();
-  const trend = onlyAccount || accepted(read.data?.baseCurrency) ? read.data : undefined;
+  const chosenTrend = trendIn(inRange);
+  const isAsked = chosenTrend !== undefined && mayBeShort(chosenTrend, counted, startDay);
+  const whole = useWholeHistory({isAsked, onlyAccount});
+  const lengthOf = () => {
+    const {byMonth, byDay} = whole;
+    if (!isAsked) return 'line';
+    if (byMonth.data && byDay.data) return lineLength(byMonth.data, byDay.data, counted);
+    return byMonth.isLoading || byDay.isLoading ? undefined : 'line';
+  };
+  const length = lengthOf();
+  const isByDay = length === 'by-day';
+  const {interval, from} = isByDay ? trendWindow('3m', today, startDay) : chosen;
+  const byDay = useGetBankBalanceTrend(interval, from, today, today, {
+    enabled: isByDay,
+    onlyAccount,
+    carriesOn: true,
+  });
+  const read = isByDay ? byDay : inRange;
+  const trend = length && trendIn(read);
+  const isOneDay = trend ? length === 'one-day' : isKnownFromToday;
   const failure = useHeldFailure(read, {scope: `${range} ${today}`});
   const periodStart = useMemo(
     () => (interval === 'day' ? undefined : (date: string) => ownerMonthStart(date, startDay)),
@@ -108,7 +143,11 @@ export function useBalanceOverTime({
     );
   };
   const roomCurrency = currency ?? now?.currency ?? 'EUR';
-  const delta = (
+  const mayCompare =
+    !isNeverCompared ||
+    since !== undefined ||
+    days.some(({known, lacksRate, carriedFrom}) => carriedFrom || !(known || lacksRate));
+  const delta = !isOneDay && mayCompare && (
     <HoldRoom
       room={[
         <BalanceChangeRoom
@@ -188,20 +227,27 @@ export function useBalanceOverTime({
     isPicked: readDay.isPicked,
     isLoading: !trend && !failure,
     delta,
-    line: (
+    line: isOneDay ? (
+      <>
+        <TooFewPoints>{ONE_DAY}</TooFewPoints>
+        {!onlyAccount && <TotalNotes scope={trend?.scope} />}
+      </>
+    ) : (
       <>
         {drawn}
-        <div data-stands>
-          <Tabs
-            label='Balance range'
-            value={range}
-            onValueChange={(next) => {
-              pickedDay.read(undefined);
-              onRange(next as BalanceRange);
-            }}
-            items={RANGE_TABS}
-          />
-        </div>
+        {!isByDay && (
+          <div data-stands>
+            <Tabs
+              label='Balance range'
+              value={range}
+              onValueChange={(next) => {
+                pickedDay.read(undefined);
+                onRange(next as BalanceRange);
+              }}
+              items={RANGE_TABS}
+            />
+          </div>
+        )}
         <HoldRoom
           room={[
             missing && (

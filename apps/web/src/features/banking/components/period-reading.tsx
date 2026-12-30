@@ -19,14 +19,22 @@ import {spokenAmount, useAmountsHidden} from '@/utils/hidden-amounts';
 import {centsMoney} from '@/utils/money';
 
 import {useReadDay} from '../hooks/use-read-day';
-import {type ReadingDay, type ReadingDays, longestFigure} from '../utils/reading-days';
+import {
+  type ReadingDay,
+  type ReadingDays,
+  coveredPoints,
+  longestFigure,
+} from '../utils/reading-days';
 import type {ShownPeriod} from '../utils/shown-period';
 import type {DayLinks} from './day-by-day';
 import {FigureBesideReset, Reason} from './figure-beside-reset';
 import {ReadingHead} from './reading-head';
 import {type LineWords, ReadingLine} from './reading-line';
+import {TooFewPoints} from './too-few-points';
 
 export type ReadingWords = LineWords & {figure?: (day: string) => string};
+
+const ONE_POINT_DAYS = {day: 1, week: 1, month: 28};
 
 type PeriodReadingProps = {
   view: 'spending' | 'income' | 'left-over' | 'balance';
@@ -41,6 +49,7 @@ type PeriodReadingProps = {
   areDatesKnown?: boolean;
   words: ReadingWords;
   linksOf: (day: ReadingDay) => DayLinks;
+  pointEach?: keyof typeof ONE_POINT_DAYS;
   isDated?: boolean;
   drawsCompared?: boolean;
   nameOf?: (date: string) => string;
@@ -77,6 +86,7 @@ export function PeriodReading({
   areDatesKnown = false,
   words,
   linksOf,
+  pointEach = 'day',
   isDated = false,
   drawsCompared = false,
   nameOf = dayLabel,
@@ -102,6 +112,9 @@ export function PeriodReading({
   const readDay = useReadDay(days, counted, pickedDay, {picksRest: Boolean(figuresAtRest)});
   const {day, isPicked, isRead} = readDay;
   const links = day && linksOf(day);
+  const isOnePoint = isLoading
+    ? datesOf(period, today).length <= ONE_POINT_DAYS[pointEach]
+    : coveredPoints(days).length === 1;
 
   const hidden = useAmountsHidden();
   const longest = useMemo(
@@ -157,7 +170,14 @@ export function PeriodReading({
   const read = (
     <>
       {head}
-      {!hasNoLine && (
+      {!hasNoLine && isOnePoint && (
+        <TooFewPoints>
+          {period.isRunning
+            ? `The line starts once there's a second ${pointEach}.`
+            : `A line needs at least two ${pointEach}s.`}
+        </TooFewPoints>
+      )}
+      {!hasNoLine && !isOnePoint && (
         <ReadingLine
           name={`${view}-chart`}
           part={part}
