@@ -2,6 +2,7 @@ import type {BankAccount, BankConnection, DataCoverage} from '@wisp/contracts';
 import {differenceInCalendarDays, format, isSameYear, parseISO} from 'date-fns';
 
 import {countLabel} from '@/utils/count-label';
+import {dotted} from '@/utils/dotted';
 import {type Knowledge, knowledgeOf} from '@/utils/knowledge';
 
 import {
@@ -120,12 +121,10 @@ export function connectionProblem(
     return {
       tone: 'warning',
       label: problem,
-      detail: [
+      detail: dotted([
         lastSuccess && `no updates since ${shortDate(lastSuccess, now)}`,
         'Wisp tries again on its own',
-      ]
-        .filter(Boolean)
-        .join(' · '),
+      ]),
       action: null,
     };
   return null;
@@ -148,7 +147,7 @@ function importedFreshness(
   if (coveredThrough === undefined) return {tone: 'quiet', label: 'Imported', action: null};
   if (coveredThrough === null) return {tone: 'quiet', label: 'Imported', action: 'import'};
   const day = shortDate(coveredThrough, now);
-  const words = {label: `Imported · up to ${day}`, short: `Up to ${day}`};
+  const words = {label: dotted(['Imported', `up to ${day}`]), short: `Up to ${day}`};
   const age = differenceInCalendarDays(now, parseISO(coveredThrough));
   if (age > STALE_FILE_DAYS) return {tone: 'warning', ...words, action: 'import'};
   return {tone: 'ok', ...words, action: null};
@@ -170,7 +169,7 @@ export function daysUntil(value: string, now: number) {
 
 export function shortDate(value: string, now: number | Date = Date.now()) {
   const date = value.length === 10 ? parseISO(value) : new Date(value);
-  return format(date, isSameYear(date, now) ? 'd MMM' : 'd MMM yyyy');
+  return format(date, isSameYear(date, now) ? 'd\u00a0MMM' : 'd\u00a0MMM\u00a0yyyy');
 }
 
 export type AccountCoverage = {coveredThrough: string | null | undefined; knowledge: Knowledge};

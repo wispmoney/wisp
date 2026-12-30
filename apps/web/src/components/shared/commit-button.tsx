@@ -1,6 +1,7 @@
-import type {ReactNode} from 'react';
+import type {ComponentProps, ReactNode} from 'react';
 
 import {Button} from '@/components/core/button';
+import {FailureAboveButton, type FailureInPlace} from '@/components/core/gives-way';
 import {useIsOnline} from '@/hooks/use-connection';
 import {cn} from '@/utils/cn';
 import {offlineReason} from '@/utils/offline-reason';
@@ -79,6 +80,25 @@ export function CommitButton({
           {failure}
         </p>
       )}
+    </div>
+  );
+}
+
+export function CommitUnderFailure({
+  failure,
+  again = 'Try again',
+  children,
+  ...button
+}: Omit<ComponentProps<typeof CommitButton>, 'failure'> & {
+  failure: FailureInPlace;
+  again?: string;
+}) {
+  return (
+    <div className='grid w-full grid-cols-1 gap-2'>
+      <FailureAboveButton failure={failure} />
+      <CommitButton failure={null} {...button}>
+        {failure.text === undefined ? children : again}
+      </CommitButton>
     </div>
   );
 }

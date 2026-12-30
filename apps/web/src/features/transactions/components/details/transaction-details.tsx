@@ -220,7 +220,7 @@ export function TransactionSteps({
     if (!outcome || outcome === 'reported') return;
     if (outcome === 'saved') return goTo('details');
     if (!latest.current.open)
-      notice.failure(correctionFailure(outcome)!, {
+      notice.failure(correctionFailure(outcome), {
         description: resolveBankTransactionDisplayTitle(current),
       });
   };

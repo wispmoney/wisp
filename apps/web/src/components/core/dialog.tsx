@@ -140,6 +140,7 @@ export function Dialog({
             'fixed z-40 sheet-height grid grid-cols-1 grid-rows-[minmax(0,1fr)] bg-paper font-text text-ink shadow-float outline-none',
             'inset-x-0 bottom-0 rounded-t-sheet px-edge pt-6 pb-[max(env(safe-area-inset-bottom),var(--spacing-sheet-foot))]',
             'wide:inset-x-auto wide:dialog-middle wide:bottom-auto wide:left-1/2 wide:w-dialog wide:-translate-1/2 wide:rounded-popover wide:border wide:border-rule wide:p-6 wide:shadow-lift',
+            'forced-edge',
             'transition-[opacity,translate] duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0',
           )}
         >

@@ -6,6 +6,7 @@ import {weekday} from '@/utils/calendar-days';
 import {cn} from '@/utils/cn';
 import {parseCalendarDate} from '@/utils/month';
 
+import {WAITING_SHAPE} from './bone-look';
 import {type CalendarRows, calendarWeeks, weekHeight} from './calendar-weeks';
 import {FittingText, type FittingTexts} from './fitting-text';
 import {type AmountLength, type DayAmount, useAmountLength} from './use-amount-length';
@@ -44,7 +45,7 @@ const DAY =
   'group/day relative flex min-w-0 flex-col items-center rounded-row font-text tabular-nums transition-[background-color,color,scale,opacity] duration-press press focus-ring disabled:cursor-default';
 
 const FILLS = {
-  waits: 'bg-surface motion-safe:animate-breathe [&>*]:invisible',
+  waits: cn('bg-surface [&>*]:invisible', WAITING_SHAPE),
   empty: 'text-ink-soft',
   due: 'justify-between bg-(--day-fill) text-ink focus-inside [--day-fill:var(--color-surface)] data-lit:[--day-fill:var(--color-day-lit)]',
   quiet:

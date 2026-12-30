@@ -1,7 +1,7 @@
 import type {BankTransaction} from '@wisp/contracts';
 
 import {notice} from '@/components/core/notice';
-import {CommitButton} from '@/components/shared/commit-button';
+import {CommitUnderFailure} from '@/components/shared/commit-button';
 
 import {useIsWritingTransaction} from '../api/transaction-writes';
 import {DRAFT_FAILURE, type DraftKind} from '../utils/unsaved-draft';
@@ -21,14 +21,14 @@ export function SaveDraft({
   onSave: () => void;
 }) {
   return (
-    <CommitButton
+    <CommitUnderFailure
       busy={useIsWritingTransaction(kind, transactionId)}
       disabled={!changed}
-      failure={failed ? DRAFT_FAILURE[kind] : null}
+      failure={{text: failed ? DRAFT_FAILURE[kind] : undefined, room: [DRAFT_FAILURE[kind]]}}
       onClick={onSave}
     >
-      {failed ? "Couldn't save · Try again" : `Save ${kind}`}
-    </CommitButton>
+      {`Save ${kind}`}
+    </CommitUnderFailure>
   );
 }
 

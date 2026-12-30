@@ -374,6 +374,17 @@ function PropertyRows() {
             </Figure>
           }
         />
+        {[
+          'Cửa hàng tạp hoá Ẩm thực đường phố Hà Nội Ế ẩm Ổ bánh mì Ễ Ẫ Ổ Ế Ẩ',
+          '示例超級市場國際機場航站樓便利商店旗艦店示例超級市場國際機場航站樓',
+        ].map((title) => (
+          <div key={title} data-sample='identity-cut'>
+            <Identity
+              mark={<Mark solid size='identity' icon={<ShoppingBasket />} />}
+              title={title}
+            />
+          </div>
+        ))}
         <div data-sample='identity-loading'>
           <IdentityBones />
         </div>

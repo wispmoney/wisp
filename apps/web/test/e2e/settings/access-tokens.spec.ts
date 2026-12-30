@@ -50,7 +50,7 @@ function shownDay(value: string) {
   const [day, month] = new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 'short'})
     .format(new Date(value))
     .split(' ');
-  return `${day} ${month}(?: \\d{4})?`;
+  return `${day}\\s${month}(?:\\s\\d{4})?`;
 }
 
 async function createToken(page: Page, name: string, password: string) {

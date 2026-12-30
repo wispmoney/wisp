@@ -1,7 +1,7 @@
 import {createPortal} from 'react-dom';
 
-import {FailureAboveButton, type FailureInPlace} from '@/components/core/gives-way';
-import {CommitButton} from '@/components/shared/commit-button';
+import type {FailureInPlace} from '@/components/core/gives-way';
+import {CommitUnderFailure} from '@/components/shared/commit-button';
 
 import {useOrganizeForm} from './organize-form';
 
@@ -28,20 +28,17 @@ export function StepFoot({
   return (
     foot &&
     createPortal(
-      <div className='grid grid-cols-1 gap-2'>
-        <FailureAboveButton failure={failure} />
-        <CommitButton
-          negative={negative}
-          busy={busy}
-          busyLabel={busyLabel}
-          disabled={disabled && !busy}
-          locked={locked}
-          failure={null}
-          onClick={onCommit}
-        >
-          {failure.text === undefined ? children : 'Try again'}
-        </CommitButton>
-      </div>,
+      <CommitUnderFailure
+        negative={negative}
+        busy={busy}
+        busyLabel={busyLabel}
+        disabled={disabled && !busy}
+        locked={locked}
+        failure={failure}
+        onClick={onCommit}
+      >
+        {children}
+      </CommitUnderFailure>,
       foot,
     )
   );

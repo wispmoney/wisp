@@ -11,6 +11,7 @@ import {WidestLabel} from '@/components/core/widest-label';
 import type {Failure} from '@/hooks/use-held-failure';
 import {formatCount} from '@/utils/count';
 import {countLabel} from '@/utils/count-label';
+import {DOT} from '@/utils/dotted';
 
 import type {ReportAccount} from '../utils/report-account';
 import {AccountMark} from './account-mark';
@@ -114,7 +115,7 @@ export function AccountChooser({
               detail={[
                 <>
                   {bankName}
-                  {bankName && freshness !== null && ' · '}
+                  {bankName && freshness !== null && DOT}
                   {freshness === undefined ? (
                     <WordBone words='Imported · up to 30 Sep' />
                   ) : (

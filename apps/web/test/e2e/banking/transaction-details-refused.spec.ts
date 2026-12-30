@@ -24,7 +24,7 @@ test.describe('on a touch phone 320 px wide at 150% text', () => {
         await option('Groceries').tap();
       },
       save: 'Update 1 transaction',
-      retry: "Couldn't save · Try again",
+      retry: 'Try again',
       failure: "Couldn't save the change. Nothing was changed.",
       saved: ({category}: Details) => expect(category).toContainText('Groceries'),
     },
@@ -35,7 +35,7 @@ test.describe('on a touch phone 320 px wide at 150% text', () => {
         await noteText.fill('Two coffees');
       },
       save: 'Save note',
-      retry: "Couldn't save · Try again",
+      retry: 'Try again',
       failure: "Couldn't save the note.",
       saved: ({note}: Details) => expect(note).toHaveText('NoteTwo coffees'),
     },
@@ -48,7 +48,7 @@ test.describe('on a touch phone 320 px wide at 150% text', () => {
         await expect(option('Example trip')).toHaveAttribute('aria-selected', 'true');
       },
       save: 'Save tags',
-      retry: "Couldn't save · Try again",
+      retry: 'Try again',
       failure: "Couldn't save the tags.",
       saved: ({tags}: Details) => expect(tags).toContainText('Example trip'),
     },
@@ -56,7 +56,7 @@ test.describe('on a touch phone 320 px wide at 150% text', () => {
       step: 'In totals',
       open: ({inTotals}: Details) => inTotals.tap({position: ON_ITS_LABEL}),
       save: /^Left out/,
-      retry: /^Left out/,
+      retry: /^Left out.*Try again$/,
       failure: "Couldn't save how this transaction counts.",
       saved: ({inTotals}: Details) => expect(inTotals).toHaveText('In totalsLeft out'),
     },
@@ -82,7 +82,6 @@ test.describe('on a touch phone 320 px wide at 150% text', () => {
         await open(details);
         await details.button(save).tap();
         const again = details.button(retry);
-        await expect(again).toContainText("Couldn't save");
         await expect(again).toBeInViewport({ratio: 1});
         await expect(details.root.getByText(failure)).toHaveCount(1);
         expect(await countAfterToasts(page, toasts(page))).toBe(0);
@@ -147,10 +146,10 @@ for (const {kind, choose, change, isKept} of [
     const details = transactionDetails(page);
     await choose(details);
     await details.button(`Save ${kind}`).click();
-    await expect(details.root.getByRole('alert')).toHaveText(`Couldn't save the ${kind}.`);
+    await expect(details.alert).toHaveText(`Couldn't save the ${kind}.`);
     await change(details);
     await expect(details.button(`Save ${kind}`)).toBeEnabled();
-    await expect(details.root.getByRole('alert')).toHaveCount(0);
+    await expect(details.alert).toHaveCount(0);
     await details.back.click();
     await isKept(details);
   });

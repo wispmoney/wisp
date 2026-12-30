@@ -220,7 +220,7 @@ test.describe('own transfers', () => {
 
     const release = await holdRequests(page, /\/bank-transactions\?/);
     try {
-      await details.button(/Couldn't save · Try again$/).click();
+      await details.button(/Couldn't save\s· Try again$/).click();
       await expect.poll(() => release.held.length).toBeGreaterThan(0);
       await expect(details.step).toHaveText('Transaction');
       await expect(details.field('Type')).toContainText('Own transfer');

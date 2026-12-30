@@ -511,6 +511,26 @@ for (const {width, theme} of CASES) {
       await expectNoHorizontalOverflow(page);
       await atLargeText(page, async () => {
         await expectTextInside(oldBesideSync);
+        const rooms = await accounts.main
+          .getByRole('button', {name: /^(Reconnect|Review|Add a newer statement)$/})
+          .evaluateAll((buttons) =>
+            buttons.map((button) => {
+              const line = button.parentElement!.parentElement!;
+              const words = document.createRange();
+              words.selectNodeContents(line.querySelector('span > span > span:last-child')!);
+              const rows = words.getClientRects();
+              return {
+                rows: new Set([...rows].map(({top}) => Math.round(top))).size,
+                above: Math.round(rows[0].top - line.getBoundingClientRect().top),
+                below: button.getBoundingClientRect().top - rows[rows.length - 1].bottom,
+              };
+            }),
+          );
+        const alone = rooms.filter(({rows}) => rows === 1);
+        for (const {above, below} of alone) {
+          expect(above).toBeGreaterThanOrEqual(13);
+          expect(below).toBeLessThan(8);
+        }
         expect.soft(await brokenAmounts(page), '150% text').toEqual([]);
         await expectNoHorizontalOverflow(page);
       });

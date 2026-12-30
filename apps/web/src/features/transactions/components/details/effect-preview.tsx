@@ -9,6 +9,7 @@ import {formatBankTransactionCategory} from '@/features/banking/utils/formatters
 import {useIsOnline} from '@/hooks/use-connection';
 import {cn} from '@/utils/cn';
 import {formatCount} from '@/utils/count';
+import {DOT} from '@/utils/dotted';
 import {formatCurrency} from '@/utils/format-currency';
 
 import {CategoryChoiceMark} from './category-step';
@@ -125,7 +126,8 @@ export function EffectPreview({
           className={cn('col-start-1 row-start-1 flex flex-col gap-2.5', failed && 'invisible')}
         >
           <h3 id='effect-heading' className='font-text text-effect-heading text-ink-quiet'>
-            {name} · All accounts
+            {name}
+            {DOT}All accounts
           </h3>
           {above.map((line) => {
             const {key, will} = line;

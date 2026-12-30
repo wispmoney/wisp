@@ -110,7 +110,7 @@ export const places = ({undo, close, amount, category, tags}: Details, first: Lo
   Promise.all([first, close, amount, category, tags].map(boxOf));
 
 export async function messageFit({message, title}: Details) {
-  const [text, name] = [await boxOf(message), await boxOf(title)];
+  const [text, name] = [await boxOf(message), await boxOf(title.locator('span'))];
   const {sideways} = await scrollPlace(message);
   return {sideways, coversName: text.y + text.height > name.y};
 }

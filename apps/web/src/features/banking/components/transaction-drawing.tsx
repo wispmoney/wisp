@@ -4,6 +4,7 @@ import {Fragment, type ReactNode} from 'react';
 import {Figure} from '@/components/core/figure';
 import {WordsBone} from '@/components/core/line-bone';
 import {cn} from '@/utils/cn';
+import {DOT} from '@/utils/dotted';
 import {signedAmount} from '@/utils/format-currency';
 
 import {resolveBankTransactionDisplayTitle} from '../utils/formatters';
@@ -59,26 +60,30 @@ export function drawTransaction({
     detail: (labels.length > 0 || account || hasSigns(signed)) && (
       <span data-testid='ledger-row-meta'>
         <RowSigns transaction={signed} tagsAs='count'>
-          {labels.length > 0 && (
-            <span className='max-w-max min-w-0 takes-room-first basis-14 truncate'>
-              {labels.map((label, index) => (
-                <Fragment key={index}>
-                  {index > 0 && ' · '}
-                  {label}
-                </Fragment>
-              ))}
-            </span>
-          )}
-          {account && (
-            <FitsOrGone>
-              <span
-                data-row-account
-                className='max-w-max min-w-0 flex-1 basis-14 truncate whitespace-pre'
-              >
-                {labels.length > 0 && ' · '}
-                {isAccountAwaited ? <WordsBone>{account}</WordsBone> : account}
-              </span>
-            </FitsOrGone>
+          {(labels.length > 0 || account) && (
+            <>
+              {labels.length > 0 && (
+                <span className='max-w-max min-w-0 takes-room-first basis-14 truncate'>
+                  {labels.map((label, index) => (
+                    <Fragment key={index}>
+                      {index > 0 && DOT}
+                      {label}
+                    </Fragment>
+                  ))}
+                </span>
+              )}
+              {account && (
+                <FitsOrGone>
+                  <span
+                    data-row-account
+                    className='max-w-max min-w-0 flex-1 basis-14 truncate whitespace-pre'
+                  >
+                    {labels.length > 0 && DOT}
+                    {isAccountAwaited ? <WordsBone>{account}</WordsBone> : account}
+                  </span>
+                </FitsOrGone>
+              )}
+            </>
           )}
         </RowSigns>
       </span>

@@ -36,7 +36,7 @@ export function SectionHeading({title, note, action, id, stands}: SectionHeading
       ) : (
         heading
       )}
-      {action && <span className={cn('-mr-0.75 max-w-full shrink-0', LINE)}>{action}</span>}
+      {action && <span className={cn('-mr-heading-pull max-w-full shrink-0', LINE)}>{action}</span>}
     </div>
   );
 }

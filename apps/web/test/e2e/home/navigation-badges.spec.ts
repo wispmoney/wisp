@@ -193,7 +193,7 @@ test("on a phone, the dock counts what is uncategorized and Home's balance opens
   const dock = page.getByRole('navigation', {name: 'Primary'});
   await expect(dock.getByRole('link', {name: 'Transactions, 3 uncategorized'})).toBeVisible();
   const accounts = home(page).phoneBalance;
-  await expect(accounts).toHaveAccessibleName(/^1 account · 5 Nov €24,300\.00$/);
+  await expect(accounts).toHaveAccessibleName(/^1 account\s· 5\sNov €24,300\.00$/);
   await accounts.click();
   await expect(page).toHaveURL(/\/accounts/);
 });

@@ -104,7 +104,7 @@ async function openWaitingNote(
   await expect(note.getByRole('heading')).toHaveText(WAITING_NOTE);
   await expect(note).toContainText(WAITING_NOTE_BODY);
   const row = transactionRow(page, CAFE);
-  await expect(row.line).toHaveText(/^Waiting( · |$)/);
+  await expect(row.line).toHaveText(/^Waiting(\s· |$)/);
   const [line, rowBox, main, noteBox, close, linkLines] = await Promise.all([
     boxOf(row.line.locator('xpath=ancestor-or-self::*[contains(@class, "truncate")][1]')),
     boxOf(row.root),
@@ -208,7 +208,7 @@ test('keeps rows, tiles and the Category column in place with worst-case values'
   expect(await expectColumnsAligned(page, 'several'), 'Category column').toBe(oneAccount);
 });
 
-const PHONE_LINES = [/^Waiting · /, /^Categorizing… · /, /^Left out · /, /^Hidden account · /];
+const PHONE_LINES = [/^Waiting\s· /, /^Categorizing…\s· /, /^Left out\s· /, /^Hidden account\s· /];
 
 const WIDTHS = [
   {

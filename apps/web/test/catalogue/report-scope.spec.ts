@@ -135,7 +135,7 @@ for (const [size, viewport] of Object.entries(SIZES))
       const savings = account(/^Savings account/);
       await opener.press('Enter');
       await expect(savings).toHaveAccessibleName(
-        /Savings account.*Sample Savings · Imported · up to 2 Oct/,
+        /Savings account.*Sample Savings\s· Imported\s· up to 2\sOct/,
       );
       await expect(button(page, 'Show all accounts')).toBeVisible();
       await savings.press('Space');

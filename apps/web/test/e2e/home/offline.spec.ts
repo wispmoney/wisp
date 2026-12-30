@@ -231,7 +231,7 @@ test.describe('saved Home', () => {
         await context.setOffline(true);
         const status = offlineStatus(page).filter({visible: true});
         await expect(status).toHaveText(
-          /^Offline · updated \d+ [A-Z][a-z]{2}, \d\d:\d\d · Can't save changes$/,
+          /^Offline\s· updated \d+\s[A-Z][a-z]{2},\s\d\d:\d\d\s· Can't save changes$/,
         );
         const [time, reason] = await Promise.all(
           [/^updated /, "Can't save changes"].map((part) => boxOf(status.getByText(part).last())),

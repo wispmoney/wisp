@@ -7,6 +7,7 @@ import {SectionHeading} from '@/components/core/section-heading';
 import {useIsOutline} from '@/components/shared/use-outline';
 import {MissingAmounts} from '@/features/banking/components/missing-amounts';
 import type {BankTransactionFilterParams} from '@/features/banking/types/bank-transaction';
+import {DOT} from '@/utils/dotted';
 import {longestOf} from '@/utils/figure-text';
 import {netAmount} from '@/utils/format-currency';
 import {formatMoney, toCents} from '@/utils/money';
@@ -130,7 +131,7 @@ export function ViewTotals({
             filters.baseAmount !== 'MISSING' &&
             totals.excluded.missingBaseAmount > 0 && (
               <>
-                {' · '}
+                {DOT}
                 <MissingAmounts {...missingAmountsOf(totals)} />
               </>
             )}

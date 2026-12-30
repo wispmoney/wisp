@@ -144,7 +144,7 @@ for (const [screen, viewport] of Object.entries({phone: PHONE, desktop: DESKTOP}
     await expect(walk.suggested.getByRole('button')).toHaveText([/^Eating out/, /^Shopping/]);
 
     await walk.payments.click();
-    await walk.payment(/3 Nov · Joint savings/).click();
+    await walk.payment(/3 Nov\s· Joint savings/).click();
     await walk.alreadyIn('Groceries').getByRole('checkbox').click();
     await expect(walk.alreadyIn('Shopping').getByRole('checkbox')).not.toBeChecked();
     await expect(walk.payments).toHaveText('3 payments');
@@ -204,7 +204,7 @@ async function skipToTheEnd(page: Page, viewport: {width: number; height: number
   const walk = await openFromList(page, viewport);
   const dialog = await boxOf(walk.root);
   await walk.payments.click();
-  await walk.payment(/3 Nov · Joint savings/).click();
+  await walk.payment(/3 Nov\s· Joint savings/).click();
   await walk.onTop(/^Shopping/).click();
   await walk.category('Travel').click();
   await expect(walk.merchant('Example Employer')).toBeVisible();
@@ -223,8 +223,8 @@ for (const [screen, viewport] of Object.entries({phone: PHONE, desktop: DESKTOP}
     await expect(end).toBeFocused();
     await expect(walk.whereItWent.getByRole('listitem')).toHaveText([
       /Example Employer\s*Uncategorized/,
-      new RegExp(`${MARKET}\\s*Shopping · 2 payments, Uncategorized · 1 payment`),
-      /City Transit\s*Travel · 2 payments/,
+      new RegExp(`${MARKET}\\s*Shopping\\s· 2 payments, Uncategorized\\s· 1 payment`),
+      /City Transit\s*Travel\s· 2 payments/,
     ]);
     await animationsSettled(walk.root);
     expect(await boxOf(walk.root), 'the dialog keeps its size').toEqual(dialog);

@@ -1,5 +1,6 @@
 import type {ReactNode} from 'react';
 
+import {BONE} from '@/components/core/bone-look';
 import {BoneOver, WordBone} from '@/components/core/line-bone';
 import {useWide} from '@/components/core/use-wide';
 import {cn} from '@/utils/cn';
@@ -144,7 +145,7 @@ function BarBones({count, currency}: {count: number; currency: string | null}) {
         {Array.from({length: count}, (_, index) => (
           <span key={index} className='flex h-full flex-1 items-end justify-center'>
             <span
-              className='outline-shape bg-bone motion-safe:animate-breathe'
+              className={cn('outline-shape', BONE)}
               style={{
                 width: `${SHARE_OF_SLOT * 100}%`,
                 maxWidth: WIDEST,

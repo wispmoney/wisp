@@ -1,14 +1,18 @@
 import type {Page} from '@playwright/test';
 import type {
   BankTransaction,
+  BankTransactionTagsUpdate,
   BankTransactionsResponse,
   MerchantGroup,
+  Tag,
+  TagSaveRequest,
   TestBankTransactionInput,
 } from '@wisp/contracts';
 
 import {fetchedThrough, payments} from '../../data/recurring-bank-data.data';
 import {
   API_URL,
+  APP_ORIGIN_HEADERS,
   expect,
   merchantDetails,
   test,
@@ -18,9 +22,11 @@ import {
 import {holdRequests, mockApi, rateLimited} from '../../utils/api-mocks';
 import {
   animationsSettled,
+  atTextSize,
   boxOf,
   expectTextInside,
   layoutShifts,
+  linesOf,
   setTextSize,
 } from '../../utils/layout';
 import {chooseCategory} from '../../utils/transaction-details';
@@ -39,6 +45,17 @@ const SERIES = payments(MERCHANT, 'ENTERTAINMENT', [
   ['2026-06-29', '-9.99'],
 ]);
 const ONE_OFF = payments(MERCHANT, 'ENTERTAINMENT', [['2026-08-15', '-54.00']]);
+
+async function tag(page: Page, transactionId: string) {
+  const headers = APP_ORIGIN_HEADERS;
+  const created = await page.request.post(`${API_URL}/tags`, {
+    data: {name: 'Example trip', color: 'blue'} satisfies TagSaveRequest,
+    headers,
+  });
+  const {id} = (await created.json()) as Tag;
+  const data = {tagIds: [id]} satisfies BankTransactionTagsUpdate;
+  await page.request.put(`${API_URL}/bank-transactions/${transactionId}/tags`, {data, headers});
+}
 
 async function countMerchantAs(page: Page, transactionId: string, count: number) {
   const {merchantGroupId} = (await (
@@ -149,10 +166,10 @@ for (const viewport of [
     const ids = bankAccounts[0].transactionIds;
     await page.goto(`/transactions?transactionId=${ids[2]}`);
     const details = transactionDetails(page);
-    await expect(details.series).toContainText(/Monthly · Next expected \d+ Nov 2026/);
+    await expect(details.series).toContainText(/Monthly\s· Next expected \d+ Nov 2026/);
     await expect(details.aroundRows).toHaveText([
       /^29 Sep.*€1\.50 less than before-€11\.49$/,
-      /^29 Aug.*This one · €2\.00 more than before-€12\.99$/,
+      /^29 Aug.*This one\s· €2\.00 more than before-€12\.99$/,
       /^29 Jul.*€1\.00 more than before-€10\.99$/,
     ]);
     await expect(details.allAround).toHaveText('All 5 payments');
@@ -193,11 +210,23 @@ test('a one-off shows its merchant’s payments around it without comparing them
     /^29 Jul.*-€10\.99$/,
   ]);
   await expect(details.around).not.toContainText('than before');
+  await tag(page, bankAccounts[0].transactionIds[3]);
   await countMerchantAs(page, bankAccounts[0].transactionIds[5], 1);
   await page.reload();
   await expect(details.aroundRows).toHaveCount(3);
+  const tagged = details.aroundRows.last();
+  const [sign, date] = ['[data-sign="tags"]', '[data-title-text]'].map((part) =>
+    tagged.locator(part),
+  );
+  expect((await boxOf(sign)).x).toBe((await boxOf(date)).x);
   await expect(details.allAround).toHaveText('All 6 transactions');
   await expect(details.merchant).toContainText(`${MERCHANT} · 6 transactions`);
+  await atTextSize(page, 200, async () => {
+    for (const width of [250, 290, 330, 370]) {
+      await page.setViewportSize({width, height: 844});
+      expect(await linesOf(details.merchant)).not.toContain('transactions');
+    }
+  });
   await details.allAround.click();
   await expect(page).toHaveURL(/[?&]merchantGroup=/);
 });
