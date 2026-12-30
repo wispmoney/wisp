@@ -91,7 +91,7 @@ for (const {width, text, hasTouch} of [
       await expectLoaded(page);
       const before = await toChart();
       await heldBack.getByRole('button', {name: 'Leave out Savings'}).click();
-      await expect(delta).toHaveText(`Not compared with usual. ${WORDS}`);
+      await expect(delta).toHaveText(`Not compared with usual ${WORDS}`);
       expect(await toChart()).toBeCloseTo(before, 0);
 
       const line = delta.getByRole('button', {name: WORDS});

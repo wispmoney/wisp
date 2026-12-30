@@ -177,16 +177,14 @@ const SENTENCES = {
   'no-balance': 'No balance known for',
 } as const;
 
-function wordsAround(why: Uncompared, names: Names): [before: string, after?: ReactNode] {
-  if (typeof why === 'string') return [SENTENCES[why]];
-  if ('missingRate' in why) return [SENTENCES.failed, `, ${why.missingRate}`];
+function wordsAround(why: Uncompared, names: Names): {before: string; after?: ReactNode} {
+  if (typeof why === 'string') return {before: SENTENCES[why]};
+  if ('missingRate' in why) return {before: SENTENCES.failed, after: why.missingRate};
   const {missingDays, ...rest} = why;
-  return [
-    SENTENCES.failed,
-    <>
-      . <MissingDays days={missingDays} names={names} {...rest} />
-    </>,
-  ];
+  return {
+    before: SENTENCES.failed,
+    after: <MissingDays days={missingDays} names={names} {...rest} />,
+  };
 }
 
 export function Comparison({
@@ -234,8 +232,8 @@ export function Comparison({
   const same = exact === 0 ? 'Same' : 'About the same';
   const more = difference > 0;
   const Trend = more ? TrendingUp : TrendingDown;
-  const [before, after] = isCompared
-    ? [`${difference === 0 ? 'as' : 'than'}${isBalance ? ' on' : ''}`]
+  const {before, after = null} = isCompared
+    ? {before: `${difference === 0 ? 'as' : 'than'}${isBalance ? ' on' : ''}`}
     : wordsAround(uncompared ?? 'too-little-history', names);
   return (
     <>
@@ -264,9 +262,9 @@ export function Comparison({
         )}{' '}
         <span className='text-ink-quiet'>
           {before} {other}
-          {after}
         </span>
       </span>{' '}
+      {after && <span>{after}</span>}
       {isCompared && !isBalance && (isDrawn || !areAmountsHidden()) && (
         <span className='inline-flex items-baseline gap-1.5'>
           {isDrawn && (

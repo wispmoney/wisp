@@ -606,7 +606,7 @@ test('on a later visit, an earlier balance that comes late names the account wit
   } finally {
     release();
   }
-  await expect(delta).toHaveText(`Not compared with 6 Oct. ${WIDE_NAME} has no data for 6 Oct`);
+  await expect(delta).toHaveText(`Not compared with 6 Oct ${WIDE_NAME} has no data for 6 Oct`);
   await expectLoaded(page.getByRole('main'));
   expect(await movedPlaces(page)).toEqual([]);
 });
@@ -649,7 +649,7 @@ for (const {name, ibans, width, text, words} of [
     } finally {
       release();
     }
-    await expect(delta).toHaveText(`Not compared with 6 Oct. ${words} no data for 6 Oct`);
+    await expect(delta).toHaveText(`Not compared with 6 Oct ${words} no data for 6 Oct`);
     await expectLoaded(page.getByRole('main'));
     expect(await movedPlaces(page)).toEqual([]);
   });
@@ -694,7 +694,7 @@ test.describe('on a touch phone, in Balance, two accounts without the earlier da
         release();
       }
       await page.clock.resume();
-      await expect(delta).toHaveText(`Not compared with 6 Oct. ${words}`);
+      await expect(delta).toHaveText(`Not compared with 6 Oct ${words}`);
       await expectLoaded(page.getByRole('main'));
       await expect(line).toHaveCount(lists);
       expect(await movedPlaces(page)).toEqual([]);
