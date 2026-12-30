@@ -846,8 +846,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {width: 36, height: 36},
       light: {color: ACTION.light, backgroundColor: TINT.light},
       dark: {color: ACTION.dark, backgroundColor: TINT.dark},
-      lightWide: {color: INK.lightWide, backgroundColor: TRANSPARENT.lightWide},
-      darkWide: {color: INK.darkWide, backgroundColor: TRANSPARENT.darkWide},
+      lightWide: {color: ACTION.lightWide, backgroundColor: TINT.lightWide},
+      darkWide: {color: ACTION.darkWide, backgroundColor: TINT.darkWide},
     },
     {
       sample: 'icon-inverse',
@@ -1417,7 +1417,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: SHEET,
       opener: '[data-bars="Ten years, with how many transactions"] button',
-      part: 'tbody tr:last-child td:last-child',
+      part: 'tbody tr:first-child td:last-child',
       both: {textAlign: 'right'},
       ...paint('color', INK),
     },
@@ -1515,14 +1515,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   'Report notes': [
     {
       sample: '[data-notes="Accounts chosen"]',
-      part: 'p',
-      both: {fontFamily: GEIST, fontSize: 13.44},
-      ...paint('color', INK_SOFT),
-    },
-    {
-      sample: '[data-notes="Accounts chosen"]',
-      part: 'a, button',
-      ...paint('color', ACTION),
+      part: '[data-filter-chip]',
+      both: {fontFamily: GEIST},
+      light: {color: ACTION.light, backgroundColor: TINT.light},
+      dark: {color: ACTION.dark, backgroundColor: TINT.dark},
+      lightWide: {color: ACTION.lightWide, backgroundColor: TINT.lightWide},
+      darkWide: {color: ACTION.darkWide, backgroundColor: TINT.darkWide},
     },
     {
       sample: SHEET,

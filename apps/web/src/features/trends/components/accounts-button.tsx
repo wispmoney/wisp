@@ -1,10 +1,10 @@
-import {Wallet} from 'lucide-react';
-import {useState} from 'react';
+import {SlidersHorizontal} from 'lucide-react';
 
 import {IconButton} from '@/components/core/icon-button';
-import {useReportAccounts} from '@/features/banking/api/use-report-accounts';
-import {AccountChooser} from '@/features/banking/components/account-chooser';
+import {AccountsChoice} from '@/features/banking/components/accounts-choice';
 import {formatCount} from '@/utils/count';
+
+import {ACCOUNTS_BUTTON} from '../utils/accounts-opener';
 
 export function AccountsButton({
   chosen,
@@ -13,30 +13,20 @@ export function AccountsButton({
   chosen: string[] | undefined;
   onChoose: (accounts: string[] | undefined) => void;
 }) {
-  const [opener, setOpener] = useState<HTMLElement | null>(null);
-  const [isOpen, setIsOpen] = useState(false);
-  const {accounts, failure} = useReportAccounts();
   return (
-    <>
-      <IconButton
-        label={chosen ? `Accounts, ${formatCount(chosen.length)} chosen` : 'Accounts, all'}
-        icon={<Wallet />}
-        aria-haspopup='dialog'
-        variant={chosen ? 'chosen' : 'bare'}
-        onClick={(event) => {
-          setOpener(event.currentTarget);
-          setIsOpen(true);
-        }}
-      />
-      <AccountChooser
-        open={isOpen}
-        opener={opener}
-        onClose={() => setIsOpen(false)}
-        accounts={accounts}
-        failure={failure}
-        value={chosen}
-        onChoose={onChoose}
-      />
-    </>
+    <AccountsChoice chosen={chosen} onChoose={onChoose}>
+      {(open) => (
+        <IconButton
+          label={
+            chosen ? `Filter by account, ${formatCount(chosen.length)} chosen` : 'Filter by account'
+          }
+          icon={<SlidersHorizontal />}
+          aria-haspopup='dialog'
+          data-report-opener={ACCOUNTS_BUTTON.name}
+          variant={chosen ? 'chosen' : 'bare'}
+          onClick={(event) => open(event.currentTarget)}
+        />
+      )}
+    </AccountsChoice>
   );
 }

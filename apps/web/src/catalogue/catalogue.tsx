@@ -1268,12 +1268,12 @@ export function Catalogue() {
               icon={<ChevronLeft />}
             />
           </Specimen>
-          <Specimen state='With a choice behind it, tinted on phones'>
+          <Specimen state='With a choice behind it'>
             <IconButton
               data-sample='icon-chosen'
               variant='chosen'
-              label='Accounts, 2 chosen'
-              icon={<Wallet />}
+              label='Filter by account, 2 chosen'
+              icon={<SlidersHorizontal />}
             />
           </Specimen>
           <Specimen state='In the ink colour'>

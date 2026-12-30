@@ -281,7 +281,7 @@ test.describe('with worst-case data', () => {
   }
 
   for (const {width, theme} of layouts)
-    test(`Home’s notes about late, out-of-date and new accounts fit worst-case names at ${width}px in ${theme}`, async ({
+    test(`Home’s notes about late and out-of-date accounts and missing days fit worst-case names at ${width}px in ${theme}`, async ({
       page,
     }) => {
       await openHome(page, width, theme);
@@ -290,10 +290,11 @@ test.describe('with worst-case data', () => {
       await page.goto('/');
       const {delta, noRecentData, scopeBand} = home(page);
       await expect(noRecentData).toHaveText('3 accounts have no recent data');
-      await expect(delta).toContainText('counts from');
+      await expect(delta).toContainText('has no data for 1 Nov');
       await expectLoaded(page);
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenOnHome(page), 'account notes').toEqual({amounts: [], outside: []});
+      await expectPhoneTargets(page, width);
       await noRecentData.click();
       const list = page.getByRole('dialog', {name: '3 accounts have no recent data'});
       await expect(list.getByRole('listitem')).toHaveCount(3);
@@ -302,7 +303,6 @@ test.describe('with worst-case data', () => {
       await expect(scopeBand).toBeVisible();
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenOnHome(page), 'scope band').toEqual({amounts: [], outside: []});
-      await expectPhoneTargets(page, width);
     });
 
   for (const width of [390, 1000, 1440])

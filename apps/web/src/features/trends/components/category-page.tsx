@@ -14,6 +14,7 @@ import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-
 import {type Calendar, periodSearch} from '@/features/banking/utils/shown-period';
 
 import {type CategorySearch, type TrendsSearch, trendsSearchSchema} from '../types/trends-search';
+import {ACCOUNTS_BUTTON} from '../utils/accounts-opener';
 import {categoryPeriod} from '../utils/category-periods';
 import {AccountsButton} from './accounts-button';
 import {CategoryReport} from './category-report';
@@ -51,7 +52,7 @@ export function CategoryPage({category, search}: {category: string; search: Cate
       lead={<BackLink label='Back to Trends' leadsTo={isTrendsAsAsked} {...trends} />}
       tools={
         isCategory && (
-          <div className='-mr-1.5'>
+          <div data-opener-part={ACCOUNTS_BUTTON.part} className='-mr-1.5'>
             <AccountsButton chosen={search.accounts} onChoose={(accounts) => change({accounts})} />
           </div>
         )

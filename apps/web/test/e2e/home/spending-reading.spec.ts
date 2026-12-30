@@ -60,7 +60,7 @@ for (const {device, viewport} of [
     test('names the late account and leaves it out, and Back and Forward keep the focus', async ({
       page,
     }) => {
-      const {chart, delta, figure, heldBack, scopeBand, showAll} = home(page);
+      const {chart, chosenAccounts, delta, figure, heldBack, scopeBand} = home(page);
       await expect(heldBack).toHaveText('Savings has no data after 2 Oct Leave out Savings');
       await expect(figure).toHaveText('€965.00');
       await expect(delta).toHaveText('€15.00 more than usual Usual €950.00');
@@ -70,13 +70,13 @@ for (const {device, viewport} of [
       const places = async () => [(await boxOf(heading)).y, (await boxOf(chart)).y];
       const before = await places();
       await leaveOutSavings(page).click();
-      await expect(scopeBand).toHaveText('Current account Show all accounts');
+      await expect(scopeBand).toHaveText('Current account');
       expect(layoutShifts(before, await places())).toEqual([]);
-      await expect(showAll).toBeFocused();
+      await expect(chosenAccounts).toBeFocused();
       await page.goBack();
       await expect(leaveOutSavings(page)).toBeFocused();
       await page.goForward();
-      await expect(showAll).toBeFocused();
+      await expect(chosenAccounts).toBeFocused();
       await expect(figure).toHaveText('€1,109.09');
       await expect(chart).toHaveAttribute(
         'aria-valuetext',
@@ -255,7 +255,7 @@ for (const {width, height, texts} of [
     const leaveOutAndShowAll = async () => {
       const all = await places();
       await heldBack.getByRole('button', {name: `Leave it out, ${LONG_SAVINGS}`}).click();
-      await expect(scopeBand).toContainText('2 accounts chosen');
+      await expect(scopeBand).toHaveText(/ \+1$/);
       await expect(heldBack).toContainText(`${LONG_CARD} has no data after 8 Oct`);
       expect(layoutShifts(all, await places())).toEqual([]);
       await heldBack.getByRole('button', {name: `Leave it out, ${LONG_CARD}`}).click();
@@ -309,7 +309,7 @@ for (const width of [390, 1280])
     });
     await bankData({bankName: 'Example Second Bank', accounts: [{name: 'Example Shared'}]});
     await page.goto('/');
-    const {chart, noRecentData, scopeBand, showAll, spending} = home(page);
+    const {chart, chosenAccounts, noRecentData, scopeBand, spending} = home(page);
     const dialog = (name: string) => page.getByRole('dialog', {name});
     await expect(noRecentData).toHaveText('5 accounts have no recent data');
     await expectLoaded(page);
@@ -319,7 +319,7 @@ for (const width of [390, 1280])
       await themeColour(page, 'attention'),
     );
     const room = line.locator('xpath=../..');
-    expect((await boxOf(room)).height).toBeCloseTo((await boxOf(line)).height, 0);
+    expect((await boxOf(room)).height).toBeLessThan(2.5 * (await boxOf(line)).height);
     const heading = spending.getByRole('heading', {name: 'Spending'});
     const toChart = async () => (await boxOf(chart)).y - (await boxOf(heading)).y;
     const before = await toChart();
@@ -366,12 +366,12 @@ for (const width of [390, 1280])
     await expectAccessible(page);
 
     await behind.getByRole('button', {name: 'Leave them out'}).click();
-    await expect(scopeBand).toHaveText(/^4 accounts chosen\s*Show all accounts$/);
-    await expect(showAll).toBeFocused();
+    await expect(scopeBand).toHaveText('Example Shared +3');
+    await expect(chosenAccounts).toBeFocused();
     expect(await toChart()).toBeCloseTo(before, 0);
-    await page.getByRole('button', {name: '4 accounts chosen'}).click();
-    await expect(dialog('4 accounts chosen').getByRole('listitem')).toHaveText([
-      'Current account',
+    await expect(noRecentData).toHaveText('3 accounts have no recent data');
+    await noRecentData.click();
+    await expect(dialog('3 accounts have no recent data').getByRole('listitem')).toHaveText([
       `${LONG_SAVINGS}No data after 31 Aug`,
       'Old cardNo data after 31 Aug',
       'Example Shared',

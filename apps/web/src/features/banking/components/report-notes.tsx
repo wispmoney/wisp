@@ -1,16 +1,17 @@
-import type {LinkComponentProps} from '@tanstack/react-router';
 import {Clock3} from 'lucide-react';
+import {useRef} from 'react';
 
-import {Button, TextLink} from '@/components/core/button';
+import {Button} from '@/components/core/button';
+import {ChipLine} from '@/components/core/chip-line';
+import {FilterChip} from '@/components/core/filter-chip';
 import {HoldRoom} from '@/components/core/hold-room';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {cn} from '@/utils/cn';
-import {opensNewTab} from '@/utils/opens-new-tab';
 
+import type {ChipLabel} from '../utils/filter-label';
 import {
   type MissingData,
   type ScopeNotes,
-  chosenGroups,
   leaveOutWords,
   missingDataGroups,
   missingDataOf,
@@ -18,11 +19,14 @@ import {
 } from '../utils/scope-notes';
 import {AccountsButton} from './accounts-button';
 
+export const CHOSEN_ACCOUNTS = 'chosen-accounts';
+
 const TEXT_ROW = 'flex flex-wrap items-center gap-x-6 font-text';
 
 type Choice = {
+  labelOf: (accounts: string[]) => ChipLabel;
+  onEdit: (opener: HTMLElement) => void;
   onLeaveOut: (rest: string[]) => void;
-  showAll: Pick<LinkComponentProps<'a'>, 'to' | 'search'>;
   onShowAll: () => void;
 };
 
@@ -35,19 +39,10 @@ type NotesProps = {
 
 function Notes({notes, names, choice, live}: NotesProps) {
   const missing = missingDataOf(notes);
-  const isInList = (notes.chosen?.length ?? 0) > 1 && missing?.behind.length === 0;
   return (
     <>
-      {notes.chosen && choice && (
-        <ChosenLine
-          accounts={notes.chosen}
-          missing={isInList ? missing : undefined}
-          names={names}
-          live={live}
-          {...choice}
-        />
-      )}
-      {missing && !isInList && (
+      {notes.chosen && choice && <ChosenAccounts {...choice} accounts={notes.chosen} live={live} />}
+      {missing && (
         <MissingLine
           missing={missing}
           names={names}
@@ -59,43 +54,28 @@ function Notes({notes, names, choice, live}: NotesProps) {
   );
 }
 
-function ChosenLine({
+function ChosenAccounts({
   accounts,
-  missing = {old: [], empty: []},
-  names,
-  showAll,
+  labelOf,
+  onEdit,
   onShowAll,
   live,
-}: Pick<NotesProps, 'names' | 'live'> &
-  Omit<Choice, 'onLeaveOut'> & {
-    accounts: string[];
-    missing?: Pick<MissingData, 'old' | 'empty'>;
-  }) {
-  const today = useLocalDate();
+}: Omit<Choice, 'onLeaveOut'> & {accounts: string[]; live: boolean}) {
+  const {label, full} = labelOf(accounts);
+  const chips = useRef<HTMLDivElement>(null);
   return (
-    <p className={cn(TEXT_ROW, 'min-h-control text-control text-ink-soft')}>
-      {accounts.length > 1 ? (
-        <AccountsButton
-          title={`${accounts.length} accounts chosen`}
-          names={names}
-          groups={(listNames) => chosenGroups(accounts, missing, listNames, today)}
-          live={live}
+    <div role='group' aria-label='Filters in force' className='flex min-h-control items-center'>
+      <ChipLine settings={{accounts: full}} chipsRef={chips}>
+        <FilterChip
+          label={label}
+          spoken={full}
+          name='account'
+          opener={live ? CHOSEN_ACCOUNTS : undefined}
+          onEdit={({currentTarget}) => onEdit(currentTarget)}
+          onRemove={onShowAll}
         />
-      ) : (
-        <span className='min-w-0 wrap-anywhere'>{accounts.map(names)}</span>
-      )}{' '}
-      <TextLink
-        {...showAll}
-        data-report-opener={live ? 'show-all' : undefined}
-        onClick={(event) => {
-          if (opensNewTab(event)) return;
-          event.preventDefault();
-          onShowAll();
-        }}
-      >
-        Show all accounts
-      </TextLink>
-    </p>
+      </ChipLine>
+    </div>
   );
 }
 

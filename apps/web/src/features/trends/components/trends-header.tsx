@@ -10,6 +10,7 @@ import type {ShownPeriod} from '@/features/banking/utils/shown-period';
 
 import {TRENDS_TABS} from '../trends-tabs';
 import type {TrendsSearch, TrendsView} from '../types/trends-search';
+import {ACCOUNTS_BUTTON} from '../utils/accounts-opener';
 import {AccountsButton} from './accounts-button';
 
 export const TrendsTitle = () => <PageTitle>Trends</PageTitle>;
@@ -46,7 +47,7 @@ export function TrendsHeader({
   return (
     <div
       ref={ref}
-      data-opener-part='header'
+      data-opener-part={ACCOUNTS_BUTTON.part}
       className='pinned-paper pinned-first z-20 pb-2 short:top-auto'
     >
       <header className='flex max-md:pb-px wide:pb-2'>

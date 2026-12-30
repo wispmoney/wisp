@@ -7,6 +7,7 @@ type FilterChipProps = Omit<ComponentProps<'span'>, 'children'> & {
   label: string;
   spoken?: string;
   name: string;
+  opener?: string;
   onEdit?: (event: MouseEvent<HTMLButtonElement>) => void;
   isWhole?: boolean;
   onRemove: () => void;
@@ -18,6 +19,7 @@ export function FilterChip({
   label,
   spoken = label,
   name,
+  opener,
   onEdit,
   isWhole = false,
   onRemove,
@@ -41,6 +43,7 @@ export function FilterChip({
         <button
           type='button'
           aria-haspopup='dialog'
+          data-report-opener={opener}
           aria-label={`${label}, edit ${name}`}
           aria-description={spoken === label ? undefined : spoken}
           onClick={onEdit}

@@ -596,8 +596,12 @@ async function hitAreas(page: Page) {
     );
 }
 
+// Chromium: lays out in steps of 1/64 px, so two edges can together fall 1/32 px short of the size asked for.
+const apart = (from: number, to: number) => Math.ceil((to - from) * 32) / 32;
+
 const isSmall = (hit: Hit) =>
-  !hit.shrunkByPress && (hit.right - hit.left < hit.leastAcross || hit.bottom - hit.top < 44);
+  !hit.shrunkByPress &&
+  (apart(hit.left, hit.right) < hit.leastAcross || apart(hit.top, hit.bottom) < 44);
 
 const overlaps = (a: Hit, b: Hit) =>
   !(a.keepsOwnBox && b.keepsOwnBox) &&

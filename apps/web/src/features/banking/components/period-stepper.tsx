@@ -18,6 +18,8 @@ import {
 } from '../utils/shown-period';
 import {PeriodChooser} from './period-chooser';
 
+export const PERIOD_BUTTON = 'period';
+
 const inTwoLines = (name: string) => name.replace(' – ', ' –\n');
 
 const PhonePeriod = ({name}: {name: string}) => {
@@ -105,6 +107,7 @@ export function PeriodStepper({
         variant='period'
         trailingIcon={<ChevronDown aria-hidden />}
         aria-haspopup='dialog'
+        data-report-opener={PERIOD_BUTTON}
         aria-label={`Period, ${nameOf(period)}`}
         onClick={(event) => {
           setOpener(event.currentTarget);

@@ -375,7 +375,7 @@ test('the chosen accounts come along from Trends, and transactions without an ex
   const groceries = categoryRows(page).filter({hasText: 'Groceries'});
   const amount = (await groceries.getByText(/^€/).first().textContent())!;
   await groceries.getByRole('link').click();
-  await expect(page.getByRole('button', {name: 'Accounts, 1 chosen'})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Filter by account, 1 chosen'})).toBeVisible();
   await expect(categorySpent(page).amount).toHaveText(amount);
 
   await page.goto(`/trends/categories/SHOPPING?span=month&${chosen}`);

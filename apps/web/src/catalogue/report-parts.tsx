@@ -15,6 +15,7 @@ import {CoverNote} from '@/features/banking/components/cover-note';
 import {PeriodChooser} from '@/features/banking/components/period-chooser';
 import {ReportNotes} from '@/features/banking/components/report-notes';
 import {DELTA} from '@/features/banking/components/spending-comparison';
+import {accountsLabel} from '@/features/banking/utils/filter-label';
 import type {ReportAccount} from '@/features/banking/utils/report-account';
 import type {ScopeNotes} from '@/features/banking/utils/scope-notes';
 import {HttpError} from '@/utils/api';
@@ -460,7 +461,8 @@ const NO_NOTES: ScopeNotes = {
   outOfDate: [],
 };
 const NOTES: {state: string; notes: ScopeNotes}[] = [
-  {state: 'Accounts chosen', notes: {...NO_NOTES, chosen: ['daily', 'savings']}},
+  {state: 'One account chosen', notes: {...NO_NOTES, chosen: ['long']}},
+  {state: 'Accounts chosen', notes: {...NO_NOTES, chosen: ['daily', 'savings', 'card', 'long']}},
   {
     state: 'One account behind, one out of date',
     notes: {
@@ -759,7 +761,12 @@ export function ReportParts() {
                   names={nameOf}
                   shown={notes}
                   reachable={[]}
-                  choice={{showAll: link, onShowAll: nothing, onLeaveOut: nothing}}
+                  choice={{
+                    labelOf: (ids) => accountsLabel(ids, ACCOUNTS),
+                    onEdit: nothing,
+                    onShowAll: nothing,
+                    onLeaveOut: nothing,
+                  }}
                 />
               </div>
             </Specimen>

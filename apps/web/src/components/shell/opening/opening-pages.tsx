@@ -1,5 +1,5 @@
 import {RECURRING_UPCOMING_DAYS} from '@wisp/contracts';
-import {ArrowLeft, Ellipsis, Repeat, SlidersHorizontal, Wallet} from 'lucide-react';
+import {ArrowLeft, Ellipsis, Repeat, SlidersHorizontal} from 'lucide-react';
 import type {ReactNode} from 'react';
 
 import {Button} from '@/components/core/button';
@@ -221,7 +221,7 @@ const trends: OpeningPage = {
                   tools={
                     <div className='-mr-1.5 flex grow items-center justify-between'>
                       <StepperBones />
-                      <IconButton label='Accounts' icon={<Wallet />} />
+                      <IconButton label='Filter by account' icon={<SlidersHorizontal />} />
                     </div>
                   }
                 >

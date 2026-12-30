@@ -57,9 +57,9 @@ Components use the named roles only. A missing role is added there first, for bo
 
 - A sheet follows the finger, stays clear of the keyboard and phone's edges, and closes step by step.
 - A form says what it does under its title, read out with it, and a choice's effect beside it.
-- Adding data is a page without navigation: its steps need a full screen and an address to return to. From 1000 px the title stands beside the content, at one height after the first step, lower under its ribbon; there banks or an import's transactions fill the height left and scroll alone, unless under five fit.
+- Adding data is a page without navigation, with an address to return to. From 1000 px the title stands beside the content, at one height after the first step, lower under its ribbon; there banks or an import's transactions fill the height left and scroll alone, unless under five fit.
 - **A step's buttons** stay in view right under the content; in a full-height phone sheet at its foot, spare room above them. Focused controls stay clear. Under 480 px high they scroll along.
-- Login, sign-up, their follow-up pages and adding data share one frame with a fixed start and equal gaps, so no title or field moves between them, the Terms line included.
+- Login, sign-up, their follow-up pages and adding data share one frame with a fixed start and equal gaps, so no title, field or Terms line moves between them.
 - From 1000 px a button without a field above starts level with the title.
 - Titles, centred text and buttons are balanced, the rest `text-pretty`. A link's words stay together.
 - Other tasks' steps change their sheet's content. A new step opens at its top, a seen one where it was left. A double press does nothing in what its first opened. A sheet never opens another.
@@ -79,7 +79,7 @@ Components use the named roles only. A missing role is added there first, for bo
 
 - A view has one filled button: the action that finishes the task. Its label names the result ("Show 6 transactions"). Once done, the next step's button leads, in place. At a layer's foot, equal room below and beside.
 - Light actions (Clear, Reconnect) are coloured text in line with the text around. What can't be used now (offline, busy) keeps place and focus, greyed; a choice that can never apply isn't shown. Icon buttons have a soft fill and spoken name.
-- A control has one place; a chip may show its choice and open it.
+- A control has one place. A choice that narrows a page's figures or list is a filter chip under its controls, which opens it.
 - Rows and options share one neutral hover tint. An open row is tinted; a chosen option gets an action-coloured check. Where something is chosen, its value stays on its label's line and ends in "…", down to the room of a short word, then the label does; the details may wrap it. Keyboard focus is one uncovered outline.
 - Pressing, hovering, focusing or loading moves nothing; the dock changes only inside its place.
 - Editable values in details are Mulberry with a faint underline (not tags or a note), the whole row the button. Facts are plain ink, one per row (`PropertyRow`), on one line if it fits; a history row has its change under the amount. A section title's action is coloured text.
@@ -95,19 +95,19 @@ A round mark only decorates. One part draws each kind.
 
 ## Transactions
 
-A transaction looks the same everywhere: round mark, name, one quiet second line, amount on the right, less only what the page fixes for every row.
+A transaction looks the same everywhere: round mark, name, one quiet second line, amount right, less only what the page fixes for every row.
 
 - A payment in another currency shows a small grey second amount: in the main currency, or the bank's original one. In a narrow list sorted by amount, at large text or below 320 px it has its own line; only that row grows.
 - A row's signs never add a line or push the category away (`RowSigns`). A clock right after the name means pending and always stays. With columns, note, first tag by name, "+2" and recurring sign stand by the name; elsewhere after the category, tags as icon and count.
 - Without room the recurring sign goes first, then the tag's name (ellipsis, then icon and count), then the account. No sign is cut.
 - A sign can't be pressed. Hover, keyboard focus and the row's name say what it is; on a phone the details.
 - Own transfers and currency exchanges have one row in their details, Type, and In totals only when left out or on a hidden account.
-- A long list shows 50 rows, then 50 more near its end, without a button or closing line. Only a preview ends in a link.
-- Days group the list in date order, also when filtered, with a total from two payments on. Sorted by amount, each row starts with its date, with the year unless the chosen dates lie within this one.
+- A long list shows 50 rows at a time, without a button or closing line. Only a preview ends in a link.
+- Days group a date-ordered list, also when filtered, with a total from two payments on. Sorted by amount, each row starts with its date, with the year unless the chosen dates lie within this one.
 - On phones the note on uncounted payments ends the list, also in Trends.
 - The three-dots menu sorts and exports. Each active filter, dates too, and any order but newest first, is an editable, removable chip. On phones they share one sideways-scrolling line, with Clear all beside it; only names are cut. Under 600 px high, wrapped ones scroll away.
 - Picking starts in the three-dots menu, on a row's mark or by a long press; then a press picks.
-- Details start with merchant, amount and date, then what can change, then the rest. A category change shows its effect before saving; similar transactions are a separate choice.
+- Details start with merchant, amount and date, then what can change, the rest. A category change shows its effect before saving; similar transactions are a separate choice.
 
 ## Charts
 
@@ -148,7 +148,7 @@ Tone and which sentences stay: `docs/wording.md` at the repository root.
 ## Logo and icons
 
 - Never redraw, recolour or decorate the logo files; keep a quarter of the mark's height clear around it. The full name and symbol never stand together.
-- Icons are Lucide at one stroke width, heavier for the open page and smallest marks. Meaningful icons have text. A crossed eye means not shown (on a password: hide it), a crossed circle shown but not counted. Beside words they stand level with capitals.
+- Icons are Lucide at one stroke width, heavier for the open page and smallest marks. Meaningful icons have text; a wallet means accounts, `Landmark` a bank. A crossed eye means not shown (on a password: hide it), a crossed circle shown but not counted. Beside words they stand level with capitals.
 
 ## Enforcement
 

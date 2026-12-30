@@ -341,19 +341,3 @@ export function missingDataGroups(
     });
   return groups;
 }
-
-export function chosenGroups(
-  accounts: string[],
-  {old, empty}: Pick<MissingData, 'old' | 'empty'>,
-  names: ListNames,
-  today: string,
-): ListedGroup[] {
-  const apart = idsOf([...old, ...empty]);
-  const current = accounts.filter((id) => !apart.includes(id));
-  const missing = missingDataGroups({behind: [], old, empty}, names, today);
-  if (current.length === 0) return missing;
-  return [
-    {accounts: current.map((id) => ({id, name: names(id)}))},
-    ...missing.map((group) => ({...group, title: group.title ?? 'No data yet'})),
-  ];
-}
