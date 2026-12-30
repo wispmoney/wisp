@@ -36,6 +36,7 @@ import {CountryFlag} from '@/features/banking/components/country-flag';
 import {BannerText} from '@/features/support/components/support-banner';
 import {useFailureReport} from '@/hooks/use-failure-report';
 import {HttpError, NetworkError} from '@/utils/api';
+import {currencyOptions} from '@/utils/currency-options';
 import {offlineReason} from '@/utils/offline-reason';
 
 import {Chapter, ForcedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
@@ -554,22 +555,25 @@ const REMINDER_DAYS = [
   {value: '1', label: '1 day before'},
   {value: '3', label: '3 days before'},
 ];
-const CURRENCIES = [
-  ...['EUR Euro', 'GBP British Pound'].map((label) => ({label, group: 'Your accounts'})),
-  ...[
-    'AUD Australian Dollar',
-    'CAD Canadian Dollar',
-    'CHF Swiss Franc',
-    'CZK Czech Koruna',
-    'DKK Danish Krone',
-    'HUF Hungarian Forint',
-    'JPY Japanese Yen',
-    'NOK Norwegian Krone',
-    'PLN Polish Zloty',
-    'SEK Swedish Krona',
-    'USD US Dollar',
-  ].map((label) => ({label, group: 'Other currencies'})),
-].map((currency) => ({...currency, value: currency.label.slice(0, 3)}));
+const CURRENCIES = currencyOptions({
+  options: [
+    'EUR',
+    'GBP',
+    'AUD',
+    'CAD',
+    'CHF',
+    'CZK',
+    'DKK',
+    'HUF',
+    'JPY',
+    'NOK',
+    'PLN',
+    'SEK',
+    'USD',
+    'AED',
+  ],
+  connectedCurrencies: ['EUR', 'GBP'],
+});
 const COUNTRIES = [
   {value: 'NL', label: 'Netherlands', mark: <CountryFlag code='NL' />},
   {value: 'FI', label: 'Finland', mark: <CountryFlag code='FI' />},

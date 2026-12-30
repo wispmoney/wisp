@@ -513,14 +513,14 @@ for (const [name, viewport, standsAt] of [
       await expect(search).toHaveValue('');
       await expect(search).toBeFocused();
       await search.fill('dollar');
-      await layer(page).getByRole('option', {name: 'USD US Dollar'}).click();
+      await layer(page).getByRole('option', {name: 'USD US Dollar', exact: true}).click();
 
       await expect(field).toHaveAccessibleName('Main currency Saving…');
       expect(layoutShifts(before, await places(part))).toEqual([]);
       await expect(field).toBeFocused();
       await page.keyboard.press('Enter');
       await expect(layer(page)).toHaveCount(0);
-      await expect(field).toHaveAccessibleName('Main currency USD US Dollar');
+      await expect(field).toHaveAccessibleName('Main currency USD');
       await expect(field).toBeFocused();
     });
 

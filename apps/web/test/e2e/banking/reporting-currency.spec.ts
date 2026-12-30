@@ -184,11 +184,11 @@ test.describe('choosing the main currency', () => {
       const search = dialog.getByRole('combobox', {name: 'Search by code or name'});
       await expect(
         dialog.getByRole('group', {name: 'Your accounts'}).getByRole('option'),
-      ).toHaveText(['EUR · Euro', 'GBP · British Pound']);
+      ).toHaveText(['EUREuro', 'GBPBritish Pound']);
       await expect(dialog.getByRole('listbox').getByRole('group').nth(1)).toHaveAccessibleName(
         'Other currencies',
       );
-      await expect(dialog.getByRole('option', {selected: true})).toHaveText('GBP · British Pound');
+      await expect(dialog.getByRole('option', {selected: true})).toHaveText('GBPBritish Pound');
       await search.fill('example');
       await expect(dialog).toContainText('No currency called "example"');
       await search.fill('eur');
@@ -204,9 +204,9 @@ test.describe('choosing the main currency', () => {
       await page.setViewportSize({width: 1440, height: 900});
       await picker.click();
       await search.fill('yen');
-      await expect(dialog.getByRole('option')).toHaveText(['JPY · Japanese Yen']);
+      await expect(dialog.getByRole('option')).toHaveText(['JPYJapanese Yen']);
       await search.fill('');
-      await dialog.getByRole('option', {name: 'EUR · Euro'}).click();
+      await dialog.getByRole('option', {name: 'EUR Euro'}).click();
       await expect(dialog).toBeHidden();
       await expect(picker).toHaveText('EUR · Euro');
       await expect(save).toHaveAccessibleName('Use EUR');
@@ -298,7 +298,7 @@ test.describe('choosing the main currency', () => {
       await picker.click();
       await page
         .getByRole('dialog', {name: 'Main currency'})
-        .getByRole('option', {name: 'EUR · Euro'})
+        .getByRole('option', {name: 'EUR Euro'})
         .click();
       await expect(picker).toHaveText('EUR · Euro');
       await page.setViewportSize({width: 320, height: 1400});
@@ -551,7 +551,7 @@ test.describe('choosing the main currency', () => {
     await expect(mainCurrency(page)).toContainText('BGN');
     await mainCurrency(page).click();
     const list = currencyList(page);
-    await expect(list.getByRole('option', {name: 'EUR · Euro'})).toBeVisible();
+    await expect(list.getByRole('option', {name: 'EUR Euro'})).toBeVisible();
     await expect(list.locator('[aria-current="true"]')).toHaveCount(0);
     await page.keyboard.press('Escape');
 
@@ -717,7 +717,7 @@ test.describe('choosing the main currency', () => {
       const before = await row.boundingBox();
       const release = await holdRequests(page, `${API_URL}/reporting-currency`, {method: 'PUT'});
       try {
-        await list.getByRole('option', {name: 'GBP · British Pound'}).click();
+        await list.getByRole('option', {name: 'GBP British Pound'}).click();
         await expect(list).toBeHidden();
         await expect(edit).toContainText('Saving…');
         expect(layoutShifts(before, await row.boundingBox())).toEqual([]);
@@ -742,11 +742,11 @@ test.describe('choosing the main currency', () => {
       const list = currencyList(page);
       await expect(edit).toContainText('GBP');
       await edit.click();
-      await expect(list.getByRole('option', {name: 'GBP · British Pound'})).toHaveAttribute(
+      await expect(list.getByRole('option', {name: 'GBP British Pound'})).toHaveAttribute(
         'aria-selected',
         'true',
       );
-      await list.getByRole('option', {name: 'GBP · British Pound'}).click();
+      await list.getByRole('option', {name: 'GBP British Pound'}).click();
       await expect(list).toBeHidden();
     });
 
@@ -779,7 +779,7 @@ test.describe('choosing the main currency', () => {
     await mainCurrency(page).click();
     const list = currencyList(page);
     await searchCurrencies(list).fill('pound');
-    await list.getByRole('option', {name: 'GBP · British Pound'}).click();
+    await list.getByRole('option', {name: 'GBP British Pound'}).click();
     await expect(list).toBeHidden();
     await expect(toasts(page)).toHaveText(failure);
     expect(await countAfterToasts(page, page.getByText(failure))).toBe(1);

@@ -28,7 +28,9 @@ import {
   endOfWords,
   expectLoaded,
   expectNoHorizontalOverflow,
+  expectTextInside,
   layoutShifts,
+  linesOf,
   stateLines,
 } from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
@@ -310,7 +312,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await bankName.fill('  Example Savings Bank ');
     await expect(dialog.getByText(RESERVED_BANK_NAME)).toHaveCount(0);
     await expect(currency).toHaveText('EUR · Euro');
-    await (await check.openCurrencies()).option('GBP · British Pound').click();
+    await (await check.openCurrencies()).option('GBP British Pound').click();
     await expect(currency).toHaveText('GBP · British Pound');
     await expect(check.totals).toContainText('£2,545.00');
     await expect(check.rows.first()).toContainText('Balance £995.50');
@@ -630,14 +632,14 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     const check = columnCheck(page);
     const {picker, search, option} = await check.openCurrencies();
 
-    await expect(option('EUR · Euro')).toBeInViewport();
+    await expect(option('EUR Euro')).toBeInViewport();
     await search.fill('dollar');
-    await expect(option('AUD · Australian Dollar')).toBeInViewport();
+    await expect(option('AUD Australian Dollar')).toBeInViewport();
     await search.fill('dirham');
     await expect(picker.getByRole('option')).toHaveText([/^AED/, /^MAD/]);
     // ECB: no longer publishes some currencies old statements are in, such as HRK.
     await search.fill('hrk');
-    await option('HRK · Croatian Kuna').click();
+    await option('HRK Croatian Kuna').click();
     await expect(picker).toBeHidden();
     await expect(check.currency).toHaveText('HRK · Croatian Kuna');
     await expect(check.heading).toBeVisible();
@@ -720,7 +722,22 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await animationsSettled(picker);
     await expectNoHorizontalOverflow(page);
     await search.fill('aed');
-    await option('AED · United Arab Emirates Dirham').click();
+    const dirham = option('AED United Arab Emirates Dirham');
+    await page.setViewportSize({width: 390, height: 844});
+    const [code, currencyName] = [
+      await boxOf(dirham.getByText('AED', {exact: true})),
+      await boxOf(dirham.getByText('United Arab Emirates Dirham', {exact: true})),
+    ];
+    expect(currencyName.x).toBeGreaterThan(code.x + code.width);
+    expect(currencyName.y).toBeLessThan(code.y + code.height);
+    for (const width of [390, 320]) {
+      await page.setViewportSize({width, height: 844});
+      await atLargeText(page, async () => {
+        expect(await linesOf(dirham)).toContainEqual(expect.stringMatching(/^AED/));
+        await expectTextInside(dirham);
+      });
+    }
+    await dirham.click();
     await expect(picker).toBeHidden();
     await expect(check.currency).toHaveText('AED · United Arab Emirates Dirham');
     await expectNoHorizontalOverflow(page);
