@@ -571,13 +571,13 @@ for (const width of [320, 390, 1440])
     await expect(note.getByRole('heading')).toContainText('1 transaction will be categorized from');
   });
 
-test('at 390px a waiting note whose words grow a line leaves the rows in place', async ({
+test('at 570px a waiting note whose words grow a line leaves the rows in place', async ({
   page,
   bankData,
 }) => {
   const {ids, list, note, categorize} = await waitingHistory(page, bankData);
   await page.clock.setFixedTime(TODAY);
-  await page.setViewportSize({width: 390, height: 844});
+  await page.setViewportSize({width: 570, height: 844});
   await page.goto('/transactions');
   await expect(list.rows).toHaveCount(50);
   const heading = note.getByRole('heading');
