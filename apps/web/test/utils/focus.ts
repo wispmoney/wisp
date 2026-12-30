@@ -155,9 +155,19 @@ const focused = (page: Page, wispOutlined: string) =>
     };
   }, wispOutlined);
 
+// Browsers: an element that ignores the pointer is left out of elementsFromPoint.
+const reachAll = (page: Page) =>
+  page.addStyleTag({content: '* { pointer-events: auto !important; }'});
+
+export async function focusedOutlineFaults(page: Page) {
+  const reachable = await reachAll(page);
+  const now = await focused(page, await wispOutline(page));
+  await reachable.evaluate((style) => (style as HTMLElement).remove());
+  return now?.faults;
+}
+
 export async function outlineFaults(page: Page, stops: number) {
-  // Browsers: an element that ignores the pointer is left out of elementsFromPoint.
-  const reachable = await page.addStyleTag({content: '* { pointer-events: auto !important; }'});
+  const reachable = await reachAll(page);
   const outline = await wispOutline(page);
   const everSeen = new Set<string>();
   const faults = new Set<string>();
