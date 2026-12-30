@@ -66,8 +66,7 @@ const LAYER_OPENERS = [
   ],
   ...['select-field', 'select-field-long', ...DIALOG_OPENERS],
 ];
-const comes = (width: string) =>
-  width === 'phone' ? 'from below' : 'unseen';
+const comes = (width: string) => (width === 'phone' ? 'from below' : 'unseen');
 
 const widest: Record<string, number> = {phone: PHONE.width, wide: 1440};
 
