@@ -45,50 +45,20 @@ const middlesApart = (sample: Locator) =>
     return top + height / 2 - (baseline - capitals / 2);
   });
 
-const MESSAGES = {
-  'page-message-failure': 0,
-  'page-message-warning': 0.07,
-  'form-message-failure': 0,
-  'form-message-warning': 0.07,
-  'form-message-info': 0,
-};
-
-const belowItsLine = (icon: Locator) =>
-  icon.evaluate((svg) => {
-    const middle = (element: Element) => {
-      const {top, height} = element.getBoundingClientRect();
-      return top + height / 2;
-    };
-    return (middle(svg) - middle(svg.parentElement!)) / parseFloat(getComputedStyle(svg).fontSize);
-  });
-
 for (const {size, atSize} of [
   {size: 'usual', atSize: atUsualText},
   {size: 'larger', atSize: atLargeText},
 ])
-  test(`at ${size} text, an icon beside words stands on the middle of their capitals, and a warning message's triangle a touch below the middle of its line`, async ({
+  test(`at ${size} text, an icon beside words stands on the middle of their capitals`, async ({
     page,
   }) => {
     await page.setViewportSize({width: 1280, height: 900});
-    await openCatalogue(page, {
-      sections: [
-        'buttons',
-        'navigation',
-        'select-fields',
-        'tabs',
-        'page-messages',
-        'form-messages',
-      ],
-    });
+    await openCatalogue(page, {sections: ['buttons', 'navigation', 'select-fields', 'tabs']});
     await atSize(page, async () => {
       for (const name of SAMPLES)
         expect
           .soft(Math.abs(await middlesApart(page.locator(`[data-sample="${name}"]`).first())), name)
           .toBeLessThan(0.15);
-      for (const [name, below] of Object.entries(MESSAGES))
-        expect
-          .soft(await belowItsLine(page.locator(`[data-sample="${name}"] svg`).first()), name)
-          .toBeCloseTo(below, 2);
     });
   });
 

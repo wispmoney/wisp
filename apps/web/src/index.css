@@ -1701,11 +1701,6 @@
   vertical-align: middle;
 }
 
-@utility icon-lower {
-  position: relative;
-  top: 0.07em;
-}
-
 @utility icon-line {
   display: contents;
   &:where(:has(> svg)) {
