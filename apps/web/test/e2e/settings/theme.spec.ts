@@ -147,7 +147,7 @@ test.describe('Theme Switcher', () => {
 
     await page.goto('/settings/login');
     await loginSettings(page).changePasswordTo(freshAccount.password, OTHER_PASSWORD);
-    await expect(toasts(page)).toHaveText('Password changed.');
+    await expect(toasts(page)).toHaveText('Password changed');
     await expect(toasts(page)).toHaveCSS('background-color', await themeColour(page, 'ink'));
   });
 

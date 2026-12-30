@@ -52,7 +52,7 @@ test.describe('Account Settings: Delete Wisp account', () => {
     await accountDeletion(page).password.fill(password);
     await accountDeletion(page).confirm.click();
 
-    await expect(page.getByText('Account deleted.')).toBeVisible();
+    await expect(page.getByText('Account deleted')).toBeVisible();
     expect(await readSavedData(page)).toBe(null);
     await expect(page).toHaveURL('/login');
     await expect(loginForm(page).email).toBeVisible();
