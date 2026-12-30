@@ -231,7 +231,7 @@ export const reportPlaces = async (page: Page) => {
 export async function expectPeriodControlsFit(page: Page, width: number) {
   const controls = page
     .getByRole('main')
-    .getByRole('button', {name: /^(Previous (month|year|period)|Period, |Next |Accounts, )/});
+    .getByRole('button', {name: /^(Previous (week|month|year|period)|Period, |Next |Accounts, )/});
   await expect(controls).toHaveCount(4);
   const boxes = await Promise.all((await allOf(controls)).map(boxOf));
   const ends = boxes.map((box) => box.x + box.width);

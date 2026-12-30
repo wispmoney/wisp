@@ -95,7 +95,7 @@ for (const width of [390, 1280])
         await step(page, 'Previous month').click();
         await expect(month(page, name)).toBeVisible();
       }
-      await expect(changes(page)).toHaveText([/^Example GymNew · first paid 1 Jul.*€30\.50/]);
+      await expect(changes(page)).toHaveText([/^Example GymNew\s· first paid 1 Jul.*€30\.50/]);
       for (const name of ['June 2026', 'May 2026']) {
         await step(page, 'Previous month').click();
         await expect(month(page, name)).toBeVisible();

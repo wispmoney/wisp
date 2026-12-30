@@ -17,9 +17,9 @@ import {
   stackSetting,
 } from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
-import {boxOf} from '../../utils/layout';
 import {skipClock} from '../../utils/clock';
 import {REVIEW_COUNTS, importedLine, isSortedRows, sortedRows} from '../../utils/first-import';
+import {boxOf} from '../../utils/layout';
 import {EXAMPLE_IBAN, camt053, statementFile} from '../../utils/statement-files';
 
 const STATEMENT = camt053({
@@ -98,11 +98,11 @@ test.describe('What the first import brought', () => {
     expect(await firstWords()).toEqual(before);
     await page.setViewportSize({width: 390, height: 844});
     const box = await boxOf(line);
-    const words = {top: box.y + box.height - before.whole, bottom: box.y + box.height};
     const above = await boxOf(home(page).phoneBalance);
     const below = await boxOf(home(page).spending);
-    expect(words.top - above.y - above.height).toBeGreaterThanOrEqual(16);
-    expect(below.y - words.bottom).toBeLessThan(40);
+    const words = box.y + (await firstWords()).y;
+    expect(words - above.y - above.height).toBeGreaterThanOrEqual(16);
+    expect(below.y - box.y - box.height).toBeLessThan(20);
   });
 
   test('possible duplicates answered in the result count on the first Home, which claims no sorting when nothing was sorted', async ({
