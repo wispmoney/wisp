@@ -31,6 +31,7 @@ describe('Recurring series amounts and expected payments', () => {
 				recentPayments: MONTHS.map((month, index) => ({date: `${month}-05`, amount: amounts[index]})),
 				priceHistory: null,
 				monthlyEquivalent: '160.00',
+				yearlyEquivalent: '942.00',
 				flags: ['HIGHER_THAN_USUAL'],
 			}),
 		]);
@@ -126,6 +127,7 @@ describe('Recurring series amounts and expected payments', () => {
 		expect(only('Example Club')).toMatchObject({
 			status: 'ACTIVE',
 			monthlyEquivalent: null,
+			yearlyEquivalent: null,
 			thisMonth: {paid: [{date: '2026-11-01', amount: '20.00'}], due: []},
 			nextMonth: {paid: [], due: [{date: '2026-12-01', amount: null, late: false}]},
 		});

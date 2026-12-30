@@ -1082,6 +1082,7 @@ function toResponse(
 		typicalAmount: entry.typicalAmount,
 		latestAmount: entry.latestAmount,
 		monthlyEquivalent: entry.monthlyEquivalent === null ? null : formatCents(entry.monthlyEquivalent),
+		yearlyEquivalent: entry.yearlyEquivalent === null ? null : formatCents(entry.yearlyEquivalent),
 		amountRange: entry.amountRange,
 		recentPayments: entry.recentPayments,
 		transactionCount: entry.transactionIds.length,

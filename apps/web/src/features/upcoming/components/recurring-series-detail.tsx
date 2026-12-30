@@ -404,7 +404,7 @@ function FactRows({
   awaited,
   loading = false,
 }: FactsProps & {loading?: boolean}) {
-  const {currency, typicalAmount, monthlyEquivalent, flags} = series;
+  const {currency, typicalAmount, yearlyEquivalent, flags} = series;
   const isVariable = series.amountKind === 'VARIABLE';
   const yearly = isVariable ? formatEstimate : formatWholeMoney;
   const price = series.direction === 'INCOME' ? 'Amount' : 'Price';
@@ -431,12 +431,8 @@ function FactRows({
           }
         />
       )}
-      {monthlyEquivalent !== null && (
-        <Fact
-          loading={loading}
-          label='Per year'
-          value={yearly(Number(monthlyEquivalent) * 12, baseCurrency)}
-        />
+      {yearlyEquivalent !== null && (
+        <Fact loading={loading} label='Per year' value={yearly(yearlyEquivalent, baseCurrency)} />
       )}
       <Fact
         loading={loading}

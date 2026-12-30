@@ -32,6 +32,7 @@ import type {
 
 import {fulfillJson, mockApi, mockBankConnections} from '../utils/api-mocks';
 import {createAccount} from './account.data';
+import {ofTwelveMonths} from './recurring.data';
 import {askedPeriod, reportScope} from './report-scope.data';
 
 const HOME_ACCOUNT_ID = '00000000-0000-4000-8000-0000000000a1';
@@ -698,6 +699,7 @@ export function homeRecurring() {
     typicalAmount: amount,
     latestAmount: amount,
     monthlyEquivalent: amount,
+    yearlyEquivalent: ofTwelveMonths(amount),
     nextExpectedDate: '2026-12-01',
     anchorDay: 1,
     ...extra,

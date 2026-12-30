@@ -23,9 +23,13 @@ import {MOCK_CONNECTION} from './bank-connection.data';
 import {createBankTransaction} from './bank-transaction.data';
 import {reportScope} from './report-scope.data';
 
+export const ofTwelveMonths = (month: string | null) =>
+  month === null ? null : ((Math.round(Number(month) * 100) * 12) / 100).toFixed(2);
+
 export function recurringSeries(
   overrides: Partial<RecurringSeries> & Pick<RecurringSeries, 'key' | 'name'>,
 ) {
+  const {monthlyEquivalent = '30.00'} = overrides;
   return {
     direction: 'EXPENSE',
     cadence: 'MONTHLY',
@@ -33,7 +37,8 @@ export function recurringSeries(
     currency: 'EUR',
     typicalAmount: '30.00',
     latestAmount: '30.00',
-    monthlyEquivalent: '30.00',
+    monthlyEquivalent,
+    yearlyEquivalent: ofTwelveMonths(monthlyEquivalent),
     transactionCount: 6,
     firstDate: '2026-04-03',
     lastDate: '2026-09-03',

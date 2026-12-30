@@ -101,8 +101,8 @@ export type RecurringCancellation = {
 };
 
 /**
- * A detected series of payments. Amounts are positive decimal strings with two places; `monthlyEquivalent` is in the
- * owner's base currency.
+ * A detected series of payments. Amounts are positive decimal strings with two places; `monthlyEquivalent` and
+ * `yearlyEquivalent` are in the owner's base currency.
  */
 export type RecurringSeries = {
 	key: string;
@@ -119,6 +119,8 @@ export type RecurringSeries = {
 	 * payment. Null until every payment in the series has a base-currency amount.
 	 */
 	monthlyEquivalent: string | null;
+	/** The usual amount times the rhythm's payments in a year. Null whenever `monthlyEquivalent` is. */
+	yearlyEquivalent: string | null;
 	/** Set for a variable amount. */
 	amountRange: RecurringAmountRange | null;
 	/** A variable amount's recent payments, oldest first; empty for a fixed price. */
