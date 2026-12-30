@@ -81,7 +81,7 @@ export type BankTransactionBaseAmountMethod = 'SAME' | 'INSTRUCTED' | 'ECB' | 'F
 /** Filter-only value: transactions recognized as transfers between the owner's own accounts. */
 export const BANK_TRANSACTION_OWN_TRANSFER_FILTER = 'OWN_TRANSFER' as const;
 
-export const BANK_TRANSACTION_FINANCIAL_EVENT_FILTER_VALUES = [
+const BANK_TRANSACTION_FINANCIAL_EVENT_FILTER_VALUES = [
 	...BANK_TRANSACTION_FINANCIAL_EVENT_TYPES,
 	BANK_TRANSACTION_OWN_TRANSFER_FILTER,
 ] as const;

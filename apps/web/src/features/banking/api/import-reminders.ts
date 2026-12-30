@@ -39,7 +39,7 @@ export function useReminderSave() {
     filters: {mutationKey: SAVE_KEY, status: 'pending'},
     select: ({state}) => state.variables as ReminderSave,
   });
-  return save as ReminderSave | undefined;
+  return save;
 }
 
 export function useImportReminders({enabled = true} = {}) {

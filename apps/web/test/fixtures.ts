@@ -72,7 +72,7 @@ type Fixtures = {
   bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
 };
 
-export async function mockDefaultApi(page: Page) {
+async function mockDefaultApi(page: Page) {
   await mockBankConnections(page, []);
   await mockEmptyHome(page);
   await mockFileImportOff(page, API_URL);

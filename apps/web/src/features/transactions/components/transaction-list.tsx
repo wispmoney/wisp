@@ -70,21 +70,24 @@ export function TransactionList({
     {transaction, ...drawn}: ListedTransaction,
     index: number,
     rows: ListedTransaction[],
-  ) => (
-    <ListedRow
-      key={transaction.id}
-      areAmountsHidden={areAmountsHidden}
-      row={{
-        transaction,
-        ...drawn,
-        dated: byDay ? false : {withYear},
-        open: transaction.id === openId,
-        picking: picking && {...picking, isPicked: picking.isPicked(transaction.id), toggle},
-        isNextPicked: index + 1 < rows.length && picking?.isPicked(rows[index + 1].transaction.id),
-        onOpen: open,
-      }}
-    />
-  );
+  ) => {
+    const next = rows[index + 1];
+    return (
+      <ListedRow
+        key={transaction.id}
+        areAmountsHidden={areAmountsHidden}
+        row={{
+          transaction,
+          ...drawn,
+          dated: byDay ? false : {withYear},
+          open: transaction.id === openId,
+          picking: picking && {...picking, isPicked: picking.isPicked(transaction.id), toggle},
+          isNextPicked: next !== undefined && picking?.isPicked(next.transaction.id),
+          onOpen: open,
+        }}
+      />
+    );
+  };
 
   if (!byDay)
     return (

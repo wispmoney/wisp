@@ -50,6 +50,7 @@ function markCurrent(frame: HTMLElement, kind: OpeningKind) {
   const place = kind === 'accounts' && !wide ? NAV_PLACES.home : NAV_PLACES[kind];
   if (place === undefined) return;
   const tab = frame.querySelectorAll('[data-part=nav] > :not(.dock-surface)')[place];
+  if (!tab) return;
   const fill = document.createElement('span');
   fill.className = TAB_FILL;
   tab.setAttribute('aria-current', 'page');
@@ -59,9 +60,10 @@ function markCurrent(frame: HTMLElement, kind: OpeningKind) {
 
 function keepRows(section: Element | null, count: number | undefined) {
   if (count === 0) section?.remove();
-  const rows = section?.querySelectorAll('[data-bone-row]') ?? [];
-  for (let at = rows.length; at < (count ?? 0); at++) rows[0]?.after(rows[0].cloneNode(true));
-  for (let at = count ?? rows.length; at < rows.length; at++) rows[at].remove();
+  const rows = [...(section?.querySelectorAll('[data-bone-row]') ?? [])];
+  const [first] = rows;
+  for (let at = rows.length; at < (count ?? 0); at++) first?.after(first.cloneNode(true));
+  for (const row of rows.slice(count ?? rows.length)) row.remove();
 }
 
 const hasHomeCounts = () =>
@@ -81,7 +83,7 @@ function keepRooms(frame: HTMLElement, page: OpeningKind) {
   if (!hasSameLayout) return;
   for (const room of frame.querySelectorAll<HTMLElement>('[data-room]')) {
     const height = sizes[`${page}.${room.dataset.room}`];
-    if (height > 0) room.style.height = `${height}px`;
+    if (height !== undefined && height > 0) room.style.height = `${height}px`;
   }
 }
 
@@ -134,7 +136,8 @@ function placePills(frame: HTMLElement) {
 
 function fitTitle(frame: HTMLElement) {
   const copy = frame.querySelector('[data-line-fit]');
-  if (!copy) return;
+  const line = copy?.firstElementChild;
+  if (!copy || !line) return;
   const words = copy.nextElementSibling as HTMLElement;
   const fit = () => {
     const {scale, staysOnLine} = lineFit(copy, hasFont(TITLE_FONT) ? 1 : WIDEST_STAND_IN);
@@ -142,7 +145,7 @@ function fitTitle(frame: HTMLElement) {
     words.style.fontSize = scale < 1 ? `${scale}em` : '';
   };
   fit();
-  new ResizeObserver(fit).observe(copy.children[0]);
+  new ResizeObserver(fit).observe(line);
 }
 
 const skipTitleFont = (frame: HTMLElement) =>
@@ -158,7 +161,7 @@ function draw(
   {shell, pages, tags}: Markup,
 ) {
   const whole = (markup: string) =>
-    markup.replace(/~(\d+)~/g, (_, index: string) => tags[Number(index)]);
+    markup.replace(/~(\d+)~/g, (mark, index: string) => tags[Number(index)] ?? mark);
   const root = document.getElementById('root')!;
   const frame = document.createElement('div');
   frame.id = 'opening';

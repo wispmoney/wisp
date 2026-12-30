@@ -5,7 +5,7 @@ import {type ComponentProps, useState} from 'react';
 import {LoadingBars} from '@/components/charts/bars-frame';
 import {ChartStage} from '@/components/charts/chart-stage';
 import {LineChart, type LinePoint} from '@/components/charts/line-chart';
-import type {PeriodBar} from '@/components/charts/period-bar';
+import type {Known, PeriodBar} from '@/components/charts/period-bar';
 import {PeriodBars} from '@/components/charts/period-bars';
 import {Button} from '@/components/core/button';
 import {DataTable, TableBones} from '@/components/core/data-table';
@@ -53,7 +53,15 @@ const wave = (count: number, middle: number, swing: number) =>
   );
 
 const LAST_COVERED = 20;
-const CARRIED = wave(31, 420_000, 60_000)[LAST_COVERED];
+
+function carriedOn(points: LinePoint[]) {
+  const lastCovered = points[LAST_COVERED];
+  return points.map((point, index) =>
+    lastCovered && index > LAST_COVERED
+      ? {...point, value: lastCovered.value, carriedFrom: lastCovered.label}
+      : point,
+  );
+}
 
 const LINES: {
   state: string;
@@ -93,11 +101,7 @@ const LINES: {
   },
   {
     state: 'Carried on after the last day with data',
-    points: daysOf(wave(31, 420_000, 60_000)).map((point, index, all) =>
-      index > LAST_COVERED
-        ? {...point, value: CARRIED, carriedFrom: all[LAST_COVERED].label}
-        : point,
-    ),
+    points: carriedOn(daysOf(wave(31, 420_000, 60_000))),
     zero: 'when-near',
     running: true,
   },
@@ -162,9 +166,10 @@ const monthBars = (amounts: readonly (readonly number[] | null)[]) =>
   });
 
 const weekBars = (amounts: readonly number[]) =>
-  amounts.map((cents, index): PeriodBar => {
+  amounts.map((cents, index): Known => {
     const monday = subWeeks(new Date(2026, 9, 5), amounts.length - 1 - index);
-    const [from, to] = [monday, addDays(monday, 6)].map((day) => format(day, 'yyyy-MM-dd'));
+    const from = format(monday, 'yyyy-MM-dd');
+    const to = format(addDays(monday, 6), 'yyyy-MM-dd');
     return {
       key: from,
       tick: format(monday, 'd MMM'),
@@ -181,17 +186,13 @@ const amounts = (count: number, middle: number, swing: number) =>
 const SIGN_UPS = {label: 'Sign-ups', tone: 'count'} as const;
 
 const countBars = (signUps: number[], activated: number[]) => ({
-  bars: weekBars(signUps).map((bar, index): PeriodBar => {
-    const {key, tick} = bar;
-    const isLast = index === signUps.length - 1;
-    return {
-      key,
-      tick,
-      name: `Week of ${tick}`,
-      state: isLast ? 'so-far' : 'complete',
-      values: [signUps[index]],
-    };
-  }),
+  bars: weekBars(signUps).map(({key, tick, values}, index): PeriodBar => ({
+    key,
+    tick,
+    name: `Week of ${tick}`,
+    state: index === signUps.length - 1 ? 'so-far' : 'complete',
+    values,
+  })),
   series: [SIGN_UPS] as const,
   beside: [
     {label: 'Activated', values: activated},

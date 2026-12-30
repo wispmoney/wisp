@@ -1,5 +1,6 @@
 import {formatCompactCount, formatCount} from '@/utils/count';
 import {formatCompactMoney, formatWholeMoney} from '@/utils/money';
+import {pairsOf} from '@/utils/pairs-of';
 
 import {axisTicks} from './chart-axis';
 
@@ -50,7 +51,7 @@ const placeBetween = (min: number, max: number, top: number) => (cents: number) 
 
 export function paymentScale(values: readonly number[], top: number) {
   const ticks = axisTicks(0, Math.max(0, ...values)).map((amount) => Math.round(amount * 100));
-  return {ticks, y: placeBetween(ticks[0], ticks[ticks.length - 1], top)};
+  return {ticks, y: placeBetween(Math.min(...ticks), Math.max(...ticks), top)};
 }
 
 export const indexScale = (count: number) => (index: number) =>
@@ -67,14 +68,13 @@ export function smoothPath(
   x: (index: number) => number,
   y: (cents: number) => number,
 ) {
-  return points
-    .map(({index, cents}, at) => {
-      if (at === 0) return `M${x(index)} ${y(cents)}`;
-      const previous = points[at - 1];
-      const middle = (x(previous.index) + x(index)) / 2;
-      return `C${middle} ${y(previous.cents)} ${middle} ${y(cents)} ${x(index)} ${y(cents)}`;
-    })
-    .join(' ');
+  const [first] = points;
+  if (!first) return '';
+  const curves = pairsOf(points).map(({before, item: {index, cents}}) => {
+    const middle = (x(before.index) + x(index)) / 2;
+    return `C${middle} ${y(before.cents)} ${middle} ${y(cents)} ${x(index)} ${y(cents)}`;
+  });
+  return [`M${x(first.index)} ${y(first.cents)}`, ...curves].join(' ');
 }
 
 export function runsOf<T>(items: readonly T[], keep: (item: T) => boolean) {

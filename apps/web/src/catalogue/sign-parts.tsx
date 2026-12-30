@@ -8,8 +8,8 @@ import {Row, RowLink} from '@/components/core/row';
 import {NoteSign, RowSigns, SignedTitle} from '@/features/banking/components/row-signs';
 import {TagLabel} from '@/features/banking/components/tag-label';
 import {type Signed, hasSigns} from '@/features/banking/utils/spoken-signs';
+import {inTurn} from '@/utils/in-turn';
 
-import {inTurn} from './in-turn';
 import {Chapter, LONG_NAME, Specimen, Specimens} from './parts';
 
 const BASKET = <Mark icon={<ShoppingBasket />} />;

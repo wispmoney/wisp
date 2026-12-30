@@ -1,7 +1,7 @@
 import type {ReactNode} from 'react';
 
 import {BoneOver, LineBone} from '@/components/core/line-bone';
-import {RowBones, type RowWords} from '@/components/core/row-bones';
+import {type BoneRows, RowBones} from '@/components/core/row-bones';
 import {useWide} from '@/components/core/use-wide';
 import {LoadingLabel} from '@/components/shared/loading';
 import {DatedRowBones, type DatedRows} from '@/features/transactions/components/dated-row-bones';
@@ -20,12 +20,12 @@ export function ActionBone({children}: {children: ReactNode}) {
   );
 }
 
-const PAYMENTS: RowWords[] = [
+const PAYMENTS: BoneRows = [
   {title: 'Example Department Store', detail: '30 Sep · Health and fitness', value: '-€100.00'},
   {title: 'Example Market', detail: '30 Sep · Groceries', value: '-€100.00'},
 ];
 
-const ROWS: Record<HomeSectionKey, RowWords[]> = {
+const ROWS: Record<HomeSectionKey, BoneRows> = {
   categories: [
     {title: 'Housing and utilities', value: '€1,000.00'},
     {title: 'Groceries', value: '€100.00'},

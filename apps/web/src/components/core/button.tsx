@@ -251,7 +251,7 @@ export function InlineAnchor({
   );
 }
 
-export type ButtonVariant = keyof typeof VARIANTS;
+type ButtonVariant = keyof typeof VARIANTS;
 
 type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
   icon?: ReactNode;

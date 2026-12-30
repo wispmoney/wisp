@@ -1,12 +1,4 @@
-import {
-  type APIResponse,
-  type BrowserContext,
-  Locator,
-  Page,
-  type Request,
-  Route,
-  expect,
-} from '@playwright/test';
+import {type APIResponse, type BrowserContext, Page, type Request, Route} from '@playwright/test';
 import {
   type BankAccount,
   type BankAccountJoinCandidate,
@@ -41,7 +33,6 @@ import {
 
 import {successfulBankRefresh} from '../data/bank-sync-run.data';
 import {askedPeriod, reportScope} from '../data/report-scope.data';
-import {countAfterToasts, toasts} from './toasts';
 
 export type MockScope = Page | BrowserContext;
 type ErrorBody =
@@ -213,7 +204,6 @@ const stateRoute: StateRoute = (scope, url, handler, match = {}) =>
 
 export const bankProvider: StateRoute = stateRoute;
 export const bankSync: StateRoute = stateRoute;
-export const removedByLaterSync: StateRoute = stateRoute;
 export const aiReply: StateRoute = stateRoute;
 export const worstCaseReply: StateRoute = stateRoute;
 export const stackSetting: StateRoute = stateRoute;
@@ -268,42 +258,6 @@ export async function failLaterPages(
     return route.fallback();
   });
   return state;
-}
-
-export async function expectFailedPageRetried(
-  scope: Locator,
-  rows: Locator,
-  later: Awaited<ReturnType<typeof failLaterPages>>,
-  {loaded, after}: {loaded: number; after: number},
-) {
-  await expect(rows).toHaveCount(loaded);
-  await scope.getByRole('button', {name: 'Load more'}).click();
-  const toast = toasts(scope.page()).filter({hasText: "Couldn't load more."});
-  await expect(toast).toContainText('Too many requests. Try again in about 30 seconds.');
-  expect(await countAfterToasts(scope.page(), scope.page().getByText(/Too many requests/))).toBe(1);
-  await expect(rows).toHaveCount(loaded);
-  await expect(scope.getByRole('button', {name: 'Load more'})).toBeVisible();
-  expect(new Set(later.pages).size).toBe(1);
-
-  const tryAgain = toast.getByRole('button', {name: 'Try again'});
-  const refused = later.pages.length;
-  await tryAgain.click();
-  await expect.poll(() => later.pages.length).toBeGreaterThan(refused);
-  await expect(toast).toBeVisible();
-  await expect(tryAgain).not.toHaveAttribute('aria-busy');
-
-  later.failing = false;
-  let answer!: () => void;
-  later.answer = new Promise((resolve) => (answer = resolve));
-  try {
-    await tryAgain.click();
-    await expect(tryAgain).toHaveAttribute('aria-busy', 'true');
-  } finally {
-    answer();
-  }
-  await expect(rows).toHaveCount(after);
-  await expect(toast).toBeHidden();
-  expect(new Set(later.pages).size).toBe(1);
 }
 
 export const FILE_IMPORT_OFF: ErrorResponse = {statusCode: 404, message: 'Not Found'};
@@ -532,7 +486,7 @@ export async function mockEmptyHome(page: Page) {
   await mockMerchantRanking(page);
 }
 
-export function mockEmptyRecurringLists(page: Page) {
+function mockEmptyRecurringLists(page: Page) {
   const empty = {
     series: [],
     monthlyTotal: '0.00',
@@ -548,7 +502,7 @@ export function mockEmptyRecurringLists(page: Page) {
   });
 }
 
-export function mockMerchantRanking(page: Page) {
+function mockMerchantRanking(page: Page) {
   return page.route('**/merchants/ranking?**', (route) => {
     const params = new URL(route.request().url()).searchParams;
     const {interval, period} = askedPeriod(params);

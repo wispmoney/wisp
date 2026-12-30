@@ -5,17 +5,15 @@ export const WIDEST = 40;
 export const CORNER = 3;
 const SMALLEST = 2;
 
-export function barPlaces(plot: number, count: number, perSlot: number): BarPlace[][] {
+export function barPlacer(plot: number, count: number, perSlot: number) {
   const slot = plot / Math.max(1, count);
   const gap = slot < 16 ? 1 : 2;
   const width = (Math.min(slot * SHARE_OF_SLOT, WIDEST) - gap * (perSlot - 1)) / perSlot;
   const whole = width * perSlot + gap * (perSlot - 1);
-  return Array.from({length: count}, (_, index) =>
-    Array.from({length: perSlot}, (_, i) => ({
-      left: slot * (index + 0.5) - whole / 2 + i * (width + gap),
-      width,
-    })),
-  );
+  return (index: number, i: number): BarPlace => ({
+    left: slot * (index + 0.5) - whole / 2 + i * (width + gap),
+    width,
+  });
 }
 
 export function barPath({left, width}: BarPlace, base: number, end: number, edge: number) {

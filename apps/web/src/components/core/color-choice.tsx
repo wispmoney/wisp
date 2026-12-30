@@ -3,7 +3,7 @@ import {RadioGroup} from '@base-ui/react/radio-group';
 import {Check} from 'lucide-react';
 import {type CSSProperties, useId} from 'react';
 
-export type ColorOption<Value extends string> = {
+type ColorOption<Value extends string> = {
   value: Value;
   label: string;
   color: `var(--color-${string})`;

@@ -83,15 +83,16 @@ function noteOn(field: BankImportLayoutField, mapping: BankImportLayoutMapping) 
 }
 
 export function mappingFacts(mapping: ShownMapping): Fact[] {
-  const kinds = new Map<string, ShownMapping['columns']>();
+  const kinds = new Map<string, {field: BankImportLayoutField; columns: ShownMapping['columns']}>();
   for (const column of mapping.columns) {
     const {field, onlyFor} = column;
     const label = fieldName(field, onlyFor);
-    kinds.set(label, [...(kinds.get(label) ?? []), column]);
+    const kind = kinds.get(label) ?? {field, columns: []};
+    kinds.set(label, {...kind, columns: [...kind.columns, column]});
   }
-  const facts = [...kinds].map(([label, columns]): Fact => {
+  const facts = [...kinds].map(([label, {field, columns}]): Fact => {
     const words = sentenceCase(columns.map(inWords).join(' and '));
-    return [label, [words, noteOn(columns[0].field, mapping)].filter(Boolean).join(' · ')];
+    return [label, [words, noteOn(field, mapping)].filter(Boolean).join(' · ')];
   });
   if (mapping.accountLine !== null)
     facts.push(['Account', `Line ${mapping.accountLine} above the table`]);
