@@ -62,7 +62,8 @@ By kind of text:
 - Failures read "Couldn't …", not "Unable to" or "could not be …".
 - Say what the person can do, not which internal process is busy ("Wisp is busy right now", not "Other files are being imported").
 - After a person's own action fails, say "Try again." Say "Try again in a moment." only where a short wait helps, such as when Wisp can't be reached, never "later". Name a duration only when the server gives a real one (`formatRetryAfter`).
-- A save without an answer: "Can't reach Wisp, so the change may not be saved. Check it before you try again."
+- A save without an answer: "Can't reach Wisp, so the change may not be saved. Check it before you try again." Where there is nothing to check and sending twice does no harm: "Couldn't confirm it. You can send it again."
+- Over a request limit there is one sentence, for loading and saving alike: "Too many requests. Try again in 30 seconds."
 - No setup snippets that need a local checkout path.
 
 ## API errors: two audiences
