@@ -3,12 +3,12 @@ import {useEffect, useEffectEvent, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FigureRoom, MoneyWords} from '@/components/core/figure';
-import {FailingLine} from '@/components/core/gives-way';
 import {HoldRoom} from '@/components/core/hold-room';
 import {LoadedListEnd} from '@/components/core/list-end';
 import {notice} from '@/components/core/notice';
 import {Row} from '@/components/core/row';
 import {RowList} from '@/components/core/row-list';
+import {StepAction} from '@/components/core/step-form';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {useGrownList} from '@/hooks/use-grown-list';
@@ -221,21 +221,22 @@ export function SaveAnswers({
           <LoadedListEnd shown={shown} total={rows.length} onMore={showMore} />
         </>
       }
-      holdsFoot
       foot={
         <>
-          <Button
-            locked={answered.length === 0 && !finished}
-            busy={saving}
-            busyLabel='Saving…'
-            failed={failure.failed && answered.length > 0}
-            onClick={() => (finished ? onDone(finished.summary) : void save())}
+          <StepAction
+            message={failure.failed ? {kind: 'failure', text: failure.inPlace.text} : null}
+            room={failure.inPlace.room}
           >
-            {buttonWords()}
-          </Button>
-          <div className='w-full text-center text-detail text-balance text-ink-quiet'>
-            <FailingLine failure={failure.inPlace}>{null}</FailingLine>
-          </div>
+            <Button
+              locked={answered.length === 0 && !finished}
+              busy={saving}
+              busyLabel='Saving…'
+              failed={failure.failed && answered.length > 0}
+              onClick={() => (finished ? onDone(finished.summary) : void save())}
+            >
+              {buttonWords()}
+            </Button>
+          </StepAction>
           <div
             className={cn(
               'flex w-full items-center justify-between gap-4',
