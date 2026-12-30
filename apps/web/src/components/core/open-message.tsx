@@ -28,13 +28,13 @@ export function OpenMessage({
   className,
   ...props
 }: OpenMessageProps) {
-  const {icon: Icon, tone, titleTone} = MESSAGE_KINDS[kind];
+  const {icon: Icon, tone, titleTone, level} = MESSAGE_KINDS[kind];
   const isBeside = Boolean(action) && !children;
   const mark = (
     <span
       className={cn('flex h-lh shrink-0 items-center [&_svg]:size-4.5 [&_svg]:icon-stroke', tone)}
     >
-      {icon ?? <Icon aria-hidden />}
+      {icon ?? <Icon aria-hidden className={level} />}
     </span>
   );
   const words = (

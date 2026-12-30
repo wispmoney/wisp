@@ -12,11 +12,11 @@ export type FormMessageContent = {
 };
 
 function Words({kind, title, text, action}: FormMessageContent) {
-  const {icon: Icon, tone} = MESSAGE_KINDS[kind];
+  const {icon: Icon, tone, level} = MESSAGE_KINDS[kind];
   return (
     <span className='flex gap-2'>
       <span className={cn('flex h-[1lh] shrink-0 items-center [&_svg]:size-4', tone)}>
-        <Icon aria-hidden className='icon-stroke' />
+        <Icon aria-hidden className={cn('icon-stroke', level)} />
       </span>
       <span className='min-w-0 flex-1 text-pretty wrap-anywhere'>
         {title && <span className={cn('block font-medium', tone)}>{title}</span>}
