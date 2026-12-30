@@ -522,11 +522,15 @@ for (const {width, theme} of CASES) {
               return {
                 rows: new Set([...rows].map(({top}) => Math.round(top))).size,
                 above: Math.round(rows[0].top - line.getBoundingClientRect().top),
+                below: button.getBoundingClientRect().top - rows[rows.length - 1].bottom,
               };
             }),
           );
         const alone = rooms.filter(({rows}) => rows === 1);
-        for (const {above} of alone) expect(above).toBeGreaterThanOrEqual(13);
+        for (const {above, below} of alone) {
+          expect(above).toBeGreaterThanOrEqual(13);
+          expect(below).toBeLessThan(8);
+        }
         expect.soft(await brokenAmounts(page), '150% text').toEqual([]);
         await expectNoHorizontalOverflow(page);
       });
