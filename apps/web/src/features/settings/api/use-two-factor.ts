@@ -40,9 +40,10 @@ const useStoreAlreadyOn = () => {
 };
 
 export const useStartTwoFactorSetup = (onStarted: (setup: TwoFactorSetup) => void) => {
+  const {onError} = useWritesTo([{queryKey: CURRENT_ACCOUNT_KEY}]);
   const storeAlreadyOn = useStoreAlreadyOn();
   return useMutation<void, HttpError, TwoFactorSetupRequest>({
-    onError: (error) => (isAlreadyOn(error) ? storeAlreadyOn() : undefined),
+    onError: (error) => (isAlreadyOn(error) ? storeAlreadyOn() : onError(error)),
     mutationFn: handOverOutsideCache(
       (dto: TwoFactorSetupRequest) =>
         api.post<TwoFactorSetup>('/auth/two-factor/setup', dto, {

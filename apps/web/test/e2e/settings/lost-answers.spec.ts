@@ -14,7 +14,7 @@ import {errorReply, holdRequests, loseReplies} from '../../utils/api-mocks';
 import {allOf} from '../../utils/layout';
 import {OTHER_DEVICE, logInOnOtherDevice} from '../../utils/other-device';
 import {toasts} from '../../utils/toasts';
-import {enterAuthenticatorCode, expectOnlyDone} from '../../utils/two-factor';
+import {enterAuthenticatorCode, expectOnlyDone, turnOnThroughApi} from '../../utils/two-factor';
 
 test.use({serviceWorkers: 'block'});
 
@@ -65,6 +65,21 @@ test('two-factor authentication whose answer got lost shows as on, and starting 
   await expectOnlyDone(form);
   await button(form, 'Done').click();
   await expect(loginSettings(page).twoFactor).toHaveAccessibleName('Two-factor authentication On');
+});
+
+test('a two-factor setup whose answer got lost leaves Settings showing that another window turned it on', async ({
+  page,
+  freshAccount,
+}) => {
+  await page.goto('/settings/login');
+  const {twoFactor} = loginSettings(page);
+  await twoFactor.click();
+  const form = settingsDialog(page).form('Two-factor authentication');
+  await form.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
+  await turnOnThroughApi(page.request, freshAccount.password);
+  await sendAndLose(page, form, 'Continue', `${API_URL}/auth/two-factor/setup`, 'POST');
+  await button(form, 'Close').click();
+  await expect(twoFactor).toHaveAccessibleName('Two-factor authentication On');
 });
 
 test('a month start whose answer got lost is kept, and the old day can be saved again', async ({
