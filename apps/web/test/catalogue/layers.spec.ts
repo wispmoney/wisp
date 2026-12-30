@@ -14,6 +14,7 @@ import {
   expectPressableAcross44px,
   outOfReach,
   swipeDrawerDown,
+  wheelIntoView,
 } from '../utils/layout';
 import {expectPointers} from '../utils/mouse-pointer';
 import {toasts} from '../utils/toasts';
@@ -243,14 +244,13 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
       await expect(title(page)).toBeFocused();
     });
 
-    test("a menu's last row is no farther from the foot than from the sides", async ({page}) => {
+    test("a menu's last row is nearer the foot than the sides, like its fill", async ({page}) => {
       await openCatalogue(page);
       await page.locator('[data-sample="menu-open"]').click();
-      await animationsSettled(layer(page));
-      const [box, row] = await Promise.all(
-        [layer(page), layer(page).getByRole('button').last()].map(boxOf),
-      );
-      expect(box.y + box.height - row.y - row.height).toBeLessThanOrEqual(row.x - box.x);
+      const last = layer(page).getByRole('button').last();
+      await wheelIntoView(page, last);
+      const [box, row] = [await boxOf(layer(page)), await boxOf(last)];
+      expect(box.y + box.height - row.y - row.height).toBeLessThan(row.x - box.x);
     });
 
     test('the actions menu chooses by keyboard and returns focus to its button', async ({page}) => {
