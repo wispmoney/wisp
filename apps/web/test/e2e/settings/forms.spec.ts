@@ -18,6 +18,7 @@ import {
   holdRequests,
 } from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
+import {recordLayer, settledLayerFrames} from '../../utils/layer-frames';
 import {
   animationsSettled,
   atLargeText,
@@ -449,6 +450,30 @@ for (const {name, open, start, next, back} of [
     await expect(back(form)).toBeVisible();
     expect((await seen()).from).toEqual(['right', 'left']);
   });
+
+test('on a phone, a form opened while another one still closes moves up once, at its own height', async ({
+  page,
+}) => {
+  await page.emulateMedia({reducedMotion: 'no-preference'});
+  await page.setViewportSize(PHONE);
+  const {form: closing} = await openPasswordForm(page);
+  await animationsSettled(closing);
+  const {height: closingHeight} = await boxOf(closing);
+  await slowSheets(page);
+  await recordLayer(page);
+  await closing.getByRole('button', {name: 'Close', exact: true}).click();
+  await expect(closingSheet(page)).toBeVisible();
+  await loginSettings(page).twoFactor.click();
+  const frames = (await settledLayerFrames(page, {inNextStep: true})).filter(({step}) => step > 0);
+  const {height} = await boxOf(settingsDialog(page).form('Two-factor authentication'));
+  expect(height).not.toBeCloseTo(closingHeight, 0);
+  expect(frames[0].bottom).toBeGreaterThan(PHONE.height);
+  expect(frames.filter(({top, bottom}) => Math.abs(bottom - top - height) > 0.5)).toEqual([]);
+  const movesBack = frames.filter(
+    ({bottom}, index) => bottom > frames[Math.max(0, index - 1)].bottom + 0.5,
+  );
+  expect(movesBack).toEqual([]);
+});
 
 for (const {shown, title, path, start, submit, secret} of [
   {
