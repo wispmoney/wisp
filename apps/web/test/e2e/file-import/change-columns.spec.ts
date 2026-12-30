@@ -330,7 +330,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     const showAt = await boxOf(changes.show);
 
     const release = await holdRequests(page, CORRECTED);
-    const reading = page.getByRole('button', {name: 'Reading your file'});
+    const reading = page.getByRole('button', {name: 'Reading your file…'});
     try {
       await page.keyboard.press('Enter');
       await expect(reading).toBeFocused();
@@ -486,7 +486,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     const release = await holdRequests(page, CORRECTED);
     try {
       await changes.show.click();
-      await expect(page.getByRole('button', {name: 'Reading your file'})).toBeFocused();
+      await expect(page.getByRole('button', {name: 'Reading your file…'})).toBeFocused();
       await addDataPage(page).back.click();
       await expect(check.heading).toBeFocused();
     } finally {

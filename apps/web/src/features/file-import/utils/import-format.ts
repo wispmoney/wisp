@@ -16,7 +16,7 @@ export function formatFileSize(bytes: number) {
 }
 
 export const readingWords = (files: readonly File[]) =>
-  files.length === 1 ? 'Reading your file' : 'Reading your files';
+  files.length === 1 ? 'Reading your file…' : 'Reading your files…';
 
 export function fileNameTail(name: string) {
   const tailLength = Math.min(12, Math.floor(name.length / 2));

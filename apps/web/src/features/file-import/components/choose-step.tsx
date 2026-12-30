@@ -46,7 +46,7 @@ function ReadTitle({files}: {files: readonly File[]}) {
 
 function readHint(files: readonly File[]) {
   const only = onlyItem(files);
-  return only ? `${readingWords(files)} · ${formatFileSize(only.size)}` : readingWords(files);
+  return only ? `${formatFileSize(only.size)} · ${readingWords(files)}` : readingWords(files);
 }
 
 function titleOf(bankId: PickedBankId) {
