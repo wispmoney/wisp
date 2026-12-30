@@ -1,3 +1,4 @@
+import {keptGrownList} from '@/hooks/use-grown-list';
 import {type Opener, useLeavePage} from '@/hooks/use-opener';
 
 export const CHOSEN_ACCOUNTS = 'chosen-accounts';
@@ -16,7 +17,7 @@ export function useScopeTo(part: string) {
     leave(from, {
       to: '.',
       search: forAccounts(accounts),
-      state: {opener: to},
+      state: (previous) => ({...keptGrownList(previous), opener: to}),
       resetScroll: false,
     });
 }
