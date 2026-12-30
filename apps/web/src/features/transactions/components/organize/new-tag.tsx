@@ -8,7 +8,7 @@ import {StepFoot} from './step-foot';
 import {TagFields} from './tag-fields';
 import {useTagFailure} from './use-tag-failure';
 
-const CREATE_FAILED = "Couldn't create the tag. Try again.";
+const CREATE_FAILED = "Couldn't create the tag";
 
 export function NewTag() {
   const {isLive, toTags} = useOrganizeForm();
@@ -17,7 +17,7 @@ export function NewTag() {
   const [name, setName] = useState('');
   const [chosenColor, setChosenColor] = useState<TagColor>();
   const color = chosenColor ?? nextTagColor(tags?.map((tag) => tag.color) ?? []);
-  const failure = useTagFailure(CREATE_FAILED, [name, chosenColor]);
+  const failure = useTagFailure(CREATE_FAILED, {name, color: chosenColor});
 
   const create = async () => {
     const trimmed = name.trim();

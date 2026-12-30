@@ -18,6 +18,7 @@ import {
   boxOf,
   expectNoHorizontalOverflow,
   isInScroller,
+  isLineAbove,
   layoutShifts,
   pastTheCover,
   scrollUnderFinger,
@@ -290,7 +291,7 @@ for (const {width, at, text} of [
       const last = details.similar.getByRole('checkbox').last();
       await expect(async () => {
         const area = await boxOf(details.root);
-        const {y} = await boxOf(details.update);
+        const {y} = await boxOf(details.root.locator('footer'));
         await scrollUnderFinger(page, {...area, height: y - area.y}, browserName);
         expect(await isInScroller(last)).toBe(true);
       }).toPass();
@@ -399,7 +400,7 @@ test('while a correction is saving, reopening its transaction from another one s
 }) => {
   const {ids, details} = await reviewWithSecondTicked(page, bankData);
   const release = await holdRequests(page, correctionUrl(ids[0]));
-  const update = details.button(/Saving…|Update 1 transaction/);
+  const update = details.button(/Saving…|Update 1\stransaction/);
   try {
     await details.button('Update 2 transactions').click();
     await row(page, '-€8.10').open.click();
@@ -425,16 +426,15 @@ test('a refused correction keeps the draft, says once that nothing changed, and 
   await animationsSettled(details.root);
   const place = await boxOf(details.button('Update 2 transactions'));
   await details.button('Update 2 transactions').click();
-  await expect(details.root.getByRole('alert')).toHaveText(
-    "Couldn't save the change. Nothing was changed.",
-  );
+  await expect(details.alert).toHaveText("Couldn't save the change. Nothing was changed.");
   expect(await countAfterToasts(page, toasts(page))).toBe(0);
   await expect(details.step).toHaveText('Review changes');
   await expect(details.similar.getByRole('checkbox', {name: /-€8\.10/})).toBeChecked();
   expect(await stored(page, ids.slice(0, 2))).toEqual([UNCATEGORIZED, UNCATEGORIZED]);
 
-  const retry = details.button("Couldn't save · Try again");
+  const retry = details.button('Try again');
   expect(layoutShifts(place, await boxOf(retry))).toEqual([]);
+  expect(await isLineAbove(details.alert, retry)).toBe(true);
   await retry.click();
   await expect(details.undo).toBeVisible();
   expect(await stored(page, ids.slice(0, 2))).toEqual([MANUAL, FOLLOWED]);

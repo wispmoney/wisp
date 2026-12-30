@@ -295,6 +295,7 @@ function Footer({presentation, children}: {presentation: Presentation; children:
       data-layer-buttons
       className={cn(
         'flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1 border-t border-rule pt-3 has-data-above-button:pt-2',
+        'has-[>[data-late-foot]:empty]:border-transparent',
         'has-data-[variant=negative]:pb-(--foot-room) has-data-[variant=primary]:pb-(--foot-room)',
         FOOT_AS_SIDES[presentation],
       )}

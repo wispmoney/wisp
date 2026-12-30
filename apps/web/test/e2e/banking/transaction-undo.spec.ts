@@ -70,6 +70,8 @@ test('a correction made while Undo is still reading the transaction back stays',
     await details.update.click();
     await expect(details.button(/Saving…/)).toHaveAttribute('aria-busy', 'true');
     await expect(details.root.getByRole('status').filter({hasText: 'Saving…'})).toHaveCount(1);
+    for (const tick of await details.similar.getByRole('checkbox').all())
+      await expect(tick).toBeDisabled();
     expect(await stored(page, ids.slice(0, 1))).toEqual([UNCATEGORIZED]);
     expect(sent).toEqual([]);
   } finally {
@@ -299,7 +301,7 @@ for (const category of ['Entertainment', 'Housing and utilities'])
     await atLargeText(page, async () => {
       const update = await boxOf(details.update);
       await details.update.click();
-      const retry = details.button("Couldn't save · Try again");
+      const retry = details.button('Try again');
       await expect(retry).toBeVisible();
       expect(layoutShifts(update, await boxOf(retry))).toEqual([]);
 

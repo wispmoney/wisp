@@ -1500,6 +1500,11 @@
     background-repeat: no-repeat;
     box-decoration-break: clone;
   }
+  .truncate > &::after {
+    display: inline-block;
+    max-width: 100%;
+    overflow: clip;
+  }
   [data-sweeps] & {
     animation: none;
     &::after {

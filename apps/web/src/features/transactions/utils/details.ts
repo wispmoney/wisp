@@ -1,5 +1,6 @@
 import type {BankTransaction} from '@wisp/contracts';
 
+import type {FailureInPlace} from '@/components/core/gives-way';
 import type {
   CorrectionPhase,
   RefreshState,
@@ -118,11 +119,18 @@ export function isStoredAs(transaction: BankTransaction, choice: TotalsChoice) {
   return Object.values(totalsChange(transaction, choice)).every((change) => change === undefined);
 }
 
-export function correctionFailure(phase: CorrectionPhase) {
-  if (phase === 'failed') return "Couldn't save the change. Nothing was changed.";
-  if (phase === 'unreachable') return "Couldn't confirm the change was saved.";
-  return null;
-}
+const CORRECTION_FAILURES = {
+  failed: "Couldn't save the change. Nothing was changed.",
+  unreachable: "Couldn't confirm the change was saved.",
+} as const;
+
+export const correctionFailure = (outcome: keyof typeof CORRECTION_FAILURES) =>
+  CORRECTION_FAILURES[outcome];
+
+export const correctionInPlace = (phase: CorrectionPhase): FailureInPlace => ({
+  text: phase === 'failed' || phase === 'unreachable' ? correctionFailure(phase) : undefined,
+  room: [CORRECTION_FAILURES.failed, CORRECTION_FAILURES.unreachable],
+});
 
 export const canUndo = (undo: UndoState) =>
   undo.kind === 'ready' ||

@@ -14,7 +14,7 @@ import {useReturnToLink} from './use-return-to-link';
 import {useTagFailure} from './use-tag-failure';
 import {useTagWrite} from './use-tag-write';
 
-const SAVE_FAILED = "Couldn't save the tag. Try again.";
+const SAVE_FAILED = "Couldn't save the tag";
 
 const draftOf = ({name, color}: TagWithCount): TagDraft => ({name, color});
 

@@ -122,7 +122,7 @@ for (const {width, hasTouch, theme} of [
         await loseReplies(page, '**/bank-transactions/bulk-left-out-of-totals', {times: 2});
         await bulk.totals.click();
         await bulk.save.click();
-        await expect(bulk.save).toHaveAccessibleName("Couldn't confirm · Check again");
+        await expect(bulk.save).toHaveAccessibleName('Check again');
         expect(await countAfterToasts(page, messages(page))).toBe(1);
         await expectSheetFits(page, width);
         await page.keyboard.press('Escape');

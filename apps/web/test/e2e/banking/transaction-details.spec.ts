@@ -29,6 +29,7 @@ import {
   atLargeText,
   boxOf,
   expectNoHorizontalOverflow,
+  isLineAbove,
   layoutShifts,
   pageScroller,
   swipeDrawerDown,
@@ -613,11 +614,11 @@ for (const [setting, shown] of [
     await expect(details.inTotals).toHaveText(shown);
     await details.note.click();
     await expect(details.noteText).toHaveValue('Two coffees');
-    await details.button("Couldn't save · Try again").click();
+    await details.button('Try again').click();
     await expect(details.note).toHaveText('NoteTwo coffees');
   });
 
-test('a note refused after the window crossed 1000 px while it saved says so on its button', async ({
+test('a note refused after the window crossed 1000 px while it saved says so above its button', async ({
   page,
   bankData,
 }) => {
@@ -638,8 +639,10 @@ test('a note refused after the window crossed 1000 px while it saved says so on 
   } finally {
     release();
   }
-  await expect(details.button("Couldn't save · Try again")).toBeVisible();
-  await expect(details.root.getByRole('alert')).toHaveText("Couldn't save the note.");
+  await expect(details.button('Try again')).toBeVisible();
+  const alert = details.alert;
+  await expect(alert).toHaveText("Couldn't save the note.");
+  expect(await isLineAbove(alert, details.button('Try again'))).toBe(true);
   await expect(details.noteText).toHaveValue('Two coffees');
   expect(await countAfterToasts(page, toasts(page))).toBe(0);
 });

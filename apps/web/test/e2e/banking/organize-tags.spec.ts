@@ -39,7 +39,6 @@ import {countAfterToasts, shownAndWaitingToasts, toasts} from '../../utils/toast
 import {filterChip} from '../../utils/transaction-filters';
 
 test.use({serviceWorkers: 'block'});
-
 const PHONE = {width: 390, height: 844};
 const TAGS = `${API_URL}/tags`;
 const ONE_TAG = `${API_URL}/tags/*`;
@@ -787,6 +786,7 @@ test('a tag opened by its address loads again after a failure, an unknown one sh
   await page.goto(`/transactions?organize=edit-tag&tag=${id}`);
   const sheet = organizeSheet(page);
   await pastTheRetries(page, sheet.root.getByRole('heading', {name: "Couldn't load the tag"}));
+  await expect(sheet.root.locator('footer')).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
   await page.unroute(TAGS);
   await sheet.root.getByRole('button', {name: 'Try again'}).click();
   await expect(sheet.name).toHaveValue('Italy');
