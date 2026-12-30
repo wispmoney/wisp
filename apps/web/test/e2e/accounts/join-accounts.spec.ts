@@ -240,16 +240,16 @@ for (const width of [1440, 390]) {
     await option('••1234').click();
     await expect(option('••5678')).not.toBeChecked();
     await expect(confirm).toHaveAccessibleName('Join 3 accounts');
-    const once = dialog.getByRole('status').and(dialog.locator('span'));
-    await expect(once).toHaveText('');
+    const wallet = entries.nth(1).getByRole('status');
+    await expect(wallet).toHaveText(/keeps its name and balance/);
     await animationsSettled(dialog);
-    const places = () => Promise.all([confirm, entries.first(), once].map(boxOf));
+    const places = () => Promise.all([confirm, entries.first(), entries.nth(2), wallet].map(boxOf));
     const allJoined = await places();
     await entries.nth(1).getByRole('checkbox').click();
-    await expect(once).toHaveText("You won't be asked again.");
+    await expect(wallet).toHaveText("You won't be asked again.");
     expect(await places()).toEqual(allJoined);
     await entries.nth(1).getByRole('checkbox').click();
-    await expect(once).toHaveText('');
+    await expect(wallet).toHaveText(/keeps its name and balance/);
     await entries.nth(0).getByRole('checkbox').click();
     await entries.nth(1).getByRole('checkbox').click();
     await option('Keep apart').click();
@@ -350,7 +350,7 @@ for (const width of [1440, 390]) {
     const joined = await places();
     await join.click();
     await expect(pair).toContainText(/Stays apart from.*Example Checking/);
-    await expect(result).toHaveText('Both accounts stay as they are.');
+    await expect(result).toHaveText("You won't be asked again.");
     await expect(confirm).toHaveAccessibleName('Keep apart');
     expect(await places()).toEqual(joined);
     await confirm.click();
@@ -414,6 +414,7 @@ test('an account with several matches shows that it stays apart until one is cho
   const pot = entries.nth(2);
   await expect(pot).toContainText('Stays apart from');
   await expect(pot).not.toContainText('Joins into');
+  await expect(pot.getByRole('status')).toHaveText("You won't be asked again.");
   await option('••1234').hover();
   await animationsSettled(dialog);
   const places = () =>

@@ -40,7 +40,6 @@ import {
 } from '../utils/join-copy';
 
 const APART = 'apart';
-const ASKED_ONCE = "You won't be asked again.";
 
 type JoinQuestionProps = Pick<LayerProps, 'panel' | 'opener' | 'onClose'> & {
   connection: BankConnection | undefined;
@@ -122,7 +121,6 @@ function Question({
   const entries = joinEntries(candidates);
   const answer = joinAnswer(entries, choices);
   const count = answer.join.length;
-  const leavesApart = entries.some((entry) => chosenIn(entry, choices) === null);
   const choose = (importedAccountId: string, syncedAccountId: string | null) => {
     giveWay();
     setChoices((current) => ({...current, [importedAccountId]: syncedAccountId}));
@@ -168,13 +166,7 @@ function Question({
       onClose={onClose}
       footer={
         <div className='flex w-full flex-col gap-2'>
-          <FailureAboveButton failure={failure.inPlace}>
-            <span role='status' className='block text-detail text-ink-quiet'>
-              <HoldRoom as='text' room={[ASKED_ONCE]}>
-                {leavesApart && ASKED_ONCE}
-              </HoldRoom>
-            </span>
-          </FailureAboveButton>
+          <FailureAboveButton failure={failure.inPlace} />
           <CommitButton
             busy={isPending}
             busyLabel={count === 0 ? 'Saving…' : 'Joining…'}
@@ -281,7 +273,7 @@ function Direction({isJoined}: {isJoined: boolean}) {
   );
 }
 
-const APART_RESULT = 'Both accounts stay as they are.';
+const APART_RESULT = "You won't be asked again.";
 const joinedResult = (name: string) =>
   `${name} keeps its name and balance, and gets the transactions from your files.`;
 
