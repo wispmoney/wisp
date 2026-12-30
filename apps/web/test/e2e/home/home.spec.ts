@@ -14,14 +14,17 @@ import {expectAccessible} from '../../utils/accessibility';
 import {holdRequests} from '../../utils/api-mocks';
 import {
   animationsSettled,
+  atDoubleText,
   atLargeText,
   atUsualText,
   boxOf,
   brokenAmounts,
   expectLoaded,
   expectNoHorizontalOverflow,
+  expectOnLineOf,
   layoutShifts,
   outside,
+  textFits,
 } from '../../utils/layout';
 
 test('Home ignores connections that never finished authorizing', async ({page, bankData}) => {
@@ -181,7 +184,7 @@ test.describe('Home on a phone', () => {
     });
 
   for (const width of [320, 390])
-    test(`at ${width}px, also at 150% text, nine-digit forint amounts are shown whole all over Home`, async ({
+    test(`at ${width}px, also at 150% text, nine-digit forint amounts are shown whole all over Home, and at 200% the balance keeps its buttons beside it`, async ({
       page,
       bankData,
     }) => {
@@ -208,6 +211,13 @@ test.describe('Home on a phone', () => {
       };
       await check();
       await atLargeText(page, check);
+      await atDoubleText(page, async () => {
+        const row = page.getByTestId('page-title-row').filter({visible: true});
+        for (const name of ['Add data', /^To do/, 'Settings'])
+          await expectOnLineOf(phoneBalance, row.getByLabel(name));
+        expect(await brokenAmounts(phoneBalance)).toEqual([]);
+        expect(await textFits(row)).toBe(true);
+      });
     });
 
   for (const [currency, spent] of Object.entries(MONTHS))
