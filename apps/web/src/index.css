@@ -2307,6 +2307,9 @@
     outline-offset: var(--spacing-focus-inset);
     pointer-events: none;
   }
+  &.foot-as-sides:has(> :focus-visible)::after {
+    bottom: max(0px, var(--foot-shift) * -1);
+  }
 }
 
 @utility today-outline {
