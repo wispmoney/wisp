@@ -10,10 +10,10 @@ import {
   Landmark,
   Link2Off,
   Plus,
-  Receipt,
   ScanFace,
   Shapes,
   ShoppingBasket,
+  ShoppingCart,
   TriangleAlert,
 } from 'lucide-react';
 import {type ComponentProps, Fragment, type ReactNode, useId, useState} from 'react';
@@ -353,7 +353,7 @@ function PropertyRows() {
       <Specimen state='Header above the rows'>
         <div data-sample='identity'>
           <Identity
-            kind={{icon: <Receipt />, label: 'Card payment'}}
+            kind={{icon: <ShoppingCart />, label: 'Card payment'}}
             mark={<Mark solid size='identity' icon={<ShoppingBasket />} />}
             title='Example Market'
             caption='18 Jun 2026 · Daily spending'
