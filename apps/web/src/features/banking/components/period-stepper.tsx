@@ -19,6 +19,8 @@ import {
 import {PeriodChooser} from './period-chooser';
 
 const inTwoLines = (name: string) => name.replace(' – ', ' –\n');
+const breakingAtDash = (name: string) =>
+  name.replace(/ /g, '\u00a0').replace('\u00a0–\u00a0', '\u00a0– ');
 
 export function PeriodRoom({
   wide,
@@ -97,7 +99,11 @@ export function PeriodStepper({
         }}
       >
         <PeriodRoom {...{wide, period, today}}>
-          {wide ? period.name : inTwoLines(phoneName(period))}
+          {wide ? (
+            period.name
+          ) : (
+            <span className='block w-0 min-w-full'>{breakingAtDash(phoneName(period))}</span>
+          )}
         </PeriodRoom>
       </Button>
       <IconButton label={`Next ${noun}`} icon={<ChevronRight />} variant='step' {...step(1)} />
