@@ -196,6 +196,7 @@ export const BANK_LIST: readonly Bank[] = [
 			website: [
 				'In Handelsbanken internet banking, export your transactions (up to 12 months back) in the file type below.',
 			],
+			address: 'https://www.handelsbanken.nl/',
 			file: 'MT940 or CAMT.053',
 		},
 	},
@@ -349,7 +350,7 @@ export const BANK_LIST: readonly Bank[] = [
 		formats: [],
 		exportSteps: {
 			website: [
-				'Log in to OnlineBanking with your VR-NetKey and PIN.',
+				'Log in to OnlineBanking on the web with your VR-NetKey and PIN.',
 				"Open the account's transactions.",
 				'Click the three grey dots, choose "Export", then CSV.',
 			],
@@ -489,7 +490,7 @@ export const BANK_LIST: readonly Bank[] = [
 		formats: [],
 		exportSteps: {
 			website: [
-				"In online banking, open the account's transaction list and download it as CSV. Downloads may reach back only 30 days.",
+				"In online banking on the web, open the account's transaction list and download it as CSV. Downloads may reach back only 30 days.",
 			],
 			file: 'CSV',
 		},
@@ -569,6 +570,7 @@ export const BANK_LIST: readonly Bank[] = [
 				'Log in to online banking and open the account movements.',
 				'Choose the period and download the movements as a file. The name of the button may differ.',
 			],
+			address: 'https://www.credit-agricole.it/',
 			file: 'CSV',
 		},
 	},
@@ -739,7 +741,7 @@ export const BANK_LIST: readonly Bank[] = [
 		formats: [],
 		exportSteps: {
 			website: [
-				'Log in to AIB Internet Banking.',
+				'Log in to AIB Internet Banking on the web.',
 				'Open the historical transactions search and choose the period, up to two years back.',
 				'Click "Export" on the results page and save the CSV file.',
 			],
@@ -898,9 +900,10 @@ export const BANK_LIST: readonly Bank[] = [
 		formats: [],
 		exportSteps: {
 			website: [
-				"Log in to Santander internet banking on the web and open the account's transactions.",
+				"Log in to internet banking on the web and open the account's transactions.",
 				'Export them as CSV, up to three months at a time. The name of the button may differ.',
 			],
+			address: 'https://www.erste.pl/',
 			file: 'CSV',
 		},
 	},
