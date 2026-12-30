@@ -67,15 +67,15 @@ const reloadForDeployedFiles = () => window.location.reload();
 async function reloadOnce(error: unknown, isWanted: () => boolean) {
   if (!isModuleNotFoundError(error)) return;
   const key = `tanstack_router_reload:${(error as Error).message}`;
-  const wasReloaded = readStorage('session', key, '1') !== null;
-  if (wasReloaded || !(await serverAnswers()) || !isWanted()) return;
+  const wasReloaded = () => readStorage('session', key, '1') !== null;
+  if (wasReloaded() || !(await serverAnswers()) || !isWanted() || wasReloaded()) return;
   if (writeStorage('session', key, '1')) reloadForDeployedFiles();
 }
 
 export function useLazyCode<Code>(
   code: LazyCode<Code>,
   isNeeded: boolean,
-  {reloadsItself = false} = {},
+  {reloadsItself = false, waitsUntilNeeded = false} = {},
 ): {content?: Code; failure?: Failure} {
   const {content, error} = useSyncExternalStore(code.subscribe, code.now);
   const needed = useRef(false);
@@ -87,19 +87,19 @@ export function useLazyCode<Code>(
   }, [isNeeded]);
   const isLoaded = content !== undefined;
   useEffect(() => {
-    if (isLoaded) return;
+    if (isLoaded || (waitsUntilNeeded && !isNeeded)) return;
     const start = () => void code.load();
     start();
     window.addEventListener('online', start);
     return () => window.removeEventListener('online', start);
-  }, [code, isLoaded, isNeeded]);
+  }, [code, isLoaded, isNeeded, waitsUntilNeeded]);
   useEffect(() => {
     if (reloadsItself && isNeeded && error !== undefined)
-      void reloadOnce(error, () => needed.current);
-  }, [reloadsItself, isNeeded, error]);
+      void reloadOnce(error, () => needed.current && !code.now().content);
+  }, [reloadsItself, isNeeded, error, code]);
   const retry = useCallback(async () => {
     if (await code.load()) return;
-    if ((await serverAnswers()) && needed.current) reloadForDeployedFiles();
+    if ((await serverAnswers()) && needed.current && !code.now().content) reloadForDeployedFiles();
   }, [code]);
   if (content !== undefined) return {content};
   return error === undefined ? {} : {failure: {error, retry}};

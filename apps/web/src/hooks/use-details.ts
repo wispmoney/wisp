@@ -16,6 +16,7 @@ import {
   ownDetails,
 } from '@/utils/details-address';
 import {renamed, withoutDetails} from '@/utils/details-trail';
+import {guardsNextPress} from '@/utils/double-press';
 import {holdPageScroll, holdScrollOf} from '@/utils/page-scroller';
 import {shownPage} from '@/utils/shown-page';
 
@@ -52,6 +53,7 @@ export function useDetailsSteps() {
 
   const back = useCallback(() => {
     if (isSteppingBack()) return;
+    guardsNextPress();
     const {pathname, search, state} = router.latestLocation;
     const {details} = state;
     if (!details || details.below.length > (details.linked ?? 0))

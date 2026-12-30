@@ -108,10 +108,21 @@ export async function checkWispAnswers(signal?: AbortSignal): Promise<boolean> {
   }
 }
 
+async function checkOnThisConnection(): Promise<boolean> {
+  const connectionReturned = new AbortController();
+  window.addEventListener('online', () => connectionReturned.abort(), {
+    signal: connectionReturned.signal,
+  });
+  const answers = await checkWispAnswers();
+  if (!answers && connectionReturned.signal.aborted) return checkOnThisConnection();
+  connectionReturned.abort();
+  return answers;
+}
+
 let checkAfterFailure: Promise<boolean> | undefined;
 
 function wispStillAnswers() {
-  checkAfterFailure ??= checkWispAnswers().finally(() => {
+  checkAfterFailure ??= checkOnThisConnection().finally(() => {
     checkAfterFailure = undefined;
   });
   return checkAfterFailure;

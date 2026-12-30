@@ -131,7 +131,7 @@ export function DetailsSheet() {
   return (
     <>
       <HeadedLayer
-        key={`${accountId} ${layer}`}
+        key={`layer ${accountId} ${layer}`}
         headerRef={headerRef}
         back={steps.back}
         open={open}
@@ -149,7 +149,7 @@ export function DetailsSheet() {
       </HeadedLayer>
       {slot && (
         <DetailsContent
-          key={`${accountId} ${visit}`}
+          key={`content ${accountId} ${visit}`}
           kind={details.kind}
           id={details.id}
           open={open}

@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 
 import {HOME_NOW, standingOutHome} from '../../data/home-bank-data.data';
 import {
@@ -21,6 +21,17 @@ const latestGym = (page: Page) =>
   home(page)
     .latest.getByRole('link', {name: /Example Gym/})
     .first();
+
+async function startSecondPressAtStepBack(back: Locator) {
+  await back.evaluate((button) => {
+    const {x, y, width, height} = button.getBoundingClientRect();
+    const place = {clientX: x + width / 2, clientY: y + height / 2, bubbles: true};
+    const press = () =>
+      button.dispatchEvent(new PointerEvent('pointerdown', {...place, pointerType: 'mouse'}));
+    window.addEventListener('popstate', press, {once: true, capture: true});
+  });
+  return () => back.dispatchEvent('click', {detail: 2});
+}
 
 async function openHome(page: Page) {
   await page.clock.setFixedTime(HOME_NOW);
@@ -109,7 +120,10 @@ for (const width of [390, 1440])
     const other = merchant.rows.filter({hasText: '20 Oct'});
     await other.click();
     await expect(payment.facts).toContainText('20 Oct');
-    await payment.back.dblclick();
+    const endSecondPress = await startSecondPressAtStepBack(payment.back);
+    await payment.back.click();
+    await expect(merchant.interval('Year')).toBeVisible();
+    await endSecondPress();
     await expect(other).toBeFocused();
     await expect(merchant.interval('Year')).toHaveAttribute('aria-selected', 'true');
 

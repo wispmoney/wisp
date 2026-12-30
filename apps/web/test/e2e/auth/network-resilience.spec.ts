@@ -252,6 +252,30 @@ test.describe('saved app', () => {
     await expect(page.getByText("Couldn't load accounts")).toBeHidden();
   });
 
+  test('stays online when the connection comes back before the check whether Wisp answers has failed', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(COFFEE);
+    const requests = await syncingThenFailing(page, (route) => route.abort('failed'));
+    const check = await holdRequests(page, `${API_URL}/health`, {
+      times: 1,
+      then: (route) => route.abort('failed'),
+    });
+    await page.clock.install();
+    await page.goto('/accounts');
+    await expect(page.getByRole('region', {name: 'ABN AMRO'})).toBeVisible();
+    await page.clock.runFor(5_000);
+    await expect.poll(requests).toBeGreaterThan(1);
+    await expect.poll(() => check.held.length).toBe(1);
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    const answered = page.waitForResponse(`${API_URL}/health`);
+    check();
+    await answered;
+    await expect(outdatedStatus(page)).toBeVisible();
+    await expect(offlineStatus(page)).toBeHidden();
+  });
+
   test('keeps loaded accounts and says they are older when Wisp answers a refresh with an error', async ({
     page,
     bankData,
