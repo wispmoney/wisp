@@ -467,7 +467,8 @@ export function Layer({
                     'slides-between-steps',
                     'transition-transform duration-enter ease-settle',
                     'data-ending-style:translate-y-full data-swiping:transition-none motion-safe:data-starting-style:translate-y-full',
-                    'before:absolute before:top-2 before:left-[calc(50%-var(--spacing-handle-width)/2)] before:h-handle-height before:w-handle-width before:rounded-full before:bg-handle',
+                    'before:absolute before:top-2 before:left-[calc(50%-var(--spacing-handle-width)/2)] before:h-handle-height before:w-handle-width before:rounded-full before:bg-handle forced-colors:before:bg-forced-edge',
+                    'forced-edge',
                   )}
                 >
                   {content}

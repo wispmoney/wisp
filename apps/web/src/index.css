@@ -2287,6 +2287,15 @@
   }
 }
 
+@utility forced-edge {
+  @media (forced-colors: active) {
+    border: var(--spacing-hairline) solid var(--color-forced-edge);
+    &.hit-area {
+      --hit-border: var(--spacing-hairline);
+    }
+  }
+}
+
 @utility focus-ring {
   &:focus-visible {
     outline: var(--focus-width) solid var(--color-action);
