@@ -199,8 +199,9 @@ test('how far an account runs is known once an answer that lists it is in, and n
     fetchStatus,
     isPlaceholderData: false,
   });
-  const none = {coveredThrough: undefined};
+  const none = {coveredFrom: undefined, coveredThrough: undefined};
   expect(accountCoverage(read(covering('daily'), 'fetching'), account)).toEqual({
+    coveredFrom: null,
     coveredThrough: null,
     knowledge: 'known',
   });

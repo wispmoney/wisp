@@ -47,15 +47,14 @@ test('a balance known since this week is drawn by day, without ranges that would
   bankData,
 }) => {
   await mockBankRefresh(page);
-  await page.clock.setFixedTime(new Date(`${format(new Date(), 'yyyy-MM')}-20T10:00:00`));
-  const month = today.slice(0, 7);
+  await page.clock.setFixedTime(new Date('2026-11-20T10:00:00Z'));
   await bankData({
     bankName: 'Example Bank',
     accounts: [
       {
         ...NEW,
-        transactionsFetchedThrough: `${month}-20`,
-        transactions: [{amount: '-10.00', bookingDate: `${month}-16`}],
+        transactionsFetchedThrough: '2026-11-20',
+        transactions: [{amount: '-10.00', bookingDate: '2026-11-16'}],
       },
     ],
   });
