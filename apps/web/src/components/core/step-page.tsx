@@ -140,7 +140,7 @@ function useLeavesOneAlone(words: string[]) {
   );
   const copy = (
     <span aria-hidden className={cn('invisible absolute inset-x-0 top-0', TITLE_TRACKING)}>
-      <span ref={before} {...written(words.slice(0, -1).join(' '))} />{' '}
+      <span ref={before} {...written(`${words.slice(0, -1).join(' ')} `)} />
       <span {...written(words[words.length - 1] ?? '')} />
     </span>
   );

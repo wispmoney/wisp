@@ -277,7 +277,7 @@ test('a row from a later page opens its details, and both name its account by th
   try {
     await row(110).open.click();
     await expect(details.heading('Example Shop 111')).toBeVisible();
-    await expect(details.facts).toHaveText(/ · Joint savings$/);
+    await expect(details.facts).toHaveText(/\s· Joint savings$/);
   } finally {
     release();
   }

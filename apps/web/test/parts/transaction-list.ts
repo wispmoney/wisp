@@ -35,7 +35,7 @@ export function transactionList(page: Page) {
     loadFailure: main.locator('[data-list-end]').getByRole('alert'),
     totals,
     totalsFigures: totals.getByRole('listitem'),
-    totalsCount: totals.getByText(/^[\d,]+ transactions?( ·|$)/),
+    totalsCount: totals.getByText(/^[\d,]+ transactions?(\s·|$)/),
     summary: main.getByText(/^[\d,]+ transactions?\s· (Spent|Received|Left over) /),
     missingAmounts: main.getByRole('link', {name: /in [A-Z]{3} totals$/}),
     waitingNote: main
