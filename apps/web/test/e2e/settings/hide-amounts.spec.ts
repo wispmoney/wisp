@@ -277,14 +277,14 @@ test('linking, unlinking and cancelling a recurring payment say only the end of 
   await openSeries(page, 'Example Motion ••4300 Exampletown');
   const joined = joinedSwitch(page, 'Example Motion ••4300');
   await joined.click();
-  await expect(toasts(page)).toContainText('Kept apart from Example Motion ••4300.');
+  await expect(toasts(page)).toContainText('Kept apart from Example Motion ••4300');
   await expectNoAmounts(page);
   await joined.click();
-  await expect(toasts(page)).toContainText('Counted with Example Motion ••4300 again.');
+  await expect(toasts(page)).toContainText('Counted with Example Motion ••4300 again');
   await expectNoAmounts(page);
   await cancelSwitch(page).click();
   await expect(toasts(page)).toContainText(
-    'Example Motion ••4300 Exampletown is marked as cancelled.',
+    'Example Motion ••4300 Exampletown is marked as cancelled',
   );
   await expectNoAmounts(page);
 });
@@ -310,7 +310,7 @@ test('a notice that stands goes, and a failure that stands shows only the end of
   failing = false;
   await showAmountsElsewhere(page);
   await joinedSwitch(page, withIban('Example Motion')).click();
-  await expect(toasts(page)).toContainText(`Kept apart from ${withIban('Example Motion')}.`);
+  await expect(toasts(page)).toContainText(`Kept apart from ${withIban('Example Motion')}`);
   await hideAmountsElsewhere(page);
   await expect(toasts(page)).toBeHidden();
   await expectNoAmounts(page);

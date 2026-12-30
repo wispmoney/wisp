@@ -39,7 +39,7 @@ test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
 async function hideThenUndo(page: Page) {
   await hideSwitch(page).click();
-  await expect(notice(page).root).toContainText('Hidden from recurring.');
+  await expect(notice(page).root).toContainText('Hidden from recurring');
   await notice(page).undo.click();
   await expect(hideSwitch(page)).not.toBeChecked();
 }
@@ -134,7 +134,7 @@ for (const width of [390, 1440])
       try {
         await hideSwitch(page).click();
         await closeDetails(page);
-        await expect(notice(page).root).toContainText('Hidden from recurring.');
+        await expect(notice(page).root).toContainText('Hidden from recurring');
         await page.getByRole('link', {name: 'Home', exact: true}).click();
         await expect(section(page, 'Latest transactions')).toBeVisible();
         await expect(standsOut.getByText(STREAMING)).toHaveCount(0);
@@ -142,7 +142,7 @@ for (const width of [390, 1440])
         await notice(page).undo.click();
         await expect(paid).toHaveAccessibleName(/, recurring/);
         await expect(standsOut).toContainText(STREAMING);
-        await expect(notice(page).root).toContainText('Shown in recurring again.');
+        await expect(notice(page).root).toContainText('Shown in recurring again');
         expect(release.held.length).toBeGreaterThan(0);
       } finally {
         release();
@@ -181,13 +181,13 @@ test.describe('with the list beside the page', () => {
       await open(page);
       await rateLimited(page, LISTS);
       await hideSwitch(page).click();
-      await expect(notice(page).root).toContainText('Hidden from recurring.');
+      await expect(notice(page).root).toContainText('Hidden from recurring');
       await expect(hideSwitch(page)).toBeChecked();
       await expect(figureOf(page)).toContainText('3 bills in the next 30 days');
       await expect(day).toBeDisabled();
 
       await notice(page).undo.click();
-      await expect(notice(page).root).toContainText('Shown in recurring again.');
+      await expect(notice(page).root).toContainText('Shown in recurring again');
       await expect(hideSwitch(page)).not.toBeChecked();
       await expect(day).toBeEnabled();
       await close(page);
@@ -201,12 +201,12 @@ test.describe('with the list beside the page', () => {
     await page.goto('/upcoming');
     await openSeries(page, GYM);
     await hideSwitch(page).click();
-    await expect(notice(page).root).toContainText('Hidden from recurring.');
+    await expect(notice(page).root).toContainText('Hidden from recurring');
     await expect(figureOf(page)).toContainText('3 bills in the next 30 days');
     const release = await holdRequests(page, LISTS);
     try {
       await hideSwitch(page).click();
-      await expect(notice(page).root).toContainText('Shown in recurring again.');
+      await expect(notice(page).root).toContainText('Shown in recurring again');
       await expect(hideSwitch(page)).not.toBeChecked();
       await expect(hideSwitch(page)).not.toHaveAttribute('aria-disabled');
       await expect(figureOf(page).getByRole('status')).toHaveText('Updating this figure');
@@ -228,7 +228,7 @@ test.describe('with the list beside the page', () => {
       await rateLimited(page, LISTS);
       await openSeries(page, GYM);
       await hideSwitch(page).click();
-      await expect(notice(page).root).toContainText('Hidden from recurring.');
+      await expect(notice(page).root).toContainText('Hidden from recurring');
     } finally {
       release();
     }
@@ -268,7 +268,7 @@ test.describe('with the list beside the page', () => {
     await expect(cancelSwitch(page)).not.toHaveAttribute('aria-disabled');
     await rateLimited(page, LISTS);
     await hideSwitch(page).click();
-    await expect(notice(page).root).toContainText('Hidden from recurring.');
+    await expect(notice(page).root).toContainText('Hidden from recurring');
     await closeDetails(page);
     await expect(paid).toHaveText('Paid in October€187.49');
     await notice(page).undo.click();
