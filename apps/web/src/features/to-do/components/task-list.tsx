@@ -9,10 +9,8 @@ import {useConnectBank} from '@/features/add-data/api/use-connect-bank';
 import {
   formatWaitingMeanwhile,
   formatWaitingTransactions,
-  unbrokenDate,
 } from '@/features/banking/utils/formatters';
 import type {InstallPress} from '@/features/install/components/use-install-steps';
-import {installGuide} from '@/features/install/utils/install-guide';
 import {type PageLink, useOpenerLinks} from '@/hooks/use-opener';
 import {countLabel} from '@/utils/count-label';
 import {guardsNextPress} from '@/utils/double-press';
@@ -104,22 +102,16 @@ function TaskWords({
   switch (task.kind) {
     case 'bankAccess':
       return <ReconnectRow bank={task.bank} ends={task.ends} row={row} />;
-    case 'syncFailing': {
-      const since = task.bank.lastSuccessfulSyncAt;
+    case 'syncFailing':
       return (
         <TaskRow
           {...row}
           icon={<RefreshCwOff />}
           title={`${task.bank.aspspName} doesn't sync`}
-          detail={
-            since
-              ? `No updates since ${unbrokenDate(since)}. Wisp keeps trying.`
-              : 'Wisp keeps trying.'
-          }
+          detail='Wisp keeps trying'
           action={{label: 'Show', link: linkTo({to: '/accounts'})}}
         />
       );
-    }
     case 'statement':
       return (
         <TaskRow
@@ -159,7 +151,7 @@ function TaskWords({
           {...row}
           icon={<Bell />}
           title='Set an import reminder'
-          detail='Get an email when a new statement is due'
+          detail="Get an email when it's due"
           action={{label: 'Set', link: linkTo({to: '/settings/notifications'})}}
         />
       );
@@ -169,11 +161,7 @@ function TaskWords({
           {...row}
           icon={<Smartphone />}
           title='Add Wisp to your home screen'
-          detail={
-            installGuide()?.mayBeShortcut
-              ? 'Opens from its own icon'
-              : 'Opens from its own icon, without the address bar'
-          }
+          detail='Opens from its own icon'
           action={installPress && {label: 'Add', press: installPress}}
         />
       );

@@ -23,7 +23,10 @@ import {
   FirstFetchFailedMessage,
   SaysFirstFetchFailed,
 } from '@/features/banking/components/first-fetch-failed';
-import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
+import {
+  FirstFetchMessage,
+  SaysFirstFetchLate,
+} from '@/features/banking/components/first-fetch-message';
 import {accountCoverage, banksInNeed} from '@/features/banking/utils/account-freshness';
 import {groupAccounts, importedBesideSync} from '@/features/banking/utils/account-groups';
 import type {BalanceRange} from '@/features/banking/utils/balance-range';
@@ -165,21 +168,27 @@ function Accounts({search}: AccountsPageProps) {
   const failed = connections.filter((one) => isConnectedBank(one) && failedFirstFetch(one));
   const isFailureNamed =
     failed.length > 0 && ['data', 'bankFailed'].includes(withoutCurrency(state).is);
+  const isLate = state.is === 'firstFetch' && state.isLate;
+  const isSaidByBanks = bankSync && (isLate || state.is === 'bankFailed');
   const isMainMessage =
-    !waits &&
-    (isMessageAlone(state) || (isBlank && !isFirstFetch)) &&
-    !(state.is === 'bankFailed' && bankSync);
+    !waits && (isMessageAlone(state) || (isBlank && !isFirstFetch)) && !isSaidByBanks;
   const isAlone = isMainMessage && isBlank;
-  const isOutline = isFirstFetch && !isMainMessage;
+  const isOutline = isFirstFetch && (waits || !isLate);
   const isAsking = Boolean(currency.settings && asksForCurrency(currency.settings));
   usePageContent(
-    isRead && !waits && (!isMainMessage || isAsking) && !isAlone && !isOutline && !recalculating,
+    isRead &&
+      !waits &&
+      (!isMainMessage || isAsking) &&
+      !isAlone &&
+      !isOutline &&
+      !isLate &&
+      !recalculating,
   );
   const bankFailure = isFailureNamed && !bankSync && (
     <FirstFetchFailedMessage page='accounts' connections={failed} />
   );
   const message = () => {
-    if (waits) return undefined;
+    if (waits || isSaidByBanks) return undefined;
     if (state.is === 'firstFetch')
       return <FirstFetchMessage page='accounts' connections={state.connections} />;
     if (state.is === 'bankFailed') return bankFailure;
@@ -283,6 +292,7 @@ function Accounts({search}: AccountsPageProps) {
                 <MessageAbove>{message()}</MessageAbove>
               )}
               {isFailureNamed && bankSync && <SaysFirstFetchFailed connections={failed} />}
+              {isLate && bankSync && <SaysFirstFetchLate connections={state.connections} />}
               {!isAlone && list()}
             </UnderTitleRow>
           }

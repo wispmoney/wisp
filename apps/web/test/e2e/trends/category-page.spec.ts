@@ -512,8 +512,8 @@ test('merchants and transactions that cannot load say so on their own, and an un
   );
 
   await page.goto(`${GROCERIES}?span=month`);
-  await expect(merchants).toContainText('No merchants in this period');
   await expect(transactions).toContainText('No Groceries transactions in this period');
+  await expect(merchants).toHaveCount(0);
 
   await page.goto('/trends/categories/NO_SUCH');
   await expect(page.getByRole('heading', {level: 1})).toHaveText("Couldn't find this category");

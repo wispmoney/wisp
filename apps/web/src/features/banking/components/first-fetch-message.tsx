@@ -1,11 +1,20 @@
 import type {BankConnection} from '@wisp/contracts';
 
+import {usePageWait} from '@/components/shared/page-status';
 import {WaitingMessage} from '@/components/shared/waiting-message';
 import {listed} from '@/utils/listed';
 
 import {getAutomaticSyncProblem} from '../utils/bank-sync-status';
 import {bankNamesOf, isArriving} from '../utils/first-fetch';
 import {type MessagePage, OpenAccounts} from './open-accounts';
+
+const lateTitle = (connections: readonly BankConnection[]) =>
+  `No transactions from ${listed(bankNamesOf(connections))} yet`;
+
+export function SaysFirstFetchLate({connections}: {connections: readonly BankConnection[]}) {
+  usePageWait(lateTitle(connections));
+  return null;
+}
 
 export function FirstFetchMessage({
   connections,
@@ -27,7 +36,7 @@ export function FirstFetchMessage({
   return (
     <WaitingMessage
       isLate
-      title={`No transactions from ${listed(bankNamesOf(connections))} yet`}
+      title={lateTitle(connections)}
       action={page !== 'accounts' && <OpenAccounts />}
     >
       {problem ?? 'It takes longer than usual'}. Wisp tries again on its own.

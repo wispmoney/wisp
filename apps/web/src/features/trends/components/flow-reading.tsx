@@ -139,14 +139,16 @@ export function FlowReading({flow, ...figures}: ReadingProps & {flow: Flow}) {
       if (days.length > 0) return <MissingDays days={days} on={day.date} names={notes.names} />;
       return `No data for ${longDayLabel(day.date)}`;
     }
+    if (isUnfinished && through && !period.isRunning)
+      return (
+        pace.scope.missingDays.length > 0 && (
+          <MissingDays days={pace.scope.missingDays} names={notes.names} />
+        )
+      );
     if (isUnfinished && through)
       return (
         <UnfinishedNote
-          text={
-            period.isRunning
-              ? comparedOnceEnded(period)
-              : `Your data ends on ${longDayLabel(through)}`
-          }
+          text={comparedOnceEnded(period)}
           missingDays={pace.scope.missingDays}
           names={notes.names}
         />

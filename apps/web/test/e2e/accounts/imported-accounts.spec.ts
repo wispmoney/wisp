@@ -94,7 +94,7 @@ test('lists imported accounts under their bank or Unknown bank, says how far an 
   await expect(example.getByRole('listitem')).toHaveCount(2);
   await expect(accounts.account('Example Card')).toContainText(`Imported · up to ${shortDay(400)}`);
   await expect(example.getByText(/nothing after/i)).toHaveCount(0);
-  await expect(example.getByRole('button', {name: 'Add a newer statement'})).toHaveCount(0);
+  await expect(example.getByRole('button', {name: 'Add statement'})).toHaveCount(0);
   const ing = accounts.bank('ING');
   await expect(
     accounts.account('Example Wallet').getByTestId('account-bank-logo').locator('img:visible'),
@@ -105,7 +105,7 @@ test('lists imported accounts under their bank or Unknown bank, says how far an 
   ];
   await expect(ing.getByText(/up to/)).toHaveCount(0);
   const addNewer = (line: string) =>
-    ing.getByRole('button', {name: 'Add a newer statement', description: line});
+    ing.getByRole('button', {name: 'Add statement', description: line});
   await expect(ing.getByText(/nothing after/i)).toHaveCount(oldLines.length);
   for (const line of oldLines) {
     await expect(ing.getByText(line)).toBeVisible();
@@ -244,7 +244,7 @@ test('changes an imported account’s bank from its panel, which moves it under 
   await choice('ING').click();
   await expect(ing.getByRole('button', {name: /^Example Pocket/})).toBeVisible();
   await expect(staleLine).toBeVisible();
-  await expect(ing.getByRole('button', {name: 'Add a newer statement'})).toBeVisible();
+  await expect(ing.getByRole('button', {name: 'Add statement'})).toBeVisible();
   await expectAccessible(page);
 });
 

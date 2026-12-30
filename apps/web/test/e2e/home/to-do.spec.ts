@@ -106,7 +106,7 @@ test('To do lists what is broken or ends soon before the rest, its button says h
     'Reconnect Example BankIts access has endedReconnect',
     'Reconnect Example Evening BankIts access ends todayReconnect',
     'Reconnect Sample BankIts access ends in 3 daysReconnect',
-    "Example Quiet Bank doesn't syncNo updates since 3\u00a0Nov. Wisp keeps trying.Show",
+    "Example Quiet Bank doesn't syncWisp keeps tryingShow",
     '3 uncategorized transactionsChoose their categoriesCategorize',
   ]);
   await expect(panel.getByRole('button', {name: /^Close task: /})).toHaveCount(5);

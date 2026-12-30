@@ -30,6 +30,7 @@ import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useIsInTime} from '@/hooks/use-is-in-time';
 import {useFocusOpener} from '@/hooks/use-opener';
 import {useShownEntry} from '@/hooks/use-shown-entry';
+import {toCents} from '@/utils/money';
 import {holdPageScroll} from '@/utils/page-scroller';
 
 import {
@@ -197,6 +198,9 @@ export function CategoryReport({
   };
   const hasUncounted = figures?.isPartUncounted ?? false;
   const uncounted = useUncountedInCategory(listedPeriod, drill ?? {}, hasUncounted);
+  const hasNoMerchants =
+    uncounted.count === 0 &&
+    merchants.data?.merchants.every(({spent}) => toCents(spent) <= 0) === true;
   const areMerchantsSettled = Boolean(merchants.data ?? merchantsFailure);
 
   const strip = (
@@ -216,7 +220,7 @@ export function CategoryReport({
       )}
     </div>
   );
-  const top = (
+  const top = !hasNoMerchants && (
     <CategoryMerchants
       answer={merchants.data}
       failure={merchantsFailure}
@@ -225,7 +229,6 @@ export function CategoryReport({
       search={search}
       count={remembered.categoryMerchants}
       hadMore={remembered.moreCategoryMerchants > 0}
-      mayHaveUncounted={uncounted.count !== 0}
     />
   );
 
@@ -319,11 +322,11 @@ export function CategoryReport({
         }
         side={
           wide &&
-          (hasSide || isOpen) && (
+          ((hasSide && top) || isOpen) && (
             <SidePlace list={hasSide && top} panel={{ref: setMerchantPlace, isOpen}} />
           )
         }
-        sideLabel={hasSide ? 'Top merchants' : undefined}
+        sideLabel={hasSide && top ? 'Top merchants' : undefined}
       />
       <MerchantLayer
         id={merchant}

@@ -7,7 +7,7 @@ import {
   accountCoverage,
   accountFreshness,
   banksInNeed,
-  problemInList,
+  problemsInList,
 } from '../../src/features/banking/utils/account-freshness';
 import {MOCK_CONNECTION} from '../data/bank-connection.data';
 
@@ -172,12 +172,61 @@ test('a bank whose first fetch failed has its line in the list from the first da
   };
   mock.timers.enable({apis: ['Date'], now: NOW});
   try {
-    expect(problemInList(failed, NOW, true)).toEqual(line);
+    expect(problemsInList(failed, NOW, true)).toEqual([line]);
     expect(banksInNeed([failed], NOW, true).count).toBe(0);
     const old = {...failed, createdAt: new Date(NOW - DAY).toISOString()};
-    expect(problemInList(old, NOW, true)).toEqual(line);
+    expect(problemsInList(old, NOW, true)).toEqual([line]);
     expect(banksInNeed([old], NOW, true).count).toBe(1);
-    expect(problemInList(failed, NOW, false)).toBeNull();
+    expect(problemsInList(failed, NOW, false)).toEqual([]);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('a bank with a sync problem and access that ends soon names both, and access that ended is enough on its own', () => {
+  mock.timers.enable({apis: ['Date'], now: NOW});
+  const soon = new Date(2026, 10, 29, 23, 30).toISOString();
+  const never = {lastSyncedAt: null, lastSuccessfulSyncAt: null};
+  const stopped = {lastSuccessfulSyncAt: '2026-11-19T10:00:00.000Z'};
+  const labels = (facts: Partial<BankConnection>) =>
+    problemsInList({...MOCK_CONNECTION, ...facts}, NOW, true).map(({label, action}) => [
+      label,
+      action,
+    ]);
+  const ends = ['Access ends in 3 days', 'reconnect'];
+  try {
+    for (const [facts, label] of [
+      [
+        {...never, syncStatus: 'FAILED', createdAt: new Date(NOW - HOUR).toISOString()},
+        "Couldn't sync",
+      ],
+      [
+        {...never, syncStatus: 'FAILED', createdAt: new Date(NOW - DAY).toISOString()},
+        "Couldn't sync",
+      ],
+      [
+        {...never, syncStatus: 'RUNNING', createdAt: new Date(NOW - DAY).toISOString()},
+        'No transactions yet',
+      ],
+      [
+        {...never, syncStatus: 'RATE_LIMITED', createdAt: new Date(NOW - DAY).toISOString()},
+        'The bank limits syncing',
+      ],
+      [{...stopped, syncStatus: 'FAILED'}, "Couldn't sync"],
+      [{...stopped, syncStatus: 'PARTIAL'}, "Couldn't get everything yet"],
+      [{...stopped, syncStatus: 'RATE_LIMITED'}, 'The bank limits syncing'],
+    ] satisfies [Partial<BankConnection>, string][]) {
+      expect(labels({...facts, consentValidUntil: soon})).toEqual([[label, null], ends]);
+      expect(labels(facts)).toEqual([[label, null]]);
+      expect(labels({...facts, status: 'EXPIRED'})).toEqual([['Access has ended', 'reconnect']]);
+    }
+    expect(
+      banksInNeed(
+        [{...MOCK_CONNECTION, ...stopped, syncStatus: 'FAILED', consentValidUntil: soon}],
+        NOW,
+        true,
+      ).count,
+    ).toBe(1);
   } finally {
     mock.timers.reset();
   }

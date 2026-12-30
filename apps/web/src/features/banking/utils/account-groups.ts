@@ -2,7 +2,7 @@ import {type BankAccount, type BankConnection, bankNameKey} from '@wisp/contract
 
 import {toCents} from '@/utils/money';
 
-import {problemInList} from './account-freshness';
+import {problemsInList} from './account-freshness';
 import {isFileConnection} from './bank-sync-status';
 
 export type AccountEntry = {account: BankAccount; connection: BankConnection};
@@ -49,7 +49,7 @@ export function groupAccounts(connections: BankConnection[], now: number, bankSy
     group.accounts.push(entry);
   }
   const troubled = (group: BankGroup) =>
-    !!group.connection && !!problemInList(group.connection, now, bankSync);
+    !!group.connection && problemsInList(group.connection, now, bankSync).length > 0;
   const groups = [...banks, unknown]
     .filter((group) => group.accounts.length > 0 || troubled(group))
     .sort((a, b) => Number(troubled(b)) - Number(troubled(a)))

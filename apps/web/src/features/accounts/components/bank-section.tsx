@@ -8,7 +8,7 @@ import {useAccountName} from '@/features/banking/api/use-account-names';
 import type {BankArtworkLookup} from '@/features/banking/api/use-bank-artwork';
 import {
   accountFreshness,
-  problemInList,
+  problemsInList,
   shortDate,
 } from '@/features/banking/utils/account-freshness';
 import type {BankGroup} from '@/features/banking/utils/account-groups';
@@ -56,8 +56,8 @@ export function BankSection({
   const {connection, accounts} = group;
   const nameId = useId();
   const hasSeveral = accounts.length > 1;
-  const problem = connection && problemInList(connection, now, bankSync);
-  const isBehind = connection && !problem && isSyncBroken(connection, now);
+  const problems = connection ? problemsInList(connection, now, bankSync) : [];
+  const isBehind = connection && problems.length === 0 && isSyncBroken(connection, now);
   const first = connection?.bankAccounts.find(({isHidden}) => !isHidden);
   const behind =
     isBehind &&
@@ -93,12 +93,14 @@ export function BankSection({
         nameId={nameId}
         total={hasSeveral && group.total && formatMoney(group.total.amount, group.total.currency)}
       />
-      {problem && (
+      {problems.map((problem) => (
         <BankLine
+          key={problem.label}
           data-testid='bank-problem'
           {...problemLine(problem)}
           action={
-            problem.action === 'reconnect' && (
+            problem.action === 'reconnect' &&
+            connection && (
               <Button
                 variant='text'
                 icon={<RefreshCw />}
@@ -111,7 +113,7 @@ export function BankSection({
             )
           }
         />
-      )}
+      ))}
       {behind && (
         <BankLine data-testid='bank-behind' icon={<Clock3 />}>
           {behind.label}
@@ -132,7 +134,7 @@ export function BankSection({
                   onClick={onImport}
                   className={onImport ? undefined : 'invisible'}
                 >
-                  Add a newer statement
+                  Add statement
                 </Button>
               )
             }

@@ -492,12 +492,10 @@ for (const {width, theme} of CASES) {
       const accounts = accountsPage(page);
       await expect(accounts.accounts).toHaveCount(data.accounts);
       await expect(
-        accounts.main.getByText(/^You may already import \d+ of these accounts/),
+        accounts.main.getByText(/^\d+ accounts? may be (a duplicate|duplicates)$/),
       ).toBeVisible();
       await expect(accounts.bank('Unknown bank')).toBeVisible();
-      await expect(accounts.main.getByRole('button', {name: 'Add a newer statement'})).toHaveCount(
-        2,
-      );
+      await expect(accounts.main.getByRole('button', {name: 'Add statement'})).toHaveCount(2);
       await expectRowsWhole(page, width, 0);
       for (const name of ['Reconnect', 'Review'])
         for (const button of await allOf(accounts.main.getByRole('button', {name}))) {
@@ -512,7 +510,7 @@ for (const {width, theme} of CASES) {
       await atLargeText(page, async () => {
         await expectTextInside(oldBesideSync);
         const rooms = await accounts.main
-          .getByRole('button', {name: /^(Reconnect|Review|Add a newer statement)$/})
+          .getByRole('button', {name: /^(Reconnect|Review|Add statement)$/})
           .evaluateAll((buttons) =>
             buttons.map((button) => {
               const line = button.parentElement!.parentElement!;

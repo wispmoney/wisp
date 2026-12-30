@@ -142,7 +142,7 @@ for (const width of [1440, 390]) {
     await dialog.getByRole('button', {name: 'Not now'}).click();
     await expect(dialog).toBeHidden();
     const accounts = accountsPage(page);
-    const review = accounts.bank(BANK).getByText(/^You may already import/);
+    const review = accounts.bank(BANK).getByText(/may be duplicates$/);
     await expect(review).toContainText('import 3 of these accounts');
     expect(answers).toEqual([]);
 
@@ -201,9 +201,7 @@ for (const width of [1440, 390]) {
     const accounts = accountsPage(page);
     await expect(accounts.bank('Example Second Bank')).toBeVisible();
     await expect(joinDialog(page).dialog).toHaveCount(0);
-    await expect(
-      accounts.bank(BANK).getByText('You may already import 3 of these accounts'),
-    ).toBeVisible();
+    await expect(accounts.bank(BANK).getByText('3 accounts may be duplicates')).toBeVisible();
     await expect(accounts.account('Example Current')).toContainText('Imported');
   });
 
@@ -228,7 +226,7 @@ for (const width of [1440, 390]) {
 
     await page.goto('/accounts');
     const accounts = accountsPage(page);
-    const review = accounts.bank(BANK).getByText('You may already import 3 of these accounts');
+    const review = accounts.bank(BANK).getByText('3 accounts may be duplicates');
     await expect(review).toBeVisible();
     await accounts.bank(BANK).getByRole('button', {name: 'Review'}).click();
     const {dialog, entries, option} = joinDialog(page);

@@ -18,6 +18,7 @@ import {
   type AccountFreshness,
   PROBLEM_LOOK,
   accountFreshness,
+  connectionProblems,
   restsOnCoverage,
   shortDate,
 } from '@/features/banking/utils/account-freshness';
@@ -110,7 +111,11 @@ export function Overview({
           </Figure>
         }
       />
-      <BankProblem connection={connection} freshness={freshness} />
+      <BankProblem
+        connection={connection}
+        freshness={freshness}
+        others={connectionProblems(connection, now, bankSync).slice(0, -1)}
+      />
       <JoinUndo account={account} />
       <div className='pb-4'>{line.chart}</div>
       <PropertyGroup>
@@ -186,11 +191,17 @@ const Status = ({freshness: {tone, label, short = label}}: {freshness: AccountFr
   <span className={PROBLEM_LOOK[tone]}>{short}</span>
 );
 
-type BankProblemProps = {connection: BankConnection; freshness: AccountFreshness | null};
+type BankProblemProps = {
+  connection: BankConnection;
+  freshness: AccountFreshness | null;
+  others: AccountFreshness[];
+};
 
-function BankProblem({connection, freshness}: BankProblemProps) {
+function BankProblem({connection, freshness, others}: BankProblemProps) {
   if (!freshness?.detail) return null;
-  const words = <LineWords {...problemLine(freshness)} />;
+  const words = [...others, freshness].map((problem) => (
+    <LineWords key={problem.label} {...problemLine(problem)} />
+  ));
   if (freshness.action !== 'reconnect') return <div className='pb-4'>{words}</div>;
   return <Reconnect connection={connection}>{words}</Reconnect>;
 }

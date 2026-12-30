@@ -49,6 +49,7 @@ const OWN_ANSWER: Record<string, RegExp> = {
   '/accounts': /\/bank-connections$/,
 };
 const NOTHING = 'No transactions yet';
+const LATE = 'No transactions from Example Bank yet';
 const SENDING = 'Example Bank is sending your transactions';
 const FAILED = "Couldn't get transactions from Example Bank";
 const FAILED_LINE = "Couldn't sync · Wisp keeps trying";
@@ -121,16 +122,13 @@ test.describe('What a page says before it has data', () => {
     await expect(main.locator('[data-outline]')).toHaveCount(0);
   });
 
-  for (const {status, says, alsoOn} of [
-    {status: 'FAILED', says: FAILED, alsoOn: []},
-    {
-      status: 'RATE_LIMITED',
-      says: 'No transactions from Example Bank yet',
-      alsoOn: [['/accounts', 'Accounts']],
-    },
+  for (const {status, says, line} of [
+    {status: 'FAILED', says: FAILED, line: FAILED_LINE},
+    {status: 'RATE_LIMITED', says: LATE, line: 'The bank limits syncing · Wisp keeps trying'},
+    {status: 'RUNNING', says: LATE, line: 'No transactions yet · Wisp keeps trying'},
   ] as const)
     for (const width of [390, 1440])
-      test(`at ${width} px, a bank that sent nothing and is ${status} is named once on every page that says so in a message, at the same height, with the way to Accounts`, async ({
+      test(`at ${width} px, a bank that sent nothing and is ${status} is named once on every page, at the same height, with the way to its line in Accounts`, async ({
         page,
         bankData,
       }) => {
@@ -148,16 +146,12 @@ test.describe('What a page says before it has data', () => {
           ['/trends', 'Trends'],
           ['/trends?view=income', 'Trends'],
           ['/upcoming', 'Upcoming'],
-          ...alsoOn,
         ]) {
           await page.goto(path);
           await expect(message).toBeVisible();
           await expect(main.getByRole('heading', {level: 1})).toHaveText([name]);
           tops.push((await boxOf(message)).y);
-          const isInAccounts = path === '/accounts';
-          await expect(main.getByRole('link', {name: 'Open Accounts'})).toHaveCount(
-            isInAccounts ? 0 : 1,
-          );
+          await expect(main.getByRole('link', {name: 'Open Accounts'})).toHaveCount(1);
           await expect(main.locator('[data-outline]')).toHaveCount(0);
           await expect(
             main.getByText(/transactions arrive|^No (data|transactions) yet/),
@@ -167,9 +161,17 @@ test.describe('What a page says before it has data', () => {
             main.getByRole('button', {name: /^(Period|Accounts|All recurring)/}),
           ).toHaveCount(0);
           await expect(main.getByRole('tab').or(main.getByRole('radio'))).toHaveCount(0);
-          await expect(accountsPage(page).accounts).toHaveCount(isInAccounts ? 1 : 0);
         }
         expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(1.5);
+
+        await page.goto('/accounts');
+        await expect(accountsPage(page).bank('Example Bank').getByText(line)).toBeVisible();
+        await expect(accountsPage(page).accounts).toHaveCount(1);
+        await expect(message).toHaveCount(0);
+        await expect(main.locator('[data-outline]')).toHaveCount(0);
+        await expect(page.getByRole('status').filter({hasText: 'Accounts has loaded'})).toHaveCount(
+          0,
+        );
       });
 
   test('on a phone, the arrow on Accounts goes back to the Home whose message opened it, also after a reload and after the session expired', async ({

@@ -150,7 +150,7 @@ test.describe('importing statement files', () => {
       await page.goBack();
       await expect(bank).toContainText('Nothing after 2 Mar');
       await expect(
-        bank.getByRole('button', {name: 'Add a newer statement', includeHidden: true}),
+        bank.getByRole('button', {name: 'Add statement', includeHidden: true}),
       ).toHaveCount(0);
     });
 

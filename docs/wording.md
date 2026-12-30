@@ -51,7 +51,7 @@ By kind of text:
 - One name per thing, the same in the app, API messages, emails and AI tool text. `GLOSSARY.md` lists domain terms and the words they avoid.
 - Log in and log out (never sign in), Try again (never Retry), Too many requests, Choose (never Pick, and Select only for marking rows or text), Confirm an email address (never Verify).
 - Delete when data is lost, Remove when it is kept. "Delete account" is one bank account, "Delete Wisp account" the whole one.
-- "Add a statement" starts it, "Add a newer statement" for the next one. "Import" is what Wisp then does with it: "Import 48 transactions", "Import history".
+- "Add a statement" starts it, "Add a newer statement" for the next one, "Add statement" where the button stands beside a line on Accounts. "Import" is what Wisp then does with it: "Import 48 transactions", "Import history".
 - "Transaction" is any row, "payment" only money going out. "Email" on a label, "email address" in a sentence.
 - Name a feature by its use and an item by convention (tab `Connected apps`, item `Access tokens`). Explain the use once on the page; keep dialogs about the item.
 - Leave Wisp's name out when the sentence is clear without it. Failures start with "Couldn't" or "Can't": "Couldn't find this tag.", "Can't read this file". Name Wisp only as the app or account itself ("Log in to Wisp", "Your Wisp password was changed"), to tell it apart from a bank or another company ("Wisp never asks for your bank password"), or in the terms and privacy pages.

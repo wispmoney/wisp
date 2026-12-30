@@ -242,11 +242,7 @@ test('data that stops inside an ended period says so, and dates the balance', as
     {...data, status: 'EXPIRED', syncStatus: 'EXPIRED'},
     '/trends?view=left-over&period=2026-09-01',
   );
-  await expectViewed(page, 'left-over', [
-    'Left over, to 20 Sep',
-    '-€1,990.00',
-    'Your data ends on 20 September',
-  ]);
+  await expectViewed(page, 'left-over', ['Left over, to 20 Sep', '-€1,990.00', '']);
   await showTab(page, 'Balance').click();
   await expectViewed(page, 'balance', [
     'Balance on 20 Sep',
@@ -556,9 +552,7 @@ test('days between two statements have no balance and break the line, balances o
   await page.clock.setFixedTime(HOME_NOW);
   const gap = 'NL91 ABNA 0417 1643 00 has no data for';
   await page.goto('/trends?view=left-over&period=2026-10-01');
-  await expect(viewed(page, 'left-over').delta).toHaveText(
-    `Your data ends on 14 October ${gap} 5 – 6 Oct`,
-  );
+  await expect(viewed(page, 'left-over').delta).toHaveText(`${gap} 5 – 6 Oct`);
 
   let failing = false;
   await rateLimited(page, '**/bank-transactions/spending-pace?**', {

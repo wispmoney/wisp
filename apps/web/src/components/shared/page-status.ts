@@ -67,6 +67,12 @@ export function usePageContent(isThere: boolean) {
   }, [page, isThere]);
 }
 
+export function usePageWait(title: string) {
+  const page = use(PageStatus)!;
+  useEffect(() => page.waits(title), [page, title]);
+  return page.waitingHeading;
+}
+
 export function usePageQuestion(title: string) {
   const page = use(PageStatus);
   useEffect(() => page?.asks(title), [page, title]);

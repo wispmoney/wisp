@@ -219,6 +219,31 @@ test.describe('a bank that needs attention', () => {
     await expect(accounts.bank(BANK).getByRole('button', {name: 'Reconnect'})).toBeVisible();
   });
 
+  test('a bank that fails to sync and whose access ends soon says both, in the list and in its open account', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(
+      bank({
+        syncStatus: 'FAILED',
+        syncedAt: '2020-01-01T12:00:00.000Z',
+        consentValidUntil: new Date(Date.now() + 5 * 24 * HOUR).toISOString(),
+      }),
+    );
+    await page.goto('/accounts');
+    const accounts = accountsPage(page);
+    await expect(accounts.bank(BANK)).toContainText(
+      /Couldn't sync\s· Wisp keeps tryingAccess ends in 5 daysReconnect/,
+    );
+    await expect(accounts.attention).toHaveText('1 bank needs attention');
+    await accounts.account('Example Checking').click();
+    await expect(
+      accounts.panel.getByText("Couldn't sync · no updates since 1 Jan 2020"),
+    ).toBeVisible();
+    await expect(accounts.panel.getByText('Access ends in 5 days · reconnect')).toBeVisible();
+    await expect(accounts.panel.getByRole('button', {name: 'Reconnect'})).toHaveCount(1);
+  });
+
   test('on a phone, what is wrong with a bank stands on one line beside its button', async ({
     page,
     bankData,
