@@ -1,8 +1,8 @@
 import {useRouter} from '@tanstack/react-router';
 import {useCallback} from 'react';
 
-import {holdPlace} from '../utils/hold-place';
 import {rememberPlaces} from '../utils/remember-places';
+import {sectionPlace} from '../utils/section-place';
 
 export function useKeptPlace(contents: string) {
   const router = useRouter();
@@ -10,7 +10,7 @@ export function useKeptPlace(contents: string) {
     (page: HTMLElement | null) => {
       const content = page?.querySelector('article');
       if (!page || !content) return;
-      const place = holdPlace(page, content);
+      const place = sectionPlace(content);
       const stopRemembering = rememberPlaces(router, page, place, contents);
       return () => {
         stopRemembering();

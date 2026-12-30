@@ -1,7 +1,15 @@
 import {ScrollArea as BaseScrollArea} from '@base-ui/react/scroll-area';
-import {type ComponentProps, type ReactNode, type RefObject, useRef, useState} from 'react';
+import {
+  type ComponentProps,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import {cn} from '@/utils/cn';
+import {holdPlace} from '@/utils/hold-place';
 
 import {EdgeFades} from './edge-fades';
 import {keepFocusClear} from './keep-focus-clear';
@@ -9,6 +17,10 @@ import {useMeasured} from './use-measured';
 
 const COARSE_POINTER =
   typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+
+function useHeldPlace(view: RefObject<HTMLElement | null>, holds = true) {
+  useEffect(() => (holds ? holdPlace(view.current, view.current!) : undefined), [view, holds]);
+}
 
 type ScrollAreaProps = {
   label: string;
@@ -33,6 +45,7 @@ export function ScrollArea({
   ...props
 }: ScrollAreaProps) {
   const view = useRef<HTMLDivElement>(null);
+  useHeldPlace(view, !sideways);
   const overscroll = cn(
     !isBesidePage && !sideways && 'overscroll-contain',
     isBesidePage && 'overscroll-auto data-has-overflow-y:overscroll-contain',
@@ -105,6 +118,8 @@ export function AppScroller({
   children,
   ...props
 }: Pick<ComponentProps<'div'>, 'children' | 'onKeyUp'>) {
+  const view = useRef<HTMLDivElement>(null);
+  useHeldPlace(view);
   const page = {
     ...props,
     'data-page-scroller': '',
@@ -114,13 +129,13 @@ export function AppScroller({
   const room = 'max-wide:pb-dock-band';
   if (COARSE_POINTER)
     return (
-      <div {...page} className={cn(page.className, 'overflow-y-auto')}>
+      <div ref={view} {...page} className={cn(page.className, 'overflow-y-auto')}>
         <div className={room}>{children}</div>
       </div>
     );
   return (
     <BaseScrollArea.Root className='flex min-h-0 flex-1 flex-col overflow-hidden'>
-      <BaseScrollArea.Viewport {...page} tabIndex={undefined}>
+      <BaseScrollArea.Viewport ref={view} {...page} tabIndex={undefined}>
         <BaseScrollArea.Content className={cn(room, 'min-w-0!')}>{children}</BaseScrollArea.Content>
       </BaseScrollArea.Viewport>
       <BaseScrollArea.Scrollbar className='group/bar z-30 flex w-2.5 touch-none justify-end py-px select-none'>
