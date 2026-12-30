@@ -17,7 +17,6 @@ import {useSettingsForm} from './use-settings-form';
 type ReauthFormProps = {
   intro: ReactNode;
   failure: Parameters<typeof useFormFailure>[0];
-  failureOf?: Parameters<typeof useFormFailure>[2];
   submit: string;
   busyLabel: string;
   isPending: boolean;
@@ -31,7 +30,6 @@ type ReauthFormProps = {
 export function ReauthForm({
   intro,
   failure: messages,
-  failureOf,
   submit,
   busyLabel,
   isPending,
@@ -48,7 +46,7 @@ export function ReauthForm({
     defaultValues: {password: '', twoFactorCode: ''},
   });
   const {asksForCode, showFailure} = useReauth(form, {passwordOnly});
-  const failure = useFormFailure(messages, useWatch({control: form.control}), failureOf);
+  const failure = useFormFailure(messages, useWatch({control: form.control}));
 
   const send = async ({password, twoFactorCode}: PasswordReauthDto) => {
     const reportFailure = failure.attempt();

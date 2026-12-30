@@ -1,3 +1,4 @@
+import type {RecurringSeries} from '@wisp/contracts';
 import {
   type ReactNode,
   type RefObject,
@@ -30,7 +31,7 @@ export function OpenedPayment({
   id,
   open,
   slot,
-  seriesKey,
+  series: {key, direction},
   loading: {content, failure},
   headerRef,
   onBack,
@@ -39,7 +40,7 @@ export function OpenedPayment({
   id: string;
   open: boolean;
   slot: HTMLElement;
-  seriesKey: string;
+  series: RecurringSeries;
   loading: ReturnType<typeof usePanelContent>;
   headerRef: RefObject<ShowHeader | null>;
   onBack: () => void;
@@ -50,7 +51,7 @@ export function OpenedPayment({
       <content.TransactionSteps
         transactionId={id}
         open={open}
-        seriesInView={{key: seriesKey, onBack}}
+        seriesInView={{key, direction, onBack}}
         onOpenTransaction={onOpen}
       >
         {({children, ...header}) => (
@@ -69,7 +70,7 @@ export function OpenedPayment({
         failure={failure}
       />
     ) : (
-      <DetailsBones isRecurring />
+      <DetailsBones recurring={direction} />
     ),
     slot,
   );

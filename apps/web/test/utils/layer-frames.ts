@@ -2,6 +2,7 @@ import type {Page} from '@playwright/test';
 
 type LayerFrame = {
   top: number;
+  bottom: number;
   footBottom: number | undefined;
   opacity: number;
   focused: boolean;
@@ -22,6 +23,7 @@ function record() {
       if (!steps.includes(step)) steps.push(step);
       frames.push({
         top: layer.getBoundingClientRect().top,
+        bottom: layer.getBoundingClientRect().bottom,
         footBottom: layer.querySelector('footer')?.getBoundingClientRect().bottom,
         opacity: Number(getComputedStyle(layer).opacity),
         focused: layer.contains(document.activeElement),

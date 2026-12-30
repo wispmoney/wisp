@@ -9,9 +9,10 @@ import {useId, useState} from 'react';
 import {Button} from '@/components/core/button';
 import {Checkbox} from '@/components/core/checkbox';
 import {TextField} from '@/components/core/field';
-import {FormMessage} from '@/components/core/form-message';
 import {SelectField} from '@/components/core/select-field';
+import {StepAction} from '@/components/core/step-form';
 import {countryOptions} from '@/features/banking/utils/country-options';
+import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {browserRegion} from '@/utils/countries';
 
 import {useBankRequest} from '../api/use-bank-request';
@@ -44,7 +45,7 @@ export function TellUsYourBankStep({bankId, onSent}: {bankId: PickedBankId; onSe
   const typesId = useId();
   const [draft, setDraft] = useState(() => firstDraft(bankId));
   const {sendBankRequest, isPending} = useBankRequest();
-  const [failed, setFailed] = useState(false);
+  const {failed, inPlace, attempt} = useFailureInPlace("Couldn't send this. Try again.");
   const {country, fileTypes} = draft;
   const bankName = bankNameSpelling(draft.bankName);
   const request = bankName.length > 0 && country !== null ? {bankName, country, fileTypes} : null;
@@ -52,12 +53,12 @@ export function TellUsYourBankStep({bankId, onSent}: {bankId: PickedBankId; onSe
 
   const send = async () => {
     if (!request || isPending) return;
-    setFailed(false);
+    const reportFailure = attempt();
     try {
       await sendBankRequest(request);
       onSent();
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      reportFailure(error);
     }
   };
 
@@ -124,10 +125,10 @@ export function TellUsYourBankStep({bankId, onSent}: {bankId: PickedBankId; onSe
         </form>
       }
       foot={
-        <div className='w-full'>
-          <FormMessage
-            message={failed ? {kind: 'failure', text: "Couldn't send this. Try again."} : null}
-          />
+        <StepAction
+          message={failed ? {kind: 'failure', text: inPlace.text} : null}
+          room={inPlace.room}
+        >
           <Button
             type='submit'
             form={formId}
@@ -138,7 +139,7 @@ export function TellUsYourBankStep({bankId, onSent}: {bankId: PickedBankId; onSe
           >
             Send
           </Button>
-        </div>
+        </StepAction>
       }
     />
   );

@@ -107,6 +107,7 @@ function LayoutRow({layout, focusNext}: {layout: BankImportLayout; focusNext: ()
       </span>
       <Button
         variant='text'
+        bleeds='end'
         aria-label={isRemoving ? undefined : `Remove ${bankName}`}
         busy={isRemoving}
         busyLabel='Removing…'

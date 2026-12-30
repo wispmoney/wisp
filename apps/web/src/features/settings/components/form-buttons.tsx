@@ -11,6 +11,7 @@ type FormButtonsProps = {
   busy: boolean;
   busyLabel: string;
   submit: string;
+  retry?: string;
   action?: ComponentProps<typeof CommitButton>['action'];
   negative?: boolean;
 };
@@ -20,6 +21,7 @@ export function FormButtons({
   busy,
   busyLabel,
   submit,
+  retry = 'Try again',
   action,
   negative,
 }: FormButtonsProps) {
@@ -35,7 +37,7 @@ export function FormButtons({
         busyLabel={busyLabel}
         failure={null}
       >
-        {failure.text === undefined ? submit : 'Try again'}
+        {failure.text === undefined ? submit : retry}
       </CommitButton>
     </SettingsFormActions>
   );

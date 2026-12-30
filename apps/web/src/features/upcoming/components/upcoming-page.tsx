@@ -241,17 +241,9 @@ function Recurring({
       onPayment={showPayment}
     />
   );
-  if (failure)
-    return (
-      <>
-        <UpcomingFrame panel={side}>
-          <FailedLoad size='page' title="Couldn't load your bills and income" failure={failure} />
-        </UpcomingFrame>
-        {panel}
-      </>
-    );
   return (
     <SchedulePage
+      failure={failure}
       isOutline={isAwaited}
       waitsForMessage={!currency.isCurrencyKnown}
       message={message()}
