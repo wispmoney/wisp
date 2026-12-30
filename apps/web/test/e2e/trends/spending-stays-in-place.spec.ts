@@ -142,13 +142,17 @@ for (const {width, height} of [
     bankData,
   }) => {
     await page.setViewportSize({width, height});
-    (await answered(page, 500)).release();
+    const releases = {
+      Merchant: await holdRequests(page, '**/merchants/ranking?**'),
+      Tag: await holdRequests(page, '**/tags/spending?**'),
+    };
     await openScrolledToTabs(page, bankData);
     for (const [name, rows] of GROUPINGS) {
       const seen = await watchGrouping(page);
       await groupBy(page, name).click();
       await expect(groupBy(page, name)).toHaveAttribute('aria-selected', 'true');
       await expect(page.getByText(`Loading spending by ${name.toLowerCase()}`)).toBeAttached();
+      releases[name]();
       await expect(rows(page).getByRole('listitem')).not.toHaveCount(0);
       await nextFrames(page);
       expect((await seen()).moved, name).toBeLessThan(1);

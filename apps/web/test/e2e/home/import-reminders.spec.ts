@@ -459,13 +459,13 @@ for (const late of ['account', 'reminder'] as const) {
     await expect(emails(page).getByRole('switch')).toHaveCount(2);
     await expect(day).toBeEnabled();
 
+    await day.click();
+    const days = page.getByRole('dialog', {name: 'Day of the month'});
+    const twelfth = days.getByRole('radio', {name: '12th', exact: true});
+    await expect(twelfth).toBeEnabled();
     list.fails = true;
     const release = await holdRequests(page, `${API_URL}${path}`);
     try {
-      await day.click();
-      const days = page.getByRole('dialog', {name: 'Day of the month'});
-      const twelfth = days.getByRole('radio', {name: '12th', exact: true});
-      await expect(twelfth).toBeEnabled();
       await refocus(page);
       await expect(twelfth).toBeDisabled();
       await twelfth.press('Enter');
