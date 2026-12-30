@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 
 import {accountBank, accountBankCountry, transactionBank} from '../bank-identity';
 import {extractCardLocation} from '../bank-text/abn-amro';
+import {EMAIL_PATTERN, URL_PATTERN} from '../bank-text/addresses';
 import {extractProcessorCollectedBusinessName} from '../bank-text/dutch-sepa';
 import {toBankTransactionDirection} from '../bank-transaction-direction';
 import {getBankTransactionDisplayDescription} from '../bank-transaction-display';
@@ -20,8 +21,6 @@ import {countryNameFromAlpha3} from './country-name';
 
 const MAX_REMITTANCE_INFORMATION_LENGTH = 2_000;
 const MAX_WEB_SEARCH_MERCHANT_NAME_LENGTH = 160;
-const EMAIL_PATTERN = /\b[\w.+-]+@[\w.-]+\.[A-Z]{2,}\b/gi;
-const URL_PATTERN = /\b(?:https?|ftp):\/\/[^\s]+|\bwww\.[^\s]+/gi;
 const DOMAIN_PATTERN = /\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s]*)?\b/gi;
 const DOMAIN_WITH_PATH_PATTERN = /\b((?:[a-z0-9-]+\.)+[a-z]{2,})(?:[/?#][^\s]*)?/gi;
 const IBAN_PATTERN =
