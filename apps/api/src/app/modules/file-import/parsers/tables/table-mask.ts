@@ -1,4 +1,4 @@
-import {holdsAddress} from '../../../banking/bank-text/addresses';
+import {mayHoldAddress} from '../../../banking/bank-text/addresses';
 import {MAX_LAYOUT_COLUMNS} from '../parse-limits';
 import {ISO_CURRENCY_CODES} from '../values/currency-codes';
 import {PLAIN_WORDS} from './bank-words';
@@ -48,7 +48,7 @@ export function maskTable(table: FoundTableParts): MaskedTable {
 			table.header
 				.slice(0, MAX_HEADER_CELLS)
 				.map((value) =>
-					!table.headerAsWritten || /\p{N}/u.test(value) || holdsAddress(value)
+					!table.headerAsWritten || /\p{N}/u.test(value) || mayHoldAddress(value)
 						? maskText(value)
 						: [...value].slice(0, MAX_HEADER_CELL_LENGTH).join(''),
 				),

@@ -98,11 +98,11 @@ describe('maskTable', () => {
 		expect(masked.rows.map(([value]) => value)).toEqual(sent);
 	});
 
-	it('masks a header cell with any numeral, digits or not, an email address or a web address, and sends the others as written', () => {
+	it('masks a header cell with any numeral, digits or not, an @ within text or a web address, and sends the others as written', () => {
 		const sample = sampleTable(
 			Buffer.from(
 				[
-					'Datum;Betrag;Rekening NL91ABNA0417164300;Saldo ²;Rate ½;Teil Ⅻ;Saldo user@example.com;Von www.example.com;Aus https://example.com/a',
+					'Datum;Betrag;Rekening NL91ABNA0417164300;Saldo ²;Rate ½;Teil Ⅻ;Saldo testé@intern;Von www.example.com;Aus https://example.com/a',
 					'2026-03-02;-12.50;x;x;x;x;x;x;x',
 					'2026-03-03;-4.20;x;x;x;x;x;x;x',
 					'',
@@ -118,11 +118,11 @@ describe('maskTable', () => {
 			'Aaaaa 9',
 			'Aaaa 9',
 			'Aaaa 9',
-			'Aaaaa aaaa@aaaaaaa.aaa',
+			'Aaaaa aaaaa@aaaaaa',
 			'Aaa aaa.aaaaaaa.aaa',
 			'Aaa aaaaa://aaaaaaa.aaa/a',
 		]);
-		expect(sent).not.toMatch(/NL91|0417|²|½|Ⅻ|example/);
+		expect(sent).not.toMatch(/NL91|0417|²|½|Ⅻ|example|intern/);
 	});
 
 	it('lists the distinct shapes each column takes over the whole table, most frequent first, and whether it repeats one value', () => {
