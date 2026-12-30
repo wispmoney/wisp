@@ -107,12 +107,14 @@ for (const {width, text, hasTouch} of [
     });
   });
 
-for (const {report, path} of [
+const REPORTS = [
   {report: 'Spending', path: '/trends?'},
   {report: 'Income', path: '/trends?view=income&'},
   {report: 'Left over', path: '/trends?view=left-over&'},
   {report: 'a category', path: '/trends/categories/UNCATEGORIZED?'},
-])
+];
+
+for (const {report, path} of REPORTS)
   test(`${report} opens the same list of accounts with missing days`, async ({
     page,
     freshAccount: _account,
@@ -183,26 +185,21 @@ for (const {width, text} of [
   {width: 390, text: '150%'},
   {width: 1480, text: '100%'},
 ])
-  test(`at ${width}px and ${text} text, accounts that started later and accounts without some days share one line, which lists both apart`, async ({
-    page,
-    freshAccount: _account,
-  }) => {
-    await page.setViewportSize({width, height: 1000});
-    const accounts = await importWithMissingDays(page, LONG_NAMES, '2026-10-03');
-    await page.clock.setFixedTime(OCTOBER_NOW);
-    await setTextSize(page, text);
-    const chosen = (ids: string[]) =>
-      `interval=month&period=2026-10-01&accounts=${encodeURIComponent(JSON.stringify(ids))}`;
-    const line = page
-      .getByRole('main')
-      .getByRole('button', {name: /start later or have days missing$/});
-    const list = page.getByRole('dialog', {name: /start later or have days missing$/});
-    for (const path of [
-      '/trends?',
-      '/trends?view=income&',
-      '/trends?view=left-over&',
-      '/trends/categories/UNCATEGORIZED?',
-    ]) {
+  for (const {report, path} of REPORTS)
+    test(`${report} at ${width}px and ${text} text: accounts that started later and accounts without some days share one line, which lists both apart`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      await page.setViewportSize({width, height: 1000});
+      const accounts = await importWithMissingDays(page, LONG_NAMES, '2026-10-03');
+      await page.clock.setFixedTime(OCTOBER_NOW);
+      await setTextSize(page, text);
+      const chosen = (ids: string[]) =>
+        `interval=month&period=2026-10-01&accounts=${encodeURIComponent(JSON.stringify(ids))}`;
+      const line = page
+        .getByRole('main')
+        .getByRole('button', {name: /start later or have days missing$/});
+      const list = page.getByRole('dialog', {name: /start later or have days missing$/});
       await page.goto(`${path}${chosen(accounts)}`);
       await expect(line).toHaveText('2 accounts start later or have days missing');
       await expect(page.getByRole('button', {name: /count from|some days/})).toHaveCount(0);
@@ -224,5 +221,4 @@ for (const {width, text} of [
         page.getByText(`${LONG_NAMES[1]} has no data for 11 Oct`).filter({visible: true}),
       ).toBeVisible();
       await expect(line).toHaveCount(0);
-    }
-  });
+    });

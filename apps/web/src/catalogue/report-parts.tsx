@@ -421,7 +421,7 @@ function AnotherYear() {
   });
   return (
     <>
-      <div data-bars='Another year'>
+      <div className='@container' data-bars='Another year'>
         <BarsSpecimen bars={yearBars} />
       </div>
       <div data-line='Another year'>
@@ -616,13 +616,13 @@ export function ReportParts() {
         <Specimens>
           {BARS.map(({state, ...props}) => (
             <Specimen key={state} state={state}>
-              <div data-bars={state}>
+              <div className='@container' data-bars={state}>
                 <BarsSpecimen {...props} />
               </div>
             </Specimen>
           ))}
           <Specimen state='While payments load'>
-            <div data-bars='While payments load'>
+            <div className='@container' data-bars='While payments load'>
               <LoadingBars
                 tableInHeading
                 count={6}
@@ -634,7 +634,7 @@ export function ReportParts() {
             </div>
           </Specimen>
           <Specimen state='While the place of the bars is unknown'>
-            <div data-bars='While the place of the bars is unknown'>
+            <div className='@container' data-bars='While the place of the bars is unknown'>
               <LoadingBars
                 count={6}
                 series={[{label: 'Spent', tone: 'out'}]}
@@ -658,7 +658,7 @@ export function ReportParts() {
             </Specimen>
           ))}
           <Specimen state='While the whole view loads'>
-            <div data-sample='bars-grey'>
+            <div className='@container' data-sample='bars-grey'>
               <LoadingBars isGrey count={12} series={[OUT]} currency='EUR' by='month' />
             </div>
           </Specimen>

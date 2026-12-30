@@ -19,6 +19,7 @@ import {AccountRow} from './account-row';
 import {BankLabel} from './bank-label';
 import {BankLine} from './bank-line';
 import {JoinReviewLine} from './join-review-line';
+import {LineWords} from './line-words';
 import {problemLine} from './problem-line';
 
 export type ListProps = {
@@ -93,14 +94,11 @@ export function BankSection({
         nameId={nameId}
         total={hasSeveral && group.total && formatMoney(group.total.amount, group.total.currency)}
       />
-      {problems.map((problem) => (
+      {connection && problems.length > 0 && (
         <BankLine
-          key={problem.label}
           data-testid='bank-problem'
-          {...problemLine({tone: problem.tone, ...problem.inList})}
           action={
-            problem.action === 'reconnect' &&
-            connection && (
+            problems.some(({action}) => action === 'reconnect') && (
               <Button
                 variant='text'
                 icon={<RefreshCw />}
@@ -112,11 +110,17 @@ export function BankSection({
               </Button>
             )
           }
-        />
-      ))}
+        >
+          {problems.map(({label, tone, inList}) => (
+            <LineWords key={label} {...problemLine({tone, ...inList})} underMarks />
+          ))}
+        </BankLine>
+      )}
       {behind && (
-        <BankLine data-testid='bank-behind' icon={<Clock3 />}>
-          {behind.label}
+        <BankLine data-testid='bank-behind'>
+          <LineWords icon={<Clock3 />} underMarks>
+            {behind.label}
+          </LineWords>
         </BankLine>
       )}
       {!connection &&
@@ -124,7 +128,6 @@ export function BankSection({
           <BankLine
             key={account.id}
             data-testid='old-statement'
-            icon={<CircleAlert className='text-attention' />}
             action={
               (onImport || holdsImportRoom) && (
                 <Button
@@ -139,12 +142,14 @@ export function BankSection({
               )
             }
           >
-            <span id={`${nameId}-${account.id}`}>
-              {hasSeveral && `${nameOf(account)}\u00a0· `}
-              <span className='text-attention'>
-                {hasSeveral ? 'up to' : 'Up to'} {shortDate(through, now)}
+            <LineWords icon={<CircleAlert className='text-attention' />} underMarks>
+              <span id={`${nameId}-${account.id}`}>
+                {hasSeveral && `${nameOf(account)}\u00a0· `}
+                <span className='text-attention'>
+                  {hasSeveral ? 'up to' : 'Up to'} {shortDate(through, now)}
+                </span>
               </span>
-            </span>
+            </LineWords>
           </BankLine>
         ))}
       {connection && candidates.length > 0 && (

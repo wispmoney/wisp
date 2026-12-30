@@ -70,7 +70,7 @@ export function BarsFrame({
     </HoldRoom>
   );
   return (
-    <div className='@container font-text'>
+    <div className='font-text'>
       <HoldRoom
         room={[<BarReadingRoom key='widest' bars={bars} beside={beside} by={by} {...line} />]}
       >

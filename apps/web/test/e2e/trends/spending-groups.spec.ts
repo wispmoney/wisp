@@ -363,18 +363,33 @@ test('by keyboard every tab and row of a breakdown higher than the window is who
   expect(await cutBy(pageScroller(page), 0), 'the last row, in the window').toBe(0);
 });
 
-test('by keyboard the last transaction of a merchant’s details is whole with its outline', async ({
+test('by keyboard the last transaction of a merchant’s details is whole with its outline, also once the chart above it arrives', async ({
   page,
   bankData,
 }) => {
   await page.setViewportSize({width: 1000, height: 700});
   await openTrends(page, bankData, periodListsBankData(), '/trends?period=2026-03-01&by=merchant');
-  await byMerchant(page).getByRole('listitem').first().getByRole('link').click();
+  const showChart = await holdRequests(page, '**/merchants/*/periods?*');
+  const showMore = await holdRequests(page, '**/bank-transactions?*', {
+    when: (request) => new URL(request.url()).searchParams.get('pagination[pageIndex]') === '1',
+  });
   const details = merchantDetails(page);
-  const last = details.getByRole('region', {name: 'Transactions'}).getByRole('link').last();
-  await expectLoaded(details);
-  await last.focus();
-  expect(await cutBy(details.getByRole('group', {name: 'Merchant', exact: true}), 4)).toBe(0);
+  const frame = details.getByRole('group', {name: 'Merchant', exact: true});
+  const payments = details.getByRole('list', {name: 'Transactions with Example Landlord'});
+  try {
+    await byMerchant(page).getByRole('listitem').first().getByRole('link').click();
+    await expect(details.getByText('Loading spending over time')).toBeAttached();
+    await payments.getByRole('link').last().focus();
+    expect(await cutBy(frame, 4)).toBe(0);
+    showChart();
+    await expect(details.getByRole('slider')).toBeVisible();
+    expect(await cutBy(frame, 4)).toBe(0);
+  } finally {
+    showChart();
+    showMore();
+  }
+  await expect(payments.getByRole('listitem')).toHaveCount(24);
+  expect(await cutBy(frame, 4)).toBe(0);
 });
 
 async function openGrownList(page: Page) {
