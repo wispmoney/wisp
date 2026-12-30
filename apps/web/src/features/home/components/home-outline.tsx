@@ -4,6 +4,8 @@ import {PageColumns} from '@/components/core/page-columns';
 import {useWide} from '@/components/core/use-wide';
 import {MessageAbove} from '@/components/shared/lone-message';
 import {Outline} from '@/components/shared/outline';
+import {ChipPlace} from '@/features/banking/components/accounts-in-force';
+import {useFocusOpener} from '@/hooks/use-opener';
 import {usePickedDay} from '@/hooks/use-picked-day';
 
 import type {HomePeriod} from '../hooks/use-home-period';
@@ -22,6 +24,7 @@ type OutlineProps = {message: ReactNode; now: number; chosen: HomePeriod};
 export function HomeOutline({message, now, chosen}: OutlineProps) {
   const wide = useWide();
   const {main, side} = sectionColumns(wide);
+  useFocusOpener();
   const sectionOf = (part: HomeSectionKey) => {
     const counts = {
       categories: USUAL_COUNTS.categories,
@@ -46,6 +49,7 @@ export function HomeOutline({message, now, chosen}: OutlineProps) {
       main={
         <>
           <MessageAbove>{message}</MessageAbove>
+          <ChipPlace />
           <Outline>
             <HomeStack>
               <OutlinedSpending chosen={chosen} />

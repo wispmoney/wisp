@@ -11,6 +11,21 @@ export const RANGE_TABS = [
   {value: 'all', label: 'All', spokenLabel: 'All time'},
 ] satisfies {value: BalanceRange; label: string; spokenLabel: string}[];
 
+const LONGEST_YEARS = Math.floor(MAX_RANGE_PERIODS.month / 12);
+
+export const rangeTabs = (firstKnownDay: string | undefined, longestFrom: string) =>
+  firstKnownDay === undefined || firstKnownDay >= longestFrom
+    ? RANGE_TABS
+    : RANGE_TABS.map((tab) =>
+        tab.value === 'all'
+          ? {
+              ...tab,
+              label: `${LONGEST_YEARS}Y`,
+              spokenLabel: `${LONGEST_YEARS}Y, ${LONGEST_YEARS} years`,
+            }
+          : tab,
+      );
+
 export function trendWindow(
   range: BalanceRange,
   today: string,

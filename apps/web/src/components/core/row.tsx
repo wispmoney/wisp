@@ -118,7 +118,14 @@ export function RowLine({
         <span aria-hidden className={cn('invisible flex items-center', FREE_GAPS[look])}>
           {line.children}
         </span>
-        {over}
+        {leading ? (
+          <span className={cn('flex min-w-0 items-center', FREE_GAPS[look])}>
+            {leading}
+            <span className='min-w-0 flex-1'>{over}</span>
+          </span>
+        ) : (
+          over
+        )}
       </div>
     );
   }

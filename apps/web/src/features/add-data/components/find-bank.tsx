@@ -1,5 +1,5 @@
 import {useQuery} from '@tanstack/react-query';
-import type {BankConnectionAspsp} from '@wisp/contracts';
+import {type BankConnectionAspsp, shownBankNames} from '@wisp/contracts';
 import {useMemo, useState} from 'react';
 
 import {Button} from '@/components/core/button';
@@ -62,23 +62,22 @@ export function FindBank({
         .filter(
           (bank) =>
             (everywhere || bank.country === country?.value) &&
-            (query === '' || matchesSearch(bank.name, query)),
+            (query === '' || matchesSearch(shownBankNames(bank.name).join(' '), query)),
         )
         .sort((left, right) => left.name.localeCompare(right.name)),
     [country?.value, everywhere, query, supportedBanks],
   );
   const place = everywhere || !country || !supportedBanks?.length ? '' : ` in ${country.label}`;
-  const instead = onImportInstead && 'You can add a statement instead.';
   const noMatch = (clear: () => void) =>
     query ? (
       <NoMatches
         size='section'
         searched={{query, what: 'bank', place}}
-        help={instead}
+        help={onImportInstead ? null : undefined}
         onClear={clear}
       />
     ) : (
-      <EmptyText title={`No banks${place} can be connected yet`} detail={instead} />
+      <EmptyText title={`No banks${place} can be connected yet`} />
     );
   return (
     <StepPage

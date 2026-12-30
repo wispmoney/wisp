@@ -364,7 +364,10 @@ test.describe('Login', () => {
 
       await rateLimited(page, `${API_URL}/auth/login`, {times: 1});
       await form.submit.click();
-      await expectSaidOnce(page, failureAtButton(page, 'Too many requests. Wait 30 seconds.'));
+      await expectSaidOnce(
+        page,
+        failureAtButton(page, 'Too many requests. Try again in 30 seconds.'),
+      );
       for (const [minutes, wait] of [
         [15, '15 minutes'],
         [24 * 60, '24 hours'],
@@ -374,7 +377,10 @@ test.describe('Login', () => {
           body: {...TOO_MANY_REQUESTS, retryAfterSeconds: minutes * 60},
         });
         await form.submit.click();
-        await expectSaidOnce(page, failureAtButton(page, `Too many requests. Wait ${wait}.`));
+        await expectSaidOnce(
+          page,
+          failureAtButton(page, `Too many requests. Try again in ${wait}.`),
+        );
       }
       await loseReplies(page, `${API_URL}/auth/login`, {times: 1, arrives: false});
       await form.submit.click();

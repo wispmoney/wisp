@@ -45,7 +45,8 @@ const endOf = ({consentValidUntil}: BankConnection) => Date.parse(consentValidUn
 const areOpen = (tasks: Task[], closedTasks: readonly ClosedTask[], now: number) =>
   tasks.filter(({open}) => !open || !isTaskClosed(open, closedTasks, now));
 
-const hasEnded = (bank: BankConnection) => isConnectedBank(bank) && isReauthorizationRequired(bank);
+const hasEnded = (bank: BankConnection, now: number) =>
+  isConnectedBank(bank) && isReauthorizationRequired(bank, now);
 
 export function urgentTasks(
   connections: BankConnection[],
@@ -53,14 +54,16 @@ export function urgentTasks(
   now: number,
 ): Task[] {
   const tasks: Task[] = [
-    ...connections.filter(hasEnded).map((bank) => accessTask(bank, 'ended', now)),
     ...connections
-      .filter(isConsentEndingSoon)
+      .filter((bank) => hasEnded(bank, now))
+      .map((bank) => accessTask(bank, 'ended', now)),
+    ...connections
+      .filter((bank) => isConsentEndingSoon(bank, now))
       .sort((one, other) => endOf(one) - endOf(other))
       .map((bank) => accessTask(bank, 'ending', now)),
   ];
   for (const bank of connections)
-    if (!hasEnded(bank) && getAutomaticSyncProblem(bank))
+    if (!hasEnded(bank, now) && getAutomaticSyncProblem(bank, now))
       tasks.push({
         kind: 'syncFailing',
         open: {

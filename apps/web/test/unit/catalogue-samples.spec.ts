@@ -34,6 +34,7 @@ const EXCEPTIONS = {
   notAsked: {
     'draws nothing: tells the headings below it where to stop': ['GroupTop'],
     'draws nothing: tells an explanation which layer it is in': ['IntroPlaceContext'],
+    'draws nothing: tells a layer when it may open': ['ClosedFirst'],
     'an amount inside a sentence: Figure is shown in every size': ['MoneyWords'],
     'the picture inside Wordmark, which is shown': ['WordmarkPicture'],
     'the row of day names inside PaymentCalendar, which is shown': ['WeekDays'],

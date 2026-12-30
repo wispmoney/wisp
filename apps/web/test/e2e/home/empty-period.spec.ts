@@ -11,6 +11,7 @@ import {
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {boxOf, expectLoaded, setTextSize} from '../../utils/layout';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
+import {spent} from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -335,7 +336,7 @@ test('a hidden account’s balance counts for none of the shown accounts, on Acc
   await expect(balanceRange(total)).toHaveCount(0);
 });
 
-test('a month one account has no data for shows what the others spent, on Home and in Trends alike, and names the missing days', async ({
+test('a month one account has no data for shows what the others spent, on Home and in Trends alike, and names the missing days in place of a line', async ({
   page,
   bankData,
 }) => {
@@ -385,6 +386,9 @@ test('a month one account has no data for shows what the others spent, on Home a
   await expect(figure).toHaveText('€40.00');
   await expect(delta).toContainText('has no data for 1 – 30 Sep');
   await expect(spending.getByText(/^No data for/)).toHaveCount(0);
+  const noLine = 'A line needs at least two days without missing data.';
+  await expect(spending.getByText(noLine, {exact: true})).toBeVisible();
+  await expect(spending.getByTestId('chart-room')).toHaveCount(0);
   await expect(section('By category').getByRole('link', {name: /Groceries/})).toContainText(
     '€40.00',
   );
@@ -393,8 +397,9 @@ test('a month one account has no data for shows what the others spent, on Home a
   await expect(report).toContainText('€40.00');
   await expect(report).toContainText('has no data for 1 – 30 Sep');
   await expectLoaded(main);
-  const room = main.getByTestId('chart-room').first();
-  const {y} = await boxOf(room);
+  await expect(report.getByText(noLine, {exact: true})).toBeVisible();
+  await expect(report.getByTestId('chart-room')).toHaveCount(0);
+  const {y} = await boxOf(spent(page).label);
   const release = await holdRequests(page, '**/bank-transactions/spending-pace?*');
   const next = main.getByRole('region', {name: 'Spent in October 2026'});
   try {
@@ -402,9 +407,10 @@ test('a month one account has no data for shows what the others spent, on Home a
     await expect.poll(() => release.held.length).toBeGreaterThan(0);
     await expect(next).toBeVisible();
     await expect(next).not.toContainText('€40.00');
-    expect((await boxOf(room)).y).toBeCloseTo(y, 0);
+    expect((await boxOf(spent(page).label)).y).toBeCloseTo(y, 0);
   } finally {
     release();
   }
   await expect(next).toContainText('€12.00');
+  await expect(next.getByRole('slider')).toBeVisible();
 });

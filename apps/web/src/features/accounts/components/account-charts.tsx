@@ -1,4 +1,4 @@
-import type {BankConnection} from '@wisp/contracts';
+import type {BankAccount, BankConnection} from '@wisp/contracts';
 import type {Ref} from 'react';
 
 import {Total, TotalBone} from '@/components/core/total';
@@ -18,7 +18,7 @@ import type {PickedDay} from '@/hooks/use-picked-day';
 import {longestOf, smallCents} from '@/utils/figure-text';
 import {toCents} from '@/utils/money';
 
-import {countedAccounts} from '../utils/balance-readings';
+import {countedAccounts, isKnownFromToday} from '../utils/balance-readings';
 import {shownAccounts, whyNoTotal} from '../utils/missing-total';
 import {TotalLabel} from './total-label';
 import {useBalanceOverTime} from './use-balance-over-time';
@@ -33,6 +33,7 @@ type TotalSectionProps = {
   onRange: (range: BalanceRange) => void;
   pickedDay: PickedDay;
   figureRef?: Ref<HTMLDivElement>;
+  coveredFrom?: (account: BankAccount) => string | null | undefined;
 };
 
 export function TotalSection({
@@ -43,12 +44,16 @@ export function TotalSection({
   onRange,
   pickedDay,
   figureRef,
+  coveredFrom,
 }: TotalSectionProps) {
   const today = useLocalDate();
   const isLoading = total === undefined;
   const isOutline = useIsOutline();
   const shown = shownAccounts(connections);
   const counted = countedAccounts(shown);
+  const startToday = shown.map((entry) =>
+    isKnownFromToday(entry, coveredFrom?.(entry.account), today),
+  );
   const hasOneCurrency = new Set(counted.map(({currency}) => currency)).size === 1;
   const {
     day,
@@ -69,6 +74,8 @@ export function TotalSection({
     counted,
     withoutRate: hasOneCurrency ? undefined : currenciesWithoutRate(shown),
     isWaiting: isLoading || !hasLine,
+    isKnownFromToday: startToday.length > 0 && startToday.every(Boolean),
+    isNeverCompared: startToday.some(Boolean),
   });
   const reason = () => {
     if (!day) return total === null ? whyNoTotal(shown, today) : undefined;

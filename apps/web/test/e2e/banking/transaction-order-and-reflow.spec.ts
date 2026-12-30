@@ -8,6 +8,7 @@ import type {
   TestBankDataResponse,
   TestBankTransactionInput,
 } from '@wisp/contracts';
+import {format, subDays} from 'date-fns';
 
 import {createAccount} from '../../data/account.data';
 import {TODAY, history} from '../../data/test-bank-data.data';
@@ -25,6 +26,8 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {holdRequests, mockApi} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
+import {focusedOutlineFaults} from '../../utils/focus';
 import {
   allOf,
   animationsSettled,
@@ -66,12 +69,38 @@ const AUGUST: TestBankTransactionInput[] = [
   },
 ];
 
+const LONG = Array.from({length: 45}, (_, index) => ({
+  amount: '-5.00',
+  bookingDate: format(subDays(NOW, index + 1), 'yyyy-MM-dd'),
+  description: `Example Shop ${index}`,
+}));
+
 async function phoneList(page: Page, bankData: BankData) {
   await bankData({accounts: [{transactions: AUGUST}]});
   await page.clock.setFixedTime(NOW);
   await page.setViewportSize({width: 393, height: 852});
   await page.goto('/transactions');
   return {list: transactionList(page), coffee: transactionRow(page, COFFEE)};
+}
+
+async function closedBeforeItsList(
+  page: Page,
+  bankData: BankData,
+  {transactions = AUGUST, opened = 0} = {},
+) {
+  const {bankAccounts} = await bankData({accounts: [{transactions}]});
+  const name = transactions[opened].description!;
+  await page.clock.setFixedTime(NOW);
+  const list = await holdRequests(page, /\/bank-transactions\?/);
+  await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[opened]}`);
+  const details = transactionDetails(page);
+  await expect(details.heading(name)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(details.root).toHaveCount(0);
+  await expect(page).toHaveURL('/transactions');
+  const row = transactionRow(page, name).open;
+  await expect(row).toHaveCount(0);
+  return {list, row};
 }
 
 test('on a phone, the header and search controls are touch targets inside the screen, and a row is one line with its category and tile', async ({
@@ -158,6 +187,57 @@ test('on a phone, closing a transaction from a later page with Escape or Back la
     await expect(far).toBeFocused();
     await expect(far).toBeInViewport({ratio: 1});
   }
+});
+
+for (const width of [390, 900, 1280])
+  test(`at ${width}px, closing a transaction opened by its link before the list has loaded puts the focus on its row once that is listed, brought into view when it is further down`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 844});
+    const first = await closedBeforeItsList(page, bankData);
+    first.list();
+    await expect(first.row).toBeFocused();
+    const scrolled = () =>
+      page.locator('[data-page-scroller]').evaluate((scroller) => scroller.scrollTop);
+    expect(await scrolled()).toBe(0);
+    await page.unrouteAll();
+
+    const lower = await closedBeforeItsList(page, bankData, {transactions: LONG, opened: 40});
+    lower.list();
+    await expect(lower.row).toBeFocused();
+    await expect(lower.row).toBeInViewport({ratio: 1});
+    expect(await focusedOutlineFaults(page)).toEqual([]);
+  });
+
+test('a list scrolled while it loads stays where it was scrolled to when the focus comes to a row further down', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 500});
+  const {list, row} = await closedBeforeItsList(page, bankData, {transactions: LONG, opened: 40});
+  await page.mouse.move(195, 250);
+  await page.mouse.wheel(0, 60);
+  const scroller = page.locator('[data-page-scroller]');
+  await expect.poll(() => scroller.evaluate(({scrollTop}) => scrollTop)).toBe(60);
+  list();
+  await expect(row).toBeFocused();
+  await nextFrames(page);
+  expect(await scroller.evaluate(({scrollTop}) => scrollTop)).toBe(60);
+});
+
+test('a search field pressed after closing a transaction opened by its link keeps the focus when the list comes', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1280, height: 844});
+  const {list} = await closedBeforeItsList(page, bankData);
+  const search = page.getByRole('searchbox');
+  await search.click();
+  list();
+  await expect(transactionRow(page, COFFEE).open).toBeVisible();
+  await nextFrames(page);
+  await expect(search).toBeFocused();
 });
 
 test('on a phone, the order sheet has 44px options, and Largest out first dates each row, without a year only while the chosen dates lie within this one', async ({

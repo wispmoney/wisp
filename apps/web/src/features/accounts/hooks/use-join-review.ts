@@ -1,6 +1,7 @@
-import {useNavigate, useRouter} from '@tanstack/react-router';
+import {useRouter} from '@tanstack/react-router';
 import {useEffect, useRef} from 'react';
 
+import {useChangePage} from '@/hooks/use-change-page';
 import {useHistoryStepBack} from '@/hooks/use-history-step-back';
 import {withoutOpener} from '@/hooks/use-shown-entry';
 
@@ -13,7 +14,7 @@ declare module '@tanstack/react-router' {
 }
 
 export function useJoinReview(joinFor: string | undefined) {
-  const navigate = useNavigate({from: '/accounts/'});
+  const changePage = useChangePage<'/accounts/'>();
   const router = useRouter();
   const asked = useRef<string>(undefined);
   const {stepBackBefore} = useHistoryStepBack();
@@ -23,7 +24,7 @@ export function useJoinReview(joinFor: string | undefined) {
 
   const review = (connectionId: string) => {
     const {__TSR_index: index, joinOpenedAt} = router.history.location.state;
-    return navigate({
+    return changePage({
       search: (prev) => ({...prev, accountId: undefined, join: connectionId}),
       state: {joinOpenedAt: joinFor ? joinOpenedAt : index + 1},
       replace: Boolean(joinFor),
@@ -36,7 +37,7 @@ export function useJoinReview(joinFor: string | undefined) {
     if (!joinFor || location.search.join !== joinFor) return;
     const {joinOpenedAt} = location.state;
     if (joinOpenedAt !== undefined) return stepBackBefore(joinOpenedAt);
-    void navigate({
+    void changePage({
       search: (prev) => ({...prev, join: undefined}),
       state: withoutOpener,
       replace: true,

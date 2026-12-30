@@ -28,6 +28,7 @@ for (const {computer, userAgent, held, named, shown} of [
       bankData,
     }) => {
       await bankData(cashFlowBankData());
+      const release = await holdRequests(page, PANEL_CODE);
       await page.goto('/transactions');
       await expectLoaded(page);
       const {button, field, layer} = quickSearch(page);
@@ -39,7 +40,6 @@ for (const {computer, userAgent, held, named, shown} of [
         });
         return presses;
       });
-      const release = await holdRequests(page, PANEL_CODE);
       try {
         await page.keyboard.press(chord);
         await expect.poll(() => release.held.length).toBe(1);

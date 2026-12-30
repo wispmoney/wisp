@@ -29,7 +29,7 @@ describe('AddAccountBankSyncEnabled migration', () => {
 			expect(rest).toEqual(before);
 
 			const [{id: created}] = await runner.query(
-				`INSERT INTO "accounts" ("name", "email", "password") VALUES ('New', 'new-migration@example.test', 'x') RETURNING "id"`,
+				`INSERT INTO "accounts" ("email", "password") VALUES ('new-migration@example.test', 'x') RETURNING "id"`,
 			);
 			expect((await state(created)).bankSyncEnabled).toBe(false);
 

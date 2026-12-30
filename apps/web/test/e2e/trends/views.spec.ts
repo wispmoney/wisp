@@ -173,7 +173,7 @@ test('a running month leads with what came in and went out, and says what is lef
   await expect(transactionList(page).summary).toContainText('Spent €1,200.00');
 });
 
-test('the first day of a running period can be read as what is left over', async ({
+test('on the first day of a running period left over says when its line starts', async ({
   page,
   bankData,
 }) => {
@@ -184,9 +184,8 @@ test('the first day of a running period can be read as what is left over', async
   );
   const leftOver = viewed(page, 'left-over');
   await expect(leftOver.label).toHaveText('To 5 Nov');
-  await leftOver.chart.click();
-  await expect(leftOver.label).toHaveText('Left over so far, to 5 Nov');
-  await expect(leftOver.amount).toHaveText('€0.00');
+  await expect(leftOver.region).toContainText("The line starts once there's a second day.");
+  await expect(leftOver.chart).toHaveCount(0);
 });
 
 test('a small change is told by the income itself, and for left over by the larger of in and out', async ({
@@ -242,11 +241,8 @@ test('data that stops inside an ended period says so, and dates the balance', as
     {...data, status: 'EXPIRED', syncStatus: 'EXPIRED'},
     '/trends?view=left-over&period=2026-09-01',
   );
-  await expectViewed(page, 'left-over', [
-    'Left over, to 20 Sep',
-    '-€1,990.00',
-    'Your data ends on 20 September',
-  ]);
+  await expect(viewed(page, 'left-over').label).toHaveText('Left over, to 20 Sep');
+  await expect(viewed(page, 'left-over').amount).toHaveText('-€1,990.00');
   await showTab(page, 'Balance').click();
   await expectViewed(page, 'balance', [
     'Balance on 20 Sep',
@@ -556,9 +552,9 @@ test('days between two statements have no balance and break the line, balances o
   await page.clock.setFixedTime(HOME_NOW);
   const gap = 'NL91 ABNA 0417 1643 00 has no data for';
   await page.goto('/trends?view=left-over&period=2026-10-01');
-  await expect(viewed(page, 'left-over').delta).toHaveText(
-    `Your data ends on 14 October ${gap} 5 – 6 Oct`,
-  );
+  await expect(
+    viewed(page, 'left-over').region.getByRole('paragraph').filter({hasText: 'has no data'}),
+  ).toHaveText(`${gap} 5 – 6 Oct`);
 
   let failing = false;
   await rateLimited(page, '**/bank-transactions/spending-pace?**', {

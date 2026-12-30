@@ -1,10 +1,10 @@
-import {Landmark} from 'lucide-react';
+import {Wallet} from 'lucide-react';
 import {useState} from 'react';
 
 import {Button, TextLink} from '@/components/core/button';
 import {Choice, ChoiceBones} from '@/components/core/choice';
 import {FailedLoad} from '@/components/core/failed-load';
-import {Layer} from '@/components/core/layer';
+import {Layer, type LayerProps} from '@/components/core/layer';
 import {WordBone} from '@/components/core/line-bone';
 import {StateBlock} from '@/components/core/state-block';
 import {WidestLabel} from '@/components/core/widest-label';
@@ -18,7 +18,8 @@ import {AccountMark} from './account-mark';
 
 type AccountChooserProps = {
   open: boolean;
-  opener: HTMLElement | null;
+  opener: LayerProps['opener'];
+  startsAtOpener?: boolean;
   onClose: () => void;
   accounts: ReportAccount[] | undefined;
   failure?: Failure;
@@ -29,6 +30,7 @@ type AccountChooserProps = {
 export function AccountChooser({
   open,
   opener,
+  startsAtOpener,
   onClose,
   accounts,
   failure,
@@ -52,6 +54,7 @@ export function AccountChooser({
       open={open}
       title='Accounts'
       opener={opener}
+      startsAtOpener={startsAtOpener}
       onClose={onClose}
       footer={
         <Button
@@ -73,7 +76,7 @@ export function AccountChooser({
       {!failure && accounts?.length === 0 && (
         <StateBlock
           size='section'
-          icon={<Landmark />}
+          icon={<Wallet />}
           title='No accounts to choose from'
           detail="Hidden accounts aren't in reports. You can show them again in Accounts."
           action={<TextLink to='/accounts'>Open Accounts</TextLink>}

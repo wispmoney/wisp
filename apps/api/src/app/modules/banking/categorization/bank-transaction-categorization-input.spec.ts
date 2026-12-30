@@ -709,6 +709,10 @@ describe('bank transaction categorization input', () => {
 		...BANK_LIST.map(({name}) => [name, name]),
 		['Example Bank NL91ABNA0417164300', 'Example Bank [REDACTED]'],
 		['Example Bank user@example.com', 'Example Bank [REDACTED]'],
+		['/REMI/testé@example.com/NAME/Example Shop', '/REMI/[REDACTED]/NAME/Example Shop'],
+		['first.last#orders@example.com', 'first.last'],
+		['www.example.com/@example.shop/receipt?token=sampleSecret', 'example.com'],
+		['example.com/@example.shop/receipt?token=sampleSecret', 'example.com'],
 	])("sends an imported account's bank name %j as %j", (bankName, sent) => {
 		expect(
 			toOwnerBank({

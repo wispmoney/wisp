@@ -86,7 +86,7 @@ export function merchantFacts(merchant: MerchantGroup): MerchantFact[] {
         isIncome: true,
       },
     notInTotals > 0 &&
-      (isOnlyUnconverted || kind !== 'uncounted') && {
+      kind !== 'uncounted' && {
         label: 'Not in totals',
         value: `${countLabel(notInTotals, 'transaction')}${isOnlyUnconverted ? ', not counted yet' : ''}`,
       },

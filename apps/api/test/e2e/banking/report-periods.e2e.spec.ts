@@ -137,8 +137,22 @@ describe('Report periods', () => {
 
 			expect(standsOut).toMatchObject({month: '2026-09', scope: {from: '2026-09-25', through: AS_OF}});
 			expect(standsOut.items).toMatchObject([
-				{kind: 'CATEGORY_ABOVE', category: 'SHOPPING', spending: '90.00', usual: '55.00', through: AS_OF},
-				{kind: 'CATEGORY_ABOVE', category: 'EATING_OUT', spending: '7.00', usual: '0.00', through: AS_OF},
+				{
+					kind: 'CATEGORY_ABOVE',
+					category: 'SHOPPING',
+					spending: '90.00',
+					usual: '55.00',
+					through: AS_OF,
+					isNew: false,
+				},
+				{
+					kind: 'CATEGORY_ABOVE',
+					category: 'EATING_OUT',
+					spending: '7.00',
+					usual: '0.00',
+					through: AS_OF,
+					isNew: true,
+				},
 				{kind: 'ONE_OFF', transaction: {date: '2026-09-25', amountInBaseCurrency: '-90.00'}},
 			]);
 		});

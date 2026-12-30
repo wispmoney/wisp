@@ -29,6 +29,7 @@ import {StepAction, StepForm, StepLinks, StepNote, StepPhrase} from '@/component
 import {StepFrame, StepHint, StepPage, StepPoint, StepSheet} from '@/components/core/step-page';
 import {StepPanel} from '@/components/core/step-panel';
 import {Wordmark} from '@/components/core/wordmark';
+import {YourLayouts} from '@/features/file-import/components/supported-files';
 import {useEscape} from '@/hooks/use-escape';
 
 import {Chapter, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
@@ -572,6 +573,12 @@ function Ways() {
   );
 }
 
+const ADDED_TYPES = Array.from({length: 12}, (_, index) => ({
+  id: `added-${index}`,
+  bankName: index === 1 ? LONG_NAME : `Example Bank ${index + 1}`,
+  createdAt: '2026-10-01T09:00:00.000Z',
+}));
+
 const ROWS_HINT = `These are the first rows of ${LONG_NAME}, as they would be imported.`;
 
 function FileParts() {
@@ -700,6 +707,11 @@ function FileParts() {
               {UNBROKEN}
             </StepPanel>
           </div>
+        </div>
+      </Specimen>
+      <Specimen state='File types added by you, 12 of them'>
+        <div data-sample='added-types' className='font-text text-copy text-ink-soft'>
+          <YourLayouts layouts={ADDED_TYPES} emptied={{current: null}} />
         </div>
       </Specimen>
       <Specimen state='Steps to follow elsewhere, and a hint'>

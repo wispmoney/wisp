@@ -154,6 +154,7 @@ export function BalanceReading(figures: ReadingProps) {
       zero='when-near'
       nothing={figures.nothing ?? noBalance}
       pageStep={interval === 'day' ? 7 : undefined}
+      pointEach={interval}
       isDated={interval !== 'day'}
       nameOf={nameOf}
       linksOf={(day) => ({only: balanceDrill(day, known, choice.accounts)})}

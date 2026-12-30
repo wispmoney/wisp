@@ -1,5 +1,7 @@
-import {deepEqual, useNavigate} from '@tanstack/react-router';
+import {deepEqual} from '@tanstack/react-router';
 import {FileQuestion} from 'lucide-react';
+import {useState} from 'react';
+import {createPortal} from 'react-dom';
 
 import {ButtonLink} from '@/components/core/button';
 import {PageFrame, TitleRow, UnderTitleRow} from '@/components/core/page-columns';
@@ -8,15 +10,21 @@ import {StateBlock} from '@/components/core/state-block';
 import {TitleLine} from '@/components/core/title-line';
 import {useWide} from '@/components/core/use-wide';
 import {BackLink} from '@/components/shared/back-link';
+import {PartPlace} from '@/components/shared/part-place';
+import {AccountsInForce} from '@/features/banking/components/accounts-in-force';
 import {useCalendar} from '@/features/banking/hooks/use-calendar';
 import {isBankTransactionCategoryFilterValue} from '@/features/banking/types/bank-transaction';
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
 import {type Calendar, periodSearch} from '@/features/banking/utils/shown-period';
+import {useChangePage} from '@/hooks/use-change-page';
+import {movingPart} from '@/utils/moving-part';
 
 import {type CategorySearch, type TrendsSearch, trendsSearchSchema} from '../types/trends-search';
+import {ACCOUNTS_BUTTON} from '../utils/accounts-opener';
 import {categoryPeriod} from '../utils/category-periods';
 import {AccountsButton} from './accounts-button';
 import {CategoryReport} from './category-report';
+import {PART} from './report-frame';
 import {TrendsGate} from './trends-gate';
 
 function trendsOf(
@@ -29,14 +37,15 @@ function trendsOf(
 }
 
 export function CategoryPage({category, search}: {category: string; search: CategorySearch}) {
-  const navigate = useNavigate({from: '/trends/categories/$category'});
+  const changePage = useChangePage<'/trends/categories/$category'>();
   const change = (next: Partial<CategorySearch>, {replace = false} = {}) =>
-    void navigate({
+    void changePage({
       replace,
       search: (previous) => ({...previous, ...next}),
       resetScroll: false,
     });
   const wide = useWide();
+  const [accountsButton] = useState(movingPart);
   const calendar = useCalendar();
   const isCategory = isBankTransactionCategoryFilterValue(category);
   const trends = {to: '/trends', search: trendsOf(search, calendar)} as const;
@@ -51,8 +60,8 @@ export function CategoryPage({category, search}: {category: string; search: Cate
       lead={<BackLink label='Back to Trends' leadsTo={isTrendsAsAsked} {...trends} />}
       tools={
         isCategory && (
-          <div className='-mr-1.5'>
-            <AccountsButton chosen={search.accounts} onChoose={(accounts) => change({accounts})} />
+          <div data-opener-part={ACCOUNTS_BUTTON.part} className='-mr-1.5'>
+            <PartPlace part={accountsButton} />
           </div>
         )
       }
@@ -61,22 +70,25 @@ export function CategoryPage({category, search}: {category: string; search: Cate
     </TitleLine>
   );
   return (
-    <PageFrame className='mb-6' phoneRow={!wide && title}>
-      {isCategory ? (
-        <TrendsGate title={wide && <TitleRow>{title}</TitleRow>}>
-          <CategoryReport {...{title, category, search, calendar}} onChange={change} />
-        </TrendsGate>
-      ) : (
-        <UnderTitleRow title={title}>
-          <StateBlock
-            icon={<FileQuestion />}
-            title="Couldn't find this category"
-            titleAs='h1'
-            detail='Choose a category in Trends.'
-            action={<ButtonLink {...trends}>Open Trends</ButtonLink>}
-          />
-        </UnderTitleRow>
-      )}
-    </PageFrame>
+    <AccountsInForce part={PART} chosen={search.accounts} allFocus={ACCOUNTS_BUTTON}>
+      <PageFrame className='mb-6' phoneRow={!wide && title}>
+        {isCategory ? (
+          <TrendsGate title={wide && <TitleRow>{title}</TitleRow>}>
+            <CategoryReport {...{title, category, search, calendar}} onChange={change} />
+          </TrendsGate>
+        ) : (
+          <UnderTitleRow title={title}>
+            <StateBlock
+              icon={<FileQuestion />}
+              title="Couldn't find this category"
+              titleAs='h1'
+              detail='Choose a category in Trends.'
+              action={<ButtonLink {...trends}>Open Trends</ButtonLink>}
+            />
+          </UnderTitleRow>
+        )}
+      </PageFrame>
+      {isCategory && createPortal(<AccountsButton />, accountsButton.element)}
+    </AccountsInForce>
   );
 }

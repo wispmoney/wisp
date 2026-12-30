@@ -271,6 +271,7 @@ async function mockWorstBalances(page: Page) {
         unknownBalances: 0,
         accounts,
       })),
+      knownDays: {from: '2025-01-01', to: '2025-12-31'},
       scope: reportScope(
         '2025-01-01',
         '2025-12-31',

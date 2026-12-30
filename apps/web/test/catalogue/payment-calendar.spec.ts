@@ -89,11 +89,16 @@ for (const theme of ['light', 'dark'] as const)
               Math.abs(box.width - next.width) < 0.2 && Math.abs(box.height - next.height) < 0.2,
           };
         });
-    const accent = await themeColour(page, 'action');
+    const neutral = await themeColour(page, 'ink-soft');
     const paper = await themeColour(page, 'on-action');
     const drawn = (colour: string) => ({colour, hasLine: true, isLikeTheNext: true});
-    await expect.poll(() => outlineIn('payment-calendar-today-plain')).toEqual(drawn(accent));
-    expect(await outlineIn('payment-calendar-today-due')).toEqual(drawn(accent));
+    await expect.poll(() => outlineIn('payment-calendar-today-plain')).toEqual(drawn(neutral));
+    expect(await outlineIn('payment-calendar-today-due')).toEqual(drawn(neutral));
     expect(await outlineIn('payment-calendar-today-chosen')).toEqual(drawn(paper));
     expect(await outlineIn('payment-calendar')).toMatchObject({hasLine: false});
+    const ink = await themeColour(page, 'ink');
+    const numberIn = (sample: string) =>
+      page.locator(`[data-sample="${sample}"] [data-day="2026-06-18"] .text-day`);
+    await expect(numberIn('payment-calendar-today-due')).toHaveCSS('color', ink);
+    await expect(numberIn('payment-calendar-today-chosen')).toHaveCSS('color', paper);
   });

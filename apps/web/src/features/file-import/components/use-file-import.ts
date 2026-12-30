@@ -220,6 +220,7 @@ export function useFileImport(place: ImportPlace) {
   const [firstRun, setFirstRunState] = useState(false);
   const [bankId, setBankIdState] = useState<PickedBankId>(null);
   const [bankSearch, setBankSearch] = useState(NO_SEARCH);
+  const [hidesFileTypes, setHidesFileTypes] = useState(false);
   const {currentAccount} = useCurrentAccount({skipFetch: true});
   const ownerId = currentAccount?.id;
   const [chosenCountry, setPickerCountry] = useState<string | null>(null);
@@ -655,6 +656,7 @@ export function useFileImport(place: ImportPlace) {
         return setStep(current);
       setBankId(bankId);
       setBankSearch(NO_SEARCH);
+      setHidesFileTypes(false);
       setStep(bankId ? FRESH : START);
     },
     [setBankId, setOpen, setStep],
@@ -797,6 +799,8 @@ export function useFileImport(place: ImportPlace) {
     setPickerCountry,
     bankSearch,
     setBankSearch,
+    hidesFileTypes,
+    setHidesFileTypes,
     show,
     run,
     importFound,

@@ -7,6 +7,7 @@ type LayerFrame = {
   opacity: number;
   focused: boolean;
   animated: boolean;
+  words: string;
   step: number;
 };
 type Recording = {layerFrames: LayerFrame[]};
@@ -28,12 +29,33 @@ function record() {
         opacity: Number(getComputedStyle(layer).opacity),
         focused: layer.contains(document.activeElement),
         animated: layer.getAnimations().length > 0,
+        words: layer.textContent,
         step: steps.indexOf(step),
       });
     }
     requestAnimationFrame(look);
   };
   look();
+}
+
+export async function mostLayersDuring(page: Page, act: () => Promise<void>) {
+  await page.evaluate(() => {
+    const counts: number[] = [];
+    Object.assign(window, {layerCounts: counts});
+    const look = () => {
+      if ((window as unknown as {layerCounts?: number[]}).layerCounts !== counts) return;
+      counts.push(document.querySelectorAll('[data-layer]').length);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await act();
+  return page.evaluate(() => {
+    const recording = window as unknown as {layerCounts?: number[]};
+    const most = Math.max(...recording.layerCounts!);
+    delete recording.layerCounts;
+    return most;
+  });
 }
 
 export const recordLayer = (page: Page) => page.evaluate(record);
@@ -54,6 +76,14 @@ export async function settledLayerFrames(page: Page, {inNextStep = false} = {}) 
     inNextStep ? 0 : -1,
   );
   return page.evaluate(() => (window as unknown as Recording).layerFrames);
+}
+
+export const recordedLayerFrames = (page: Page) =>
+  page.evaluate(() => (window as unknown as Recording).layerFrames);
+
+export async function topsAfterRelease(page: Page, held: number) {
+  const tops = (await recordedLayerFrames(page)).map(({top}) => top);
+  return tops.slice(tops.findIndex((top) => top >= held));
 }
 
 type Slide = {tops: number[]; feet: number[]};

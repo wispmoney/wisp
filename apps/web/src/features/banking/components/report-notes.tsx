@@ -1,16 +1,14 @@
-import type {LinkComponentProps} from '@tanstack/react-router';
 import {Clock3} from 'lucide-react';
+import {Fragment, type ReactNode} from 'react';
 
-import {Button, TextLink} from '@/components/core/button';
+import {Button} from '@/components/core/button';
 import {HoldRoom} from '@/components/core/hold-room';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {cn} from '@/utils/cn';
-import {opensNewTab} from '@/utils/opens-new-tab';
 
 import {
   type MissingData,
   type ScopeNotes,
-  chosenGroups,
   leaveOutWords,
   missingDataGroups,
   missingDataOf,
@@ -20,82 +18,23 @@ import {AccountsButton} from './accounts-button';
 
 const TEXT_ROW = 'flex flex-wrap items-center gap-x-6 font-text';
 
-type Choice = {
-  onLeaveOut: (rest: string[]) => void;
-  showAll: Pick<LinkComponentProps<'a'>, 'to' | 'search'>;
-  onShowAll: () => void;
-};
-
 type NotesProps = {
   notes: ScopeNotes;
   names: (id: string) => string;
-  choice?: Choice;
+  onLeaveOut?: (rest: string[]) => void;
   live: boolean;
 };
 
-function Notes({notes, names, choice, live}: NotesProps) {
+function Notes({notes, onLeaveOut, ...rest}: NotesProps) {
   const missing = missingDataOf(notes);
-  const isInList = (notes.chosen?.length ?? 0) > 1 && missing?.behind.length === 0;
   return (
-    <>
-      {notes.chosen && choice && (
-        <ChosenLine
-          accounts={notes.chosen}
-          missing={isInList ? missing : undefined}
-          names={names}
-          live={live}
-          {...choice}
-        />
-      )}
-      {missing && !isInList && (
-        <MissingLine
-          missing={missing}
-          names={names}
-          onLeaveOut={choice && (() => choice.onLeaveOut(notes.others))}
-          live={live}
-        />
-      )}
-    </>
-  );
-}
-
-function ChosenLine({
-  accounts,
-  missing = {old: [], empty: []},
-  names,
-  showAll,
-  onShowAll,
-  live,
-}: Pick<NotesProps, 'names' | 'live'> &
-  Omit<Choice, 'onLeaveOut'> & {
-    accounts: string[];
-    missing?: Pick<MissingData, 'old' | 'empty'>;
-  }) {
-  const today = useLocalDate();
-  return (
-    <p className={cn(TEXT_ROW, 'min-h-control text-control text-ink-soft')}>
-      {accounts.length > 1 ? (
-        <AccountsButton
-          title={`${accounts.length} accounts chosen`}
-          names={names}
-          groups={(listNames) => chosenGroups(accounts, missing, listNames, today)}
-          live={live}
-        />
-      ) : (
-        <span className='min-w-0 wrap-anywhere'>{accounts.map(names)}</span>
-      )}{' '}
-      <TextLink
-        {...showAll}
-        data-report-opener={live ? 'show-all' : undefined}
-        onClick={(event) => {
-          if (opensNewTab(event)) return;
-          event.preventDefault();
-          onShowAll();
-        }}
-      >
-        Show all accounts
-      </TextLink>
-    </p>
+    missing && (
+      <MissingLine
+        missing={missing}
+        onLeaveOut={onLeaveOut && (() => onLeaveOut(notes.others))}
+        {...rest}
+      />
+    )
   );
 }
 
@@ -154,17 +93,23 @@ function MissingLine({
 export function ReportNotes({
   shown,
   reachable,
+  chip,
   ...rest
-}: Pick<NotesProps, 'names' | 'choice'> & {
+}: Pick<NotesProps, 'names' | 'onLeaveOut'> & {
   shown: ScopeNotes | undefined;
   reachable: ScopeNotes[];
+  chip?: {place: ReactNode; room: (accounts: string[]) => ReactNode};
 }) {
   return (
     <HoldRoom
       room={reachable.map((notes, i) => (
-        <Notes key={i} notes={notes} live={false} {...rest} />
+        <Fragment key={i}>
+          {notes.chosen && chip?.room(notes.chosen)}
+          <Notes notes={notes} live={false} {...rest} />
+        </Fragment>
       ))}
     >
+      {chip?.place}
       {shown && <Notes notes={shown} live {...rest} />}
     </HoldRoom>
   );

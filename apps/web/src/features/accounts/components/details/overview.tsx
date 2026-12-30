@@ -18,6 +18,7 @@ import {
   type AccountFreshness,
   PROBLEM_LOOK,
   accountFreshness,
+  connectionProblems,
   restsOnCoverage,
   shortDate,
 } from '@/features/banking/utils/account-freshness';
@@ -90,7 +91,7 @@ export function Overview({
   const importOff = imports.state === 'off';
   const own = imports.data?.filter(({accounts}) => accounts.some(({id}) => id === account.id));
   const importFailure = useHeldFailure(imports);
-  const line = useAccountChart(account);
+  const line = useAccountChart(entry, coverage?.coveredFrom);
   const balance = line.figure ?? balanceText(entry);
   return (
     <>
@@ -110,7 +111,11 @@ export function Overview({
           </Figure>
         }
       />
-      <BankProblem connection={connection} freshness={freshness} />
+      <BankProblem
+        connection={connection}
+        freshness={freshness}
+        others={connectionProblems(connection, now, bankSync).slice(0, -1)}
+      />
       <JoinUndo account={account} />
       <div className='pb-4'>{line.chart}</div>
       <PropertyGroup>
@@ -186,11 +191,21 @@ const Status = ({freshness: {tone, label, short = label}}: {freshness: AccountFr
   <span className={PROBLEM_LOOK[tone]}>{short}</span>
 );
 
-type BankProblemProps = {connection: BankConnection; freshness: AccountFreshness | null};
+type BankProblemProps = {
+  connection: BankConnection;
+  freshness: AccountFreshness | null;
+  others: AccountFreshness[];
+};
 
-function BankProblem({connection, freshness}: BankProblemProps) {
+function BankProblem({connection, freshness, others}: BankProblemProps) {
   if (!freshness?.detail) return null;
-  const words = <LineWords {...problemLine(freshness)} />;
+  const words = (
+    <div className='flex flex-col gap-1.5'>
+      {[...others, freshness].map((problem) => (
+        <LineWords key={problem.label} {...problemLine(problem)} />
+      ))}
+    </div>
+  );
   if (freshness.action !== 'reconnect') return <div className='pb-4'>{words}</div>;
   return <Reconnect connection={connection}>{words}</Reconnect>;
 }

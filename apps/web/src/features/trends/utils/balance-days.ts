@@ -16,7 +16,9 @@ import {datedRangeLabel, daysAfter, daysBetween} from '@/utils/day-labels';
 
 import type {KnownBalances} from './known-balances';
 
-export function balanceInterval({interval, start, end}: ShownPeriod): BalanceTrendInterval {
+export type PointInterval = Extract<BalanceTrendInterval, 'day' | 'week' | 'month'>;
+
+export function balanceInterval({interval, start, end}: ShownPeriod): PointInterval {
   if (interval === 'year') return 'month';
   if (daysIn({from: start, to: end}) <= MAX_RANGE_PERIODS.day) return 'day';
   const weeks = differenceInCalendarWeeks(parseISO(end), parseISO(start), {weekStartsOn: 1}) + 1;

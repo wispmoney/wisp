@@ -383,6 +383,27 @@ test.describe('before the app code runs', () => {
     });
   });
 
+  test('on a phone, the frames of Settings, Add data and Import are on the screen before the app code comes', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize(SIZES[1]);
+    await saveAccountOnDevice(page);
+    for (const path of ['/settings', '/add-data', '/import']) {
+      const release = await holdRequests(page, MAIN_CODE);
+      try {
+        await page.goto(path, {waitUntil: 'commit'});
+        const painted = () => page.evaluate(() => performance.getEntriesByType('paint').length);
+        await expect.poll(painted, path).toBeGreaterThan(0);
+        await expect(openingFrame(page).frame).toBeVisible();
+      } finally {
+        release();
+      }
+      await expect(openingFrame(page).frame).toHaveCount(0);
+      await page.unroute(MAIN_CODE);
+    }
+  });
+
   for (const {width, height} of [SIZES[1], SIZES[3]])
     test(`at ${width}px, once a session has ended the frame is the same with and without a late payment, and gives way to the login page`, async ({
       page,

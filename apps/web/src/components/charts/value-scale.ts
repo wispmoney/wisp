@@ -57,6 +57,18 @@ export function paymentScale(values: readonly number[], top: number) {
 export const indexScale = (count: number) => (index: number) =>
   count <= 1 ? PLOT_WIDTH : (PLOT_WIDTH * index) / (count - 1);
 
+export function placeScale(places: readonly number[]) {
+  const last = places[places.length - 1] ?? 0;
+  return {
+    x: (index: number) => indexScale(last + 1)(places[index] ?? index),
+    indexAt: (share: number) =>
+      places.reduce((nearest, place, index) => {
+        const away = (one: number) => Math.abs(one - share * last);
+        return away(place) < away(places[nearest]!) ? index : nearest;
+      }, 0),
+  };
+}
+
 export const shareFromTop = (y: number) => `${(y / PLOT_HEIGHT) * 100}%`;
 
 export const shareFromLeft = (x: number) => `${(x / PLOT_WIDTH) * 100}%`;

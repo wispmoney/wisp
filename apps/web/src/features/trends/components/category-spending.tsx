@@ -12,9 +12,8 @@ import type {EmptyWords} from '@/components/core/empty-text';
 import {MoneyWords} from '@/components/core/figure';
 import {WordBone} from '@/components/core/line-bone';
 import {Total, TotalBone} from '@/components/core/total';
-import {MissingDays} from '@/features/banking/components/missing-days';
-import {NewAccounts} from '@/features/banking/components/new-accounts';
-import {DELTA} from '@/features/banking/components/spending-comparison';
+import {CoverNote} from '@/features/banking/components/cover-note';
+import {type AccountStarts, DELTA} from '@/features/banking/components/spending-comparison';
 import {categoryColour} from '@/features/banking/utils/bank-transaction-category-meta';
 import {joinedAccounts} from '@/features/banking/utils/scope-notes';
 import {
@@ -26,6 +25,7 @@ import {
   nameWithoutYear,
   periodSearch,
   shownPeriod,
+  soFar,
 } from '@/features/banking/utils/shown-period';
 import type {TransactionsSearch} from '@/features/banking/utils/spending-days';
 import {type PageLink, useOpenerLinks} from '@/hooks/use-opener';
@@ -36,11 +36,11 @@ import {formatMonth} from '@/utils/month';
 
 import type {CategorySearch} from '../types/trends-search';
 import {type CategoryBar, type CategoryFigures, mayHaveBars} from '../utils/category-figures';
-import {type CategoryPeriod, monthsOf} from '../utils/category-periods';
+import {type CategoryPeriod, datesUnsaid, monthsOf} from '../utils/category-periods';
 import {PART, ReadingLabel} from './report-frame';
 import {UncountedLink} from './uncounted-note';
 
-const ABOVE_BARS = 'pt-5';
+const ABOVE_BARS = '@container pt-5';
 const SPENT: BarSeries = {label: 'Spent', tone: 'out'};
 const AVERAGE = 'Average month';
 const BAR_BONES = 12;
@@ -73,11 +73,15 @@ export function LoadingCategorySpending({
   period,
   calendar,
   currency,
+  joined,
+  names,
   isRoomKnown = true,
 }: {
   period: CategoryPeriod;
   calendar: Calendar;
   currency: string;
+  joined: AccountStarts;
+  names: (id: string) => string;
   isRoomKnown?: boolean;
 }) {
   return (
@@ -93,7 +97,18 @@ export function LoadingCategorySpending({
           )
         }
         total={<TotalBone />}
-        below={mayHaveBars(period) && <WordBone className='w-44' />}
+        below={
+          (mayHaveBars(period) || joined.length > 0) && (
+            <>
+              {mayHaveBars(period) && <WordBone className='w-44' />}
+              {joined.length > 0 && (
+                <p aria-hidden className='invisible basis-full text-pretty'>
+                  <CoverNote newAccounts={joined} names={names} />
+                </p>
+              )}
+            </>
+          )
+        }
       />
       {mayHaveBars(period) && (
         <div className={ABOVE_BARS}>
@@ -135,7 +150,7 @@ export function EmptyCategorySpending({
             below={hasBars && AVERAGE}
           />
           {hasBars && (
-            <div className={cn(ABOVE_BARS, '@container font-text')}>
+            <div className={cn(ABOVE_BARS, 'font-text')}>
               <BarReadingRoom series={[SPENT]} currency={currency} by='month' />
             </div>
           )}
@@ -152,7 +167,7 @@ export function EmptyCategorySpending({
 export function CategorySpending({
   category,
   search,
-  figures: {total, average, by, bars},
+  figures,
   uncounted,
   months,
   calendar,
@@ -171,6 +186,7 @@ export function CategorySpending({
   drill: TransactionsSearch;
 }) {
   const {today} = calendar;
+  const {total, average, by, bars} = figures;
   const linkFrom = useOpenerLinks(PART);
   const {opener} = useShownEntry();
   const [picked, setPicked] = useState<number | null>(() => {
@@ -180,7 +196,10 @@ export function CategorySpending({
   const {baseCurrency, scope} = months;
   const currency = baseCurrency ?? 'EUR';
   const isRunning = period.end >= today;
-  const isPart = isRunning || scope.through! < period.end;
+  const through = scope.through!;
+  const isPart = isRunning || through < period.end;
+  const dates = datesUnsaid(figures, through, period, calendar);
+  const partLabel = isPart ? nameUntil('Spent', {isRunning}, through) : 'Spent';
   const {accounts, compare} = search;
   const linkOf = ({period: {query}}: CategoryBar): PageLink => ({
     to: '/trends/categories/$category',
@@ -215,9 +234,7 @@ export function CategorySpending({
       )}
       {hasNote && (
         <p className='basis-full text-pretty'>
-          {joined.length > 0 && <NewAccounts accounts={joined} names={names} />}
-          {joined.length > 0 && missingDays.length > 0 && '. '}
-          {missingDays.length > 0 && <MissingDays days={missingDays} names={names} />}
+          <CoverNote newAccounts={joined} missingDays={missingDays} names={names} />
         </p>
       )}
     </>
@@ -231,7 +248,7 @@ export function CategorySpending({
               <UncountedLink count={uncounted} currency={baseCurrency} search={drill} part={PART} />
             }
           >
-            {isPart ? nameUntil('Spent', {isRunning}, scope.through!) : 'Spent'}
+            {dates ? `Spent${soFar({isRunning})}, ${dates}` : partLabel}
           </ReadingLabel>
         }
         total={<Total amount={total / 100} currency={currency} />}

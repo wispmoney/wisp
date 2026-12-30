@@ -28,7 +28,9 @@ import {
   endOfWords,
   expectLoaded,
   expectNoHorizontalOverflow,
+  expectTextInside,
   layoutShifts,
+  linesOf,
   stateLines,
 } from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
@@ -201,10 +203,10 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     ]);
   });
 
-  for (const [rowCount, lastShown, separators] of [
-    [6, 1, []],
-    [7, 2, []],
-    [8, 2, ['1 more']],
+  for (const [rowCount, lastShown, separators, which] of [
+    [6, 1, [], 'All 6'],
+    [7, 2, [], 'All 7'],
+    [8, 2, ['1 more'], 'The first 5 and last 2'],
   ] as const) {
     test(`a preview of ${rowCount} rows shows ${separators.length > 0 ? `"${separators[0]}"` : 'no separator'} between the first and last rows`, async ({
       page,
@@ -227,9 +229,12 @@ test.describe('working out the columns of an unknown file, against a mocked colu
       await dialog.getByRole('button', {name: 'Work out the columns'}).click();
 
       const check = columnCheck(page);
-      await expect(dialog.getByText(`${rowCount} transactions`)).toBeVisible();
+      await expect(dialog.getByText(`${rowCount} transactions ·`)).toBeVisible();
       await expect(check.rows).toHaveCount(sample.firstRows.length + lastShown);
       await expect(check.leftOut).toHaveText([...separators]);
+      await expect(
+        dialog.getByText(`${which} transactions in your file, as they would be imported.`),
+      ).toBeVisible();
     });
   }
 
@@ -310,7 +315,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await bankName.fill('  Example Savings Bank ');
     await expect(dialog.getByText(RESERVED_BANK_NAME)).toHaveCount(0);
     await expect(currency).toHaveText('EUR · Euro');
-    await (await check.openCurrencies()).option('GBP · British Pound').click();
+    await (await check.openCurrencies()).option('GBP British Pound').click();
     await expect(currency).toHaveText('GBP · British Pound');
     await expect(check.totals).toContainText('£2,545.00');
     await expect(check.rows.first()).toContainText('Balance £995.50');
@@ -630,14 +635,14 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     const check = columnCheck(page);
     const {picker, search, option} = await check.openCurrencies();
 
-    await expect(option('EUR · Euro')).toBeInViewport();
+    await expect(option('EUR Euro')).toBeInViewport();
     await search.fill('dollar');
-    await expect(option('AUD · Australian Dollar')).toBeInViewport();
+    await expect(option('AUD Australian Dollar')).toBeInViewport();
     await search.fill('dirham');
     await expect(picker.getByRole('option')).toHaveText([/^AED/, /^MAD/]);
     // ECB: no longer publishes some currencies old statements are in, such as HRK.
     await search.fill('hrk');
-    await option('HRK · Croatian Kuna').click();
+    await option('HRK Croatian Kuna').click();
     await expect(picker).toBeHidden();
     await expect(check.currency).toHaveText('HRK · Croatian Kuna');
     await expect(check.heading).toBeVisible();
@@ -692,7 +697,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     const check = columnCheck(page);
     await expect(check.dateQuestion.group).toBeVisible();
     await expect(check.endCheck).toHaveText(
-      'This file may stop partway through its last amount. Check that amount below, or download the file again.',
+      'This file may stop partway through its last amount. Check that amount in the list, or download the file again.',
     );
     await check.howRead.click();
     await expectLoaded(dialog);
@@ -720,7 +725,22 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await animationsSettled(picker);
     await expectNoHorizontalOverflow(page);
     await search.fill('aed');
-    await option('AED · United Arab Emirates Dirham').click();
+    const dirham = option('AED United Arab Emirates Dirham');
+    await page.setViewportSize({width: 390, height: 844});
+    const [code, currencyName] = [
+      await boxOf(dirham.getByText('AED', {exact: true})),
+      await boxOf(dirham.getByText('United Arab Emirates Dirham', {exact: true})),
+    ];
+    expect(currencyName.x).toBeGreaterThan(code.x + code.width);
+    expect(currencyName.y).toBeLessThan(code.y + code.height);
+    for (const width of [390, 320]) {
+      await page.setViewportSize({width, height: 844});
+      await atLargeText(page, async () => {
+        expect(await linesOf(dirham)).toContainEqual(expect.stringMatching(/^AED/));
+        await expectTextInside(dirham);
+      });
+    }
+    await dirham.click();
     await expect(picker).toBeHidden();
     await expect(check.currency).toHaveText('AED · United Arab Emirates Dirham');
     await expectNoHorizontalOverflow(page);

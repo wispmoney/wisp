@@ -3,7 +3,6 @@ import type {ReactNode} from 'react';
 
 import {ChartRoom} from '@/components/charts/plot-frame';
 import {Button} from '@/components/core/button';
-import {FIELD_LOOK} from '@/components/core/field';
 import {Figure, FigureRoom} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
 import {IconButton, PlaceMark} from '@/components/core/icon-button';
@@ -235,20 +234,4 @@ export const StatBones = () => (
     <Stat />
     <Stat />
   </StatPair>
-);
-
-export const FieldBones = ({words, action}: {words: string; action?: string}) => (
-  <div className='font-text text-field-label'>
-    <div className='flex items-end gap-x-3'>
-      <span className='flex-1 pb-1.5'>
-        <WordBone words={words} />
-      </span>
-      {action && (
-        <span className='flex h-label-row items-end pb-1.5 text-link'>
-          <WordBone words={action} />
-        </span>
-      )}
-    </div>
-    <div data-part='field' className={cn(FIELD_LOOK, 'min-h-field')} />
-  </div>
 );

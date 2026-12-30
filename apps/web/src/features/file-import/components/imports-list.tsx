@@ -22,9 +22,7 @@ import {importAccountName, useKnownAccounts} from './use-known-accounts';
 
 export const IMPORTS_FAILED = "Couldn't load your imports";
 
-export const NoImports = () => (
-  <EmptyText title='No imports yet' detail='Add a statement from your bank.' />
-);
+export const NoImports = () => <EmptyText title='No imports yet' />;
 
 export function ImportsList({
   query,

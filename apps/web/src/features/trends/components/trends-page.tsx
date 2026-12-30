@@ -4,12 +4,15 @@ import {type Ref, useState} from 'react';
 import {GroupTop} from '@/components/core/group-top';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {LoneMessage, MessageAbove} from '@/components/shared/lone-message';
+import {WAITING_TITLE} from '@/components/shared/page-status';
 import {WaitingPage} from '@/components/shared/waiting-message';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
+import {AccountsInForce, ChipPlace} from '@/features/banking/components/accounts-in-force';
 import {isMessageAlone} from '@/features/banking/utils/page-state';
 import {periodSearch, shownPeriod} from '@/features/banking/utils/shown-period';
 import {MerchantLayer} from '@/features/merchants/components/merchant-layer';
 import {useCurrencyAnswer} from '@/features/reporting-currency/api/use-reporting-currency';
+import {useChangePage} from '@/hooks/use-change-page';
 import {keptGrownList} from '@/hooks/use-grown-list';
 import {useKeptRoom} from '@/hooks/use-kept-room';
 import {useLocalDate} from '@/hooks/use-local-date';
@@ -24,24 +27,27 @@ import {useHistoryMonths} from '../api/use-history-months';
 import {usePrefetchReport} from '../api/use-prefetch-report';
 import {useTrendsState} from '../hooks/use-trends-state';
 import type {TrendsSearch} from '../types/trends-search';
+import {ACCOUNTS_BUTTON} from '../utils/accounts-opener';
 import {merchantRow} from '../utils/merchant-row';
 import {PeriodReport} from './period-report';
+import {PART} from './report-frame';
 import {TrendsHeader, TrendsTitle} from './trends-header';
 import {trendsMessage} from './trends-message';
 import {TrendsOutline} from './trends-outline';
 
 export function TrendsPage({search}: {search: TrendsSearch}) {
   const navigate = useNavigate({from: '/trends/'});
+  const changePage = useChangePage<'/trends/'>();
   const router = useRouter();
   const shown = useShownEntry();
   const isNextLoading = useIsNextLoading();
   const [merchantPlace, setMerchantPlace] = useState<HTMLElement | null>(null);
   const change = (next: Partial<TrendsSearch>, {replace = false} = {}) =>
-    void navigate({
+    void changePage({
       replace,
       resetScroll: false,
-      search: (previous) => ({...(isNextLoading() ? search : previous), ...next}),
-      state: (previous) => keptGrownList(isNextLoading() ? shown : previous),
+      search: (previous) => ({...previous, ...next}),
+      state: keptGrownList,
     });
   const closeMerchant = () => {
     if (!shown.merchantOpened) return change({merchant: undefined}, {replace: true});
@@ -105,23 +111,22 @@ function TrendsReport({
   const state = useTrendsState(currency);
   const message = trendsMessage(state);
   const isOutline = Boolean(message);
+  const hasFigures = !isOutline || state.is === 'recalculating';
   const report = {columns, room, calendar, period, choice, search, onChange, merchantRef};
 
   const header = (
     <TrendsHeader
       ref={setPinned}
-      hasFigures={!isOutline || state.is === 'recalculating'}
+      hasFigures={hasFigures}
       period={period}
       today={today}
       startDay={startDay}
       firstDate={categories.data?.firstDate ?? (firstMonth && `${firstMonth}-01`)}
-      accounts={accounts}
       view={search.view ?? 'spending'}
       onPeriod={(next) => {
         room.keepPlace(columns);
         onChange({...periodSearch(next), day: undefined});
       }}
-      onAccounts={(next) => onChange({accounts: next, day: undefined})}
       onView={(view) => onChange({view, merchant: undefined})}
       onAboutToOpen={(next) => prefetch.report({accounts, period: next.query}, search.by)}
     />
@@ -134,26 +139,35 @@ function TrendsReport({
       </>
     );
   return (
-    <PageColumns
-      ref={setColumns}
-      minHeight={room.minHeight}
-      main={
-        <>
-          {header}
-          <GroupTop below={pinned}>
-            <div className='[&_:is(a,button,[role=slider])]:scroll-mt-(--group-top)'>
-              <MessageAbove>{message}</MessageAbove>
-              {isOutline ? (
-                <TrendsOutline {...report} />
-              ) : (
-                <div className={cn(!currency.isCurrencyKnown && 'only-bones')}>
-                  <PeriodReport {...report} categories={categories} />
-                </div>
-              )}
-            </div>
-          </GroupTop>
-        </>
-      }
-    />
+    <AccountsInForce
+      part={PART}
+      chosen={accounts}
+      allFocus={hasFigures ? ACCOUNTS_BUTTON : WAITING_TITLE}
+    >
+      <PageColumns
+        ref={setColumns}
+        minHeight={room.minHeight}
+        main={
+          <>
+            {header}
+            <GroupTop below={pinned}>
+              <div className='[&_:is(a,button,[role=slider])]:scroll-mt-(--group-top)'>
+                <MessageAbove>{message}</MessageAbove>
+                {isOutline ? (
+                  <>
+                    <ChipPlace />
+                    <TrendsOutline {...report} />
+                  </>
+                ) : (
+                  <div className={cn(!currency.isCurrencyKnown && 'only-bones')}>
+                    <PeriodReport {...report} categories={categories} />
+                  </div>
+                )}
+              </div>
+            </GroupTop>
+          </>
+        }
+      />
+    </AccountsInForce>
   );
 }

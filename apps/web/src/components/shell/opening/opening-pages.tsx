@@ -1,5 +1,5 @@
 import {RECURRING_UPCOMING_DAYS} from '@wisp/contracts';
-import {ArrowLeft, Ellipsis, Repeat, SlidersHorizontal, Wallet} from 'lucide-react';
+import {ArrowLeft, Ellipsis, Repeat, SlidersHorizontal} from 'lucide-react';
 import type {ReactNode} from 'react';
 
 import {Button} from '@/components/core/button';
@@ -23,6 +23,7 @@ import {QUIET_LOOK, TEXT_ROOM} from '@/components/core/text-look';
 import {TitleLine} from '@/components/core/title-line';
 import {TotalBone} from '@/components/core/total';
 import {WordmarkPicture} from '@/components/core/wordmark';
+import {FieldBones} from '@/components/shared/field-bones';
 import {GroupBones} from '@/components/shared/group-bones';
 import {BalanceChangeRoom} from '@/features/accounts/components/balance-change';
 import {BankBones} from '@/features/accounts/components/bank-bones';
@@ -69,7 +70,6 @@ import {
   ChartBones,
   DayLineBones,
   Delta,
-  FieldBones,
   type OpeningPage,
   ReportDeltaBones,
   ReportTotal,
@@ -221,7 +221,7 @@ const trends: OpeningPage = {
                   tools={
                     <div className='-mr-1.5 flex grow items-center justify-between'>
                       <StepperBones />
-                      <IconButton label='Accounts' icon={<Wallet />} />
+                      <IconButton label='Filter by account' icon={<SlidersHorizontal />} />
                     </div>
                   }
                 >
@@ -281,7 +281,6 @@ const upcoming: OpeningPage = {
                 <div className={KIND_PLACE}>
                   <PageSwitch
                     label='Kind'
-                    canAlert
                     value='Bills'
                     onValueChange={nothing}
                     items={tabsOf(['Bills', 'Income'])}

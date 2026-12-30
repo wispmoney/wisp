@@ -6,7 +6,7 @@ import {opensNewTab} from '@/utils/opens-new-tab';
 
 import {type Kept, useKeepInEntry, useShownEntry} from './use-shown-entry';
 
-type Opener = {part: string; name: string};
+export type Opener = {part: string; name: string};
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
@@ -63,6 +63,9 @@ const shownIn = (part: string, selector: string) =>
     ),
   ].find(isShown);
 
+export const openerElement = ({part, name}: Opener) =>
+  shownIn(part, `[data-report-opener='${CSS.escape(name)}']`);
+
 export function useFocusOpener() {
   const {__TSR_key: key, opener} = useShownEntry();
   const isRestored = useRef(false);
@@ -75,7 +78,7 @@ export function useFocusOpener() {
   useEffect(() => {
     if (!opener || isRestored.current) return;
     const target =
-      shownIn(opener.part, `[data-report-opener='${CSS.escape(opener.name)}']`) ??
+      openerElement(opener) ??
       shownIn(opener.part, `[href='${CSS.escape(opener.name)}']`) ??
       shownIn(opener.part, '[data-retry]');
     if (!target) return;

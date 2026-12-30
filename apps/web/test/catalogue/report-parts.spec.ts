@@ -428,6 +428,7 @@ test('a line is drawn for every state of its days', async ({page}) => {
     ...seen,
     lines: 1,
     carried: 1,
+    unfinished: 1,
   });
   expect(await drawn('A day alone between gaps')).toEqual({...seen, lines: 3, missing: 2});
   expect(await drawn('Balance crossing zero')).toEqual({...seen, lines: 1});
@@ -667,7 +668,7 @@ for (const width of [320, 390, 1000, 1440])
       });
   });
 
-test('Month by month lists what every bar shows, with its link, and gives the focus back', async ({
+test('Month by month lists what every bar shows from the newest, with its link, and gives the focus back', async ({
   page,
 }) => {
   await openCatalogue(page, {sections: ['period-bars']});
@@ -677,13 +678,13 @@ test('Month by month lists what every bar shows, with its link, and gives the fo
   const table = layer(page).getByRole('table', {name: 'Spending by period'});
   await expect(table.getByRole('row')).toHaveText([
     'MonthSpent',
-    'April 2026No data',
-    'May 2026€980.00',
-    'June 2026, some days missing€1,120.50',
-    'July 2026No data',
-    'August 2026€840.20',
-    'September 2026€1,200.00',
     'October 2026, so far€610.10',
+    'September 2026€1,200.00',
+    'August 2026€840.20',
+    'July 2026No data',
+    'June 2026, some days missing€1,120.50',
+    'May 2026€980.00',
+    'April 2026No data',
     'Average month€1,035.00',
   ]);
   await expect(table.getByRole('link')).toHaveCount(5);
@@ -727,7 +728,7 @@ test('counts are read with the figures beside them, and the line of steps stays 
   const axis = bars(page, 'Counts, all zero').locator('[data-chart-axis] > span');
   await expect(axis.filter({visible: true})).toHaveText(['0', '1', '2', '3']);
   await part.getByRole('button', {name: 'Week by week'}).click();
-  await expect(layer(page).getByRole('row').nth(5)).toHaveText('28 Sep1,284840860');
+  await expect(layer(page).getByRole('row').nth(2)).toHaveText('28 Sep1,284840860');
 });
 
 const TABLES = {
@@ -741,7 +742,7 @@ const TABLES = {
 
 for (const width of [320, 390, 1280])
   for (const [kind, states] of Object.entries(TABLES))
-    test(`at ${width}px a table with ${kind} has rows of one height, each name on one line inside its row, at usual and 150% text`, async ({
+    test(`at ${width}px a table with ${kind} has each name on one line inside its row, and rows of one height beside or above their figures, at usual and 150% text`, async ({
       page,
     }) => {
       await page.setViewportSize({width, height: 800});
@@ -773,24 +774,23 @@ for (const width of [320, 390, 1280])
                       (cell) => cell.left >= name.right || cell.top >= name.bottom - 1,
                     ),
                     isOnOneLine: name.height < 1.5 * line,
-                    isBeside: cells.every((cell) => cell.top < name.bottom),
-                    isInside: name.right <= box.right && name.bottom <= box.bottom,
+                    isBeside: cells.every((cell) => cell.top < name.top + name.height / 2),
+                    isInside: name.left >= box.left - 1 && name.right <= box.right,
                   };
                 }),
               );
             expect(rows.length).toBeGreaterThan(2);
             const usual = {320: 13.872, 390: 15.36, 1280: 12.8}[width]!;
             expect(rows[0].size).toBeCloseTo(at === atUsualText ? usual : 1.5 * usual, 1);
-            const isBeside = width === 1280 && at === atUsualText ? true : rows[0].isBeside;
-            const whole = {
-              isBeside,
-              size: rows[0].size,
-              height: rows[0].height,
-              isApart: true,
-              isOnOneLine: true,
-              isInside: true,
-            };
-            expect(rows).toEqual(rows.map(() => whole));
+            const heights = [true, false].map(
+              (beside) =>
+                new Set(rows.flatMap((row) => (row.isBeside === beside ? [row.height] : []))),
+            );
+            const above = width === 1280 && at === atUsualText ? 0 : 1;
+            expect(heights[0].size).toBeLessThanOrEqual(1);
+            expect(heights[1].size).toBeLessThanOrEqual(above);
+            const whole = {isApart: true, isOnOneLine: true, isInside: true};
+            expect(rows).toEqual(rows.map((row) => ({...row, size: rows[0].size, ...whole})));
           });
         await page.keyboard.press('Escape');
         await expect(layer(page)).toHaveCount(0);

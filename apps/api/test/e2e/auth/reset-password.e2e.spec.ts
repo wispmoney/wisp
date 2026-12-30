@@ -126,14 +126,14 @@ describe('AuthController - Reset Password', () => {
 				for (const refusal of refusals.slice(0, -2))
 					expect(refusal).toMatchObject({
 						code: TOO_MANY_REQUESTS_CODE,
-						message: 'Too many requests. Try again in about 1 minute.',
+						message: 'Too many requests. Try again in 1 minute.',
 					});
 
 				clockOffsetMs = 5 * 60_000;
 				await endRequestWindowsE2e(DEFAULT_WINDOW);
 				for (const address of [email, stranger, email, stranger])
 					expect((await requestReset(address).expect(429)).body.message).toBe(
-						'Too many requests. Try again in about 24 hours.',
+						'Too many requests. Try again in 24 hours.',
 					);
 				await endRequestWindowsE2e(DEFAULT_WINDOW);
 				await verifyReset({token, newPassword: uniquePassword()}).expect(204);

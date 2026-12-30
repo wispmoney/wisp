@@ -235,6 +235,20 @@ test.describe('a merchant opened from its category on a phone', () => {
       'Transactions',
     ]);
     await expect(details.table.getByRole('row', {name: /^August 2026/})).toHaveText(/€40\.00\s*5$/);
+    await animationsSettled(details.root);
+    for (const viewport of [page.viewportSize()!, {width: 320, height: 800}]) {
+      await page.setViewportSize(viewport);
+      const august = details.table.getByRole('row', {name: /^August 2026/});
+      await expect
+        .poll(async () => {
+          const [name, spent] = await Promise.all([
+            boxOf(august.getByRole('rowheader')),
+            boxOf(august.getByRole('cell').first()),
+          ]);
+          return Math.abs(name.y - spent.y);
+        })
+        .toBeLessThan(4);
+    }
     await expect(details.table.getByRole('row')).toHaveCount(13);
     await page.keyboard.press('Escape');
     await expect(details.table).toHaveCount(0);
@@ -307,17 +321,15 @@ async function pressBar({chart, bars}: ReturnType<typeof merchantPanel>, at: num
 const LEFT_OUT = {leftOutOfTotals: true};
 const UNCONVERTED = {currency: 'CHF'};
 
-for (const {what, overrides, facts} of [
-  {what: 'left out of totals', overrides: [LEFT_OUT, LEFT_OUT, LEFT_OUT], facts: []},
+for (const {what, overrides} of [
+  {what: 'left out of totals', overrides: [LEFT_OUT, LEFT_OUT, LEFT_OUT]},
   {
     what: 'without a converted amount',
     overrides: [UNCONVERTED, UNCONVERTED, UNCONVERTED],
-    facts: ['Not in totals3 transactions, not counted yet'],
   },
   {
     what: 'left out of totals or without a converted amount',
     overrides: [LEFT_OUT, UNCONVERTED, UNCONVERTED],
-    facts: [],
   },
 ])
   test(`a merchant whose every payment is ${what} leads with how many there are, without an amount or a chart`, async ({
@@ -335,7 +347,7 @@ for (const {what, overrides, facts} of [
     await expect(details.total).toHaveText('3 transactions');
     await expect(details.caption).toHaveText('Not in totals · since Aug 2026');
     await expect(details.all).toHaveText('All 3');
-    await expect(details.facts).toHaveText(facts);
+    await expect(details.facts).toHaveCount(0);
     await expect(details.overTime).toHaveCount(0);
     await details.foldNames.click();
     await expect(details.names).toHaveText([
@@ -710,8 +722,8 @@ test.describe('on a touch phone', () => {
     await expect(details.table.getByRole('columnheader')).toHaveCount(4);
     const expectPaired = async () => {
       await animationsSettled(details.root);
-      const [august, september] = await Promise.all(
-        ['August 2026', 'September 2026'].map(async (name) => {
+      const [september, august] = await Promise.all(
+        ['September 2026', 'August 2026'].map(async (name) => {
           const row = details.table.getByRole('row', {name: new RegExp(`^${name}`)});
           return {
             period: await boxOf(row.getByRole('rowheader')),
@@ -719,8 +731,8 @@ test.describe('on a touch phone', () => {
           };
         }),
       );
-      const toOwn = august.figure.y - august.period.y - august.period.height;
-      const toNext = september.period.y - august.figure.y - august.figure.height;
+      const toOwn = september.figure.y - september.period.y - september.period.height;
+      const toNext = august.period.y - september.figure.y - september.figure.height;
       expect(toOwn).toBeLessThanOrEqual(1);
       expect(toNext).toBeGreaterThan(8);
     };

@@ -10,6 +10,7 @@ import type {ShownPeriod} from '@/features/banking/utils/shown-period';
 
 import {TRENDS_TABS} from '../trends-tabs';
 import type {TrendsSearch, TrendsView} from '../types/trends-search';
+import {ACCOUNTS_BUTTON} from '../utils/accounts-opener';
 import {AccountsButton} from './accounts-button';
 
 export const TrendsTitle = () => <PageTitle>Trends</PageTitle>;
@@ -21,10 +22,8 @@ type TrendsHeaderProps = {
   today: string;
   startDay: number;
   firstDate: string | undefined;
-  accounts: string[] | undefined;
   view: TrendsView;
   onPeriod: (period: ReportPeriodQuery) => void;
-  onAccounts: (accounts: string[] | undefined) => void;
   onView: (view: TrendsSearch['view']) => void;
   onAboutToOpen: (period: ShownPeriod) => void;
 };
@@ -36,17 +35,15 @@ export function TrendsHeader({
   today,
   startDay,
   firstDate,
-  accounts,
   view,
   onPeriod,
-  onAccounts,
   onView,
   onAboutToOpen,
 }: TrendsHeaderProps) {
   return (
     <div
       ref={ref}
-      data-opener-part='header'
+      data-opener-part={ACCOUNTS_BUTTON.part}
       className='pinned-paper pinned-first z-20 pb-2 short:top-auto'
     >
       <header className='flex max-md:pb-px wide:pb-2'>
@@ -57,7 +54,7 @@ export function TrendsHeader({
               className='-mr-1.5 flex grow items-center justify-between'
             >
               <PeriodStepper {...{period, today, startDay, firstDate, onPeriod, onAboutToOpen}} />
-              <AccountsButton chosen={accounts} onChoose={onAccounts} />
+              <AccountsButton />
             </OutlineControls>
           }
         >

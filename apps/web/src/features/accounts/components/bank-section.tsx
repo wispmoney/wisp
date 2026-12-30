@@ -8,7 +8,7 @@ import {useAccountName} from '@/features/banking/api/use-account-names';
 import type {BankArtworkLookup} from '@/features/banking/api/use-bank-artwork';
 import {
   accountFreshness,
-  connectionProblem,
+  connectionProblems,
   shortDate,
 } from '@/features/banking/utils/account-freshness';
 import type {BankGroup} from '@/features/banking/utils/account-groups';
@@ -19,6 +19,7 @@ import {AccountRow} from './account-row';
 import {BankLabel} from './bank-label';
 import {BankLine} from './bank-line';
 import {JoinReviewLine} from './join-review-line';
+import {LineWords} from './line-words';
 import {problemLine} from './problem-line';
 
 export type ListProps = {
@@ -56,8 +57,8 @@ export function BankSection({
   const {connection, accounts} = group;
   const nameId = useId();
   const hasSeveral = accounts.length > 1;
-  const problem = connection && connectionProblem(connection, now, bankSync);
-  const isBehind = connection && !problem && isSyncBroken(connection, now);
+  const problems = connection ? connectionProblems(connection, now, bankSync) : [];
+  const isBehind = connection && problems.length === 0 && isSyncBroken(connection, now);
   const first = connection?.bankAccounts.find(({isHidden}) => !isHidden);
   const behind =
     isBehind &&
@@ -93,12 +94,11 @@ export function BankSection({
         nameId={nameId}
         total={hasSeveral && group.total && formatMoney(group.total.amount, group.total.currency)}
       />
-      {problem && (
+      {connection && problems.length > 0 && (
         <BankLine
           data-testid='bank-problem'
-          {...problemLine(problem)}
           action={
-            problem.action === 'reconnect' && (
+            problems.some(({action}) => action === 'reconnect') && (
               <Button
                 variant='text'
                 icon={<RefreshCw />}
@@ -110,11 +110,17 @@ export function BankSection({
               </Button>
             )
           }
-        />
+        >
+          {problems.map(({label, tone, inList}) => (
+            <LineWords key={label} {...problemLine({tone, ...inList})} underMarks />
+          ))}
+        </BankLine>
       )}
       {behind && (
-        <BankLine data-testid='bank-behind' icon={<Clock3 />}>
-          {behind.label}
+        <BankLine data-testid='bank-behind'>
+          <LineWords icon={<Clock3 />} underMarks>
+            {behind.label}
+          </LineWords>
         </BankLine>
       )}
       {!connection &&
@@ -122,7 +128,6 @@ export function BankSection({
           <BankLine
             key={account.id}
             data-testid='old-statement'
-            icon={<CircleAlert className='text-attention' />}
             action={
               (onImport || holdsImportRoom) && (
                 <Button
@@ -132,17 +137,19 @@ export function BankSection({
                   onClick={onImport}
                   className={onImport ? undefined : 'invisible'}
                 >
-                  Add a newer statement
+                  Add statement
                 </Button>
               )
             }
           >
-            <span id={`${nameId}-${account.id}`}>
-              {hasSeveral && `${nameOf(account)}\u00a0· `}
-              <span className='text-attention'>
-                {hasSeveral ? 'nothing after' : 'Nothing after'} {shortDate(through, now)}
+            <LineWords icon={<CircleAlert className='text-attention' />} underMarks>
+              <span id={`${nameId}-${account.id}`}>
+                {hasSeveral && `${nameOf(account)}\u00a0· `}
+                <span className='text-attention'>
+                  {hasSeveral ? 'up to' : 'Up to'} {shortDate(through, now)}
+                </span>
               </span>
-            </span>
+            </LineWords>
           </BankLine>
         ))}
       {connection && candidates.length > 0 && (

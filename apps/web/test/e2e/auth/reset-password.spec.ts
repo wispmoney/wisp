@@ -169,7 +169,10 @@ test.describe('Password Reset', () => {
       const url = '**/auth/reset-password/request';
       await rateLimited(page, url, {times: 1});
       await resend.press('Enter');
-      await expectSaidOnce(page, failureAtButton(page, 'Too many requests. Wait 30 seconds.'));
+      await expectSaidOnce(
+        page,
+        failureAtButton(page, 'Too many requests. Try again in 30 seconds.'),
+      );
       await loseConnection(page, url, {times: 1});
       await resend.press('Enter');
       await expectSaidOnce(page, failureAtButton(page, "Couldn't send the link. Try again."));
@@ -241,9 +244,6 @@ test.describe('Password Reset', () => {
       await resetPassword(page).setNewPassword(OTHER_PASSWORD);
       await expect(
         page.getByRole('heading', {name: "This link doesn't work or has expired"}),
-      ).toBeVisible();
-      await expect(
-        page.getByText('Ask for a new password reset link to choose another password.'),
       ).toBeVisible();
       await page.getByRole('link', {name: 'Request a new link'}).click();
       await expectRequestForm(page);

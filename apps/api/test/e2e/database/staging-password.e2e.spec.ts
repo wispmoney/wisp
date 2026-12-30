@@ -7,7 +7,7 @@ import {createDisposableDatabase, dropDisposableDatabase} from '../../utils/disp
 const DATABASE = 'wisp_staging_password';
 const PASSWORD = 'Synthetic-stage-passphrase-42';
 
-type StoredAccount = {id: string; name: string; email: string; password: string};
+type StoredAccount = {id: string; email: string; password: string};
 
 describe('Staging account password reset', () => {
 	let staging: DataSource;
@@ -23,13 +23,12 @@ describe('Staging account password reset', () => {
 	});
 
 	const storeAccount = (label: string) =>
-		staging.query(`INSERT INTO "accounts" ("name", "email", "password") VALUES ($1, $2, 'not-a-real-hash')`, [
-			`Example ${label}`,
+		staging.query(`INSERT INTO "accounts" ("email", "password") VALUES ($1, 'not-a-real-hash')`, [
 			`${label}@example.test`,
 		]);
 
 	const storedAccounts = () =>
-		staging.query<StoredAccount[]>(`SELECT "id", "name", "email", "password" FROM "accounts" ORDER BY "email"`);
+		staging.query<StoredAccount[]>(`SELECT "id", "email", "password" FROM "accounts" ORDER BY "email"`);
 
 	it('gives the only account the new password and the generic staging identity', async () => {
 		await storeAccount('owner');
@@ -39,7 +38,7 @@ describe('Staging account password reset', () => {
 
 		const [after, ...others] = await storedAccounts();
 		expect(others).toEqual([]);
-		expect(after).toMatchObject({id: before.id, name: '', email: 'verified@test.com'});
+		expect(after).toMatchObject({id: before.id, email: 'verified@test.com'});
 		expect(await argon2.verify(after.password, PASSWORD)).toBe(true);
 	});
 

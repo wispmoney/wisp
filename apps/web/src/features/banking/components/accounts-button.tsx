@@ -55,8 +55,12 @@ function AccountGroups({
   const listNames = useListNames(names);
   const listed = groups(listNames);
   const isNaming = listed.some(({accounts}) => accounts.some(({name}) => name === undefined));
+  const last = listed[listed.length - 1];
   return (
-    <div aria-busy={isNaming || undefined}>
+    <div
+      aria-busy={isNaming || undefined}
+      data-ends-in-rows={last?.note || last?.action ? undefined : ''}
+    >
       {listed.map((group, i) => (
         <AccountGroup key={i} {...group} isNaming={isNaming} onLeave={onLeave} />
       ))}

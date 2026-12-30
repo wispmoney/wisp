@@ -19,8 +19,14 @@ import {
   useGetAllBankConnections,
 } from '@/features/banking/api/use-get-all-bank-connections';
 import {AllHiddenMessage} from '@/features/banking/components/all-hidden-message';
-import {FirstFetchFailedMessage} from '@/features/banking/components/first-fetch-failed';
-import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
+import {
+  FirstFetchFailedMessage,
+  SaysFirstFetchFailed,
+} from '@/features/banking/components/first-fetch-failed';
+import {
+  FirstFetchMessage,
+  SaysFirstFetchLate,
+} from '@/features/banking/components/first-fetch-message';
 import {accountCoverage, banksInNeed} from '@/features/banking/utils/account-freshness';
 import {groupAccounts, importedBesideSync} from '@/features/banking/utils/account-groups';
 import type {BalanceRange} from '@/features/banking/utils/balance-range';
@@ -38,6 +44,7 @@ import {
   ReportingCurrencySetup,
 } from '@/features/reporting-currency/components/reporting-currency-setup';
 import {useCurrencyNote} from '@/features/reporting-currency/hooks/use-currency-note';
+import {useChangePage} from '@/hooks/use-change-page';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useIsInTime} from '@/hooks/use-is-in-time';
 import {useKnownSize} from '@/hooks/use-known-size';
@@ -83,6 +90,7 @@ function Accounts({search}: AccountsPageProps) {
   const {result, accountId, join: joinFor, day} = search;
   const range: BalanceRange = search.range ?? '1y';
   const navigate = useNavigate({from: '/accounts/'});
+  const changePage = useChangePage<'/accounts/'>();
   const router = useRouter();
   const queryClient = useQueryClient();
   const {bankConnections, ...query} = useGetAllBankConnections();
@@ -154,6 +162,7 @@ function Accounts({search}: AccountsPageProps) {
   );
   const state = usePageState({
     ...currency,
+    now,
     hasData: isRead ? hasReceived : undefined,
   });
   const waits = isPending || (isRead && state.is === 'unread');
@@ -162,22 +171,30 @@ function Accounts({search}: AccountsPageProps) {
   const failed = connections.filter((one) => isConnectedBank(one) && failedFirstFetch(one));
   const isFailureNamed =
     failed.length > 0 && ['data', 'bankFailed'].includes(withoutCurrency(state).is);
-  const isMainMessage = !waits && (isMessageAlone(state) || (isBlank && !isFirstFetch));
+  const isLate = state.is === 'firstFetch' && state.isLate;
+  const isSaidByBanks = bankSync && (isLate || state.is === 'bankFailed');
+  const isMainMessage =
+    !waits && (isMessageAlone(state) || (isBlank && !isFirstFetch)) && !isSaidByBanks;
   const isAlone = isMainMessage && isBlank;
-  const isOutline = isFirstFetch && !isMainMessage;
+  const isOutline = isFirstFetch && (waits || !isLate);
   const isAsking = Boolean(currency.settings && asksForCurrency(currency.settings));
   usePageContent(
-    isRead && !waits && (!isMainMessage || isAsking) && !isAlone && !isOutline && !recalculating,
+    isRead &&
+      !waits &&
+      (!isMainMessage || isAsking) &&
+      !isAlone &&
+      !isOutline &&
+      !isLate &&
+      !recalculating,
   );
-  const bankFailure = isFailureNamed && (
-    <FirstFetchFailedMessage page='accounts' connections={failed} />
+  const bankFailure = isFailureNamed && !bankSync && (
+    <FirstFetchFailedMessage page='accounts' connections={failed} now={now} />
   );
   const message = () => {
-    if (waits) return undefined;
+    if (waits || isSaidByBanks) return undefined;
     if (state.is === 'firstFetch')
-      return <FirstFetchMessage page='accounts' connections={state.connections} />;
-    if (state.is === 'bankFailed')
-      return <FirstFetchFailedMessage page='accounts' connections={state.connections} />;
+      return <FirstFetchMessage page='accounts' connections={state.connections} now={now} />;
+    if (state.is === 'bankFailed') return bankFailure;
     if (state.is === 'allHidden') return <AllHiddenMessage page='accounts' />;
     if (isBlank && isFailureNamed) return bankFailure;
     if (isBlank || state.is === 'nothing') return <AddFirstData page='accounts' />;
@@ -195,7 +212,7 @@ function Accounts({search}: AccountsPageProps) {
   const [alreadyOpen] = useState(!router.state.resolvedLocation);
   const pickedDay = usePickedDay(day);
   const onRange = (next: BalanceRange) =>
-    void navigate({
+    void changePage({
       search: (prev) => ({...prev, range: next === '1y' ? undefined : next, day: undefined}),
       state: withoutOpener,
       replace: true,
@@ -246,11 +263,11 @@ function Accounts({search}: AccountsPageProps) {
         isAsking={isAsking}
         recalculating={recalculating}
         bankFailure={state.is !== 'bankFailed' && bankFailure}
-        isFailureNamed={isFailureNamed}
         hasNothingYet={!hasReceived}
         connections={connections}
         isPending={waits}
         awaitsCoverage={awaitsCoverage}
+        coveredFrom={(account) => accountCoverage(coverage, account).coveredFrom}
         coveredThrough={(account) => accountCoverage(coverage, account).coveredThrough}
         bankSync={bankSync}
         now={now}
@@ -278,6 +295,8 @@ function Accounts({search}: AccountsPageProps) {
               ) : (
                 <MessageAbove>{message()}</MessageAbove>
               )}
+              {isFailureNamed && bankSync && <SaysFirstFetchFailed connections={failed} />}
+              {isLate && bankSync && <SaysFirstFetchLate connections={state.connections} />}
               {!isAlone && list()}
             </UnderTitleRow>
           }

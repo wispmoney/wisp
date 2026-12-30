@@ -27,10 +27,15 @@ const allowanceText = ({
   dailyRefill,
 }: Pick<Allowance, 'left' | 'max' | 'dailyRefill'>) => {
   const more = `The AI can categorize ${left.toLocaleString()} more.`;
-  if (left >= max) return more;
-  return `${more} Every day ${dailyRefill.toLocaleString()} are added, up to ${max.toLocaleString()}.`;
+  const refill = dailyRefill.toLocaleString();
+  if (left >= max) return `${more} Once you use some, ${refill} are added every day.`;
+  return `${more} Every day ${refill} are added, up to ${max.toLocaleString()}.`;
 };
 const USUAL_ALLOWANCE = {left: 19_999, max: 20_000, dailyRefill: 100};
+const usedAndFull = (allowance: typeof USUAL_ALLOWANCE) => [
+  allowanceText({...allowance, left: allowance.max - 1}),
+  allowanceText({...allowance, left: allowance.max}),
+];
 const USUAL_WAITING = 19_999;
 
 export function AiCategorizationSetting() {
@@ -97,8 +102,9 @@ function AllowanceRoom() {
   const waiting = waitingText(Math.max(useWaiting(), USUAL_WAITING));
   return (
     <div className={cn('grid *:col-start-1 *:row-start-1', ALLOWANCE)}>
-      <Room words={`${allowanceText(USUAL_ALLOWANCE)} ${waiting}`} />
-      <Room words={`${allowanceText(data)} ${waiting}`} />
+      {[USUAL_ALLOWANCE, data].flatMap(usedAndFull).map((words, index) => (
+        <Room key={index} words={`${words} ${waiting}`} />
+      ))}
       <div className={FAILED_LINE}>
         <FailedLineRoom title={LOAD_FAILED} />
         <Room words={waiting} />

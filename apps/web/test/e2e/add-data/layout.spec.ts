@@ -49,6 +49,7 @@ import {
   expectTextInside,
   expectTheme,
   storeTheme,
+  wheelIntoView,
 } from '../../utils/layout';
 
 const LONG_BANK = {
@@ -613,7 +614,21 @@ test.describe('Add data', () => {
     }
     await opener.click();
     const sheet = page.getByRole('dialog', {name: 'What happens with your data'});
+    const stillAi = sheet.getByText(
+      'Finding merchants and reading unknown files still use AI. For a merchant it gets no amounts or dates. From a file it gets the column headings and a few rows with the contents masked.',
+      {exact: true},
+    );
+    const whatAiDoes = await boxOf(sheet.getByText(/^It sorts transactions into categories/));
+    expect((await boxOf(stillAi)).y).toBeGreaterThan(whatAiDoes.y + whatAiDoes.height);
     await expect(sheet).toContainText('Questions? Write to support@wispmoney.com.');
+    for (const width of [1480, 390]) {
+      await page.setViewportSize({width, height: 900});
+      await animationsSettled(sheet);
+      const questions = sheet.getByText(/^Questions\?/);
+      await wheelIntoView(page, questions);
+      const [box, last] = [await boxOf(sheet), await boxOf(questions)];
+      expect(box.y + box.height - last.y - last.height).toBeCloseTo(last.x - box.x, 0);
+    }
     await expect(sheet.getByRole('link', {name: 'Privacy notice'})).toHaveAttribute(
       'href',
       '/privacy',

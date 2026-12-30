@@ -206,6 +206,18 @@ for (const context of CONTEXTS) {
     expect(failures.filter(({ratio, min}) => ratio < min)).toEqual([]);
   });
 
+  test(`a tag's name stands out on the label it keeps while its row is pressed: ${contextName(context)}`, () => {
+    const label = mixed(
+      designLookup('--color-label-fill', context).replace(
+        'transparent',
+        'var(--color-row-selected)',
+      ),
+      context,
+      (variable) => designColour(variable.replace('color-', ''), context),
+    );
+    expect(contrast(designColour('ink-soft', context), label)).toBeGreaterThanOrEqual(TEXT);
+  });
+
   test(`a tag's label is as strong on every tinted row as on the page: ${contextName(context)}`, () => {
     const strengths = tagGrounds.map(({name, row, label}) => ({name, by: contrast(label, row)}));
     const onPage = strengths[0].by;

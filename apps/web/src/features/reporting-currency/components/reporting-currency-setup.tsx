@@ -9,6 +9,7 @@ import {usePageQuestion} from '@/components/shared/page-status';
 import {WaitingMessage} from '@/components/shared/waiting-message';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureReport} from '@/hooks/use-failure-report';
+import {currencyLabel} from '@/utils/currency-names';
 import {currencyOptions} from '@/utils/currency-options';
 import {CURRENCY_SEARCH} from '@/utils/currency-search';
 import {listed} from '@/utils/listed';
@@ -71,6 +72,7 @@ function Setup({settings}: {settings: ReportingCurrency}) {
             label='Main currency'
             placeholder='Choose a currency'
             value={selected}
+            shown={selected === null ? undefined : currencyLabel(selected)}
             options={currencyOptions(settings)}
             search={CURRENCY_SEARCH}
             busy={isPending}

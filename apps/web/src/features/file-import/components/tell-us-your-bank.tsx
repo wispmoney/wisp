@@ -45,7 +45,9 @@ export function TellUsYourBankStep({bankId, onSent}: {bankId: PickedBankId; onSe
   const typesId = useId();
   const [draft, setDraft] = useState(() => firstDraft(bankId));
   const {sendBankRequest, isPending} = useBankRequest();
-  const {failed, inPlace, attempt} = useFailureInPlace("Couldn't send this. Try again.");
+  const {failed, inPlace, attempt} = useFailureInPlace("Couldn't send this. Try again.", {
+    canSendAgain: true,
+  });
   const {country, fileTypes} = draft;
   const bankName = bankNameSpelling(draft.bankName);
   const request = bankName.length > 0 && country !== null ? {bankName, country, fileTypes} : null;

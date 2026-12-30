@@ -1,17 +1,16 @@
-import type {BankAccount} from '@wisp/contracts';
-
 import {EmptyText} from '@/components/core/empty-text';
 import {HoldRoom} from '@/components/core/hold-room';
 import {ResetButton} from '@/features/banking/components/figure-beside-reset';
 import {useHasLine} from '@/features/banking/hooks/use-has-line';
-import {accountBalance} from '@/features/banking/utils/account-groups';
+import {type AccountEntry, accountBalance} from '@/features/banking/utils/account-groups';
 import type {BalanceRange} from '@/features/banking/utils/balance-range';
+import {useLocalDate} from '@/hooks/use-local-date';
 import {usePickedDay} from '@/hooks/use-picked-day';
 import {useKeepInEntry, useShownEntry} from '@/hooks/use-shown-entry';
 import {longestOf} from '@/utils/figure-text';
 import {centsMoney, toCents} from '@/utils/money';
 
-import {hasLineOf} from '../utils/balance-readings';
+import {hasLineOf, isKnownFromToday} from '../utils/balance-readings';
 import {useBalanceOverTime} from './use-balance-over-time';
 
 declare module '@tanstack/react-router' {
@@ -22,7 +21,9 @@ declare module '@tanstack/react-router' {
 
 const PART = 'account-balance';
 
-export function useAccountChart(account: BankAccount) {
+export function useAccountChart(entry: AccountEntry, coveredFrom: string | null | undefined) {
+  const {account} = entry;
+  const today = useLocalDate();
   const keep = useKeepInEntry();
   const {accountLine} = useShownEntry();
   const saved = accountLine?.accountId === account.id ? accountLine : undefined;
@@ -50,6 +51,7 @@ export function useAccountChart(account: BankAccount) {
     counted,
     onlyAccount: account.id,
     isWaiting: !hasLine,
+    isKnownFromToday: isKnownFromToday(entry, coveredFrom, today),
   });
   const figureOf = (cents: number | null) =>
     cents === null ? '—' : centsMoney(cents, account.currency);

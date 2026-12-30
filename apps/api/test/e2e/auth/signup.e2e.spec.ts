@@ -495,7 +495,7 @@ describe('AuthController - Signup', () => {
 					expect(body).toEqual({
 						statusCode: 429,
 						code: TOO_MANY_REQUESTS_CODE,
-						message: 'Too many requests. Try again in about 1 minute.',
+						message: 'Too many requests. Try again in 1 minute.',
 						retryAfterSeconds: expect.any(Number),
 					} satisfies TooManyRequestsError);
 
@@ -507,7 +507,7 @@ describe('AuthController - Signup', () => {
 
 				for (let refused = 0; refused < 2; refused++)
 					expect((await resend(credentials.email).expect(429)).body.message).toBe(
-						'Too many requests. Try again in about 24 hours.',
+						'Too many requests. Try again in 24 hours.',
 					);
 
 				await EmailUtils.clearEmails(mailpitApiUrl);

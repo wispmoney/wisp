@@ -1,6 +1,7 @@
 import {type Locator, type Page, expect} from '@playwright/test';
 
 import {holdRequests} from './api-mocks';
+import {nextFrames} from './bank-refresh';
 import {SAVED_DATA_KEY} from './saved-data';
 
 export const MAIN_CODE = '**/assets/index-*.js';
@@ -29,6 +30,7 @@ export async function openBeforeCode(page: Page, address: string) {
   await page.goto(address, {waitUntil: 'commit'});
   await expect(openingFrame(page).frame).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.fonts.status)).toBe('loaded');
+  await nextFrames(page);
   return release;
 }
 

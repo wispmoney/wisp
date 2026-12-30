@@ -3,14 +3,14 @@ import type {ReactNode} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {spendingQueryOptions} from '@/features/banking/api/use-spending-reading';
-import {MissingDays} from '@/features/banking/components/missing-days';
+import {CoverNote} from '@/features/banking/components/cover-note';
 import {PeriodReading, type ReadingWords} from '@/features/banking/components/period-reading';
 import {Comparison, DeltaBone} from '@/features/banking/components/spending-comparison';
 import type {Against} from '@/features/banking/utils/against';
 import {reportLineRoom} from '@/features/banking/utils/line-room';
 import {noTotal} from '@/features/banking/utils/missing-rates';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
-import {missingOn} from '@/features/banking/utils/scope-notes';
+import {joinedInside, missingOn} from '@/features/banking/utils/scope-notes';
 import {comparedPeriod, nameUntil, totalColumn} from '@/features/banking/utils/shown-period';
 import {comparedPace, flowLinks, newAccountsOf} from '@/features/banking/utils/spending-days';
 import {uncomparedIn} from '@/features/banking/utils/uncompared';
@@ -136,21 +136,22 @@ export function FlowReading({flow, ...figures}: ReadingProps & {flow: Flow}) {
     if (!day || !reading.counted) return `No data for ${period.name} yet`;
     if (!day.known) {
       const days = missingOn(pace.scope.missingDays, day.date);
-      if (days.length > 0) return <MissingDays days={days} on={day.date} names={notes.names} />;
+      if (days.length > 0)
+        return <CoverNote missingDays={days} on={day.date} names={notes.names} />;
       return `No data for ${longDayLabel(day.date)}`;
     }
-    if (isUnfinished && through)
-      return (
-        <UnfinishedNote
-          text={
-            period.isRunning
-              ? comparedOnceEnded(period)
-              : `Your data ends on ${longDayLabel(through)}`
-          }
-          missingDays={pace.scope.missingDays}
-          names={notes.names}
-        />
+    if (isUnfinished && through) {
+      const covered = {
+        missingDays: pace.scope.missingDays,
+        newAccounts: joinedInside(pace.scope),
+        names: notes.names,
+      };
+      return period.isRunning ? (
+        <UnfinishedNote text={comparedOnceEnded(period)} {...covered} />
+      ) : (
+        <CoverNote {...covered} />
       );
+    }
     const isOnlyTheTotal =
       against.value === 'usual' && reading.comparison === 'compared' && day !== reading.counted;
     const settled = isOnlyTheTotal ? 'only-the-total' : undefined;

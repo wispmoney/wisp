@@ -196,6 +196,7 @@ export const BANK_LIST: readonly Bank[] = [
 			website: [
 				'In Handelsbanken internet banking, export your transactions (up to 12 months back) in the file type below.',
 			],
+			address: 'https://www.handelsbanken.nl/',
 			file: 'MT940 or CAMT.053',
 		},
 	},
@@ -315,7 +316,7 @@ export const BANK_LIST: readonly Bank[] = [
 		formats: ['camt053'],
 		exportSteps: {
 			website: [
-				'Log in to GLS Onlinebanking.',
+				'Log in to GLS Onlinebanking on the web.',
 				'Click "Banking&Verträge" (banking and contracts), then "Start".',
 				'Choose the account and open "Umsätze" (transactions).',
 				'Click the arrow icon ("Pfeil").',
@@ -333,7 +334,7 @@ export const BANK_LIST: readonly Bank[] = [
 		formats: [],
 		exportSteps: {
 			website: [
-				'Log in to online banking with your "Anmeldename" (login name) and PIN.',
+				'Log in to online banking on the web with your "Anmeldename" (login name) and PIN.',
 				'In the "Finanzstatus" (financial status), choose the account\'s "Umsatzabfrage" (transaction search).',
 				'Choose the period and export the transactions in the file type below.',
 			],
@@ -349,7 +350,7 @@ export const BANK_LIST: readonly Bank[] = [
 		formats: [],
 		exportSteps: {
 			website: [
-				'Log in to OnlineBanking with your VR-NetKey and PIN.',
+				'Log in to OnlineBanking on the web with your VR-NetKey and PIN.',
 				"Open the account's transactions.",
 				'Click the three grey dots, choose "Export", then CSV.',
 			],
@@ -395,7 +396,7 @@ export const BANK_LIST: readonly Bank[] = [
 		formats: [],
 		exportSteps: {
 			website: [
-				'Log in to online banking with your access data and BestSign.',
+				'Log in to online banking on the web with your access data and BestSign.',
 				'Choose the account in the "Finanzübersicht" (financial overview).',
 				'Click "Filtern" (filter), set "Von" and "Bis" (from and to), then click "Anwenden" (apply).',
 				'Download the filtered transactions as CSV.',
@@ -489,7 +490,7 @@ export const BANK_LIST: readonly Bank[] = [
 		formats: [],
 		exportSteps: {
 			website: [
-				"In online banking, open the account's transaction list and download it as CSV. Downloads may reach back only 30 days.",
+				"In online banking on the web, open the account's transaction list and download it as CSV. Downloads may reach back only 30 days.",
 			],
 			file: 'CSV',
 		},
@@ -569,6 +570,7 @@ export const BANK_LIST: readonly Bank[] = [
 				'Log in to online banking and open the account movements.',
 				'Choose the period and download the movements as a file. The name of the button may differ.',
 			],
+			address: 'https://www.credit-agricole.it/',
 			file: 'CSV',
 		},
 	},
@@ -739,7 +741,7 @@ export const BANK_LIST: readonly Bank[] = [
 		formats: [],
 		exportSteps: {
 			website: [
-				'Log in to AIB Internet Banking.',
+				'Log in to AIB Internet Banking on the web.',
 				'Open the historical transactions search and choose the period, up to two years back.',
 				'Click "Export" on the results page and save the CSV file.',
 			],
@@ -891,16 +893,17 @@ export const BANK_LIST: readonly Bank[] = [
 	},
 	{
 		id: 'santander-pl',
-		name: 'Santander Bank Polska',
+		name: 'Erste Bank Polska (Santander)',
 		country: 'PL',
 		status: 'unverified',
 		layouts: [],
 		formats: [],
 		exportSteps: {
 			website: [
-				"In Santander internet banking, open the account's transactions.",
+				"Log in to internet banking on the web and open the account's transactions.",
 				'Export them as CSV, up to three months at a time. The name of the button may differ.',
 			],
+			address: 'https://www.erste.pl/',
 			file: 'CSV',
 		},
 	},

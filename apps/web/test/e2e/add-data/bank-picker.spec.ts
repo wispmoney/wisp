@@ -46,8 +46,6 @@ const UNTESTED =
   "Files from this bank haven't been tested yet. You may have to check the columns once.";
 const DONT_SAVE_IN_EXCEL =
   "If you open the file in Excel, don't save it. Excel can change the dates.";
-const ONLY_ON_WEBSITE =
-  "You download the file from your bank's website, which is easiest on a computer.";
 const LOGO =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABpfZFQAAAAABJRU5ErkJggg==';
 
@@ -147,12 +145,6 @@ test.describe('the bank picker in Add data', () => {
     await bankSearch.fill('banque populaire');
     await sheet.getByRole('option', {name: 'Banque Populaire'}).click();
     await expect(sheet.getByText('Money (.ofx)')).toBeVisible();
-    await expect(sheet.getByText(ONLY_ON_WEBSITE)).toHaveCount(0);
-
-    await back.click();
-    await bankSearch.fill('la banque postale');
-    await sheet.getByRole('option', {name: 'La Banque Postale'}).click();
-    await expect(sheet.getByText(ONLY_ON_WEBSITE)).toBeVisible();
   });
 
   test('from 1000px only the list scrolls, at one height for every country and search, and Back returns to its place; a low window scrolls the page', async ({
@@ -618,10 +610,10 @@ test.describe('the bank picker in Add data', () => {
     const name = root.getByLabel('Bank name');
     await name.fill('Example Regional Bank');
     await name.press('Enter');
-    await expect(alert).toHaveText("Couldn't confirm it. Check it before you try again.");
+    await expect(alert).toHaveText("Couldn't confirm it. You can send it again.");
     expect(lost).toHaveLength(1);
     await name.press('Enter');
-    await expect(alert).toHaveText('Too many requests. Wait 30 seconds.');
+    await expect(alert).toHaveText('Too many requests. Try again in 30 seconds.');
     await context.setOffline(true);
     await name.press('Enter');
     await expect(alert).toHaveText("Can't reach Wisp. Try again in a moment.");

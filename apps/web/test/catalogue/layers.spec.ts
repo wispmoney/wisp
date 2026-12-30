@@ -14,6 +14,7 @@ import {
   expectPressableAcross44px,
   outOfReach,
   swipeDrawerDown,
+  wheelIntoView,
 } from '../utils/layout';
 import {expectPointers} from '../utils/mouse-pointer';
 import {toasts} from '../utils/toasts';
@@ -66,8 +67,7 @@ const LAYER_OPENERS = [
   ],
   ...['select-field', 'select-field-long', ...DIALOG_OPENERS],
 ];
-const comes = (opener: string, width: string) =>
-  width === 'phone' && !DIALOG_OPENERS.includes(opener) ? 'from below' : 'unseen';
+const comes = (width: string) => (width === 'phone' ? 'from below' : 'unseen');
 
 const widest: Record<string, number> = {phone: PHONE.width, wide: 1440};
 
@@ -220,7 +220,7 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
           const frames = await pressAndWatch(page, opener);
           const last = frames[frames.length - 1];
           const what = `${time} time`;
-          expect(entryOf(frames[0], viewport.height), what).toBe(comes(opener, name));
+          expect(entryOf(frames[0], viewport.height), what).toBe(comes(name));
           expect(last.opacity, what).toBe(1);
           expect(last.top, what).toBeLessThan(viewport.height);
           expect(
@@ -241,6 +241,15 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
       expect(entryOf(inWindow[0], viewport.height)).toBe('in place');
       expect(new Set(inWindow.map(({opacity}) => opacity))).toEqual(new Set([1]));
       await expect(title(page)).toBeFocused();
+    });
+
+    test("a menu's last row is nearer the foot than the sides, like its fill", async ({page}) => {
+      await openCatalogue(page);
+      await page.locator('[data-sample="menu-open"]').click();
+      const last = layer(page).getByRole('button').last();
+      await wheelIntoView(page, last);
+      const [box, row] = [await boxOf(layer(page)), await boxOf(last)];
+      expect(box.y + box.height - row.y - row.height).toBeLessThan(row.x - box.x);
     });
 
     test('the actions menu chooses by keyboard and returns focus to its button', async ({page}) => {

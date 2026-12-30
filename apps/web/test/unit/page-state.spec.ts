@@ -1,4 +1,4 @@
-import type {BankConnection} from '@wisp/contracts';
+import {type BankConnection, SYNC_BROKEN_AFTER_MS} from '@wisp/contracts';
 import {describe, expect, test} from 'vitest';
 
 import {arrivalOf, hasOnlyHiddenAccounts} from '../../src/features/banking/utils/first-fetch';
@@ -31,6 +31,7 @@ const failure = {error: new Error('Example'), retry: () => undefined};
 const offline = {error: new Error('Offline'), retry: () => undefined};
 
 const READ: PageFacts = {
+  now: Date.now(),
   banks: [synced],
   areAllHidden: false,
   banksFailure: undefined,
@@ -194,9 +195,18 @@ describe('what a page shows, from what is read so far', () => {
     expect(pageStateOf({...READ, ...facts}).is).toBe(state);
   });
 
+  test('a first fetch turns late at the moment the page counts with, a day after the bank was added', () => {
+    const createdAt = '2026-01-01T09:00:00Z';
+    const banks = [bank({createdAt})];
+    const stateAfter = (age: number) =>
+      pageStateOf({...READ, banks, hasData: false, now: Date.parse(createdAt) + age});
+    expect(stateAfter(SYNC_BROKEN_AFTER_MS - 1)).toMatchObject({is: 'firstFetch', isLate: false});
+    expect(stateAfter(SYNC_BROKEN_AFTER_MS)).toMatchObject({is: 'firstFetch', isLate: true});
+  });
+
   test('a waiting message names only the banks that are still on their first fetch', () => {
     const state = pageStateOf({...READ, banks: [synced, queued], hasData: false});
-    expect(state).toEqual({is: 'firstFetch', isLate: false, connections: [queued]});
+    expect(state).toEqual({is: 'firstFetch', isLate: false, connections: [queued], now: READ.now});
     expect(pageStateOf({...READ, banks: [silent], hasData: false})).toMatchObject({isLate: true});
     expect(pageStateOf({...READ, banks: [silent, queued], hasData: false})).toMatchObject({
       isLate: false,

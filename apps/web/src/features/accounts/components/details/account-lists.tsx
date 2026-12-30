@@ -1,5 +1,5 @@
 import type {BankAccount, BankImportSummary, BankTransaction} from '@wisp/contracts';
-import {type MouseEvent, useState} from 'react';
+import {type MouseEvent, useRef, useState} from 'react';
 
 import {Button, TextLink} from '@/components/core/button';
 import {EmptyText} from '@/components/core/empty-text';
@@ -10,6 +10,7 @@ import {PropertyGroup} from '@/components/core/property-row';
 import {RowLink} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {LoadingLabel} from '@/components/shared/loading';
+import {ShowRest} from '@/components/shared/show-rest';
 import {useListedAmounts} from '@/features/banking/api/use-listed-amounts';
 import {PaymentMark} from '@/features/banking/components/merchant-mark';
 import {drawTransaction} from '@/features/banking/components/transaction-drawing';
@@ -17,7 +18,6 @@ import {shortDate} from '@/features/banking/utils/account-freshness';
 import {ImportRow} from '@/features/file-import/components/imports-list';
 import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useHeldFailure} from '@/hooks/use-held-failure';
-import {formatCount} from '@/utils/count';
 
 import {RECENT_TRANSACTIONS, type useAccountTransactions} from '../../api/use-account-transactions';
 
@@ -113,14 +113,14 @@ export function AccountImports({
 }) {
   const [isWhole, setIsWhole] = useState(false);
   const shown = imports?.slice(0, isWhole ? undefined : IMPORTS_SHOWN) ?? [];
-  const more = (imports?.length ?? 0) - shown.length;
+  const rows = useRef<HTMLUListElement>(null);
   const list = () => {
     if (failure)
       return <FailedLoad titleAs='h3' title="Couldn't load your imports" failure={failure} />;
     if (!imports) return null;
     if (imports.length === 0) return <EmptyText title='No imports yet' />;
     return (
-      <ul className='@container/rows flex flex-col'>
+      <ul ref={rows} className='@container/rows flex flex-col'>
         {shown.map((summary) => (
           <li key={summary.id}>
             <ImportRow
@@ -143,11 +143,11 @@ export function AccountImports({
       }
     >
       {list()}
-      {more > 0 && (
-        <Button variant='text' className='self-start' onClick={() => setIsWhole(true)}>
-          Show {formatCount(more)} more
-        </Button>
-      )}
+      <ShowRest
+        count={(imports?.length ?? 0) - shown.length}
+        list={rows}
+        onShow={() => setIsWhole(true)}
+      />
     </PropertyGroup>
   );
 }

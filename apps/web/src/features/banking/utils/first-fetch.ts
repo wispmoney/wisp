@@ -14,8 +14,8 @@ export function isOnFirstFetch(connection: BankConnection) {
   );
 }
 
-export const isArriving = (connection: BankConnection) =>
-  isOnFirstFetch(connection) && !isSyncBroken(connection);
+export const isArriving = (connection: BankConnection, now: number) =>
+  isOnFirstFetch(connection) && !isSyncBroken(connection, now);
 
 export const failedFirstFetch = (connection: BankConnection) =>
   !isFileConnection(connection) &&
@@ -52,13 +52,14 @@ export const bankNamesOf = (connections: readonly BankConnection[]) => [
 export const firstFetchFailure = (connections: readonly BankConnection[]) =>
   `Couldn't get transactions from ${listed(bankNamesOf(connections))}`;
 
-export function firstFetchAdvice(connections: readonly BankConnection[], place: string) {
-  const ended = bankNamesOf(connections.filter(isReauthorizationRequired));
-  const retried = bankNamesOf(connections.filter((one) => !isReauthorizationRequired(one)));
+export function firstFetchAdvice(connections: readonly BankConnection[], now: number) {
+  const hasEnded = (connection: BankConnection) => isReauthorizationRequired(connection, now);
+  const ended = bankNamesOf(connections.filter(hasEnded));
+  const retried = bankNamesOf(connections.filter((one) => !hasEnded(one)));
   if (ended.length === 0) return undefined;
   if (retried.length === 0)
-    return `Access has ended. Reconnect the ${ended.length > 1 ? 'banks' : 'bank'} ${place}.`;
-  return `Reconnect ${listed(ended)} ${place}. Wisp tries ${listed(retried)} again on its own.`;
+    return `Access has ended. Reconnect the ${ended.length > 1 ? 'banks' : 'bank'} in Accounts.`;
+  return `Reconnect ${listed(ended)} in Accounts. Wisp keeps trying ${listed(retried)}.`;
 }
 
 export const hasReceivedNothing = (connections: readonly BankConnection[]) =>

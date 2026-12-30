@@ -15,7 +15,7 @@ import {requestsAnswered} from './clock';
 import {EXAMPLE_IBAN} from './statement-files';
 
 export const BANK = 'Example Bank';
-export const QUESTION = 'Join accounts you already import?';
+export const QUESTION = 'Same account twice?';
 
 export const rows = (count: number, from: string, through: string): TestBankTransactionInput[] =>
   [from, ...Array<string>(Math.max(count - 2, 0)).fill('2025-05-01'), through]
@@ -79,7 +79,7 @@ export async function sameAccountTwice(
 export async function reviewAndJoin(page: Page) {
   await accountsPage(page).bank(BANK).getByRole('button', {name: 'Review'}).click();
   const {dialog} = joinDialog(page);
-  await dialog.getByRole('button', {name: 'Join 1 account'}).click();
+  await dialog.getByRole('button', {name: 'Join into Example Checking'}).click();
   await expect(dialog).toBeHidden();
 }
 

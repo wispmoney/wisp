@@ -1,5 +1,6 @@
 import {useQuery} from '@tanstack/react-query';
 import type {BankAccount, BankAccountJoinCandidate, BankConnection} from '@wisp/contracts';
+import {ArrowDown, FileUp, Unlink2} from 'lucide-react';
 import {type ReactNode, useEffect, useState} from 'react';
 
 import {Checkbox} from '@/components/core/checkbox';
@@ -8,6 +9,7 @@ import {FailedLoad} from '@/components/core/failed-load';
 import {FailureAboveButton} from '@/components/core/gives-way';
 import {HoldRoom} from '@/components/core/hold-room';
 import {Layer, type LayerProps} from '@/components/core/layer';
+import {Mark} from '@/components/core/mark';
 import {CommitButton} from '@/components/shared/commit-button';
 import {useAccountName} from '@/features/banking/api/use-account-names';
 import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
@@ -28,13 +30,7 @@ import {localDate} from '@/utils/month';
 
 import {useJoinAccounts} from '../api/use-join-accounts';
 import {joinCandidatesQueryOptions} from '../api/use-join-candidates';
-import {
-  type JoinChoices,
-  type JoinEntry,
-  chosenIn,
-  joinAnswer,
-  joinEntries,
-} from '../utils/join-choices';
+import {type JoinChoices, chosenIn, joinAnswer, joinEntries} from '../utils/join-choices';
 import {
   JOIN_FAILED,
   JOIN_QUESTION,
@@ -44,7 +40,6 @@ import {
 } from '../utils/join-copy';
 
 const APART = 'apart';
-const ASKED_ONCE = "You won't be asked again.";
 
 type JoinQuestionProps = Pick<LayerProps, 'panel' | 'opener' | 'onClose'> & {
   connection: BankConnection | undefined;
@@ -126,7 +121,6 @@ function Question({
   const entries = joinEntries(candidates);
   const answer = joinAnswer(entries, choices);
   const count = answer.join.length;
-  const leavesApart = entries.some((entry) => chosenIn(entry, choices) === null);
   const choose = (importedAccountId: string, syncedAccountId: string | null) => {
     giveWay();
     setChoices((current) => ({...current, [importedAccountId]: syncedAccountId}));
@@ -144,8 +138,6 @@ function Question({
     }
   };
   const canTryAgain = failure.failed && failure.inPlace.text !== JOIN_UNAVAILABLE;
-  const label = count === 0 ? 'Keep all apart' : `Join ${countLabel(count, 'account')}`;
-
   const nameOf = (account: BankAccount | undefined, otherwise: string) =>
     account ? accountName(account) : otherwise;
   const synced = (syncedAccountId: string) => {
@@ -159,6 +151,14 @@ function Question({
       detail: dotted(['Synced', account && accountSubline(account, name)]),
     };
   };
+  const isOne = entries.length === 1;
+  const label = () => {
+    const [pair] = answer.join;
+    if (!pair) return isOne ? 'Keep apart' : 'Keep all apart';
+    return isOne
+      ? `Join into ${synced(pair.syncedAccountId).title}`
+      : `Join ${countLabel(count, 'account')}`;
+  };
   return (
     <Layer
       open={open}
@@ -166,13 +166,7 @@ function Question({
       onClose={onClose}
       footer={
         <div className='flex w-full flex-col gap-2'>
-          <FailureAboveButton failure={failure.inPlace}>
-            <span role='status' className='block text-detail text-ink-quiet'>
-              <HoldRoom as='text' room={[ASKED_ONCE]}>
-                {leavesApart && ASKED_ONCE}
-              </HoldRoom>
-            </span>
-          </FailureAboveButton>
+          <FailureAboveButton failure={failure.inPlace} />
           <CommitButton
             busy={isPending}
             busyLabel={count === 0 ? 'Saving…' : 'Joining…'}
@@ -181,14 +175,15 @@ function Question({
             other={{label: 'Not now', onSelect: onClose}}
             onClick={() => void send()}
           >
-            {canTryAgain ? 'Try again' : label}
+            <span className='line-clamp-1'>{canTryAgain ? 'Try again' : label()}</span>
           </CommitButton>
         </div>
       }
       {...layer}
     >
       <p className='pb-4 text-copy text-pretty wrap-anywhere text-ink-soft'>
-        {`Joining turns the two into one account. Your imported transactions stay, and new ones come from ${connection.aspspName}. For days in both, the bank's transactions are kept, with your categories, notes and tags.`}
+        Joining turns the two into one account. For days in both, the bank&apos;s transactions are
+        kept, with your categories, notes and tags.
       </p>
       {readFailure && (
         <FailedLoad size='line' title="Couldn't load your accounts" failure={readFailure} />
@@ -198,34 +193,22 @@ function Question({
           const {importedAccountId, candidates: offered} = entry;
           const [first] = offered;
           const name = nameOf(accounts.get(importedAccountId), 'Imported account');
-          const imported = <Imported name={name} candidate={first} isRead={isRead} />;
-          const chosen = chosenIn(entry, choices);
+          const parts = {
+            name,
+            imported: <Imported name={name} candidate={first} isRead={isRead} />,
+            chosen: chosenIn(entry, choices),
+            busy: isPending,
+            locked: !isRead,
+            synced,
+            onChoose: (syncedAccountId: string | null) =>
+              choose(importedAccountId, syncedAccountId),
+          };
           return (
-            <li key={importedAccountId} className='py-2.5'>
+            <li key={importedAccountId} className='py-3.5'>
               {offered.length === 1 ? (
-                <Checkbox
-                  checked={chosen !== null}
-                  busy={isPending}
-                  locked={!isRead}
-                  tickBeside='first-line'
-                  onCheckedChange={(ticked) =>
-                    choose(importedAccountId, ticked ? first.syncedAccountId : null)
-                  }
-                >
-                  {imported}
-                  <Into {...synced(first.syncedAccountId)} match={first.match} />
-                </Checkbox>
+                <OneMatch candidate={first} {...parts} />
               ) : (
-                <SeveralMatches
-                  entry={entry}
-                  name={name}
-                  imported={imported}
-                  chosen={chosen}
-                  busy={isPending}
-                  locked={!isRead}
-                  synced={synced}
-                  onChoose={choose}
-                />
+                <SeveralMatches candidates={offered} {...parts} />
               )}
             </li>
           );
@@ -248,36 +231,74 @@ function Imported({
   const count = countLabel(candidate.importedTransactionCount, 'transaction');
   const line = `Imported${DOT}${count}${range ? `, ${range}` : ''}`;
   return (
-    <span className='block text-ink'>
-      <span className='block text-choice wrap-anywhere'>{name}</span>
-      <span className='block text-detail text-pretty text-ink-quiet'>
+    <Side
+      mark={<Mark size='bank' icon={<FileUp />} />}
+      title={name}
+      detail={
         <HoldRoom as='text' room={[line]}>
           {isRead ? line : `Imported${DOT}… transactions`}
         </HoldRoom>
-      </span>
-    </span>
+      }
+    />
   );
 }
 
-type Side = {mark: ReactNode; title: string; detail: string};
+type SideProps = {mark: ReactNode; title: string; detail: ReactNode};
 
-function Into({mark, title, detail, match}: Side & Pick<BankAccountJoinCandidate, 'match'>) {
+function Side({mark, title, detail}: SideProps) {
   return (
-    <span className='mt-2 flex items-center gap-2.5 text-ink'>
+    <div className='flex items-center gap-3 text-ink'>
       {mark}
-      <span className='min-w-0'>
-        <span className='block text-choice wrap-anywhere'>{title}</span>
-        <span className='block text-detail text-pretty text-ink-quiet'>{detail}</span>
-        <span className='block text-detail text-ink-quiet'>
-          {match === 'iban' ? 'Same IBAN' : 'Same bank and currency'}
-        </span>
-      </span>
-    </span>
+      <div className='min-w-0'>
+        <p className='text-choice wrap-anywhere'>{title}</p>
+        <p className='text-detail text-pretty text-ink-quiet'>{detail}</p>
+      </div>
+    </div>
   );
 }
 
-function SeveralMatches({
-  entry: {importedAccountId, candidates},
+function Direction({isJoined}: {isJoined: boolean}) {
+  return (
+    <p
+      className={cn(
+        'flex items-center gap-3 py-1.5 text-detail [&_svg]:size-4 [&_svg]:icon-stroke',
+        isJoined ? 'text-action' : 'text-ink-quiet',
+      )}
+    >
+      <span aria-hidden className='grid w-bank-mark shrink-0 place-items-center'>
+        {isJoined ? <ArrowDown /> : <Unlink2 />}
+      </span>
+      {isJoined ? 'Joins into' : 'Stays apart from'}
+    </p>
+  );
+}
+
+const APART_RESULT = "You won't be asked again.";
+const joinedResult = (name: string) =>
+  `${name} keeps its name and balance, and gets the transactions from your files.`;
+
+function Result({into, names}: {into: string | undefined; names: string[]}) {
+  return (
+    <p role='status' className='pt-1 text-detail text-pretty wrap-anywhere text-ink-soft'>
+      <HoldRoom as='text' room={[APART_RESULT, ...names.map(joinedResult)]}>
+        {into === undefined ? APART_RESULT : joinedResult(into)}
+      </HoldRoom>
+    </p>
+  );
+}
+
+type MatchProps = {
+  name: string;
+  imported: ReactNode;
+  chosen: string | null;
+  busy: boolean;
+  locked: boolean;
+  synced: (syncedAccountId: string) => SideProps & {detail: string};
+  onChoose: (syncedAccountId: string | null) => void;
+};
+
+function OneMatch({
+  candidate: {syncedAccountId, match},
   name,
   imported,
   chosen,
@@ -285,23 +306,52 @@ function SeveralMatches({
   locked,
   synced,
   onChoose,
-}: {
-  entry: JoinEntry;
-  name: string;
-  imported: ReactNode;
-  chosen: string | null;
-  busy: boolean;
-  locked: boolean;
-  synced: (syncedAccountId: string) => Side;
-  onChoose: (importedAccountId: string, syncedAccountId: string | null) => void;
-}) {
+}: MatchProps & {candidate: BankAccountJoinCandidate}) {
+  const {title, detail, mark} = synced(syncedAccountId);
+  const isJoined = chosen !== null;
+  return (
+    <div role='group' aria-label={`${name} and ${title}`}>
+      <div className={cn(busy && 'opacity-50')}>
+        {imported}
+        <Direction isJoined={isJoined} />
+        <Side
+          mark={mark}
+          title={title}
+          detail={dotted([detail, match === 'iban' ? 'Same IBAN' : 'Same bank and currency'])}
+        />
+      </div>
+      <div className='pt-2'>
+        <Checkbox
+          checked={isJoined}
+          busy={busy}
+          locked={locked}
+          onCheckedChange={(ticked) => onChoose(ticked ? syncedAccountId : null)}
+        >
+          Join these two
+        </Checkbox>
+      </div>
+      <Result into={isJoined ? title : undefined} names={[title]} />
+    </div>
+  );
+}
+
+function SeveralMatches({
+  candidates,
+  name,
+  imported,
+  chosen,
+  busy,
+  locked,
+  synced,
+  onChoose,
+}: MatchProps & {candidates: BankAccountJoinCandidate[]}) {
   return (
     <>
       <div className={cn(busy && 'opacity-50')}>
         {imported}
-        <p aria-hidden className='pt-2 text-detail text-ink-quiet'>
-          Join into
-        </p>
+        <div aria-hidden>
+          <Direction isJoined={chosen !== null} />
+        </div>
       </div>
       <ChoiceRows
         label={`Join ${name} into`}
@@ -313,9 +363,13 @@ function SeveralMatches({
             value: syncedAccountId,
             ...synced(syncedAccountId),
           })),
-          {value: APART, title: 'Keep apart'},
+          {value: APART, title: 'Keep apart', mark: <Mark size='bank' icon={<Unlink2 />} />},
         ]}
-        onValueChange={(value) => onChoose(importedAccountId, value === APART ? null : value)}
+        onValueChange={(value) => onChoose(value === APART ? null : value)}
+      />
+      <Result
+        into={chosen === null ? undefined : synced(chosen).title}
+        names={candidates.map(({syncedAccountId}) => synced(syncedAccountId).title)}
       />
     </>
   );

@@ -313,6 +313,9 @@ const STEPS_COLOUR = 'var(--color-ink)';
 const stepsPath = (tops: readonly number[], slot: number) =>
   tops.map((top, index) => `${index === 0 ? 'M0 ' : 'V'}${top} H${slot * (index + 1)}`).join(' ');
 
+const newestFirst = <Row,>(bars: PeriodBar[], rowOf: (bar: PeriodBar, at: number) => Row) =>
+  bars.map(rowOf).reverse();
+
 export function BarsTable({
   caption,
   by,
@@ -333,7 +336,7 @@ export function BarsTable({
         label={caption}
         names='short'
         head={[PERIODS[by].name, ...[...series, ...beside].map(({label}) => label)]}
-        rows={bars.map((bar, at) => ({
+        rows={newestFirst(bars, (bar, at) => ({
           key: bar.key,
           cells: [
             <DetailedName key='name' name={bar.tick} detail={stateOf(bar)} />,
@@ -362,7 +365,7 @@ export function BarsTable({
       columns={[...series.map(({label}) => label), ...(isCounted ? ['Transactions'] : [])]}
       longest={longestOf([money(0), usualText ?? '', ...texts].map((text) => ({text})))}
       rows={[
-        ...bars.map((bar) => ({
+        ...newestFirst(bars, (bar) => ({
           key: bar.key,
           name: bar.name,
           detail: stateOf(bar),

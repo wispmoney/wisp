@@ -40,42 +40,9 @@ for (const width of [320, 1000])
     });
     const page = await context.newPage();
     await openCatalogue(page, {sections: ['tabs']});
-    for (const sample of ['tabs', 'tabs-wrap', 'tabs-pairs', 'tabs-strip'])
+    for (const sample of ['tabs', 'tabs-wrap', 'tabs-pairs', 'tabs-strip', 'tabs-earlier'])
       await expectPressableAcross44px(
         page.locator(`[data-sample="${sample}"]`).getByRole('tablist'),
       );
     await context.close();
   });
-
-for (const width of [320, 1000])
-  for (const [text, atText] of [
-    ['usual', atUsualText],
-    ['150%', atLargeText],
-  ] as const)
-    test(`at ${width}px, the sign of something late stands behind its word, clear of the chosen tab, and moves no word, at ${text} text`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({width, height: 900});
-      await openCatalogue(page, {sections: ['tabs']});
-      const wordsIn = (sample: string) =>
-        page.locator(`[data-sample="${sample}"] [role="tablist"]`).evaluate((list) =>
-          [...list.querySelectorAll('[role="tab"] > span')].map((name) => {
-            const words = document.createRange();
-            words.selectNodeContents(name.firstChild!);
-            const {left, right} = words.getBoundingClientRect();
-            const start = list.getBoundingClientRect().left;
-            return {left: left - start, right: right - start};
-          }),
-        );
-      await atText(page, async () => {
-        const kinds = page.locator('[data-sample="tabs-alert"]').getByRole('tablist');
-        const {x: start} = await boxOf(kinds);
-        const sign = await boxOf(kinds.locator('svg'));
-        const chosen = await boxOf(kinds.getByRole('tab', {name: 'Income'}));
-        const words = await wordsIn('tabs-alert');
-        expect(sign.width).toBe(16);
-        expect(sign.x - start - words[0].right).toBeCloseTo(3, 0);
-        expect(chosen.x - sign.x - sign.width).toBeGreaterThanOrEqual(7.5);
-        expect(words).toEqual(await wordsIn('page-switch'));
-      });
-    });

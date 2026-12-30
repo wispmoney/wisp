@@ -127,6 +127,8 @@ export function FileImportSteps({
       <ChooseStep
         step={step}
         bankId={bankId}
+        hidesFileTypes={controller.hidesFileTypes}
+        onHidesFileTypes={controller.setHidesFileTypes}
         onChangeBank={followsBanks ? undefined : () => setStep({kind: 'bank'})}
         onFiles={(files) => void run(files, step.kind === 'choose' ? {from: step} : {})}
         onFolderUnread={controller.refuseFolder}
@@ -179,5 +181,12 @@ export function FileImportSteps({
       />
     );
   if (step.kind !== 'proposing') return null;
-  return <WorkingOutStep file={step.file} bankId={bankId} onCancel={controller.cancelProposal} />;
+  return (
+    <WorkingOutStep
+      file={step.file}
+      files={step.files}
+      bankId={bankId}
+      onCancel={controller.cancelProposal}
+    />
+  );
 }

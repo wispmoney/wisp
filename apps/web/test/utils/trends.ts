@@ -80,7 +80,7 @@ export function viewed(page: Page, view: keyof typeof VIEWS) {
       .filter({visible: true})
       .first(),
     figureLink: figure.getByRole('link', {name: / up to and including /}),
-    delta: paragraphs.filter({hasText: /\b(than|as|with|once|ends on|missing)\b/}),
+    delta: paragraphs.filter({hasText: /\b(than|as|with|once|missing)\b/}),
     chart: figure.getByRole('slider'),
     dayLink: figure.getByRole('link', {name: /^(On \d|Transactions, )/}),
   };
@@ -229,9 +229,9 @@ export const reportPlaces = async (page: Page) => {
 };
 
 export async function expectPeriodControlsFit(page: Page, width: number) {
-  const controls = page
-    .getByRole('main')
-    .getByRole('button', {name: /^(Previous (week|month|year|period)|Period, |Next |Accounts, )/});
+  const controls = page.getByRole('main').getByRole('button', {
+    name: /^(Previous (week|month|year|period)|Period, |Next |Filter by account)/,
+  });
   await expect(controls).toHaveCount(4);
   const boxes = await Promise.all((await allOf(controls)).map(boxOf));
   const ends = boxes.map((box) => box.x + box.width);

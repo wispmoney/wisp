@@ -12,6 +12,7 @@ import {toCents} from '@/utils/money';
 import type {BankTransactionSearchParams} from '../types/bank-transaction';
 import {periodDrill} from './drill-links';
 import type {Comparison, ReadingDay, ReadingDays} from './reading-days';
+import {joinedAccounts} from './scope-notes';
 
 export type SpendingDay = ReadingDay & {day: number};
 
@@ -42,7 +43,7 @@ export function newAccountsOf(pace: ScopedSpendingPace, against: SpendingCompari
   const {start, scope} = pace;
   const starts = comparedPace(pace, against)?.starts ?? [];
   const compareFrom = starts.reduce((first, day) => (day < first ? day : first), start);
-  return scope.newAccounts.filter(({coveredFrom}) => coveredFrom >= compareFrom);
+  return joinedAccounts(scope).filter(({coveredFrom}) => coveredFrom >= compareFrom);
 }
 
 export const ROOM_CENTS = 999_999_999;

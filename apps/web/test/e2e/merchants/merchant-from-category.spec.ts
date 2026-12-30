@@ -7,8 +7,9 @@ import {
   burgerPayment,
   fetchedToday,
 } from '../../data/merchant-bank-data.data';
-import {expect, merchantPanel, test} from '../../fixtures';
+import {expect, merchantPanel, test, transactionDetails} from '../../fixtures';
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
+import {mostLayersDuring} from '../../utils/layer-frames';
 import {
   allOf,
   animationsSettled,
@@ -96,6 +97,7 @@ async function openAndGoBack(page: Page, opened: Locator) {
   await opened.click();
   await expect(page).toHaveURL(/\/transactions\?.*transactionId=/);
   await expect(leftPage).toHaveCount(0);
+  await expect(transactionDetails(page).root).toBeVisible();
   await page.goBack();
   await expect(opened).toBeFocused();
 }
@@ -124,7 +126,7 @@ for (const width of [390, 999, 1280]) {
     }
   });
 
-  test(`at ${width}px a transaction opened from the merchant is returned to by Back, in the same place`, async ({
+  test(`at ${width}px a transaction opened from the merchant takes its place, and Back returns to it in the same place`, async ({
     page,
   }) => {
     await page.setViewportSize({width, height: 700});
@@ -134,7 +136,7 @@ for (const width of [390, 999, 1280]) {
     await wheelTo(details.root, opened);
     await animationsSettled(details.root);
     const place = await boxOf(opened);
-    await openAndGoBack(page, opened);
+    expect(await mostLayersDuring(page, () => openAndGoBack(page, opened))).toBe(1);
     await animationsSettled(details.root);
     expect(layoutShifts(place, await boxOf(opened))).toEqual([]);
     await expect(details.interval('Year')).toHaveAttribute('aria-selected', 'true');
@@ -219,30 +221,36 @@ test('a window that crosses 1000 px keeps the merchant open with its interval, a
   await expect(row).toBeFocused();
 });
 
-test('a merchant opened by its link is there at once, and closing it stays on the category', async ({
-  page,
-}) => {
-  const id = await merchantIdOf(page, BURGER);
-  await page.goto('/upcoming');
-  await page.goto(`${CATEGORY}&merchant=${id}`);
-  const details = merchantPanel(page);
-  await expect(details.name(BURGER)).toBeVisible();
-  await details.close.click();
-  await expect(details.root).toHaveCount(0);
-  await expect(page).toHaveURL(CATEGORY);
-  await expect(merchantRow(page)).toBeFocused();
-  await page.goBack();
-  await expect(page).toHaveURL('/upcoming');
-  await page.goForward();
+for (const width of [390, 1280]) {
+  test(`at ${width}px a merchant opened by its link is there before the list, and closing it stays on the category and puts the focus on its row once that is listed`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 844});
+    const id = await merchantIdOf(page, BURGER);
+    await page.goto('/upcoming');
+    const list = await holdRequests(page, /\/merchants\?/);
+    await page.goto(`${CATEGORY}&merchant=${id}`);
+    const details = merchantPanel(page);
+    await expect(details.name(BURGER)).toBeVisible();
+    await details.close.click();
+    await expect(details.root).toHaveCount(0);
+    await expect(page).toHaveURL(CATEGORY);
+    await expect(merchantRow(page)).toHaveCount(0);
+    list();
+    await expect(merchantRow(page)).toBeFocused();
+    await page.goBack();
+    await expect(page).toHaveURL('/upcoming');
+    await page.goForward();
 
-  await merchantRow(page).click();
-  await expect(details.name(BURGER)).toBeVisible();
-  await page.reload();
-  await expect(details.name(BURGER)).toBeVisible();
-  await details.close.click();
-  await expect(details.root).toHaveCount(0);
-  await expect(page).toHaveURL(CATEGORY);
-});
+    await merchantRow(page).click();
+    await expect(details.name(BURGER)).toBeVisible();
+    await page.reload();
+    await expect(details.name(BURGER)).toBeVisible();
+    await details.close.click();
+    await expect(details.root).toHaveCount(0);
+    await expect(page).toHaveURL(CATEGORY);
+  });
+}
 
 for (const width of [390, 1280]) {
   test(`at ${width}px a merchant’s link opens it over a period without data, and over a category that failed to load`, async ({

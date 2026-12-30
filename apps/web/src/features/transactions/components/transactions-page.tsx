@@ -1,4 +1,4 @@
-import {useNavigate, useRouter} from '@tanstack/react-router';
+import {useRouter} from '@tanstack/react-router';
 import {BANK_TRANSACTION_BULK_MAX_IDS, BANK_TRANSACTION_SEARCH_MAX_LENGTH} from '@wisp/contracts';
 import {
   ArrowDownUp,
@@ -57,12 +57,14 @@ import {useCurrencyAnswer} from '@/features/reporting-currency/api/use-reporting
 import {RecalculatingTotals} from '@/features/reporting-currency/components/reporting-currency-setup';
 import {useBackSteps} from '@/hooks/use-back-steps';
 import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspector';
+import {useChangePage} from '@/hooks/use-change-page';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
 import {useEntryDraft} from '@/hooks/use-entry-draft';
 import {useEscape} from '@/hooks/use-escape';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useLocalDate} from '@/hooks/use-local-date';
+import {useNow} from '@/hooks/use-now';
 import {useRowSelection} from '@/hooks/use-row-selection';
 import {useIsNextLoading} from '@/hooks/use-shown-entry';
 import {wasToasted} from '@/utils/api';
@@ -96,7 +98,7 @@ import {FiltersLayer} from './filters-layer';
 import {COUNTS_FAILED, ListMeta} from './list-meta';
 import {Organize} from './organize/organize';
 import {TransactionList} from './transaction-list';
-import {MetaSummary, ViewTotals} from './view-summary';
+import {MetaSummary, TOTALS_FAILED, ViewTotals} from './view-summary';
 import {WaitingNote} from './waiting-note';
 
 declare module '@tanstack/react-router' {
@@ -110,7 +112,6 @@ const NOUN = 'transactions';
 const ALL_CATEGORIZED = 'All categorized';
 const NOTHING_YET = 'No transactions yet';
 const LOAD_FAILED = "Couldn't load transactions";
-const TOTALS_FAILED = "Couldn't load the totals";
 
 type FiltersState = {open: boolean; run: number; direct?: Facet; opener: HTMLElement | null};
 
@@ -125,7 +126,7 @@ export function TransactionsPage(props: PageProps) {
 }
 
 function Ledger({searchParams: asked}: PageProps) {
-  const navigate = useNavigate({from: '/transactions/'});
+  const changePage = useChangePage<'/transactions/'>();
   const searchParams = useWithoutGoneTags(asked);
   const router = useRouter();
   const wide = useWide();
@@ -146,7 +147,7 @@ function Ledger({searchParams: asked}: PageProps) {
     sort,
   } = useBankTransactionLedger(searchParams);
   const rows = [...new Map(transactions.map((row) => [row.id, row])).values()];
-  const labels = useBankTransactionFilterLabels(filters, today);
+  const labels = useBankTransactionFilterLabels(filters, today, pages);
   const {reviewCounts, ...countsRead} = useGetBankTransactionReviewCounts();
   const uncategorized = reviewCounts?.uncategorized ?? 0;
   const waiting = useWaitingTask(reviewCounts);
@@ -253,7 +254,7 @@ function Ledger({searchParams: asked}: PageProps) {
   const closeLayer = () => setLayer((current) => ({...current, open: false}));
 
   const clearKeys = (keys: readonly string[]) =>
-    navigate({
+    changePage({
       search: (prev) => ({
         ...prev,
         ...Object.fromEntries(keys.map((key) => [key, undefined])),
@@ -273,7 +274,7 @@ function Ledger({searchParams: asked}: PageProps) {
     canTakeFocusBack(opener) ? opener : filtersButton.current;
   const applySort = (order: Sort) => {
     setSorting((current) => ({...current, open: false}));
-    void navigate({
+    void changePage({
       search: (prev) => ({...prev, sort: isDefaultSort(order) ? undefined : order}),
     });
   };
@@ -289,7 +290,7 @@ function Ledger({searchParams: asked}: PageProps) {
   );
   const applyLayer: Parameters<typeof FiltersLayer>[0]['onApply'] = (next) => {
     closeLayer();
-    void navigate({
+    void changePage({
       search: (prev) => ({
         ...prev,
         ...Object.fromEntries(BANK_TRANSACTION_FILTER_KEYS.map((key) => [key, undefined])),
@@ -299,15 +300,15 @@ function Ledger({searchParams: asked}: PageProps) {
     });
   };
   const showFlow = (cashFlow: 'SPENDING' | 'INCOME') =>
-    void navigate({search: (prev) => ({...prev, cashFlows: [cashFlow]})});
+    void changePage({search: (prev) => ({...prev, cashFlows: [cashFlow]})});
 
   const closeNote = () => {
     if (waiting.task) closeTask(waiting.task);
   };
   const showWaiting = () =>
-    void navigate({search: (prev) => ({...prev, uncategorized: undefined, waiting: true})});
+    void changePage({search: (prev) => ({...prev, uncategorized: undefined, waiting: true})});
   const showUncategorized = () =>
-    void navigate({search: (prev) => ({...prev, waiting: undefined, uncategorized: true})});
+    void changePage({search: (prev) => ({...prev, waiting: undefined, uncategorized: true})});
 
   const status = savedDataStatus(pages);
   const failure = useHeldFailure(
@@ -323,7 +324,8 @@ function Ledger({searchParams: asked}: PageProps) {
     !isFiltered &&
     (hasNoAccounts || (!isListPending && !isError && !pages.isPlaceholderData && total === 0));
   const currency = useCurrencyAnswer();
-  const page = usePageState({...currency, hasData: !isListEmpty});
+  const now = useNow();
+  const page = usePageState({...currency, now, hasData: !isListEmpty});
   const state = isListEmpty ? withoutCurrency(page) : page;
   const isUnread = isListPending || state.is === 'unread';
   const isListIn = !isUnread && !isError && !isListEmpty && (rows.length > 0 || isListCurrent);
@@ -413,7 +415,7 @@ function Ledger({searchParams: asked}: PageProps) {
       className={cn('justify-self-start', hasNoneLeft && 'invisible')}
       icon={<Shapes />}
       onClick={() =>
-        void navigate({
+        void changePage({
           search: (prev) => ({...prev, oneByOne: true}),
           state: {oneByOneOpened: true},
         })
@@ -426,6 +428,7 @@ function Ledger({searchParams: asked}: PageProps) {
   const metaStart = () => {
     if (isFiltered) {
       if (!settled || noMatches) return null;
+      if (totalsFailure && wide && !transactionId) return <span>{transactionCount(total)}</span>;
       if (totalsFailure)
         return <FailedLoad size='line' isInRow title={TOTALS_FAILED} failure={totalsFailure} />;
       return (
@@ -493,7 +496,7 @@ function Ledger({searchParams: asked}: PageProps) {
       <DatesWithoutData
         empty={datesWithoutData.empty}
         today={today}
-        onDates={(date) => void navigate({search: (prev) => ({...prev, date})})}
+        onDates={(date) => void changePage({search: (prev) => ({...prev, date})})}
         onAllDates={() => clearAndFocusFilters(['date'])}
       />
     );
@@ -660,7 +663,7 @@ function Ledger({searchParams: asked}: PageProps) {
 
   const emptyMessage =
     state.is === 'firstFetch' ? (
-      <FirstFetchMessage page='transactions' connections={state.connections} />
+      <FirstFetchMessage page='transactions' connections={state.connections} now={state.now} />
     ) : (
       <AddFirstData page='transactions' />
     );
@@ -693,7 +696,11 @@ function Ledger({searchParams: asked}: PageProps) {
         <>
           {header}
           <LoneMessage>
-            <FirstFetchFailedMessage page='transactions' connections={state.connections} />
+            <FirstFetchFailedMessage
+              page='transactions'
+              connections={state.connections}
+              now={state.now}
+            />
           </LoneMessage>
         </>
       );
@@ -760,6 +767,7 @@ function Ledger({searchParams: asked}: PageProps) {
       settling={totalsPlaceholder}
       filters={filters}
       onFlow={showFlow}
+      failure={totalsFailure}
     />
   );
   const totalsSide =
@@ -835,7 +843,7 @@ function Ledger({searchParams: asked}: PageProps) {
         onClose={() =>
           router.history.location.state.oneByOneOpened
             ? router.history.back()
-            : void navigate({search: (prev) => ({...prev, oneByOne: undefined}), replace: true})
+            : void changePage({search: (prev) => ({...prev, oneByOne: undefined}), replace: true})
         }
       />
     </>
@@ -958,7 +966,7 @@ function countOtherFilters(filters: BankTransactionSearchParams) {
 }
 
 const LedgerSearch = memo(function LedgerSearch({search}: {search: string | undefined}) {
-  const navigate = useNavigate({from: '/transactions/'});
+  const changePage = useChangePage<'/transactions/'>();
   const [input, setInput] = useEntryDraft(search || '');
   const isNextLoading = useIsNextLoading();
   const [shownSearch, setShownSearch] = useState(search);
@@ -970,12 +978,12 @@ const LedgerSearch = memo(function LedgerSearch({search}: {search: string | unde
   useEffect(() => {
     const next = settled.trim() || undefined;
     if (isNextLoading() || settled !== input || next === search) return;
-    void navigate({search: (prev) => ({...prev, search: next})});
+    void changePage({search: (prev) => ({...prev, search: next})});
     // eslint-disable-next-line react-hooks/exhaustive-deps -- isNextLoading is a new function each render
-  }, [search, navigate, input, settled]);
+  }, [search, changePage, input, settled]);
   const clear = () => {
     setInput('');
-    void navigate({search: (prev) => ({...prev, search: undefined})});
+    void changePage({search: (prev) => ({...prev, search: undefined})});
   };
 
   return (

@@ -59,7 +59,7 @@ export function ReminderDay({
               onChange(next);
             }}
           />
-          <p role='status' className='-mb-2 pt-0.5 text-detail text-ink-quiet'>
+          <p role='status' className='pt-0.5 text-detail text-ink-quiet'>
             <HoldRoom as='text' room={[OFFLINE]}>
               {!online && OFFLINE}
             </HoldRoom>

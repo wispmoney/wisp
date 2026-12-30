@@ -197,7 +197,7 @@ test.describe('what stays in place after an import, against a mocked API', () =>
       const review = duplicates(page);
       await review.same.click();
       await review.separate.click();
-      await expect(review.answers).toHaveText([/Already in Wisp$/, /Added separately$/]);
+      await expect(review.answers).toHaveText([/Already in Wisp$/, /Add separately$/]);
       const places = () =>
         Promise.all([review.answers.nth(0), review.answers.nth(1), review.save].map(boxOf));
       await animationsSettled(addDataPage(page).root);

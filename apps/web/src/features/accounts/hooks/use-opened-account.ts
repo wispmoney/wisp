@@ -2,6 +2,7 @@ import {useNavigate, useRouter} from '@tanstack/react-router';
 import {useCallback, useEffect, useEffectEvent, useRef} from 'react';
 
 import type {BalanceRange} from '@/features/banking/utils/balance-range';
+import {useChangePage} from '@/hooks/use-change-page';
 import {useHistoryStepBack} from '@/hooks/use-history-step-back';
 import {useListedRow} from '@/hooks/use-listed-row';
 import {useShownEntry, withoutOpener} from '@/hooks/use-shown-entry';
@@ -35,6 +36,7 @@ export function useOpenedAccount(
   joinedInto: string | null | undefined,
 ) {
   const navigate = useNavigate({from: '/accounts/'});
+  const changePage = useChangePage<'/accounts/'>();
   const router = useRouter();
   const {remember, rowOrNearest, buttonOf} = useListedRow(ROWS, accountId && accountRow(accountId));
   const {stepBackBefore} = useHistoryStepBack();
@@ -88,7 +90,7 @@ export function useOpenedAccount(
     remember(row);
     if (button) keepInPlace(button);
     const {__TSR_index: index} = router.history.location.state;
-    void navigate({
+    void changePage({
       search: (prev) => ({...prev, accountId: id, join: undefined}),
       state: (prev) => ({
         ...(accountId ? withoutOpener(prev) : {accountOpenedAt: index + 1}),
@@ -104,7 +106,7 @@ export function useOpenedAccount(
     if (!accountId || location.search.accountId !== accountId) return;
     const {accountOpenedAt} = location.state;
     if (accountOpenedAt !== undefined) return stepBackBefore(accountOpenedAt);
-    void navigate({
+    void changePage({
       search: (prev) => ({...prev, accountId: undefined}),
       state: withoutOpener,
       replace: true,

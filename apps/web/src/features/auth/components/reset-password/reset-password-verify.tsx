@@ -64,10 +64,7 @@ export function ResetPasswordVerify({token, email}: ResetPasswordVerifyProps) {
 
   if (errorCode(error, ['invalid_token']))
     return (
-      <AccessPage
-        title={AUTH_ERROR_COPY.invalid_token.title}
-        intro={AUTH_ERROR_COPY.invalid_token.description}
-      >
+      <AccessPage title={AUTH_ERROR_COPY.invalid_token.title}>
         <ButtonLink to='/reset-password' data-testid='request-new-link'>
           Request a new link
         </ButtonLink>

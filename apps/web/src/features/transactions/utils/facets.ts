@@ -2,12 +2,12 @@ import {
   ArrowLeftRight,
   Banknote,
   CalendarDays,
-  Landmark,
   type LucideIcon,
   Shapes,
   Sparkles,
   Store,
   Tag,
+  Wallet,
 } from 'lucide-react';
 
 export const FACETS = {
@@ -15,7 +15,7 @@ export const FACETS = {
   merchantGroup: {title: 'Merchant', icon: Store, empty: 'Any'},
   categories: {title: 'Category', icon: Shapes, empty: 'Any'},
   amount: {title: 'Amount', icon: Banknote, empty: 'Any'},
-  bankAccountIds: {title: 'Account', icon: Landmark, empty: 'All'},
+  bankAccountIds: {title: 'Account', icon: Wallet, empty: 'All'},
   cashFlows: {title: 'Type', icon: ArrowLeftRight, empty: 'All'},
   tagIds: {title: 'Tags', icon: Tag, empty: 'Any'},
   categorySources: {title: 'Category source', icon: Sparkles, empty: 'Any'},

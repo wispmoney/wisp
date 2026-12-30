@@ -112,7 +112,7 @@ type On = {today: string; on?: string};
 
 const runLabel = ({from, to}: MissingRun, today: string) => wrappedRangeLabel(from, to, today);
 
-export function missingDaysWords(days: MissingRuns, names: Names, {on, today}: On) {
+function missingDaysWords(days: MissingRuns, names: Names, {on, today}: On) {
   const ids = [...new Set(idsOf(days))];
   const id = onlyItem(ids);
   const run = onlyItem(days);
@@ -121,11 +121,7 @@ export function missingDaysWords(days: MissingRuns, names: Names, {on, today}: O
   return `${who} no data for ${run ? runLabel(run, today) : which}`;
 }
 
-export const listedMissingDays = (
-  days: MissingRuns,
-  names: ListNames,
-  {on, today}: On,
-): ListedAccount[] =>
+const listedMissingDays = (days: MissingRuns, names: ListNames, {on, today}: On): ListedAccount[] =>
   [...new Set(idsOf(days))].map((id) => ({
     id,
     name: names(id),
@@ -168,14 +164,14 @@ type NewAccount = ReportScope['newAccounts'][number];
 const firstDayOf = ({coveredFrom}: NewAccount, today: string) =>
   wrappedRangeLabel(coveredFrom, coveredFrom, today);
 
-export function newAccountsWords(accounts: NewAccount[], names: Names, today: string) {
+function newAccountsWords(accounts: NewAccount[], names: Names, today: string) {
   const only = onlyItem(accounts);
   return only
     ? `${names(only.bankAccountId)} counts from ${firstDayOf(only, today)}`
     : `${accounts.length} accounts count from a later date`;
 }
 
-export const listedNewAccounts = (
+const listedNewAccounts = (
   accounts: NewAccount[],
   names: ListNames,
   today: string,
@@ -183,15 +179,102 @@ export const listedNewAccounts = (
   accounts.map((account) => ({
     id: account.bankAccountId,
     name: names(account.bankAccountId),
-    detail: `Counts from ${firstDayOf(account, today)}`,
+    detail: `From ${firstDayOf(account, today)}`,
   }));
 
-export function joinedAccounts({bankAccountIds, newAccounts, outOfDate}: ReportScope) {
+export type PartlyCovered = {
+  newAccounts?: NewAccount[];
+  missingDays?: MissingRuns;
+  on?: string;
+};
+
+export type CoverNote = {words: string; groups?: (names: ListNames) => ListedGroup[]};
+
+export function coverNote(
+  {newAccounts = [], missingDays = [], on}: PartlyCovered,
+  names: Names,
+  today: string,
+): CoverNote | undefined {
+  const missing = (listNames: ListNames) => listedMissingDays(missingDays, listNames, {on, today});
+  if (newAccounts.length > 0 && missingDays.length > 0) {
+    const ids = [...new Set([...idsOf(newAccounts), ...idsOf(missingDays)])];
+    const id = onlyItem(ids);
+    return {
+      words:
+        id === undefined
+          ? `${ids.length} accounts start later or have days missing`
+          : `${names(id)} starts later and has days missing`,
+      groups: (listNames) => [
+        {
+          title: 'Data starts later',
+          accounts: listedNewAccounts(newAccounts, listNames, today),
+        },
+        {title: 'No data for some days', accounts: missing(listNames)},
+      ],
+    };
+  }
+  if (newAccounts.length > 0)
+    return {
+      words: newAccountsWords(newAccounts, names, today),
+      groups:
+        newAccounts.length > 1
+          ? (listNames) => [
+              {
+                accounts: listedNewAccounts(newAccounts, listNames, today),
+              },
+            ]
+          : undefined,
+    };
+  if (missingDays.length === 0) return undefined;
+  return {
+    words: missingDaysWords(missingDays, names, {on, today}),
+    groups: missingDays.length > 1 ? (listNames) => [{accounts: missing(listNames)}] : undefined,
+  };
+}
+
+type StartedAccounts = Pick<
+  ReportScope,
+  'bankAccountIds' | 'newAccounts' | 'laterAccounts' | 'outOfDate'
+>;
+
+export function joinedAccounts({
+  bankAccountIds,
+  newAccounts,
+  laterAccounts,
+  outOfDate,
+}: StartedAccounts) {
   const [firstStart = ''] = newAccounts.map(({coveredFrom}) => coveredFrom).sort();
   const empty = outOfDate.filter(({coveredThrough}) => coveredThrough === null);
-  const isEveryStartNew = newAccounts.length + empty.length === bankAccountIds.length;
+  const isEveryStartNew =
+    newAccounts.length + laterAccounts.length + empty.length === bankAccountIds.length;
   const dataStart = isEveryStartNew ? firstStart : '';
   return newAccounts.filter(({coveredFrom}) => coveredFrom > dataStart);
+}
+
+export const joinedInside = ({from, ...scope}: StartedAccounts & Pick<ReportScope, 'from'>) =>
+  joinedAccounts({
+    ...scope,
+    newAccounts: scope.newAccounts.filter(({coveredFrom}) => from === null || coveredFrom > from),
+  });
+
+export function joinedDuring(
+  covered: readonly DataCoverageAccount[],
+  chosen: string[] | undefined,
+  {start, end}: {start: string; end: string},
+  today: string,
+) {
+  const counted = covered.filter(({bankAccountId}) => !chosen || chosen.includes(bankAccountId));
+  const [late] = notesOf(covered, chosen, today, end < today ? end : today).behind;
+  const through = late?.coveredThrough ?? end;
+  const starts = counted.flatMap(({bankAccountId, coveredFrom}) =>
+    coveredFrom ? [{bankAccountId, coveredFrom}] : [],
+  );
+  return joinedAccounts({
+    bankAccountIds: idsOf(counted),
+    newAccounts: starts.filter(({coveredFrom}) => coveredFrom > start && coveredFrom <= through),
+    laterAccounts: starts.filter(({coveredFrom}) => coveredFrom > through),
+    outOfDate: counted.filter(({coveredThrough}) => coveredThrough === null),
+  });
 }
 
 export type ListedAccount = {id: string; name: string | undefined; detail?: string};
@@ -267,20 +350,4 @@ export function missingDataGroups(
       accounts: empty.map(named),
     });
   return groups;
-}
-
-export function chosenGroups(
-  accounts: string[],
-  {old, empty}: Pick<MissingData, 'old' | 'empty'>,
-  names: ListNames,
-  today: string,
-): ListedGroup[] {
-  const apart = idsOf([...old, ...empty]);
-  const current = accounts.filter((id) => !apart.includes(id));
-  const missing = missingDataGroups({behind: [], old, empty}, names, today);
-  if (current.length === 0) return missing;
-  return [
-    {accounts: current.map((id) => ({id, name: names(id)}))},
-    ...missing.map((group) => ({...group, title: group.title ?? 'No data yet'})),
-  ];
 }

@@ -587,7 +587,7 @@ for (const {all, answer} of [
     expect(asked.length, 'before the last try').toBeLessThan(READ_TRIES);
   });
 
-test('when Show all accounts leads to a Spending failure, focus moves to its Try again, Back returns it to Show all accounts, and a slow read leaves focus where the owner moved it', async ({
+test('removing the accounts filter moves focus to the period, also when Spending then fails, Back returns it to the filter, and a slow read leaves focus where the owner moved it', async ({
   page,
 }) => {
   const forAll = (request: Request) => asksForAllAccounts(paceQuery(request));
@@ -598,17 +598,17 @@ test('when Show all accounts leads to a Spending failure, focus moves to its Try
   await refuse(page, PACE, forAll);
   await page.goto(url);
 
-  const {showAll, spending} = home(page);
-  const tryAgain = spending.getByRole('button', {name: 'Try again'});
+  const {chosenAccounts, periodButton, showAll, spending} = home(page);
   await showAll.focus();
   await page.keyboard.press('Enter');
   await expect(spending).toContainText("Couldn't load your spending");
-  await expect(tryAgain).toBeFocused();
+  await expect(spending.getByRole('button', {name: 'Try again'})).toBeVisible();
+  await expect(periodButton).toBeFocused();
 
   await page.goBack();
-  await expect(showAll).toBeFocused();
+  await expect(chosenAccounts).toBeFocused();
   await page.goForward();
-  await expect(tryAgain).toBeFocused();
+  await expect(periodButton).toBeFocused();
 
   const release = await holdRequests(page, PACE, {when: forAll});
   await page.reload();

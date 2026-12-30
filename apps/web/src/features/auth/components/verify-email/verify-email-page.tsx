@@ -69,7 +69,7 @@ export function VerifyEmailPage({search, asksOtherTab}: VerifyEmailPageProps) {
       Wrong address?{' '}
       {isAuthenticated ? (
         <Button
-          variant='inline'
+          variant='sentence'
           onClick={() => void logOut().then(() => navigate({to: '/signup'}))}
           busy={isLoggingOut}
           busyLabel='Logging out…'

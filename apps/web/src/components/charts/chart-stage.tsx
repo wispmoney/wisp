@@ -12,7 +12,7 @@ type ChartStageProps = {
 export function ChartStage({loading, loadingLabel, instead, children}: ChartStageProps) {
   return (
     // Safari: scrolls the page on by the height of what is swapped here, though the room stays the same.
-    <div className='font-text [overflow-anchor:none]'>
+    <div className='@container font-text [overflow-anchor:none]'>
       {children && !instead ? (
         children
       ) : (

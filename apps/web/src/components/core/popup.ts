@@ -4,6 +4,16 @@ export const POPUP_GAP = 10;
 export const TOOLTIP_GAP = 8;
 export const SCREEN_EDGE_GAP = 14;
 
+export type Presentation = 'sheet' | 'popover' | 'panel' | 'dialog';
+
+export const FOOT_AS_SIDES: Record<Presentation, string> = {
+  sheet:
+    '[--foot-room:calc(var(--spacing-edge)+env(safe-area-inset-bottom)-max(env(safe-area-inset-bottom),var(--spacing-sheet-foot)))]',
+  popover: '[--foot-room:--spacing(0.5)]',
+  panel: '[--foot-room:0px]',
+  dialog: '[--foot-room:--spacing(4)]',
+};
+
 const POPOVER_FRAME = cn(
   'flex max-h-[min(var(--available-height),var(--spacing-popover-max))] max-w-[calc(100vw---spacing(7))] flex-col overflow-clip',
   'rounded-popover border border-rule bg-paper px-4.5 pt-2 pb-4 font-text text-ink shadow-lift outline-none',

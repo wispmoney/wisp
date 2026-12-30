@@ -15,6 +15,7 @@ import {
 	SQL_RECURRING_BILL,
 	applyBankTransactionFilters,
 	createOwnerScopedQuery,
+	findCategoriesSpentBefore,
 	recurringBillParameters,
 } from '../transactions/bank-transaction-filters';
 import {type PeriodGrid, comparedDay} from './calendar';
@@ -123,13 +124,18 @@ export class StandsOutService {
 	) {
 		if (usualStarts.length === 0 || !through) return [];
 		const days = {from: usualStarts[0], to: through};
+		const [spending, spentBefore] = await Promise.all([
+			this.findSpending(accountId, days, {grid, start}, bills, bankAccountIds),
+			findCategoriesSpentBefore(this.bankTransactionRepository, accountId, start, bankAccountIds),
+		]);
 		return findCategoriesStandingOut({
 			grid,
 			start,
 			through,
 			usualStarts,
 			accounts,
-			spending: await this.findSpending(accountId, days, {grid, start}, bills, bankAccountIds),
+			spending,
+			spentBefore,
 		});
 	}
 

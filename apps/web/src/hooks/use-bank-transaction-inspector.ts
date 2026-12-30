@@ -1,10 +1,12 @@
 import {hashKey} from '@tanstack/react-query';
-import {useNavigate, useRouter, useRouterState} from '@tanstack/react-router';
-import {useEffect, useRef} from 'react';
+import {useRouter, useRouterState} from '@tanstack/react-router';
+import {useEffect, useLayoutEffect, useRef} from 'react';
 
 import {canTakeFocusBack} from '@/utils/is-shown';
 import {holdPageScroll, keepInPlace, keepRowInView} from '@/utils/page-scroller';
+import {returnFocusTo} from '@/utils/return-focus';
 
+import {useChangePage} from './use-change-page';
 import {useHistoryStepBack} from './use-history-step-back';
 import {useListedRow} from './use-listed-row';
 
@@ -26,7 +28,7 @@ const viewOf = (search: Record<string, unknown>) =>
   hashKey([{...search, transactionId: undefined}]);
 
 export function useBankTransactionInspector() {
-  const navigate = useNavigate({from: '/transactions/'});
+  const changePage = useChangePage<'/transactions/'>();
   const router = useRouter();
   const {isSteppingBack, stepBackBefore} = useHistoryStepBack();
   const transactionTriggerRef = useRef<HTMLElement | null>(null);
@@ -52,10 +54,14 @@ export function useBankTransactionInspector() {
 
   const shownId = (location.search as {transactionId?: string}).transactionId;
   const shownRow = shownId && rowOf(shownId);
+  const lastRow = useRef(shownRow);
+  useLayoutEffect(() => {
+    if (shownRow) lastRow.current = shownRow;
+  }, [shownRow]);
   const {remember, rowOrNearest, buttonOf} = useListedRow(ROWS, shownRow);
   const detailsOpener = () => {
     const trigger = transactionTriggerRef.current;
-    return canTakeFocusBack(trigger) ? trigger : rowOrNearest(shownRow);
+    return canTakeFocusBack(trigger) ? trigger : rowOrNearest(lastRow.current);
   };
 
   const openTransaction = (selectedTransactionId: string, trigger: HTMLElement | null) => {
@@ -67,7 +73,7 @@ export function useBankTransactionInspector() {
     if (trigger) keepInPlace(trigger);
     const {state} = router.history.location;
     const opener = isOpen ? state.transactionOpenedAt : state.__TSR_index + 1;
-    void navigate({
+    void changePage({
       replace: isOpen,
       resetScroll: false,
       search: (prev) => ({...prev, transactionId: selectedTransactionId}),
@@ -85,19 +91,15 @@ export function useBankTransactionInspector() {
     const openedAt = state.transactionOpenedAt ?? OPENED_BY_ADDRESS;
     if (openedAt > OPENED_BY_ADDRESS) {
       holdPageScroll();
-      stepBackBefore(openedAt, () => {
-        if (canTakeFocusBack(trigger)) trigger.focus();
-      });
+      stepBackBefore(openedAt, () => returnFocusTo(detailsOpener));
       return;
     }
 
-    void navigate({
+    void changePage({
       replace: true,
       resetScroll: false,
       search: (prev) => ({...prev, transactionId: undefined}),
-    }).then(() => {
-      if (canTakeFocusBack(trigger)) trigger.focus({preventScroll: true});
-    });
+    }).then(() => returnFocusTo(detailsOpener, {preventScroll: true}));
   };
 
   return {openTransaction, closeTransaction, detailsOpener};

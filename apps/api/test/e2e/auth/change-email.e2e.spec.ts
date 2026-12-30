@@ -211,7 +211,7 @@ describe('AuthController - Change email', () => {
 				await ask(0, free).expect(204);
 				expect((await ask(0, uniqueEmail()).expect(429)).body).toMatchObject({
 					code: TOO_MANY_REQUESTS_CODE,
-					message: 'Too many requests. Try again in about 1 hour.',
+					message: 'Too many requests. Try again in 1 hour.',
 				});
 
 				clockOffsetMs = 60 * 60_000 + 1000;
@@ -220,7 +220,7 @@ describe('AuthController - Change email', () => {
 				await useUpPlaces(owners[1], taken, 2);
 				await ask(1, taken).expect(204);
 				for (const {body} of [await ask(1, free).expect(429), await ask(0, taken).expect(429)])
-					expect(body.message).toBe('Too many requests. Try again in about 23 hours.');
+					expect(body.message).toBe('Too many requests. Try again in 23 hours.');
 			}));
 
 		it('counts nothing for an address named without a session or with a wrong password, and a refused request uses none of the account’s five', () =>

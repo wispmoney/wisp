@@ -459,7 +459,7 @@ describe('detectRecurringSeries', () => {
 			expect.objectContaining({
 				amountKind: 'VARIABLE',
 				typicalAmount: '30.00',
-				monthlyEquivalent: 4200n,
+				monthlyEquivalent: 3000n,
 				flags: [],
 				transactionIds: rows.map(({id}) => id),
 			}),

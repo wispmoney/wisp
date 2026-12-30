@@ -513,6 +513,7 @@ test.describe('Your data', () => {
     freshAccount: _account,
   }) => {
     const ALLOWANCE = `${API_URL}/accounts/me/ai-allowance`;
+    const FULL = 'The AI can categorize 20,000 more. Once you use some, 100 are added every day.';
     await mockApi<BankTransactionReviewCounts>(page, '**/bank-transactions/review-counts', {
       ...HOME_REVIEW_COUNTS,
       waiting: 2000,
@@ -523,7 +524,7 @@ test.describe('Your data', () => {
     const settings = settingsDialog(page).root;
     const aiSwitch = page.getByRole('switch', {name: /Categorize with AI/});
     const waiting = settings.getByRole('link', {name: '2,000 waiting'});
-    await expect(settings).toContainText('The AI can categorize 20,000 more.');
+    await expect(settings).toContainText(FULL);
     await expect(waiting).toBeVisible();
     for (const width of [500, 480, 460, 440, 420, 320]) {
       await page.setViewportSize({width, height: 852});
@@ -537,7 +538,7 @@ test.describe('Your data', () => {
     try {
       await aiSwitch.click();
       await expect(aiSwitch).toHaveAccessibleDescription('Saving…');
-      await expect(settings).toContainText('The AI can categorize 20,000 more.');
+      await expect(settings).toContainText(FULL);
       expect(await belowAiSwitch(page)).toBe(loaded);
     } finally {
       refuse();
@@ -571,9 +572,11 @@ test.describe('Your data', () => {
     await pastTheRetries(page, settings.getByText("Couldn't load your AI allowance"));
     await expect(waiting).toBeVisible();
     expect(await belowAiSwitch(page)).toBe(loaded);
-    await page.unroute(ALLOWANCE);
+    await mockApi<AiAllowance>(page, ALLOWANCE, {left: 18_250, max: 20_000, dailyRefill: 100});
     await settings.getByRole('button', {name: 'Try again'}).click();
-    await expect(settings).toContainText('The AI can categorize 20,000 more.');
+    await expect(settings).toContainText(
+      'The AI can categorize 18,250 more. Every day 100 are added, up to 20,000.',
+    );
     expect(await belowAiSwitch(page)).toBe(loaded);
   });
 });

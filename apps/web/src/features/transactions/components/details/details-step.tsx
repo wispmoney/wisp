@@ -16,6 +16,7 @@ import {Fold} from '@/components/core/fold';
 import {IDENTITY_MARK, Identity, MarkRoom} from '@/components/core/identity';
 import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
 import {Row, RowLink} from '@/components/core/row';
+import {RowIcon} from '@/components/core/row-icon';
 import {StateBlock} from '@/components/core/state-block';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import type {useCategoryCorrection} from '@/features/banking/api/use-category-correction';
@@ -50,6 +51,7 @@ import {opensNewTab} from '@/utils/opens-new-tab';
 import {usePaymentsAround} from '../../hooks/use-payments-around';
 import {
   type DetailsMessage,
+  OPENS,
   RECURRING_ROOM,
   canSetCategory,
   categoryValue,
@@ -271,7 +273,7 @@ export function DetailsStep({
             onOpen={() => onStep('merchant')}
           />
         )}
-        <Fold title='Bank details'>
+        <Fold leading={<RowIcon icon={OPENS.bankDetails} />} title='Bank details'>
           <BankDetails transaction={transaction} />
         </Fold>
         {!movement && (
@@ -347,6 +349,7 @@ function RecurringRow({
           inView.onBack();
         }}
         data-testid='recurring-series'
+        leading={<RowIcon icon={OPENS.recurring} />}
         title={title}
         detail={
           <HeldDetail room={RECURRING_ROOM.room}>
@@ -364,6 +367,7 @@ function RecurringRow({
   return (
     <UnreadRow
       {...RECURRING_ROOM}
+      icon={OPENS.recurring}
       title={title}
       loading={`Loading ${title.toLowerCase()}`}
       failure={failure}
@@ -390,6 +394,7 @@ function MerchantRow({
   if (failure || !merchant)
     return (
       <UnreadRow
+        icon={OPENS.merchant}
         title='Merchant'
         words={room}
         loading='Loading merchant'
@@ -401,6 +406,7 @@ function MerchantRow({
     <Row
       look='ruled'
       data-opens='merchant'
+      leading={<RowIcon icon={OPENS.merchant} />}
       title='Merchant'
       detail={
         <HeldDetail room={[room]}>

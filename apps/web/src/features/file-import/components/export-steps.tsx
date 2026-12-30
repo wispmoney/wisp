@@ -1,22 +1,17 @@
 import {type Bank, bankShortName} from '@wisp/contracts';
-import {ExternalLink, Info} from 'lucide-react';
+import {ExternalLink} from 'lucide-react';
 import type {ReactNode} from 'react';
 
 import {ACTION_LINK} from '@/components/core/action-link';
 import {FactsList} from '@/components/core/facts-list';
 import {Fold} from '@/components/core/fold';
 import {NumberedSteps} from '@/components/core/numbered-steps';
-import {StepHint} from '@/components/core/step-page';
 import {useWide} from '@/components/core/use-wide';
 
 import {useOwnBanksOnArrival} from '../api/use-own-banks';
-import {exportWays, isOnlyOnWebsite} from '../utils/export-ways';
+import {exportWays} from '../utils/export-ways';
 import {UNTESTED_NOTE} from '../utils/picked-bank';
-import {useCanDropFiles} from './drop-files';
 import {SupportedFiles, type SupportedFilesFold} from './supported-files';
-
-const ONLY_ON_WEBSITE =
-  "You download the file from your bank's website, which is easiest on a computer.";
 
 export function ExportSteps({
   bank,
@@ -61,7 +56,6 @@ export function ExportSteps({
       {computerLink}
       <FileHints
         file={bank?.exportSteps.file}
-        isOnWebsiteOnly={isOnlyOnWebsite(bank)}
         isUntested={bank?.status === 'unverified'}
         fold={fold}
       />
@@ -71,25 +65,19 @@ export function ExportSteps({
 
 export function FileHints({
   file,
-  isOnWebsiteOnly = false,
   isUntested = false,
   fold,
 }: {
   file?: string;
-  isOnWebsiteOnly?: boolean;
   isUntested?: boolean;
   fold: SupportedFilesFold;
 }) {
-  const canDrop = useCanDropFiles();
   return (
     <>
       {file && (
         <div className='border-t border-rule pt-3'>
           <FactsList facts={[['File to choose', file]]} />
         </div>
-      )}
-      {!canDrop && isOnWebsiteOnly && (
-        <StepHint icon={<Info aria-hidden />}>{ONLY_ON_WEBSITE}</StepHint>
       )}
       {isUntested && (
         <p className='pb-3.5 font-text text-detail text-pretty text-ink-quiet'>{UNTESTED_NOTE}</p>

@@ -11,6 +11,7 @@ export const reportScope = (
   heldBackBy: [],
   outOfDate: [],
   newAccounts: [],
+  laterAccounts: [],
   missingDays: [],
 });
 

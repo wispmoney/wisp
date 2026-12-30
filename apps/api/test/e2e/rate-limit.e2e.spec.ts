@@ -77,7 +77,7 @@ describe('Request limits (e2e)', () => {
 			expect(throttled.body).toEqual({
 				statusCode: 429,
 				code: TOO_MANY_REQUESTS_CODE,
-				message: 'Too many requests. Try again in about 30 seconds.',
+				message: 'Too many requests. Try again in 30 seconds.',
 				retryAfterSeconds: 30,
 			} satisfies TooManyRequestsError);
 			expect(throttled.headers['retry-after']).toBe('30');

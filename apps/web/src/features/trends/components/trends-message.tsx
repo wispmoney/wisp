@@ -19,9 +19,11 @@ export function trendsMessage(state: PageState): ReactNode {
     case 'recalculating':
       return <RecalculatingTotals currency={state.currency} />;
     case 'firstFetch':
-      return <FirstFetchMessage page='trends' connections={state.connections} />;
+      return <FirstFetchMessage page='trends' connections={state.connections} now={state.now} />;
     case 'bankFailed':
-      return <FirstFetchFailedMessage page='trends' connections={state.connections} />;
+      return (
+        <FirstFetchFailedMessage page='trends' connections={state.connections} now={state.now} />
+      );
     case 'allHidden':
       return <AllHiddenMessage page='trends' />;
     case 'unread':

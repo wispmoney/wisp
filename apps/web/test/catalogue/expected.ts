@@ -14,8 +14,11 @@ export type Measured = Partial<{
   paddingBottom: number;
   marginLeft: number;
   marginTop: number;
+  top: number;
+  left: number;
   marginRight: number;
   backgroundSize: string;
+  backgroundClip: string;
   borderTopWidth: number;
   borderBottomWidth: number;
   strokeWidth: number;
@@ -46,6 +49,7 @@ export type Painted = Partial<{
   borderBottomColor: string;
   outlineColor: string;
   textDecorationColor: string;
+  WebkitTextFillColor: string;
 }>;
 
 export type Expectation = {
@@ -113,10 +117,10 @@ const ROW_SELECTED_PRESS = {
   darkWide: '#392f35',
 };
 const ATTENTION = {
-  light: '#915400',
-  dark: '#f2c14e',
-  lightWide: '#915400',
-  darkWide: '#f2c14e',
+  light: '#755c39',
+  dark: '#d7b986',
+  lightWide: '#755c39',
+  darkWide: '#d7b986',
 };
 
 type Themed = {light: string; dark: string; lightWide: string; darkWide: string};
@@ -777,6 +781,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
   'Button inside a sentence': [
     {
+      sample: 'button-sentence',
+      both: {paddingLeft: 0, fontSize: 14.4, textDecorationLine: 'underline'},
+      ...paint('color', ACTION),
+    },
+    {
       sample: 'button-inline',
       both: {height: 22, paddingLeft: 6, fontSize: 14.4},
       ...paint('color', ACTION),
@@ -844,10 +853,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'icon-chosen',
       both: {width: 44, height: 44},
       wide: {width: 36, height: 36},
-      light: {color: ACTION.light, backgroundColor: TINT.light},
-      dark: {color: ACTION.dark, backgroundColor: TINT.dark},
-      lightWide: {color: INK.lightWide, backgroundColor: TRANSPARENT.lightWide},
-      darkWide: {color: INK.darkWide, backgroundColor: TRANSPARENT.darkWide},
+      ...paint('color', ACTION),
+    },
+    {
+      sample: 'icon-chosen',
+      part: '::before',
+      both: {top: 4, left: 4, borderRadius: '999px'},
+      wide: {borderRadius: '12px'},
+      ...paint('backgroundColor', TINT),
     },
     {
       sample: 'icon-inverse',
@@ -1417,7 +1430,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: SHEET,
       opener: '[data-bars="Ten years, with how many transactions"] button',
-      part: 'tbody tr:last-child td:last-child',
+      part: 'tbody tr:first-child td:last-child',
       both: {textAlign: 'right'},
       ...paint('color', INK),
     },
@@ -1515,14 +1528,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   'Report notes': [
     {
       sample: '[data-notes="Accounts chosen"]',
-      part: 'p',
-      both: {fontFamily: GEIST, fontSize: 13.44},
-      ...paint('color', INK_SOFT),
-    },
-    {
-      sample: '[data-notes="Accounts chosen"]',
-      part: 'a, button',
-      ...paint('color', ACTION),
+      part: '[data-filter-chip]',
+      both: {fontFamily: GEIST},
+      light: {color: ACTION.light, backgroundColor: TINT.light},
+      dark: {color: ACTION.dark, backgroundColor: TINT.dark},
+      lightWide: {color: ACTION.lightWide, backgroundColor: TINT.lightWide},
+      darkWide: {color: ACTION.darkWide, backgroundColor: TINT.darkWide},
     },
     {
       sample: SHEET,
@@ -2162,6 +2173,17 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paints(paint('backgroundColor', SURFACE), paint('outlineColor', ACTION)),
     },
     {
+      sample: 'field-filled',
+      part: ':has(> input)',
+      ...paint('backgroundColor', TINT),
+    },
+    {
+      sample: 'field-filled',
+      part: 'input',
+      both: {backgroundClip: 'text'},
+      ...paint('WebkitTextFillColor', INK),
+    },
+    {
       sample: 'field-error',
       part: '[role=alert]',
       ...paint('color', COLOURS.negative),
@@ -2196,6 +2218,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {width: 36, height: 36},
       ...paint('color', INK_QUIET),
     },
+    {sample: 'password-filled', part: '[data-field]', ...paint('backgroundColor', TINT)},
     {
       sample: 'password-focus',
       part: '[data-field]',
@@ -2622,7 +2645,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
   Tabs: [
     {sample: 'page-switch', part: ':scope > div', both: {paddingTop: 8}, wide: {paddingTop: 0}},
-    {sample: 'page-switch', part: '[role="tablist"]', both: {columnGap: 14}, wide: {columnGap: 15}},
+    {sample: 'page-switch', part: '[role="tablist"]', both: {columnGap: 2}},
     {
       sample: 'tabs-bone',
       part: ':scope > div',
@@ -2636,6 +2659,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {marginLeft: -13, height: 66},
       wide: {marginLeft: -12, height: 58},
     },
+    {sample: 'tabs-earlier', part: ':scope > div', both: {height: 32}, wide: {height: 28}},
     {sample: 'tabs-strip', part: ':scope > div', both: {height: 32}, wide: {height: 28}},
     {
       sample: 'tabs-wrap',
@@ -2662,12 +2686,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('backgroundColor', LABEL_GROUND),
     },
     {sample: 'tabs', part: '[role="tab"][aria-selected="false"]', ...paint('color', INK_QUIET)},
-    {
-      sample: 'tabs-alert',
-      part: '[role="tab"] svg',
-      both: {width: 16, height: 16},
-      ...paint('color', COLOURS.attention),
-    },
     {
       sample: 'tab-hover',
       both: {scale: 'none'},
@@ -3242,6 +3260,15 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'fold-press', part: 'button::before', ...paint('backgroundColor', ROW_SELECTED)},
     {sample: 'fold-focus', part: 'button::before', ...FOCUS_INSIDE},
     {sample: 'fold-loading', part: 'div', both: {height: 50, borderTopWidth: 1}},
+    {sample: 'fold-leading', part: 'button', both: {height: 50}},
+    {
+      sample: 'fold-leading',
+      part: '[data-row-icon]',
+      both: {width: 18, height: 18},
+      ...paint('color', INK_QUIET),
+    },
+    {sample: 'fold-leading-loading', part: 'div', both: {height: 50}},
+    {sample: 'fold-leading-loading', part: '[data-row-icon]', both: {width: 18, height: 18}},
     {
       sample: 'identity',
       part: 'h3',
@@ -3630,7 +3657,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 51, fontSize: 15.36, fontWeight: '490', columnGap: 12},
       wide: {height: 44, fontSize: 14.4},
     },
-    {sample: 'checkbox-pair', both: {height: 52.31}, wide: {height: 50.88}},
     {
       sample: 'checkbox-busy',
       both: {opacity: '0.5'},
@@ -4047,7 +4073,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paints(paint('backgroundColor', COLOURS.tint), paint('color', ACTION)),
     },
     {sample: 'chip-whole', both: {height: 40, borderRadius: '22px'}},
-    {sample: 'chip', part: 'button', both: {paddingLeft: 14, paddingTop: 6}},
+    {sample: 'chip-waiting', both: {height: 40, borderRadius: '22px'}},
+    {sample: 'chip', part: '[data-report-opener]', both: {paddingLeft: 14, paddingTop: 6}},
     {sample: 'chip-line', part: '.chip-line', both: {height: 48}, wide: {height: 136}},
     {
       sample: 'chip-line',
@@ -4120,6 +4147,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'drop-area-long', part: 'button', both: {height: 190}},
     {sample: 'drop-area-focus', part: 'button', ...FOCUS},
     {sample: 'drop-area-busy', part: 'button', both: {height: 190}},
+    {sample: 'added-types', part: 'ul', both: {height: 223.69}, wide: {height: 171.89}},
     {
       sample: 'step-panel',
       part: ':scope > div',

@@ -1138,11 +1138,19 @@ export function Catalogue() {
 
         <h3 className='pt-8 pb-3 font-text text-row'>Inside a sentence</h3>
         <Specimens>
-          <Specimen state='Button that reads as text'>
+          <Specimen state='Button that reads as a link'>
             <p className='font-text text-copy text-ink'>
               Wrong address?{' '}
-              <Button data-sample='button-inline' variant='inline'>
+              <Button data-sample='button-sentence' variant='sentence'>
                 Sign up again
+              </Button>
+            </p>
+          </Specimen>
+          <Specimen state='Button after a sentence'>
+            <p className='font-text text-copy text-ink'>
+              Not everything is up to date.{' '}
+              <Button data-sample='button-inline' variant='inline'>
+                Try again
               </Button>
             </p>
           </Specimen>
@@ -1268,12 +1276,12 @@ export function Catalogue() {
               icon={<ChevronLeft />}
             />
           </Specimen>
-          <Specimen state='With a choice behind it, tinted on phones'>
+          <Specimen state='With a choice behind it'>
             <IconButton
               data-sample='icon-chosen'
               variant='chosen'
-              label='Accounts, 2 chosen'
-              icon={<Wallet />}
+              label='Filter by account, 2 chosen'
+              icon={<SlidersHorizontal />}
             />
           </Specimen>
           <Specimen state='In the ink colour'>
@@ -1449,9 +1457,10 @@ export function Catalogue() {
           <Specimen state='On its way'>
             <OpenMessage
               data-sample='page-message'
+              titleOpenerName='example-title'
               icon={<Clock3 aria-hidden />}
               title='No transactions from Example Bank yet'
-              detail='The bank limits syncing. Wisp tries again on its own.'
+              detail='The bank limits syncing. Wisp keeps trying.'
             />
           </Specimen>
           <Specimen state='Failed'>
@@ -1459,7 +1468,7 @@ export function Catalogue() {
               kind='failure'
               data-sample='page-message-failure'
               title="Couldn't get transactions from Example Bank"
-              detail='Wisp tries again on its own.'
+              detail='Wisp keeps trying.'
             />
           </Specimen>
           <Specimen state='Warning'>
@@ -2130,10 +2139,18 @@ export function Catalogue() {
                 data-sample='chip'
                 label='Groceries'
                 name='category'
+                openerName='chosen-category'
                 onEdit={() => undefined}
                 onRemove={() => undefined}
               />
               <FilterChip label='Uncategorized' name='filter' onRemove={() => undefined} />
+              <FilterChip
+                isWaiting
+                data-sample='chip-waiting'
+                label='Recurring'
+                name='filter'
+                onRemove={() => undefined}
+              />
               <FilterChip
                 isWhole
                 data-sample='chip-whole'

@@ -16,8 +16,8 @@ const VARIANTS = {
   step: cn(BARE, 'max-wide:text-ink-quiet'),
   chosen: cn(
     BARE,
-    'max-wide:bg-tint max-wide:bg-clip-content max-wide:p-1 max-wide:text-action',
-    'max-wide:forced-edge',
+    'text-action before:absolute before:inset-1 before:-z-1 before:rounded-round before:bg-tint wide:before:rounded-field',
+    'forced-edge',
   ),
   place: cn(BARE, 'aria-[current=page]:text-action'),
   inverse:

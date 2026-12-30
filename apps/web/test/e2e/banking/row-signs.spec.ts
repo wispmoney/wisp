@@ -383,3 +383,36 @@ for (const width of [390, 320])
       await expectRoomBeside();
     });
   });
+
+test('a tag keeps its ground while its row is pressed, and takes the one of an open row once the row is open', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await bankData({
+    accounts: [
+      {
+        transactions: [
+          {
+            amount: '-12.50',
+            bookingDate: '2026-08-24',
+            description: 'Example Shop',
+            tags: [{name: 'Example trip', color: 'blue'}],
+          },
+        ],
+      },
+    ],
+  });
+  await page.goto('/transactions');
+  const row = transactionRow(page, 'Example Shop');
+  const tag = row.root.locator('[data-tag-label]').filter({visible: true});
+  const ground = () => tag.evaluate((label) => getComputedStyle(label).backgroundColor);
+  await row.open.hover();
+  const atRest = await ground();
+  await page.mouse.down();
+  expect(await row.open.evaluate((button) => button.matches(':active'))).toBe(true);
+  expect(await ground()).toBe(atRest);
+  await page.mouse.up();
+  await expect(transactionDetails(page).heading('Example Shop')).toBeVisible();
+  await expect.poll(ground).not.toBe(atRest);
+});

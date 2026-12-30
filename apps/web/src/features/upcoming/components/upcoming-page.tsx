@@ -4,6 +4,7 @@ import {type ReactNode, useCallback, useEffect, useMemo, useState} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {StateBlock} from '@/components/core/state-block';
+import {useWide} from '@/components/core/use-wide';
 import {LoneMessage} from '@/components/shared/lone-message';
 import {usePageContent} from '@/components/shared/page-status';
 import {WaitingPage} from '@/components/shared/waiting-message';
@@ -29,6 +30,7 @@ import {
 } from '@/features/reporting-currency/components/reporting-currency-setup';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useLocalDate} from '@/hooks/use-local-date';
+import {useNow} from '@/hooks/use-now';
 
 import {useOpenSeries} from '../hooks/use-open-series';
 import {preloadPanelContent} from '../hooks/use-panel-content';
@@ -66,7 +68,8 @@ function MessageAlone({children}: {children: ReactNode}) {
 function Gate(props: PageProps) {
   const reporting = useReportingCurrency();
   const currency = useCurrencyAnswer();
-  const state = usePageState({...currency, hasData: undefined});
+  const now = useNow();
+  const state = usePageState({...currency, now, hasData: undefined});
   if (state.is === 'nothing')
     return (
       <MessageAlone>
@@ -103,6 +106,7 @@ function Recurring({
 }) {
   const {change, openSeries, showPayment, closePanel, pressAll, show} = address;
   const {view} = search;
+  const wide = useWide();
   const today = useLocalDate();
   const [host, setHost] = useState<HTMLElement | null>(null);
   const read = useGetRecurringSeries(today, {enabled: isReady});
@@ -157,7 +161,8 @@ function Recurring({
   }, [isRead]);
 
   const isFound = all.length > 0;
-  const state = usePageState({...currency, hasData: isRead ? isFound : undefined});
+  const now = useNow();
+  const state = usePageState({...currency, now, hasData: isRead ? isFound : undefined});
   const isShown = isReady && isRead && state.is !== 'unread';
   const isAwaited = isShown && state.is === 'firstFetch';
   usePageContent(isShown && state.is === 'data');
@@ -180,13 +185,13 @@ function Recurring({
   if (state.is === 'bankFailed')
     return (
       <MessageAlone>
-        <FirstFetchFailedMessage page='upcoming' connections={state.connections} />
+        <FirstFetchFailedMessage page='upcoming' connections={state.connections} now={state.now} />
       </MessageAlone>
     );
   if (!opened && isMessageAlone(state) && state.is === 'firstFetch')
     return (
       <MessageAlone>
-        <FirstFetchMessage page='upcoming' connections={state.connections} />
+        <FirstFetchMessage page='upcoming' connections={state.connections} now={state.now} />
       </MessageAlone>
     );
   const isEmpty = isShown && !isFound && !isAwaited && !recalculating && !opened;
@@ -203,7 +208,7 @@ function Recurring({
 
   const message = () => {
     if (state.is === 'firstFetch')
-      return <FirstFetchMessage page='upcoming' connections={state.connections} />;
+      return <FirstFetchMessage page='upcoming' connections={state.connections} now={state.now} />;
     return recalculating ? (
       <RecalculatingTotals currency={currency.settings?.currency ?? null} />
     ) : undefined;
@@ -211,7 +216,8 @@ function Recurring({
   const baseCurrency = lists?.expenses.baseCurrency ?? null;
   const rows = {openKey: opened?.series.key ?? null, onOpen: openSeries};
   const isSeriesUnread = opened === null && failure !== undefined;
-  const side = {ref: setHost, isOpen: opened !== null || view !== undefined};
+  const isSaidByPage = wide && failure !== undefined;
+  const side = {ref: setHost, isOpen: !isSaidByPage && (opened !== null || view !== undefined)};
   const panel = (
     <SeriesPanel
       shown={opened}
@@ -257,7 +263,7 @@ function Recurring({
       awaited={awaited.of}
       rows={rows}
       side={side}
-      panel={panel}
+      panel={!isSaidByPage && panel}
     />
   );
 }

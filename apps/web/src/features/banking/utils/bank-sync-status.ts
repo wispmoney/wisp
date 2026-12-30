@@ -5,7 +5,7 @@ import {
   SYNC_BROKEN_AFTER_MS,
 } from '@wisp/contracts';
 
-function isPastTimestamp(value: string | null | undefined, now = Date.now()): boolean {
+function isPastTimestamp(value: string | null | undefined, now: number): boolean {
   if (!value) return true;
 
   const timestamp = Date.parse(value);
@@ -29,23 +29,23 @@ export function isSyncInProgress(connection: BankConnection) {
   return connection.syncStatus === 'QUEUED' || connection.syncStatus === 'RUNNING';
 }
 
-export function isReauthorizationRequired(connection: BankConnection) {
+export function isReauthorizationRequired(connection: BankConnection, now: number) {
   if (isFileConnection(connection)) return false;
   if (connection.status === 'EXPIRED' || connection.syncStatus === 'EXPIRED') return true;
   if (connection.status !== 'AUTHORIZED') return false;
 
-  return isPastTimestamp(connection.consentValidUntil);
+  return isPastTimestamp(connection.consentValidUntil, now);
 }
 
-export function isConsentEndingSoon(connection: BankConnection) {
+export function isConsentEndingSoon(connection: BankConnection, now: number) {
   if (
     isFileConnection(connection) ||
     connection.status !== 'AUTHORIZED' ||
-    isReauthorizationRequired(connection)
+    isReauthorizationRequired(connection, now)
   )
     return false;
   const timestamp = Date.parse(connection.consentValidUntil ?? '');
-  return timestamp - Date.now() <= CONSENT_ENDING_SOON_MS;
+  return timestamp - now <= CONSENT_ENDING_SOON_MS;
 }
 
 const SYNC_PROBLEMS: Partial<Record<BankConnection['syncStatus'], string>> = {
@@ -55,18 +55,18 @@ const SYNC_PROBLEMS: Partial<Record<BankConnection['syncStatus'], string>> = {
 };
 
 // apps/web/PRODUCT.md, "Where data comes from": a sync problem shows once its owner is emailed.
-export function isSyncBroken(connection: BankConnection, now = Date.now()) {
+export function isSyncBroken(connection: BankConnection, now: number) {
   const lastSuccess = connection.lastSuccessfulSyncAt ?? connection.createdAt;
   return now - Date.parse(lastSuccess) >= SYNC_BROKEN_AFTER_MS;
 }
 
-export function getAutomaticSyncProblem(connection: BankConnection): string | null {
+export function getAutomaticSyncProblem(connection: BankConnection, now: number): string | null {
   if (!isConnectedBank(connection) || isFileConnection(connection)) return null;
-  if (isReauthorizationRequired(connection)) return 'Access has ended';
-  return isSyncBroken(connection) ? (SYNC_PROBLEMS[connection.syncStatus] ?? null) : null;
+  if (isReauthorizationRequired(connection, now)) return 'Access has ended';
+  return isSyncBroken(connection, now) ? (SYNC_PROBLEMS[connection.syncStatus] ?? null) : null;
 }
 
-export function isInRateLimitCooldown(connection: BankConnection, now = Date.now()) {
+export function isInRateLimitCooldown(connection: BankConnection, now: number) {
   if (connection.syncStatus !== 'RATE_LIMITED' || !connection.nextSyncAt) return false;
   return Date.parse(connection.nextSyncAt) > now;
 }
