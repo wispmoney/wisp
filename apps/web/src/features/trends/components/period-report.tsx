@@ -18,7 +18,12 @@ import {arrivalOf} from '@/features/banking/utils/first-fetch';
 import {reportLineRoom} from '@/features/banking/utils/line-room';
 import {noTotal} from '@/features/banking/utils/missing-rates';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
-import {type Calendar, type ShownPeriod, periodSearch} from '@/features/banking/utils/shown-period';
+import {
+  type Calendar,
+  type ShownPeriod,
+  nameUntil,
+  periodSearch,
+} from '@/features/banking/utils/shown-period';
 import {
   reportingCurrencyKnown,
   useReportingCurrency,
@@ -268,7 +273,7 @@ function PeriodSpending(figures: ReadingProps) {
   const isPart = through != null && (period.isRunning || through < period.end);
   const labelOf = (picked: ReadingDay | null) => {
     if (picked) return `Spent, to ${dayLabel(picked.date)}`;
-    return isPart ? `Spent so far, to ${dayLabel(through)}` : 'Spent';
+    return isPart ? nameUntil('Spent', period, through) : 'Spent';
   };
   return (
     <SpendingReading

@@ -11,7 +11,7 @@ import {type BalanceRange, RANGE_TABS, trendWindow} from '@/features/banking/uti
 import {POINT_TABLES, balancesLineRoom, transactionsIn} from '@/features/banking/utils/line-room';
 import {currenciesOf, lacksRateFor, lineStopsAfter} from '@/features/banking/utils/missing-rates';
 import {ownerMonthStart} from '@/features/banking/utils/owner-months';
-import type {ReadingDay} from '@/features/banking/utils/reading-days';
+import {soFar} from '@/features/banking/utils/shown-period';
 import {balanceDrill} from '@/features/banking/utils/spending-days';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useHeldFailure} from '@/hooks/use-held-failure';
@@ -89,7 +89,6 @@ export function useBalanceOverTime({
   const isKnownAtAll = days.some(({known}) => known);
 
   const dateLabel = (date: string) => datedRangeLabel(date, date, today);
-  const soFar = (day: ReadingDay) => (day.isRunning ? ' so far' : '');
 
   const deltaWords = () => {
     if (!trend) return failure ? null : <DeltaBone isBalance />;

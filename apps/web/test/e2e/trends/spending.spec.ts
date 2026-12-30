@@ -403,7 +403,7 @@ test('a month whose data stops early counts the same days on a category’s page
     '2026-10-01',
     '2026-10-20',
   ]);
-  await expect(categorySpent(page).label).toHaveText('Spent so far, to 20 Oct');
+  await expect(categorySpent(page).label).toHaveText('Spent, to 20 Oct');
   await expect(categorySpent(page).amount).toHaveText('€30.00');
 });
 

@@ -65,7 +65,7 @@ export async function expectSpent(
 }
 const VIEWS = {
   income: {region: /^Income in /, label: /^Income/},
-  'left-over': {region: /^Left over in /, label: /^(Left over( so far.*)?|To .*)$/},
+  'left-over': {region: /^Left over in /, label: /^(Left over(( so far)?, to .*)?|To .*)$/},
   balance: {region: /^Balance in /, label: /^Balance/},
 } as const;
 export function viewed(page: Page, view: keyof typeof VIEWS) {
