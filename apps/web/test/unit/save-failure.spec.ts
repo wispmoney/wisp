@@ -23,6 +23,13 @@ it.each([
   expect(saveFailureText(error, OWN)).toBe(text);
 });
 
+it('a change without an answer may be sent again where a second one does no harm', () => {
+  const lost = new NetworkError(false, true);
+  expect(saveFailureText(lost, OWN, {canSendAgain: true})).toBe(
+    "Couldn't confirm it. You can send it again.",
+  );
+});
+
 it.each([
   ['a refusal', new HttpError(500, 'Internal Server Error'), 'Try again.'],
   ['too many requests', new HttpError(429, '', 45), 'Try again in 45 seconds.'],

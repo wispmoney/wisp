@@ -618,7 +618,7 @@ test.describe('the bank picker in Add data', () => {
     const name = root.getByLabel('Bank name');
     await name.fill('Example Regional Bank');
     await name.press('Enter');
-    await expect(alert).toHaveText("Couldn't confirm it. Check it before you try again.");
+    await expect(alert).toHaveText("Couldn't confirm it. You can send it again.");
     expect(lost).toHaveLength(1);
     await name.press('Enter');
     await expect(alert).toHaveText('Too many requests. Try again in 30 seconds.');
