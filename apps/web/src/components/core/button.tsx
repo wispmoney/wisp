@@ -23,7 +23,7 @@ const LABEL_ALIGN = {
   primary: 'justify-items-center',
   negative: 'justify-items-center',
   quiet: 'justify-items-center',
-  soft: 'justify-items-start',
+  soft: 'justify-items-center',
   period: 'justify-items-start',
   note: 'justify-items-start',
   text: 'justify-items-start',
@@ -394,7 +394,7 @@ export function Button({
           </span>
         )}
         {busy && !icon && waitingLabel === undefined && (
-          <span className={cn('absolute inset-0 grid items-center', align)}>{spinner}</span>
+          <span className='absolute inset-0 grid place-items-center'>{spinner}</span>
         )}
       </span>
     </>

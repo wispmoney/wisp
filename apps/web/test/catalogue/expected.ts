@@ -739,7 +739,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'text-busy',
       part: ':scope > span > span:last-child',
-      both: {justifyItems: 'start', position: 'absolute'},
+      both: {justifyItems: 'center', position: 'absolute'},
     },
     {sample: 'text-busy-label', part: ':scope > span > span:first-child', both: {opacity: '0'}},
     {
