@@ -49,7 +49,7 @@ import {RowList} from '@/components/core/row-list';
 import {Select} from '@/components/core/select';
 import {StateBlock} from '@/components/core/state-block';
 import {StateLine} from '@/components/core/state-line';
-import {Switch} from '@/components/core/switch';
+import {Switch, SwitchRoom} from '@/components/core/switch';
 import {TaskRow} from '@/components/core/task-row';
 import {BandMessage} from '@/components/shared/band-message';
 import {SpendingRow} from '@/features/banking/components/spending-row';
@@ -993,6 +993,11 @@ function SwitchRows() {
             checked
             onCheckedChange={nothing}
           />
+        </div>
+      </Specimen>
+      <Specimen state='The room a switch needs, without the switch'>
+        <div data-sample='switch-room' className='w-44'>
+          <SwitchRoom label='Weekly summary' detail='Offline · Connect to change this' />
         </div>
       </Specimen>
     </Specimens>
