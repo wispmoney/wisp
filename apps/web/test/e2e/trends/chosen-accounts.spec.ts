@@ -10,6 +10,7 @@ import {
   stackSetting,
   transformBankConnections,
 } from '../../utils/api-mocks';
+import {animationsSettled, boxOf} from '../../utils/layout';
 import {chosenAddress} from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -169,12 +170,25 @@ for (const {place, opener, wait, says} of [
       await expect(button).toBeFocused();
     });
 
-for (const {place, path, opener} of [
-  {place: 'Trends', path: '/trends?period=2026-09-01&by=merchant', opener: ACCOUNTS},
-  {place: 'a category', path: '/trends/categories/GROCERIES?period=2026-09-01', opener: ACCOUNTS},
-  {place: 'Home', path: '/?period=2026-09-01', opener: CHIP},
+const left = ({x}: {x: number}) => Math.round(x);
+const right = ({x, width}: {x: number; width: number}) => Math.round(x + width);
+
+for (const {place, path, opener, side} of [
+  {
+    place: 'Trends',
+    path: '/trends?period=2026-09-01&by=merchant',
+    opener: ACCOUNTS,
+    side: right,
+  },
+  {
+    place: 'a category',
+    path: '/trends/categories/GROCERIES?period=2026-09-01',
+    opener: ACCOUNTS,
+    side: right,
+  },
+  {place: 'Home', path: '/?period=2026-09-01', opener: CHIP, side: left},
 ])
-  test(`while a slow next page loads, accounts chosen or removed on ${place} change only the accounts of its address`, async ({
+  test(`while a slow next page loads, accounts chosen or removed on ${place}, in a chooser level with its button, change only the accounts of its address`, async ({
     page,
     bankData,
   }) => {
@@ -197,8 +211,12 @@ for (const {place, path, opener} of [
     };
     try {
       await openSlowPage();
-      await page.getByRole('main').getByRole('button', {name: opener}).click();
+      const button = page.getByRole('main').getByRole('button', {name: opener});
+      const buttonSide = side(await boxOf(button));
+      await button.click();
       const layer = page.getByRole('dialog', {name: 'Accounts', exact: true});
+      await animationsSettled(layer);
+      expect(side(await boxOf(layer))).toBe(buttonSide);
       await layer.getByRole('button', {name: /^Current account/}).click();
       await layer.getByRole('button', {name: /^Savings/}).click();
       await layer.getByRole('button', {name: 'Show 1 account'}).click();

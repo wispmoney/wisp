@@ -59,6 +59,7 @@ export function AccountsInForce({
           opener={() =>
             opened.element.isConnected ? opened.element : (openerElement(allFocus) ?? null)
           }
+          startsAtOpener={opened.opener.name === CHOSEN_ACCOUNTS}
           onClose={() => setIsOpen(false)}
           value={chosen}
           onChoose={(next) =>
