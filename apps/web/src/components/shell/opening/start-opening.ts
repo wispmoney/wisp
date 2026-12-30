@@ -174,6 +174,8 @@ function draw(
     frame.querySelector('[data-page]')!.innerHTML = whole(pages[kind]);
     markCurrent(frame, tab);
   }
+  // Safari: draws nothing while code is on its way until a page has 200 letters or a picture with a size of its own.
+  frame.insertAdjacentHTML('beforeend', '<svg class="absolute" width="64" height="64"></svg>');
   if (isGuessed) skipTitleFont(frame);
   const watch = new MutationObserver(() => {
     if (root.querySelector('main')) end();
