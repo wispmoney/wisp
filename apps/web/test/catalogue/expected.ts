@@ -4051,6 +4051,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paints(paint('backgroundColor', COLOURS.tint), paint('color', ACTION)),
     },
     {sample: 'chip-whole', both: {height: 40, borderRadius: '22px'}},
+    {sample: 'chip-waiting', both: {height: 40, borderRadius: '22px'}},
     {sample: 'chip', part: 'button', both: {paddingLeft: 14, paddingTop: 6}},
     {sample: 'chip-line', part: '.chip-line', both: {height: 48}, wide: {height: 136}},
     {

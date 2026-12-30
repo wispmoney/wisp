@@ -65,6 +65,7 @@ export function FilterChips({
               label={chip.label}
               spoken={chip.full}
               name={name}
+              isWaiting={chip.isWaiting}
               onEdit={edit && ((event) => edit(event.currentTarget))}
               isWhole={!NAMED.includes(chip.key)}
               onRemove={() => void onRemove(chip.key).then(() => focusAfterRemoving(index))}

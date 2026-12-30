@@ -3,12 +3,15 @@ import type {ComponentProps, MouseEvent} from 'react';
 
 import {cn} from '@/utils/cn';
 
+import {WordBone} from './line-bone';
+
 type FilterChipProps = Omit<ComponentProps<'span'>, 'children'> & {
   label: string;
   spoken?: string;
   name: string;
   onEdit?: (event: MouseEvent<HTMLButtonElement>) => void;
   isWhole?: boolean;
+  isWaiting?: boolean;
   onRemove: () => void;
 };
 
@@ -20,6 +23,7 @@ export function FilterChip({
   name,
   onEdit,
   isWhole = false,
+  isWaiting = false,
   onRemove,
   className,
   ...props
@@ -62,7 +66,7 @@ export function FilterChip({
         </button>
       ) : (
         <span className='-my-1 flex min-h-chip items-center py-1.5 pl-3.5 wrap-anywhere in-[.chip-line]:max-wide:whitespace-nowrap'>
-          {label}
+          {isWaiting ? <WordBone className='w-32' /> : label}
         </span>
       )}
       <button

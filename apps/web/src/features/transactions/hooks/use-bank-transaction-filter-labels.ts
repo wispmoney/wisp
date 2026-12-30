@@ -32,6 +32,7 @@ export type FilterLabel = {
   label: string;
   full: string;
   name?: string;
+  isWaiting?: boolean;
 };
 
 const one = (key: BankTransactionFilterKey, label: string): FilterLabel => ({
@@ -68,6 +69,7 @@ function dateLabel(range: NonNullable<BankTransactionFilterParams['date']>, cale
 export function useBankTransactionFilterLabels(
   filters: BankTransactionFilterParams,
   today: string,
+  listed?: Parameters<typeof useSeriesDirection>[2],
 ) {
   const startDay = useMonthStartDay();
   const {accounts} = useActiveBankAccounts();
@@ -75,7 +77,7 @@ export function useBankTransactionFilterLabels(
   const currency = reportingCurrency ?? 'main currency';
   const {tags} = useGetTags();
   const merchantName = useMerchantName(filters.merchantGroup);
-  const seriesDirection = useSeriesDirection(filters.recurringSeriesKey, today);
+  const series = useSeriesDirection(filters.recurringSeriesKey, today, listed);
   const chips: FilterLabel[] = [];
   if (filters.uncategorized) chips.push(one('uncategorized', 'Uncategorized'));
   if (filters.waiting) chips.push(one('waiting', 'Waiting'));
@@ -142,8 +144,12 @@ export function useBankTransactionFilterLabels(
       ),
     );
   if (filters.recurringSeriesKey) {
-    const name = recurringName(seriesDirection).toLowerCase();
-    chips.push({...one('recurringSeriesKey', `One ${name}`), name});
+    const name = series.direction && recurringName(series.direction).toLowerCase();
+    chips.push({
+      ...one('recurringSeriesKey', name ? `One ${name}` : 'Recurring'),
+      name,
+      isWaiting: series.isWaiting,
+    });
   }
   if (filters.merchantGroup) chips.push(one('merchantGroup', merchantName ?? 'One merchant'));
   if (filters.incomeSource)

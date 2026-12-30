@@ -2143,6 +2143,13 @@ export function Catalogue() {
               />
               <FilterChip label='Uncategorized' name='filter' onRemove={() => undefined} />
               <FilterChip
+                isWaiting
+                data-sample='chip-waiting'
+                label='Recurring'
+                name='filter'
+                onRemove={() => undefined}
+              />
+              <FilterChip
                 isWhole
                 data-sample='chip-whole'
                 label='Over €250'

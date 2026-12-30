@@ -145,7 +145,7 @@ function Ledger({searchParams: asked}: PageProps) {
     sort,
   } = useBankTransactionLedger(searchParams);
   const rows = [...new Map(transactions.map((row) => [row.id, row])).values()];
-  const labels = useBankTransactionFilterLabels(filters, today);
+  const labels = useBankTransactionFilterLabels(filters, today, pages);
   const {reviewCounts, ...countsRead} = useGetBankTransactionReviewCounts();
   const uncategorized = reviewCounts?.uncategorized ?? 0;
   const waiting = useWaitingTask(reviewCounts);
