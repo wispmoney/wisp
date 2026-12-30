@@ -174,7 +174,7 @@ export function PeriodReading({
         <TooFewPoints>
           {period.isRunning
             ? `The line starts once there's a second ${pointEach}.`
-            : `A line needs at least two ${pointEach}s.`}
+            : `A line needs at least two ${pointEach}s${days.length > 1 ? ' without missing data' : ''}.`}
         </TooFewPoints>
       )}
       {!hasNoLine && !isOnePoint && (
