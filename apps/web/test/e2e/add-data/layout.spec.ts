@@ -613,6 +613,12 @@ test.describe('Add data', () => {
     }
     await opener.click();
     const sheet = page.getByRole('dialog', {name: 'What happens with your data'});
+    const stillAi = sheet.getByText(
+      'Finding merchants and reading unknown files still use AI. For a merchant it gets no amounts or dates. From a file it gets only the layout, with your details masked.',
+      {exact: true},
+    );
+    const whatAiDoes = await boxOf(sheet.getByText(/^It sorts transactions into categories/));
+    expect((await boxOf(stillAi)).y).toBeGreaterThan(whatAiDoes.y + whatAiDoes.height);
     await expect(sheet).toContainText('Questions? Write to support@wispmoney.com.');
     await expect(sheet.getByRole('link', {name: 'Privacy notice'})).toHaveAttribute(
       'href',

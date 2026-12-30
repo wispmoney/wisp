@@ -16,11 +16,16 @@ const POINTS = [
   [
     'What an AI service does',
     <>
-      It sorts transactions into categories, partly in the United States. Email addresses, IBANs and
-      card numbers are removed first, but a name in a payment&apos;s text is sent with it. The
-      service doesn&apos;t train its models on your data. You can turn categorizing off in{' '}
-      <SettingsLink to='/settings/preferences'>Preferences</SettingsLink>. Finding merchants and
-      reading unknown files still use AI.
+      <p>
+        It sorts transactions into categories, partly in the United States. Email addresses, IBANs
+        and card numbers are removed first, but a name in a payment&apos;s text is sent with it. The
+        service doesn&apos;t train its models on your data. You can turn categorizing off in{' '}
+        <SettingsLink to='/settings/preferences'>Preferences</SettingsLink>.
+      </p>
+      <p className='mt-2'>
+        Finding merchants and reading unknown files still use AI. For a merchant it gets no amounts
+        or dates. From a file it gets only the layout, with your details masked.
+      </p>
     </>,
   ],
   [
