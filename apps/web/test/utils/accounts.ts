@@ -58,5 +58,6 @@ export const loseDollarRate = (
       );
       return {...period, accounts};
     });
-    await fulfillJson<ScopedBankBalanceTrend>(route, {...trend, periods}, response);
+    const knownDays = {from: periods[0].start, to: periods[periods.length - 1].end};
+    await fulfillJson<ScopedBankBalanceTrend>(route, {...trend, periods, knownDays}, response);
   });
