@@ -1,15 +1,16 @@
 import {describe, expect, test} from 'vitest';
 
 import {
+  type MissingRuns,
+  type PartlyCovered,
   type ScopeNotes,
+  coverNote,
+  joinedDuring,
+  joinedInside,
   leaveOutWords,
-  listedMissingDays,
-  listedNewAccounts,
   missingDataGroups,
   missingDataOf,
   missingDataTitle,
-  missingDaysWords,
-  newAccountsWords,
   reachableMissingDays,
   startedInWindow,
 } from '../../src/features/banking/utils/scope-notes';
@@ -23,6 +24,13 @@ const old = (bankAccountId: string, coveredThrough = '2026-08-31') => ({
 });
 const empty = (bankAccountId: string) => ({bankAccountId, coveredThrough: null});
 const same = (id: string) => id;
+
+const cover = (covered: PartlyCovered) => coverNote(covered, same, TODAY);
+const coverWords = (covered: PartlyCovered) => cover(covered)?.words;
+const coverGroups = (covered: PartlyCovered) => cover(covered)?.groups?.(same);
+const missingDaysWords = (missingDays: MissingRuns, on?: string) => coverWords({missingDays, on});
+const missingDaysList = (missingDays: MissingRuns, on?: string) =>
+  coverGroups({missingDays, on})?.[0].accounts;
 
 const said = (notes: Partial<ScopeNotes>) => {
   const missing = missingDataOf({...NONE, ...notes});
@@ -131,16 +139,10 @@ describe('the note on days without data between two statements', () => {
   const other = run('Card', '2026-10-06');
 
   test('names the days of one account, and counts any more, which its list names with their days', () => {
-    expect(missingDaysWords([one], same, {today: TODAY})).toBe(
-      'Savings has no data for 5\u00a0–\u00a06\u00a0Oct',
-    );
-    expect(missingDaysWords([one, later], same, {today: TODAY})).toBe(
-      'Savings has no data for some days',
-    );
-    expect(missingDaysWords([one, later, other], same, {today: TODAY})).toBe(
-      '2 accounts have no data for some days',
-    );
-    expect(listedMissingDays([one, later, other], same, {today: TODAY})).toEqual([
+    expect(missingDaysWords([one])).toBe('Savings has no data for 5\u00a0–\u00a06\u00a0Oct');
+    expect(missingDaysWords([one, later])).toBe('Savings has no data for some days');
+    expect(missingDaysWords([one, later, other])).toBe('2 accounts have no data for some days');
+    expect(missingDaysList([one, later, other])).toEqual([
       {id: 'Savings', name: 'Savings', detail: '5\u00a0–\u00a06\u00a0Oct, 9\u00a0Oct'},
       {id: 'Card', name: 'Card', detail: '6\u00a0Oct'},
     ]);
@@ -149,16 +151,11 @@ describe('the note on days without data between two statements', () => {
   test('days in another year say which one', () => {
     const lastYear = run('Savings', '2025-10-05');
     const overNewYear = run('Card', '2025-12-30', '2026-01-02');
-    const today = {today: TODAY};
-    expect(missingDaysWords([lastYear], same, today)).toBe(
-      'Savings has no data for 5\u00a0Oct\u00a02025',
-    );
-    expect(missingDaysWords([lastYear, other], same, {...today, on: '2025-10-05'})).toBe(
+    expect(missingDaysWords([lastYear])).toBe('Savings has no data for 5\u00a0Oct\u00a02025');
+    expect(missingDaysWords([lastYear, other], '2025-10-05')).toBe(
       '2 accounts have no data for 5\u00a0Oct\u00a02025',
     );
-    expect(
-      listedMissingDays([lastYear, one, overNewYear], same, today).map(({detail}) => detail),
-    ).toEqual([
+    expect(missingDaysList([lastYear, one, overNewYear])?.map(({detail}) => detail)).toEqual([
       '5\u00a0Oct\u00a02025, 5\u00a0–\u00a06\u00a0Oct',
       '30\u00a0Dec\u00a02025\u00a0– 2\u00a0Jan\u00a02026',
     ]);
@@ -166,10 +163,8 @@ describe('the note on days without data between two statements', () => {
 
   test('about one day, it says that day, which its list leaves out', () => {
     const on = '2026-10-06';
-    expect(missingDaysWords([one, other], same, {on, today: TODAY})).toBe(
-      '2 accounts have no data for 6\u00a0Oct',
-    );
-    expect(listedMissingDays([one, other], same, {on, today: TODAY})).toEqual([
+    expect(missingDaysWords([one, other], on)).toBe('2 accounts have no data for 6\u00a0Oct');
+    expect(missingDaysList([one, other], on)).toEqual([
       {id: 'Savings', name: 'Savings', detail: undefined},
       {id: 'Card', name: 'Card', detail: undefined},
     ]);
@@ -226,13 +221,107 @@ describe('the note on accounts that joined later', () => {
   const card = {bankAccountId: 'Card', coveredFrom: '2025-12-10'};
 
   test('names one account, and counts several, which its list names with their first day', () => {
-    expect(newAccountsWords([savings], same, TODAY)).toBe('Savings counts from 6\u00a0Oct');
-    expect(newAccountsWords([savings, card], same, TODAY)).toBe(
-      '2 accounts count from a later date',
-    );
-    expect(listedNewAccounts([savings, card], same, TODAY)).toEqual([
+    expect(coverWords({newAccounts: [savings]})).toBe('Savings counts from 6\u00a0Oct');
+    expect(coverWords({newAccounts: [savings, card]})).toBe('2 accounts count from a later date');
+    expect(coverGroups({newAccounts: [savings, card]})?.[0].accounts).toEqual([
       {id: 'Savings', name: 'Savings', detail: 'Counts from 6\u00a0Oct'},
       {id: 'Card', name: 'Card', detail: 'Counts from 10\u00a0Dec\u00a02025'},
     ]);
+  });
+});
+
+describe('the one line on accounts that cover only part of a period', () => {
+  const from = (bankAccountId: string, coveredFrom = '2026-10-03') => ({
+    bankAccountId,
+    coveredFrom,
+  });
+  const lacks = (bankAccountId: string, day = '2026-10-05') => ({
+    bankAccountId,
+    from: day,
+    to: day,
+  });
+
+  test.each<[string, PartlyCovered, string | undefined, (string | undefined)[] | undefined]>([
+    ['neither kind', {newAccounts: [], missingDays: []}, undefined, undefined],
+    ['one that started later', {newAccounts: [from('A')]}, 'A counts from 3\u00a0Oct', undefined],
+    [
+      'several that started later',
+      {newAccounts: [from('A'), from('B')]},
+      '2 accounts count from a later date',
+      [undefined],
+    ],
+    [
+      'one without some days',
+      {missingDays: [lacks('A')]},
+      'A has no data for 5\u00a0Oct',
+      undefined,
+    ],
+    [
+      'several without some days',
+      {missingDays: [lacks('A'), lacks('B')]},
+      '2 accounts have no data for some days',
+      [undefined],
+    ],
+    [
+      'both kinds in separate accounts',
+      {
+        newAccounts: [from('A'), from('B'), from('C')],
+        missingDays: [lacks('D'), lacks('E'), lacks('E', '2026-10-08')],
+      },
+      '5 accounts cover only part of this period',
+      ['Count from a later date', 'No data for some days'],
+    ],
+    [
+      'both kinds with one account in both',
+      {newAccounts: [from('A'), from('B')], missingDays: [lacks('B'), lacks('C')]},
+      '3 accounts cover only part of this period',
+      ['Count from a later date', 'No data for some days'],
+    ],
+    [
+      'one account with both',
+      {newAccounts: [from('A')], missingDays: [lacks('A')]},
+      'A covers only part of this period',
+      ['Count from a later date', 'No data for some days'],
+    ],
+  ])('%s', (_case, covered, words, titles) => {
+    expect(coverWords(covered)).toBe(words);
+    expect(coverGroups(covered)?.map(({title}) => title)).toEqual(titles);
+  });
+
+  test('an account of both kinds is listed under each, with its first day and with its days', () => {
+    const covered = {
+      newAccounts: [from('A'), from('B', '2025-12-10')],
+      missingDays: [lacks('B'), lacks('B', '2026-10-08')],
+    };
+    expect(coverGroups(covered)?.map(({accounts}) => accounts)).toEqual([
+      [
+        {id: 'A', name: 'A', detail: '3\u00a0Oct'},
+        {id: 'B', name: 'B', detail: '10\u00a0Dec\u00a02025'},
+      ],
+      [{id: 'B', name: 'B', detail: '5\u00a0Oct, 8\u00a0Oct'}],
+    ]);
+  });
+
+  test('an account joins inside a period after its first day, unless all the data starts with it', () => {
+    const newAccounts = [from('A', '2026-09-20'), from('B', '2026-10-01'), from('C')];
+    const scope = {from: '2026-10-01', newAccounts, outOfDate: []};
+    expect(joinedInside({...scope, bankAccountIds: ['A', 'B', 'C']})).toEqual([from('C')]);
+    const alone = {...scope, bankAccountIds: ['C'], newAccounts: [from('C')]};
+    expect(joinedInside(alone)).toEqual([]);
+  });
+
+  test('the data dates tell which chosen accounts join during a period, not those its data starts with', () => {
+    const account = (bankAccountId: string, coveredFrom: string | null) => ({
+      bankAccountId,
+      source: 'file' as const,
+      coveredFrom,
+      coveredThrough: coveredFrom && '2026-11-02',
+      ranges: [],
+    });
+    const all = [account('A', '2024-03-05'), account('B', '2025-06-09'), account('C', null)];
+    const long = {start: '2007-01-01', end: '2026-12-31'};
+    expect(joinedDuring(all, undefined, long)).toEqual([from('B', '2025-06-09')]);
+    expect(joinedDuring(all, ['B', 'C'], long)).toEqual([]);
+    expect(joinedDuring(all, undefined, {start: '2026-01-01', end: '2026-12-31'})).toEqual([]);
   });
 });

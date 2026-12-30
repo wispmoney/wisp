@@ -11,11 +11,14 @@ import {Button} from '@/components/core/button';
 import {DataTable, TableBones} from '@/components/core/data-table';
 import {Meter, ShareBar} from '@/components/core/meter';
 import {AccountChooser} from '@/features/banking/components/account-chooser';
+import {CoverNote} from '@/features/banking/components/cover-note';
 import {PeriodChooser} from '@/features/banking/components/period-chooser';
 import {ReportNotes} from '@/features/banking/components/report-notes';
+import {DELTA} from '@/features/banking/components/spending-comparison';
 import type {ReportAccount} from '@/features/banking/utils/report-account';
 import type {ScopeNotes} from '@/features/banking/utils/scope-notes';
 import {HttpError} from '@/utils/api';
+import {cn} from '@/utils/cn';
 import {rangeLabel} from '@/utils/day-labels';
 import {centsMoney} from '@/utils/money';
 
@@ -493,6 +496,27 @@ const NOTES: {state: string; notes: ScopeNotes}[] = [
   },
 ];
 
+const started = (bankAccountId: string) => ({bankAccountId, coveredFrom: '2026-10-03'});
+const withoutDays = (bankAccountId: string) => ({
+  bankAccountId,
+  from: '2026-10-05',
+  to: '2026-10-06',
+});
+const COVERS = [
+  {
+    state: 'Accounts that started later and accounts without some days, one of them both',
+    newAccounts: [started('savings'), started('long')],
+    missingDays: [withoutDays('daily'), withoutDays('long')],
+  },
+  {
+    state: 'One account that started later and lacks some days',
+    newAccounts: [started('long')],
+    missingDays: [withoutDays('long')],
+  },
+  {state: 'Accounts that started later', newAccounts: [started('savings'), started('long')]},
+  {state: 'Accounts without some days', missingDays: [withoutDays('daily'), withoutDays('long')]},
+];
+
 function PeriodSpecimen() {
   const [value, setValue] = useState<ReportPeriodQuery>({interval: 'month', period: '2026-10-01'});
   const [opener, setOpener] = useState<HTMLElement | null>(null);
@@ -721,6 +745,13 @@ export function ReportParts() {
               failure={{error: new HttpError(500, 'Unavailable'), retry: nothing}}
             />
           </Specimen>
+          {COVERS.map(({state, ...covered}) => (
+            <Specimen key={state} state={state}>
+              <p data-cover={state} className={cn(DELTA, 'text-pretty')}>
+                <CoverNote names={nameOf} {...covered} />
+              </p>
+            </Specimen>
+          ))}
           {NOTES.map(({state, notes}) => (
             <Specimen key={state} state={state}>
               <div data-notes={state}>

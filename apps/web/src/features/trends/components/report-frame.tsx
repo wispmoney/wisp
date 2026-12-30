@@ -13,7 +13,7 @@ import {LoadingTogether} from '@/components/shared/list-section';
 import {OutlinePlace} from '@/components/shared/outline';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
 import type {useSpendingNotes} from '@/features/banking/api/use-spending-notes';
-import {MissingDays} from '@/features/banking/components/missing-days';
+import {CoverNote} from '@/features/banking/components/cover-note';
 import {Comparison, DELTA, DeltaRoom} from '@/features/banking/components/spending-comparison';
 import type {MissingRuns} from '@/features/banking/utils/scope-notes';
 import type {Calendar, ShownPeriod} from '@/features/banking/utils/shown-period';
@@ -203,7 +203,7 @@ export function UnfinishedNote({
       <span>{text}</span>{' '}
       {missingDays.length > 0 && (
         <span className='basis-full'>
-          <MissingDays days={missingDays} names={names} />
+          <CoverNote missingDays={missingDays} names={names} />
         </span>
       )}
     </>

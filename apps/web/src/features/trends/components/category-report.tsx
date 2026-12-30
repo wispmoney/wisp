@@ -19,6 +19,7 @@ import {SpendingNotes} from '@/features/banking/components/spending-notes';
 import {categoryDrill} from '@/features/banking/utils/drill-links';
 import {emptyPeriod} from '@/features/banking/utils/empty-period';
 import {arrivalOf} from '@/features/banking/utils/first-fetch';
+import {joinedDuring} from '@/features/banking/utils/scope-notes';
 import {type Calendar, periodSearch, shownPeriod} from '@/features/banking/utils/shown-period';
 import {chosenAccounts} from '@/features/banking/utils/spending-days';
 import {MerchantLayer} from '@/features/merchants/components/merchant-layer';
@@ -272,9 +273,10 @@ export function CategoryReport({
   };
 
   const currency = reporting.data?.currency ?? 'EUR';
+  const joined = joinedDuring(coverage.data?.accounts ?? [], accounts, period);
+  const waiting = {period, calendar, currency, joined, names};
   const content = () => {
-    if (isTogether)
-      return <LoadingCategorySpending {...{period, calendar, currency}} isRoomKnown={false} />;
+    if (isTogether) return <LoadingCategorySpending {...waiting} isRoomKnown={false} />;
     if (empty)
       return (
         <EmptyCategorySpending
@@ -292,7 +294,7 @@ export function CategoryReport({
         />
       );
     if (failed) return <FailedLoad title="Couldn't load this category" failure={failed} />;
-    if (!figures || !drill) return <LoadingCategorySpending {...{period, calendar, currency}} />;
+    if (!figures || !drill) return <LoadingCategorySpending {...waiting} />;
     return (
       <CategorySpending
         key={round}

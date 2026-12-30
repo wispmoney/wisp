@@ -18,7 +18,11 @@ test.use({timezoneId: 'Europe/Amsterdam'});
 const WORDS = '2 accounts have no data for some days';
 const entry = (day: string, amount: string) => ({day, amount, info: 'Example Market'});
 
-async function importWithMissingDays(page: Page, names = ['Daily', 'Shared']) {
+async function importWithMissingDays(
+  page: Page,
+  names = ['Daily', 'Shared'],
+  sharedFrom = '2026-01-01',
+) {
   const late = camt053({
     iban: THIRD_IBAN,
     entries: [entry('2026-01-01', '1.00'), entry('2026-10-08', '-20.00')],
@@ -26,15 +30,15 @@ async function importWithMissingDays(page: Page, names = ['Daily', 'Shared']) {
   await importStatements(page.request, [statementFile('late.xml', late)]);
   await nameNewAccounts(page.request, ['Savings']);
   const accounts: string[] = [];
-  for (const [i, {iban, lastDay}] of [
-    {iban: EXAMPLE_IBAN, lastDay: '2026-10-09'},
-    {iban: OTHER_IBAN, lastDay: '2026-10-10'},
+  for (const [i, {iban, firstDay, lastDay}] of [
+    {iban: EXAMPLE_IBAN, firstDay: '2026-01-01', lastDay: '2026-10-09'},
+    {iban: OTHER_IBAN, firstDay: sharedFrom, lastDay: '2026-10-10'},
   ].entries()) {
     const before = camt053({
       iban,
       opening: '4000.00',
       closing: '3960.00',
-      entries: [entry('2026-01-01', '1.00'), entry(lastDay, '-41.00')],
+      entries: [entry(firstDay, '1.00'), entry(lastDay, '-41.00')],
     });
     const after = camt053({
       iban,
@@ -173,4 +177,45 @@ for (const {report, open} of [
     await line.click();
     const list = page.getByRole('dialog', {name: words});
     await expect(list.getByRole('listitem')).toHaveText(LONG_NAMES);
+  });
+
+for (const {width, text} of [
+  {width: 390, text: '150%'},
+  {width: 1480, text: '100%'},
+])
+  test(`at ${width}px and ${text} text, accounts that started later and accounts without some days share one line, which lists both apart`, async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width, height: 1000});
+    const accounts = await importWithMissingDays(page, LONG_NAMES, '2026-10-03');
+    await page.clock.setFixedTime(OCTOBER_NOW);
+    await setTextSize(page, text);
+    const chosen = (ids: string[]) =>
+      `interval=month&period=2026-10-01&accounts=${encodeURIComponent(JSON.stringify(ids))}`;
+    const line = page.getByRole('main').getByRole('button', {name: /only part of this period$/});
+    const list = page.getByRole('dialog', {name: /only part of this period$/});
+    for (const path of ['/trends?', '/trends/categories/UNCATEGORIZED?']) {
+      await page.goto(`${path}${chosen(accounts)}`);
+      await expect(line).toHaveText('2 accounts cover only part of this period');
+      await expect(page.getByRole('button', {name: /count from|some days/})).toHaveCount(0);
+      await line.click();
+      await expect(list.getByRole('heading', {level: 3})).toHaveText([
+        'Count from a later date',
+        'No data for some days',
+      ]);
+      await expect(list.getByRole('listitem')).toHaveText([
+        `${LONG_NAMES[1]}3 Oct`,
+        `${LONG_NAMES[0]}${DAYS[0]}`,
+        `${LONG_NAMES[1]}${DAYS[1]}`,
+      ]);
+      expect(await cutTexts(list.getByRole('listitem'))).toEqual([]);
+      await page.keyboard.press('Escape');
+      await expect(line).toBeFocused();
+      await page.goto(`${path}${chosen([accounts[1]])}`);
+      await expect(
+        page.getByText(`${LONG_NAMES[1]} has no data for 11 Oct`).filter({visible: true}),
+      ).toBeVisible();
+      await expect(line).toHaveCount(0);
+    }
   });

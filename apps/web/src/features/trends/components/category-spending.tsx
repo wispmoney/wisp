@@ -12,9 +12,8 @@ import type {EmptyWords} from '@/components/core/empty-text';
 import {MoneyWords} from '@/components/core/figure';
 import {WordBone} from '@/components/core/line-bone';
 import {Total, TotalBone} from '@/components/core/total';
-import {MissingDays} from '@/features/banking/components/missing-days';
-import {NewAccounts} from '@/features/banking/components/new-accounts';
-import {DELTA} from '@/features/banking/components/spending-comparison';
+import {CoverNote} from '@/features/banking/components/cover-note';
+import {type AccountStarts, DELTA} from '@/features/banking/components/spending-comparison';
 import {categoryColour} from '@/features/banking/utils/bank-transaction-category-meta';
 import {joinedAccounts} from '@/features/banking/utils/scope-notes';
 import {
@@ -74,11 +73,15 @@ export function LoadingCategorySpending({
   period,
   calendar,
   currency,
+  joined,
+  names,
   isRoomKnown = true,
 }: {
   period: CategoryPeriod;
   calendar: Calendar;
   currency: string;
+  joined: AccountStarts;
+  names: (id: string) => string;
   isRoomKnown?: boolean;
 }) {
   return (
@@ -94,7 +97,18 @@ export function LoadingCategorySpending({
           )
         }
         total={<TotalBone />}
-        below={mayHaveBars(period) && <WordBone className='w-44' />}
+        below={
+          (mayHaveBars(period) || joined.length > 0) && (
+            <>
+              {mayHaveBars(period) && <WordBone className='w-44' />}
+              {joined.length > 0 && (
+                <p aria-hidden className='invisible basis-full text-pretty'>
+                  <CoverNote newAccounts={joined} names={names} />
+                </p>
+              )}
+            </>
+          )
+        }
       />
       {mayHaveBars(period) && (
         <div className={ABOVE_BARS}>
@@ -220,9 +234,7 @@ export function CategorySpending({
       )}
       {hasNote && (
         <p className='basis-full text-pretty'>
-          {joined.length > 0 && <NewAccounts accounts={joined} names={names} />}
-          {joined.length > 0 && missingDays.length > 0 && '. '}
-          {missingDays.length > 0 && <MissingDays days={missingDays} names={names} />}
+          <CoverNote newAccounts={joined} missingDays={missingDays} names={names} />
         </p>
       )}
     </>

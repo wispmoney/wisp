@@ -3,7 +3,7 @@ import type {ReactNode} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {spendingQueryOptions} from '@/features/banking/api/use-spending-reading';
-import {MissingDays} from '@/features/banking/components/missing-days';
+import {CoverNote} from '@/features/banking/components/cover-note';
 import {PeriodReading, type ReadingWords} from '@/features/banking/components/period-reading';
 import {Comparison, DeltaBone} from '@/features/banking/components/spending-comparison';
 import type {Against} from '@/features/banking/utils/against';
@@ -136,7 +136,8 @@ export function FlowReading({flow, ...figures}: ReadingProps & {flow: Flow}) {
     if (!day || !reading.counted) return `No data for ${period.name} yet`;
     if (!day.known) {
       const days = missingOn(pace.scope.missingDays, day.date);
-      if (days.length > 0) return <MissingDays days={days} on={day.date} names={notes.names} />;
+      if (days.length > 0)
+        return <CoverNote missingDays={days} on={day.date} names={notes.names} />;
       return `No data for ${longDayLabel(day.date)}`;
     }
     if (isUnfinished && through)

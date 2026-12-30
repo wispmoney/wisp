@@ -12,7 +12,7 @@ import {centsMoney} from '@/utils/money';
 
 import type {Against} from '../utils/against';
 import type {ReadingDay} from '../utils/reading-days';
-import {type MissingRuns, missingOn} from '../utils/scope-notes';
+import {type MissingRuns, joinedInside, missingOn} from '../utils/scope-notes';
 import {LONGEST_RANGE_IN_A_YEAR} from '../utils/shown-period';
 import {
   ROOM_CENTS,
@@ -23,8 +23,7 @@ import {
   spendingDays,
 } from '../utils/spending-days';
 import {type Uncompared, uncomparedIn} from '../utils/uncompared';
-import {MissingDays} from './missing-days';
-import {NewAccounts} from './new-accounts';
+import {CoverNote} from './cover-note';
 
 export type AccountStarts = ReportScope['newAccounts'];
 type Names = (id: string) => string;
@@ -77,11 +76,10 @@ export function DeltaRoom({
   );
   const upTo = (cents: number): Compared => ({compared: cents, through: 2 * cents});
   const tooLittle: Compared = {compared: null, through: 0, uncompared: 'too-little-history'};
-  const uncomparedRooms = missingRooms.map((missingDays): Compared => ({
-    compared: null,
-    through: 0,
-    uncompared: {missingDays},
-  }));
+  const startedThen = distinct(room.flatMap(({scope}) => joinedInside(scope)));
+  const uncomparedRooms = missingRooms
+    .flatMap((missingDays) => [{missingDays}, {missingDays, newAccounts: startedThen}])
+    .map((uncompared): Compared => ({compared: null, through: 0, uncompared}));
   const roomNamed = (name: string, title = name) => ({
     ...against,
     name,
@@ -110,7 +108,7 @@ export function DeltaRoom({
           ...room.flatMap((of) => of.scope.missingDays),
         ]).map(([key, run]) => (
           <div key={key} className={DELTA}>
-            <MissingDays days={[run]} names={names} />
+            <CoverNote missingDays={[run]} names={names} />
           </div>
         )),
       ]}
@@ -135,7 +133,7 @@ export function SpendingDelta({pace, reading, day, ...room}: SpendingDeltaProps)
     if (!day || !reading.counted) return null;
     if (!day.known) {
       const days = missingOn(pace.scope.missingDays, day.date);
-      if (days.length > 0) return <MissingDays days={days} on={day.date} names={names} />;
+      if (days.length > 0) return <CoverNote missingDays={days} on={day.date} names={names} />;
       return `No data for ${longDayLabel(day.date)}`;
     }
     return (
@@ -180,10 +178,9 @@ const SENTENCES = {
 function wordsAround(why: Uncompared, names: Names): {before: string; after?: ReactNode} {
   if (typeof why === 'string') return {before: SENTENCES[why]};
   if ('missingRate' in why) return {before: SENTENCES.failed, after: why.missingRate};
-  const {missingDays, ...rest} = why;
   return {
     before: SENTENCES.failed,
-    after: <MissingDays days={missingDays} names={names} {...rest} />,
+    after: <CoverNote names={names} {...why} />,
   };
 }
 
@@ -212,7 +209,8 @@ export function Comparison({
   const other = choice ?? name;
   const isUnsettled =
     uncompared === 'waiting' || uncompared === 'failed' || uncompared === 'only-the-total';
-  const joined = !isUnsettled && newAccounts.length > 0 && (
+  const saysOwnAccounts = typeof uncompared === 'object' && 'missingDays' in uncompared;
+  const joined = !isUnsettled && !saysOwnAccounts && newAccounts.length > 0 && (
     <span
       className={cn(
         'basis-full',
@@ -221,7 +219,7 @@ export function Comparison({
           '[--hit-shift:var(--spacing-below-press)] [&_button]:z-1',
       )}
     >
-      <NewAccounts accounts={newAccounts} names={names} />
+      <CoverNote newAccounts={newAccounts} names={names} />
     </span>
   );
   const isCompared = !uncompared && compared !== null && through !== null && currency !== null;
