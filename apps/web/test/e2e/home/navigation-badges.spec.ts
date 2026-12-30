@@ -78,7 +78,7 @@ test('on Accounts, a bank whose consent ends within a week asks to reconnect', a
   await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', []);
   await page.goto('/accounts');
   await expect(
-    page.getByRole('main').getByText('Access ends in 3 days · reconnect to keep syncing'),
+    page.getByRole('main').getByText('Access ends in 3 days', {exact: true}),
   ).toBeVisible();
 });
 

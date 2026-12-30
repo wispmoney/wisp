@@ -14,6 +14,7 @@ import {
   isSyncBroken,
   isSyncInProgress,
 } from './bank-sync-status';
+import {failedFirstFetch} from './first-fetch';
 
 const MINUTE = 60_000;
 const STALE_FILE_DAYS = 35;
@@ -26,6 +27,13 @@ export type AccountFreshness = {
   action: 'import' | 'reconnect' | null;
   soon?: true;
 };
+
+export type ProblemWords = Pick<AccountFreshness, 'tone' | 'label' | 'detail'>;
+export type ConnectionProblem = AccountFreshness & {
+  inList: Pick<ProblemWords, 'label' | 'detail'>;
+};
+
+const KEEPS_TRYING = 'Wisp keeps trying';
 
 export const restsOnCoverage = (connection: BankConnection, bankSync: boolean) =>
   isFileConnection(connection) || !bankSync;
@@ -89,7 +97,7 @@ export function connectionProblem(
   connection: BankConnection,
   now: number,
   bankSync: boolean,
-): AccountFreshness | null {
+): ConnectionProblem | null {
   if (isFileConnection(connection) || !bankSync) return null;
   if (!isConnectedBank(connection))
     return {
@@ -97,6 +105,7 @@ export function connectionProblem(
       label: 'Not connected',
       detail: "the connection wasn't finished",
       action: 'reconnect',
+      inList: {label: 'Connection not finished'},
     };
   const lastSuccess = connection.lastSuccessfulSyncAt;
   const problem = getAutomaticSyncProblem(connection);
@@ -108,15 +117,19 @@ export function connectionProblem(
         ? `no updates since ${shortDate(lastSuccess, now)}`
         : 'syncing has stopped',
       action: 'reconnect',
+      inList: {label: problem},
     };
-  if (isConsentEndingSoon(connection) && connection.consentValidUntil)
+  if (isConsentEndingSoon(connection) && connection.consentValidUntil) {
+    const label = `Access ends ${daysUntil(connection.consentValidUntil, now)}`;
     return {
       tone: 'warning',
-      label: `Access ends ${daysUntil(connection.consentValidUntil, now)}`,
+      label,
       detail: 'reconnect to keep syncing',
       action: 'reconnect',
       soon: true,
+      inList: {label},
     };
+  }
   if (problem)
     return {
       tone: 'warning',
@@ -126,7 +139,20 @@ export function connectionProblem(
         'Wisp tries again on its own',
       ]),
       action: null,
+      inList: {label: problem, detail: KEEPS_TRYING},
     };
+  return null;
+}
+
+export function problemInList(
+  connection: BankConnection,
+  now: number,
+  bankSync: boolean,
+): (ProblemWords & Pick<AccountFreshness, 'action'>) | null {
+  const problem = connectionProblem(connection, now, bankSync);
+  if (problem) return {tone: problem.tone, action: problem.action, ...problem.inList};
+  if (bankSync && failedFirstFetch(connection))
+    return {tone: 'warning', label: "Couldn't sync", detail: KEEPS_TRYING, action: null};
   return null;
 }
 

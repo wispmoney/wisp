@@ -10,9 +10,14 @@ import {type MessagePage, OpenAccounts} from './open-accounts';
 
 const NO_BANK_SYNC = "Bank sync isn't available yet.";
 
-function useAdvice(connections: readonly BankConnection[], place: string) {
+function useAdvice(connections: readonly BankConnection[]) {
   if (!useBankSync()) return NO_BANK_SYNC;
-  return firstFetchAdvice(connections, place) ?? 'Wisp tries again on its own.';
+  return firstFetchAdvice(connections) ?? 'Wisp tries again on its own.';
+}
+
+export function SaysFirstFetchFailed({connections}: {connections: readonly BankConnection[]}) {
+  usePageQuestion(firstFetchFailure(connections));
+  return null;
 }
 
 export function FirstFetchFailedMessage({
@@ -25,8 +30,7 @@ export function FirstFetchFailedMessage({
   const title = firstFetchFailure(connections);
   usePageQuestion(title);
   const {waitingHeading} = use(PageStatus)!;
-  const isInAccounts = page === 'accounts';
-  const advice = useAdvice(connections, isInAccounts ? 'below' : 'in Accounts');
+  const advice = useAdvice(connections);
   return (
     <OpenMessage
       kind='failure'
@@ -34,7 +38,7 @@ export function FirstFetchFailedMessage({
       title={title}
       titleRef={waitingHeading}
       detail={advice}
-      action={!isInAccounts && <OpenAccounts />}
+      action={page !== 'accounts' && <OpenAccounts />}
     />
   );
 }

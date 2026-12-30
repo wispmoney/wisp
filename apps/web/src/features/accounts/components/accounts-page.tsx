@@ -19,7 +19,10 @@ import {
   useGetAllBankConnections,
 } from '@/features/banking/api/use-get-all-bank-connections';
 import {AllHiddenMessage} from '@/features/banking/components/all-hidden-message';
-import {FirstFetchFailedMessage} from '@/features/banking/components/first-fetch-failed';
+import {
+  FirstFetchFailedMessage,
+  SaysFirstFetchFailed,
+} from '@/features/banking/components/first-fetch-failed';
 import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
 import {accountCoverage, banksInNeed} from '@/features/banking/utils/account-freshness';
 import {groupAccounts, importedBesideSync} from '@/features/banking/utils/account-groups';
@@ -162,22 +165,24 @@ function Accounts({search}: AccountsPageProps) {
   const failed = connections.filter((one) => isConnectedBank(one) && failedFirstFetch(one));
   const isFailureNamed =
     failed.length > 0 && ['data', 'bankFailed'].includes(withoutCurrency(state).is);
-  const isMainMessage = !waits && (isMessageAlone(state) || (isBlank && !isFirstFetch));
+  const isMainMessage =
+    !waits &&
+    (isMessageAlone(state) || (isBlank && !isFirstFetch)) &&
+    !(state.is === 'bankFailed' && bankSync);
   const isAlone = isMainMessage && isBlank;
   const isOutline = isFirstFetch && !isMainMessage;
   const isAsking = Boolean(currency.settings && asksForCurrency(currency.settings));
   usePageContent(
     isRead && !waits && (!isMainMessage || isAsking) && !isAlone && !isOutline && !recalculating,
   );
-  const bankFailure = isFailureNamed && (
+  const bankFailure = isFailureNamed && !bankSync && (
     <FirstFetchFailedMessage page='accounts' connections={failed} />
   );
   const message = () => {
     if (waits) return undefined;
     if (state.is === 'firstFetch')
       return <FirstFetchMessage page='accounts' connections={state.connections} />;
-    if (state.is === 'bankFailed')
-      return <FirstFetchFailedMessage page='accounts' connections={state.connections} />;
+    if (state.is === 'bankFailed') return bankFailure;
     if (state.is === 'allHidden') return <AllHiddenMessage page='accounts' />;
     if (isBlank && isFailureNamed) return bankFailure;
     if (isBlank || state.is === 'nothing') return <AddFirstData page='accounts' />;
@@ -246,7 +251,6 @@ function Accounts({search}: AccountsPageProps) {
         isAsking={isAsking}
         recalculating={recalculating}
         bankFailure={state.is !== 'bankFailed' && bankFailure}
-        isFailureNamed={isFailureNamed}
         hasNothingYet={!hasReceived}
         connections={connections}
         isPending={waits}
@@ -278,6 +282,7 @@ function Accounts({search}: AccountsPageProps) {
               ) : (
                 <MessageAbove>{message()}</MessageAbove>
               )}
+              {isFailureNamed && bankSync && <SaysFirstFetchFailed connections={failed} />}
               {!isAlone && list()}
             </UnderTitleRow>
           }

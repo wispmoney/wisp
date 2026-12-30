@@ -52,13 +52,13 @@ export const bankNamesOf = (connections: readonly BankConnection[]) => [
 export const firstFetchFailure = (connections: readonly BankConnection[]) =>
   `Couldn't get transactions from ${listed(bankNamesOf(connections))}`;
 
-export function firstFetchAdvice(connections: readonly BankConnection[], place: string) {
+export function firstFetchAdvice(connections: readonly BankConnection[]) {
   const ended = bankNamesOf(connections.filter(isReauthorizationRequired));
   const retried = bankNamesOf(connections.filter((one) => !isReauthorizationRequired(one)));
   if (ended.length === 0) return undefined;
   if (retried.length === 0)
-    return `Access has ended. Reconnect the ${ended.length > 1 ? 'banks' : 'bank'} ${place}.`;
-  return `Reconnect ${listed(ended)} ${place}. Wisp tries ${listed(retried)} again on its own.`;
+    return `Access has ended. Reconnect the ${ended.length > 1 ? 'banks' : 'bank'} in Accounts.`;
+  return `Reconnect ${listed(ended)} in Accounts. Wisp tries ${listed(retried)} again on its own.`;
 }
 
 export const hasReceivedNothing = (connections: readonly BankConnection[]) =>
