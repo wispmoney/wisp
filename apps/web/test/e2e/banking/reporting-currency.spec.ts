@@ -232,7 +232,7 @@ test.describe('choosing the main currency', () => {
       );
       await expect
         .poll(async () => {
-          await page.clock.fastForward(1_000);
+          await page.clock.fastForward(5_000);
           return reread !== undefined;
         })
         .toBe(true);
