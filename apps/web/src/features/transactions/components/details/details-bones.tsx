@@ -7,6 +7,7 @@ import {MarkBone} from '@/components/core/mark';
 import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
 import {RowIcon} from '@/components/core/row-icon';
 import {recurringName} from '@/features/banking/utils/recurring-format';
+import {dotted} from '@/utils/dotted';
 
 import {OPENS, RECURRING_ROOM} from '../../utils/details';
 import {PaymentsAroundBones} from './payments-around';
@@ -32,7 +33,7 @@ export function DetailsBones({recurring}: {recurring?: RecurringSeriesDirection}
       <UnreadRow
         icon={OPENS.merchant}
         title='Merchant'
-        words='Example Department Store · 12 transactions'
+        words={dotted(['Example Shop', '100\u00a0transactions'])}
       />
       <FoldBones leading={<RowIcon icon={OPENS.bankDetails} />} />
       <PaymentsAroundBones
