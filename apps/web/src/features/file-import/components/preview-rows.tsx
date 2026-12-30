@@ -7,6 +7,7 @@ import {PaymentMark} from '@/features/banking/components/merchant-mark';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {withoutAccountNumbers, withoutIbans} from '@/utils/account-numbers';
 import {formatCount} from '@/utils/count';
+import {dotted} from '@/utils/dotted';
 import {
   formatAmountInFile,
   formatCurrency,
@@ -72,13 +73,11 @@ function PreviewLine({
       asInFile={asInFile}
       currency={currency}
       title={previewRowTitle(row)}
-      detail={[
+      detail={dotted([
         formatBankTransactionCompactDate(row.date),
         row.description && row.counterparty && withoutIbans(row.counterparty),
         row.balanceAfter !== null && `Balance ${balance(Number(row.balanceAfter), currency)}`,
-      ]
-        .filter(Boolean)
-        .join(' · ')}
+      ])}
     />
   );
 }

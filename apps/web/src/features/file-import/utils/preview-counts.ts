@@ -2,6 +2,7 @@ import type {BankImportPreviewCounts} from '@wisp/contracts';
 
 import {formatCount} from '@/utils/count';
 import {countLabel} from '@/utils/count-label';
+import {DOT} from '@/utils/dotted';
 
 import {possibleDuplicates} from './import-format';
 
@@ -25,7 +26,7 @@ export function countWords(counts: BankImportPreviewCounts) {
     if (count === 0) return [];
     if (field === 'rowsDoubtful') return possibleDuplicates(count);
     return `${formatCount(count)} ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
-  }).join(' · ');
+  }).join(DOT);
 }
 
 export const hasNothingNew = (counts: BankImportPreviewCounts) =>

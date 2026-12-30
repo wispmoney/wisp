@@ -7,6 +7,7 @@ import {DropArea} from '@/components/core/drop-area';
 import {StepPanel} from '@/components/core/step-panel';
 import {useWide} from '@/components/core/use-wide';
 import {countLabel} from '@/utils/count-label';
+import {dotted} from '@/utils/dotted';
 import {onlyItem} from '@/utils/only-item';
 
 import {useComputerLink} from '../api/use-computer-link';
@@ -46,7 +47,7 @@ function ReadTitle({files}: {files: readonly File[]}) {
 
 function readHint(files: readonly File[]) {
   const only = onlyItem(files);
-  return only ? `${formatFileSize(only.size)} · ${readingWords(files)}` : readingWords(files);
+  return only ? dotted([formatFileSize(only.size), readingWords(files)]) : readingWords(files);
 }
 
 function titleOf(bankId: PickedBankId) {

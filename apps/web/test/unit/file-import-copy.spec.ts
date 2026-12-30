@@ -293,7 +293,7 @@ test('a proposed layout in words names the rows a payer or payee column is read 
     }),
   ).toEqual([
     ['Date', 'Column 1'],
-    ['Amount', 'Column 2 · negative for money out'],
+    ['Amount', 'Column 2\u00a0· negative for money out'],
     ['Name on money in', 'Column 3'],
     ['Name on money out', 'Column 5'],
     ['Their account', 'Column 6'],
@@ -312,7 +312,7 @@ test('a proposed layout in words says when positive amounts are money out', () =
       dateFormat: 'YYYY-MM-DD',
     }),
   ).toEqual([
-    ['Amount', 'Column 7 "Belopp" · positive for money out'],
+    ['Amount', 'Column 7 "Belopp"\u00a0· positive for money out'],
     ['Dates', 'Written YYYY-MM-DD'],
   ]);
 });

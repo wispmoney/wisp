@@ -5,6 +5,7 @@ import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatt
 import {formatCount} from '@/utils/count';
 import {countLabel} from '@/utils/count-label';
 import {datedRangeLabel} from '@/utils/day-labels';
+import {dotted} from '@/utils/dotted';
 import {unlessHidden} from '@/utils/hidden-amounts';
 import {formatMoney} from '@/utils/money';
 import {localDate} from '@/utils/month';
@@ -90,7 +91,7 @@ export function summaryLine(
 export function importHeadline(summary: Pick<BankImportSummary, 'filesCount' | 'rowsAdded'>) {
   const files = countLabel(summary.filesCount, 'file');
   const added = summary.rowsAdded === 0 ? 'nothing new' : `${formatCount(summary.rowsAdded)} new`;
-  return `${files} · ${added}`;
+  return dotted([files, added]);
 }
 
 export function possibleDuplicates(count: number) {

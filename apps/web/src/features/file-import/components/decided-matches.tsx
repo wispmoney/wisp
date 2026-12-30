@@ -9,6 +9,7 @@ import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatt
 import {useGrownList} from '@/hooks/use-grown-list';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {formatCount} from '@/utils/count';
+import {dotted} from '@/utils/dotted';
 
 import type {useBankImportDecidedRows} from '../api/use-bank-import-doubtful-rows';
 import {amountOf, decidedWords, fileRowDate, fileRowName} from '../utils/duplicate-answers';
@@ -56,7 +57,10 @@ function MatchList({importId, rows}: {importId: string; rows: readonly BankImpor
             <RowLine
               look='wrapped'
               title={fileRowName(decided.row)}
-              detail={`${formatBankTransactionCompactDate(fileRowDate(decided.row))} · ${decidedWords(decided)}`}
+              detail={dotted([
+                formatBankTransactionCompactDate(fileRowDate(decided.row)),
+                decidedWords(decided),
+              ])}
               value={amountOf(decided.row)}
             />
           </li>
