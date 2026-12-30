@@ -8,6 +8,7 @@ import {expectAccessible, recordAnnouncements} from '../../utils/accessibility';
 import {holdRequests, mockFileImportOff, rateLimited} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {skipClock} from '../../utils/clock';
+import {expectEscapeClears} from '../../utils/keyboard';
 import {
   animationsSettled,
   atLargeText,
@@ -123,7 +124,9 @@ test.describe('quick search', () => {
     await page.keyboard.press('/');
     await expect(field).toHaveValue('');
     await field.fill('housing');
+    await expectEscapeClears(field);
     await page.keyboard.press('Escape');
+    await expect(layer).toHaveCount(0);
     await page.keyboard.press('/');
     await expect(field).toHaveValue('');
     await expect(field).toBeFocused();
@@ -451,6 +454,7 @@ test.describe('quick search', () => {
         expect(x + wide).toBeLessThanOrEqual(width);
         await expectNoHorizontalOverflow(page);
         await expectAccessible(page);
+        await expectEscapeClears(field);
         await field.press('Escape');
         await expect(layer).toHaveCount(0);
       };
@@ -459,7 +463,7 @@ test.describe('quick search', () => {
     });
 });
 
-test('Escape closes quick search, returns focus and keeps the text nowhere', async ({
+test('Escape leaves text that is being composed, then clears the text, then closes quick search, returns focus and keeps the text nowhere', async ({
   page,
   bankData,
 }) => {
@@ -471,6 +475,12 @@ test('Escape closes quick search, returns focus and keeps the text nowhere', asy
   await button.click();
   await field.fill('bookshop');
   await expect(transactions.getByRole('link').first()).toBeVisible();
+  for (const composing of [{isComposing: true}, {keyCode: 229}])
+    await field.dispatchEvent('keydown', {key: 'Escape', ...composing});
+  await nextFrames(page);
+  await expect(field).toHaveValue('bookshop');
+  await expect(field).toBeFocused();
+  await expectEscapeClears(field);
   await field.press('Escape');
   await expect(layer).toHaveCount(0);
   await expect(button).toBeFocused();
@@ -627,7 +637,7 @@ test.describe('while an answer is on its way', () => {
   });
 
   test('closing stops the requests that are still running', async ({page}) => {
-    const {field} = await openQuickSearch(page);
+    const {field, layer} = await openQuickSearch(page);
     const holds = await Promise.all(
       [LIST, MERCHANTS].map((url) => holdRequests(page, url, {when: searches('bookshop')})),
     );
@@ -635,7 +645,7 @@ test.describe('while an answer is on its way', () => {
     try {
       await field.fill('bookshop');
       await expect.poll(() => running().length).toBe(2);
-      await field.press('Escape');
+      await layer.getByRole('button', {name: 'Close'}).click();
       await expect.poll(() => running().length).toBe(0);
     } finally {
       for (const release of holds) release();
@@ -647,9 +657,11 @@ test.describe('while an answer is on its way', () => {
       [...query.values()].includes('bookshop'),
     );
     const {field, layer} = await openQuickSearch(page);
+    await stopTimers(page);
     await field.fill('bookshop');
-    await field.press('Escape');
+    await layer.getByRole('button', {name: 'Close'}).click();
     await page.clock.runFor(2000);
+    await page.clock.resume();
     await expect(layer).toHaveCount(0);
     await refocus(page);
     await openQuickSearch(page);
@@ -694,6 +706,7 @@ for (const width of [1000, 1440])
       await rowsFit(merchants);
       await rowsFit(transactions);
       await expectNoHorizontalOverflow(page);
+      await expectEscapeClears(field);
       await field.press('Escape');
     };
     await check();
