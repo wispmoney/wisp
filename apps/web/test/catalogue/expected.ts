@@ -16,6 +16,7 @@ export type Measured = Partial<{
   marginTop: number;
   marginRight: number;
   backgroundSize: string;
+  backgroundClip: string;
   borderTopWidth: number;
   borderBottomWidth: number;
   strokeWidth: number;
@@ -46,6 +47,7 @@ export type Painted = Partial<{
   borderBottomColor: string;
   outlineColor: string;
   textDecorationColor: string;
+  WebkitTextFillColor: string;
 }>;
 
 export type Expectation = {
@@ -113,10 +115,10 @@ const ROW_SELECTED_PRESS = {
   darkWide: '#392f35',
 };
 const ATTENTION = {
-  light: '#915400',
-  dark: '#f2c14e',
-  lightWide: '#915400',
-  darkWide: '#f2c14e',
+  light: '#755c39',
+  dark: '#d7b986',
+  lightWide: '#755c39',
+  darkWide: '#d7b986',
 };
 
 type Themed = {light: string; dark: string; lightWide: string; darkWide: string};
@@ -2162,6 +2164,17 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paints(paint('backgroundColor', SURFACE), paint('outlineColor', ACTION)),
     },
     {
+      sample: 'field-filled',
+      part: ':has(> input)',
+      ...paint('backgroundColor', TINT),
+    },
+    {
+      sample: 'field-filled',
+      part: 'input',
+      both: {backgroundClip: 'text'},
+      ...paint('WebkitTextFillColor', INK),
+    },
+    {
       sample: 'field-error',
       part: '[role=alert]',
       ...paint('color', COLOURS.negative),
@@ -2196,6 +2209,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {width: 36, height: 36},
       ...paint('color', INK_QUIET),
     },
+    {sample: 'password-filled', part: '[data-field]', ...paint('backgroundColor', TINT)},
     {
       sample: 'password-focus',
       part: '[data-field]',
@@ -3242,6 +3256,15 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'fold-press', part: 'button::before', ...paint('backgroundColor', ROW_SELECTED)},
     {sample: 'fold-focus', part: 'button::before', ...FOCUS_INSIDE},
     {sample: 'fold-loading', part: 'div', both: {height: 50, borderTopWidth: 1}},
+    {sample: 'fold-leading', part: 'button', both: {height: 50}},
+    {
+      sample: 'fold-leading',
+      part: '[data-row-icon]',
+      both: {width: 18, height: 18},
+      ...paint('color', INK_QUIET),
+    },
+    {sample: 'fold-leading-loading', part: 'div', both: {height: 50}},
+    {sample: 'fold-leading-loading', part: '[data-row-icon]', both: {width: 18, height: 18}},
     {
       sample: 'identity',
       part: 'h3',

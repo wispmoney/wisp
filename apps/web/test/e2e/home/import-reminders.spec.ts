@@ -197,7 +197,7 @@ for (const {name, viewport} of [
       await expect(toDo(page).rows).toHaveText([
         /^Add your Example Card statementLast imported 40\sdays agoAdd$/,
         /^Add your Example Savings statementLast imported 36\sdays agoAdd$/,
-        /^Set an import reminderGet an email when a new statement is dueSet$/,
+        /^Set an import reminderGet an email when it's dueSet$/,
       ]);
       await expectNoHorizontalOverflow(page);
       await expectAccessible(page);

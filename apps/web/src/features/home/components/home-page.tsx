@@ -52,10 +52,10 @@ export function HomePage() {
   const wide = useWide();
   const settings = useOpenerLinks('title')('settings', {to: '/settings'});
   const {bankConnections} = useGetAllBankConnections();
-  const start = useHomeStart();
+  const start = useHomeStart(now);
   const firstHome = useFirstHome();
   const banks = bankConnections?.filter(isConnectedBank);
-  const isArrivingFirst = banks?.some(isArriving) && banks.every(isArriving);
+  const isArrivingFirst = banks && banks.length > 0 && banks.every((one) => isArriving(one, now));
   const isAlone = isMessageAlone(start.state);
   const isTitleInRow = isAlone && !wide;
   useForgetSectionLayout();
@@ -100,7 +100,7 @@ function useForgetSectionLayout() {
   }, [accountId]);
 }
 
-function useHomeStart() {
+function useHomeStart(now: number) {
   const reporting = useReportingCurrency();
   const connectionsRead = useGetAllBankConnections();
   const {mayBeEmpty, connections} = useStartData();
@@ -118,6 +118,7 @@ function useHomeStart() {
   const firstDate = data && !reporting.data?.recalculating ? data.firstDate !== null : undefined;
   const figures = firstDate ?? (readingFailure ? 'failed' : undefined);
   const state = usePageState({
+    now,
     settings: reporting.data,
     isCurrencyKnown,
     hasData: hasHiddenAccount || figures,
@@ -151,9 +152,11 @@ function wholeMessage(state: PageState) {
     case 'asking':
       return <ReportingCurrencySetup />;
     case 'firstFetch':
-      return <FirstFetchMessage page='home' connections={state.connections} />;
+      return <FirstFetchMessage page='home' connections={state.connections} now={state.now} />;
     case 'bankFailed':
-      return <FirstFetchFailedMessage page='home' connections={state.connections} />;
+      return (
+        <FirstFetchFailedMessage page='home' connections={state.connections} now={state.now} />
+      );
     case 'allHidden':
       return <AllHiddenMessage page='home' />;
     case 'unread':

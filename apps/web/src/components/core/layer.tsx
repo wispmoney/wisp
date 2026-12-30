@@ -25,15 +25,13 @@ import {IntroPlaceContext} from './layer-intro-place';
 import {announceMovedContent} from './moved-content';
 import {ignoresNotices, isInNotices} from './notice';
 import {marksLayerOpen} from './page-marks';
-import {SCREEN_EDGE_GAP, popoverFrame} from './popup';
+import {FOOT_AS_SIDES, type Presentation, SCREEN_EDGE_GAP, popoverFrame} from './popup';
 import {PopupContent} from './popup-content';
 import {ScrollArea} from './scroll-area';
 import {KEEPS_SIDE, usePopupPlace, useSheetFit} from './use-popup-place';
 import {useStepFocus} from './use-step-focus';
 import {useStepSlide} from './use-step-slide';
 import {useWide} from './use-wide';
-
-type Presentation = 'sheet' | 'popover' | 'panel' | 'dialog';
 
 type Opener = HTMLElement | null;
 
@@ -110,6 +108,7 @@ function Body({
   presentation,
   tall,
   keepsPlace,
+  hasFooter,
 }: {
   title: string;
   content: HTMLElement;
@@ -117,6 +116,7 @@ function Body({
   presentation: Presentation;
   tall: boolean;
   keepsPlace: boolean;
+  hasFooter: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -134,6 +134,7 @@ function Body({
         'under-lid min-h-0 flex-1 rounded-focus whole:flex-none',
         tall && presentation !== 'panel' && 'layer-view',
         BLEED[presentation].area,
+        !hasFooter && presentation !== 'panel' && ['foot-as-sides', FOOT_AS_SIDES[presentation]],
       )}
       viewportClassName='lid-room whole:overscroll-auto'
     >
@@ -281,14 +282,6 @@ function Progress({value, className}: {value: number; className: string}) {
   );
 }
 
-const FOOT_AS_SIDES: Record<Presentation, string> = {
-  sheet:
-    '[--foot-room:calc(var(--spacing-edge)+env(safe-area-inset-bottom)-max(env(safe-area-inset-bottom),var(--spacing-sheet-foot)))]',
-  popover: '[--foot-room:--spacing(0.5)]',
-  panel: '[--foot-room:0px]',
-  dialog: '[--foot-room:--spacing(4)]',
-};
-
 function Footer({presentation, children}: {presentation: Presentation; children: ReactNode}) {
   return (
     <footer
@@ -432,6 +425,7 @@ export function Layer({
         presentation={presentation}
         tall={tall}
         keepsPlace={keepsPlace}
+        hasFooter={Boolean(footer)}
       />
       {footer && <Footer presentation={presentation}>{footer}</Footer>}
     </PopupContent>

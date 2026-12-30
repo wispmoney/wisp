@@ -7,6 +7,7 @@ import {
   accountCoverage,
   accountFreshness,
   banksInNeed,
+  connectionProblems,
 } from '../../src/features/banking/utils/account-freshness';
 import {MOCK_CONNECTION} from '../data/bank-connection.data';
 
@@ -102,14 +103,21 @@ test('a synced account says how long ago its last successful sync was, and after
   expect(synced(DAY - 1)).toMatchObject({tone: 'ok', label: 'Synced 23h ago'});
   expect(synced(DAY)).toEqual({tone: 'quiet', label: 'No updates since 25\u00a0Nov', action: null});
   expect(synced(365 * DAY)).toMatchObject({label: 'No updates since 26\u00a0Nov\u00a02025'});
-  expect(freshness({...MOCK_CONNECTION, lastSuccessfulSyncAt: null})).toEqual({
+  const added = {
+    ...MOCK_CONNECTION,
+    createdAt: new Date(NOW - HOUR).toISOString(),
+    lastSuccessfulSyncAt: null,
+  };
+  expect(freshness(added)).toEqual({
     tone: 'quiet',
     label: 'Not synced yet',
     action: null,
   });
-  expect(
-    freshness({...MOCK_CONNECTION, lastSuccessfulSyncAt: null, syncStatus: 'RUNNING'}),
-  ).toEqual({tone: 'quiet', label: 'Syncing…', action: null});
+  expect(freshness({...added, syncStatus: 'RUNNING'})).toEqual({
+    tone: 'quiet',
+    label: 'Syncing…',
+    action: null,
+  });
 });
 
 test('a connection in trouble shows its reason, with Reconnect when reconnecting fixes it', () => {
@@ -124,18 +132,21 @@ test('a connection in trouble shows its reason, with Reconnect when reconnecting
     label: 'Access has ended',
     detail: 'no updates since 12\u00a0Nov',
     action: 'reconnect',
+    inList: {label: 'Access has ended'},
   });
   expect(freshness({...MOCK_CONNECTION, consentValidUntil: null})).toEqual({
     tone: 'expired',
     label: 'Access has ended',
     detail: 'syncing has stopped',
     action: 'reconnect',
+    inList: {label: 'Access has ended'},
   });
   expect(freshness({...MOCK_CONNECTION, status: 'PENDING_AUTHORIZATION'})).toEqual({
     tone: 'warning',
     label: 'Not connected',
     detail: "the connection wasn't finished",
     action: 'reconnect',
+    inList: {label: 'Connection not finished'},
   });
   expect(
     freshness({
@@ -148,7 +159,86 @@ test('a connection in trouble shows its reason, with Reconnect when reconnecting
     label: "Couldn't sync",
     detail: 'no updates since 19\u00a0Nov\u00a0· Wisp tries again on its own',
     action: null,
+    inList: {label: "Couldn't sync", detail: 'Wisp keeps trying'},
   });
+});
+
+test('a bank whose first fetch failed has its line in the list from the first day, and is in need only once it stays without data', () => {
+  const failed: BankConnection = {
+    ...MOCK_CONNECTION,
+    createdAt: new Date(NOW - HOUR).toISOString(),
+    lastSyncedAt: null,
+    lastSuccessfulSyncAt: null,
+    syncStatus: 'FAILED',
+  };
+  const line = {
+    tone: 'warning',
+    label: "Couldn't sync",
+    detail: 'Wisp tries again on its own',
+    action: null,
+    inList: {label: "Couldn't sync", detail: 'Wisp keeps trying'},
+  };
+  mock.timers.enable({apis: ['Date'], now: NOW});
+  try {
+    expect(connectionProblems(failed, NOW, true)).toMatchObject([line]);
+    expect(freshness(failed)).toMatchObject(line);
+    expect(banksInNeed([failed], NOW, true).count).toBe(0);
+    const old = {...failed, createdAt: new Date(NOW - DAY).toISOString()};
+    expect(connectionProblems(old, NOW, true)).toMatchObject([line]);
+    expect(banksInNeed([old], NOW, true).count).toBe(1);
+    expect(connectionProblems(failed, NOW, false)).toEqual([]);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('a bank with a sync problem and access that ends soon names both, and access that ended is enough on its own', () => {
+  mock.timers.enable({apis: ['Date'], now: NOW});
+  const soon = new Date(2026, 10, 29, 23, 30).toISOString();
+  const never = {lastSyncedAt: null, lastSuccessfulSyncAt: null};
+  const stopped = {lastSuccessfulSyncAt: '2026-11-19T10:00:00.000Z'};
+  const labels = (facts: Partial<BankConnection>) =>
+    connectionProblems({...MOCK_CONNECTION, ...facts}, NOW, true).map(({label, action}) => [
+      label,
+      action,
+    ]);
+  const ends = ['Access ends in 3 days', 'reconnect'];
+  try {
+    for (const [facts, label] of [
+      [
+        {...never, syncStatus: 'FAILED', createdAt: new Date(NOW - HOUR).toISOString()},
+        "Couldn't sync",
+      ],
+      [
+        {...never, syncStatus: 'FAILED', createdAt: new Date(NOW - DAY).toISOString()},
+        "Couldn't sync",
+      ],
+      [
+        {...never, syncStatus: 'RUNNING', createdAt: new Date(NOW - DAY).toISOString()},
+        'No transactions yet',
+      ],
+      [
+        {...never, syncStatus: 'RATE_LIMITED', createdAt: new Date(NOW - DAY).toISOString()},
+        'The bank limits syncing',
+      ],
+      [{...stopped, syncStatus: 'FAILED'}, "Couldn't sync"],
+      [{...stopped, syncStatus: 'PARTIAL'}, "Couldn't get everything yet"],
+      [{...stopped, syncStatus: 'RATE_LIMITED'}, 'The bank limits syncing'],
+    ] satisfies [Partial<BankConnection>, string][]) {
+      expect(labels({...facts, consentValidUntil: soon})).toEqual([[label, null], ends]);
+      expect(labels(facts)).toEqual([[label, null]]);
+      expect(labels({...facts, status: 'EXPIRED'})).toEqual([['Access has ended', 'reconnect']]);
+    }
+    expect(
+      banksInNeed(
+        [{...MOCK_CONNECTION, ...stopped, syncStatus: 'FAILED', consentValidUntil: soon}],
+        NOW,
+        true,
+      ).count,
+    ).toBe(1);
+  } finally {
+    mock.timers.reset();
+  }
 });
 
 test('banks in need are counted, in the strongest colour among them', () => {
@@ -173,7 +263,7 @@ test('access that ends within a week asks to reconnect before it stops', () => {
       label: 'Access ends in 3 days',
       detail: 'reconnect to keep syncing',
       action: 'reconnect',
-      soon: true,
+      inList: {label: 'Access ends in 3 days'},
     });
   } finally {
     mock.timers.reset();

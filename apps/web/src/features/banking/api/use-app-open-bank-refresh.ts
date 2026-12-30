@@ -82,9 +82,9 @@ export function useAppOpenBankRefresh() {
             !connection ||
             isFileConnection(connection) ||
             connection.status !== 'AUTHORIZED' ||
-            isReauthorizationRequired(connection) ||
+            isReauthorizationRequired(connection, Date.now()) ||
             isSyncInProgress(connection) ||
-            isInRateLimitCooldown(connection)
+            isInRateLimitCooldown(connection, Date.now())
           )
             continue;
           if (

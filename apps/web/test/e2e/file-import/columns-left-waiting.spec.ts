@@ -67,7 +67,7 @@ test.describe('a column check left waiting, against a mocked column mapper', () 
       proposals: [proposed(layoutProposal({currencyNeeded: true}))],
     });
     const {check} = await openColumns(page);
-    await (await check.openCurrencies()).option('GBP · British Pound').click();
+    await (await check.openCurrencies()).option('GBP British Pound').click();
     await addDataPage(page).leave();
     await reopenImport(page);
 

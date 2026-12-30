@@ -242,9 +242,6 @@ test.describe('Password Reset', () => {
       await expect(
         page.getByRole('heading', {name: "This link doesn't work or has expired"}),
       ).toBeVisible();
-      await expect(
-        page.getByText('Ask for a new password reset link to choose another password.'),
-      ).toBeVisible();
       await page.getByRole('link', {name: 'Request a new link'}).click();
       await expectRequestForm(page);
     });

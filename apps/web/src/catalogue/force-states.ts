@@ -1,4 +1,9 @@
-const STATES = {hover: 'hover', 'focus-visible': 'focus', active: 'press'} as const;
+const STATES = {
+  hover: 'hover',
+  'focus-visible': 'focus',
+  active: 'press',
+  autofill: 'filled',
+} as const;
 
 function forcedSelector(selector: string) {
   let forced = selector;

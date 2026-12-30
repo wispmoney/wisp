@@ -14,6 +14,7 @@ import {
   isSyncBroken,
   isSyncInProgress,
 } from './bank-sync-status';
+import {failedFirstFetch, isOnFirstFetch} from './first-fetch';
 
 const MINUTE = 60_000;
 const STALE_FILE_DAYS = 35;
@@ -24,8 +25,16 @@ export type AccountFreshness = {
   short?: string;
   detail?: string;
   action: 'import' | 'reconnect' | null;
-  soon?: true;
 };
+
+export type ProblemWords = Pick<AccountFreshness, 'tone' | 'label' | 'detail'>;
+export type ConnectionProblem = AccountFreshness & {
+  inList: Pick<ProblemWords, 'label' | 'detail'>;
+  isFirstData?: true;
+};
+
+const KEEPS_TRYING = 'Wisp keeps trying';
+const TRIES_AGAIN = 'Wisp tries again on its own';
 
 export const restsOnCoverage = (connection: BankConnection, bankSync: boolean) =>
   isFileConnection(connection) || !bankSync;
@@ -56,7 +65,7 @@ export function accountFreshness({
       action: null,
     };
   }
-  const problem = connectionProblem(connection, now, bankSync);
+  const [problem] = connectionProblems(connection, now, bankSync).slice(-1);
   if (problem) return problem;
   const synced = connection.lastSuccessfulSyncAt;
   if (!synced)
@@ -75,9 +84,16 @@ export type UrgentTone = 'attention' | 'negative';
 export const strongestTone = (tones: (UrgentTone | undefined)[]): UrgentTone =>
   tones.includes('negative') ? 'negative' : 'attention';
 
+export function needsAttention(...asked: Parameters<typeof connectionProblems>) {
+  const [problem] = connectionProblems(...asked)
+    .filter(({isFirstData}) => !isFirstData)
+    .slice(-1);
+  return problem;
+}
+
 export function banksInNeed(connections: BankConnection[], now: number, bankSync: boolean) {
   const problems = connections.flatMap(
-    (connection) => connectionProblem(connection, now, bankSync) ?? [],
+    (connection) => needsAttention(connection, now, bankSync) ?? [],
   );
   return {
     count: problems.length,
@@ -85,49 +101,74 @@ export function banksInNeed(connections: BankConnection[], now: number, bankSync
   };
 }
 
-export function connectionProblem(
+export function connectionProblems(
   connection: BankConnection,
   now: number,
   bankSync: boolean,
-): AccountFreshness | null {
-  if (isFileConnection(connection) || !bankSync) return null;
+): ConnectionProblem[] {
+  if (isFileConnection(connection) || !bankSync) return [];
   if (!isConnectedBank(connection))
-    return {
-      tone: 'warning',
-      label: 'Not connected',
-      detail: "the connection wasn't finished",
-      action: 'reconnect',
-    };
+    return [
+      {
+        tone: 'warning',
+        label: 'Not connected',
+        detail: "the connection wasn't finished",
+        action: 'reconnect',
+        inList: {label: 'Connection not finished'},
+      },
+    ];
   const lastSuccess = connection.lastSuccessfulSyncAt;
-  const problem = getAutomaticSyncProblem(connection);
-  if (problem && isReauthorizationRequired(connection))
-    return {
-      tone: 'expired',
-      label: problem,
-      detail: lastSuccess
-        ? `no updates since ${shortDate(lastSuccess, now)}`
-        : 'syncing has stopped',
-      action: 'reconnect',
-    };
-  if (isConsentEndingSoon(connection) && connection.consentValidUntil)
-    return {
-      tone: 'warning',
-      label: `Access ends ${daysUntil(connection.consentValidUntil, now)}`,
-      detail: 'reconnect to keep syncing',
-      action: 'reconnect',
-      soon: true,
-    };
+  const problem = getAutomaticSyncProblem(connection, now);
+  if (problem && isReauthorizationRequired(connection, now))
+    return [
+      {
+        tone: 'expired',
+        label: problem,
+        detail: lastSuccess
+          ? `no updates since ${shortDate(lastSuccess, now)}`
+          : 'syncing has stopped',
+        action: 'reconnect',
+        inList: {label: problem},
+      },
+    ];
+  const problems: ConnectionProblem[] = [];
   if (problem)
-    return {
+    problems.push({
       tone: 'warning',
       label: problem,
       detail: dotted([
         lastSuccess && `no updates since ${shortDate(lastSuccess, now)}`,
-        'Wisp tries again on its own',
+        TRIES_AGAIN,
       ]),
       action: null,
-    };
-  return null;
+      inList: {label: problem, detail: KEEPS_TRYING},
+    });
+  const firstData = !problem && withoutFirstData(connection, now);
+  if (firstData)
+    problems.push({
+      tone: 'warning',
+      label: firstData,
+      detail: TRIES_AGAIN,
+      action: null,
+      isFirstData: true,
+      inList: {label: firstData, detail: KEEPS_TRYING},
+    });
+  if (isConsentEndingSoon(connection, now) && connection.consentValidUntil) {
+    const label = `Access ends ${daysUntil(connection.consentValidUntil, now)}`;
+    problems.push({
+      tone: 'warning',
+      label,
+      detail: 'reconnect to keep syncing',
+      action: 'reconnect',
+      inList: {label},
+    });
+  }
+  return problems;
+}
+
+function withoutFirstData(connection: BankConnection, now: number) {
+  if (failedFirstFetch(connection)) return "Couldn't sync";
+  return isOnFirstFetch(connection) && isSyncBroken(connection, now) ? 'No transactions yet' : null;
 }
 
 export const URGENT_LOOK: Record<UrgentTone, string> = {

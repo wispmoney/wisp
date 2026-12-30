@@ -93,27 +93,25 @@ test('lists imported accounts under their bank or Unknown bank, says how far an 
   await expect(example.getByText(/Synced|No updates/)).toHaveCount(0);
   await expect(example.getByRole('listitem')).toHaveCount(2);
   await expect(accounts.account('Example Card')).toContainText(`Imported · up to ${shortDay(400)}`);
-  await expect(example.getByText(/nothing after/i)).toHaveCount(0);
-  await expect(example.getByRole('button', {name: 'Add a newer statement'})).toHaveCount(0);
+  await expect(example.getByRole('button', {name: 'Add statement'})).toHaveCount(0);
   const ing = accounts.bank('ING');
   await expect(
     accounts.account('Example Wallet').getByTestId('account-bank-logo').locator('img:visible'),
   ).toHaveAttribute('src', ING_LOGO_URL);
   const oldLines = [
-    `Example Purse · nothing after ${shortDay(60)}`,
-    `Example Wallet · nothing after ${shortDay(40)}`,
+    `Example Purse · up to ${shortDay(60)}`,
+    `Example Wallet · up to ${shortDay(40)}`,
   ];
-  await expect(ing.getByText(/up to/)).toHaveCount(0);
   const addNewer = (line: string) =>
-    ing.getByRole('button', {name: 'Add a newer statement', description: line});
-  await expect(ing.getByText(/nothing after/i)).toHaveCount(oldLines.length);
+    ing.getByRole('button', {name: 'Add statement', description: line});
+  await expect(ing.getByText(/up to/)).toHaveCount(oldLines.length);
   for (const line of oldLines) {
     await expect(ing.getByText(line)).toBeVisible();
     await expect(addNewer(line)).toBeVisible();
   }
   const unknownBank = accounts.bank('Unknown bank');
   await expect(accounts.account('Example Pocket')).toContainText('Imported');
-  await expect(unknownBank.getByText(/nothing after/i)).toHaveCount(0);
+  await expect(unknownBank.getByRole('button', {name: 'Add statement'})).toHaveCount(0);
   await expect(accounts.banks.last()).toHaveAccessibleName('Unknown bank');
   await expect(accounts.attention).toHaveCount(0);
 
@@ -141,39 +139,36 @@ test('an opened account says how far its statements run only once that is known'
   }
 });
 
-test('the action for an old imported account stands beside its words on a computer, and whole below them on a phone', async ({
+test('the action for an old imported account stands beside its words, and whole below them where large text leaves no room', async ({
   page,
   bankData,
 }) => {
   const longName = 'Example Purse for shared household costs';
   await importedAccounts(page, bankData, [longName]);
-  await page.setViewportSize({width: 1280, height: 900});
   await page.goto('/accounts');
   const ing = accountsPage(page).bank('ING');
   const lines = [longName, 'Example Wallet'].map((name) => {
-    const words = ing.getByText(`${name} · nothing after`);
+    const words = ing.getByText(`${name} · up to`);
     return {words, action: words.locator('xpath=ancestor::*[.//button][1]').getByRole('button')};
   });
   const middleOf = ({y, height}: {y: number; height: number}) => y + height / 2;
-  for (const {words, action} of lines)
-    expect(middleOf(await boxOf(action))).toBeCloseTo(middleOf(await boxOf(words)), 0);
-
-  for (const {width, text, mayStartEarlier} of [
-    {width: 390, text: 100, mayStartEarlier: 0.5},
-    {width: 320, text: 100, mayStartEarlier: 0.5},
-    {width: 320, text: 150, mayStartEarlier: 51},
-  ]) {
+  for (const width of [1280, 390, 360]) {
     await page.setViewportSize({width, height: 900});
-    await setTextSize(page, `${text}%`);
     for (const {words, action} of lines) {
       const [wordsBox, box] = [await boxOf(words), await boxOf(action)];
-      const {x} = await boxOf(action.locator('svg'));
-      expect(box.y, `${width}px, ${text}%`).toBeGreaterThanOrEqual(wordsBox.y + wordsBox.height);
-      expect(Math.abs(wordsBox.x - x)).toBeLessThanOrEqual(mayStartEarlier);
-      expect(box.height, 'its label stays on one line').toBeLessThan(60);
+      expect(middleOf(box), `${width}px`).toBeCloseTo(middleOf(wordsBox), 0);
+      expect(box.x).toBeGreaterThanOrEqual(wordsBox.x + wordsBox.width);
     }
-    await expectNoHorizontalOverflow(page);
   }
+
+  await page.setViewportSize({width: 320, height: 900});
+  await setTextSize(page, '150%');
+  for (const {words, action} of lines) {
+    const [wordsBox, box] = [await boxOf(words), await boxOf(action)];
+    expect(box.y).toBeGreaterThanOrEqual(wordsBox.y + wordsBox.height);
+    expect(box.height, 'its label stays on one line').toBeLessThan(60);
+  }
+  await expectNoHorizontalOverflow(page);
 });
 
 test('an account’s details say on one line how far its statements run, in the attention colour once that is long ago', async ({
@@ -214,7 +209,7 @@ test('changes an imported account’s bank from its panel, which moves it under 
   await page.goto(`/accounts?accountId=${pocketId}`);
   const accounts = accountsPage(page);
   const ing = accounts.bank('ING');
-  const staleLine = ing.getByText(`Example Wallet · nothing after ${shortDay(40)}`);
+  const staleLine = ing.getByText(`Example Wallet · up to ${shortDay(40)}`);
   await expect(accounts.panel).toContainText('Unknown bank');
   const bank = accounts.edit('Bank');
   await expect(bank).toHaveText('BankChoose a bank');
@@ -244,7 +239,7 @@ test('changes an imported account’s bank from its panel, which moves it under 
   await choice('ING').click();
   await expect(ing.getByRole('button', {name: /^Example Pocket/})).toBeVisible();
   await expect(staleLine).toBeVisible();
-  await expect(ing.getByRole('button', {name: 'Add a newer statement'})).toBeVisible();
+  await expect(ing.getByRole('button', {name: 'Add statement'})).toBeVisible();
   await expectAccessible(page);
 });
 

@@ -1,9 +1,9 @@
 import {Clock3, LoaderCircle} from 'lucide-react';
-import {type ReactNode, use, useEffect} from 'react';
+import type {ReactNode} from 'react';
 
 import {OpenMessage} from '@/components/core/open-message';
 
-import {PageStatus, usePageStatus} from './page-status';
+import {PageStatus, usePageStatus, usePageWait} from './page-status';
 
 export function WaitingPage({name, children}: {name: string; children: ReactNode}) {
   const {text, actions} = usePageStatus(name);
@@ -28,8 +28,7 @@ export function WaitingMessage({
   action?: ReactNode;
   children: ReactNode;
 }) {
-  const {waits, waitingHeading} = use(PageStatus)!;
-  useEffect(() => waits(title), [waits, title]);
+  const waitingHeading = usePageWait(title);
   return (
     <OpenMessage
       aria-label={title}

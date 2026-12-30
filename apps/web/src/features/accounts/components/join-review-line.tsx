@@ -28,7 +28,9 @@ export function JoinReviewLine({
         </Button>
       }
     >
-      You may already import {formatCount(count)} of these accounts
+      {count === 1
+        ? '1 account may be a duplicate'
+        : `${formatCount(count)} accounts may be duplicates`}
     </BankLine>
   );
 }

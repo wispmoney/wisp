@@ -93,10 +93,7 @@ for (const width of [390, 1480])
     await openTrends(page, bankData, cashFlowBankData(), `${GROCERIES}?span=month`);
     const {amount, region} = categorySpent(page);
     await expect(amount).toHaveText('€0.00');
-    const heading = page.getByRole('heading', {
-      name: width === 390 ? 'Top merchants' : 'Transactions',
-      exact: true,
-    });
+    const heading = page.getByRole('heading', {name: 'Transactions', exact: true});
     const [title, total, place] = await Promise.all([heading, amount, region].map(boxOf));
     expect(title.y - total.y - total.height).toBeLessThanOrEqual(40);
 
@@ -512,8 +509,8 @@ test('merchants and transactions that cannot load say so on their own, and an un
   );
 
   await page.goto(`${GROCERIES}?span=month`);
-  await expect(merchants).toContainText('No merchants in this period');
   await expect(transactions).toContainText('No Groceries transactions in this period');
+  await expect(merchants).toHaveCount(0);
 
   await page.goto('/trends/categories/NO_SUCH');
   await expect(page.getByRole('heading', {level: 1})).toHaveText("Couldn't find this category");

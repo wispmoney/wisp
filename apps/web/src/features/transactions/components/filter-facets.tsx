@@ -365,7 +365,7 @@ export function SourcePane({filters, onChange}: PaneProps) {
 export function SortPane({sort, onChange}: {sort: Sort; onChange: (sort: Sort) => void}) {
   const current = sortIdOf(sort);
   return (
-    <div className='flex flex-col'>
+    <div data-ends-in-rows className='flex flex-col'>
       {SORT_IDS.map((id) => (
         <Choice key={id} checked={id === current} onClick={() => onChange(SORTS[id].sort)}>
           {SORTS[id].label}

@@ -80,6 +80,36 @@ test('banks whose connection is in trouble come first; without bank sync none is
   ]);
 });
 
+test('a bank stays in the list without an account to show when it has a problem to name', () => {
+  const hidden = {...savings, isHidden: true};
+  const failed: BankConnection = {
+    ...MOCK_CONNECTION,
+    id: 'failed',
+    createdAt: new Date(NOW).toISOString(),
+    lastSyncedAt: null,
+    lastSuccessfulSyncAt: null,
+    syncStatus: 'FAILED',
+    bankAccounts: [],
+  };
+  const unfinished: BankConnection = {
+    ...MOCK_CONNECTION,
+    id: 'unfinished',
+    status: 'PENDING_AUTHORIZATION',
+    bankAccounts: [],
+  };
+  const ended: BankConnection = {
+    ...MOCK_CONNECTION,
+    id: 'ended',
+    status: 'EXPIRED',
+    bankAccounts: [hidden],
+  };
+  const healthy = {...MOCK_CONNECTION, id: 'healthy', bankAccounts: [hidden]};
+  const keys = (bankSync: boolean) =>
+    groupAccounts([healthy, failed, unfinished, ended], NOW, bankSync).groups.map(({key}) => key);
+  expect(keys(true)).toEqual(['failed', 'unfinished', 'ended']);
+  expect(keys(false)).toEqual([]);
+});
+
 test('hidden accounts are listed apart from the groups and count in no total', () => {
   const connection = {...MOCK_CONNECTION, bankAccounts: [current, {...savings, isHidden: true}]};
   const {groups, hidden, total} = groupAccounts([connection], NOW, true);

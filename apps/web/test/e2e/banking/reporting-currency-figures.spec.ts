@@ -120,7 +120,7 @@ test.describe('Home and Trends figures while the main currency changes', () => {
     await expect(home(page).spending).toBeHidden();
     await expect(month).toBeHidden();
     await setup.getByRole('button', {name: 'Save'}).click();
-    await page.getByRole('dialog').getByRole('option', {name: 'GBP · British Pound'}).click();
+    await page.getByRole('dialog').getByRole('option', {name: 'GBP British Pound'}).click();
     await setup.getByRole('button', {name: 'Use GBP'}).click();
 
     await expect(page.getByRole('heading', {name: 'Recalculating totals in GBP'})).toBeVisible();

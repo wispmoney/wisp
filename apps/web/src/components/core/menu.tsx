@@ -21,7 +21,7 @@ import {EdgeFades} from './edge-fades';
 import {Layer, LayerHeader} from './layer';
 import {ignoresNotices} from './notice';
 import {marksLayerOpen} from './page-marks';
-import {SCREEN_EDGE_GAP, popoverFrame} from './popup';
+import {FOOT_AS_SIDES, SCREEN_EDGE_GAP, popoverFrame} from './popup';
 import {PopupContent} from './popup-content';
 import {StepMovement} from './step-movement';
 import {KEEPS_SIDE, usePopupPlace} from './use-popup-place';
@@ -102,7 +102,9 @@ function MenuInLayer({title, trigger, step, children, ...props}: StepMenuProps) 
               step.content(() => setOpen(false))
             ) : (
               <LayerMenu value={{close: () => setOpen(false)}}>
-                <div ref={options}>{children}</div>
+                <div ref={options} data-ends-in-rows>
+                  {children}
+                </div>
               </LayerMenu>
             )}
           </StepMovement>
@@ -171,10 +173,16 @@ export function Menu({title, trigger, field, children, ...props}: MenuProps) {
 function MenuBody({children}: {children: ReactNode}) {
   const body = useRef<HTMLDivElement>(null);
   return (
-    <div className='relative isolate -mx-bleed under-lid flex min-h-0 flex-1 flex-col whole:flex-none'>
+    <div
+      className={cn(
+        'relative isolate -mx-bleed under-lid foot-as-sides flex min-h-0 flex-1 flex-col whole:flex-none',
+        FOOT_AS_SIDES.popover,
+      )}
+    >
       <div
         ref={body}
         data-popup-body
+        data-ends-in-rows
         className='min-h-0 flex-1 fade-room lid-room overflow-auto overscroll-contain rounded-focus px-bleed pb-2 focus-ring focus-inside focus-visible:z-31 whole:flex-none whole:overscroll-auto'
       >
         {children}

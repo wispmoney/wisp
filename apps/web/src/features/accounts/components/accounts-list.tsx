@@ -1,25 +1,19 @@
 import type {BankAccountJoinCandidate, BankConnection} from '@wisp/contracts';
-import {Clock3, EyeOff} from 'lucide-react';
+import {EyeOff} from 'lucide-react';
 import {type ComponentProps, type ReactNode, type Ref, useState} from 'react';
 
 import {FigureRoom} from '@/components/core/figure';
 import {Fold} from '@/components/core/fold';
-import {OpenMessage} from '@/components/core/open-message';
 import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
 import {AllHiddenMessage} from '@/features/banking/components/all-hidden-message';
 import {useHasLine} from '@/features/banking/hooks/use-has-line';
-import {connectionProblem} from '@/features/banking/utils/account-freshness';
+import {needsAttention} from '@/features/banking/utils/account-freshness';
 import {
   type AccountEntry,
   accountBalance,
   groupAccounts,
 } from '@/features/banking/utils/account-groups';
-import {
-  isConnectedBank,
-  isFileConnection,
-  isReauthorizationRequired,
-} from '@/features/banking/utils/bank-sync-status';
-import {failedFirstFetch} from '@/features/banking/utils/first-fetch';
+import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
 import {formatCount} from '@/utils/count';
 import {DOT} from '@/utils/dotted';
 import {longestOf} from '@/utils/figure-text';
@@ -43,7 +37,6 @@ export function AccountsList({
   isAsking,
   recalculating,
   bankFailure,
-  isFailureNamed,
   hasNothingYet,
   candidates,
   awaitsCoverage,
@@ -57,7 +50,6 @@ export function AccountsList({
   isAsking: boolean;
   recalculating: boolean;
   bankFailure: ReactNode;
-  isFailureNamed: boolean;
   hasNothingYet: boolean;
   candidates: BankAccountJoinCandidate[];
   awaitsCoverage: boolean;
@@ -103,16 +95,8 @@ export function AccountsList({
       </div>
     );
 
-  const synced = connections.filter((connection) => !isFileConnection(connection));
-  const asksToReconnect =
-    bankSync &&
-    !(isFailureNamed && synced.every(failedFirstFetch)) &&
-    synced.length > 0 &&
-    synced.every(
-      (connection) => isReauthorizationRequired(connection) || !isConnectedBank(connection),
-    );
   const firstTroubled = groups.find(
-    (group) => group.connection && connectionProblem(group.connection, now, bankSync),
+    (group) => group.connection && needsAttention(group.connection, now, bankSync),
   );
   const listed = [...groups.flatMap(({accounts}) => accounts), ...hidden];
 
@@ -136,17 +120,6 @@ export function AccountsList({
   return (
     <AccountsFrame {...frame}>
       {bankFailure && <div className='mt-6'>{bankFailure}</div>}
-      {asksToReconnect && (
-        <OpenMessage
-          icon={<Clock3 aria-hidden />}
-          title={
-            synced.length === 1
-              ? 'Reconnect your bank to sync it again.'
-              : 'Reconnect your banks to sync them again.'
-          }
-          className='mt-6'
-        />
-      )}
       <FigureRoom
         as='column'
         longest={longestOf(listed.map((entry) => ({text: balanceText(entry)})))}

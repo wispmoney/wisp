@@ -99,7 +99,6 @@ export function CategoryMerchants({
   search,
   count,
   hadMore,
-  mayHaveUncounted,
 }: {
   answer: ScopedMerchantGroupsResponse | undefined;
   failure: Failure | undefined;
@@ -108,7 +107,6 @@ export function CategoryMerchants({
   search: CategorySearch;
   count: number;
   hadMore: boolean;
-  mayHaveUncounted: boolean;
 }) {
   const leave = useLeavePage();
   const shown = useShownEntry();
@@ -185,11 +183,7 @@ export function CategoryMerchants({
         </>
       );
     if (merchants.length === 0)
-      return (
-        <EmptyText
-          title={`No merchants ${mayHaveUncounted ? 'count in totals ' : ''}in this period`}
-        />
-      );
+      return <EmptyText title='No merchants count in totals in this period' />;
     return (
       <>
         <ReportRows

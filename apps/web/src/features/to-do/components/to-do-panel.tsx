@@ -68,14 +68,18 @@ function ToDoBody({
         <FailedLoad title="Couldn't load what to do" failure={failure} />
       </HoldRoom>
     ) : (
-      <div aria-busy>
+      <div aria-busy data-ends-in-rows>
         <LoadingLabel>Loading what to do</LoadingLabel>
         <TaskBones />
       </div>
     );
   return (
     <>
-      {tasks.length > 0 && <TaskList tasks={tasks} closing={closing} {...actions} />}
+      {tasks.length > 0 && (
+        <div data-ends-in-rows={remindersFailure ? undefined : ''}>
+          <TaskList tasks={tasks} closing={closing} {...actions} />
+        </div>
+      )}
       {tasks.length === 0 && !remindersFailure && (
         <StateBlock
           icon={<SquareCheck />}

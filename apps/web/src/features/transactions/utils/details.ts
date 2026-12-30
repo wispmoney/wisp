@@ -1,4 +1,5 @@
 import type {BankTransaction} from '@wisp/contracts';
+import {Landmark, type LucideIcon, Repeat} from 'lucide-react';
 
 import type {FailureInPlace} from '@/components/core/gives-way';
 import type {
@@ -19,6 +20,7 @@ import {categoryOf} from '@/features/banking/utils/transaction-lines';
 import {dotted} from '@/utils/dotted';
 import {formatMoney} from '@/utils/money';
 
+import {FACETS} from './facets';
 import {transactionCount} from './lines';
 
 export const isMovement = (transaction: BankTransaction) =>
@@ -208,6 +210,12 @@ export const messageText = ({text, refreshFailure}: DetailsMessage) =>
 const EVERY_MONTH = Array.from({length: 12}, (_, month) =>
   formatBankTransactionDate(`2026-${String(month + 1).padStart(2, '0')}-28`),
 );
+
+export const OPENS = {
+  recurring: Repeat,
+  merchant: FACETS.merchantGroup.icon,
+  bankDetails: Landmark,
+} satisfies Record<string, LucideIcon>;
 
 export const RECURRING_ROOM = {
   words: dotted(['Monthly', 'Next expected 28 Sep 2026']),

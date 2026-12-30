@@ -312,6 +312,7 @@ export function transformBankConnections(
 ) {
   return routeBankConnectionsApi(page, async (route) => {
     const response = await route.fetch();
+    if (!response.ok()) return route.fulfill({response});
     const connections = (await response.json()) as BankConnection[];
     await fulfillJson<BankConnection[]>(route, transform(connections), response);
   });

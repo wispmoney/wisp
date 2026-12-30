@@ -15,6 +15,7 @@ import {StepHint} from '@/components/core/step-page';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {HttpError, errorCode} from '@/utils/api';
+import {currencyLabel} from '@/utils/currency-names';
 import {currencyOptions} from '@/utils/currency-options';
 import {CURRENCY_SEARCH} from '@/utils/currency-search';
 
@@ -253,6 +254,7 @@ function CurrencyField({
       label='Currency'
       hint="The file doesn't say."
       value={value}
+      shown={currencyLabel(value)}
       busy={busy}
       onValueChange={onChange}
       options={currencyOptions({

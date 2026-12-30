@@ -170,8 +170,8 @@ test.describe('Add data', () => {
     const accounts = accountsPage(page);
     await expect(accounts.accounts).toHaveCount(1);
     await expect(accounts.accounts).toContainText('Imported');
-    await expect(accounts.main.getByText(/^Nothing after 10\sMar/)).toBeVisible();
-    await expect(accounts.main.getByRole('button', {name: 'Add a newer statement'})).toBeVisible();
+    await expect(accounts.main.getByText(/^Up to 10\sMar/)).toBeVisible();
+    await expect(accounts.main.getByRole('button', {name: 'Add statement'})).toBeVisible();
   });
 
   test("an imported statement's import shows in Settings › Data with what it added", async ({

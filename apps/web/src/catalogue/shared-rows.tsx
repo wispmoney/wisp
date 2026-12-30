@@ -45,6 +45,7 @@ import {
   SteadyPropertyRow,
 } from '@/components/core/property-row';
 import {Row, RowLine, RowLink} from '@/components/core/row';
+import {RowIcon} from '@/components/core/row-icon';
 import {RowList} from '@/components/core/row-list';
 import {Select} from '@/components/core/select';
 import {StateBlock} from '@/components/core/state-block';
@@ -348,6 +349,14 @@ function PropertyRows() {
         ))}
         <div data-sample='fold-loading'>
           <FoldBones />
+        </div>
+        <div data-sample='fold-leading'>
+          <Fold leading={<RowIcon icon={Landmark} />} title='Bank details'>
+            <FactsList facts={[['Booking date', '18 Jun 2026']]} />
+          </Fold>
+        </div>
+        <div data-sample='fold-leading-loading'>
+          <FoldBones leading={<RowIcon icon={Landmark} />} />
         </div>
       </Specimen>
       <Specimen state='Header above the rows'>

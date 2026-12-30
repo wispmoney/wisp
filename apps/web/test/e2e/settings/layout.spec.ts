@@ -97,7 +97,7 @@ type Shown = {
 };
 
 const demo: Shown = {
-  allowanceWords: 'The AI can categorize 20,000 more.',
+  allowanceWords: 'The AI can categorize 20,000 more. Once you use some, 100 are added every day.',
   waitingLinks: 0,
   card: 'Example Card',
 };

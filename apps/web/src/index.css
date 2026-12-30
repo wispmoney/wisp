@@ -146,7 +146,7 @@
   --color-positive: #026956;
   --color-positive-quiet: color-mix(in srgb, var(--color-positive) 65%, var(--color-ink-quiet));
   --color-negative: #98411d;
-  --color-attention: #915400;
+  --color-attention: #755c39;
   --color-negative-ground: color-mix(in srgb, var(--color-negative) 7%, var(--color-paper));
   --color-attention-ground: color-mix(in srgb, var(--color-attention) 8%, var(--color-paper));
   --color-action-inverse: #ffa7be;
@@ -2067,7 +2067,6 @@
   }
   &:active:is(:enabled, a):not([aria-disabled='true']) {
     --row-fill: var(--color-row-selected);
-    --color-label-fill: var(--color-label-fill-tinted);
   }
   @variant open-row {
     &::before {
@@ -2084,7 +2083,6 @@
   @media (pointer: coarse) {
     [data-presses-row]:active &:enabled:not([aria-disabled='true']) {
       --row-fill: var(--color-row-selected);
-      --color-label-fill: var(--color-label-fill-tinted);
     }
     @variant tinted-row {
       [data-presses-row]:active &:enabled:not([aria-disabled='true']) {
@@ -2144,6 +2142,14 @@
 @utility fade-room {
   scroll-padding: var(--spacing-fade-room);
   --room-above: var(--spacing-fade-room);
+}
+
+@utility foot-as-sides {
+  --foot-shift: calc(var(--foot-room) - var(--spacing) * 2);
+  margin-bottom: var(--foot-shift);
+  &:has([data-ends-in-rows]) {
+    --foot-shift: calc(var(--foot-room) - var(--spacing) * 2 - var(--spacing-past-choice));
+  }
 }
 
 @utility lid-room {
@@ -2257,12 +2263,13 @@
   min-height: calc(
     100dvh - max(env(safe-area-inset-top), var(--spacing) * 3) -
       max(env(safe-area-inset-bottom), var(--spacing-sheet-foot)) - var(--spacing-picker-chrome) +
-      var(--spacing) * 3 + var(--bar-saved, 0px) - var(--drawer-keyboard-inset, 0px)
+      var(--spacing) * 3 + var(--bar-saved, 0px) - var(--foot-shift, 0px) -
+      var(--drawer-keyboard-inset, 0px)
   );
   @variant wide {
     min-height: calc(
       var(--spacing-popover-max) - var(--spacing-picker-chrome) + var(--spacing) * 2 +
-        var(--bar-saved, 0px)
+        var(--bar-saved, 0px) - var(--foot-shift, 0px)
     );
   }
 }
@@ -2378,6 +2385,22 @@
   &:has(input:focus-visible, input[type='date']:focus-within) {
     outline: var(--focus-width) solid var(--color-action);
     outline-offset: var(--spacing-focus-offset);
+  }
+}
+
+@utility field-filled {
+  &:has(input:autofill) {
+    --surface: var(--color-tint);
+    background-color: var(--surface);
+  }
+  & input:autofill {
+    /* Browsers: paint a field they filled in with a ground and a text colour that are !important; its clip is left to the page. */
+    background-clip: text;
+    -webkit-text-fill-color: var(--color-ink);
+    caret-color: var(--color-ink);
+    @media (forced-colors: active) {
+      -webkit-text-fill-color: FieldText;
+    }
   }
 }
 
@@ -2693,7 +2716,7 @@
     --color-bloom-glow: #fd876d;
     --color-positive: #77d9bd;
     --color-negative: #ffac75;
-    --color-attention: #f2c14e;
+    --color-attention: #d7b986;
     --color-action-inverse: #98335a;
     --color-negative-inverse: #98411d;
     --color-shade: #07070955;

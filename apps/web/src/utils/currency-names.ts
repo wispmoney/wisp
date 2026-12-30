@@ -2,7 +2,7 @@ import {formatCount} from '@/utils/count';
 
 const names = new Intl.DisplayNames(['en'], {type: 'currency', fallback: 'code'});
 
-function currencyName(code: string) {
+export function currencyName(code: string) {
   try {
     return names.of(code) ?? code;
   } catch {
