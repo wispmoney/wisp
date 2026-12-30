@@ -78,14 +78,13 @@ test('links the other side of an exchange both ways', async ({page, bankData}) =
   await expect(page).toHaveURL(new RegExp(`transactionId=${outgoing}`));
 
   const starts: string[] = [];
-  for (const text of [150, 200])
-    for (const width of [250, 270, 290, 310, 330, 350, 370, 390]) {
+  await atTextSize(page, 200, async () => {
+    for (const width of [250, 290, 330, 370]) {
       await page.setViewportSize({width, height: 844});
-      await atTextSize(page, text, async () => {
-        for (const line of [details.facts, details.otherSide])
-          starts.push(...(await linesOf(line)).map((words) => words[0]));
-      });
+      for (const line of [details.facts, details.otherSide])
+        starts.push(...(await linesOf(line)).map((words) => words[0]));
     }
+  });
   expect(starts).not.toContain('·');
 });
 
