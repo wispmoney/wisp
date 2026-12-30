@@ -12,7 +12,7 @@ const NO_BANK_SYNC = "Bank sync isn't available yet.";
 
 function useAdvice(connections: readonly BankConnection[], now: number) {
   if (!useBankSync()) return NO_BANK_SYNC;
-  return firstFetchAdvice(connections, now) ?? 'Wisp tries again on its own.';
+  return firstFetchAdvice(connections, now) ?? 'Wisp keeps trying.';
 }
 
 export function SaysFirstFetchFailed({connections}: {connections: readonly BankConnection[]}) {
