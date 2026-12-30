@@ -30,6 +30,7 @@ import {
   fileRowDate,
   fileRowName,
   isMatchGone,
+  savedWords,
 } from '../utils/duplicate-answers';
 import {ImportFrame} from './import-frame';
 
@@ -191,7 +192,7 @@ export function SaveAnswers({
 
   const stateOf = (row: BankImportDoubtfulRow) => {
     const answer = answerTo(row, answers);
-    if (saved.has(row.id)) return 'Saved';
+    if (answer && saved.has(row.id)) return savedWords(row, answer);
     if (elsewhere.has(row.id)) return ALREADY_ANSWERED;
     if (isMatchGone(row, answers)) return MATCH_GONE;
     if (answer && failed.has(row.id)) return 'Not saved';
@@ -200,7 +201,6 @@ export function SaveAnswers({
 
   const roomOf = (row: BankImportDoubtfulRow) => [
     ...answerRoom(row),
-    'Saved',
     'Not saved',
     MATCH_GONE,
     ALREADY_ANSWERED,

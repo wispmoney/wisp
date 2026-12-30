@@ -70,7 +70,7 @@ test.describe('the answers about possible duplicates, against a mocked API', () 
     try {
       await review.save.click();
       await expect(review.answers).toHaveText([
-        /Saved$/,
+        /Matched$/,
         /Already answered$/,
         /Already in Wisp$/,
         /Not answered$/,
@@ -209,7 +209,7 @@ test.describe('the answers about possible duplicates, against a mocked API', () 
     await expect(heading('1 answer saved')).toHaveAccessibleDescription(
       '1 had an earlier answer, which stays.',
     );
-    await expect(review.answers).toHaveText([/Saved$/, /Already answered$/]);
+    await expect(review.answers).toHaveText([/Matched$/, /Already answered$/]);
     await goOn.click();
     await expect(heading('Statements imported')).toBeVisible();
   });
