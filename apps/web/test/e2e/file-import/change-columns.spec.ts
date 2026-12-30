@@ -181,7 +181,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     expect(api.confirms).toEqual([{bankName: 'Example Bank', version: 'corrected'}]);
   });
 
-  test("while amounts are hidden, the file's rows show theirs under a line that says so, and the totals stay hidden", async ({
+  test("while amounts are hidden, the file's rows and totals show theirs under a line that says so", async ({
     page,
   }) => {
     await setAmountsHidden(page);
