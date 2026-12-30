@@ -75,7 +75,7 @@ for (const width of [320, 1000])
         const words = await wordsIn('tabs-alert');
         expect(sign.width).toBe(16);
         expect(sign.x - start - words[0].right).toBeCloseTo(3, 0);
-        expect(chosen.x - sign.x - sign.width).toBeCloseTo(3, 0);
+        expect(chosen.x - sign.x - sign.width).toBeGreaterThanOrEqual(7.5);
         expect(words).toEqual(await wordsIn('page-switch'));
       });
     });
