@@ -1615,6 +1615,15 @@
   }
 }
 
+@utility failure-line {
+  --failure-icon: 1.1em;
+  --failure-gap: var(--spacing);
+  display: block;
+  padding-inline-start: calc(var(--failure-icon) + var(--failure-gap));
+  text-indent: calc(-1 * (var(--failure-icon) + var(--failure-gap)));
+  text-wrap: pretty;
+}
+
 @utility message-frame {
   --message-inset: calc(var(--spacing) * 3.5);
   position: relative;

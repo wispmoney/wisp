@@ -18,7 +18,7 @@ export function BankLine({
       className='flex min-h-row flex-wrap items-center gap-x-row-gap py-1.5 pl-(--past-mark) [--past-mark:calc(var(--spacing-mark)+var(--spacing-row-gap))]'
       data-testid={testId}
     >
-      <span className='-ml-(--past-mark) min-w-0 flex-[1_1_calc(50%+var(--past-mark)/2)]'>
+      <span className='-ml-(--past-mark) flex min-h-[calc(var(--spacing-row)-var(--spacing)*3)] min-w-0 flex-[1_1_calc(50%+var(--past-mark)/2)] items-center'>
         <LineWords icon={icon} underMarks>
           {children}
         </LineWords>

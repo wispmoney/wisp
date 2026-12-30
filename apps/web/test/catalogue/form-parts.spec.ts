@@ -126,7 +126,7 @@ test('a refused select, then a refused choice, take focus and say why, also on a
   await send.click();
   await expect(lifetime).toBeFocused();
   await expect(lifetime).toHaveAttribute('aria-invalid', 'true');
-  await expect(lifetime).toHaveAccessibleDescription(/Choose 30 days or 90 days/);
+  await expect(lifetime).toHaveAccessibleDescription(/Choose 30\sdays or 90\sdays/);
   await lifetime.click();
   await layer(page).locator('[data-option]', {hasText: '90 days'}).click();
   await expect(lifetime).toHaveAccessibleName('Token works for 90 days');
@@ -627,7 +627,7 @@ for (const width of [320, 330])
     });
   });
 
-test('a short value and two dates are shown whole at 320px and a failure keeps its icon beside its first word, also at 150% text', async ({
+test('a short value and two dates are shown whole at 320px and a failure keeps its icon beside its first word and its lines under each other, also at 150% text', async ({
   page,
 }) => {
   await page.setViewportSize(PHONE);
@@ -643,10 +643,16 @@ test('a short value and two dates are shown whole at 320px and a failure keeps i
       word.setStart(words, 0);
       word.setEnd(words, words.textContent!.indexOf(' '));
       const text = word.getBoundingClientRect();
-      return text.left >= icon.right && text.top < icon.bottom;
+      const all = document.createRange();
+      all.selectNodeContents(words);
+      const starts = [...all.getClientRects()].map(({left}) => Math.round(left - text.left));
+      return {
+        isBeside: text.left >= icon.right && text.top < icon.bottom,
+        starts: [...new Set(starts)],
+      };
     });
   const check = async () => {
-    expect(await iconBesideWord()).toBe(true);
+    expect(await iconBesideWord()).toEqual({isBeside: true, starts: [0]});
     const [shown, needed] = await value.evaluate((one) => [one.clientWidth, one.scrollWidth]);
     expect(shown).toBeGreaterThanOrEqual(needed);
     const [from, to] = [await boxOf(range.getByLabel('From')), await boxOf(range.getByLabel('To'))];
