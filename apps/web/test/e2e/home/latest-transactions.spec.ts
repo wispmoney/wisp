@@ -1,8 +1,9 @@
 import {HOME_NOW, paid} from '../../data/home-bank-data.data';
-import {expect, test} from '../../fixtures';
+import {expect, home, test} from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {expectGreyRowsInPlace} from '../../utils/grey-rows';
+import {recordLayer, recordedLayerFrames, settledLayerFrames} from '../../utils/layer-frames';
 import {
   brokenAmounts,
   cellStarts,
@@ -190,3 +191,33 @@ for (const {screen, address, grey, visit, before} of [
       currency();
     }
   });
+
+test('on a phone a payment opened from Home slides down as it closes, and Home is there with its row in focus', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    accounts: [
+      {
+        name: 'Example Current',
+        transactions: [paid('2026-11-02', '-12.00', 'Example Shop', 'SHOPPING')],
+      },
+    ],
+  });
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/');
+  const row = home(page).latest.getByRole('link', {name: /Example Shop/});
+  await row.click();
+  await expect(page).toHaveURL(/\/transactions/);
+  await expect(page.getByRole('dialog')).toContainText('Example Shop');
+  await recordLayer(page);
+  const open = (await settledLayerFrames(page)).pop()!;
+  await recordLayer(page);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-layer]')).toHaveCount(0);
+  const closing = await recordedLayerFrames(page);
+  expect(closing.filter(({top}) => top > open.top + 1 && top < 843).length).toBeGreaterThan(3);
+  expect([...new Set(closing.map(({words}) => words))]).toEqual([open.words]);
+  await expect(page).toHaveURL(/\/$/);
+  await expect(row).toBeFocused();
+});
