@@ -60,7 +60,8 @@ No copy calls import a fallback or assumes a bank is connected.
 - **Account question.** Back leads to the files, still chosen.
 - **Possible duplicates** (`src/features/file-import/components/duplicates-step.tsx`). One question at a time, each
   with its own address; answers live in memory until the last page saves them for good, one at a time, so
-  the last summary the API returns is the newest.
+  the last summary the API returns is the newest. While an answer's match is gone, that page stays
+  open until the question is answered again.
 - **Imports list.** In Settings › Your data (every import), and in an account's details for the
   imports that wrote to it. Removing an import, or a connection it wrote to, deletes the import, so
   it leaves the list. Your data keeps the group, with the failure in it, while the list can't be

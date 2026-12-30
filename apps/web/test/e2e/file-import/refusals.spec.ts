@@ -57,7 +57,7 @@ test.describe('files an import refuses', () => {
       ),
     ]);
 
-    await expect(files.alert.getByText("This file couldn't be read")).toBeVisible();
+    await expect(files.alert.getByText("Couldn't read this file")).toBeVisible();
     await expect(files.alert).toContainText('statement-march.xml');
     await expect(files.alert).toContainText(
       'It may be incomplete or protected with a password. Download it again from your bank. Neither file was imported. You can import the other one without it.',
@@ -275,7 +275,7 @@ test.describe('files an import refuses', () => {
       try {
         await again.focus();
         await again.press('Enter');
-        await expect(files.alert.getByRole('button', {name: 'Reading your file'})).toBeFocused();
+        await expect(files.alert.getByRole('button', {name: 'Reading your file…'})).toBeFocused();
         await expect(other).toHaveAttribute('aria-disabled', 'true');
         expect(layoutShifts(before, await place())).toEqual([]);
         await files.dropUnreadableFolder(files.alert);
@@ -290,7 +290,7 @@ test.describe('files an import refuses', () => {
       try {
         await other.focus();
         await files.fileInput.setInputFiles([APRIL, statementFile('statement-may.xml', MAY)]);
-        await expect(files.alert.getByRole('button', {name: 'Reading your files'})).toBeFocused();
+        await expect(files.alert.getByRole('button', {name: 'Reading your files…'})).toBeFocused();
         await expect(files.alert.getByText("Couldn't import this file")).toBeHidden();
         expect(layoutShifts(before, await place())).toEqual([]);
         await files.sheet.getByRole('button', {name: 'Chosen files 2'}).click();

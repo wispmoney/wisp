@@ -14,6 +14,7 @@ import {LoadingLabel} from '@/components/shared/loading';
 import {useGrownList} from '@/hooks/use-grown-list';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useKnownSize} from '@/hooks/use-known-size';
+import {DOT, dotted} from '@/utils/dotted';
 
 import type {useBankImports} from '../api/use-bank-imports';
 import {formatImportedDay, importHeadline, possibleDuplicates} from '../utils/import-format';
@@ -83,7 +84,7 @@ export function ImportRow({
   const details = [
     formatImportedDay(summary.createdAt),
     others && (except ? `also ${others}` : others),
-  ].filter(Boolean);
+  ];
   return (
     <Row
       look='wrapped'
@@ -91,10 +92,10 @@ export function ImportRow({
       title={importHeadline(summary)}
       detail={
         <>
-          {details.join(' · ')}
+          {dotted(details)}
           {summary.rowsDoubtful > 0 && (
             <>
-              {' · '}
+              {DOT}
               <span className='whitespace-nowrap text-attention'>
                 {possibleDuplicates(summary.rowsDoubtful)}
               </span>

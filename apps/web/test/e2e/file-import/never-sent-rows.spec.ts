@@ -469,7 +469,7 @@ test.describe('transactions a bank never sent, against a mocked API', () => {
 
     const listRow = page
       .getByRole('region', {name: 'Imports'})
-      .getByRole('button', {name: /files? ·/});
+      .getByRole('button', {name: /files?\s·/});
     await expect(listRow).toContainText('3 files · 209 new');
     await expect(listRow).not.toContainText(/removed|never sent/i);
     await listRow.click();

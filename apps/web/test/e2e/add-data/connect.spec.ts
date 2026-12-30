@@ -569,6 +569,8 @@ test.describe('Connect a bank from Add data', () => {
       await expect(button).toHaveAccessibleName('Try again');
       await expect(button).toBeFocused();
       expect(await boxes()).toEqual(before);
+      const failed = await boxOf(root.getByRole('alert'));
+      expect(failed.y + failed.height).toBeLessThanOrEqual((await boxOf(button)).y);
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
     });
 

@@ -27,6 +27,8 @@ import {
 const RESOLVES = `${API_URL}/bank-imports/*/doubtful-rows/*/resolve`;
 const FAILED = {statusCode: 500, message: 'Internal server error'};
 
+const bottomOf = ({y, height}: {y: number; height: number}) => y + height;
+
 const question = (index: number, matches: number): BankImportDoubtfulRow => ({
   id: `00000000-0000-4000-8000-0000000006${String(index).padStart(2, '0')}`,
   bankAccountId: CHECKING.id,
@@ -152,6 +154,7 @@ test.describe('what stays in place after an import, against a mocked API', () =>
       await page.mouse.click(x + across / 2, y + height / 2);
       await expect(alert).toHaveText("Couldn't add 3 transactions. Try again.");
       expect(layoutShifts(before, await places())).toEqual([]);
+      expect(bottomOf(await boxOf(alert))).toBeLessThanOrEqual((await boxOf(button)).y);
     });
 
   test('an answer keeps its height at 320px with 150% text when its match is gone', async ({
@@ -174,12 +177,12 @@ test.describe('what stays in place after an import, against a mocked API', () =>
     const {height} = await boxOf(review.answers.first());
     await errorReply(page, `${API_URL}/bank-imports/*/doubtful-rows`, {body: FAILED});
     await review.save.click();
-    await expect(review.answers).toHaveText([/Not answered$/]);
+    await expect(review.answers).toHaveText([/Match gone$/]);
     expect((await boxOf(review.answers.first())).height).toBeCloseTo(height, 0);
   });
 
   for (const width of [320, 390])
-    test(`at ${width}px, an answer keeps its height while it is saved and after it failed`, async ({
+    test(`at ${width}px, answers and their button stay in place while they are saved and after it failed`, async ({
       page,
     }) => {
       await page.setViewportSize({width, height: 800});
@@ -195,23 +198,56 @@ test.describe('what stays in place after an import, against a mocked API', () =>
       await review.same.click();
       await review.separate.click();
       await expect(review.answers).toHaveText([/Already in Wisp$/, /Added separately$/]);
-      const heights = async () => [
-        (await boxOf(review.answers.nth(0))).height,
-        (await boxOf(review.answers.nth(1))).height,
-      ];
-      const before = await heights();
+      const places = () =>
+        Promise.all([review.answers.nth(0), review.answers.nth(1), review.save].map(boxOf));
+      await animationsSettled(addDataPage(page).root);
+      const before = await places();
       try {
         await review.save.click();
         await expect.poll(() => release.held.length).toBe(1);
-        expect(layoutShifts(before, await heights())).toEqual([]);
+        expect(layoutShifts(before, await places())).toEqual([]);
       } finally {
         release();
       }
       await expect(review.answers).toHaveText([/Not saved$/, /Not saved$/]);
-      expect(layoutShifts(before, await heights())).toEqual([]);
+      expect(layoutShifts(before, await places())).toEqual([]);
+      const {alert} = addDataPage(page);
+      await expect(alert).toHaveText("Couldn't save 2 answers. Try again.");
+      expect(bottomOf(await boxOf(alert))).toBeLessThanOrEqual((await boxOf(review.save)).y);
     });
 
-  test('on a computer the save button stays with the title beside a long list of answers', async ({
+  for (const width of [390, 1440])
+    test(`at ${width}px, two payments to compare and their buttons have their places while they load`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width, height: 900});
+      const summary = importSummary({rowsDoubtful: 1});
+      await mockFileImport(page, {imports: [summary], doubtfulRows: [question(1, 1)]});
+      const release = await holdRequests(page, `${API_URL}/bank-imports/*/doubtful-rows`);
+      await page.goto(`/add-data?step=duplicates&import=${summary.id}`);
+      const review = duplicates(page);
+      const {root} = addDataPage(page);
+      const places = async () => {
+        await animationsSettled(root);
+        const lines = root.locator('.border-y');
+        await expect(lines).toHaveCount(2);
+        return Promise.all(
+          [lines.first(), lines.last(), review.same, review.separate, review.later].map(boxOf),
+        );
+      };
+      let before;
+      try {
+        await expect.poll(() => release.held.length).toBe(1);
+        await expect(review.same).toHaveAttribute('aria-disabled', 'true');
+        before = await places();
+      } finally {
+        release();
+      }
+      await expect(review.place).toHaveText('1 of 1');
+      expect(layoutShifts(before, await places())).toEqual([]);
+    });
+
+  test('on a computer the save button stays in view under a long list of answers', async ({
     page,
   }) => {
     await page.setViewportSize({width: 1440, height: 800});
@@ -224,15 +260,15 @@ test.describe('what stays in place after an import, against a mocked API', () =>
     const review = duplicates(page);
     await expect(review.answers).toHaveCount(40);
     const save = page.getByRole('button', {name: 'Save answers'});
-    const gap = async () => (await boxOf(save)).y - (await boxOf(review.saving)).y;
-    const before = await gap();
-    expect(before).toBeGreaterThan((await boxOf(review.saving)).height);
+    await expectInsideViewport(page, save);
+    const {x, width} = await boxOf(save);
+    expect(await boxOf(review.answers.first())).toMatchObject({x, width});
     await wheelPage(review.answers.first(), 5000);
     await scrollSettled(pageScroller(page));
     await expectInsideViewport(page, review.answers.last());
     await expectInsideViewport(page, review.saving);
     await expectInsideViewport(page, save);
-    expect(await gap()).toBeCloseTo(before, 0);
+    expect(bottomOf(await boxOf(review.answers.last()))).toBeLessThanOrEqual((await boxOf(save)).y);
   });
 
   test('a long list of imports in Settings loads more while scrolling', async ({page}) => {
@@ -247,7 +283,7 @@ test.describe('what stays in place after an import, against a mocked API', () =>
     await page.goto('/settings/data');
     const imports = page
       .getByRole('region', {name: 'Imports'})
-      .getByRole('button', {name: /files? ·/});
+      .getByRole('button', {name: /files?\s·/});
     await expect(imports).toHaveCount(50);
     await wheelIntoView(page, imports.last());
     await expect(imports).toHaveCount(60);

@@ -26,7 +26,7 @@ export function duplicates(page: Page) {
     async open(count: number) {
       await page
         .getByRole('region', {name: 'Imports'})
-        .getByRole('button', {name: /files? ·/})
+        .getByRole('button', {name: /files?\s·/})
         .filter({hasText: 'possible duplicate'})
         .click();
       await root.getByRole('button', {name: new RegExp(`^${count} possible duplicates?`)}).click();

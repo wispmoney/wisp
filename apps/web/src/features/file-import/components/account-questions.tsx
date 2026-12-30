@@ -10,6 +10,7 @@ import {Mark} from '@/components/core/mark';
 import {useAccountArtwork} from '@/features/banking/api/use-account-artwork';
 import {BankMark} from '@/features/banking/components/bank-mark';
 import {accountName, accountSubline, besideName} from '@/features/banking/utils/bank-account-name';
+import {dotted} from '@/utils/dotted';
 
 import {accountQuestionKey} from '../utils/refusal-copy';
 import {PreviewRows} from './preview-rows';
@@ -57,7 +58,7 @@ export function AccountQuestions({
     known.get(candidate.bankAccountId)?.name ?? accountName(candidate);
   return questions.map((question) => {
     const key = accountQuestionKey(question);
-    const label = `${question.bank} · ${question.currency}`;
+    const label = dotted([question.bank, question.currency]);
     return (
       <section
         key={key}

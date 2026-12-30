@@ -785,7 +785,7 @@ const REFUSAL_COPY: Record<Exclude<BankImportErrorCode, 'layout_not_recognized' 
 		description: `One import can hold ${MAX_ROWS_PER_DROP.toLocaleString('en')} transactions. Export shorter periods and import them one after another.`,
 	},
 	parse_failed: {
-		title: "This file couldn't be read",
+		title: "Couldn't read this file",
 		description: 'It may be incomplete or protected with a password. Download it again from your bank.',
 	},
 	parse_timeout: {
