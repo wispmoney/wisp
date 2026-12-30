@@ -8,7 +8,7 @@ import {
   removeDescription,
   summaryLine,
 } from '../../src/features/file-import/utils/import-format';
-import {mappingFacts} from '../../src/features/file-import/utils/layout-mapping';
+import {mappingFacts, previewCopy} from '../../src/features/file-import/utils/layout-mapping';
 import {
   type ShownFailure,
   describeRefusal,
@@ -31,6 +31,22 @@ const said = (
   names: readonly string[],
   {mapper = false, kept = null}: {mapper?: boolean; kept?: 'files' | 'names' | null} = {},
 ) => problemWords(describeRefusal(refusal(fields), {mapper}) as ShownFailure, names, kept);
+
+test('the line above the rows of a file says whether they are all of them', () => {
+  expect(
+    [
+      {rowCount: 1, first: 1, last: 0},
+      {rowCount: 2, first: 2, last: 0},
+      {rowCount: 7, first: 5, last: 2},
+      {rowCount: 1211, first: 5, last: 2},
+    ].map(previewCopy),
+  ).toEqual([
+    'The only transaction in your file, as it would be imported.',
+    'Both transactions in your file, as they would be imported.',
+    'All 7 transactions in your file, as they would be imported.',
+    'The first 5 and last 2 transactions in your file, as they would be imported.',
+  ]);
+});
 
 test('a refusal names its file, says what became of every file and what is still there', () => {
   const april = 'statement-april.xml';

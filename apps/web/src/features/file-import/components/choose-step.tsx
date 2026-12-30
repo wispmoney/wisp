@@ -59,6 +59,8 @@ function titleOf(bankId: PickedBankId) {
 export function ChooseStep({
   step,
   bankId,
+  hidesFileTypes,
+  onHidesFileTypes,
   onChangeBank,
   onFiles,
   onFolderUnread,
@@ -67,6 +69,8 @@ export function ChooseStep({
 }: {
   step: Extract<ImportStep, {kind: 'choose' | 'reading'}>;
   bankId: PickedBankId;
+  hidesFileTypes: boolean;
+  onHidesFileTypes: (hides: boolean) => void;
   onChangeBank?: () => void;
   onFiles: (files: File[]) => void;
   onFolderUnread: () => void;
@@ -90,7 +94,6 @@ export function ChooseStep({
     onFolderUnread,
   });
   const [opened, setOpened] = useState<boolean>();
-  const fold = {shown: opened ?? namesTheFiles(failure), onShownChange: setOpened};
   const bank = pickedBank(bankId);
   const dropHint = canDrop ? 'Drop here or browse' : undefined;
   const read = step.files === files ? 'again' : 'other';
@@ -139,6 +142,14 @@ export function ChooseStep({
     </StepPanel>
   );
   const panel = problem || chosen;
+  const isAlone = !bankId && (wide || !panel);
+  const fold = {
+    shown: opened ?? (!hidesFileTypes && (isAlone || namesTheFiles(failure))),
+    onShownChange: (next: boolean) => {
+      setOpened(next);
+      onHidesFileTypes(!next);
+    },
+  };
   const area = (wide || canDrop) && (
     <>
       <DropArea

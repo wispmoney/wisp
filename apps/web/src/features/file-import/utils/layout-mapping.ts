@@ -8,6 +8,7 @@ import {
 } from '@wisp/contracts';
 
 import {realText, withoutIbans} from '@/utils/account-numbers';
+import {formatCount} from '@/utils/count';
 import {countLabel} from '@/utils/count-label';
 import {dotted} from '@/utils/dotted';
 
@@ -108,14 +109,22 @@ export function previewRowTitle(row: BankImportLayoutPreviewRow) {
   return withoutIbans(row.description || row.counterparty || 'Transaction');
 }
 
-export const PREVIEW_COPY =
-  'These are the first and last transactions of your file, as they would be imported.';
+type ShownRows = Pick<BankImportLayoutPreview, 'rowCount'> & {first: number; last: number};
+
+export function previewCopy({rowCount, first, last}: ShownRows) {
+  if (rowCount === 1) return 'The only transaction in your file, as it would be imported.';
+  const which =
+    rowCount > first + last
+      ? `The first ${first} and last ${last}`
+      : `All ${formatCount(rowCount)}`;
+  return `${rowCount === 2 ? 'Both' : which} transactions in your file, as they would be imported.`;
+}
 
 export const END_CHECK_COPY: Record<NonNullable<BankImportLayoutProposal['endCheck']>, string> = {
   lastLine:
     "The last line of this file isn't read as a transaction. If it should be one, download the file again.",
   lastAmount:
-    'This file may stop partway through its last amount. Check that amount below, or download the file again.',
+    'This file may stop partway through its last amount. Check that amount in the list, or download the file again.',
 };
 
 export const OTHER_BANK = '\u0000other';

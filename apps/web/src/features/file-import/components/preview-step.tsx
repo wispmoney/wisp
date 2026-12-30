@@ -12,9 +12,11 @@ import {FormMessage} from '@/components/core/form-message';
 import {SelectField} from '@/components/core/select-field';
 import {StepAction} from '@/components/core/step-form';
 import {StepHint} from '@/components/core/step-page';
+import {useWide} from '@/components/core/use-wide';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {HttpError, errorCode} from '@/utils/api';
+import {cn} from '@/utils/cn';
 import {currencyOptions} from '@/utils/currency-options';
 import {CURRENCY_SEARCH} from '@/utils/currency-search';
 
@@ -23,9 +25,9 @@ import {COLUMNS_TITLE, type ImportStep} from '../utils/import-step';
 import {
   END_CHECK_COPY,
   OTHER_BANK,
-  PREVIEW_COPY,
   guessedBankChoice,
   mappingFacts,
+  previewCopy,
   previewWords,
   shownProposal,
 } from '../utils/layout-mapping';
@@ -66,6 +68,7 @@ export function PreviewStep({
   const formId = useId();
   const listId = useId();
   const {typed, files} = step;
+  const wide = useWide();
   const proposal = shownProposal(step.proposal);
   const {preview, mapping, banks, currencyNeeded, defaultCurrency} = proposal;
   const [isSaving, setIsSaving] = useState(false);
@@ -128,6 +131,15 @@ export function PreviewStep({
     setIsSaving(false);
   };
 
+  const totals = (
+    <PreviewTotals
+      asInFile
+      preview={preview}
+      currency={currencyNeeded ? currency : null}
+      ruled={wide && countsDays(proposal.dateExample)}
+    />
+  );
+
   return (
     <ImportFrame
       setupStep={2}
@@ -157,33 +169,15 @@ export function PreviewStep({
               </div>
             )}
           </div>
-          <PreviewTotals
-            asInFile
-            preview={preview}
-            currency={currencyNeeded ? currency : null}
-            ruled={countsDays(proposal.dateExample)}
-          />
+          {wide && totals}
         </>
       }
       body={
         <>
-          <StepHint id={listId}>{PREVIEW_COPY}</StepHint>
-          <AmountsVisible />
-          <PreviewList
-            asInFile
-            preview={preview}
-            currency={currencyNeeded ? currency : null}
-            labelledBy={listId}
-          />
-          <div className='mt-3 border-b border-rule'>
-            <Fold title='How this file is read'>
-              <FactsList facts={mappingFacts(mapping)} />
-            </Fold>
-          </div>
           <form
             id={formId}
             noValidate
-            className='grid grid-cols-1 gap-4 pt-2'
+            className='grid grid-cols-1 gap-4 pb-4.5'
             onSubmit={(event) => {
               event.preventDefault();
               void confirm();
@@ -207,11 +201,29 @@ export function PreviewStep({
               busy={busy}
             />
           </form>
-          {files.length > 1 && (
-            <div className='pt-4.5'>
-              <ChosenFiles files={files} />
-            </div>
-          )}
+          <div className={cn(files.length === 1 && 'border-b border-rule')}>
+            <Fold title='How this file is read'>
+              <FactsList facts={mappingFacts(mapping)} />
+            </Fold>
+          </div>
+          <ChosenFiles files={files} />
+          <div className='pt-4.5'>
+            {!wide && <div className='pb-4.5'>{totals}</div>}
+            <StepHint id={listId}>
+              {previewCopy({
+                rowCount: preview.rowCount,
+                first: preview.firstRows.length,
+                last: preview.lastRows.length,
+              })}
+            </StepHint>
+            <AmountsVisible />
+            <PreviewList
+              asInFile
+              preview={preview}
+              currency={currencyNeeded ? currency : null}
+              labelledBy={listId}
+            />
+          </div>
         </>
       }
       foot={

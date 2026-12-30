@@ -5,6 +5,7 @@ import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {Fold} from '@/components/core/fold';
 import {FailingLine} from '@/components/core/gives-way';
+import {ShowRest} from '@/components/shared/show-rest';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {canTakeFocusBack} from '@/utils/is-shown';
@@ -13,6 +14,7 @@ import {useBankImportLayouts, useRemoveLayout} from '../api/use-layout-proposals
 import {formatImportedDay} from '../utils/import-format';
 import {STANDARD_FORMATS, SUPPORTED_FILES} from '../utils/supported-files';
 
+const LAYOUTS_SHOWN = 3;
 const NO_PDF = bankImportRefusalCopy({code: 'pdf_not_supported', file: null}).title;
 
 export type SupportedFilesFold = {
@@ -48,7 +50,7 @@ export function SupportedFiles({fold}: {fold: SupportedFilesFold}) {
   );
 }
 
-function YourLayouts({
+export function YourLayouts({
   layouts,
   emptied,
 }: {
@@ -56,6 +58,8 @@ function YourLayouts({
   emptied: RefObject<HTMLElement | null>;
 }) {
   const list = useRef<HTMLUListElement>(null);
+  const [isWhole, setIsWhole] = useState(false);
+  const shown = isWhole ? layouts : layouts.slice(0, LAYOUTS_SHOWN);
   const neighbourOf = (index: number) => {
     const buttons = list.current!.querySelectorAll('button');
     const neighbour = buttons[index + 1] ?? buttons[index - 1];
@@ -67,10 +71,11 @@ function YourLayouts({
         Added by you
       </h2>
       <ul ref={list} aria-labelledby='your-layouts' className='divide-y divide-rule'>
-        {layouts.map((layout, index) => (
+        {shown.map((layout, index) => (
           <LayoutRow key={layout.id} layout={layout} focusNext={() => neighbourOf(index)} />
         ))}
       </ul>
+      <ShowRest count={layouts.length - shown.length} list={list} onShow={() => setIsWhole(true)} />
     </section>
   );
 }

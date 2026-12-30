@@ -4124,6 +4124,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'drop-area-long', part: 'button', both: {height: 190}},
     {sample: 'drop-area-focus', part: 'button', ...FOCUS},
     {sample: 'drop-area-busy', part: 'button', both: {height: 190}},
+    {sample: 'added-types', part: 'ul', both: {height: 223.69}, wide: {height: 171.89}},
     {
       sample: 'step-panel',
       part: ':scope > div',
