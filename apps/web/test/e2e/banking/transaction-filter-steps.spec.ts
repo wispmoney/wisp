@@ -510,7 +510,7 @@ test.describe('on a phone', () => {
     await page.addStyleTag({content: '[data-step] { animation-duration: 5s !important; }'});
     const tapWhileSliding = async (option: Locator) => {
       const {x, y, width, height} = await boxOf(option);
-      const slides = page.locator('[data-step]').first();
+      const slides = page.locator('[data-step]').last();
       expect(await slides.evaluate((step) => step.getAnimations().length)).toBeGreaterThan(0);
       await page.touchscreen.tap(x + width / 2, y + height / 2);
     };

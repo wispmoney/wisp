@@ -26,9 +26,11 @@ import {
 
 type SavePlace = ChangeKind | 'answer';
 
+export type FailedChanges = Partial<Record<ChangeKind, string>>;
+
 type Save = {change: SeriesChange; target: RecurringSeries; place: SavePlace};
 
-export function useUpdateRecurringSeries(series: RecurringSeries) {
+export function useUpdateRecurringSeries(series: RecurringSeries, before: FailedChanges = {}) {
   const queryClient = useQueryClient();
   const today = useLocalDate();
   const listedSeries = () => {
@@ -36,9 +38,9 @@ export function useUpdateRecurringSeries(series: RecurringSeries) {
     return lists ? allSeries(lists) : [];
   };
   const failures = {
-    hidden: useFailureReport(failedTexts('hidden', series)),
-    linked: useFailureReport(failedTexts('linked', series)),
-    cancelled: useFailureReport(failedTexts('cancelled', series)),
+    hidden: useFailureReport(failedTexts('hidden', series), {before: before.hidden}),
+    linked: useFailureReport(failedTexts('linked', series), {before: before.linked}),
+    cancelled: useFailureReport(failedTexts('cancelled', series), {before: before.cancelled}),
     answer: useFailureReport(failedTexts('cancelled', series)),
   };
   const [failedAnswer, setFailedAnswer] = useState<SeriesChange | null>(null);

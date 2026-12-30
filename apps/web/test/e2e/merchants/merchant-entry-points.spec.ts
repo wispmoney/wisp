@@ -35,6 +35,7 @@ test('a refund’s details open its merchant, whose total is what was paid less 
   await details.merchant.click();
 
   const merchant = merchantDetails(details.root);
+  await expect(merchant.kind).toBeVisible();
   await expect(merchant.name(OUTFITTER)).toBeVisible();
   await expect(merchant.total).toHaveText('€40.00');
   await expect(merchant.factLabels).toHaveText(['Average', 'Paid on', 'Refunded']);
@@ -79,6 +80,7 @@ test('a payment on a hidden account opens a merchant with a count and no total, 
   await page.goto(`/transactions?transactionId=${hidden}`);
   await expect(row).toHaveText(`Merchant${OUTFITTER} · 3 transactions`);
   await row.click();
+  await expect(merchant.kind).toBeVisible();
   await expect(merchant.total).toHaveText('3 transactions');
   await expect(merchant.caption).toHaveText('Not in totals · since Sep 2026');
   await expect(merchant.all).toHaveText('All 3');
@@ -88,6 +90,7 @@ test('a payment on a hidden account opens a merchant with a count and no total, 
   await page.goto(`/transactions?transactionId=${shown}`);
   await expect(row).toHaveText(`Merchant${BURGER} · 4 transactions`);
   await row.click();
+  await expect(merchant.kind).toBeVisible();
   await expect(merchant.total).toHaveText('€8.00');
   await expect(merchant.caption).toHaveText('Spent across 1 payment since Oct 2026');
   await expect(merchant.factLabels).toHaveText(['Average', 'Paid on', 'Not in totals']);

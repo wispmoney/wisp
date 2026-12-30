@@ -58,7 +58,26 @@ export default defineConfig(({mode}) => {
       fontLicencesPlugin(),
     ],
     // apps/web/docs/env-boundaries.md, "Production image": source maps stay out of the served files.
-    build: {target: browserTargets(), sourcemap: 'hidden'},
+    build: {
+      target: browserTargets(),
+      sourcemap: 'hidden',
+      rolldownOptions: {
+        output: {
+          // apps/web/docs/env-boundaries.md, "Production image": pieces of shared code under 4 KB are merged.
+          codeSplitting: {
+            groups: [
+              {name: 'first', tags: ['$initial'], priority: 1},
+              {
+                name: 'shared',
+                minShareCount: 2,
+                entriesAware: true,
+                entriesAwareMergeThreshold: 4000,
+              },
+            ],
+          },
+        },
+      },
+    },
     resolve: {alias: SOURCE_ALIASES, dedupe: ['zod']},
   };
 });

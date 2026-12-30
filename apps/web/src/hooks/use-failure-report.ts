@@ -20,11 +20,19 @@ export function useFailureReport(
     toast: toastText,
     isLive = isAlwaysLive,
     canSendAgain,
-  }: {toastId?: string; toast?: Away; isLive?: () => boolean} & SaveFailureOptions = {},
+    before,
+  }: {
+    before?: string;
+    toastId?: string;
+    toast?: Away;
+    isLive?: () => boolean;
+  } & SaveFailureOptions = {},
 ) {
   const [message, ...others] = typeof messages === 'string' ? [messages] : messages;
   const openingRef = useRef<object | null>(null);
-  const [failure, setFailure] = useState<{error: unknown; said: string}>();
+  const [failure, setFailure] = useState<{error?: unknown; said: string} | undefined>(
+    before === undefined ? undefined : {said: before},
+  );
   useAmountsHidden();
   const text = failure && withoutAccountNumbers(failure.said);
   useEffect(

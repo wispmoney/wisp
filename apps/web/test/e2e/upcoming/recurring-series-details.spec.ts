@@ -490,20 +490,20 @@ for (const {undoUnlinking, ...viewport} of [
       page,
     }) => {
       await openMotion(page);
-      const joined = new URL(page.url()).searchParams.get('series')!;
+      const joined = new URL(page.url()).searchParams.get('open')!.replace('recurring.', '');
       await expect(joinedSwitch(page)).toBeChecked();
       await expect(paymentsProperty(page)).toHaveText('Payments7 since Jan 2026');
       await expectNoHorizontalOverflow(page);
 
       await joinedSwitch(page).click();
-      await expect(page).toHaveURL(/[?&]series=[0-9a-f]{32}/);
-      await expect(page).not.toHaveURL(new RegExp(`[?&]series=${joined}`));
+      await expect(page).toHaveURL(/[?&]open=recurring\.[0-9a-f]{32}/);
+      await expect(page).not.toHaveURL(new RegExp(`[?&](series=|open=recurring\\.)${joined}`));
       await expect(joinedSwitch(page)).not.toBeChecked();
       await expect(paymentsProperty(page)).toHaveText('Payments4 since Jul 2026');
       await expect(joinedSwitch(page)).toBeFocused();
       await expect(row(page, 'Example Motion Exampletown')).toHaveCount(1);
       await undoUnlinking(page);
-      await expect(page).toHaveURL(new RegExp(`[?&]series=${joined}`));
+      await expect(page).toHaveURL(new RegExp(`[?&](series=|open=recurring\\.)${joined}`));
       await expect(joinedSwitch(page)).toBeChecked();
       await expect(paymentsProperty(page)).toHaveText('Payments7 since Jan 2026');
     });
@@ -513,10 +513,10 @@ for (const {undoUnlinking, ...viewport} of [
     }) => {
       const joined = await unlinkContinuation(page);
       await openMotion(page);
-      await expect(page).not.toHaveURL(new RegExp(`[?&]series=${joined}`));
+      await expect(page).not.toHaveURL(new RegExp(`[?&](series=|open=recurring\\.)${joined}`));
       await expect(joinedSwitch(page)).not.toBeChecked();
       await joinedSwitch(page).click();
-      await expect(page).toHaveURL(new RegExp(`[?&]series=${joined}`));
+      await expect(page).toHaveURL(new RegExp(`[?&](series=|open=recurring\\.)${joined}`));
       await expect(joinedSwitch(page)).toBeChecked();
       await expect(joinedSwitch(page)).toBeFocused();
 

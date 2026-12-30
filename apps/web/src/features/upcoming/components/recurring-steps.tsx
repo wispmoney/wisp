@@ -8,7 +8,7 @@ import {FIRST_PANEL_ROWS, usePanelPayments} from '@/features/banking/api/use-pan
 import {recurringName} from '@/features/banking/utils/recurring-format';
 
 import {useGetRecurringPayments} from '../api/use-get-recurring-payments';
-import {useUpdateRecurringSeries} from '../api/use-update-recurring-series';
+import {type FailedChanges, useUpdateRecurringSeries} from '../api/use-update-recurring-series';
 import {useOpenSeries} from '../hooks/use-open-series';
 import {usePanelContent} from '../hooks/use-panel-content';
 import {useRecurringLists} from '../hooks/use-recurring-lists';
@@ -23,6 +23,7 @@ export type RecurringPlace = {
   listed: number;
   isTable: boolean;
   pressed: PressedPayment | null;
+  failed?: FailedChanges;
 };
 
 declare module '@/hooks/use-shown-entry' {
@@ -105,8 +106,13 @@ function Session({
   if (isFirstOpen && awaited !== firstAwaited) setFirstAwaited(awaited);
   const loading = usePanelContent(open);
   const payments = usePanelPayments(useGetRecurringPayments(series.key), returned?.listed);
-  const updates = useUpdateRecurringSeries(series);
-  const {trackShown} = updates;
+  const updates = useUpdateRecurringSeries(series, returned?.failed);
+  const {trackShown, failures} = updates;
+  const failedNow = (): FailedChanges => ({
+    hidden: failures.hidden.inPlace.text,
+    linked: failures.linked.inPlace.text,
+    cancelled: failures.cancelled.inPlace.text,
+  });
   useEffect(() => trackShown(open), [trackShown, open]);
   const pressedRef = useRef<PressedPayment | null>(returned?.pressed ?? null);
   const points = series.amountKind === 'VARIABLE' ? paymentPoints(series, payments.loaded) : [];
@@ -137,7 +143,12 @@ function Session({
             chart={{Chart: loading.content?.PaymentChart, failure: loading.failure}}
             onTable={() => setTable(true)}
             onOpenPayment={(id) => {
-              placeRef.current = {listed, isTable, pressed: pressedRef.current};
+              placeRef.current = {
+                listed,
+                isTable,
+                pressed: pressedRef.current,
+                failed: failedNow(),
+              };
               onOpenTransaction(id);
             }}
           />
