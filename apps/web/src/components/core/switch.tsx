@@ -4,6 +4,7 @@ import {type ReactNode, useId, useState} from 'react';
 import {cn} from '@/utils/cn';
 import {withoutText} from '@/utils/save-failure';
 
+import {BONE} from './bone-look';
 import {type FailureInPlace, FailureWords, GivesWay} from './gives-way';
 import {HoldRoom} from './hold-room';
 import {LineBone} from './line-bone';
@@ -158,7 +159,7 @@ export function Switch({
           {...data}
         >
           {words}
-          <span data-switch-bone className={cn(TRACK, 'bg-bone motion-safe:animate-breathe')} />
+          <span data-switch-bone className={cn(TRACK, BONE)} />
         </div>
       );
     return (

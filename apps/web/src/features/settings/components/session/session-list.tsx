@@ -10,6 +10,7 @@ import {type BoneRows, RowBones} from '@/components/core/row-bones';
 import {RowList} from '@/components/core/row-list';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useKnownSize} from '@/hooks/use-known-size';
+import {DOT} from '@/utils/dotted';
 
 import {useGetSessions} from '../../api/use-get-sessions';
 import {useMayHaveWorkingToken} from '../../api/use-personal-access-tokens';
@@ -103,7 +104,7 @@ function DeviceRow({
       }
       detail={
         <>
-          {location && `${location} · `}
+          {location && `${location}${DOT}`}
           <span title={isCurrent ? undefined : formatMoment(lastSeenAt)}>{state}</span>
         </>
       }

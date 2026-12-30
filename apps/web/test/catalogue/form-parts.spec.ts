@@ -627,7 +627,7 @@ for (const width of [320, 330])
     });
   });
 
-test('a short value and two dates are shown whole at 320px and a failure keeps its icon beside its first word, also at 150% text', async ({
+test('a short value and two dates are shown whole at 320px and a failure keeps its icon beside its first word and its lines under each other, also at 150% text', async ({
   page,
 }) => {
   await page.setViewportSize(PHONE);
@@ -643,10 +643,16 @@ test('a short value and two dates are shown whole at 320px and a failure keeps i
       word.setStart(words, 0);
       word.setEnd(words, words.textContent!.indexOf(' '));
       const text = word.getBoundingClientRect();
-      return text.left >= icon.right && text.top < icon.bottom;
+      const all = document.createRange();
+      all.selectNodeContents(words);
+      const starts = [...all.getClientRects()].map(({left}) => Math.round(left - text.left));
+      return {
+        isBeside: text.left >= icon.right && text.top < icon.bottom,
+        starts: [...new Set(starts)],
+      };
     });
   const check = async () => {
-    expect(await iconBesideWord()).toBe(true);
+    expect(await iconBesideWord()).toEqual({isBeside: true, starts: [0]});
     const [shown, needed] = await value.evaluate((one) => [one.clientWidth, one.scrollWidth]);
     expect(shown).toBeGreaterThanOrEqual(needed);
     const [from, to] = [await boxOf(range.getByLabel('From')), await boxOf(range.getByLabel('To'))];

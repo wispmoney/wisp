@@ -27,19 +27,21 @@ const freshness = (connection: BankConnection, coveredThrough?: string | null) =
 test('an imported account runs up to its own last covered day', () => {
   expect(freshness(files, '2026-11-20')).toEqual({
     tone: 'ok',
-    label: 'Imported · up to 20 Nov',
-    short: 'Up to 20 Nov',
+    label: 'Imported\u00a0· up to 20\u00a0Nov',
+    short: 'Up to 20\u00a0Nov',
     action: null,
   });
-  expect(freshness(files, '2025-12-31')).toMatchObject({label: 'Imported · up to 31 Dec 2025'});
+  expect(freshness(files, '2025-12-31')).toMatchObject({
+    label: 'Imported\u00a0· up to 31\u00a0Dec\u00a02025',
+  });
 });
 
 test('an imported account covered more than 35 days ago turns amber and offers a newer statement, unless its bank also syncs', () => {
   expect(freshness(files, '2026-10-22')).toMatchObject({tone: 'ok', action: null});
   expect(freshness(files, '2026-10-21')).toEqual({
     tone: 'warning',
-    label: 'Imported · up to 21 Oct',
-    short: 'Up to 21 Oct',
+    label: 'Imported\u00a0· up to 21\u00a0Oct',
+    short: 'Up to 21\u00a0Oct',
     action: 'import',
   });
   expect(
@@ -52,8 +54,8 @@ test('an imported account covered more than 35 days ago turns amber and offers a
     }),
   ).toEqual({
     tone: 'quiet',
-    label: 'Imported · up to 4 Nov 2025',
-    short: 'Up to 4 Nov 2025',
+    label: 'Imported\u00a0· up to 4\u00a0Nov\u00a02025',
+    short: 'Up to 4\u00a0Nov\u00a02025',
     action: null,
   });
 });
@@ -72,7 +74,7 @@ test('without bank sync a bank account says only how far its data runs, and noth
       now: NOW,
       bankSync: false,
     }),
-  ).toEqual({tone: 'quiet', label: 'Up to 12 Nov', action: null});
+  ).toEqual({tone: 'quiet', label: 'Up to 12\u00a0Nov', action: null});
   expect(
     accountFreshness({
       connection: {...expired, lastSuccessfulSyncAt: null},
@@ -98,8 +100,8 @@ test('a synced account says how long ago its last successful sync was, and after
   expect(synced(5 * 60_000)).toMatchObject({tone: 'ok', label: 'Synced 5 min ago'});
   expect(synced(2 * HOUR + 59 * 60_000)).toMatchObject({tone: 'ok', label: 'Synced 2h ago'});
   expect(synced(DAY - 1)).toMatchObject({tone: 'ok', label: 'Synced 23h ago'});
-  expect(synced(DAY)).toEqual({tone: 'quiet', label: 'No updates since 25 Nov', action: null});
-  expect(synced(365 * DAY)).toMatchObject({label: 'No updates since 26 Nov 2025'});
+  expect(synced(DAY)).toEqual({tone: 'quiet', label: 'No updates since 25\u00a0Nov', action: null});
+  expect(synced(365 * DAY)).toMatchObject({label: 'No updates since 26\u00a0Nov\u00a02025'});
   expect(freshness({...MOCK_CONNECTION, lastSuccessfulSyncAt: null})).toEqual({
     tone: 'quiet',
     label: 'Not synced yet',
@@ -120,7 +122,7 @@ test('a connection in trouble shows its reason, with Reconnect when reconnecting
   ).toEqual({
     tone: 'expired',
     label: 'Access has ended',
-    detail: 'no updates since 12 Nov',
+    detail: 'no updates since 12\u00a0Nov',
     action: 'reconnect',
   });
   expect(freshness({...MOCK_CONNECTION, consentValidUntil: null})).toEqual({
@@ -144,7 +146,7 @@ test('a connection in trouble shows its reason, with Reconnect when reconnecting
   ).toEqual({
     tone: 'warning',
     label: "Couldn't sync",
-    detail: 'no updates since 19 Nov · Wisp tries again on its own',
+    detail: 'no updates since 19\u00a0Nov\u00a0· Wisp tries again on its own',
     action: null,
   });
 });

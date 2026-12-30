@@ -42,6 +42,7 @@ import {withoutIbans} from '@/utils/account-numbers';
 import {errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {countLabel} from '@/utils/count-label';
+import {DOT, dotted} from '@/utils/dotted';
 import {signedAmount} from '@/utils/format-currency';
 import {formatMoneyWithCode} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
@@ -173,10 +174,10 @@ export function DetailsStep({
           title={title}
           caption={
             <>
-              {[formatBankTransactionDate(transaction.date), account].filter(Boolean).join(' · ')}
+              {dotted([formatBankTransactionDate(transaction.date), account])}
               {isPendingBankTransaction(transaction) && (
                 <>
-                  {' · '}
+                  {DOT}
                   <span className='whitespace-nowrap'>
                     <Clock
                       aria-hidden
@@ -308,10 +309,13 @@ function OtherSide({
     <PropertyRow
       label='Other side'
       data-testid='movement-counterpart'
-      value={[
-        accountNameOf(counterpart),
-        signedAmount(Number(counterpart.amount), counterpart.currency),
-      ].join(' · ')}
+      value={
+        <>
+          <bdi>{accountNameOf(counterpart)}</bdi>
+          {DOT}
+          {signedAmount(Number(counterpart.amount), counterpart.currency)}
+        </>
+      }
       onClick={() => onOpen(counterpart.id)}
     />
   );
@@ -346,12 +350,12 @@ function RecurringRow({
         title={title}
         detail={
           <HeldDetail room={RECURRING_ROOM.room}>
-            {[
+            {dotted([
               RECURRING_CADENCE_LABELS[series.cadence],
               series.status === 'ENDED'
                 ? 'Ended'
                 : `Next expected ${formatBankTransactionDate(series.nextExpectedDate)}`,
-            ].join(' · ')}
+            ])}
           </HeldDetail>
         }
       />
@@ -382,7 +386,7 @@ function MerchantRow({
   const read = useQuery(merchantQueryOptions(merchantGroupId));
   const failure = useHeldFailure(read);
   const {data: merchant} = read;
-  const room = `${name} · 100 transactions`;
+  const room = dotted([name, '100 transactions']);
   if (failure || !merchant)
     return (
       <UnreadRow
@@ -399,9 +403,11 @@ function MerchantRow({
       data-opens='merchant'
       title='Merchant'
       detail={
-        <HeldDetail
-          room={[room]}
-        >{`${withoutIbans(merchant.name)} · ${countLabel(count ?? merchant.count, 'transaction')}`}</HeldDetail>
+        <HeldDetail room={[room]}>
+          <bdi>{withoutIbans(merchant.name)}</bdi>
+          {DOT}
+          {countLabel(count ?? merchant.count, 'transaction')}
+        </HeldDetail>
       }
       onClick={onOpen}
     />
@@ -414,7 +420,7 @@ function BankDetails({transaction}: {transaction: BankTransaction}) {
   const money = (amount: string | null, currency: string | null) =>
     amount && currency ? formatMoneyWithCode(amount, currency) : null;
   const withScheme = (value: string | null, scheme: string | null) =>
-    value && (scheme ? `${value} · ${scheme}` : value);
+    value && dotted([value, scheme]);
   const facts: [string, string | null][] = [
     ['Original description', withoutIbans(transaction.description || 'Not provided by your bank')],
     [
@@ -426,7 +432,7 @@ function BankDetails({transaction}: {transaction: BankTransaction}) {
     ['Other party', withoutIbans(transaction.counterpartyName ?? '')],
     ['Transaction type', formatBankTransactionType(transaction.transactionType)],
     ['Account', accountNameOf(transaction)],
-    ['Bank', [transaction.bankName, transaction.bankCountry].filter(Boolean).join(' · ')],
+    ['Bank', dotted([transaction.bankName, transaction.bankCountry])],
     ['Merchant category code', transaction.merchantCategoryCode],
     ['Provider classification', withoutIbans(transaction.providerTransactionDescription ?? '')],
     [

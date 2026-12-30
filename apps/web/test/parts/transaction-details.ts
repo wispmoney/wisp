@@ -32,6 +32,7 @@ export function transactionDetails(page: Page) {
     facts: title.locator('xpath=following-sibling::p[1]'),
     amount: title.locator('xpath=following-sibling::p[2]'),
     button,
+    alert: root.getByRole('alert').filter({hasText: /./}),
     close: button('Close'),
     back: button('Back'),
     undo: button('Undo'),
@@ -50,7 +51,7 @@ export function transactionDetails(page: Page) {
     merchant: button(/^Merchant/),
     around: paymentsAround,
     aroundRows: paymentsAround.getByRole('listitem').getByRole('link'),
-    allAround: paymentsAround.getByRole('link', {name: /^All [\d,]+ (payments|transactions)$/}),
+    allAround: paymentsAround.getByRole('link', {name: /^All [\d,]+\s(payments|transactions)$/}),
     bankDetails: button('Bank details'),
     bankFact: (label: string) =>
       root.getByRole('term').getByText(label, {exact: true}).locator('xpath=following-sibling::dd'),

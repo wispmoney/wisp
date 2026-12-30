@@ -542,6 +542,7 @@
     0.75rem,
     var(--spacing-edge) - var(--focus-width) - var(--spacing-focus-offset)
   );
+  --spacing-heading-pull: min(0.1875rem, var(--focus-width) + var(--spacing-focus-offset));
   --spacing-bleed-to-label: calc(var(--spacing-bleed) - var(--spacing));
   --spacing-control: 44px;
   --spacing-segment: 32px;
@@ -903,6 +904,26 @@
 
 @utility takes-room-first {
   flex-grow: 1000000000;
+}
+
+@utility cut-title {
+  --cut-room: 0.3em;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--cut-lines);
+  overflow: hidden;
+  margin-block: calc(-1 * var(--cut-room));
+  padding-block: var(--cut-room);
+  &[data-cut] {
+    max-height: calc(var(--cut-lines) * 1lh + 2 * var(--cut-room));
+  }
+  &[data-cut] > ::before {
+    content: '';
+    float: left;
+    width: 100%;
+    height: calc((var(--cut-lines) + 2) * 1lh);
+    shape-outside: inset(calc(var(--cut-lines) * 1lh) 0 0 0);
+  }
 }
 
 @utility clip-room {
@@ -1489,6 +1510,7 @@
     --line: 0.7em;
     content: attr(data-words);
     color: transparent;
+    forced-color-adjust: none;
     background:
       radial-gradient(circle closest-side, var(--color-bone) 96%, transparent) left / var(--line)
         var(--line),
@@ -1497,6 +1519,11 @@
       linear-gradient(var(--color-bone) 0 0) center / calc(100% - var(--line)) var(--line);
     background-repeat: no-repeat;
     box-decoration-break: clone;
+  }
+  .truncate > &::after {
+    display: inline-block;
+    max-width: 100%;
+    overflow: clip;
   }
   [data-sweeps] & {
     animation: none;
@@ -1586,6 +1613,15 @@
   @media (prefers-reduced-motion: reduce) {
     animation: none;
   }
+}
+
+@utility failure-line {
+  --failure-icon: 1.1em;
+  --failure-gap: var(--spacing);
+  display: block;
+  padding-inline-start: calc(var(--failure-icon) + var(--failure-gap));
+  text-indent: calc(-1 * (var(--failure-icon) + var(--failure-gap)));
+  text-wrap: pretty;
 }
 
 @utility message-frame {
@@ -2283,6 +2319,15 @@
       left: 0;
       right: 0;
       height: calc(var(--spacing-touch) + 1px);
+    }
+  }
+}
+
+@utility forced-edge {
+  @media (forced-colors: active) {
+    border: var(--spacing-hairline) solid var(--color-forced-edge);
+    &.hit-area {
+      --hit-border: var(--spacing-hairline);
     }
   }
 }

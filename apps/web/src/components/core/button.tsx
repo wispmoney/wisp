@@ -23,7 +23,7 @@ const LABEL_ALIGN = {
   primary: 'justify-items-center',
   negative: 'justify-items-center',
   quiet: 'justify-items-center',
-  soft: 'justify-items-start',
+  soft: 'justify-items-center',
   period: 'justify-items-start',
   note: 'justify-items-start',
   text: 'justify-items-start',
@@ -36,6 +36,7 @@ const FILLED = cn(
   'focus-outside flex min-h-input w-full justify-center gap-2.5 rounded-action px-4 py-button-room text-center text-button text-balance text-on-action',
   'enabled:not-aria-disabled:hover:brightness-93 [a&]:hover:brightness-93 disabled:opacity-50',
   'aria-disabled:not-aria-busy:opacity-50 [&_svg]:size-4.5',
+  'forced-edge',
 );
 
 const SOFT = cn(
@@ -48,7 +49,7 @@ const VARIANTS = {
   primary: cn(FILLED, 'bg-action'),
   negative: cn(FILLED, 'bg-negative [--press-opacity:var(--press-opacity-readable)]'),
   quiet: cn(FILLED, 'bg-surface text-ink [--press-opacity:var(--press-opacity-readable)]'),
-  soft: SOFT,
+  soft: cn(SOFT, 'forced-edge'),
   period: cn(
     SOFT,
     'max-wide:min-w-control max-wide:justify-center max-wide:bg-transparent max-wide:px-1.5 max-wide:py-1 max-wide:[&>.icon-line]:hidden',
@@ -57,6 +58,7 @@ const VARIANTS = {
     'focus-inside min-h-field min-w-field justify-center rounded-field bg-surface text-scope text-ink wide:gap-2.25 wide:px-4',
     'data-active:bg-tint data-active:text-action enabled:not-aria-disabled:hover:text-action disabled:opacity-50',
     'aria-disabled:not-aria-busy:opacity-50 [&_svg]:size-glyph',
+    'forced-edge',
   ),
   text: TEXT_VARIANT,
   note: cn(
@@ -392,7 +394,7 @@ export function Button({
           </span>
         )}
         {busy && !icon && waitingLabel === undefined && (
-          <span className={cn('absolute inset-0 grid items-center', align)}>{spinner}</span>
+          <span className='absolute inset-0 grid place-items-center'>{spinner}</span>
         )}
       </span>
     </>

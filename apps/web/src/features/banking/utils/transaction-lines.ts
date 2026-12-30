@@ -1,5 +1,6 @@
 import type {BankTransaction} from '@wisp/contracts';
 
+import {dotted} from '@/utils/dotted';
 import {signedAmount} from '@/utils/format-currency';
 
 import {
@@ -57,7 +58,7 @@ export function categoryOf(transaction: BankTransaction) {
   if (transaction.categoryWaitingUntil !== null)
     return {
       label: transaction.category
-        ? `${formatBankTransactionCategory(transaction.category)} · Waiting`
+        ? dotted([formatBankTransactionCategory(transaction.category), 'Waiting'])
         : 'Waiting',
       kind: 'waiting' as const,
     };

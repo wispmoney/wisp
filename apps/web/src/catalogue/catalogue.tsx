@@ -891,6 +891,11 @@ export function Catalogue() {
               Updating
             </Button>
           </Specimen>
+          <Specimen state='Failed, and shorter than before'>
+            <Button data-sample='soft-failed' failed variant='soft'>
+              Reconnect
+            </Button>
+          </Specimen>
           <Specimen state='With icon'>
             <Button variant='soft' icon={<SlidersHorizontal />}>
               Filters
@@ -2358,6 +2363,11 @@ export function Catalogue() {
         <Specimen state='Of rows with one line'>
           <div data-sample='bones-line' className='wide:w-1/2'>
             <RowBones count={2} rows={[{title: 'Groceries', value: '€100.00'}]} />
+          </div>
+        </Specimen>
+        <Specimen state='Of rows narrower than their words'>
+          <div data-sample='bones-narrow' className='w-40'>
+            <RowBones count={2} />
           </div>
         </Specimen>
         <Specimen state='Of rows whose words wrap'>

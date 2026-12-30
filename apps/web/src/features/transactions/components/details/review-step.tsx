@@ -9,7 +9,7 @@ import {Fragment} from 'react';
 import {Checkbox} from '@/components/core/checkbox';
 import {FailedLoad} from '@/components/core/failed-load';
 import {RowBones} from '@/components/core/row-bones';
-import {CommitButton} from '@/components/shared/commit-button';
+import {CommitUnderFailure} from '@/components/shared/commit-button';
 import type {CorrectionPhase} from '@/features/banking/api/use-category-correction';
 import {
   formatBankTransactionCategory,
@@ -20,10 +20,11 @@ import {useIsOnline} from '@/hooks/use-connection';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {formatCount} from '@/utils/count';
 import {countLabel} from '@/utils/count-label';
+import {DOT} from '@/utils/dotted';
 import {signedAmount} from '@/utils/format-currency';
 import {groupBy} from '@/utils/group-by';
 
-import {correctionFailure} from '../../utils/details';
+import {correctionInPlace} from '../../utils/details';
 import {shortDate, transactionCount} from '../../utils/lines';
 import {ChosenCategory} from './category-step';
 import {EffectPreview, EffectUnderTick} from './effect-preview';
@@ -59,7 +60,7 @@ export function ReviewStep({
   const online = useIsOnline();
   const failure = useHeldFailure(impact);
   const busy = phase === 'saving' || phase === 'checking';
-  const isSent = phase === 'checking' || phase === 'unreachable';
+  const isSending = busy || phase === 'unreachable';
   const groups = [...groupBy(rows, ({category}) => presentCategory(category))].sort(
     ([, a], [, b]) => b.length - a.length,
   );
@@ -77,7 +78,8 @@ export function ReviewStep({
   return (
     <div className='flex flex-col gap-5' inert={busy || undefined}>
       <ChosenCategory category={category}>
-        {resolveBankTransactionDisplayTitle(transaction)} ·{' '}
+        <bdi>{resolveBankTransactionDisplayTitle(transaction)}</bdi>
+        {DOT}
         {formatBankTransactionDate(transaction.date)}
       </ChosenCategory>
       <EffectPreview effect={effect} />
@@ -100,7 +102,7 @@ export function ReviewStep({
               {group.length > 1 && (
                 <Checkbox
                   checked={group.every(({id}) => ticked.includes(id))}
-                  disabled={isSent}
+                  disabled={isSending}
                   onCheckedChange={(on) => toggle(group, on)}
                 >
                   {groupLabel(from, group.length, isCut)}
@@ -111,12 +113,13 @@ export function ReviewStep({
                 <Checkbox
                   key={row.id}
                   checked={ticked.includes(row.id)}
-                  disabled={isSent}
+                  disabled={isSending}
                   onCheckedChange={(on) => toggle([row], on)}
                 >
                   <span className='flex min-w-0 flex-wrap items-baseline justify-between gap-x-3'>
                     <span className='min-w-0 wrap-anywhere'>
-                      {shortDate(row.date, true)} ·{' '}
+                      {shortDate(row.date, true)}
+                      {DOT}
                       {row.category ? formatBankTransactionCategory(row.category) : 'Uncategorized'}
                     </span>
                     <span className='ml-auto whitespace-nowrap tabular-nums'>
@@ -152,22 +155,19 @@ export function UpdateButton({
   onCheck: () => void;
 }) {
   const unreachable = phase === 'unreachable';
-  const retry = unreachable || phase === 'failed';
-  const label = `Update ${transactionCount(count)}`;
   return (
-    <CommitButton
+    <CommitUnderFailure
       action={unreachable ? 'check' : 'save'}
       busy={phase === 'saving' || phase === 'checking'}
       busyLabel={phase === 'checking' ? 'Checking…' : 'Saving…'}
       status={
         phase === 'checking' ? 'Lost the connection. Checking whether the change was saved…' : null
       }
-      failure={correctionFailure(phase)}
+      failure={correctionInPlace(phase)}
+      again={unreachable ? 'Check again' : undefined}
       onClick={unreachable ? onCheck : onUpdate}
     >
-      {unreachable && "Couldn't confirm · Check again"}
-      {phase === 'failed' && "Couldn't save · Try again"}
-      {!retry && label}
-    </CommitButton>
+      {`Update ${transactionCount(count)}`}
+    </CommitUnderFailure>
   );
 }

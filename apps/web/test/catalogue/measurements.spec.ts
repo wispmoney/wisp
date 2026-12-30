@@ -11,7 +11,6 @@ import {
   expectOwnFonts,
   roomAroundLetters,
 } from '../utils/layout';
-import {toasts} from '../utils/toasts';
 import {COMPONENT_SECTIONS} from './component-sections';
 import {
   COLOURS,
@@ -752,33 +751,6 @@ for (const [input, device] of Object.entries(INPUTS)) {
     }
   }
 }
-
-test('with forced colours, an unticked box, a switch, a field, the chosen tab and a message keep a visible edge', async ({
-  page,
-}) => {
-  await page.emulateMedia({forcedColors: 'active'});
-  await openCatalogue(page, {sections: ['notices', 'choices', 'switches', 'fields', 'tabs']});
-  await page.locator('[data-sample="notice-failure-open"]').click();
-  for (const control of [
-    toasts(page),
-    page.locator('[data-sample="choice-many-off"] [data-tick]'),
-    page.locator('[data-sample="switch"] [data-switch-track]'),
-    page.locator('[data-sample="field"] .field-ring'),
-    page.locator('[data-sample="tabs"] [role=tablist] > span').last(),
-  ]) {
-    await expect(control).toBeVisible();
-    const edge = await control.evaluate((element) => {
-      const {borderTopWidth, borderTopColor, outlineWidth, outlineStyle, outlineColor} =
-        getComputedStyle(element);
-      const paper = getComputedStyle(document.body).backgroundColor;
-      const bordered = parseFloat(borderTopWidth) > 0 && borderTopColor !== paper;
-      const outlined =
-        outlineStyle !== 'none' && parseFloat(outlineWidth) > 0 && outlineColor !== paper;
-      return bordered || outlined;
-    });
-    expect(edge).toBe(true);
-  }
-});
 
 for (const {width, withMotion, reduced} of [
   {width: 390, withMotion: {scale: '0.97', opacity: '1'}, reduced: {scale: '1', opacity: '0.9'}},

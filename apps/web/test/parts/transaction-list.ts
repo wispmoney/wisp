@@ -36,7 +36,7 @@ export function transactionList(page: Page) {
     totals,
     totalsFigures: totals.getByRole('listitem'),
     totalsCount: totals.getByText(/^[\d,]+ transactions?( ·|$)/),
-    summary: main.getByText(/^[\d,]+ transactions? · (Spent|Received|Left over) /),
+    summary: main.getByText(/^[\d,]+ transactions?\s· (Spent|Received|Left over) /),
     missingAmounts: main.getByRole('link', {name: /in [A-Z]{3} totals$/}),
     waitingNote: main
       .locator('section')

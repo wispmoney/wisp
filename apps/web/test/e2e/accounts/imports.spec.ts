@@ -589,7 +589,7 @@ test.describe('imports in Settings and on Accounts', () => {
       await field.fill('99.5');
       await save.click();
       await expect(accounts.panelBalance).toHaveText('€99.50');
-      await expect(balance).toHaveText(/^BalanceEntered \d{1,2} [A-Z][a-z]{2}$/);
+      await expect(balance).toHaveText(/^BalanceEntered \d{1,2}\s[A-Z][a-z]{2}$/);
       await expect(balance).toBeFocused();
 
       await balance.click();

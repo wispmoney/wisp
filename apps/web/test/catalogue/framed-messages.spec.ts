@@ -70,3 +70,19 @@ for (const width of [320, 390, 1000, 1440])
     ] as const)
       await text(page, () => measure(at));
   });
+
+for (const width of [320, 390])
+  test(`at ${width}px a message has its button below its words, which take the whole line`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await openCatalogue(page, {sections: ['page-messages']});
+    const message = page.locator('[data-sample="page-message-closable"]');
+    for (const inText of [atUsualText, atLargeText])
+      await inText(page, async () => {
+        const words = await boxOf(message.locator('p'));
+        const show = await boxOf(message.getByRole('button', {name: 'Show'}));
+        expect(show.y).toBeGreaterThanOrEqual(words.y + words.height);
+        expect(show.x).toBeCloseTo(words.x, 0);
+      });
+  });

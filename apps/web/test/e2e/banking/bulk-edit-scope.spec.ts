@@ -27,7 +27,7 @@ import type {BankData} from '../../utils/transaction-correction';
 test.use({serviceWorkers: 'block', viewport: {width: 1280, height: 900}});
 
 const TRIP = {name: 'Example trip', color: 'blue'} as const;
-const REFUSED = "Couldn't save · Try again";
+const REFUSED = 'Try again';
 const TAX = {name: 'Tax', color: 'blue'} as const;
 const LONGEST = {name: 'W'.repeat(TAG_NAME_MAX_LENGTH), color: 'pink'} as const;
 const WORK = {name: 'Example work', color: 'teal'} as const;

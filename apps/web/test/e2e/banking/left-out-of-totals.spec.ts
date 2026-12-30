@@ -103,7 +103,7 @@ test('a refused In totals change says so once on its choice, which stays in plac
   expect(await countAfterToasts(page, details.root.getByRole('alert'))).toBe(1);
   expect(await countAfterToasts(page, toasts(page))).toBe(0);
 
-  const retry = details.button(/^Left out.*Couldn't save · Try again$/);
+  const retry = details.button(/^Left out.*Couldn't save\s· Try again$/);
   expect(layoutShifts(place, await boxOf(retry))).toEqual([]);
   expect(await places()).toHaveLength(1);
 

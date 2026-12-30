@@ -197,10 +197,8 @@ test.describe('notes and tags', () => {
       const place = await boxOf(details.button('Add "Italy"'));
       await details.button('Add "Italy"').click();
       const retry = details.button("Couldn't add · Try again");
-      await expect(details.root.getByRole('alert')).toHaveText(
-        "Couldn't create the tag. Try again.",
-      );
-      expect(await countAfterToasts(page, details.root.getByRole('alert'))).toBe(1);
+      await expect(details.alert).toHaveText("Couldn't create the tag. Try again.");
+      expect(await countAfterToasts(page, details.alert)).toBe(1);
       expect((await boxOf(retry)).y).toBe(place.y);
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
       await retry.click();

@@ -195,8 +195,8 @@ for (const {name, viewport} of [
 
       await toDo(page).open();
       await expect(toDo(page).rows).toHaveText([
-        /^Add your Example Card statementLast imported 40 days agoAdd$/,
-        /^Add your Example Savings statementLast imported 36 days agoAdd$/,
+        /^Add your Example Card statementLast imported 40\sdays agoAdd$/,
+        /^Add your Example Savings statementLast imported 36\sdays agoAdd$/,
         /^Set an import reminderGet an email when a new statement is dueSet$/,
       ]);
       await expectNoHorizontalOverflow(page);
@@ -656,7 +656,7 @@ for (const width of [390, 1440]) {
     const savings = reminderSwitch(page, 'Example Savings');
     await expect(savings).toBeDisabled();
     await expect(savings).toHaveAccessibleDescription(
-      /^Next email on 5 .*\s· Last imported 36 days ago$/,
+      /^Next email on 5 .*\s· Last imported 36\sdays ago$/,
     );
     await expect(sendOn(page)).toBeDisabled();
     expect(saves).toEqual([]);

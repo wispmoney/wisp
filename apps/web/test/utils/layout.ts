@@ -539,6 +539,27 @@ export const lineCount = (text: Locator) =>
     return new Set([...range.getClientRects()].map(({top}) => Math.round(top))).size;
   });
 
+export const linesOf = (text: Locator) =>
+  text.evaluate((element) => {
+    const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const lines: {bottom: number; words: string}[] = [];
+    const range = document.createRange();
+    while (texts.nextNode()) {
+      const node = texts.currentNode as Text;
+      for (let at = 0; at < node.length; at++) {
+        range.setStart(node, at);
+        range.setEnd(node, at + 1);
+        const {top, bottom, width} = range.getBoundingClientRect();
+        if (!width) continue;
+        const line = lines.find((one) => top < one.bottom - 2 && bottom > one.bottom - 2);
+        if (line) line.words += node.data[at];
+        else lines.push({bottom, words: node.data[at]});
+      }
+    }
+    lines.sort((one, other) => one.bottom - other.bottom);
+    return lines.map(({words}) => words.replace(/\s+/g, ' ').trim());
+  });
+
 export const visibleText = (locator: Locator) =>
   locator.evaluate((element: HTMLElement) => element.innerText.replace(/\s+/g, ' ').trim());
 
@@ -891,4 +912,9 @@ export async function openPhoneKeyboard(page: Page, heightAbove: number) {
     });
     window.visualViewport!.dispatchEvent(new Event('resize'));
   }, heightAbove);
+}
+
+export async function isLineAbove(line: Locator, button: Locator) {
+  const [words, pressed] = [await boxOf(line), await boxOf(button)];
+  return words.height > 10 && words.y + words.height <= pressed.y;
 }

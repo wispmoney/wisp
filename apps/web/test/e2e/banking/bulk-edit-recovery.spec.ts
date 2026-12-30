@@ -27,6 +27,7 @@ import {
   atDoubleText,
   atLargeText,
   boxOf,
+  isLineAbove,
   layoutShifts,
   textFits,
 } from '../../utils/layout';
@@ -47,7 +48,7 @@ test.use({serviceWorkers: 'block'});
 const PHONE = {viewport: {width: 390, height: 844}, hasTouch: true};
 const DESKTOP = {viewport: {width: 1280, height: 900}, hasTouch: false};
 
-const CHECK_AGAIN = "Couldn't confirm · Check again";
+const CHECK_AGAIN = 'Check again';
 const UNCONFIRMED = "Couldn't confirm the change was saved.";
 
 type Bulk = ReturnType<typeof bulkEditing>;
@@ -293,7 +294,7 @@ test.describe('when the connection drops', () => {
 test.describe('failures', () => {
   test.use(DESKTOP);
 
-  test('a refused bulk edit says so once on its button, which stays in place, and Try again saves it', async ({
+  test('a refused bulk edit says so once above its button, which stays in place, and Try again saves it', async ({
     page,
     bankData,
   }) => {
@@ -302,10 +303,11 @@ test.describe('failures', () => {
     await animationsSettled(bulk.sheet);
     const before = await boxOf(bulk.save);
     await bulk.save.click();
-    await expect(bulk.save).toHaveAccessibleName("Couldn't save · Try again");
+    await expect(bulk.save).toHaveAccessibleName('Try again');
     await expect(messages(page)).toHaveText("Couldn't save the change. Nothing was changed.");
     expect(await countAfterToasts(page, messages(page))).toBe(1);
     expect(layoutShifts(before, await boxOf(bulk.save))).toEqual([]);
+    expect(await isLineAbove(messages(page), bulk.save)).toBe(true);
     await bulk.save.click();
     await expect(notice(page).root).toContainText(CATEGORY.saved);
   });
@@ -330,7 +332,7 @@ test.describe('failures', () => {
         await page.context().setOffline(false);
         await expect(bulk.save).toHaveAccessibleName('Update 2 transactions');
         await bulk.save.click();
-        await expect(bulk.save).toHaveAccessibleName("Couldn't save · Try again");
+        await expect(bulk.save).toHaveAccessibleName('Try again');
         expect(layoutShifts(before, await boxOf(bulk.save))).toEqual([]);
       });
     });

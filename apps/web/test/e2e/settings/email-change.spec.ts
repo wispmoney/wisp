@@ -22,7 +22,7 @@ import {
 import {LONG_EMAIL, brokenWords, expectLongEmailFits} from '../../utils/broken-words';
 import {requestsAnswered, runClock} from '../../utils/clock';
 import {EmailUtils} from '../../utils/email-utils';
-import {animationsSettled, atLargeText, boxOf} from '../../utils/layout';
+import {animationsSettled, atLargeText, boxOf, linesOf} from '../../utils/layout';
 import {refocus} from '../../utils/saved-data';
 import {expectAskedAgain} from '../../utils/settings';
 import {countAfterToasts, toasts} from '../../utils/toasts';
@@ -233,7 +233,7 @@ test.describe('Account Settings: Email change', () => {
     await expectLongEmailFits(page, form);
   });
 
-  for (const width of [320, 1440])
+  for (const width of [320, 390, 1440])
     test(`at ${width}px an email address breaks only between words, and a cancel that fails or can't be sent keeps the waiting change, says why in its line and moves nothing`, async ({
       page,
       freshAccount,
@@ -266,6 +266,7 @@ test.describe('Account Settings: Email change', () => {
         }
         await expect(waitingEmail.getByRole('alert')).toHaveText(says);
         await expect(cancelChange).toHaveAccessibleName('Try again');
+        expect(await linesOf(waitingEmail.getByRole('alert'))).not.toContain('again.');
         expect(await boxOf(waitingEmail)).toEqual(before);
         expect(await countAfterToasts(page, toasts(page))).toBe(0);
         await page.unroute('**/auth/change-email');

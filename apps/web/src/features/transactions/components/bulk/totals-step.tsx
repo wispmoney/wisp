@@ -5,6 +5,7 @@ import {PaymentMark} from '@/features/banking/components/merchant-mark';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
 import {cn} from '@/utils/cn';
 import {formatCount} from '@/utils/count';
+import {dotted} from '@/utils/dotted';
 import {signedAmount} from '@/utils/format-currency';
 
 import {shortDate} from '../../utils/lines';
@@ -77,7 +78,7 @@ export function BulkTotalsStep({
             <PreviewRow
               leading={<PaymentMark transaction={row} size='preview' />}
               title={resolveBankTransactionDisplayTitle(row)}
-              detail={[shortDate(row.date, true), rowAccount(row)].filter(Boolean).join(' · ')}
+              detail={dotted([shortDate(row.date, true), rowAccount(row)])}
               value={signedAmount(Number(row.amount), row.currency)}
             />
           </li>
