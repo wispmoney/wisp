@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 
 import {accountBank, accountBankCountry, transactionBank} from '../bank-identity';
 import {extractCardLocation} from '../bank-text/abn-amro';
-import {EMAIL_PATTERN, URL_PATTERN} from '../bank-text/addresses';
+import {URL_PATTERN, replaceEmails} from '../bank-text/addresses';
 import {extractProcessorCollectedBusinessName} from '../bank-text/dutch-sepa';
 import {toBankTransactionDirection} from '../bank-transaction-direction';
 import {getBankTransactionDisplayDescription} from '../bank-transaction-display';
@@ -243,8 +243,7 @@ function sanitizeCategorizationText(value: string | null | undefined, maxLength?
 	const normalized = normalizeNullableText(value);
 	if (!normalized) return null;
 
-	const sanitized = normalized
-		.replace(EMAIL_PATTERN, '[REDACTED]')
+	const sanitized = replaceEmails(normalized, '[REDACTED]')
 		.replace(URL_PATTERN, sanitizeUrlToHostname)
 		.replace(DOMAIN_WITH_PATH_PATTERN, '$1')
 		.replace(IBAN_PATTERN, '[REDACTED]')
@@ -294,11 +293,10 @@ function sanitizeWebSearchMerchantName(
 	if (paymentDomainMerchantName) return truncate(paymentDomainMerchantName, MAX_WEB_SEARCH_MERCHANT_NAME_LENGTH);
 
 	const withoutAddresses = keepHostnames
-		? normalized
-				.replace(URL_PATTERN, sanitizeUrlToHostname)
-				.replace(EMAIL_PATTERN, ' ')
-				.replace(DOMAIN_PATTERN, (domain) => domain.replace(/\/.*$/, ''))
-		: normalized.replace(URL_PATTERN, ' ').replace(EMAIL_PATTERN, ' ').replace(DOMAIN_PATTERN, ' ');
+		? replaceEmails(normalized.replace(URL_PATTERN, sanitizeUrlToHostname), ' ').replace(DOMAIN_PATTERN, (domain) =>
+				domain.replace(/\/.*$/, ''),
+			)
+		: replaceEmails(normalized.replace(URL_PATTERN, ' '), ' ').replace(DOMAIN_PATTERN, ' ');
 	const singleSpaced = withoutAddresses.replace(/\s+/g, ' ');
 	const redacted = singleSpaced
 		.replace(COUNTRY_TAIL_PATTERN, ' ')
