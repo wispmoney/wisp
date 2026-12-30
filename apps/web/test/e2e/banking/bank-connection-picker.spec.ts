@@ -395,8 +395,8 @@ test.describe('Find your bank', () => {
         'aria-selected',
         'true',
       );
-      await expect(countries.filter({hasText: /Finland/})).toHaveText(/2\sbanks$/);
-      await expect(countries.filter({hasText: /Germany/})).toHaveText(/1\sbank$/);
+      await expect(countries.filter({hasText: /Finland/})).toHaveText(/2 banks$/);
+      await expect(countries.filter({hasText: /Germany/})).toHaveText(/1 bank$/);
       await expectFlag(countries.filter({hasText: /Finland/}));
       const countrySearch = page.getByRole('combobox', {name: 'Search countries'});
       await countrySearch.fill('Atlantis');

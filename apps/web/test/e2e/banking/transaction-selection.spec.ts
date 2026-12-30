@@ -206,7 +206,7 @@ test.describe('on a computer', () => {
       await page.setViewportSize({width, height: 900});
       const {bulk, row} = await openHistory(page, bankData);
       const menu = transactionsMenu(page);
-      await expect(page.getByText(/^\d+\suncategorized$|^All categorized$/)).toBeVisible();
+      await expect(page.getByText(/^\d+ uncategorized$|^All categorized$/)).toBeVisible();
       const places = () => Promise.all([0, 1, 2].map((index) => boxOf(row(index).root)));
       const before = await places();
       await menu.open();

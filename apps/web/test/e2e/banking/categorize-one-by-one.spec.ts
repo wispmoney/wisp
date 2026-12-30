@@ -223,8 +223,8 @@ for (const [screen, viewport] of Object.entries({phone: PHONE, desktop: DESKTOP}
     await expect(end).toBeFocused();
     await expect(walk.whereItWent.getByRole('listitem')).toHaveText([
       /Example Employer\s*Uncategorized/,
-      new RegExp(`${MARKET}\\s*Shopping\\s· 2\\spayments, Uncategorized\\s· 1\\spayment`),
-      /City Transit\s*Travel\s· 2\spayments/,
+      new RegExp(`${MARKET}\\s*Shopping\\s· 2 payments, Uncategorized\\s· 1 payment`),
+      /City Transit\s*Travel\s· 2 payments/,
     ]);
     await animationsSettled(walk.root);
     expect(await boxOf(walk.root), 'the dialog keeps its size').toEqual(dialog);

@@ -131,7 +131,7 @@ for (const viewport of [
     const {search, clearSearch, rows, filters} = transactionList(page);
     const said = page
       .getByRole('status')
-      .filter({hasText: /^(No matches for "pharmacy"|\d+\stransactions?)$/});
+      .filter({hasText: /^(No matches for "pharmacy"|\d+ transactions?)$/});
     const expectListed = (names: string[]) =>
       expect(rows).toHaveText(names.map((name) => new RegExp(name)));
 

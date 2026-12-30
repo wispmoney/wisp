@@ -165,7 +165,7 @@ test.describe('a merchant opened from its category on a phone', () => {
     await details.foldNames.click();
     await expect(details.foldNames).toHaveText('2 names on your statements');
     await expect(details.names).toHaveCount(2);
-    await expect(details.names.first()).toContainText(/^.+7\stransactions\s· last .+€72\.40$/);
+    await expect(details.names.first()).toContainText(/^.+7 transactions\s· last .+€72\.40$/);
     await expectNoHorizontalOverflow(page);
   });
 

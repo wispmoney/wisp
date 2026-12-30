@@ -33,7 +33,7 @@ export function accountsPage(page: Page) {
     importHistory: main.getByRole('button', {name: /^Import history/}),
     attention: page.getByRole('button', {name: /^\d+ banks? needs? attention$/}),
     loading: main.getByRole('status', {name: 'Loading accounts'}),
-    hiddenAccounts: main.getByRole('button', {name: /^Hidden accounts · \d+$/}),
+    hiddenAccounts: main.getByRole('button', {name: /^Hidden accounts\s· \d+$/}),
     hiddenList,
     total,
     totalFigure: total.getByRole('paragraph').filter({hasText: MONEY_ALONE}),

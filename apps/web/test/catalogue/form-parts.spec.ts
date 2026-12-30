@@ -126,7 +126,7 @@ test('a refused select, then a refused choice, take focus and say why, also on a
   await send.click();
   await expect(lifetime).toBeFocused();
   await expect(lifetime).toHaveAttribute('aria-invalid', 'true');
-  await expect(lifetime).toHaveAccessibleDescription(/Choose 30\sdays or 90\sdays/);
+  await expect(lifetime).toHaveAccessibleDescription(/Choose 30 days or 90 days/);
   await lifetime.click();
   await layer(page).locator('[data-option]', {hasText: '90 days'}).click();
   await expect(lifetime).toHaveAccessibleName('Token works for 90 days');

@@ -350,7 +350,7 @@ test.describe('Home and Trends figures while the main currency changes', () => {
     await expect(transactionList(page).rows.first()).toBeVisible();
     await expect
       .poll(() => visibleText(transactionList(page).totals))
-      .toMatch(/^In this view Spending Income Left over \d+\stransactions$/);
+      .toMatch(/^In this view Spending Income Left over \d+ transactions$/);
 
     await page.goto('/upcoming');
     await expect(line).toHaveCount(1);

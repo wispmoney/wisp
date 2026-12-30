@@ -63,7 +63,7 @@ test('a sentence about an amount says the rest while amounts are hidden', () => 
   };
   expect(said()).toEqual([
     'Groceries is €40 above usual',
-    '€240 so far · usually €200 by 17 Dec',
+    '€240 so far · usually €200 by 17\u00a0Dec',
     '+€2.00 since Nov',
     '€10–€14',
     'Was €10.00 · since 3 Nov',
@@ -74,7 +74,7 @@ test('a sentence about an amount says the rest while amounts are hidden', () => 
   hideAmounts(true);
   expect(said()).toEqual([
     'Groceries is above usual',
-    'So far, to 17 Dec',
+    'So far, to 17\u00a0Dec',
     'Went up in Nov',
     'Amount varies',
     'Since 3 Nov',

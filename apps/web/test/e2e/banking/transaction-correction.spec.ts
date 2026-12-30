@@ -400,7 +400,7 @@ test('while a correction is saving, reopening its transaction from another one s
 }) => {
   const {ids, details} = await reviewWithSecondTicked(page, bankData);
   const release = await holdRequests(page, correctionUrl(ids[0]));
-  const update = details.button(/Saving…|Update 1\stransaction/);
+  const update = details.button(/Saving…|Update 1 transaction/);
   try {
     await details.button('Update 2 transactions').click();
     await row(page, '-€8.10').open.click();

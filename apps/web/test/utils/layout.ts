@@ -556,6 +556,7 @@ export const linesOf = (text: Locator) =>
         else lines.push({bottom, words: node.data[at]});
       }
     }
+    lines.sort((one, other) => one.bottom - other.bottom);
     return lines.map(({words}) => words.replace(/\s+/g, ' ').trim());
   });
 
