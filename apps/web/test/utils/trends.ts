@@ -229,11 +229,9 @@ export const reportPlaces = async (page: Page) => {
 };
 
 export async function expectPeriodControlsFit(page: Page, width: number) {
-  const controls = page
-    .getByRole('main')
-    .getByRole('button', {
-      name: /^(Previous (week|month|year|period)|Period, |Next |Filter by account)/,
-    });
+  const controls = page.getByRole('main').getByRole('button', {
+    name: /^(Previous (week|month|year|period)|Period, |Next |Filter by account)/,
+  });
   await expect(controls).toHaveCount(4);
   const boxes = await Promise.all((await allOf(controls)).map(boxOf));
   const ends = boxes.map((box) => box.x + box.width);
