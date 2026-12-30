@@ -1,36 +1,23 @@
-import {type NavigateOptions, useMatch, useSearch} from '@tanstack/react-router';
-
+import {useChangePage} from '@/hooks/use-change-page';
 import {keptGrownList} from '@/hooks/use-grown-list';
-import {type Opener, useLeavePage} from '@/hooks/use-opener';
-import {useIsNextLoading, useShownEntry} from '@/hooks/use-shown-entry';
+import type {Opener} from '@/hooks/use-opener';
+import {useKeepInEntry} from '@/hooks/use-shown-entry';
 
 export const CHOSEN_ACCOUNTS = 'chosen-accounts';
 
 export function useScopeTo(part: string) {
-  const leave = useLeavePage();
-  const isNextLoading = useIsNextLoading();
-  const entry = useShownEntry();
-  const search = useSearch({strict: false});
-  const page = useMatch({
-    strict: false,
-    select: ({pathname}) => pathname as NavigateOptions['to'],
-  });
+  const keep = useKeepInEntry();
+  const changePage = useChangePage<'/' | '/trends/' | '/trends/categories/$category'>();
   const chip = {part, name: CHOSEN_ACCOUNTS};
   return (
     accounts: string[] | undefined,
     {from = chip, to = chip}: {from?: Opener; to?: Opener} = {},
   ) =>
-    leave(from, {
-      to: page,
-      search: <Search extends object>(previous: Search) => ({
-        ...(isNextLoading() ? search : previous),
-        accounts,
-        day: undefined,
+    void keep({state: {opener: from}}).then(() =>
+      changePage({
+        search: (search) => ({...search, accounts, day: undefined}),
+        state: (state) => ({...keptGrownList(state), opener: to}),
+        resetScroll: false,
       }),
-      state: (previous) => ({
-        ...keptGrownList(isNextLoading() ? entry : previous),
-        opener: to,
-      }),
-      resetScroll: false,
-    });
+    );
 }

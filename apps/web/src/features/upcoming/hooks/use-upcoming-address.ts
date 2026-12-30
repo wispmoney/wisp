@@ -1,6 +1,7 @@
 import {type HistoryState, useNavigate, useRouter} from '@tanstack/react-router';
 import {useCallback, useEffect, useRef} from 'react';
 
+import {useChangePage} from '@/hooks/use-change-page';
 import {canTakeFocusBack} from '@/utils/is-shown';
 import {holdPageScroll, keepInPlace, keepRowInView} from '@/utils/page-scroller';
 
@@ -33,19 +34,20 @@ const sameEntry = ({panelOpenedAt, seriesOpenedAt, paymentOpenedAt}: HistoryStat
 export function useUpcomingAddress(search: RecurringSearch) {
   const {series, view} = search;
   const navigate = useNavigate({from: '/upcoming/'});
+  const changePage = useChangePage<'/upcoming/'>();
   const router = useRouter();
   const opener = useRef<{button: HTMLElement | null; place: number} | null>(null);
   const shown = useRef(series);
 
   const change = useCallback(
     (next: Partial<RecurringSearch>) =>
-      void navigate({
+      void changePage({
         replace: true,
         resetScroll: false,
         search: (prev) => ({...prev, ...next}),
         state: sameEntry,
       }),
-    [navigate],
+    [changePage],
   );
 
   const goBackTo = (
@@ -103,7 +105,7 @@ export function useUpcomingAddress(search: RecurringSearch) {
     if (search.payment)
       return goBackTo(paymentOpenedAt, {series: key, payment: undefined}, {changesEntry: true});
     const opened = view ? {seriesOpenedAt: index + 1} : {panelOpenedAt: index + 1};
-    void navigate({
+    void changePage({
       replace: series !== undefined,
       resetScroll: false,
       search: (prev) => ({...prev, series: key, payment: undefined}),
@@ -115,7 +117,7 @@ export function useUpcomingAddress(search: RecurringSearch) {
     const {paymentOpenedAt, __TSR_index: index} = router.history.location.state;
     if (payment === null) return goBackTo(paymentOpenedAt, {payment: undefined});
     if (search.payment) return change({payment});
-    void navigate({
+    void changePage({
       resetScroll: false,
       search: (prev) => ({...prev, payment}),
       state: (prev) => ({...sameEntry(prev), paymentOpenedAt: index + 1}),
@@ -150,7 +152,7 @@ export function useUpcomingAddress(search: RecurringSearch) {
     const {paymentOpenedAt, __TSR_index: index} = router.history.location.state;
     const all = {...NO_SERIES, view: 'all'} as const;
     if (series) return goBackTo(paymentOpenedAt, all, {changesEntry: true});
-    void navigate({
+    void changePage({
       resetScroll: false,
       search: (prev) => ({...prev, ...all}),
       state: {panelOpenedAt: index + 1},

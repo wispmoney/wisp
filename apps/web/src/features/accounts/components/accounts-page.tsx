@@ -44,6 +44,7 @@ import {
   ReportingCurrencySetup,
 } from '@/features/reporting-currency/components/reporting-currency-setup';
 import {useCurrencyNote} from '@/features/reporting-currency/hooks/use-currency-note';
+import {useChangePage} from '@/hooks/use-change-page';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useIsInTime} from '@/hooks/use-is-in-time';
 import {useKnownSize} from '@/hooks/use-known-size';
@@ -89,6 +90,7 @@ function Accounts({search}: AccountsPageProps) {
   const {result, accountId, join: joinFor, day} = search;
   const range: BalanceRange = search.range ?? '1y';
   const navigate = useNavigate({from: '/accounts/'});
+  const changePage = useChangePage<'/accounts/'>();
   const router = useRouter();
   const queryClient = useQueryClient();
   const {bankConnections, ...query} = useGetAllBankConnections();
@@ -210,7 +212,7 @@ function Accounts({search}: AccountsPageProps) {
   const [alreadyOpen] = useState(!router.state.resolvedLocation);
   const pickedDay = usePickedDay(day);
   const onRange = (next: BalanceRange) =>
-    void navigate({
+    void changePage({
       search: (prev) => ({...prev, range: next === '1y' ? undefined : next, day: undefined}),
       state: withoutOpener,
       replace: true,

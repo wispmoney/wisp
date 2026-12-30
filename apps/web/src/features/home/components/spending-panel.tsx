@@ -1,4 +1,4 @@
-import {Link, useNavigate} from '@tanstack/react-router';
+import {Link} from '@tanstack/react-router';
 import type {ScopedSpendingPace} from '@wisp/contracts';
 import {ArrowDownLeft, ArrowUpRight} from 'lucide-react';
 import type {ReactNode} from 'react';
@@ -18,6 +18,7 @@ import type {MissingRuns} from '@/features/banking/utils/scope-notes';
 import type {ScopeNotes} from '@/features/banking/utils/scope-notes';
 import {type ShownPeriod, comparisonOf, periodSearch} from '@/features/banking/utils/shown-period';
 import {chosenAccounts, comparedCents, ninesOver} from '@/features/banking/utils/spending-days';
+import {useChangePage} from '@/hooks/use-change-page';
 import type {Failure} from '@/hooks/use-held-failure';
 import {type OpenerLink, useOpenerLinks} from '@/hooks/use-opener';
 import type {PickedDay} from '@/hooks/use-picked-day';
@@ -84,7 +85,7 @@ export function SpendingPanel({
   const failed = pace ? undefined : failure;
   const hasNoneAtAll = nothing !== undefined && !nothing.step;
   const isRemembered = isRoomKnown && pace !== undefined && firstDate !== undefined;
-  const navigate = useNavigate({from: '/'});
+  const changePage = useChangePage<'/'>();
   const prefetch = usePrefetchSpending(today);
   return (
     <section
@@ -103,7 +104,7 @@ export function SpendingPanel({
                 startDay={startDay}
                 firstDate={firstDate}
                 onPeriod={(next) =>
-                  void navigate({
+                  void changePage({
                     resetScroll: false,
                     search: ({accounts}) => ({accounts, ...periodSearch(next)}),
                   })

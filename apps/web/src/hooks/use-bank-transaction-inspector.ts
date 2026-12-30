@@ -1,10 +1,11 @@
 import {hashKey} from '@tanstack/react-query';
-import {useNavigate, useRouter, useRouterState} from '@tanstack/react-router';
+import {useRouter, useRouterState} from '@tanstack/react-router';
 import {useEffect, useRef} from 'react';
 
 import {canTakeFocusBack} from '@/utils/is-shown';
 import {holdPageScroll, keepInPlace, keepRowInView} from '@/utils/page-scroller';
 
+import {useChangePage} from './use-change-page';
 import {useHistoryStepBack} from './use-history-step-back';
 import {useListedRow} from './use-listed-row';
 
@@ -26,7 +27,7 @@ const viewOf = (search: Record<string, unknown>) =>
   hashKey([{...search, transactionId: undefined}]);
 
 export function useBankTransactionInspector() {
-  const navigate = useNavigate({from: '/transactions/'});
+  const changePage = useChangePage<'/transactions/'>();
   const router = useRouter();
   const {isSteppingBack, stepBackBefore} = useHistoryStepBack();
   const transactionTriggerRef = useRef<HTMLElement | null>(null);
@@ -67,7 +68,7 @@ export function useBankTransactionInspector() {
     if (trigger) keepInPlace(trigger);
     const {state} = router.history.location;
     const opener = isOpen ? state.transactionOpenedAt : state.__TSR_index + 1;
-    void navigate({
+    void changePage({
       replace: isOpen,
       resetScroll: false,
       search: (prev) => ({...prev, transactionId: selectedTransactionId}),
@@ -91,7 +92,7 @@ export function useBankTransactionInspector() {
       return;
     }
 
-    void navigate({
+    void changePage({
       replace: true,
       resetScroll: false,
       search: (prev) => ({...prev, transactionId: undefined}),

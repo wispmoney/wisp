@@ -1,4 +1,4 @@
-import {deepEqual, useNavigate} from '@tanstack/react-router';
+import {deepEqual} from '@tanstack/react-router';
 import {FileQuestion} from 'lucide-react';
 import {useState} from 'react';
 import {createPortal} from 'react-dom';
@@ -16,6 +16,7 @@ import {useCalendar} from '@/features/banking/hooks/use-calendar';
 import {isBankTransactionCategoryFilterValue} from '@/features/banking/types/bank-transaction';
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
 import {type Calendar, periodSearch} from '@/features/banking/utils/shown-period';
+import {useChangePage} from '@/hooks/use-change-page';
 import {movingPart} from '@/utils/moving-part';
 
 import {type CategorySearch, type TrendsSearch, trendsSearchSchema} from '../types/trends-search';
@@ -36,9 +37,9 @@ function trendsOf(
 }
 
 export function CategoryPage({category, search}: {category: string; search: CategorySearch}) {
-  const navigate = useNavigate({from: '/trends/categories/$category'});
+  const changePage = useChangePage<'/trends/categories/$category'>();
   const change = (next: Partial<CategorySearch>, {replace = false} = {}) =>
-    void navigate({
+    void changePage({
       replace,
       search: (previous) => ({...previous, ...next}),
       resetScroll: false,
