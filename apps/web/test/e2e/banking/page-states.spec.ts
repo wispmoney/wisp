@@ -289,7 +289,7 @@ test.describe('What a page says before it has data', () => {
       await page.goto(path);
       await expect(
         main.getByText(
-          'Reconnect Example Bank in Accounts. Wisp keeps trying Example Second Bank.',
+          'Reconnect Example Bank in Accounts. Wisp keeps trying to reach Example Second Bank.',
         ),
       ).toBeVisible();
     }

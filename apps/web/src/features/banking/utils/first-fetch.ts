@@ -59,7 +59,7 @@ export function firstFetchAdvice(connections: readonly BankConnection[], now: nu
   if (ended.length === 0) return undefined;
   if (retried.length === 0)
     return `Access has ended. Reconnect the ${ended.length > 1 ? 'banks' : 'bank'} in Accounts.`;
-  return `Reconnect ${listed(ended)} in Accounts. Wisp keeps trying ${listed(retried)}.`;
+  return `Reconnect ${listed(ended)} in Accounts. Wisp keeps trying to reach ${listed(retried)}.`;
 }
 
 export const hasReceivedNothing = (connections: readonly BankConnection[]) =>

@@ -34,6 +34,11 @@ export function untilMovedOn(
   return stop;
 }
 
+const SCROLL_KEYS = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '];
+
+const mayScroll = (event: Event) =>
+  !(event instanceof KeyboardEvent) || SCROLL_KEYS.includes(event.key);
+
 const isLoading = () => document.querySelector('main [aria-busy=true]') !== null;
 
 export function awaitOpener(opener: LateOpener) {
@@ -41,7 +46,9 @@ export function awaitOpener(opener: LateOpener) {
   const standIn = opener();
   if ((canTakeFocusBack(standIn) && !isStandIn(standIn)) || !isLoading()) return;
   let hasScrolled = false;
-  const stopListening = onReaderInput(() => (hasScrolled = true));
+  const stopListening = onReaderInput((event) => {
+    if (mayScroll(event)) hasScrolled = true;
+  });
   untilMovedOn(
     () => {
       const listed = opener();
