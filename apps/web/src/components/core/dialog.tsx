@@ -164,6 +164,7 @@ export function Dialog({
               )}
               {shownFailure && <FailureAboveButton failure={shownFailure} />}
               <div
+                data-layer-buttons
                 className={cn(
                   'flex flex-wrap gap-2.5 *:min-w-fit *:flex-1',
                   !shownFailure && 'mt-4',
@@ -190,7 +191,7 @@ export function Dialog({
                 </Button>
               </div>
               {other && (
-                <span className='flex'>
+                <span data-layer-buttons className='flex'>
                   <Button
                     variant='text'
                     busy={other.busy}

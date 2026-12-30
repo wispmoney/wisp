@@ -36,17 +36,19 @@ export const marksDockless = holds((isDockless) =>
   document.documentElement.toggleAttribute('data-dockless', isDockless),
 );
 
-let isLayerOpen = false;
+let openLayers: readonly HTMLElement[] = [];
 const layerListeners = new Set<() => void>();
 
-const holdsLayerOpen = holds((isOpen) => {
-  isLayerOpen = isOpen;
+function setOpenLayers(layers: readonly HTMLElement[]) {
+  openLayers = layers;
   layerListeners.forEach((listener) => listener());
-});
+}
 
-export function marksLayerOpen(layer: Element | null) {
+export function marksLayerOpen(layer: HTMLElement | null) {
+  if (!layer) return;
   guardsOpened(layer);
-  return holdsLayerOpen();
+  setOpenLayers([...openLayers, layer]);
+  return () => setOpenLayers(openLayers.filter((open) => open !== layer));
 }
 
 const followLayers = (listener: () => void) => {
@@ -54,7 +56,7 @@ const followLayers = (listener: () => void) => {
   return () => void layerListeners.delete(listener);
 };
 
-export const useLayerOpen = () => useSyncExternalStore(followLayers, () => isLayerOpen);
+export const useOpenLayers = () => useSyncExternalStore(followLayers, () => openLayers);
 
 const marksFootCovers = (covers: boolean) =>
   document.documentElement.toggleAttribute('data-foot-covers', covers);
