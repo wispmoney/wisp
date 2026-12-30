@@ -51,10 +51,18 @@ function MessageAlone({children}: {children: ReactNode}) {
   );
 }
 
+function useClosesAll({search: {view}, address: {change}}: PageProps, isOnlyMessage: boolean) {
+  const closes = view !== undefined && isOnlyMessage;
+  useEffect(() => {
+    if (closes) change({view: undefined, month: undefined});
+  }, [closes, change]);
+}
+
 function Gate(props: PageProps) {
   const currency = useCurrencyAnswer();
   const now = useNow();
   const state = usePageState({...currency, now, hasData: undefined});
+  useClosesAll(props, state.is === 'nothing' || state.is === 'asking');
   if (state.is === 'nothing')
     return (
       <MessageAlone>
@@ -70,14 +78,14 @@ function Gate(props: PageProps) {
   return <Recurring {...props} />;
 }
 
-function Recurring({search, address}: PageProps) {
+function Recurring(props: PageProps) {
+  const {search, address} = props;
   const {change, openSeries, pressAll, show} = address;
   const {view} = search;
   const wide = useWide();
   const recurring = useRecurringLists();
   const {today, currency, recalculating, isReady, lists, all, isSettled, awaited, failure} =
     recurring;
-  const isPanelNamed = search.series !== undefined || view !== undefined;
   const shownLists = useMemo(
     () => (lists && recalculating ? withOwnAmounts(lists) : recurring.accepted),
     [lists, recalculating, recurring.accepted],
@@ -105,6 +113,10 @@ function Recurring({search, address}: PageProps) {
   const isShown = isReady && isRead && state.is !== 'unread';
   const isAwaited = isShown && state.is === 'firstFetch';
   usePageContent(isShown && state.is === 'data');
+  const isPaymentNamed = search.series !== undefined;
+  const isEmpty = isShown && !isFound && !isAwaited && !recalculating && !isPaymentNamed;
+  const isOnlyMessage = isMessageAlone(state) && !isPaymentNamed;
+  useClosesAll(props, isOnlyMessage || (isEmpty && isSettled));
   if (state.is === 'failed' || state.is === 'offline')
     return (
       <UpcomingFrame>
@@ -115,7 +127,7 @@ function Recurring({search, address}: PageProps) {
         />
       </UpcomingFrame>
     );
-  if (state.is === 'allHidden' && !isPanelNamed)
+  if (state.is === 'allHidden' && isOnlyMessage)
     return (
       <MessageAlone>
         <AllHiddenMessage page='upcoming' />
@@ -127,13 +139,12 @@ function Recurring({search, address}: PageProps) {
         <FirstFetchFailedMessage page='upcoming' connections={state.connections} now={state.now} />
       </MessageAlone>
     );
-  if (!isPanelNamed && isMessageAlone(state) && state.is === 'firstFetch')
+  if (state.is === 'firstFetch' && isOnlyMessage)
     return (
       <MessageAlone>
         <FirstFetchMessage page='upcoming' connections={state.connections} now={state.now} />
       </MessageAlone>
     );
-  const isEmpty = isShown && !isFound && !isAwaited && !recalculating && !isPanelNamed;
   if (isEmpty)
     return (
       <UpcomingFrame>
@@ -154,7 +165,10 @@ function Recurring({search, address}: PageProps) {
   };
   const rows = {openKey: search.series ?? null, onOpen: openSeries};
   const isSaidByPage = wide && failure !== undefined;
-  const side = {ref: address.setPanel, isOpen: !isSaidByPage && isPanelNamed};
+  const side = {
+    ref: address.setPanel,
+    isOpen: !isSaidByPage && (isPaymentNamed || view !== undefined),
+  };
   return (
     <SchedulePage
       failure={failure}
