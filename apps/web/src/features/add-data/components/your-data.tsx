@@ -98,7 +98,7 @@ export function YourData({
             </dd>
           </div>
         </dl>
-        <p className='border-t border-rule py-3.25 font-text text-copy text-ink-soft'>
+        <p className='border-t border-rule pt-3.25 font-text text-copy text-ink-soft'>
           Questions? Write to{' '}
           <InlineAnchor href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</InlineAnchor>.
         </p>

@@ -310,6 +310,7 @@ export function SearchList(props: SearchListProps) {
         {inRoom(
           <Combobox.List
             aria-label={label}
+            data-ends-in-rows
             className={cn(
               'outline-none',
               wasFolded && 'transition-opacity duration-change motion-safe:starting:opacity-0',

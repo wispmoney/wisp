@@ -243,6 +243,16 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
       await expect(title(page)).toBeFocused();
     });
 
+    test("a menu's last row is no farther from the foot than from the sides", async ({page}) => {
+      await openCatalogue(page);
+      await page.locator('[data-sample="menu-open"]').click();
+      await animationsSettled(layer(page));
+      const [box, row] = await Promise.all(
+        [layer(page), layer(page).getByRole('button').last()].map(boxOf),
+      );
+      expect(box.y + box.height - row.y - row.height).toBeLessThanOrEqual(row.x - box.x);
+    });
+
     test('the actions menu chooses by keyboard and returns focus to its button', async ({page}) => {
       await openCatalogue(page);
       const opener = page.locator('[data-sample="menu-open"]');
