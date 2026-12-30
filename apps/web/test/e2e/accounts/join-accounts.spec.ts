@@ -115,7 +115,7 @@ for (const width of [1440, 390]) {
     await page.goto('/accounts?result=connected');
     const {dialog, entries, into} = joinDialog(page);
     await expect(dialog).toContainText(
-      "Joining leaves one of the two accounts. For days in both, the bank's transactions are kept, with your categories, notes and tags.",
+      "Joining turns the two into one account. For days in both, the bank's transactions are kept, with your categories, notes and tags.",
     );
     await expect(addDataPage(page).root).toHaveCount(0);
     await expect(entries).toHaveCount(3);
@@ -137,7 +137,7 @@ for (const width of [1440, 390]) {
     await expect(into.getByRole('radio')).toHaveCount(3);
     await expect(into.getByRole('radio', {name: 'Keep apart'})).toBeChecked();
     await animationsSettled(dialog);
-    const effect = await boxOf(dialog.getByText('Joining leaves one of the two accounts.'));
+    const effect = await boxOf(dialog.getByText('Joining turns the two into one account.'));
     expect(effect.y + effect.height).toBeLessThanOrEqual((await boxOf(entries.first())).y);
     await expectNoHorizontalOverflow(page);
     await dialog.getByRole('button', {name: 'Not now'}).click();
@@ -392,7 +392,7 @@ for (const width of [1440, 390]) {
     ];
     for (const part of [
       ...inView,
-      dialog.getByText('Joining leaves one of the two accounts.'),
+      dialog.getByText('Joining turns the two into one account.'),
       dialog.getByRole('button', {name: 'Not now'}),
     ])
       await expect(part).toBeInViewport({ratio: 1});

@@ -190,7 +190,7 @@ function Question({
       {...layer}
     >
       <p className='pb-4 text-copy text-pretty wrap-anywhere text-ink-soft'>
-        Joining leaves one of the two accounts. For days in both, the bank&apos;s transactions are
+        Joining turns the two into one account. For days in both, the bank&apos;s transactions are
         kept, with your categories, notes and tags.
       </p>
       {readFailure && (
