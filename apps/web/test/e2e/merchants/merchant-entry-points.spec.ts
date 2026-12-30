@@ -41,7 +41,7 @@ test('a refund’s details open its merchant, whose total is what was paid less 
   await expect(merchant.factValues).toHaveText(['€60.00', '10 Mar 2025', '€20.00']);
   await expect(merchant.all).toHaveText('All 2');
   await expect(merchant.rows).toHaveText([
-    new RegExp(`^${OUTFITTER}14 Mar 2025 · This one.*\\+€20\\.00$`),
+    new RegExp(`^${OUTFITTER}14 Mar 2025\\s· This one.*\\+€20\\.00$`),
     new RegExp(`^${OUTFITTER}10 Mar 2025.*-€60\\.00$`),
   ]);
 });

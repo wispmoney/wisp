@@ -416,7 +416,9 @@ test('a tag name that turns out to be taken after its form was closed is told on
   } finally {
     release();
   }
-  await expect(toasts(page)).toContainText('You already have a tag with this name.');
+  await expect(toasts(page)).toHaveText(
+    "Couldn't create the tag.You already have a tag named Example trip.",
+  );
   await expect(sheet.root).toBeHidden();
   expect(await countAfterToasts(page, toasts(page))).toBe(1);
 });

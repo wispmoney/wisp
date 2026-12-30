@@ -194,7 +194,7 @@ test('a row names its account before the accounts have loaded, so its tag stays 
   await page.setViewportSize({width: 390, height: 844});
   const {rows} = transactionList(page);
   const lines = rowParts(rows).line;
-  const named = [/^Groceries · Example Current$/, /^Groceries · Example Savings$/];
+  const named = [/^Groceries\s· Example Current$/, /^Groceries\s· Example Savings$/];
   const tags = lines.locator('[data-sign=tags]');
   const tagPlaces = async () => Promise.all((await allOf(tags)).map(boxOf));
   let loading;

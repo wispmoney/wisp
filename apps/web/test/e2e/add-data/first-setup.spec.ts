@@ -30,7 +30,7 @@ import {nextFrames} from '../../utils/bank-refresh';
 import {LONG_EMAIL, expectLongEmailFits} from '../../utils/broken-words';
 import {skipClock} from '../../utils/clock';
 import {EmailUtils} from '../../utils/email-utils';
-import {atLargeText, boxOf, outside, setTextSize} from '../../utils/layout';
+import {atLargeText, boxOf, linesOf, outside, setTextSize} from '../../utils/layout';
 import {camt053, statementFile} from '../../utils/statement-files';
 import {countAfterToasts} from '../../utils/toasts';
 import {authenticatorCode, turnOnThroughApi} from '../../utils/two-factor';
@@ -496,6 +496,16 @@ test.describe('an open setup', () => {
         'true',
       );
       await expect(root.getByText(`Link sent to ${freshAccount.email}`)).toBeVisible();
+    });
+
+    test('the title of a step breaks into two even lines', async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      await page.goto('/add-data?step=file&bank=rabobank');
+      const title = addDataPage(page).heading('Get your file from Rabobank');
+      await expect(title).toBeVisible();
+      expect(await linesOf(title)).toEqual(['Get your file', 'from Rabobank']);
     });
 
     async function emailLinkTo(page: Page, email: string, bank: string) {

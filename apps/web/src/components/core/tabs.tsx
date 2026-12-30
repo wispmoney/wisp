@@ -39,7 +39,7 @@ function TabRow({
         className={cn(
           'relative isolate -mx-segment-side flex w-fit gap-y-0.5 font-text pointer-coarse:my-[calc(var(--spacing-segment-gap)/2)] pointer-coarse:gap-y-segment-gap',
           canAlert
-            ? 'gap-x-[calc(2*var(--spacing-tab-sign-gap)+var(--spacing-tab-sign)-var(--spacing-segment-side))]'
+            ? 'gap-x-[calc(var(--spacing-tab-sign-gap)+var(--spacing-tab-sign)-var(--spacing-segment-side)+--spacing(2))]'
             : 'gap-x-0.5',
           !scrolls && 'flex-wrap',
         )}

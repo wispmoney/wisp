@@ -5,6 +5,7 @@ import {SettingsPickerRow} from '@/components/shared/settings-picker-row';
 import {wasToasted} from '@/utils/api';
 import {currencyOptions} from '@/utils/currency-options';
 import {CURRENCY_SEARCH} from '@/utils/currency-search';
+import {dotted} from '@/utils/dotted';
 import {knowledgeOf} from '@/utils/knowledge';
 
 import {
@@ -42,7 +43,10 @@ export function ReportingCurrencyRow() {
     <SettingsPickerRow
       setting={MAIN_CURRENCY_ROW}
       label={LABEL}
-      value={`${settings.currency ?? 'Not chosen yet'}${settings.recalculating ? ' · Recalculating totals…' : ''}`}
+      value={dotted([
+        settings.currency ?? 'Not chosen yet',
+        settings.recalculating && 'Recalculating totals…',
+      ])}
       oneLine={settings.recalculating}
       saving={isPending}
       description='Totals and charts add up amounts in this currency. Each account and transaction stays in its own currency.'

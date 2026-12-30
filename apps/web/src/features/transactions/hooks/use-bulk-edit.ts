@@ -105,7 +105,7 @@ export function useBulkEdit({isSheetOpen, onSaved}: {isSheetOpen: boolean; onSav
       if (error instanceof UnconfirmedSaveError) {
         if (!isMounted) notice.failure(error.message);
       } else if (sheetShowsIt) setFailed(true);
-      else notice.failure(correctionFailure('failed')!);
+      else notice.failure(correctionFailure('failed'));
     } finally {
       setSending(null);
     }

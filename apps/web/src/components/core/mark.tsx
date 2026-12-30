@@ -2,6 +2,8 @@ import type {CSSProperties, ComponentProps, ReactNode} from 'react';
 
 import {cn} from '@/utils/cn';
 
+import {BONE} from './bone-look';
+
 const SIZES = {
   row: 'size-mark',
   choice: 'size-choice-mark',
@@ -61,10 +63,7 @@ export function MarkBone({size}: {size: MarkSize}) {
   return (
     <span
       aria-hidden
-      className={cn(
-        'block shrink-0 outline-shape rounded-full bg-bone motion-safe:animate-breathe',
-        SIZES[size],
-      )}
+      className={cn('block shrink-0 outline-shape rounded-full', BONE, SIZES[size])}
     />
   );
 }

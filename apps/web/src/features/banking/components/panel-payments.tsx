@@ -10,6 +10,7 @@ import {RowBones} from '@/components/core/row-bones';
 import {loadFailureText} from '@/components/shared/load-failure';
 import type {PageLink} from '@/hooks/use-opener';
 import {formatCount} from '@/utils/count';
+import {dotted} from '@/utils/dotted';
 
 import {useListedAmounts} from '../api/use-listed-amounts';
 import {FIRST_PANEL_ROWS, type PanelPaymentsRead} from '../api/use-panel-payments';
@@ -47,9 +48,7 @@ export function PanelPayments({
   const total = pages?.[pages.length - 1]?.total ?? count;
   const {items, longest} = useListedAmounts(listed, main);
   const dateOf = ({id, date}: {id: string; date: string | null}) =>
-    [formatBankTransactionCompactDate(date), id === currentId && 'This one']
-      .filter(Boolean)
-      .join(' · ');
+    dotted([formatBankTransactionCompactDate(date), id === currentId && 'This one']);
   return (
     <PropertyGroup
       title={title}

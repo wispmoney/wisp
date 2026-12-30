@@ -14,13 +14,20 @@ const BARE = 'size-control hover-fill [&_svg]:size-glyph';
 const VARIANTS = {
   bare: BARE,
   step: cn(BARE, 'max-wide:text-ink-quiet'),
-  chosen: cn(BARE, 'max-wide:bg-tint max-wide:bg-clip-content max-wide:p-1 max-wide:text-action'),
+  chosen: cn(
+    BARE,
+    'max-wide:bg-tint max-wide:bg-clip-content max-wide:p-1 max-wide:text-action',
+    'max-wide:forced-edge',
+  ),
   place: cn(BARE, 'aria-[current=page]:text-action'),
   inverse:
     'size-control hover-fill text-paper [--color-row-hover:var(--color-inverse-hover)] [&_svg]:size-notice-glyph',
   field:
     'size-control text-ink-quiet enabled:not-aria-disabled:hover:text-action [&_svg]:size-field-glyph',
-  soft: 'size-layer-button bg-surface not-disabled:hover:text-action [&_svg]:size-layer-glyph',
+  soft: cn(
+    'size-layer-button bg-surface not-disabled:hover:text-action [&_svg]:size-layer-glyph',
+    'forced-edge',
+  ),
 } as const;
 
 type IconButtonProps = Omit<ComponentProps<'button'>, 'children' | 'aria-label'> & {

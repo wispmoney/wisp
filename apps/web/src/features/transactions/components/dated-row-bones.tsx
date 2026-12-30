@@ -5,6 +5,7 @@ import {RowBones, type RowWords} from '@/components/core/row-bones';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import {useListedAmounts} from '@/features/banking/api/use-listed-amounts';
 import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
+import {dotted} from '@/utils/dotted';
 import type {FigureText} from '@/utils/figure-text';
 
 import {DatedRoom} from './dated-room';
@@ -34,12 +35,12 @@ export function DatedRowBones({
     const labels = [!withoutCategory && category, showsAccounts && ACCOUNT].filter(
       (words) => words !== false,
     );
-    if (onSecondLine) return {title, detail: [date, ...labels].join(' · '), value: AMOUNT};
+    if (onSecondLine) return {title, detail: dotted([date, ...labels]), value: AMOUNT};
     const [first, second] = labels;
     return {
       lead: date,
       title,
-      detail: first && labels.join(' · '),
+      detail: first && dotted(labels),
       value: AMOUNT,
       cells: first ? [first, second] : undefined,
       hasCellMark: !withoutCategory,

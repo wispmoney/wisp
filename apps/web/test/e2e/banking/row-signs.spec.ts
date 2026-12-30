@@ -286,7 +286,7 @@ test("a row's signs say what they are under the pointer, and all together a mome
 
   await hotel.open.click();
   await expect(details.heading('Example Hotel')).toBeVisible();
-  await expect(details.root).toContainText(/12 Oct 2026( · [^·]+)? · Pending/);
+  await expect(details.root).toContainText(/12 Oct 2026(\s· [^·]+)?\s· Pending/);
   await details.close.click();
   expect(await wholeSigns(hotel.open)).toEqual(['pending', 'note', 'tags', 'recurring']);
   await page.setViewportSize({width: 320, height: 900});

@@ -571,13 +571,13 @@ for (const width of [320, 390, 1440])
     await expect(note.getByRole('heading')).toContainText('1 transaction will be categorized from');
   });
 
-test('at 390px a waiting note whose words grow a line leaves the rows in place', async ({
+test('at 570px a waiting note whose words grow a line leaves the rows in place', async ({
   page,
   bankData,
 }) => {
   const {ids, list, note, categorize} = await waitingHistory(page, bankData);
   await page.clock.setFixedTime(TODAY);
-  await page.setViewportSize({width: 390, height: 844});
+  await page.setViewportSize({width: 570, height: 844});
   await page.goto('/transactions');
   await expect(list.rows).toHaveCount(50);
   const heading = note.getByRole('heading');
@@ -741,7 +741,7 @@ test.describe('on a touch phone', () => {
     const last = await addWaiting('Example Waiting Last', '2027-03-01');
     await openList(page, '/transactions?waiting=true');
     await page.setViewportSize({width: 390, height: 844});
-    await expect(row('Example Waiting Last').line).toHaveText(/^Waiting( · |$)/);
+    await expect(row('Example Waiting Last').line).toHaveText(/^Waiting(\s· |$)/);
     await expectNoHorizontalOverflow(page);
     const bulk = bulkEditing(page);
     await bulk.start();

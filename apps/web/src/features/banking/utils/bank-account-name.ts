@@ -1,6 +1,7 @@
 import type {BankAccount, BankTransaction} from '@wisp/contracts';
 
 import {endOfNumber, realText, withoutAccountNumbers} from '@/utils/account-numbers';
+import {DOT} from '@/utils/dotted';
 
 import {formatBankingWords} from './formatters';
 
@@ -23,8 +24,6 @@ export function aliasOf(typed: string, account: NameSources) {
 
 export const accountName = (account: NameSources) =>
   withoutAccountNumbers(realAccountName(account));
-
-const SEPARATOR = ' · ';
 
 type NamedAccount = Pick<
   BankAccount,
@@ -62,7 +61,7 @@ export function realAccountNames(accounts: readonly NamedAccount[]) {
       ...DETAILS.filter((detail) => detail !== bankOf).map(shown),
     ]
       .filter(Boolean)
-      .join(SEPARATOR);
+      .join(DOT);
   };
   return new Map(accounts.map((account) => [account.id, tellApart(account)]));
 }
@@ -94,8 +93,8 @@ export function accountSubline(
 }
 
 export function besideName(name: string, details: readonly (string | null | undefined | false)[]) {
-  const told = name.split(SEPARATOR);
-  return details.filter((detail) => detail && !told.includes(detail)).join(SEPARATOR);
+  const told = name.split(/\s· /);
+  return details.filter((detail) => detail && !told.includes(detail)).join(DOT);
 }
 
 export function lastDigits({maskedIdentifier}: Pick<BankAccount, 'maskedIdentifier'>) {

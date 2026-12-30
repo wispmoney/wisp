@@ -295,6 +295,7 @@ function Footer({presentation, children}: {presentation: Presentation; children:
       data-layer-buttons
       className={cn(
         'flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1 border-t border-rule pt-3 has-data-above-button:pt-2',
+        'has-[>[data-late-foot]:empty]:border-transparent',
         'has-data-[variant=negative]:pb-(--foot-room) has-data-[variant=primary]:pb-(--foot-room)',
         FOOT_AS_SIDES[presentation],
       )}
@@ -467,7 +468,8 @@ export function Layer({
                     'slides-between-steps',
                     'transition-transform duration-enter ease-settle',
                     'data-ending-style:translate-y-full data-swiping:transition-none motion-safe:data-starting-style:translate-y-full',
-                    'before:absolute before:top-2 before:left-[calc(50%-var(--spacing-handle-width)/2)] before:h-handle-height before:w-handle-width before:rounded-full before:bg-handle',
+                    'before:absolute before:top-2 before:left-[calc(50%-var(--spacing-handle-width)/2)] before:h-handle-height before:w-handle-width before:rounded-full before:bg-handle forced-colors:before:bg-forced-edge',
+                    'forced-edge',
                   )}
                 >
                   {content}

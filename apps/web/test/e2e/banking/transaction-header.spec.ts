@@ -382,7 +382,7 @@ for (const width of [390, 320]) {
     await page.setViewportSize({width, height: 900});
     await page.goto(`/transactions?${search}`);
     await expect(chips).toHaveCount(10);
-    await expect(summary).toHaveText(/^114 transactions · /);
+    await expect(summary).toHaveText(/^114 transactions\s· /);
     const [field, button] = await Promise.all([boxOf(searchBox), boxOf(filters)]);
     expect(Math.abs(field.y + field.height / 2 - button.y - button.height / 2)).toBeLessThan(1);
     expect(button.x + button.width).toBeLessThanOrEqual(width);

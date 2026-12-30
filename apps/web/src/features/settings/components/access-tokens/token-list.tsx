@@ -16,6 +16,7 @@ import {RowList} from '@/components/core/row-list';
 import {shortDate} from '@/features/banking/utils/account-freshness';
 import type {Failure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
+import {DOT} from '@/utils/dotted';
 
 import {useRowQuestion} from '../use-row-question';
 import {RevokeTokenDialog} from './revoke-token-dialog';
@@ -41,7 +42,7 @@ function TokenState({token: {lastUsedAt, expiresAt}}: {token: PersonalAccessToke
   return (
     <>
       <span className={cn(isSoon && 'max-wide:hidden')}>{lastUse(lastUsedAt)}</span>
-      <span className='max-wide:hidden'>{'\u00a0· '}</span>
+      <span className='max-wide:hidden'>{DOT}</span>
       <span className={cn(!isSoon && 'max-wide:hidden', isPast(date) && 'text-negative')}>
         {isPast(date) ? 'Expired' : `Expires ${shortDate(expiresAt)}`}
       </span>

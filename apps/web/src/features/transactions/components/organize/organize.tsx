@@ -121,7 +121,7 @@ export function Organize({
       onClose={organize.close}
       onBack={asked && stepBefore(asked) ? organize.back : undefined}
       onClosed={() => setSaid(null)}
-      footer={screen?.isForm && <div ref={setFoot} className='w-full' />}
+      footer={screen?.isForm && <div ref={setFoot} data-late-foot className='w-full' />}
     >
       {screen && (
         <OrganizeContext

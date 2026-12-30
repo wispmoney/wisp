@@ -211,7 +211,7 @@ function lastImport({lastImportedAt, paused}: ImportReminder) {
   const days = differenceInCalendarDays(new Date(), parseISO(lastImportedAt));
   if (days <= 0) return 'Last imported today';
   if (days === 1) return 'Last imported yesterday';
-  return `Last imported ${days.toLocaleString()} days ago`;
+  return `Last imported ${days.toLocaleString()}\u00a0days ago`;
 }
 
 function ReminderSwitch({

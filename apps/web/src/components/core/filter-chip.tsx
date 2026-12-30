@@ -29,6 +29,7 @@ export function FilterChip({
       data-filter-chip
       className={cn(
         'flex max-w-full rounded-chip border-y-4 border-transparent bg-tint bg-clip-padding font-text text-chip text-action in-[.chip-line]:shrink-0',
+        'forced-colors:relative forced-colors:border-[Canvas] forced-colors:before:pointer-events-none forced-colors:before:absolute forced-colors:before:inset-0 forced-colors:before:rounded-chip forced-colors:before:border forced-colors:before:border-forced-edge',
         onEdit && !isWhole
           ? 'in-[.chip-line]:max-wide:max-w-chip-in-line'
           : 'in-[.chip-line]:max-wide:max-w-none',

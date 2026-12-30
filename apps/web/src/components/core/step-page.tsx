@@ -1,5 +1,5 @@
 import {ArrowLeft, LoaderCircle, X} from 'lucide-react';
-import {type ReactNode, useId, useLayoutEffect, useRef} from 'react';
+import {type ReactNode, useId, useLayoutEffect, useRef, useState} from 'react';
 
 import {cn} from '@/utils/cn';
 import {PAGE_SCROLLER} from '@/utils/page-scroller';
@@ -14,6 +14,7 @@ import {ScrollEdge} from './scroll-edge';
 import {type StepRibbon, stepColumns} from './step-look';
 import {StepMovement} from './step-movement';
 import {useLineFit} from './use-line-fit';
+import {useMeasured} from './use-measured';
 import {useWide} from './use-wide';
 import {Wordmark} from './wordmark';
 
@@ -118,27 +119,58 @@ export const STEP_TITLE =
   'relative font-display text-step-title text-balance wrap-anywhere outline-none wide:-mr-8';
 const INTRO = 'mt-2.25 max-w-message text-copy text-pretty wrap-anywhere text-ink-quiet';
 
+const TITLE_TRACKING = 'tracking-(--text-step-title--letter-spacing)';
+
+function useLeavesOneAlone(words: string[]) {
+  const before = useRef<HTMLSpanElement>(null);
+  const [leavesOneAlone, setLeavesOneAlone] = useState(false);
+  const written = (part: string) => ({
+    'data-words': part,
+    className: 'after:content-[attr(data-words)]',
+  });
+  useMeasured(
+    before,
+    words.join(' '),
+    (element) => [element.parentElement!],
+    (element) => {
+      const lastLine = [...element.getClientRects()].pop()!;
+      const lastWord = element.nextElementSibling!.getBoundingClientRect();
+      setLeavesOneAlone(lastWord.top > lastLine.top + 1);
+    },
+  );
+  const copy = (
+    <span aria-hidden className={cn('invisible absolute inset-x-0 top-0', TITLE_TRACKING)}>
+      <span ref={before} {...written(`${words.slice(0, -1).join(' ')} `)} />
+      <span {...written(words[words.length - 1] ?? '')} />
+    </span>
+  );
+  return {leavesOneAlone, copy};
+}
+
 function TitleWords({children}: {children: string}) {
-  const words = children.split(' ');
-  const end = words.slice(-2).join(' ');
+  const words = children.split(/\s/);
+  const [end] = /\S+\s\S+$/.exec(children) ?? [children];
   const alwaysLeavesOneAlone = words.length < 4;
   const fit = useLineFit(alwaysLeavesOneAlone ? children : end);
+  const {leavesOneAlone, copy} = useLeavesOneAlone(words);
   const scale = alwaysLeavesOneAlone ? fit.scale : 1;
   return (
     <>
       {fit.copy}
+      {copy}
       <span
         className={cn(
-          'tracking-(--text-step-title--letter-spacing)',
+          TITLE_TRACKING,
           alwaysLeavesOneAlone && fit.staysOnLine && 'whitespace-nowrap',
         )}
         style={scale < 1 ? {fontSize: `${scale}em`} : undefined}
       >
-        {alwaysLeavesOneAlone || !fit.fits ? (
+        {alwaysLeavesOneAlone || !leavesOneAlone || !fit.fits ? (
           children
         ) : (
           <>
-            {words.slice(0, -2).join(' ')} <span className='inline-block'>{end}</span>
+            {children.slice(0, -end.length)}
+            <span className='inline-block'>{end}</span>
           </>
         )}
       </span>

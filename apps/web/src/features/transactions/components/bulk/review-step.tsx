@@ -10,6 +10,7 @@ import {useHeldFailure} from '@/hooks/use-held-failure';
 import {realText, withoutIbans} from '@/utils/account-numbers';
 import {cn} from '@/utils/cn';
 import {formatCount} from '@/utils/count';
+import {dotted} from '@/utils/dotted';
 import {signedAmount} from '@/utils/format-currency';
 
 import {shortDate} from '../../utils/lines';
@@ -77,13 +78,11 @@ export function BulkReviewStep({
                 <PreviewRow
                   leading={<CategoryChoiceMark category={row.category} size='preview' />}
                   title={withoutIbans(row.displayDescription)}
-                  detail={[
+                  detail={dotted([
                     shortDate(row.date, true),
                     row.category ? formatBankTransactionCategory(row.category) : 'Uncategorized',
                     row.action === 'RECHECK' ? 'Categorized again automatically' : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
+                  ])}
                   value={signedAmount(Number(row.amount), row.currency)}
                 />
               </li>

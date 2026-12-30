@@ -74,4 +74,5 @@ export function notice(page: Page) {
   };
 }
 
-export const messages = (page: Page): Locator => page.getByRole('alert').or(toasts(page));
+export const messages = (page: Page): Locator =>
+  page.getByRole('alert').filter({hasText: /./}).or(toasts(page));

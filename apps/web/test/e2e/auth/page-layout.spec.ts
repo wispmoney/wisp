@@ -437,7 +437,7 @@ test.describe('Pages for people who are not logged in', () => {
   test('at 320px with large text a refused resend keeps its room at the next press and when the email is sent', async ({
     page,
   }) => {
-    await page.setViewportSize({width: 320, height: HEIGHT});
+    await page.setViewportSize({width: 320, height: 1000});
     await setTextSize(page, '150%');
     await requestReset(page, EmailUtils.uniqueAddress());
     await settled(page, 'Check your email');

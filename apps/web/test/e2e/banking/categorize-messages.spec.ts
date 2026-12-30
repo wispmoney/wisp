@@ -267,7 +267,7 @@ for (const [others, went, firstPress] of [
     const places = walk.whereItWent.getByRole('listitem');
     await expect(places).toHaveCount(2);
     await expect(places.filter({hasText: 'Example Market'})).toHaveText(
-      new RegExp(`${went} · 2 payments$`),
+      new RegExp(`${went}\\s· 2 payments$`),
     );
     await expect(places.filter({hasText: 'City Transit'})).toHaveText(
       /Couldn't confirm the change was saved$/,
@@ -291,7 +291,7 @@ test('a save sent again and refused leaves its payments in the category they had
   await walk.onTop(/^Groceries/).click();
   await expect(walk.root.getByRole('heading', {name: 'All done'})).toBeVisible();
   await expect(walk.whereItWent.getByRole('listitem')).toHaveText([
-    /Example Market\s*Groceries · 2 payments/,
+    /Example Market\s*Groceries\s· 2 payments/,
     /City Transit\s*Groceries/,
   ]);
 });
