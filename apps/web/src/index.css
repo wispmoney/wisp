@@ -906,6 +906,26 @@
   flex-grow: 1000000000;
 }
 
+@utility cut-title {
+  --cut-room: 0.3em;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--cut-lines);
+  overflow: hidden;
+  margin-block: calc(-1 * var(--cut-room));
+  padding-block: var(--cut-room);
+  &[data-cut] {
+    max-height: calc(var(--cut-lines) * 1lh + 2 * var(--cut-room));
+  }
+  &[data-cut] > ::before {
+    content: '';
+    float: left;
+    width: 100%;
+    height: calc((var(--cut-lines) + 2) * 1lh);
+    shape-outside: inset(calc(var(--cut-lines) * 1lh) 0 0 0);
+  }
+}
+
 @utility clip-room {
   overflow: clip;
   overflow-clip-margin: 1px;
