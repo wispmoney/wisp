@@ -279,7 +279,7 @@ test('a join is offered for undoing until Wisp says its hour is over, also on a 
   const {accounts, offer} = await joinedCard(page, bankData);
   await expect(offer).toContainText(/until 23:\d{2}\.$/);
   await skipClock(page, '01:01:00');
-  await expect(offer).toContainText(/until \d{1,2} [A-Z][a-z]{2}, 00:\d{2}\.$/);
+  await expect(offer).toContainText(/until \d{1,2}\s[A-Z][a-z]{2},\s00:\d{2}\.$/);
   await withoutUndo(page);
   await skipClock(page, '01:01:00');
   await expect(offer).toHaveCount(0);

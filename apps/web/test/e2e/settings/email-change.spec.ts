@@ -167,7 +167,7 @@ test.describe('Account Settings: Email change', () => {
     await loginSettings(page).emailForm.getByRole('button', {name: 'Done'}).click();
     await expect(waitingEmail).toContainText(newEmail);
     await expect(waitingEmail).toContainText(
-      /Waiting for confirmation until (\d+ \w+, )?\d\d:\d\d/,
+      /Waiting for confirmation until (\d+\s\w+,\s)?\d\d:\d\d/,
     );
     const link = EmailUtils.extractEmailChangeLink(
       (await EmailUtils.findEmailByRecipient(newEmail))?.Text,
