@@ -236,6 +236,24 @@ test.describe('a bank that needs attention', () => {
       /Couldn't sync\s· Wisp keeps tryingAccess ends in 5 daysReconnect/,
     );
     await expect(accounts.attention).toHaveText('1 bank needs attention');
+    const inList = accounts.bank(BANK);
+    for (const width of [360, 390, 1480]) {
+      await page.setViewportSize({width, height: 844});
+      const [first, last, reconnect] = await Promise.all(
+        [
+          inList.getByText("Couldn't sync · Wisp keeps trying"),
+          inList.getByText('Access ends in 5 days'),
+          inList.getByRole('button', {name: 'Reconnect'}),
+        ].map(boxOf),
+      );
+      const between = last.y - first.y - first.height;
+      expect(between, `at ${width} px`).toBeGreaterThanOrEqual(5);
+      expect(between, `at ${width} px`).toBeLessThan(last.height);
+      expect(last.x).toBe(first.x);
+      const middle = reconnect.y + reconnect.height / 2;
+      expect(middle, `at ${width} px`).toBeGreaterThan(first.y + first.height / 2);
+      expect(middle, `at ${width} px`).toBeLessThan(last.y);
+    }
     await accounts.account('Example Checking').click();
     const failed = accounts.panel.getByText("Couldn't sync · no updates since 1 Jan 2020");
     const ending = accounts.panel.getByText('Access ends in 5 days · reconnect');

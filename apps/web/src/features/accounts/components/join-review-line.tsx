@@ -4,6 +4,7 @@ import {Button} from '@/components/core/button';
 import {formatCount} from '@/utils/count';
 
 import {BankLine} from './bank-line';
+import {LineWords} from './line-words';
 
 export function JoinReviewLine({
   connectionId,
@@ -17,7 +18,6 @@ export function JoinReviewLine({
   return (
     <BankLine
       data-testid='join-review-line'
-      icon={<Link2 />}
       action={
         <Button
           variant='text'
@@ -28,9 +28,11 @@ export function JoinReviewLine({
         </Button>
       }
     >
-      {count === 1
-        ? '1 account may be a duplicate'
-        : `${formatCount(count)} accounts may be duplicates`}
+      <LineWords icon={<Link2 />} underMarks>
+        {count === 1
+          ? '1 account may be a duplicate'
+          : `${formatCount(count)} accounts may be duplicates`}
+      </LineWords>
     </BankLine>
   );
 }
