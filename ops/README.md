@@ -41,17 +41,14 @@ The database is not rolled back, so nothing people saved is lost. But the older 
 2. Check that going back helps:
 
    - If that release damaged the data, stop here and follow Restoring by hand in [`docs/backups.md`](../docs/backups.md). It starts the pair you picked on a restored database.
-   - If the pair you picked is the one running, going back changes nothing. Go to step 6.
-   - Otherwise, read in a checkout every migration that ran after that pair. The newest API commit is on the last `deploying` line, even if that release was rolled back.
+   - Read in a checkout every migration that ran after the pair you picked, also when that pair is already running. The newest API commit is on the last `deploying` line, even if that release was rolled back.
 
      ```bash
      git fetch
      git log -p --oneline <picked API commit>..<newest API commit> -- apps/api/src/app/core/database/migrations/
      ```
 
-     If one drops, renames or changes the meaning of something the older API uses, don't go back. Go to step 6.
-
-     One exception: `DropAccountNames20261230100000` dropped a column that was no longer used, so putting it back empty loses nothing. If it is in that list, do step 3, then run this before step 4, or at once if the older pair is already running. It works while the API runs. Without the `DELETE`, the fixed release leaves the column in place.
+   - If `DropAccountNames20261230100000` is in that list, the older API needs its column back. It was empty, so this loses nothing. If the pair you picked is already running, run this now, then log in to prove it worked: "healthy" doesn't. Otherwise do step 3 first and run this before step 4. Without the `DELETE`, the fixed release leaves the column in place.
 
      ```bash
      docker exec -i wisp-production-postgres-1 psql -U wisp -d wisp -v ON_ERROR_STOP=1 <<'SQL'
@@ -61,6 +58,9 @@ The database is not rolled back, so nothing people saved is lost. But the older 
      COMMIT;
      SQL
      ```
+
+   - If any other migration in the list drops, renames or changes the meaning of something the older API uses, don't go back. Go to step 6.
+   - If the pair you picked is the one running, there is nothing to deploy. Go to step 6.
 
 3. Turn the deploy timer off. While it is on, it deploys `:release` again within minutes. Stopping it isn't enough, because a stopped timer starts again when the server restarts.
 
