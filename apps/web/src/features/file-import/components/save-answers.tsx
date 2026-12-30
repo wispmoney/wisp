@@ -17,6 +17,7 @@ import {HttpError, NetworkError, SessionChangedError, errorCode} from '@/utils/a
 import {cn} from '@/utils/cn';
 import {formatCount} from '@/utils/count';
 import {countLabel} from '@/utils/count-label';
+import {dotted} from '@/utils/dotted';
 import {pageLanded} from '@/utils/page-changes';
 
 import {useResolveDoubtfulRow} from '../api/use-bank-import-doubtful-rows';
@@ -41,7 +42,27 @@ const stopsSaving = (error: unknown) =>
   (error instanceof HttpError && [401, 429].includes(error.status));
 
 const ALREADY_ANSWERED = 'Already answered';
-const MATCH_GONE = 'The match is gone. Answer this one again.';
+const MATCH_GONE = 'Match gone';
+
+const matchesGone = (names: readonly string[]) =>
+  names.length === 1
+    ? `The match for ${names[0]} is gone. Answer it again.`
+    : `${formatCount(names.length)} matches are gone. Answer these again.`;
+
+function finishedWords(saved: number, elsewhere: number) {
+  if (saved === 0)
+    return {
+      title: ALREADY_ANSWERED,
+      description: elsewhere === 1 ? 'The earlier answer stays.' : 'The earlier answers stay.',
+    };
+  return {
+    title: `${countLabel(saved, 'answer')} saved`,
+    description:
+      elsewhere === 1
+        ? '1 had an earlier answer, which stays.'
+        : `${formatCount(elsewhere)} had earlier answers, which stay.`,
+  };
+}
 
 export function SaveAnswers({
   summary,
@@ -73,6 +94,7 @@ export function SaveAnswers({
   const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
   const [elsewhere, setElsewhere] = useState<ReadonlySet<string>>(new Set());
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
+  const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const [finished, setFinished] = useState<{summary: BankImportSummary}>();
   const forgetSettled = useEffectEvent(() => onSaved(new Set([...saved, ...elsewhere])));
   useEffect(() => () => forgetSettled(), []);
@@ -83,16 +105,20 @@ export function SaveAnswers({
   });
   const noticeId = `bank-import-answers-${summary.id}`;
   const failure = useFailureInPlace(
-    [`Couldn't save ${countLabel(rows.length, 'answer')}. Try again.`, MATCH_GONE],
+    `Couldn't save ${countLabel(rows.length, 'answer')}. Try again.`,
     {toastId: noticeId},
   );
   const left = rows.filter((row) => !elsewhere.has(row.id)).length - answered.length;
+  const goneAt = answered.every(({row}) => gone.has(row.id))
+    ? rows.findIndex(({id}) => gone.has(id)) + 1
+    : 0;
   const locked = saving || finished !== undefined;
 
   const save = async () => {
     const report = failure.attempt();
     setSaving(true);
     setFailed(new Set());
+    setGone(new Set());
     const done = new Set<string>();
     const answeredElsewhere = new Set(elsewhere);
     const refused = new Set<string>();
@@ -142,9 +168,13 @@ export function SaveAnswers({
     setSaving(false);
     setSaved(new Set());
     setFailed(refused);
+    setGone(new Set(withoutMatch.keys()));
     const title = `Couldn't save ${countLabel(missed, 'answer')}`;
     report(problem, {
-      said: withoutMatch.size === missed ? MATCH_GONE : `${title}. Try again.`,
+      said:
+        withoutMatch.size === missed
+          ? matchesGone(rows.flatMap(({id, row}) => (withoutMatch.has(id) ? fileRowName(row) : [])))
+          : `${title}. Try again.`,
       away: {title, description: 'Open the import to answer again.'},
     });
     onSaved(done);
@@ -155,6 +185,7 @@ export function SaveAnswers({
     const answer = answerTo(row, answers);
     if (saved.has(row.id)) return 'Saved';
     if (elsewhere.has(row.id)) return ALREADY_ANSWERED;
+    if (gone.has(row.id)) return MATCH_GONE;
     if (answer && failed.has(row.id)) return 'Not saved';
     return answerWords(row, answer);
   };
@@ -163,18 +194,34 @@ export function SaveAnswers({
     ...answerRoom(row),
     'Saved',
     'Not saved',
+    MATCH_GONE,
     ALREADY_ANSWERED,
   ];
 
   const buttonWords = () => {
     if (finished) return 'Back to the import';
+    if (goneAt > 0) return 'Answer again';
     return answered.length === 0 ? 'Save answers' : `Save ${countLabel(answered.length, 'answer')}`;
+  };
+
+  const press = () => {
+    if (finished) return onDone(finished.summary);
+    if (goneAt > 0) return onQuestion(goneAt);
+    void save();
+  };
+
+  const outcome = finished && finishedWords(saved.size, elsewhere.size);
+
+  const progressWords = () => {
+    if (outcome) return `${outcome.title}. ${outcome.description}`;
+    if (saved.size > 0) return `${countLabel(saved.size, 'answer')} saved`;
+    return saving && 'Saving…';
   };
 
   return (
     <ImportFrame
-      title='Save your answers'
-      description='Check your answers before you save them.'
+      title={outcome?.title ?? 'Save your answers'}
+      description={outcome?.description ?? 'Check your answers before you save them.'}
       body={
         <>
           <RowList label='Your answers'>
@@ -186,7 +233,10 @@ export function SaveAnswers({
                   detail={
                     <FigureRoom longest={{text: amountOf(row.row)}}>
                       <MoneyWords size='detail'>
-                        {`${formatBankTransactionCompactDate(fileRowDate(row.row))} · ${amountOf(row.row)}`}
+                        {dotted([
+                          formatBankTransactionCompactDate(fileRowDate(row.row)),
+                          amountOf(row.row),
+                        ])}
                       </MoneyWords>
                     </FigureRoom>
                   }
@@ -194,7 +244,9 @@ export function SaveAnswers({
                     <span
                       className={cn(
                         'text-right text-detail',
-                        stateOf(row) === 'Not saved' ? 'text-negative' : 'text-ink-soft',
+                        [MATCH_GONE, 'Not saved'].includes(stateOf(row))
+                          ? 'text-negative'
+                          : 'text-ink-soft',
                       )}
                     >
                       <HoldRoom as='text' room={roomOf(row)}>
@@ -214,9 +266,7 @@ export function SaveAnswers({
             </p>
           )}
           <p role='status' className='sr-only'>
-            {saving && saved.size === 0
-              ? 'Saving…'
-              : saved.size > 0 && `${countLabel(saved.size, 'answer')} saved`}
+            {progressWords()}
           </p>
           <LoadedListEnd shown={shown} total={rows.length} onMore={showMore} />
         </>
@@ -228,11 +278,11 @@ export function SaveAnswers({
             room={failure.inPlace.room}
           >
             <Button
-              locked={answered.length === 0 && !finished}
+              locked={answered.length === 0 && !finished && goneAt === 0}
               busy={saving}
               busyLabel='Saving…'
-              failed={failure.failed && answered.length > 0}
-              onClick={() => (finished ? onDone(finished.summary) : void save())}
+              failed={failure.failed && answered.length > 0 && goneAt === 0}
+              onClick={press}
             >
               {buttonWords()}
             </Button>
