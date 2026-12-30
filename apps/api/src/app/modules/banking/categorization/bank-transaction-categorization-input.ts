@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 
 import {accountBank, accountBankCountry, transactionBank} from '../bank-identity';
 import {extractCardLocation} from '../bank-text/abn-amro';
-import {withoutAddresses} from '../bank-text/addresses';
+import {EMAIL_PATTERN, URL_PATTERN} from '../bank-text/addresses';
 import {extractProcessorCollectedBusinessName} from '../bank-text/dutch-sepa';
 import {toBankTransactionDirection} from '../bank-transaction-direction';
 import {getBankTransactionDisplayDescription} from '../bank-transaction-display';
@@ -22,6 +22,7 @@ import {countryNameFromAlpha3} from './country-name';
 const MAX_REMITTANCE_INFORMATION_LENGTH = 2_000;
 const MAX_WEB_SEARCH_MERCHANT_NAME_LENGTH = 160;
 const DOMAIN_PATTERN = /\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s]*)?\b/gi;
+const DOMAIN_WITH_PATH_PATTERN = /\b((?:[a-z0-9-]+\.)+[a-z]{2,})(?:[/?#][^\s]*)?/gi;
 const IBAN_PATTERN =
 	/\b[A-Z]{2}[\s_-]?\d{2}(?:[\s_-]?[A-Z0-9]{4}){2,7}(?:[\s_-]?(?=[A-Z0-9]{1,3}\b)(?=[A-Z0-9]{0,2}\d)[A-Z0-9]{1,3})?\b/gi;
 const LABELED_MIXED_ALPHANUMERIC_IDENTIFIER_PATTERN =
@@ -242,7 +243,10 @@ function sanitizeCategorizationText(value: string | null | undefined, maxLength?
 	const normalized = normalizeNullableText(value);
 	if (!normalized) return null;
 
-	const sanitized = withoutAddresses(normalized, {removed: '[REDACTED]'})
+	const sanitized = normalized
+		.replace(EMAIL_PATTERN, '[REDACTED]')
+		.replace(URL_PATTERN, sanitizeUrlToHostname)
+		.replace(DOMAIN_WITH_PATH_PATTERN, '$1')
 		.replace(IBAN_PATTERN, '[REDACTED]')
 		.replace(LABELED_MIXED_ALPHANUMERIC_IDENTIFIER_PATTERN, '$1[REDACTED]')
 		.replace(LABELED_NUMERIC_MIXED_IDENTIFIER_PATTERN, '$1[REDACTED]')
@@ -264,6 +268,19 @@ function redactOpaqueIdentifier(identifier: string): string {
 	return word ? `${word} [REDACTED]` : '[REDACTED]';
 }
 
+function sanitizeUrlToHostname(value: string): string {
+	const candidate = value.replace(/[),.;!?]+$/, '');
+	try {
+		const url = new URL(/^www\./i.test(candidate) ? `https://${candidate}` : candidate);
+		return url.hostname
+			.toLowerCase()
+			.replace(/^www\./, '')
+			.replace(/\.$/, '');
+	} catch {
+		return '[REDACTED]';
+	}
+}
+
 function sanitizeWebSearchMerchantName(
 	value: string | null | undefined,
 	{keepHostnames = false}: {keepHostnames?: boolean} = {},
@@ -276,8 +293,13 @@ function sanitizeWebSearchMerchantName(
 	)?.[1];
 	if (paymentDomainMerchantName) return truncate(paymentDomainMerchantName, MAX_WEB_SEARCH_MERCHANT_NAME_LENGTH);
 
-	const cleaned = withoutAddresses(normalized, {removed: ' ', keepHosts: keepHostnames});
-	const singleSpaced = (keepHostnames ? cleaned : cleaned.replace(DOMAIN_PATTERN, ' ')).replace(/\s+/g, ' ');
+	const withoutAddresses = keepHostnames
+		? normalized
+				.replace(URL_PATTERN, sanitizeUrlToHostname)
+				.replace(EMAIL_PATTERN, ' ')
+				.replace(DOMAIN_PATTERN, (domain) => domain.replace(/\/.*$/, ''))
+		: normalized.replace(URL_PATTERN, ' ').replace(EMAIL_PATTERN, ' ').replace(DOMAIN_PATTERN, ' ');
+	const singleSpaced = withoutAddresses.replace(/\s+/g, ' ');
 	const redacted = singleSpaced
 		.replace(COUNTRY_TAIL_PATTERN, ' ')
 		.replace(EXCHANGE_RATE_TAIL_PATTERN, ' ')
