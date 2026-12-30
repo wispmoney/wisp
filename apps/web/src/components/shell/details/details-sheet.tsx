@@ -1,11 +1,13 @@
 import {useMatches, useRouter} from '@tanstack/react-router';
-import {Suspense, useCallback, useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 
+import {FailedLoad} from '@/components/core/failed-load';
 import {StepMovement} from '@/components/core/step-movement';
 import {useWide} from '@/components/core/use-wide';
 import {useCurrentAccountId} from '@/hooks/use-current-account';
 import {useDetailsSteps} from '@/hooks/use-details';
 import {useShownDetailsPlace} from '@/hooks/use-details-place';
+import {useLazyCode} from '@/hooks/use-lazy-code';
 import {openerElement, useFocusOpener} from '@/hooks/use-opener';
 import {useShownEntry} from '@/hooks/use-shown-entry';
 import {
@@ -18,7 +20,14 @@ import {
 import {placeForDetails} from '@/utils/place-for-details';
 
 import {DETAILS_CONTENT} from './details-content';
-import {DetailsSlot, HeadedLayer, type ShowHeader} from './details-frame';
+import {
+  type DetailsContentProps,
+  DetailsSlot,
+  HeadedLayer,
+  InDetailsSlot,
+  type ShowHeader,
+} from './details-frame';
+import {useLeftDetails} from './use-left-details';
 
 const TITLES: Record<DetailsKind, string> = {
   transaction: 'Transaction',
@@ -27,6 +36,25 @@ const TITLES: Record<DetailsKind, string> = {
   allRecurring: 'All recurring',
   account: 'Account',
 };
+
+function DetailsContent({kind, ...props}: DetailsContentProps & {kind: DetailsKind}) {
+  const {content: Content, failure} = useLazyCode(DETAILS_CONTENT[kind], props.open, {
+    reloadsItself: true,
+  });
+  const kept = useLeftDetails();
+  if (Content) return <Content {...props} />;
+  if (!failure) return null;
+  return (
+    <InDetailsSlot
+      slot={props.slot}
+      headerRef={props.headerRef}
+      header={{title: TITLES[kind], onBack: props.onBack}}
+      kept={kept}
+    >
+      <FailedLoad size='page' titleAs='h3' title="Couldn't load the details" failure={failure} />
+    </InDetailsSlot>
+  );
+}
 
 type Shown = {
   details: Details | undefined;
@@ -99,7 +127,6 @@ export function DetailsSheet() {
   if (!details) return null;
   const {below = []} = entry.details ?? {};
   const from = detailsNamed(below[below.length - 1]);
-  const Content = DETAILS_CONTENT[details.kind];
   const step = `${name} ${depth}`;
   return (
     <>
@@ -121,21 +148,20 @@ export function DetailsSheet() {
         </StepMovement>
       </HeadedLayer>
       {slot && (
-        <Suspense>
-          <Content
-            key={`${accountId} ${visit}`}
-            id={details.id}
-            open={open}
-            slot={slot}
-            headerRef={headerRef}
-            from={from}
-            onBack={open && from ? steps.back : undefined}
-            onOpen={steps.openFurther}
-            onMoved={steps.rename}
-            onClose={place ? place.close : () => steps.close()}
-            onGone={() => (from ? steps.back() : steps.close())}
-          />
-        </Suspense>
+        <DetailsContent
+          key={`${accountId} ${visit}`}
+          kind={details.kind}
+          id={details.id}
+          open={open}
+          slot={slot}
+          headerRef={headerRef}
+          from={from}
+          onBack={open && from ? steps.back : undefined}
+          onOpen={steps.openFurther}
+          onMoved={steps.rename}
+          onClose={place ? place.close : () => steps.close()}
+          onGone={() => (from ? steps.back() : steps.close())}
+        />
       )}
     </>
   );

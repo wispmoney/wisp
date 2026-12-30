@@ -1,12 +1,9 @@
-import {lazyRouteComponent} from '@tanstack/react-router';
-
+import {lazyCode} from '@/hooks/use-lazy-code';
 import type {DetailsKind} from '@/utils/details-address';
 
-const loadParts = () => import('./details-parts');
+export const DETAILS_PARTS = lazyCode(() => import('./details-parts'));
 
-export const DetailsSheet = lazyRouteComponent(loadParts, 'DetailsSheet');
-
-export const loadDetailsCode = async (kind: DetailsKind) => {
-  const {loadDetailsContent} = await loadParts();
-  await Promise.all([DetailsSheet.preload?.(), loadDetailsContent(kind)]);
+export const preloadDetails = async (kind: DetailsKind) => {
+  const parts = await DETAILS_PARTS.load();
+  await parts?.DETAILS_CONTENT[kind].load();
 };

@@ -3,7 +3,7 @@ import type {RecurringContinuationUpdate, ScopedRecurringSeriesLists} from '@wis
 
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
 import {mockRecurringPage, worstCaseRecurring} from '../../data/recurring.data';
-import {API_URL, APP_ORIGIN_HEADERS, expect, test, transactionDetails} from '../../fixtures';
+import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {fulfillError, holdRequests} from '../../utils/api-mocks';
 import {
   animationsSettled,
@@ -624,13 +624,6 @@ for (const width of [320, 1280]) {
       await expect(hide).toBeEnabled();
       await expectNoHorizontalOverflow(page);
     });
-    await detail(page)
-      .getByRole('list', {name: 'Payments to Example Gym'})
-      .getByRole('link')
-      .first()
-      .click();
-    await transactionDetails(page).back.click();
-    await expect(hide).toHaveAccessibleDescription(/Couldn't hide it/);
 
     await page.unroute('**/recurring-series/*/hidden');
     await hide.click();

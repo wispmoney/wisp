@@ -16,7 +16,7 @@ import {PageMovement} from '@/components/shared/layout/page-movement';
 import {PageStepContext} from '@/components/shared/layout/page-step-context';
 import {PhoneFrameProvider} from '@/components/shared/layout/phone-frame';
 import {AppShell} from '@/components/shell/app-shell';
-import {loadDetailsCode} from '@/components/shell/details/details-code';
+import {preloadDetails} from '@/components/shell/details/details-code';
 import {DetailsHost} from '@/components/shell/details/details-host';
 import {PageLandings} from '@/components/shell/page-landings';
 import {QuickSearchProvider} from '@/components/shell/quick-search-provider';
@@ -41,12 +41,14 @@ export const Route = createRootRouteWithContext<{
   beforeLoad: async ({location, context}) => {
     const {pathname, search, state} = location;
     if (mayMove(search)) {
-      const {placeForDetails} = await import('@/utils/place-for-details');
-      const place = placeForDetails({pathname, search, state}, isWide());
+      const place = await import('@/utils/place-for-details').then(
+        ({placeForDetails}) => placeForDetails({pathname, search, state}, isWide()),
+        () => undefined,
+      );
       if (place) throw redirect({...place, replace: true});
     }
     const details = context.isAuthenticated && detailsIn(pathname, search);
-    if (details) await loadDetailsCode(details.kind);
+    if (details) await preloadDetails(details.kind);
     return {entry: state};
   },
 });

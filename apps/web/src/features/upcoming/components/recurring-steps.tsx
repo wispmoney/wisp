@@ -23,7 +23,6 @@ export type RecurringPlace = {
   listed: number;
   isTable: boolean;
   pressed: PressedPayment | null;
-  failed?: FailedChanges;
 };
 
 declare module '@/hooks/use-shown-entry' {
@@ -31,6 +30,8 @@ declare module '@/hooks/use-shown-entry' {
     recurring?: RecurringPlace;
   }
 }
+
+let lastShown: {key: string; failed: FailedChanges} | undefined;
 
 type RecurringLayer = Pick<LayerProps, 'title' | 'onBack' | 'children'>;
 
@@ -106,13 +107,17 @@ function Session({
   if (isFirstOpen && awaited !== firstAwaited) setFirstAwaited(awaited);
   const loading = usePanelContent(open);
   const payments = usePanelPayments(useGetRecurringPayments(series.key), returned?.listed);
-  const updates = useUpdateRecurringSeries(series, returned?.failed);
+  const updates = useUpdateRecurringSeries(
+    series,
+    returned && lastShown?.key === series.key ? lastShown.failed : undefined,
+  );
   const {trackShown, failures} = updates;
-  const failedNow = (): FailedChanges => ({
-    hidden: failures.hidden.inPlace.text,
-    linked: failures.linked.inPlace.text,
-    cancelled: failures.cancelled.inPlace.text,
-  });
+  const hidden = failures.hidden.inPlace.text;
+  const linked = failures.linked.inPlace.text;
+  const cancelled = failures.cancelled.inPlace.text;
+  useEffect(() => {
+    lastShown = {key: series.key, failed: {hidden, linked, cancelled}};
+  }, [series.key, hidden, linked, cancelled]);
   useEffect(() => trackShown(open), [trackShown, open]);
   const pressedRef = useRef<PressedPayment | null>(returned?.pressed ?? null);
   const points = series.amountKind === 'VARIABLE' ? paymentPoints(series, payments.loaded) : [];
@@ -147,7 +152,6 @@ function Session({
                 listed,
                 isTable,
                 pressed: pressedRef.current,
-                failed: failedNow(),
               };
               onOpenTransaction(id);
             }}
