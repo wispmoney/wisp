@@ -55,10 +55,10 @@ for (const width of [390, 1440])
       'This month',
       '6 months',
       '12 months',
+      'All',
       '2026',
       '2025',
       '2024',
-      'All',
     ]);
     await expect(label).toHaveText('Spent so far, to 5 Nov');
     await expect(amount).toHaveText('€0.00');
@@ -69,7 +69,7 @@ for (const width of [390, 1440])
     await expect(page).toHaveURL(`${GROCERIES}?span=all`);
     await expect(amount).toHaveText('€11,500.00');
     await expect(average).toHaveText('Average month €500.00');
-    await expect(page.getByRole('main')).toContainText('1 Dec 2024 – 5 Nov 2026');
+    await expect(label).toHaveText('Spent so far, 1 Dec 2024 – 5 Nov 2026');
     await expect(chosen).toBeInViewport({ratio: 1});
     const [last, content] = [await boxOf(chosen.locator('span')), await boxOf(region)];
     expect(last.x + last.width).toBeLessThanOrEqual(content.x + content.width);
@@ -81,6 +81,7 @@ for (const width of [390, 1440])
     await tabs.filter({hasText: '6 months'}).click();
     await expect(amount).toHaveText('€2,500.00');
     await expect(chosen).toHaveText('6 months');
+    await expect(label).toHaveText('Spent so far, to 5 Nov');
     expect((await boxOf(region)).y).toBe(before.y);
   });
 
@@ -200,10 +201,10 @@ test('an account that joined later is named under the average with its first day
     'This month',
     '6 months',
     '12 months',
+    'All',
     '2026',
     '2025',
     '2024',
-    'All',
   ]);
 });
 
@@ -371,7 +372,7 @@ test('the chosen accounts come along from Trends, and transactions without an ex
   const groceries = categoryRows(page).filter({hasText: 'Groceries'});
   const amount = (await groceries.getByText(/^€/).first().textContent())!;
   await groceries.getByRole('link').click();
-  await expect(page.getByRole('button', {name: 'Accounts, 1 chosen'})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Filter by account, 1 chosen'})).toBeVisible();
   await expect(categorySpent(page).amount).toHaveText(amount);
 
   await page.goto(`/trends/categories/SHOPPING?span=month&${chosen}`);
@@ -603,15 +604,19 @@ test('with months from the 25th a period reads the same here and on Trends, and 
   await tabs.filter({hasText: '6 months'}).click();
   await expect(bars).toHaveAttribute('aria-valuetext', /^25 Oct – 24 Nov, so far, /);
 
-  for (const [search, name] of [
-    ['period=2026-11-01', '25 Oct – 24 Nov'],
-    ['period=2026-10-01', '25 Sep – 24 Oct'],
-    ['interval=year&period=2026-11-01', '25 Jan 2026 – 24 Jan 2027'],
+  for (const [search, name, spentIn] of [
+    ['period=2026-11-01', '25 Oct – 24 Nov', 'Spent so far, 25 Oct – 5 Nov'],
+    ['period=2026-10-01', '25 Sep – 24 Oct', 'Spent'],
+    [
+      'interval=year&period=2026-11-01',
+      '25 Jan 2026 – 24 Jan 2027',
+      'Spent so far, 25 Jan – 5 Nov',
+    ],
   ]) {
     await page.goto(`/trends?${search}`);
     await expect(shownPeriod(page, name)).toBeVisible();
     await page.goto(`${GROCERIES}?${search}`);
-    await expect(page.getByRole('main').getByText(name, {exact: true}).first()).toBeVisible();
+    await expect(categorySpent(page).label).toHaveText(spentIn);
   }
 });
 
@@ -636,7 +641,7 @@ test('with months from the 25th the years start with the first payment, and the 
   const tabs = categoryPeriods(page).getByRole('tab');
   const chosen = categoryPeriods(page).getByRole('tab', {selected: true});
   await page.goto(GROCERIES);
-  await expect(tabs).toHaveText(['This month', '6 months', '12 months', '2026', '2025', 'All']);
+  await expect(tabs).toHaveText(['This month', '6 months', '12 months', 'All', '2026', '2025']);
 
   await page.evaluate(() => localStorage.removeItem('wisp-offline-cache'));
   let failing = true;
@@ -647,7 +652,7 @@ test('with months from the 25th the years start with the first payment, and the 
   await page.reload();
   const again = page.getByRole('main').getByRole('button', {name: 'Try again'});
   await expect(again).toBeVisible();
-  await expect(tabs).toHaveText(['This month', '6 months', '12 months', '2026', 'All']);
+  await expect(tabs).toHaveText(['This month', '6 months', '12 months', 'All', '2026']);
   failing = false;
   const answers = await holdRequests(page, '**/bank-transactions/spending-pace?**');
   try {

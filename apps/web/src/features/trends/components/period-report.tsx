@@ -6,6 +6,7 @@ import {SidePlace} from '@/components/core/side-place';
 import {heightOf, useMeasured} from '@/components/core/use-measured';
 import {useWide} from '@/components/core/use-wide';
 import {usePageContent} from '@/components/shared/page-status';
+import {useIsOutline} from '@/components/shared/use-outline';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {useSpendingNotes} from '@/features/banking/api/use-spending-notes';
@@ -38,6 +39,7 @@ import {useFiguresAccepted} from '../api/use-figures-accepted';
 import {useIsEarlierBalanceIn} from '../hooks/use-is-earlier-balance-in';
 import {useWaitsForNotes} from '../hooks/use-waits-for-notes';
 import type {TrendsSearch} from '../types/trends-search';
+import {ACCOUNTS_BUTTON} from '../utils/accounts-opener';
 import {currenciesOf, missingRateRooms} from '../utils/missing-rate-rooms';
 import {rememberDeltaRoom, rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
 import {AccountBalances} from './account-balances';
@@ -118,6 +120,7 @@ export function PeriodReport({
 }: PeriodReportProps) {
   const {today} = calendar;
   const wide = useWide();
+  const isOutline = useIsOutline();
   const isMerchantOpen = !search.view && search.merchant !== undefined;
   const {accounts} = choice;
   const {region, appears, reading: readingOf, breakdown} = VIEWS[search.view ?? 'spending'];
@@ -204,14 +207,15 @@ export function PeriodReport({
         Show {name}
       </TextLink>
     ));
-  const mayHaveNotes = !failure && (!nothing || nothing.step !== undefined);
+  const mayHaveNotes = !isTogether && !failure && (!nothing || nothing.step !== undefined);
   useSettledRoom(room, columns, {isSettled: Boolean(nothing), answer: round});
-  const notesAbove = !isTogether && (
+  const notesAbove = (
     <SpendingNotes
       part={PART}
+      allFocus={ACCOUNTS_BUTTON}
       counted={mayHaveNotes ? shown : undefined}
       reachable={mayHaveNotes ? reachable : []}
-      chosen={accounts}
+      chosen={isOutline ? undefined : accounts}
       names={notes.names}
     />
   );

@@ -6,6 +6,7 @@ import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {LoneMessage, MessageAbove} from '@/components/shared/lone-message';
 import {WaitingPage} from '@/components/shared/waiting-message';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
+import {ChoiceInForce} from '@/features/banking/components/spending-notes';
 import {isMessageAlone} from '@/features/banking/utils/page-state';
 import {periodSearch, shownPeriod} from '@/features/banking/utils/shown-period';
 import {MerchantLayer} from '@/features/merchants/components/merchant-layer';
@@ -24,8 +25,10 @@ import {useHistoryMonths} from '../api/use-history-months';
 import {usePrefetchReport} from '../api/use-prefetch-report';
 import {useTrendsState} from '../hooks/use-trends-state';
 import type {TrendsSearch} from '../types/trends-search';
+import {ACCOUNTS_BUTTON} from '../utils/accounts-opener';
 import {merchantRow} from '../utils/merchant-row';
 import {PeriodReport} from './period-report';
+import {PART} from './report-frame';
 import {TrendsHeader, TrendsTitle} from './trends-header';
 import {trendsMessage} from './trends-message';
 import {TrendsOutline} from './trends-outline';
@@ -144,7 +147,10 @@ function TrendsReport({
             <div className='[&_:is(a,button,[role=slider])]:scroll-mt-(--group-top)'>
               <MessageAbove>{message}</MessageAbove>
               {isOutline ? (
-                <TrendsOutline {...report} />
+                <>
+                  <ChoiceInForce part={PART} allFocus={ACCOUNTS_BUTTON} chosen={accounts} />
+                  <TrendsOutline {...report} />
+                </>
               ) : (
                 <div className={cn(!currency.isCurrencyKnown && 'only-bones')}>
                   <PeriodReport {...report} categories={categories} />

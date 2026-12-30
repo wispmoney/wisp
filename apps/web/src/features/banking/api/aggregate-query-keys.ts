@@ -13,10 +13,8 @@ export const dashboardQueryKeys = {
     from: string,
     to: string,
     asOf: string,
-    onlyAccount?: string,
-    accounts?: string[],
-  ) =>
-    ['bank-dashboard', 'balance-trend', interval, from, to, asOf, onlyAccount, accounts] as const,
+    counted: {onlyAccount?: string; accounts?: string[]; carriesOn?: boolean},
+  ) => ['bank-dashboard', 'balance-trend', interval, from, to, asOf, counted] as const,
   scopedBalanceTrend: (interval: string, asOf: string, choice: ReportChoice) =>
     ['bank-dashboard', 'scoped-balance-trend', interval, ...choiceKey(asOf, choice)] as const,
   scopedSources: (interval: string, asOf: string, choice: ReportChoice) =>

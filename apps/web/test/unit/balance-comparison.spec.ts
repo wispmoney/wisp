@@ -33,6 +33,7 @@ const trendOf = (
       })),
     },
   ],
+  knownDays: total === null ? null : {from: date, to: date},
   scope: {
     ...reportScope(date, date, Object.keys(amounts)),
     missingDays: gaps.map((bankAccountId) => ({bankAccountId, from: date, to: date})),

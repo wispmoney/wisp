@@ -14,6 +14,8 @@ export type Measured = Partial<{
   paddingBottom: number;
   marginLeft: number;
   marginTop: number;
+  top: number;
+  left: number;
   marginRight: number;
   backgroundSize: string;
   backgroundClip: string;
@@ -851,10 +853,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'icon-chosen',
       both: {width: 44, height: 44},
       wide: {width: 36, height: 36},
-      light: {color: ACTION.light, backgroundColor: TINT.light},
-      dark: {color: ACTION.dark, backgroundColor: TINT.dark},
-      lightWide: {color: INK.lightWide, backgroundColor: TRANSPARENT.lightWide},
-      darkWide: {color: INK.darkWide, backgroundColor: TRANSPARENT.darkWide},
+      ...paint('color', ACTION),
+    },
+    {
+      sample: 'icon-chosen',
+      part: '::before',
+      both: {top: 4, left: 4, borderRadius: '999px'},
+      wide: {borderRadius: '12px'},
+      ...paint('backgroundColor', TINT),
     },
     {
       sample: 'icon-inverse',
@@ -1424,7 +1430,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: SHEET,
       opener: '[data-bars="Ten years, with how many transactions"] button',
-      part: 'tbody tr:last-child td:last-child',
+      part: 'tbody tr:first-child td:last-child',
       both: {textAlign: 'right'},
       ...paint('color', INK),
     },
@@ -1522,14 +1528,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   'Report notes': [
     {
       sample: '[data-notes="Accounts chosen"]',
-      part: 'p',
-      both: {fontFamily: GEIST, fontSize: 13.44},
-      ...paint('color', INK_SOFT),
-    },
-    {
-      sample: '[data-notes="Accounts chosen"]',
-      part: 'a, button',
-      ...paint('color', ACTION),
+      part: '[data-filter-chip]',
+      both: {fontFamily: GEIST},
+      light: {color: ACTION.light, backgroundColor: TINT.light},
+      dark: {color: ACTION.dark, backgroundColor: TINT.dark},
+      lightWide: {color: ACTION.lightWide, backgroundColor: TINT.lightWide},
+      darkWide: {color: ACTION.darkWide, backgroundColor: TINT.darkWide},
     },
     {
       sample: SHEET,
@@ -2655,6 +2659,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {marginLeft: -13, height: 66},
       wide: {marginLeft: -12, height: 58},
     },
+    {sample: 'tabs-earlier', part: ':scope > div', both: {height: 32}, wide: {height: 28}},
     {sample: 'tabs-strip', part: ':scope > div', both: {height: 32}, wide: {height: 28}},
     {
       sample: 'tabs-wrap',
@@ -4075,7 +4080,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'chip-whole', both: {height: 40, borderRadius: '22px'}},
     {sample: 'chip-waiting', both: {height: 40, borderRadius: '22px'}},
-    {sample: 'chip', part: 'button', both: {paddingLeft: 14, paddingTop: 6}},
+    {sample: 'chip', part: '[data-report-opener]', both: {paddingLeft: 14, paddingTop: 6}},
     {sample: 'chip-line', part: '.chip-line', both: {height: 48}, wide: {height: 136}},
     {
       sample: 'chip-line',

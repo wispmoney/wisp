@@ -7,8 +7,10 @@ import {
   unknownIn,
   withoutRate,
 } from '@/features/banking/utils/known-accounts';
-import type {ReadingDay} from '@/features/banking/utils/reading-days';
+import {ownerMonthStart} from '@/features/banking/utils/owner-months';
+import {type ReadingDay, lastCovered} from '@/features/banking/utils/reading-days';
 import {toCents} from '@/utils/money';
+import {localDate} from '@/utils/month';
 
 export type CountedAccount = {id: string; currency: string; amountNow: number | null};
 export type BalanceNow = {cents: number; currency: string};
@@ -61,7 +63,8 @@ function historyStarts({periods, scope}: ScopedBankBalanceTrend) {
       ?.end;
   return (id: string) => {
     if (!scope.bankAccountIds.includes(id) || isEmpty(id)) return firstKnown(id);
-    return scope.newAccounts.find((one) => one.bankAccountId === id)?.coveredFrom ?? '';
+    const starts = [...scope.newAccounts, ...scope.laterAccounts];
+    return starts.find((one) => one.bankAccountId === id)?.coveredFrom ?? '';
   };
 }
 
@@ -86,12 +89,10 @@ export function balanceReadings(
   {
     counted,
     now,
-    coveredThrough,
     runningSince,
   }: {
     counted: CountedAccount[];
     now?: BalanceNow;
-    coveredThrough?: string | null;
     runningSince?: string;
   },
 ) {
@@ -99,6 +100,7 @@ export function balanceReadings(
     ? lineCurrency(trend, counted, now)
     : {currency: null, isOwn: false};
   const startOf = trend && historyStarts(trend);
+  const coveredThrough = trend?.scope.heldBackBy[0]?.coveredThrough;
   const countedIds = counted.map(({id}) => id);
   const all = (trend?.periods ?? []).map((period): Point => {
     const accounts = balancesOf(period, countedIds);
@@ -145,6 +147,7 @@ export function balanceReadings(
   const days = points.map((point) =>
     isCompared(point) ? {...point.day, compared: start!.day.through} : point.day,
   );
+  const covered = lastCovered(days);
   const change = (compared: number | null) =>
     compared === null || !start ? undefined : {cents: compared, since: start.day.date};
 
@@ -175,12 +178,13 @@ export function balanceReadings(
     currency,
     days,
     mostToSay: Math.max(Math.abs(now?.cents ?? 0), ...changes),
+    covered,
     since: start?.day.date,
     noRateAfter,
     atRest,
     on: ({date, through, compared, carriedFrom}: BalanceLineDay): BalanceReading => ({
       date: carriedFrom ?? date,
-      cents: through,
+      cents: carriedFrom && covered ? covered.through : through,
       currency,
       change: carriedFrom ? undefined : change(compared),
       noDataAfter: carriedFrom,
@@ -194,6 +198,24 @@ export const countedAccounts = (shown: AccountEntry[]): CountedAccount[] =>
     currency: account.currency,
     amountNow: accountBalance(account)?.amount ?? null,
   }));
+
+export const isKnownFromToday = (
+  {connection}: AccountEntry,
+  coveredFrom: string | null | undefined,
+  today: string,
+) => coveredFrom === today && localDate(new Date(connection.createdAt)) === today;
+
+export type LineLength = 'line' | 'by-day' | 'one-day';
+
+export function lineLength(
+  {knownDays}: Pick<ScopedBankBalanceTrend, 'knownDays'>,
+  {startDay, dailyFrom}: {startDay: number; dailyFrom: string},
+): LineLength {
+  const {from, to} = knownDays ?? {};
+  if (!from || !to || from === to) return 'one-day';
+  const isInOneMonth = ownerMonthStart(from, startDay) === ownerMonthStart(to, startDay);
+  return isInOneMonth && from >= dailyFrom ? 'by-day' : 'line';
+}
 
 export const hasLineOf = (trend: ScopedBankBalanceTrend, counted: CountedAccount[]) =>
   balanceReadings(trend, {counted}).days.some(({known}) => known);

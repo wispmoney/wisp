@@ -15,7 +15,7 @@ import {opensNewTab} from '@/utils/opens-new-tab';
 
 import type {ReadDay} from '../hooks/use-read-day';
 import {onlyDay} from '../utils/line-room';
-import {type ReadingDay, lastCoveredPeriod} from '../utils/reading-days';
+import {type ReadingDay, lastCoveredPeriod, placesOf} from '../utils/reading-days';
 import {DayByDay, type DayLinks, type DayNames} from './day-by-day';
 import {DayLine, type LineRoom, NothingOn} from './day-line';
 
@@ -86,17 +86,20 @@ export function ReadingLine({
   const opensDay = linked?.known && !isSaid && (words.only !== undefined || linked.only !== null);
 
   const [points, roomPoints] = useMemo(() => {
-    const pointsOf = (all: ReadingDay[]) =>
-      all.map(({date, through, compared, lacksRate, carriedFrom}) => ({
+    const pointsOf = (all: ReadingDay[]) => {
+      const places = placesOf(all, periodStart);
+      return all.map(({date, through, compared, lacksRate, carriedFrom}, index) => ({
         key: date,
+        place: places[index],
         label: nameOf(date),
         value: through,
         isBlank: lacksRate,
-        carriedFrom: carriedFrom && nameOf(carriedFrom),
+        isCarried: carriedFrom !== undefined,
         compared: drawsCompared ? compared : undefined,
       }));
+    };
     return [pointsOf(days), pointsOf(roomFor)] as const;
-  }, [days, roomFor, nameOf, drawsCompared]);
+  }, [days, roomFor, nameOf, drawsCompared, periodStart]);
 
   const chartOf = () => {
     if (!hasNoChart && !isLoading && currency && days.length > 0)

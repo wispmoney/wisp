@@ -101,9 +101,9 @@ Two prices that each keep a rhythm at the same time are two series: a phone plan
 
 **Varying** (`variableAmounts`). The median and range of the last `RECENT_PAYMENTS`. A bill is higher than usual when its latest payment is more than `HIGHER_THAN_USUAL` above every other recent one, with at least `MIN_USUAL_PAYMENTS` to compare with.
 
-**Per month.** The shown amount spread over the rhythm. A varying monthly series paid this month costs that payment.
-
 **Per year.** The shown amount times the payments in a year.
+
+**Per month.** A twelfth of that, whatever was paid this month.
 
 Neither is known until every payment is converted.
 

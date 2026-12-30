@@ -40,7 +40,7 @@ for (const width of [320, 1000])
     });
     const page = await context.newPage();
     await openCatalogue(page, {sections: ['tabs']});
-    for (const sample of ['tabs', 'tabs-wrap', 'tabs-pairs', 'tabs-strip'])
+    for (const sample of ['tabs', 'tabs-wrap', 'tabs-pairs', 'tabs-strip', 'tabs-earlier'])
       await expectPressableAcross44px(
         page.locator(`[data-sample="${sample}"]`).getByRole('tablist'),
       );

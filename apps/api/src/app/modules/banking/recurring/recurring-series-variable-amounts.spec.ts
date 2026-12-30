@@ -399,12 +399,12 @@ describe('detectRecurringSeries', () => {
 				amountKind: 'VARIABLE',
 				typicalAmount: '5.00',
 				latestAmount: '36.00',
-				monthlyEquivalent: 3600n,
+				monthlyEquivalent: 500n,
 				flags: ['HIGHER_THAN_USUAL'],
 			}),
 		]);
 		expect(shown(10, ['35.80'])).toEqual([
-			expect.objectContaining({typicalAmount: '5.00', monthlyEquivalent: 3580n, flags: []}),
+			expect.objectContaining({typicalAmount: '5.00', monthlyEquivalent: 500n, flags: []}),
 		]);
 		const small = ['2.00', '2.40', '2.00', '2.20', '4.50'].map((amount, index) =>
 			payment(isoMonth(2026, 3 + index, 9), amount, {merchantKey: 'EXPENSE:example small bill'}),
@@ -413,7 +413,7 @@ describe('detectRecurringSeries', () => {
 			expect.objectContaining({amountKind: 'FIXED', typicalAmount: '4.50', flags: []}),
 		]);
 		expect(shown(10, ['6.50'])).toEqual([
-			expect.objectContaining({typicalAmount: '5.00', monthlyEquivalent: 650n, flags: []}),
+			expect.objectContaining({typicalAmount: '5.00', monthlyEquivalent: 500n, flags: []}),
 		]);
 	});
 
@@ -426,7 +426,7 @@ describe('detectRecurringSeries', () => {
 				cadence: 'MONTHLY',
 				amountKind: 'VARIABLE',
 				typicalAmount: '83.00',
-				monthlyEquivalent: 8830n,
+				monthlyEquivalent: 8300n,
 				flags: [],
 			}),
 		]);
@@ -495,11 +495,11 @@ describe('detectRecurringSeries', () => {
 			});
 		});
 
-		it('counts this month at what was paid once its payment is in, and a year at the usual amount', () => {
+		it('costs the usual amount a month and twelve times that a year, before and after this month’s payment', () => {
 			const rows = bill(['61.00', '95.00', '48.00', '120.00', '77.00', '140.00']);
 
 			expect(detectRecurringSeries(rows, '2026-06-20')).toEqual([
-				expect.objectContaining({typicalAmount: '86.00', monthlyEquivalent: 14000n, yearlyEquivalent: 103200n}),
+				expect.objectContaining({typicalAmount: '86.00', monthlyEquivalent: 8600n, yearlyEquivalent: 103200n}),
 			]);
 			expect(detectRecurringSeries(rows, '2026-07-02')).toEqual([
 				expect.objectContaining({typicalAmount: '86.00', monthlyEquivalent: 8600n, yearlyEquivalent: 103200n}),

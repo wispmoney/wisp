@@ -345,11 +345,11 @@ test('Back from another period, other accounts and the other tab returns to the 
   await page.goBack();
   await expect(label).toHaveText('Spent, to 1 Mar');
 
-  await page.getByRole('button', {name: 'Accounts, all'}).click();
+  await page.getByRole('button', {name: 'Filter by account'}).click();
   const accounts = page.getByRole('dialog', {name: 'Accounts'});
   await accounts.getByRole('button', {name: /^Example Savings/}).click();
   await accounts.getByRole('button', {name: /^Show/}).click();
-  await expect(page.getByRole('button', {name: 'Accounts, 1 chosen'})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Filter by account, 1 chosen'})).toBeVisible();
   await expect(label).toHaveText('Spent');
   await page.goBack();
   await expect(label).toHaveText('Spent, to 1 Mar');

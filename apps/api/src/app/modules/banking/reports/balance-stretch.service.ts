@@ -17,7 +17,7 @@ import {type CoveredBlock, type DayBalance, countBackOverCoveredDays, joinCovere
 
 type BalanceOwner = Pick<Account, 'id' | 'timeZone'>;
 
-type AccountStretch = {bankAccountId: BankAccount['id']; through: string; amount: string | null};
+export type AccountStretch = {bankAccountId: BankAccount['id']; through: string; amount: string | null};
 
 type ReportedAccount = Pick<
 	BankAccount,

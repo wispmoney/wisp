@@ -4,6 +4,7 @@ import {
 	type BankTransactionCashFlowFilterValue,
 	type BankTransactionCategorizationStatus,
 	type BankTransactionCategory,
+	type BankTransactionCategoryFilterValue,
 	type BankTransactionCategoryStatusFilterValue,
 	type BankTransactionFilter,
 	type CashFlowInterval,
@@ -12,6 +13,8 @@ import {
 	searchedDay,
 } from '@wisp/contracts';
 import {Brackets, type ObjectLiteral, type Repository, SelectQueryBuilder} from 'typeorm';
+
+import {addDays} from '@core/time/days';
 
 import {BANK_TRANSACTION_FINANCIAL_EVENT_TYPES} from '../bank-transaction-financial-event';
 import {sqlFinancialEvent, sqlHiddenAccount, sqlInternalMovement, sqlPending} from '../bank-transaction-row-rules';
@@ -138,6 +141,21 @@ export async function findFirstTransactionDate(
 		.select(`to_char(MIN("transaction"."date"), 'YYYY-MM-DD')`, 'first')
 		.getRawOne<{first: string | null}>();
 	return row?.first ?? null;
+}
+
+export async function findCategoriesSpentBefore(
+	repository: Repository<BankTransaction>,
+	accountId: string,
+	start: string,
+	bankAccountIds?: Report['bankAccountIds'],
+): Promise<ReadonlySet<BankTransactionCategoryFilterValue>> {
+	const query = createOwnerScopedQuery(repository, accountId, bankAccountIds);
+	applyBankTransactionFilters(query, {date: {to: addDays(start, -1)}, cashFlows: ['SPENDING']});
+	const rows = await query
+		.select(SQL_CATEGORY_KEY, 'category')
+		.distinct()
+		.getRawMany<{category: BankTransactionCategoryFilterValue}>();
+	return new Set(rows.map(({category}) => category));
 }
 
 export function filterDates(filter: BankTransactionFilter | undefined) {

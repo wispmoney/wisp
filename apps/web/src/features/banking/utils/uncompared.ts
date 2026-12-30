@@ -1,7 +1,7 @@
 import type {ReportScope} from '@wisp/contracts';
 
 import type {ReadingDays} from './reading-days';
-import type {MissingRuns} from './scope-notes';
+import {type MissingRuns, type PartlyCovered, joinedInside} from './scope-notes';
 
 export type Uncompared =
   | 'waiting'
@@ -9,14 +9,14 @@ export type Uncompared =
   | 'only-the-total'
   | 'too-little-history'
   | 'no-balance'
-  | {missingDays: MissingRuns; on?: string; opens?: boolean}
+  | (PartlyCovered & {missingDays: MissingRuns; opens?: boolean})
   | {missingRate: string};
 
 export function uncomparedIn(
   comparison: ReadingDays['comparison'],
-  {missingDays}: Pick<ReportScope, 'missingDays'>,
+  scope: ReportScope,
 ): Uncompared | undefined {
   if (comparison === 'compared') return undefined;
   if (comparison !== 'missing-days') return 'too-little-history';
-  return {missingDays};
+  return {missingDays: scope.missingDays, newAccounts: joinedInside(scope)};
 }

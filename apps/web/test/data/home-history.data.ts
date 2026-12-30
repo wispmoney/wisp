@@ -225,6 +225,10 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
     baseCurrency: 'EUR',
     interval: 'month',
     periods: trendPeriods,
+    knownDays: {
+      from: `${firstMonth}-01`,
+      to: trendPeriods[trendPeriods.length - 1]?.end ?? `${firstMonth}-01`,
+    },
     scope: homeScope(`${firstMonth}-01`, trendPeriods[trendPeriods.length - 1]?.end ?? null),
   };
   const flow: ScopedBankTransactionCashFlow = {
@@ -332,6 +336,7 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
   const dayEnds = (from: string, to: string, asOf: string): ScopedBankBalanceTrend => ({
     baseCurrency: 'EUR',
     interval: 'day',
+    knownDays: {from: `${firstMonth}-01`, to},
     scope: homeScope(from, to),
     periods: days(from, to).map((day) => {
       const total = money(
@@ -804,6 +809,7 @@ export function homeStandsOut(): ScopedStandsOut {
         spending: '310.00',
         usual: '190.00',
         through: '2026-11-05',
+        isNew: false,
       },
       {
         kind: 'PRICE_RISE',

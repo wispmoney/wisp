@@ -29,6 +29,14 @@ export function standsOutWords(
     case 'CATEGORY_ABOVE':
     case 'CATEGORY_BELOW': {
       const spent = toCents(item.spending);
+      const soFar = `So far, to ${shortDate(item.through, now)}`;
+      if (item.isNew) {
+        const title = `${categoryLabel(item.category)} is new this month`;
+        return {
+          title: unlessHidden(`${title}: ${wholeCents(spent, currency)}`, title),
+          detail: soFar,
+        };
+      }
       const usual = toCents(item.usual);
       const gap = wholeCents(Math.abs(spent - usual), currency);
       const side = item.kind === 'CATEGORY_ABOVE' ? 'above' : 'below';
@@ -39,7 +47,7 @@ export function standsOutWords(
         ),
         detail: unlessHidden(
           `${wholeCents(spent, currency)} so far${DOT}usually ${wholeCents(usual, currency)} by ${shortDate(item.through, now)}`,
-          `So far, to ${shortDate(item.through, now)}`,
+          soFar,
         ),
       };
     }

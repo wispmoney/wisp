@@ -80,7 +80,7 @@ import {RecurringSnapshot} from './recurring-snapshot.entity';
 
 const REFUND = 'REFUND' satisfies BankTransactionCategory;
 // apps/api/docs/recurring-detection.md, "When the stored result is reused": any change to detection output or `toPayload` raises this version.
-export const RECURRING_DETECTION_RULES_VERSION = '20';
+export const RECURRING_DETECTION_RULES_VERSION = '21';
 const UPCOMING_COUNT = 3;
 const CHANGE_NOTES_FOLDED_AFTER = 32;
 const HISTORY_VERSION_SQL = `md5(concat_ws('|',
@@ -131,7 +131,7 @@ type Continuation = {
 };
 
 // JSON: has no bigint.
-const CENTS_FIELDS = ['usualMonthlyEquivalent', 'usualBaseAmount', 'paidMonthlyEquivalent'] as const;
+const CENTS_FIELDS = ['usualBaseAmount'] as const;
 type CentsField = (typeof CENTS_FIELDS)[number];
 type StoredSeries = Omit<UndatedRecurringSeries, CentsField> & {[field in CentsField]: string | null} & {
 	retail: boolean;

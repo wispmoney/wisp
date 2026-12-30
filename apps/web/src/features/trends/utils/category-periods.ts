@@ -10,10 +10,10 @@ import {datedRangeLabel} from '@/utils/day-labels';
 import {HISTORY_YEARS} from '@/utils/history';
 
 import type {CategorySearch} from '../types/trends-search';
+import type {CategoryFigures} from './category-figures';
 
 export type CategoryPeriod = {
   key: string;
-  name: string;
   start: string;
   end: string;
   opened: ShownPeriod | undefined;
@@ -22,6 +22,7 @@ export type CategoryPeriod = {
 type PeriodChoice = {
   key: string;
   label: string;
+  spokenLabel?: string;
   search: Pick<CategorySearch, 'span' | 'interval' | 'period' | 'to'>;
 };
 
@@ -32,11 +33,8 @@ const SPANS = [
   {key: '6m', label: '6 months'},
   {key: '12m', label: '12 months'},
 ] as const;
-const LONG_SPANS = {
-  '6m': 'the last 6 months',
-  '12m': 'the last 12 months',
-  all: 'any month',
-} as const;
+const MOST_YEARS = 5;
+const YEARS_BESIDE_EARLIER = 4;
 
 const NOT_A_SPAN = {span: undefined};
 const NOT_A_PERIOD = {interval: undefined, period: undefined, to: undefined};
@@ -50,23 +48,23 @@ function openedPeriod(search: CategorySearch, calendar: Calendar) {
   return opened.interval === (search.interval ?? 'month') ? opened : undefined;
 }
 
+function longestStart(calendar: Calendar) {
+  const {start} = shownPeriod({interval: 'year', period: calendar.today}, calendar);
+  return monthsAfter(start, -12 * (HISTORY_YEARS - 1), calendar.startDay);
+}
+
 export function categoryPeriod(search: CategorySearch, calendar: Calendar): CategoryPeriod {
   const thisMonth = shownPeriod({}, calendar);
   const opened = openedPeriod(search, calendar);
   const isThisMonth = opened?.interval === 'month' && opened.start === thisMonth.start;
   if (opened && !isThisMonth) {
     const key = opened.interval === 'year' ? yearKey(opened) : 'opened';
-    return {key, name: opened.name, start: opened.start, end: opened.end, opened};
+    return {key, start: opened.start, end: opened.end, opened};
   }
   const span = opened ? 'month' : (search.span ?? USUAL_SPAN);
-  if (span === 'month')
-    return {key: span, name: thisMonth.name, ...daysOf(thisMonth), opened: thisMonth};
-  const long = {key: span, name: LONG_SPANS[span], end: thisMonth.end, opened: undefined};
-  if (span === 'all') {
-    const thisYear = shownPeriod({interval: 'year', period: calendar.today}, calendar);
-    const yearsBack = 12 * (HISTORY_YEARS - 1);
-    return {...long, start: monthsAfter(thisYear.start, -yearsBack, calendar.startDay)};
-  }
+  if (span === 'month') return {key: span, ...daysOf(thisMonth), opened: thisMonth};
+  const long = {key: span, end: thisMonth.end, opened: undefined};
+  if (span === 'all') return {...long, start: longestStart(calendar)};
   let first = thisMonth;
   for (let month = 1; month < MONTHS[span]; month++) first = besidePeriod(first, -1, calendar);
   return {...long, start: first.start};
@@ -86,7 +84,7 @@ export function periodChoices(
   {key, opened}: CategoryPeriod,
   firstDate: string,
   calendar: Calendar,
-): PeriodChoice[] {
+): {shown: PeriodChoice[]; earlier: PeriodChoice[]} {
   const years: PeriodChoice[] = [];
   let year = shownPeriod({interval: 'year', period: calendar.today}, calendar);
   while (year.end >= firstDate) {
@@ -102,18 +100,35 @@ export function periodChoices(
     label,
     search: {...NOT_A_PERIOD, span: key === USUAL_SPAN ? undefined : key},
   }));
-  const all = {key: 'all', label: 'All', search: {...NOT_A_PERIOD, span: 'all' as const}};
-  const choices = [...spans, ...years, all];
-  if (!opened || choices.some((choice) => choice.key === key)) return choices;
-  return [
-    {key, label: opened.name, search: {...NOT_A_SPAN, ...periodSearch(opened.query)}},
-    ...choices,
-  ];
+  const reachesAll = firstDate >= longestStart(calendar);
+  const all = {
+    key: 'all',
+    label: reachesAll ? 'All' : `${HISTORY_YEARS} years`,
+    spokenLabel: reachesAll ? undefined : `Last ${HISTORY_YEARS} years`,
+    search: {...NOT_A_PERIOD, span: 'all' as const},
+  };
+  const besides = years.length > MOST_YEARS ? YEARS_BESIDE_EARLIER : MOST_YEARS;
+  const [shown, earlier] = [[...spans, all, ...years.slice(0, besides)], years.slice(besides)];
+  const isOffered = [...shown, ...earlier].some((choice) => choice.key === key);
+  const own = opened &&
+    !isOffered && {
+      key,
+      label: opened.name,
+      search: {...NOT_A_SPAN, ...periodSearch(opened.query)},
+    };
+  return {shown: own ? [own, ...shown] : shown, earlier};
 }
 
-export const datesShown = (
-  from: string,
+const MONTHS_IN_A_YEAR = 12;
+
+export function datesUnsaid(
+  {from, by, bars}: Pick<CategoryFigures, 'from' | 'by' | 'bars'>,
   through: string,
-  {opened}: Pick<CategoryPeriod, 'opened'>,
-  today: string,
-) => opened?.name ?? datedRangeLabel(from, through, today);
+  {key, opened}: Pick<CategoryPeriod, 'key' | 'opened'>,
+  {today, startDay}: Calendar,
+) {
+  const isNamedInTab = key === 'opened' || (opened !== undefined && startDay === 1);
+  const areMonthsClear =
+    startDay === 1 && by === 'month' && bars.length > 1 && bars.length <= MONTHS_IN_A_YEAR;
+  return isNamedInTab || areMonthsClear ? undefined : datedRangeLabel(from, through, today);
+}

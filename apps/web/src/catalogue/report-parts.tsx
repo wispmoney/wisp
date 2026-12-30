@@ -11,11 +11,15 @@ import {Button} from '@/components/core/button';
 import {DataTable, TableBones} from '@/components/core/data-table';
 import {Meter, ShareBar} from '@/components/core/meter';
 import {AccountChooser} from '@/features/banking/components/account-chooser';
+import {CoverNote} from '@/features/banking/components/cover-note';
 import {PeriodChooser} from '@/features/banking/components/period-chooser';
 import {ReportNotes} from '@/features/banking/components/report-notes';
+import {DELTA} from '@/features/banking/components/spending-comparison';
+import {accountsLabel} from '@/features/banking/utils/filter-label';
 import type {ReportAccount} from '@/features/banking/utils/report-account';
 import type {ScopeNotes} from '@/features/banking/utils/scope-notes';
 import {HttpError} from '@/utils/api';
+import {cn} from '@/utils/cn';
 import {rangeLabel} from '@/utils/day-labels';
 import {centsMoney} from '@/utils/money';
 
@@ -58,7 +62,7 @@ function carriedOn(points: LinePoint[]) {
   const lastCovered = points[LAST_COVERED];
   return points.map((point, index) =>
     lastCovered && index > LAST_COVERED
-      ? {...point, value: lastCovered.value, carriedFrom: lastCovered.label}
+      ? {...point, value: lastCovered.value, isCarried: true}
       : point,
   );
 }
@@ -128,7 +132,7 @@ function LineSpecimen({
   const at = read ?? rest;
   const point = points[at];
   const amount = typeof point?.value === 'number' ? centsMoney(point.value, 'EUR') : 'no data';
-  const said = point?.carriedFrom ? `no data after ${point.carriedFrom}` : amount;
+  const said = point?.isCarried ? `no data after ${points[LAST_COVERED]?.label}` : amount;
   return (
     <LineChart
       points={points}
@@ -447,6 +451,7 @@ const ACCOUNTS: ReportAccount[] = [
   {id: 'card', name: 'Shared card', bankName: null, currency: 'EUR', freshness: 'Imported'},
   {id: 'long', name: LONG_NAME, bankName: null, currency: 'EUR', freshness: 'Imported'},
 ];
+const ACCOUNT_NAMES = new Map(ACCOUNTS.map(({id, name}) => [id, name]));
 const nameOf = (id: string) => ACCOUNTS.find((account) => account.id === id)!.name;
 const nothing = () => undefined;
 const TODAY = '2026-10-12';
@@ -457,7 +462,8 @@ const NO_NOTES: ScopeNotes = {
   outOfDate: [],
 };
 const NOTES: {state: string; notes: ScopeNotes}[] = [
-  {state: 'Accounts chosen', notes: {...NO_NOTES, chosen: ['daily', 'savings']}},
+  {state: 'One account chosen', notes: {...NO_NOTES, chosen: ['long']}},
+  {state: 'Accounts chosen', notes: {...NO_NOTES, chosen: ['daily', 'savings', 'card', 'long']}},
   {
     state: 'One account behind, one out of date',
     notes: {
@@ -491,6 +497,27 @@ const NOTES: {state: string; notes: ScopeNotes}[] = [
       others: ['savings'],
     },
   },
+];
+
+const started = (bankAccountId: string) => ({bankAccountId, coveredFrom: '2026-10-03'});
+const withoutDays = (bankAccountId: string) => ({
+  bankAccountId,
+  from: '2026-10-05',
+  to: '2026-10-06',
+});
+const COVERS = [
+  {
+    state: 'Accounts that started later and accounts without some days, one of them both',
+    newAccounts: [started('savings'), started('long')],
+    missingDays: [withoutDays('daily'), withoutDays('long')],
+  },
+  {
+    state: 'One account that started later and lacks some days',
+    newAccounts: [started('long')],
+    missingDays: [withoutDays('long')],
+  },
+  {state: 'Accounts that started later', newAccounts: [started('savings'), started('long')]},
+  {state: 'Accounts without some days', missingDays: [withoutDays('daily'), withoutDays('long')]},
 ];
 
 function PeriodSpecimen() {
@@ -721,6 +748,13 @@ export function ReportParts() {
               failure={{error: new HttpError(500, 'Unavailable'), retry: nothing}}
             />
           </Specimen>
+          {COVERS.map(({state, ...covered}) => (
+            <Specimen key={state} state={state}>
+              <p data-cover={state} className={cn(DELTA, 'text-pretty')}>
+                <CoverNote names={nameOf} {...covered} />
+              </p>
+            </Specimen>
+          ))}
           {NOTES.map(({state, notes}) => (
             <Specimen key={state} state={state}>
               <div data-notes={state}>
@@ -728,7 +762,12 @@ export function ReportParts() {
                   names={nameOf}
                   shown={notes}
                   reachable={[]}
-                  choice={{showAll: link, onShowAll: nothing, onLeaveOut: nothing}}
+                  choice={{
+                    labelOf: (ids) => accountsLabel(ids, ACCOUNT_NAMES),
+                    onEdit: nothing,
+                    onShowAll: nothing,
+                    onLeaveOut: nothing,
+                  }}
                 />
               </div>
             </Specimen>

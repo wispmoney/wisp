@@ -408,6 +408,7 @@ describe('Bank transaction summary', () => {
 				heldBackBy: [{bankAccountId, coveredThrough: '2026-09-30'}],
 				outOfDate: [],
 				newAccounts: [],
+				laterAccounts: [],
 				missingDays: [],
 			},
 		});

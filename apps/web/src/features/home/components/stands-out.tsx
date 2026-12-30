@@ -1,5 +1,5 @@
 import type {StandsOutItem, StandsOut as StandsOutResponse} from '@wisp/contracts';
-import {ArrowUpRight, Receipt, Repeat, TrendingDown, TrendingUp} from 'lucide-react';
+import {ArrowUpRight, Repeat, ShoppingCart, TrendingDown, TrendingUp} from 'lucide-react';
 
 import {MoneyWords} from '@/components/core/figure';
 import {RowLink} from '@/components/core/row';
@@ -20,7 +20,7 @@ const END = {
   PRICE_RISE: {icon: <ArrowUpRight />, iconTone: 'negative'},
   NEW_SERIES: {icon: <Repeat />, iconTone: 'quiet'},
   CATEGORY_BELOW: {icon: <TrendingDown />, iconTone: 'positive'},
-  ONE_OFF: {icon: <Receipt />, iconTone: 'quiet'},
+  ONE_OFF: {icon: <ShoppingCart />, iconTone: 'quiet'},
 } as const;
 
 export function StandsOut({standsOut, now}: {standsOut: StandsOutResponse; now: number}) {

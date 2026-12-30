@@ -26,6 +26,7 @@ import {type FigureText, longestOf} from '@/utils/figure-text';
 import {centsMoney} from '@/utils/money';
 
 import {usePrefetchSpending} from '../api/use-home-reads';
+import {ALL_FOCUS} from '../utils/all-focus';
 import {type CountedDays, type PeriodDays, countedDays} from '../utils/counted-days';
 import type {HomeSearch} from '../utils/home-search';
 import type {RoomKey} from '../utils/section-counts';
@@ -119,6 +120,7 @@ export function SpendingPanel({
       <RememberedRoom as={remembersAs.notes} isRemembered={isRemembered} height={rooms.notes}>
         <SpendingNotes
           part='spending'
+          allFocus={ALL_FOCUS}
           counted={failed || hasNoneAtAll ? undefined : shown}
           reachable={failed || hasNoneAtAll ? [] : reachable}
           chosen={search.accounts}

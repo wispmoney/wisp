@@ -1,6 +1,6 @@
 import {BANK_TRANSACTION_UNCATEGORIZED} from '@wisp/contracts';
 
-import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
+import {useAccountsLabel} from '@/features/banking/api/use-accounts-label';
 import {useGetTags} from '@/features/banking/api/use-notes-and-tags';
 import {useSeriesDirection} from '@/features/banking/api/use-series-direction';
 import {
@@ -16,6 +16,7 @@ import {
   CATEGORY_STATUS_LABELS,
   isFilterSet,
 } from '@/features/banking/utils/drill-filters';
+import {type ChipLabel, oneLabel, severalLabel} from '@/features/banking/utils/filter-label';
 import {formatBankTransactionCategorySource} from '@/features/banking/utils/formatters';
 import {recurringName} from '@/features/banking/utils/recurring-format';
 import type {Calendar} from '@/features/banking/utils/shown-period';
@@ -27,35 +28,21 @@ import {datedDayLabel, hasFourDigitYear} from '@/utils/day-labels';
 
 export type BankTransactionFilterKey = (typeof BANK_TRANSACTION_FILTER_KEYS)[number];
 
-export type FilterLabel = {
+export type FilterLabel = ChipLabel & {
   key: BankTransactionFilterKey;
-  label: string;
-  full: string;
   name?: string;
   isWaiting?: boolean;
 };
 
 const one = (key: BankTransactionFilterKey, label: string): FilterLabel => ({
   key,
-  label,
-  full: label,
+  ...oneLabel(label),
 });
 
-function several(
+const several = (
   key: BankTransactionFilterKey,
-  names: string[],
-  count: number,
-  [singular, plural]: [string, string],
-): FilterLabel {
-  const [first, ...rest] = names;
-  if (!first || names.length < count)
-    return one(key, count === 1 ? `One ${singular}` : `${count} ${plural}`);
-  return {
-    key,
-    label: rest.length > 0 ? `${first} +${rest.length}` : first,
-    full: names.join(', '),
-  };
-}
+  ...names: Parameters<typeof severalLabel>
+): FilterLabel => ({key, ...severalLabel(...names)});
 
 function dateLabel(range: NonNullable<BankTransactionFilterParams['date']>, calendar: Calendar) {
   const preset = findDateFilterPreset(range, calendar);
@@ -72,7 +59,7 @@ export function useBankTransactionFilterLabels(
   listed?: Parameters<typeof useSeriesDirection>[2],
 ) {
   const startDay = useMonthStartDay();
-  const {accounts} = useActiveBankAccounts();
+  const labelOfAccounts = useAccountsLabel();
   const reportingCurrency = useReportingCurrency().data?.currency;
   const currency = reportingCurrency ?? 'main currency';
   const {tags} = useGetTags();
@@ -108,16 +95,7 @@ export function useBankTransactionFilterLabels(
       ),
     );
   if (filters.bankAccountIds?.length)
-    chips.push(
-      several(
-        'bankAccountIds',
-        accounts
-          .filter((account) => filters.bankAccountIds!.includes(account.id))
-          .map(({name}) => name),
-        filters.bankAccountIds.length,
-        ['bank account', 'bank accounts'],
-      ),
-    );
+    chips.push({key: 'bankAccountIds', ...labelOfAccounts(filters.bankAccountIds)});
   if (filters.categorySources?.length)
     chips.push(
       several(

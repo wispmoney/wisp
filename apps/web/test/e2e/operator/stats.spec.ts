@@ -177,7 +177,7 @@ const secondWeek = async (page: Page) => {
 const reading = (page: Page) => page.locator('[data-chart-reading]');
 const SECOND_WEEK = 'Week of 14 Sep Sign-ups 11 Activated 6 Activated so far 15';
 
-test('a week the mouse points at or presses is read above the chart, keys walk the weeks, and Week by week lists them all', async ({
+test('a week the mouse points at or presses is read above the chart, keys walk the weeks, and Week by week lists them all from the newest', async ({
   page,
   freshAccount: _account,
 }) => {
@@ -199,12 +199,12 @@ test('a week the mouse points at or presses is read above the chart, keys walk t
   await page.getByRole('button', {name: 'Week by week'}).click();
   await expect(page.getByRole('dialog').getByRole('table').getByRole('row')).toHaveText([
     'WeekSign-upsActivatedActivated so far',
-    '7 Sep1899',
-    '14 Sep11615',
-    '21 Sep6318',
-    '28 Sep7523',
-    '5 Oct7427',
     '12 Oct, so far5128',
+    '5 Oct7427',
+    '28 Sep7523',
+    '21 Sep6318',
+    '14 Sep11615',
+    '7 Sep1899',
   ]);
 });
 

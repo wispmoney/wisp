@@ -370,7 +370,7 @@ export async function mockEmptyHome(page: Page) {
     fulfillJson<ScopedBankTransactionCashFlow>(route, chart(route)),
   );
   await page.route('**/bank-transactions/balance-trend?**', (route) =>
-    fulfillJson<ScopedBankBalanceTrend>(route, chart(route)),
+    fulfillJson<ScopedBankBalanceTrend>(route, {...chart(route), knownDays: null}),
   );
   await page.route('**/bank-transactions/breakdown?**', (route) => {
     const params = new URL(route.request().url()).searchParams;

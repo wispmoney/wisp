@@ -13,7 +13,7 @@ import {
   type Point,
   type ZeroLine,
   highestBetween,
-  indexScale,
+  placeScale,
   runsOf,
   shareFromLeft,
   shareFromTop,
@@ -24,7 +24,8 @@ import {
 export type LinePoint = LabelledPoint & {
   value: number | null;
   compared?: number | null;
-  carriedFrom?: string;
+  place?: number;
+  isCarried?: boolean;
   isBlank?: boolean;
 };
 
@@ -63,7 +64,7 @@ export function LineChart({
   const ids = useId();
   const {ticks, base, y} = valueScale(valuesOf(points), {zero});
   const count = points.length;
-  const x = indexScale(count);
+  const {x, indexAt} = placeScale(points.map(({place}, index) => place ?? index));
   const known = runsOf(points, isKnown);
   const unknown =
     count === 0 ? [{from: 0, to: 0}] : runsOf(points, (point) => !isKnown(point) && !point.isBlank);
@@ -80,14 +81,16 @@ export function LineChart({
   };
   const top = y(Math.max(...ticks));
   const bottom = y(Math.min(...ticks));
-  const carried = runsOf(points, ({carriedFrom}) => carriedFrom !== undefined);
-  const shown = pointed ?? reading.at;
-  const lastRun = known[known.length - 1];
-  const lastKnown = lastRun && points[lastRun.to];
-  const unfinished =
-    running && lastKnown && lastKnown.value !== null && !lastKnown.carriedFrom
-      ? {index: lastRun.to, cents: lastKnown.value}
-      : null;
+  const carried = runsOf(points, ({isCarried}) => Boolean(isCarried));
+  const indexBefore = (from: number, keep: (point: LinePoint) => boolean) =>
+    points
+      .slice(0, from + 1)
+      .map(keep)
+      .lastIndexOf(true);
+  const marked = indexBefore(pointed ?? reading.at, ({isCarried}) => !isCarried);
+  const newest = indexBefore(count, (point) => isKnown(point) && !point.isCarried);
+  const newestCents = points[newest]?.value ?? null;
+  const unfinished = running && newestCents !== null ? {index: newest, cents: newestCents} : null;
 
   const plot = (
     <>
@@ -233,17 +236,18 @@ export function LineChart({
           endsBeforeLayer
           count={count}
           pageStep={pageStep}
-          indexAt={(share) => Math.round(share * (count - 1))}
+          indexAt={indexAt}
           {...reading}
         >
           {plot}
-          <PointLabels points={points} />
+          <PointLabels points={points.filter(({place = 0}) => Number.isInteger(place))} />
           <Marker
             points={points}
-            at={shown}
+            at={marked}
+            x={x}
             y={y}
             base={base}
-            unfinished={shown === unfinished?.index}
+            unfinished={marked === unfinished?.index}
             lines={[
               ...known.map((run) => pointsOf(run, ({value}) => value!)),
               ...comparedRuns.map((run) => pointsOf(run, ({compared}) => compared!)),
@@ -280,6 +284,7 @@ function usePinSpan(left: string, label: string) {
 function Marker({
   points,
   at,
+  x,
   y,
   base,
   unfinished,
@@ -287,15 +292,15 @@ function Marker({
 }: {
   points: LinePoint[];
   at: number;
+  x: (index: number) => number;
   y: (cents: number) => number;
   base: number;
   unfinished: boolean;
   lines: Point[][];
 }) {
   const point: LinePoint | undefined = points[at];
-  const x = indexScale(points.length);
   const left = shareFromLeft(x(at));
-  const label = point?.carriedFrom ?? point?.label ?? '';
+  const label = point?.label ?? '';
   const {pin, span} = usePinSpan(left, label);
   if (!point) return null;
   const top = shareFromTop(y(point.value ?? base));

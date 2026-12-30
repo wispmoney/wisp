@@ -7,7 +7,7 @@ export function home(page: Page) {
   const spending = section('Spending');
   const chart = spending.getByRole('slider', {name: 'Spending up to and including the day'});
   const line = (text: RegExp) => spending.getByRole('paragraph').filter({hasText: text});
-  const showAll = page.getByRole('link', {name: 'Show all accounts'});
+  const showAll = page.getByRole('button', {name: /^Remove account, /});
   const reset = spending.getByRole('button', {name: 'Reset'});
   const phoneBalance = page
     .getByTestId('page-title-row')
@@ -39,7 +39,8 @@ export function home(page: Page) {
     heldBack: line(/ has no data after .+Leave (out |it out)/),
     outOfDate: line(/ has no data after \d+\s\w+$/),
     noRecentData: spending.getByRole('button', {name: /^\d+ accounts have no recent data$/}),
-    scopeBand: spending.getByRole('paragraph').filter({has: showAll}),
+    scopeBand: spending.getByRole('group', {name: 'Filters in force'}),
+    chosenAccounts: spending.getByRole('button', {name: /, edit account$/}),
     showAll,
     balance: section('Total balance').or(phoneBalance).filter({visible: true}),
     phoneBalance,

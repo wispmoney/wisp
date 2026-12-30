@@ -19,6 +19,7 @@ import {SpendingNotes} from '@/features/banking/components/spending-notes';
 import {categoryDrill} from '@/features/banking/utils/drill-links';
 import {emptyPeriod} from '@/features/banking/utils/empty-period';
 import {arrivalOf} from '@/features/banking/utils/first-fetch';
+import {joinedDuring} from '@/features/banking/utils/scope-notes';
 import {type Calendar, periodSearch, shownPeriod} from '@/features/banking/utils/shown-period';
 import {chosenAccounts} from '@/features/banking/utils/spending-days';
 import {MerchantLayer} from '@/features/merchants/components/merchant-layer';
@@ -42,8 +43,9 @@ import {useUncountedInCategory} from '../api/use-category-transactions';
 import {useFiguresAccepted} from '../api/use-figures-accepted';
 import {useWaitsForNotes} from '../hooks/use-waits-for-notes';
 import type {CategorySearch} from '../types/trends-search';
+import {ACCOUNTS_BUTTON} from '../utils/accounts-opener';
 import {categoryFigures} from '../utils/category-figures';
-import {categoryPeriod, datesShown, periodChoices} from '../utils/category-periods';
+import {categoryPeriod, periodChoices} from '../utils/category-periods';
 import {merchantRow} from '../utils/merchant-row';
 import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
 import {CategoryMerchants, MoreMerchantsBone} from './category-merchants';
@@ -205,15 +207,27 @@ export function CategoryReport({
 
   const strip = (
     <div className='pb-2'>
-      <p className='min-h-link content-center font-text text-delta text-ink-quiet tabular-nums'>
-        {figures && through && !empty && datesShown(figures.from, through, period, today)}
-      </p>
       {choices ? (
         <TabStrip
           label='Period'
           value={period.key}
-          onValueChange={(next) => onChange(choices.find(({key}) => key === next)!.search)}
-          items={choices.map(({key, label}) => ({value: key, label}))}
+          onValueChange={(next) =>
+            onChange([...choices.shown, ...choices.earlier].find(({key}) => key === next)!.search)
+          }
+          items={choices.shown.map(({key, label, spokenLabel}) => ({
+            value: key,
+            label,
+            spokenLabel,
+          }))}
+          more={
+            choices.earlier.length > 0
+              ? {
+                  label: 'Earlier',
+                  title: 'Earlier years',
+                  options: choices.earlier.map(({key, label}) => ({value: key, label})),
+                }
+              : undefined
+          }
         />
       ) : (
         <TabsBone />
@@ -263,9 +277,10 @@ export function CategoryReport({
   };
 
   const currency = reporting.data?.currency ?? 'EUR';
+  const joined = joinedDuring(coverage.data?.accounts ?? [], accounts, period, today);
+  const waiting = {period, calendar, currency, joined, names};
   const content = () => {
-    if (isTogether)
-      return <LoadingCategorySpending {...{period, calendar, currency}} isRoomKnown={false} />;
+    if (isTogether) return <LoadingCategorySpending {...waiting} isRoomKnown={false} />;
     if (empty)
       return (
         <EmptyCategorySpending
@@ -283,7 +298,7 @@ export function CategoryReport({
         />
       );
     if (failed) return <FailedLoad title="Couldn't load this category" failure={failed} />;
-    if (!figures || !drill) return <LoadingCategorySpending {...{period, calendar, currency}} />;
+    if (!figures || !drill) return <LoadingCategorySpending {...waiting} />;
     return (
       <CategorySpending
         key={round}
@@ -305,15 +320,14 @@ export function CategoryReport({
             {strip}
             <div className='flex flex-col gap-8'>
               <section aria-label='Spending' data-opener-part={PART} className='@container'>
-                {!isTogether && (
-                  <SpendingNotes
-                    part={PART}
-                    counted={failed ? undefined : counted}
-                    reachable={failed ? [] : reachable}
-                    chosen={accounts}
-                    names={names}
-                  />
-                )}
+                <SpendingNotes
+                  part={PART}
+                  allFocus={ACCOUNTS_BUTTON}
+                  counted={isTogether || failed ? undefined : counted}
+                  reachable={isTogether || failed ? [] : reachable}
+                  chosen={accounts}
+                  names={names}
+                />
                 {content()}
               </section>
               {hasSide && lists()}

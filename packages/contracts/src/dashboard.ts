@@ -41,11 +41,11 @@ export type BankTransactionCashFlowQuery = {
 export type BankBalanceTrendQuery = Omit<BankTransactionCashFlowQuery, 'interval'> & {
 	interval: BalanceTrendInterval;
 	/**
-	 * Only with a scope that names exactly one account (400 otherwise). When that account is too far behind
-	 * (`scope.outOfDate`), its periods go on through `to` with the balance of its last covered day. Without it they end
-	 * on that day.
+	 * The periods go on after the last day the accounts all cover (`scope.heldBackBy`) through `to`, each account that is
+	 * behind with the balance of its own last covered day. The period that day is in is split: one ends on it, the next
+	 * starts the day after. Without it they end on that day.
 	 */
-	outOfDate?: 'carryOn';
+	afterCoveredDays?: 'carryOn';
 };
 
 export type SpendingPaceDay = {day: number; spending: string; cumulative: string};
@@ -475,7 +475,7 @@ export type ReportScope = {
 	from: string | null;
 	/**
 	 * The last day counted: the period's own last, or the last day the accounts all cover when that is earlier. Null when
-	 * the period starts after that day. With `outOfDate=carryOn` an out-of-date account goes on through the last day asked for. A total is null then, and also for a period with neither a covered day nor a
+	 * the period starts after that day. A total is null then, and also for a period with neither a covered day nor a
 	 * transaction of any kind in the accounts counted: unknown, not zero. Such a period is in no usual figure either.
 	 */
 	through: string | null;
@@ -483,11 +483,16 @@ export type ReportScope = {
 	heldBackBy: Array<{bankAccountId: string; coveredThrough: string}>;
 	/**
 	 * The accounts too far behind to hold the count back; their transactions count. When every account is, the newest of
-	 * their covered days ends the count, unless a balance trend carries one on (`outOfDate=carryOn`). `coveredThrough` is null for an account without data.
+	 * their covered days ends the count. `coveredThrough` is null for an account without data.
 	 */
 	outOfDate: Array<{bankAccountId: string; coveredThrough: string | null}>;
-	/** The accounts whose first covered day is in the period, or between it and the start of the oldest one compared with. */
+	/**
+	 * The accounts whose first covered day is one of the days counted, up to `through`, or lies between them and the start
+	 * of the oldest period compared with.
+	 */
 	newAccounts: Array<{bankAccountId: string; coveredFrom: string}>;
+	/** The accounts whose first covered day is after the last day counted: they are in no figure of the period. */
+	laterAccounts: Array<{bankAccountId: string; coveredFrom: string}>;
 	/**
 	 * The runs of days inside the period missing between an account's first covered day and its last, none after the last day the accounts all cover. With
 	 * any, both sides count and nothing is compared. Days before an account's first or after an out-of-date account's last
@@ -621,10 +626,18 @@ export type ScopedPeriodSpending = Omit<PeriodSpending, 'total'> & {
 
 /**
  * `GET /bank-transactions/balance-trend`: the balances of the accounts counted, each period ending at its last counted
- * day. No period starts after that day. An account named alone has its own balances; a hidden one's are only in `accounts`, never in `total`; one whose
+ * day. No period starts after that day, except with `afterCoveredDays=carryOn`. An account named alone has its own balances; a hidden one's are only in `accounts`, never in `total`; one whose
  * transactions were never fetched completely covers through its newest transaction or, when later, its balance's day.
  */
-export type ScopedBankBalanceTrend = BankBalanceTrend & {scope: ReportScope};
+export type ScopedBankBalanceTrend = BankBalanceTrend & {
+	/**
+	 * The first and the last day, whatever period is asked for, on which every balance counted by then is known, not after
+	 * the last day the accounts all cover; days between them can be unknown. Null when there is none. Without regard to
+	 * exchange rates. A hidden account's days count only when it is named alone.
+	 */
+	knownDays: DateRange | null;
+	scope: ReportScope;
+};
 
 export const CUSTOM_PERIOD_RANGE =
 	'A custom range needs a last day on or after its first. Other periods take no last day.';
@@ -757,21 +770,15 @@ export const scopableCashFlowQuerySchema = periodScopable<BankTransactionCashFlo
 	RANGE_KEYS,
 ) satisfies z.ZodType<PeriodScopable<BankTransactionCashFlowQuery, 'from' | 'to'>>;
 
-const CARRY_ON_ONE_ACCOUNT = 'Only one account can be carried on. Name exactly one.';
-
 const bankBalanceTrendQuerySchema = z.object({
 	interval: z.enum(BALANCE_TREND_INTERVALS),
 	...periodRangeFields,
-	outOfDate: z.literal('carryOn').optional(),
+	afterCoveredDays: z.literal('carryOn').optional(),
 }) satisfies z.ZodType<BankBalanceTrendQuery>;
 export const scopableBalanceTrendQuerySchema = periodScopable<BankBalanceTrendQuery, 'from' | 'to'>(
 	bankBalanceTrendQuerySchema,
 	RANGE_KEYS,
-).superRefine(({outOfDate, scope}, context) => {
-	const named = new Set(scope?.bankAccountIds?.map((id) => id.toLowerCase()));
-	if (outOfDate && named.size !== 1)
-		context.addIssue({code: 'custom', path: ['outOfDate'], message: CARRY_ON_ONE_ACCOUNT});
-}) satisfies z.ZodType<PeriodScopable<BankBalanceTrendQuery, 'from' | 'to'>>;
+) satisfies z.ZodType<PeriodScopable<BankBalanceTrendQuery, 'from' | 'to'>>;
 
 export const bankTransactionBreakdownQuerySchema = z.object({
 	interval: z.enum(CASH_FLOW_INTERVALS),

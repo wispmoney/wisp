@@ -240,12 +240,12 @@ for (const viewport of [
       const table = await openTable(page, 6);
       await expect(table).toHaveText([
         'DatePaid',
-        '10 Apr 2026€61.00',
-        '10 May 2026€95.00',
-        '10 Jun 2026€48.00',
-        '10 Jul 2026€80.00',
-        '10 Aug 2026€77.00',
         '10 Sep 2026€160.00',
+        '10 Aug 2026€77.00',
+        '10 Jul 2026€80.00',
+        '10 Jun 2026€48.00',
+        '10 May 2026€95.00',
+        '10 Apr 2026€61.00',
         'Usually€78.50',
       ]);
       await page.getByRole('button', {name: 'Back', exact: true}).click();

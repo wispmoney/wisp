@@ -213,7 +213,11 @@ export function shortDate(value: string, now: number | Date = Date.now()) {
   return format(date, isSameYear(date, now) ? 'd\u00a0MMM' : 'd\u00a0MMM\u00a0yyyy');
 }
 
-export type AccountCoverage = {coveredThrough: string | null | undefined; knowledge: Knowledge};
+export type AccountCoverage = {
+  coveredFrom: string | null | undefined;
+  coveredThrough: string | null | undefined;
+  knowledge: Knowledge;
+};
 
 export function accountCoverage(
   read: Omit<Parameters<typeof knowledgeOf>[0], 'data'> & {data: DataCoverage | undefined},
@@ -222,6 +226,7 @@ export function accountCoverage(
   const covered = read.data?.accounts.find(({bankAccountId}) => bankAccountId === id);
   const isLeftOut = isHidden && read.data !== undefined;
   return {
+    coveredFrom: covered?.coveredFrom,
     coveredThrough: covered?.coveredThrough,
     knowledge: isLeftOut ? 'unknown' : knowledgeOf(read, {isOlder: !covered}),
   };

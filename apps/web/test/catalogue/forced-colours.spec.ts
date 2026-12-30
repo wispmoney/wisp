@@ -29,10 +29,7 @@ const edgeOf = async (part: Locator) => {
 
 test.use({reducedMotion: 'reduce'});
 
-for (const {width, tinted} of [
-  {width: 390, tinted: ['icon-chosen']},
-  {width: 1200, tinted: []},
-])
+for (const width of [390, 1200])
   test(`at ${width}px in forced colours every filled control, sheet, dialog, tooltip and message has a thin edge, and focus a thicker one`, async ({
     page,
   }) => {
@@ -71,7 +68,7 @@ for (const {width, tinted} of [
         'icon-soft',
         'chip',
         'chip-whole',
-        ...tinted,
+        'icon-chosen',
       ].map((name) => sample(name)),
     ])
       expect(await edgeOf(control), String(control)).toBe(1);

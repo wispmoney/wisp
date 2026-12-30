@@ -1320,6 +1320,7 @@ function ChoiceStates() {
 function TabsDemo() {
   const [metric, setMetric] = useState('spending');
   const [length, setLength] = useState('month');
+  const [year, setYear] = useState('2009');
   const [period, setPeriod] = useState('2025');
   const [span, setSpan] = useState('month');
   const [view, setView] = useState('income');
@@ -1471,6 +1472,28 @@ function TabsDemo() {
               {value: '2025', label: '2025'},
               {value: 'all', label: 'All'},
             ]}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='More years than fit, an earlier one chosen'>
+        <div data-sample='tabs-earlier'>
+          <TabStrip
+            label='Period with earlier years'
+            value={year}
+            onValueChange={setYear}
+            items={[
+              {value: '12m', label: '12 months'},
+              {value: 'all', label: '20 years', spokenLabel: 'Last 20 years'},
+              ...['2026', '2025', '2024', '2023'].map((value) => ({value, label: value})),
+            ]}
+            more={{
+              label: 'Earlier',
+              title: 'Earlier years',
+              options: Array.from({length: 28}, (_, index) => {
+                const value = String(2022 - index);
+                return {value, label: value};
+              }),
+            }}
           />
         </div>
       </Specimen>

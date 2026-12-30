@@ -91,7 +91,7 @@ export function Overview({
   const importOff = imports.state === 'off';
   const own = imports.data?.filter(({accounts}) => accounts.some(({id}) => id === account.id));
   const importFailure = useHeldFailure(imports);
-  const line = useAccountChart(account);
+  const line = useAccountChart(entry, coverage?.coveredFrom);
   const balance = line.figure ?? balanceText(entry);
   return (
     <>

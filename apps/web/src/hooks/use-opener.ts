@@ -6,7 +6,7 @@ import {opensNewTab} from '@/utils/opens-new-tab';
 
 import {type Kept, useKeepInEntry, useShownEntry} from './use-shown-entry';
 
-type Opener = {part: string; name: string};
+export type Opener = {part: string; name: string};
 
 declare module '@tanstack/react-router' {
   interface HistoryState {

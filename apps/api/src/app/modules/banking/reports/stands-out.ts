@@ -15,7 +15,7 @@ import type {PriceChangeWithin} from '../recurring/recurring-changes';
 import type {PriceRun} from '../recurring/recurring-series-detection';
 import {averageCents, formatCents, parseCents, sumCents} from './bank-transaction-summary';
 import {type PeriodGrid, type PeriodStart, dayOfPeriod, periodLength} from './calendar';
-import {NO_BASELINE_CATEGORIES} from './spending-comparison';
+import {NO_BASELINE_CATEGORIES, isNewCategory} from './spending-comparison';
 
 const MIN_COMPARED_PERIODS = 3;
 const MAX_ABOVE = 2;
@@ -47,6 +47,7 @@ export type CategoryComparison = {
 	usualStarts: readonly PeriodStart[];
 	accounts: ReadonlyMap<string, readonly DateRange[]>;
 	spending: readonly CategoryDaySpending[];
+	spentBefore: ReadonlySet<BankTransactionCategoryFilterValue>;
 };
 
 export function findCategoriesStandingOut({
@@ -56,6 +57,7 @@ export function findCategoriesStandingOut({
 	usualStarts,
 	accounts,
 	spending,
+	spentBefore,
 }: CategoryComparison): CategoryStandsOut[] {
 	const length = periodLength(grid, start);
 	const throughDay = through ? dayOfPeriod(start, through) : 0;
@@ -89,6 +91,7 @@ export function findCategoriesStandingOut({
 			spending: formatCents(spentBy(rows, start, day)),
 			usual: formatCents(averageCents(usualStarts.map((earlier) => spentBy(rows, earlier, day)))),
 			through: addDays(start, day - 1),
+			isNew: isNewCategory(category, spentBefore),
 		});
 
 		const spent = spentBy(rows, start, throughDay);

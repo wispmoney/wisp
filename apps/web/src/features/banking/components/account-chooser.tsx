@@ -1,4 +1,4 @@
-import {Landmark} from 'lucide-react';
+import {Wallet} from 'lucide-react';
 import {useState} from 'react';
 
 import {Button, TextLink} from '@/components/core/button';
@@ -73,7 +73,7 @@ export function AccountChooser({
       {!failure && accounts?.length === 0 && (
         <StateBlock
           size='section'
-          icon={<Landmark />}
+          icon={<Wallet />}
           title='No accounts to choose from'
           detail="Hidden accounts aren't in reports. You can show them again in Accounts."
           action={<TextLink to='/accounts'>Open Accounts</TextLink>}

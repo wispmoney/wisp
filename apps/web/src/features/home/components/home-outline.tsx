@@ -4,9 +4,11 @@ import {PageColumns} from '@/components/core/page-columns';
 import {useWide} from '@/components/core/use-wide';
 import {MessageAbove} from '@/components/shared/lone-message';
 import {Outline} from '@/components/shared/outline';
+import {ChoiceInForce} from '@/features/banking/components/spending-notes';
 import {usePickedDay} from '@/hooks/use-picked-day';
 
 import type {HomePeriod} from '../hooks/use-home-period';
+import {ALL_FOCUS} from '../utils/all-focus';
 import {sectionColumns} from '../utils/section-columns';
 import {USUAL_COUNTS, latestRows} from '../utils/section-counts';
 import type {HomeSectionKey} from '../utils/section-names';
@@ -46,6 +48,7 @@ export function HomeOutline({message, now, chosen}: OutlineProps) {
       main={
         <>
           <MessageAbove>{message}</MessageAbove>
+          <ChoiceInForce part='spending' allFocus={ALL_FOCUS} chosen={chosen.scope.accounts} />
           <Outline>
             <HomeStack>
               <OutlinedSpending chosen={chosen} />

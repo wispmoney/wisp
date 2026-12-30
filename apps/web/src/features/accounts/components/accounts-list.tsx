@@ -43,6 +43,7 @@ export function AccountsList({
   line,
   totalRef,
   mix,
+  coveredFrom,
   ...list
 }: Omit<ListProps, 'artwork'> & {
   connections: BankConnection[];
@@ -55,6 +56,7 @@ export function AccountsList({
   awaitsCoverage: boolean;
   line: LineOfTotal;
   totalRef?: Ref<HTMLDivElement>;
+  coveredFrom: ComponentProps<typeof TotalSection>['coveredFrom'];
   mix: ReactNode;
 }) {
   const {bankSync, now} = list;
@@ -108,6 +110,7 @@ export function AccountsList({
     connections,
     total: recalculating ? (total ?? undefined) : total,
     figureRef: totalRef,
+    coveredFrom,
     ...line,
   };
   if (awaitsCoverage)

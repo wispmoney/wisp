@@ -264,6 +264,7 @@ describe('Report scope', () => {
 			heldBackBy: [{bankAccountId: ids.late, coveredThrough: '2026-10-14'}],
 			outOfDate: [{bankAccountId: ids.stale, coveredThrough: '2026-08-20'}],
 			newAccounts: [{bankAccountId: ids.new, coveredFrom: '2026-10-06'}],
+			laterAccounts: [],
 			missingDays: [],
 		});
 		expect(summary.baseline).toMatchObject({months: USUAL_MONTHS, spendingByThrough: '110.00'});
