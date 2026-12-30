@@ -93,7 +93,7 @@ export function accountSubline(
 }
 
 export function besideName(name: string, details: readonly (string | null | undefined | false)[]) {
-  const told = name.split(DOT);
+  const told = name.split(/\s· /);
   return details.filter((detail) => detail && !told.includes(detail)).join(DOT);
 }
 

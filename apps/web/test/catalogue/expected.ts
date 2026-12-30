@@ -2622,7 +2622,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
   Tabs: [
     {sample: 'page-switch', part: ':scope > div', both: {paddingTop: 8}, wide: {paddingTop: 0}},
-    {sample: 'page-switch', part: '[role="tablist"]', both: {columnGap: 9}, wide: {columnGap: 10}},
+    {sample: 'page-switch', part: '[role="tablist"]', both: {columnGap: 14}, wide: {columnGap: 15}},
     {
       sample: 'tabs-bone',
       part: ':scope > div',

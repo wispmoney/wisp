@@ -38,7 +38,7 @@ export function OpenMessage({
     </span>
   );
   const words = (
-    <div className={cn('min-w-0', isBeside ? 'grow basis-60' : 'flex-1')}>
+    <div className={cn('min-w-0', isBeside ? 'grow basis-60 wide:basis-auto' : 'flex-1')}>
       <h3
         ref={titleRef}
         tabIndex={titleRef ? -1 : undefined}
