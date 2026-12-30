@@ -205,8 +205,23 @@ export function CategoryReport({
         <TabStrip
           label='Period'
           value={period.key}
-          onValueChange={(next) => onChange(choices.find(({key}) => key === next)!.search)}
-          items={choices.map(({key, label}) => ({value: key, label}))}
+          onValueChange={(next) =>
+            onChange([...choices.shown, ...choices.earlier].find(({key}) => key === next)!.search)
+          }
+          items={choices.shown.map(({key, label, spokenLabel}) => ({
+            value: key,
+            label,
+            spokenLabel,
+          }))}
+          more={
+            choices.earlier.length > 0
+              ? {
+                  label: 'Earlier',
+                  title: 'Earlier years',
+                  options: choices.earlier.map(({key, label}) => ({value: key, label})),
+                }
+              : undefined
+          }
         />
       ) : (
         <TabsBone />

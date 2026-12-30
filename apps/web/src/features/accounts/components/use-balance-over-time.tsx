@@ -9,7 +9,7 @@ import {type LineWords, ReadingLine} from '@/features/banking/components/reading
 import {DELTA, DeltaBone} from '@/features/banking/components/spending-comparison';
 import {TooFewPoints} from '@/features/banking/components/too-few-points';
 import {useReadDay} from '@/features/banking/hooks/use-read-day';
-import {type BalanceRange, RANGE_TABS, trendWindow} from '@/features/banking/utils/balance-range';
+import {type BalanceRange, rangeTabs, trendWindow} from '@/features/banking/utils/balance-range';
 import {POINT_TABLES, balancesLineRoom, transactionsIn} from '@/features/banking/utils/line-room';
 import {currenciesOf, lacksRateFor, lineStopsAfter} from '@/features/banking/utils/missing-rates';
 import {ownerMonthStart} from '@/features/banking/utils/owner-months';
@@ -236,7 +236,10 @@ export function useBalanceOverTime({
                 pickedDay.read(undefined);
                 onRange(next as BalanceRange);
               }}
-              items={RANGE_TABS}
+              items={rangeTabs(
+                chosenTrend?.knownDays?.from,
+                trendWindow('all', today, startDay).from,
+              )}
             />
           </div>
         )}

@@ -55,10 +55,10 @@ for (const width of [390, 1440])
       'This month',
       '6 months',
       '12 months',
+      'All',
       '2026',
       '2025',
       '2024',
-      'All',
     ]);
     await expect(label).toHaveText('Spent so far, to 5 Nov');
     await expect(amount).toHaveText('€0.00');
@@ -204,10 +204,10 @@ test('an account that joined later is named under the average with its first day
     'This month',
     '6 months',
     '12 months',
+    'All',
     '2026',
     '2025',
     '2024',
-    'All',
   ]);
 });
 
@@ -644,7 +644,7 @@ test('with months from the 25th the years start with the first payment, and the 
   const tabs = categoryPeriods(page).getByRole('tab');
   const chosen = categoryPeriods(page).getByRole('tab', {selected: true});
   await page.goto(GROCERIES);
-  await expect(tabs).toHaveText(['This month', '6 months', '12 months', '2026', '2025', 'All']);
+  await expect(tabs).toHaveText(['This month', '6 months', '12 months', 'All', '2026', '2025']);
 
   await page.evaluate(() => localStorage.removeItem('wisp-offline-cache'));
   let failing = true;
@@ -655,7 +655,7 @@ test('with months from the 25th the years start with the first payment, and the 
   await page.reload();
   const again = page.getByRole('main').getByRole('button', {name: 'Try again'});
   await expect(again).toBeVisible();
-  await expect(tabs).toHaveText(['This month', '6 months', '12 months', '2026', 'All']);
+  await expect(tabs).toHaveText(['This month', '6 months', '12 months', 'All', '2026']);
   failing = false;
   const answers = await holdRequests(page, '**/bank-transactions/spending-pace?**');
   try {

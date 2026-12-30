@@ -2636,6 +2636,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {marginLeft: -13, height: 66},
       wide: {marginLeft: -12, height: 58},
     },
+    {sample: 'tabs-earlier', part: ':scope > div', both: {height: 32}, wide: {height: 28}},
     {sample: 'tabs-strip', part: ':scope > div', both: {height: 32}, wide: {height: 28}},
     {
       sample: 'tabs-wrap',
