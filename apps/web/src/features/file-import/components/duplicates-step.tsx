@@ -21,7 +21,7 @@ import {
   placeInRest,
   questionAfter,
 } from '../utils/duplicate-answers';
-import {DuplicateQuestion} from './duplicate-question';
+import {DuplicateQuestion, LoadingDuplicate} from './duplicate-question';
 import {ImportFrame} from './import-frame';
 import {SaveAnswers} from './save-answers';
 import {useKnownAccounts} from './use-known-accounts';
@@ -61,17 +61,19 @@ export function DuplicatesStep({
     </Button>
   );
 
+  const opensAnswers = at > summary.rowsDoubtful;
+  if (!rows && !failure && !opensAnswers) return <LoadingDuplicate onLater={leave} />;
   if (!rows)
     return (
       <ImportFrame
-        title='Is this the same transaction?'
+        title={opensAnswers ? 'Save your answers' : 'Is this the same transaction?'}
         body={
           failure ? (
             <FailedLoad title="Couldn't load the possible duplicates" failure={failure} />
           ) : (
             <div role='status'>
               <LoadingLabel>Loading possible duplicates…</LoadingLabel>
-              <RowBones count={2} />
+              <RowBones look='wrapped' marked={false} count={2} />
             </div>
           )
         }

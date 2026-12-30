@@ -177,7 +177,7 @@ test.describe('what stays in place after an import, against a mocked API', () =>
     const {height} = await boxOf(review.answers.first());
     await errorReply(page, `${API_URL}/bank-imports/*/doubtful-rows`, {body: FAILED});
     await review.save.click();
-    await expect(review.answers).toHaveText([/Not answered$/]);
+    await expect(review.answers).toHaveText([/Match gone$/]);
     expect((await boxOf(review.answers.first())).height).toBeCloseTo(height, 0);
   });
 
@@ -200,6 +200,7 @@ test.describe('what stays in place after an import, against a mocked API', () =>
       await expect(review.answers).toHaveText([/Already in Wisp$/, /Added separately$/]);
       const places = () =>
         Promise.all([review.answers.nth(0), review.answers.nth(1), review.save].map(boxOf));
+      await animationsSettled(addDataPage(page).root);
       const before = await places();
       try {
         await review.save.click();
@@ -213,6 +214,37 @@ test.describe('what stays in place after an import, against a mocked API', () =>
       const {alert} = addDataPage(page);
       await expect(alert).toHaveText("Couldn't save 2 answers. Try again.");
       expect(bottomOf(await boxOf(alert))).toBeLessThanOrEqual((await boxOf(review.save)).y);
+    });
+
+  for (const width of [390, 1440])
+    test(`at ${width}px, two payments to compare and their buttons have their places while they load`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width, height: 900});
+      const summary = importSummary({rowsDoubtful: 1});
+      await mockFileImport(page, {imports: [summary], doubtfulRows: [question(1, 1)]});
+      const release = await holdRequests(page, `${API_URL}/bank-imports/*/doubtful-rows`);
+      await page.goto(`/add-data?step=duplicates&import=${summary.id}`);
+      const review = duplicates(page);
+      const {root} = addDataPage(page);
+      const places = async () => {
+        await animationsSettled(root);
+        const lines = root.locator('.border-y');
+        await expect(lines).toHaveCount(2);
+        return Promise.all(
+          [lines.first(), lines.last(), review.same, review.separate, review.later].map(boxOf),
+        );
+      };
+      let before;
+      try {
+        await expect.poll(() => release.held.length).toBe(1);
+        await expect(review.same).toHaveAttribute('aria-disabled', 'true');
+        before = await places();
+      } finally {
+        release();
+      }
+      await expect(review.place).toHaveText('1 of 1');
+      expect(layoutShifts(before, await places())).toEqual([]);
     });
 
   test('on a computer the save button stays in view under a long list of answers', async ({
@@ -251,7 +283,7 @@ test.describe('what stays in place after an import, against a mocked API', () =>
     await page.goto('/settings/data');
     const imports = page
       .getByRole('region', {name: 'Imports'})
-      .getByRole('button', {name: /files? ·/});
+      .getByRole('button', {name: /files?\s·/});
     await expect(imports).toHaveCount(50);
     await wheelIntoView(page, imports.last());
     await expect(imports).toHaveCount(60);
