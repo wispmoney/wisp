@@ -12,15 +12,17 @@ import {useAddData} from './use-add-data';
 type CurrencyAnswer = {settings: ReportingCurrency | undefined; isCurrencyKnown: boolean};
 
 export function usePageState({
+  now,
   hasData,
   ...currency
-}: CurrencyAnswer & {hasData: PageFacts['hasData']}) {
+}: CurrencyAnswer & Pick<PageFacts, 'now' | 'hasData'>) {
   const {bankConnections, ...read} = useGetAllBankConnections();
   const banksFailure = useHeldFailure({...read, data: bankConnections});
   const isOnline = useIsOnline();
   const {awaitsImportAnswer} = useAddData();
   return pageStateOf({
     ...currency,
+    now,
     hasData,
     awaitsImportAnswer,
     banks: bankConnections?.filter(isConnectedBank),

@@ -8,7 +8,7 @@ import {useAccountName} from '@/features/banking/api/use-account-names';
 import type {BankArtworkLookup} from '@/features/banking/api/use-bank-artwork';
 import {
   accountFreshness,
-  problemsInList,
+  connectionProblems,
   shortDate,
 } from '@/features/banking/utils/account-freshness';
 import type {BankGroup} from '@/features/banking/utils/account-groups';
@@ -56,7 +56,7 @@ export function BankSection({
   const {connection, accounts} = group;
   const nameId = useId();
   const hasSeveral = accounts.length > 1;
-  const problems = connection ? problemsInList(connection, now, bankSync) : [];
+  const problems = connection ? connectionProblems(connection, now, bankSync) : [];
   const isBehind = connection && problems.length === 0 && isSyncBroken(connection, now);
   const first = connection?.bankAccounts.find(({isHidden}) => !isHidden);
   const behind =
@@ -97,7 +97,7 @@ export function BankSection({
         <BankLine
           key={problem.label}
           data-testid='bank-problem'
-          {...problemLine(problem)}
+          {...problemLine({tone: problem.tone, ...problem.inList})}
           action={
             problem.action === 'reconnect' &&
             connection && (

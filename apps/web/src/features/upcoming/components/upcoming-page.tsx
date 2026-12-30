@@ -29,6 +29,7 @@ import {
 } from '@/features/reporting-currency/components/reporting-currency-setup';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useLocalDate} from '@/hooks/use-local-date';
+import {useNow} from '@/hooks/use-now';
 
 import {useOpenSeries} from '../hooks/use-open-series';
 import {preloadPanelContent} from '../hooks/use-panel-content';
@@ -66,7 +67,8 @@ function MessageAlone({children}: {children: ReactNode}) {
 function Gate(props: PageProps) {
   const reporting = useReportingCurrency();
   const currency = useCurrencyAnswer();
-  const state = usePageState({...currency, hasData: undefined});
+  const now = useNow();
+  const state = usePageState({...currency, now, hasData: undefined});
   if (state.is === 'nothing')
     return (
       <MessageAlone>
@@ -157,7 +159,8 @@ function Recurring({
   }, [isRead]);
 
   const isFound = all.length > 0;
-  const state = usePageState({...currency, hasData: isRead ? isFound : undefined});
+  const now = useNow();
+  const state = usePageState({...currency, now, hasData: isRead ? isFound : undefined});
   const isShown = isReady && isRead && state.is !== 'unread';
   const isAwaited = isShown && state.is === 'firstFetch';
   usePageContent(isShown && state.is === 'data');
@@ -180,13 +183,13 @@ function Recurring({
   if (state.is === 'bankFailed')
     return (
       <MessageAlone>
-        <FirstFetchFailedMessage page='upcoming' connections={state.connections} />
+        <FirstFetchFailedMessage page='upcoming' connections={state.connections} now={state.now} />
       </MessageAlone>
     );
   if (!opened && isMessageAlone(state) && state.is === 'firstFetch')
     return (
       <MessageAlone>
-        <FirstFetchMessage page='upcoming' connections={state.connections} />
+        <FirstFetchMessage page='upcoming' connections={state.connections} now={state.now} />
       </MessageAlone>
     );
   const isEmpty = isShown && !isFound && !isAwaited && !recalculating && !opened;
@@ -203,7 +206,7 @@ function Recurring({
 
   const message = () => {
     if (state.is === 'firstFetch')
-      return <FirstFetchMessage page='upcoming' connections={state.connections} />;
+      return <FirstFetchMessage page='upcoming' connections={state.connections} now={state.now} />;
     return recalculating ? (
       <RecalculatingTotals currency={currency.settings?.currency ?? null} />
     ) : undefined;

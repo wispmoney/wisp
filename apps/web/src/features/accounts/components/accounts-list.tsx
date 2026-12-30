@@ -7,7 +7,7 @@ import {Fold} from '@/components/core/fold';
 import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
 import {AllHiddenMessage} from '@/features/banking/components/all-hidden-message';
 import {useHasLine} from '@/features/banking/hooks/use-has-line';
-import {connectionProblem} from '@/features/banking/utils/account-freshness';
+import {needsAttention} from '@/features/banking/utils/account-freshness';
 import {
   type AccountEntry,
   accountBalance,
@@ -96,7 +96,7 @@ export function AccountsList({
     );
 
   const firstTroubled = groups.find(
-    (group) => group.connection && connectionProblem(group.connection, now, bankSync),
+    (group) => group.connection && needsAttention(group.connection, now, bankSync),
   );
   const listed = [...groups.flatMap(({accounts}) => accounts), ...hidden];
 

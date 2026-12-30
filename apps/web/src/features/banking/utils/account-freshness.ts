@@ -25,15 +25,16 @@ export type AccountFreshness = {
   short?: string;
   detail?: string;
   action: 'import' | 'reconnect' | null;
-  soon?: true;
 };
 
 export type ProblemWords = Pick<AccountFreshness, 'tone' | 'label' | 'detail'>;
 export type ConnectionProblem = AccountFreshness & {
   inList: Pick<ProblemWords, 'label' | 'detail'>;
+  isFirstData?: true;
 };
 
 const KEEPS_TRYING = 'Wisp keeps trying';
+const TRIES_AGAIN = 'Wisp tries again on its own';
 
 export const restsOnCoverage = (connection: BankConnection, bankSync: boolean) =>
   isFileConnection(connection) || !bankSync;
@@ -64,7 +65,7 @@ export function accountFreshness({
       action: null,
     };
   }
-  const problem = connectionProblem(connection, now, bankSync);
+  const [problem] = connectionProblems(connection, now, bankSync).slice(-1);
   if (problem) return problem;
   const synced = connection.lastSuccessfulSyncAt;
   if (!synced)
@@ -83,9 +84,16 @@ export type UrgentTone = 'attention' | 'negative';
 export const strongestTone = (tones: (UrgentTone | undefined)[]): UrgentTone =>
   tones.includes('negative') ? 'negative' : 'attention';
 
+export function needsAttention(...asked: Parameters<typeof connectionProblems>) {
+  const [problem] = connectionProblems(...asked)
+    .filter(({isFirstData}) => !isFirstData)
+    .slice(-1);
+  return problem;
+}
+
 export function banksInNeed(connections: BankConnection[], now: number, bankSync: boolean) {
   const problems = connections.flatMap(
-    (connection) => connectionProblem(connection, now, bankSync) ?? [],
+    (connection) => needsAttention(connection, now, bankSync) ?? [],
   );
   return {
     count: problems.length,
@@ -110,8 +118,8 @@ export function connectionProblems(
       },
     ];
   const lastSuccess = connection.lastSuccessfulSyncAt;
-  const problem = getAutomaticSyncProblem(connection);
-  if (problem && isReauthorizationRequired(connection))
+  const problem = getAutomaticSyncProblem(connection, now);
+  if (problem && isReauthorizationRequired(connection, now))
     return [
       {
         tone: 'expired',
@@ -130,47 +138,37 @@ export function connectionProblems(
       label: problem,
       detail: dotted([
         lastSuccess && `no updates since ${shortDate(lastSuccess, now)}`,
-        'Wisp tries again on its own',
+        TRIES_AGAIN,
       ]),
       action: null,
       inList: {label: problem, detail: KEEPS_TRYING},
     });
-  if (isConsentEndingSoon(connection) && connection.consentValidUntil) {
+  const firstData = !problem && withoutFirstData(connection, now);
+  if (firstData)
+    problems.push({
+      tone: 'warning',
+      label: firstData,
+      detail: TRIES_AGAIN,
+      action: null,
+      isFirstData: true,
+      inList: {label: firstData, detail: KEEPS_TRYING},
+    });
+  if (isConsentEndingSoon(connection, now) && connection.consentValidUntil) {
     const label = `Access ends ${daysUntil(connection.consentValidUntil, now)}`;
     problems.push({
       tone: 'warning',
       label,
       detail: 'reconnect to keep syncing',
       action: 'reconnect',
-      soon: true,
       inList: {label},
     });
   }
   return problems;
 }
 
-export function connectionProblem(...asked: Parameters<typeof connectionProblems>) {
-  const [first, second] = connectionProblems(...asked);
-  return second ?? first ?? null;
-}
-
 function withoutFirstData(connection: BankConnection, now: number) {
   if (failedFirstFetch(connection)) return "Couldn't sync";
   return isOnFirstFetch(connection) && isSyncBroken(connection, now) ? 'No transactions yet' : null;
-}
-
-type ListedProblem = ProblemWords & Pick<AccountFreshness, 'action'>;
-
-export function problemsInList(
-  connection: BankConnection,
-  now: number,
-  bankSync: boolean,
-): ListedProblem[] {
-  const problems = connectionProblems(connection, now, bankSync);
-  const listed = problems.map(({tone, action, inList}) => ({tone, action, ...inList}));
-  const label = bankSync && problems.every(({soon}) => soon) && withoutFirstData(connection, now);
-  if (!label) return listed;
-  return [{tone: 'warning', label, detail: KEEPS_TRYING, action: null}, ...listed];
 }
 
 export const URGENT_LOOK: Record<UrgentTone, string> = {

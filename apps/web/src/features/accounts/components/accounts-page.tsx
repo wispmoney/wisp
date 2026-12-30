@@ -160,6 +160,7 @@ function Accounts({search}: AccountsPageProps) {
   );
   const state = usePageState({
     ...currency,
+    now,
     hasData: isRead ? hasReceived : undefined,
   });
   const waits = isPending || (isRead && state.is === 'unread');
@@ -185,12 +186,12 @@ function Accounts({search}: AccountsPageProps) {
       !recalculating,
   );
   const bankFailure = isFailureNamed && !bankSync && (
-    <FirstFetchFailedMessage page='accounts' connections={failed} />
+    <FirstFetchFailedMessage page='accounts' connections={failed} now={now} />
   );
   const message = () => {
     if (waits || isSaidByBanks) return undefined;
     if (state.is === 'firstFetch')
-      return <FirstFetchMessage page='accounts' connections={state.connections} />;
+      return <FirstFetchMessage page='accounts' connections={state.connections} now={now} />;
     if (state.is === 'bankFailed') return bankFailure;
     if (state.is === 'allHidden') return <AllHiddenMessage page='accounts' />;
     if (isBlank && isFailureNamed) return bankFailure;

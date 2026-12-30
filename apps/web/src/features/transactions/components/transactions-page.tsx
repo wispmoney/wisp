@@ -63,6 +63,7 @@ import {useEntryDraft} from '@/hooks/use-entry-draft';
 import {useEscape} from '@/hooks/use-escape';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useLocalDate} from '@/hooks/use-local-date';
+import {useNow} from '@/hooks/use-now';
 import {useRowSelection} from '@/hooks/use-row-selection';
 import {useIsNextLoading} from '@/hooks/use-shown-entry';
 import {wasToasted} from '@/utils/api';
@@ -323,7 +324,8 @@ function Ledger({searchParams: asked}: PageProps) {
     !isFiltered &&
     (hasNoAccounts || (!isListPending && !isError && !pages.isPlaceholderData && total === 0));
   const currency = useCurrencyAnswer();
-  const page = usePageState({...currency, hasData: !isListEmpty});
+  const now = useNow();
+  const page = usePageState({...currency, now, hasData: !isListEmpty});
   const state = isListEmpty ? withoutCurrency(page) : page;
   const isUnread = isListPending || state.is === 'unread';
   const isListIn = !isUnread && !isError && !isListEmpty && (rows.length > 0 || isListCurrent);
@@ -660,7 +662,7 @@ function Ledger({searchParams: asked}: PageProps) {
 
   const emptyMessage =
     state.is === 'firstFetch' ? (
-      <FirstFetchMessage page='transactions' connections={state.connections} />
+      <FirstFetchMessage page='transactions' connections={state.connections} now={state.now} />
     ) : (
       <AddFirstData page='transactions' />
     );
@@ -693,7 +695,11 @@ function Ledger({searchParams: asked}: PageProps) {
         <>
           {header}
           <LoneMessage>
-            <FirstFetchFailedMessage page='transactions' connections={state.connections} />
+            <FirstFetchFailedMessage
+              page='transactions'
+              connections={state.connections}
+              now={state.now}
+            />
           </LoneMessage>
         </>
       );

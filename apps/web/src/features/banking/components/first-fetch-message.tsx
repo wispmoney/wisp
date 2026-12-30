@@ -18,12 +18,14 @@ export function SaysFirstFetchLate({connections}: {connections: readonly BankCon
 
 export function FirstFetchMessage({
   connections,
+  now,
   page,
 }: {
   connections: readonly BankConnection[];
+  now: number;
   page: MessagePage;
 }) {
-  const arriving = bankNamesOf(connections.filter((connection) => isArriving(connection)));
+  const arriving = bankNamesOf(connections.filter((connection) => isArriving(connection, now)));
   if (arriving.length > 0)
     return (
       <WaitingMessage
@@ -32,7 +34,7 @@ export function FirstFetchMessage({
         This page updates as soon as they arrive, usually within a few minutes.
       </WaitingMessage>
     );
-  const problem = connections.map(getAutomaticSyncProblem).find(Boolean);
+  const problem = connections.map((one) => getAutomaticSyncProblem(one, now)).find(Boolean);
   return (
     <WaitingMessage
       isLate
