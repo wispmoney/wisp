@@ -408,6 +408,27 @@ for (const width of [1440, 390]) {
   });
 }
 
+test('an account with several matches shows that it stays apart until one is chosen, and choosing moves nothing', async ({
+  page,
+  bankData,
+}) => {
+  await bankWithImportedAccounts(page, bankData);
+  await page.goto('/accounts?result=connected');
+  const {dialog, entries, option} = joinDialog(page);
+  const pot = entries.nth(2);
+  await expect(pot).toContainText('Stays apart from');
+  await expect(pot).not.toContainText('Joins into');
+  await option('••1234').hover();
+  await animationsSettled(dialog);
+  const places = () =>
+    Promise.all([pot, option('••1234'), option('Keep apart'), pot.getByRole('status')].map(boxOf));
+  const apart = await places();
+  await option('••1234').click();
+  await expect(pot).toContainText('Joins into');
+  await expect(pot).not.toContainText('Stays apart from');
+  expect(await places()).toEqual(apart);
+});
+
 test('with large text on a small phone, both answers have one text size and each tick stands beside what it means', async ({
   page,
   bankData,

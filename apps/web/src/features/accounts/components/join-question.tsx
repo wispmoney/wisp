@@ -358,7 +358,7 @@ function SeveralMatches({
       <div className={cn(busy && 'opacity-50')}>
         {imported}
         <div aria-hidden>
-          <Direction isJoined />
+          <Direction isJoined={chosen !== null} />
         </div>
       </div>
       <ChoiceRows
