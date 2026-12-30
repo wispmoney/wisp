@@ -3,7 +3,7 @@ import {type ReactNode, useId} from 'react';
 import {Figure, FigureRoom} from '@/components/core/figure';
 import {ShareBar} from '@/components/core/meter';
 import {Row} from '@/components/core/row';
-import {RowBones} from '@/components/core/row-bones';
+import {type BoneRows, RowBones} from '@/components/core/row-bones';
 import {RowList} from '@/components/core/row-list';
 import {ScrollArea} from '@/components/core/scroll-area';
 import {SectionHeading} from '@/components/core/section-heading';
@@ -20,7 +20,7 @@ import {type AccountMix, shareText} from '../utils/account-mix';
 
 const NAME = 'Where your money is';
 const NO_FIGURE = '—';
-const ROW_WORDS = [{title: 'Example account', value: '50.0%'}];
+const ROW_WORDS: BoneRows = [{title: 'Example account', value: '50.0%'}];
 
 function MixSection({children}: {children: ReactNode}) {
   const wide = useWide();
@@ -57,9 +57,11 @@ export function MoneyMix({
 }) {
   const nameOf = useAccountName();
   const artwork = useBankArtwork([...counted, ...left].map(({entry}) => entry.account.bankName));
-  const figures = counted.map(({cents, tenths, share}) =>
-    hasShares ? shareText(tenths, share) : centsMoney(cents, currency),
-  );
+  const shown = counted.map(({entry, cents, tenths, share}) => ({
+    entry,
+    share,
+    figure: hasShares ? shareText(tenths, share) : centsMoney(cents, currency),
+  }));
   const row = (
     {account, connection}: AccountEntry,
     {figure, detail}: {figure: string; detail: ReactNode},
@@ -89,11 +91,11 @@ export function MoneyMix({
   );
   return (
     <MixSection>
-      <FigureRoom as='column' longest={longestOf(figures.map((text) => ({text})))}>
+      <FigureRoom as='column' longest={longestOf(shown.map(({figure}) => ({text: figure})))}>
         <RowList>
-          {counted.map(({entry, share}, index) =>
+          {shown.map(({entry, share, figure}) =>
             row(entry, {
-              figure: figures[index],
+              figure,
               detail: hasShares && (
                 <span className='block pt-1 pb-0.5'>
                   <ShareBar share={share} tone='ink' />

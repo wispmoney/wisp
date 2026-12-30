@@ -113,7 +113,7 @@ export function PeriodReading({
     <ReadingHead>
       {above &&
         (isRoomKnown ? (
-          above(isRead ? day : null)
+          above((isRead && day) || null)
         ) : (
           <div className='flex min-h-link items-center font-text text-delta'>
             <WordBone className='w-24' />

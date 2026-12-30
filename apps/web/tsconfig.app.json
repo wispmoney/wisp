@@ -26,14 +26,8 @@
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedIndexedAccess": true
   },
-  "include": [
-    "src",
-    "test",
-    "config",
-    "playwright.config.ts",
-    "vite-env.d.ts",
-    "../../packages/contracts/src"
-  ]
+  "include": ["src", "vite-env.d.ts", "../../packages/contracts/src"]
 }

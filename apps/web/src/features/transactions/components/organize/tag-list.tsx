@@ -5,7 +5,7 @@ import {useRef} from 'react';
 import {EmptyText} from '@/components/core/empty-text';
 import {FailedLoad} from '@/components/core/failed-load';
 import {Row} from '@/components/core/row';
-import {RowBones} from '@/components/core/row-bones';
+import {type BoneRows, RowBones} from '@/components/core/row-bones';
 import {useGetTags} from '@/features/banking/api/use-notes-and-tags';
 import {TagLabel} from '@/features/banking/components/tag-label';
 import {useHeldFailure} from '@/hooks/use-held-failure';
@@ -17,7 +17,7 @@ import {useReturnToLink} from './use-return-to-link';
 
 const PURPOSE = 'Group transactions that belong together, such as a trip or a renovation.';
 const USUAL_TAGS = 4;
-const BONES = [{title: 'Example trip', value: '12'}];
+const BONES: BoneRows = [{title: 'Example trip', value: '12'}];
 
 export function TagList() {
   const {tags, ...read} = useGetTags();

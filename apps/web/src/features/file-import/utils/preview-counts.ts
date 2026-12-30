@@ -24,7 +24,7 @@ export function countWords(counts: BankImportPreviewCounts) {
     const count = counts[field];
     if (count === 0) return [];
     if (field === 'rowsDoubtful') return possibleDuplicates(count);
-    return `${formatCount(count)} ${label[0].toLowerCase()}${label.slice(1)}`;
+    return `${formatCount(count)} ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
   }).join(' · ');
 }
 

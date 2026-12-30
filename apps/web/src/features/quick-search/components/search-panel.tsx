@@ -10,7 +10,7 @@ import {SearchField} from '@/components/core/field';
 import {Layer} from '@/components/core/layer';
 import {NoMatches} from '@/components/core/no-matches';
 import {RowLink} from '@/components/core/row';
-import {RowBones, type RowWords} from '@/components/core/row-bones';
+import {type BoneRows, RowBones} from '@/components/core/row-bones';
 import {RowList} from '@/components/core/row-list';
 import {pageHeading} from '@/components/shared/page-status';
 import {ADD_DATA_PATH} from '@/features/add-data/utils/add-data-address';
@@ -37,7 +37,7 @@ export type SearchPanelProps = {
 };
 
 const FIELD = 'Search pages, merchants and transactions';
-const GREY_MERCHANT: RowWords[] = [{title: 'Example Market', detail: '20 transactions'}];
+const GREY_MERCHANT: BoneRows = [{title: 'Example Market', detail: '20 transactions'}];
 
 const isHidden = (opener: HTMLElement | null) => !!opener?.isConnected && !isShown(opener);
 

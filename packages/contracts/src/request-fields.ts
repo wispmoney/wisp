@@ -52,7 +52,7 @@ function utf8Length(value: string): number {
 
 function isDomain(domain: string): boolean {
 	const labels = domain.split('.');
-	const topLevel = labels[labels.length - 1];
+	const topLevel = domain.slice(domain.lastIndexOf('.') + 1);
 	if (labels.length < 2 || !TOP_LEVEL_DOMAIN.test(topLevel) || /\s/.test(topLevel)) return false;
 	return labels.every(
 		(label) =>

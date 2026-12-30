@@ -37,8 +37,8 @@ export function usePageStep(isInApp: boolean): PageStep {
   const screen = useMatches({
     select: (matches) => matches.find(({staticData}) => staticData.screen)?.staticData.screen,
   });
-  const route = useMatches({select: (matches) => matches[matches.length - 1].routeId});
-  const page = isInApp ? {index, screen, route} : null;
+  const route = useMatches({select: (matches) => matches[matches.length - 1]?.routeId});
+  const page = isInApp && route !== undefined ? {index, screen, route} : null;
   const [shown, setShown] = useState<{page: Page | null; step: PageStep}>({
     page,
     step: {way: null},

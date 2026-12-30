@@ -73,9 +73,10 @@ function MenuInLayer({title, trigger, step, children, ...props}: StepMenuProps) 
     const all = [
       ...(options.current?.querySelectorAll<HTMLElement>('[data-option]:enabled') ?? []),
     ];
-    if (!move || all.length === 0) return;
+    const next = move && all[move(all.indexOf(event.target as HTMLElement), all.length)];
+    if (!next) return;
     event.preventDefault();
-    all[move(all.indexOf(event.target as HTMLElement), all.length)].focus();
+    next.focus();
   };
   return (
     <>

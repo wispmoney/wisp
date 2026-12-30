@@ -85,20 +85,18 @@ export function ReadingLine({
   const isSaid = linked?.hasNothing && words.nothing !== undefined;
   const opensDay = linked?.known && !isSaid && (words.only !== undefined || linked.only !== null);
 
-  const [points, roomPoints] = useMemo(
-    () =>
-      [days, roomFor].map((all) =>
-        all.map(({date, through, compared, lacksRate, carriedFrom}) => ({
-          key: date,
-          label: nameOf(date),
-          value: through,
-          isBlank: lacksRate,
-          carriedFrom: carriedFrom && nameOf(carriedFrom),
-          compared: drawsCompared ? compared : undefined,
-        })),
-      ),
-    [days, roomFor, nameOf, drawsCompared],
-  );
+  const [points, roomPoints] = useMemo(() => {
+    const pointsOf = (all: ReadingDay[]) =>
+      all.map(({date, through, compared, lacksRate, carriedFrom}) => ({
+        key: date,
+        label: nameOf(date),
+        value: through,
+        isBlank: lacksRate,
+        carriedFrom: carriedFrom && nameOf(carriedFrom),
+        compared: drawsCompared ? compared : undefined,
+      }));
+    return [pointsOf(days), pointsOf(roomFor)] as const;
+  }, [days, roomFor, nameOf, drawsCompared]);
 
   const chartOf = () => {
     if (!hasNoChart && !isLoading && currency && days.length > 0)
@@ -119,9 +117,10 @@ export function ReadingLine({
           currency={currency}
           label={words.chart}
           valueText={valueText(days[at], currency, words)}
-          onPick={(index) =>
-            pickedDay.read(index === null ? undefined : dayToPick(days[index].date))
-          }
+          onPick={(index) => {
+            const picked = index === null ? undefined : days[index];
+            pickedDay.read(picked && dayToPick(picked.date));
+          }}
           onSettle={save}
           onOpen={() => {
             if (!day?.known || !links) return;

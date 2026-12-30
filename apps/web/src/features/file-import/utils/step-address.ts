@@ -50,7 +50,7 @@ const STEP_OF = {
   ImportAddressStep
 >;
 
-export const NEVER_SENT_STEP = {
+const NEVER_SENT_STEP = {
   not_in_bank: 'not-added',
   removed_by_sync: 'sync-removed',
 } as const satisfies Record<BankImportNeverSentKind, ImportAddressStep>;

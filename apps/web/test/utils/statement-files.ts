@@ -22,7 +22,7 @@ const AMSTERDAM_YEAR = new Intl.DateTimeFormat('en', {
 export const withAmsterdamYear = (words: string, year: number) =>
   AMSTERDAM_YEAR.format(new Date()) === `${year}` ? words : `${words} ${year}`;
 
-export type StatementEntry = {
+type StatementEntry = {
   amount: string;
   day: string;
   info: string;

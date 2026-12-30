@@ -12,39 +12,38 @@ const percent = new Intl.NumberFormat(undefined, {
   maximumFractionDigits: 1,
 });
 
-function tenthsOf(cents: number[]) {
-  const total = cents.reduce((sum, one) => sum + one, 0);
-  const exact = cents.map((one) => (one / total) * WHOLE);
-  const tenths = exact.map(Math.floor);
-  const missing = WHOLE - tenths.reduce((sum, one) => sum + one, 0);
-  const byRemainder = exact
-    .map((one, index) => ({index, remainder: one - tenths[index]}))
-    .sort((a, b) => b.remainder - a.remainder);
-  for (const {index} of byRemainder.slice(0, missing)) tenths[index] += 1;
-  return tenths;
+type Counted = {entry: AccountEntry; cents: number};
+
+function withShares(known: Counted[]) {
+  const total = known.reduce((sum, {cents}) => sum + cents, 0);
+  const exact = known.map((one) => {
+    const share = one.cents / total;
+    const tenths = Math.floor(share * WHOLE);
+    return {one, share, tenths, remainder: share * WHOLE - tenths};
+  });
+  const missing = WHOLE - exact.reduce((sum, {tenths}) => sum + tenths, 0);
+  const roundedUp = [...exact].sort((a, b) => b.remainder - a.remainder).slice(0, missing);
+  return exact.map((part) => ({
+    ...part.one,
+    tenths: part.tenths + Number(roundedUp.includes(part)),
+    share: part.share,
+  }));
 }
 
 export function accountMix(entries: AccountEntry[]) {
   const total = entries.length > 1 ? centsInTotal(entries) : null;
   if (!total) return null;
-  const read = entries.map((entry, index) => ({entry, cents: total.cents[index]}));
-  const known = read
+  const known = total.balances
     .flatMap(({entry, cents}) => (cents === null ? [] : {entry, cents}))
     .sort((a, b) => b.cents - a.cents);
   if (known.length === 0) return null;
   const hasShares =
     known.length > 1 && known.every(({cents}) => cents >= 0) && known.some(({cents}) => cents > 0);
-  const sum = known.reduce((all, {cents}) => all + cents, 0);
-  const tenths = hasShares ? tenthsOf(known.map(({cents}) => cents)) : [];
   return {
     currency: total.currency,
     hasShares,
-    counted: known.map((one, index) => ({
-      ...one,
-      tenths: tenths[index] ?? 0,
-      share: hasShares ? one.cents / sum : 0,
-    })),
-    left: read
+    counted: hasShares ? withShares(known) : known.map((one) => ({...one, tenths: 0, share: 0})),
+    left: total.balances
       .filter(({cents}) => cents === null)
       .map(({entry}) => ({
         entry,

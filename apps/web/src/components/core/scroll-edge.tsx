@@ -26,8 +26,9 @@ function contentAfter(bar: Element) {
 
 function pinnedBars(scroller: HTMLElement, top: number) {
   const all = pinnedIn(scroller);
-  const barAt = (index: number): Bar => {
-    const bar = all[index];
+  const barAt = (index: number): Bar | null => {
+    const bar = all.item(index);
+    if (!bar) return null;
     const pin = top + parseFloat(getComputedStyle(bar).top);
     return {bar, box: bar.getBoundingClientRect(), pin};
   };
@@ -35,20 +36,20 @@ function pinnedBars(scroller: HTMLElement, top: number) {
   let [reached, below] = [0, all.length];
   while (reached < below) {
     const middle = (reached + below) >> 1;
-    const {box, pin} = barAt(middle);
-    if (box.top > pin + 1) below = middle;
+    const bar = barAt(middle);
+    if (!bar || bar.box.top > bar.pin + 1) below = middle;
     else reached = middle + 1;
   }
   const near: Bar[] = [];
   let first = 0;
   for (; first < below; first++) {
     const bar = barAt(first);
-    if (isGone(bar)) break;
+    if (!bar || isGone(bar)) break;
     near.push(bar);
   }
   for (let last = below - 1; last > first; last--) {
     const bar = barAt(last);
-    if (isGone(bar)) break;
+    if (!bar || isGone(bar)) break;
     near.push(bar);
   }
   return near.filter(isPinned).sort((a, b) => a.pin - b.pin);
