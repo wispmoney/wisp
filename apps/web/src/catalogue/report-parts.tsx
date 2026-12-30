@@ -11,6 +11,7 @@ import {Button} from '@/components/core/button';
 import {DataTable, TableBones} from '@/components/core/data-table';
 import {Meter, ShareBar} from '@/components/core/meter';
 import {AccountChooser} from '@/features/banking/components/account-chooser';
+import {AccountsChip} from '@/features/banking/components/accounts-in-force';
 import {CoverNote} from '@/features/banking/components/cover-note';
 import {PeriodChooser} from '@/features/banking/components/period-chooser';
 import {ReportNotes} from '@/features/banking/components/report-notes';
@@ -758,17 +759,8 @@ export function ReportParts() {
           {NOTES.map(({state, notes}) => (
             <Specimen key={state} state={state}>
               <div data-notes={state}>
-                <ReportNotes
-                  names={nameOf}
-                  shown={notes}
-                  reachable={[]}
-                  choice={{
-                    labelOf: (ids) => accountsLabel(ids, ACCOUNT_NAMES),
-                    onEdit: nothing,
-                    onShowAll: nothing,
-                    onLeaveOut: nothing,
-                  }}
-                />
+                {notes.chosen && <AccountsChip {...accountsLabel(notes.chosen, ACCOUNT_NAMES)} />}
+                <ReportNotes names={nameOf} shown={notes} reachable={[]} onLeaveOut={nothing} />
               </div>
             </Specimen>
           ))}

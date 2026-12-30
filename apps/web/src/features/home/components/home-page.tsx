@@ -6,6 +6,7 @@ import {PageTitle} from '@/components/core/page-title';
 import {useWide} from '@/components/core/use-wide';
 import {SettingsButton} from '@/components/shared/layout/settings-button';
 import {LoneMessage} from '@/components/shared/lone-message';
+import {WAITING_TITLE} from '@/components/shared/page-status';
 import {WaitingPage} from '@/components/shared/waiting-message';
 import {AddDataButton} from '@/features/add-data/components/add-data-button';
 import {AddFirstData} from '@/features/add-data/components/add-first-data';
@@ -13,6 +14,7 @@ import {usePageState} from '@/features/add-data/use-page-state';
 import {useStartData} from '@/features/add-data/use-start-data';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {useSpendingReading} from '@/features/banking/api/use-spending-reading';
+import {AccountsInForce} from '@/features/banking/components/accounts-in-force';
 import {AllHiddenMessage} from '@/features/banking/components/all-hidden-message';
 import {FirstFetchFailedMessage} from '@/features/banking/components/first-fetch-failed';
 import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
@@ -41,6 +43,7 @@ import {writeStorage} from '@/utils/storage';
 
 import {useFirstHome} from '../hooks/use-first-home';
 import {useHomePeriod} from '../hooks/use-home-period';
+import {ALL_FOCUS} from '../utils/all-focus';
 import {BalanceButton} from './balance-summary';
 import {HomeOutline} from './home-outline';
 import {HomeSections} from './home-sections';
@@ -171,12 +174,7 @@ function HomeBody({start, firstHome}: {start: Start; firstHome: FirstHome | null
   const note = useCurrencyNote();
   const {chosen, state, settings, isCurrencyKnown, isFigureKnown} = start;
   const whole = wholeMessage(state);
-  if (whole)
-    return isMessageAlone(state) ? (
-      <LoneMessage>{whole}</LoneMessage>
-    ) : (
-      <HomeOutline now={now} chosen={chosen} message={whole} />
-    );
+  if (isMessageAlone(state)) return <LoneMessage>{whole}</LoneMessage>;
   const recalculating = state.is === 'recalculating';
   const messageOf = () => {
     if (recalculating) return <RecalculatingTotals currency={state.currency} />;
@@ -188,21 +186,31 @@ function HomeBody({start, firstHome}: {start: Start; firstHome: FirstHome | null
     );
   };
   return (
-    <HomeSections
-      connections={start.connections}
-      connectionsRead={start.connectionsRead}
-      failure={start.failure}
-      known={isFigureKnown}
-      waitsForMessage={
-        !isCurrencyKnown || (state.is === 'unread' && start.connections !== undefined)
-      }
-      recalculating={recalculating}
-      message={messageOf()}
-      arrival={arrivalOf(start.connections)}
-      search={search}
-      chosen={chosen}
-      mayBeEmpty={start.mayBeEmpty}
-      firstHome={firstHome}
-    />
+    <AccountsInForce
+      part='spending'
+      chosen={chosen.scope.accounts}
+      allFocus={whole ? WAITING_TITLE : ALL_FOCUS}
+    >
+      {whole ? (
+        <HomeOutline now={now} chosen={chosen} message={whole} />
+      ) : (
+        <HomeSections
+          connections={start.connections}
+          connectionsRead={start.connectionsRead}
+          failure={start.failure}
+          known={isFigureKnown}
+          waitsForMessage={
+            !isCurrencyKnown || (state.is === 'unread' && start.connections !== undefined)
+          }
+          recalculating={recalculating}
+          message={messageOf()}
+          arrival={arrivalOf(start.connections)}
+          search={search}
+          chosen={chosen}
+          mayBeEmpty={start.mayBeEmpty}
+          firstHome={firstHome}
+        />
+      )}
+    </AccountsInForce>
   );
 }

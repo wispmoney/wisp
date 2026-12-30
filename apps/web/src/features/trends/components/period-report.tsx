@@ -39,7 +39,6 @@ import {useFiguresAccepted} from '../api/use-figures-accepted';
 import {useIsEarlierBalanceIn} from '../hooks/use-is-earlier-balance-in';
 import {useWaitsForNotes} from '../hooks/use-waits-for-notes';
 import type {TrendsSearch} from '../types/trends-search';
-import {ACCOUNTS_BUTTON} from '../utils/accounts-opener';
 import {currenciesOf, missingRateRooms} from '../utils/missing-rate-rooms';
 import {rememberDeltaRoom, rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
 import {AccountBalances} from './account-balances';
@@ -212,7 +211,6 @@ export function PeriodReport({
   const notesAbove = (
     <SpendingNotes
       part={PART}
-      allFocus={ACCOUNTS_BUTTON}
       counted={mayHaveNotes ? shown : undefined}
       reachable={mayHaveNotes ? reachable : []}
       chosen={isOutline ? undefined : accounts}

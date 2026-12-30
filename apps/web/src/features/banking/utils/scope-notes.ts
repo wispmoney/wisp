@@ -19,13 +19,6 @@ export type ScopeNotes = {
   outOfDate: OutOfDate[];
 };
 
-export const choiceAlone = (chosen: string[]): ScopeNotes => ({
-  chosen,
-  behind: [],
-  others: [],
-  outOfDate: [],
-});
-
 const idsOf = (accounts: readonly {bankAccountId: string}[]) =>
   accounts.map(({bankAccountId}) => bankAccountId);
 

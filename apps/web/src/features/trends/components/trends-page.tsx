@@ -4,9 +4,10 @@ import {type Ref, useState} from 'react';
 import {GroupTop} from '@/components/core/group-top';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {LoneMessage, MessageAbove} from '@/components/shared/lone-message';
+import {WAITING_TITLE} from '@/components/shared/page-status';
 import {WaitingPage} from '@/components/shared/waiting-message';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
-import {ChoiceInForce} from '@/features/banking/components/spending-notes';
+import {AccountsInForce, ChipPlace} from '@/features/banking/components/accounts-in-force';
 import {isMessageAlone} from '@/features/banking/utils/page-state';
 import {periodSearch, shownPeriod} from '@/features/banking/utils/shown-period';
 import {MerchantLayer} from '@/features/merchants/components/merchant-layer';
@@ -108,12 +109,13 @@ function TrendsReport({
   const state = useTrendsState(currency);
   const message = trendsMessage(state);
   const isOutline = Boolean(message);
+  const hasFigures = !isOutline || state.is === 'recalculating';
   const report = {columns, room, calendar, period, choice, search, onChange, merchantRef};
 
   const header = (
     <TrendsHeader
       ref={setPinned}
-      hasFigures={!isOutline || state.is === 'recalculating'}
+      hasFigures={hasFigures}
       period={period}
       today={today}
       startDay={startDay}
@@ -137,29 +139,35 @@ function TrendsReport({
       </>
     );
   return (
-    <PageColumns
-      ref={setColumns}
-      minHeight={room.minHeight}
-      main={
-        <>
-          {header}
-          <GroupTop below={pinned}>
-            <div className='[&_:is(a,button,[role=slider])]:scroll-mt-(--group-top)'>
-              <MessageAbove>{message}</MessageAbove>
-              {isOutline ? (
-                <>
-                  <ChoiceInForce part={PART} allFocus={ACCOUNTS_BUTTON} chosen={accounts} />
-                  <TrendsOutline {...report} />
-                </>
-              ) : (
-                <div className={cn(!currency.isCurrencyKnown && 'only-bones')}>
-                  <PeriodReport {...report} categories={categories} />
-                </div>
-              )}
-            </div>
-          </GroupTop>
-        </>
-      }
-    />
+    <AccountsInForce
+      part={PART}
+      chosen={accounts}
+      allFocus={hasFigures ? ACCOUNTS_BUTTON : WAITING_TITLE}
+    >
+      <PageColumns
+        ref={setColumns}
+        minHeight={room.minHeight}
+        main={
+          <>
+            {header}
+            <GroupTop below={pinned}>
+              <div className='[&_:is(a,button,[role=slider])]:scroll-mt-(--group-top)'>
+                <MessageAbove>{message}</MessageAbove>
+                {isOutline ? (
+                  <>
+                    <ChipPlace />
+                    <TrendsOutline {...report} />
+                  </>
+                ) : (
+                  <div className={cn(!currency.isCurrencyKnown && 'only-bones')}>
+                    <PeriodReport {...report} categories={categories} />
+                  </div>
+                )}
+              </div>
+            </GroupTop>
+          </>
+        }
+      />
+    </AccountsInForce>
   );
 }

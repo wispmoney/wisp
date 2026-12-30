@@ -1,14 +1,11 @@
 import {Clock3} from 'lucide-react';
-import {useRef} from 'react';
+import {Fragment, type ReactNode} from 'react';
 
 import {Button} from '@/components/core/button';
-import {ChipLine} from '@/components/core/chip-line';
-import {FilterChip} from '@/components/core/filter-chip';
 import {HoldRoom} from '@/components/core/hold-room';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {cn} from '@/utils/cn';
 
-import type {ChipLabel} from '../utils/filter-label';
 import {
   type MissingData,
   type ScopeNotes,
@@ -19,68 +16,25 @@ import {
 } from '../utils/scope-notes';
 import {AccountsButton} from './accounts-button';
 
-export const CHOSEN_ACCOUNTS = 'chosen-accounts';
-
 const TEXT_ROW = 'flex flex-wrap items-center gap-x-6 font-text';
-
-type Choice = {
-  labelOf: (accounts: string[]) => ChipLabel;
-  onEdit: (opener: HTMLElement) => void;
-  onLeaveOut: (rest: string[]) => void;
-  onShowAll: () => void;
-};
 
 type NotesProps = {
   notes: ScopeNotes;
   names: (id: string) => string;
-  choice?: Choice;
+  onLeaveOut?: (rest: string[]) => void;
   live: boolean;
 };
 
-function Notes({notes, names, choice, live}: NotesProps) {
+function Notes({notes, onLeaveOut, ...rest}: NotesProps) {
   const missing = missingDataOf(notes);
   return (
-    <>
-      {notes.chosen && choice && <ChosenAccounts {...choice} accounts={notes.chosen} live={live} />}
-      {missing && (
-        <MissingLine
-          missing={missing}
-          names={names}
-          onLeaveOut={choice && (() => choice.onLeaveOut(notes.others))}
-          live={live}
-        />
-      )}
-    </>
-  );
-}
-
-function ChosenAccounts({
-  accounts,
-  labelOf,
-  onEdit,
-  onShowAll,
-  live,
-}: Omit<Choice, 'onLeaveOut'> & {accounts: string[]; live: boolean}) {
-  const {label, full} = labelOf(accounts);
-  const chips = useRef<HTMLDivElement>(null);
-  return (
-    <div
-      data-stands
-      role='group'
-      aria-label='Filters in force'
-      className='flex min-h-control items-center'
-    >
-      <ChipLine settings={{accounts: full}} chipsRef={chips}>
-        <FilterChip
-          label={label}
-          spoken={full}
-          name='account'
-          openerName={live ? CHOSEN_ACCOUNTS : undefined}
-          onEdit={({currentTarget}) => onEdit(currentTarget)}
-          onRemove={onShowAll}
-        />
-      </ChipLine>
-    </div>
+    missing && (
+      <MissingLine
+        missing={missing}
+        onLeaveOut={onLeaveOut && (() => onLeaveOut(notes.others))}
+        {...rest}
+      />
+    )
   );
 }
 
@@ -139,17 +93,23 @@ function MissingLine({
 export function ReportNotes({
   shown,
   reachable,
+  chip,
   ...rest
-}: Pick<NotesProps, 'names' | 'choice'> & {
+}: Pick<NotesProps, 'names' | 'onLeaveOut'> & {
   shown: ScopeNotes | undefined;
   reachable: ScopeNotes[];
+  chip?: {place: ReactNode; room: (accounts: string[]) => ReactNode};
 }) {
   return (
     <HoldRoom
       room={reachable.map((notes, i) => (
-        <Notes key={i} notes={notes} live={false} {...rest} />
+        <Fragment key={i}>
+          {notes.chosen && chip?.room(notes.chosen)}
+          <Notes notes={notes} live={false} {...rest} />
+        </Fragment>
       ))}
     >
+      {chip?.place}
       {shown && <Notes notes={shown} live {...rest} />}
     </HoldRoom>
   );

@@ -3,7 +3,7 @@ import {type ReactNode, use, useEffect} from 'react';
 
 import {OpenMessage} from '@/components/core/open-message';
 
-import {PageStatus, usePageStatus} from './page-status';
+import {PageStatus, WAITING_TITLE, usePageStatus} from './page-status';
 
 export function WaitingPage({name, children}: {name: string; children: ReactNode}) {
   const {text, actions} = usePageStatus(name);
@@ -33,6 +33,7 @@ export function WaitingMessage({
   return (
     <OpenMessage
       aria-label={title}
+      data-opener-part={WAITING_TITLE.part}
       icon={
         isLate ? (
           <Clock3 aria-hidden />
@@ -42,6 +43,7 @@ export function WaitingMessage({
       }
       title={title}
       titleRef={waitingHeading}
+      titleOpenerName={WAITING_TITLE.name}
       detail={children}
       action={action}
     />
