@@ -53,6 +53,7 @@ function listOf(series: RecurringSeries[]): RecurringSeriesList {
   return {
     series,
     monthlyTotal: total.toFixed(2),
+    yearlyTotal: (total * 12).toFixed(2),
     unconvertedCount: active.filter(({monthlyEquivalent}) => monthlyEquivalent === null).length,
     thisMonth: {month: '2026-10', paid: '0.00', remaining: '0.00'},
     nextMonth: {month: '2026-11', remaining: '0.00'},

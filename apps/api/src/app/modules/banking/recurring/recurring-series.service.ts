@@ -916,6 +916,7 @@ function listFor(
 	const isCounted = ({entry, hidden}: (typeof series)[number]) => !hidden && entry.status === 'ACTIVE';
 	const counted = series.filter(isCounted);
 	const monthlyTotal = sumCents(counted.map(({entry}) => entry.monthlyEquivalent ?? 0n));
+	const yearlyTotal = sumCents(counted.map(({entry}) => entry.yearlyEquivalent ?? 0n));
 	const inMonths = series.filter((one) => isCounted(one) || (one.cancellation && !one.hidden));
 	const months = new Map(
 		inMonths.map(({entry, cancellation}) => {
@@ -939,6 +940,7 @@ function listFor(
 			}),
 		),
 		monthlyTotal: formatCents(monthlyTotal),
+		yearlyTotal: formatCents(yearlyTotal),
 		unconvertedCount: counted.filter(({entry}) => entry.monthlyEquivalent === null).length,
 		thisMonth: monthTotals(asOf, [...months.values()]),
 		nextMonth: nextMonthTotal(asOf, [...nextMonths.values()]),

@@ -35,7 +35,7 @@ describe('Recurring series amounts and expected payments', () => {
 				flags: ['HIGHER_THAN_USUAL'],
 			}),
 		]);
-		expect(paid.monthlyTotal).toBe('160.00');
+		expect(paid).toMatchObject({monthlyTotal: '160.00', yearlyTotal: '942.00'});
 		expect(paid.thisMonth).toEqual({month: '2026-10', paid: '160.00', remaining: '0.00'});
 		expect(await owner.summary()).toMatchObject({
 			expenseMonthlyTotal: '160.00',

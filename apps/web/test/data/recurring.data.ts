@@ -82,13 +82,12 @@ function recurringList(entries: RecurringSeries[], month: string): RecurringSeri
   const months = shown.flatMap(({thisMonth}) => (thisMonth ? [thisMonth] : []));
   const nextMonths = shown.flatMap(({nextMonth}) => (nextMonth ? [nextMonth] : []));
   const counted = shown.filter(({hidden, status}) => !hidden && status === 'ACTIVE');
-  const total = counted.reduce(
-    (cents, entry) => cents + Math.round(Number(entry.monthlyEquivalent ?? 0) * 100),
-    0,
-  );
+  const total = (figure: 'monthlyEquivalent' | 'yearlyEquivalent') =>
+    sum(counted.map((entry) => ({amount: entry[figure]})));
   return {
     series: [...shown].sort((a, b) => Number(a.hidden) - Number(b.hidden)),
-    monthlyTotal: (total / 100).toFixed(2),
+    monthlyTotal: total('monthlyEquivalent'),
+    yearlyTotal: total('yearlyEquivalent'),
     unconvertedCount: counted.filter(({monthlyEquivalent}) => monthlyEquivalent === null).length,
     thisMonth: {
       month,

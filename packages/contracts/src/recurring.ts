@@ -218,6 +218,8 @@ export type RecurringSeriesList = {
 	series: RecurringSeries[];
 	/** Monthly cost of shown active series that have a base amount. */
 	monthlyTotal: string;
+	/** The sum of those series' `yearlyEquivalent`. */
+	yearlyTotal: string;
 	/** Shown active series left out of the total because a payment is not converted yet. */
 	unconvertedCount: number;
 	thisMonth: RecurringThisMonth;

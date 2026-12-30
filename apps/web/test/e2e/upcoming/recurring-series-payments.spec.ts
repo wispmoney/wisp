@@ -25,6 +25,7 @@ import {filterChip} from '../../utils/transaction-filters';
 import {
   allRecurring,
   closeDetails,
+  costOf,
   detail,
   monthLabels,
   openListedSeries,
@@ -251,6 +252,9 @@ test('a long history states its yearly cost from the usual amount and charts its
   await expect(paymentChart(page)).toHaveAccessibleName(/^12 payments from/);
   await expect(monthLabels(page)).toHaveText(['Dec', 'Feb', 'Apr', 'Jun', 'Aug', 'Oct']);
   await expectMonthLabelsFit(page);
+  await closeDetails(page);
+  await showAllRecurring(page);
+  await expect(costOf(page)).toHaveText('Monthly bills cost about€22.99€293.88 a year');
 });
 
 test('a varying bill from a statement file that gives only value dates charts every payment', async ({

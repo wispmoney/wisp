@@ -490,6 +490,7 @@ function mockEmptyRecurringLists(page: Page) {
   const empty = {
     series: [],
     monthlyTotal: '0.00',
+    yearlyTotal: '0.00',
     unconvertedCount: 0,
     thisMonth: {month: '', paid: '0.00', remaining: '0.00'},
     nextMonth: {month: '', remaining: '0.00'},

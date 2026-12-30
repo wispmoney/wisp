@@ -157,7 +157,7 @@ export function AllPayments({
           )
         }
       >
-        <p>{money(billsTotal * 12)} a year</p>
+        <p>{money(toCents(expenses.yearlyTotal))} a year</p>
         {unconverted > 0 && <p className='text-pretty'>{leftOutLine(unconverted)}</p>}
       </Costs>
       {categories.map(([key, series]) => (

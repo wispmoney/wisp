@@ -729,6 +729,7 @@ export function homeRecurring() {
     expenses: {
       series: expenses,
       monthlyTotal: '1250.00',
+      yearlyTotal: '15000.00',
       unconvertedCount: 0,
       thisMonth: {month: '2026-11', paid: '1200.00', remaining: '50.00'},
       nextMonth: {month: '2026-12', remaining: '1250.00'},
@@ -737,6 +738,7 @@ export function homeRecurring() {
     income: {
       series: [],
       monthlyTotal: '3000.00',
+      yearlyTotal: '36000.00',
       unconvertedCount: 0,
       thisMonth: {month: '2026-11', paid: '0.00', remaining: '3000.00'},
       nextMonth: {month: '2026-12', remaining: '0.00'},

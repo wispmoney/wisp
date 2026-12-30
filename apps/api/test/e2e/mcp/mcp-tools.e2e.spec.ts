@@ -391,12 +391,14 @@ describe('Hosted MCP tools', () => {
 			]);
 			expect(recurring.expenses).toMatchObject({
 				monthlyTotal: '47.50',
+				yearlyTotal: '570.00',
 				unconvertedCount: 0,
 				baseCurrency: 'EUR',
 			});
 			expect(recurring.income).toMatchObject({
 				series: [expect.objectContaining({name: 'Example Payroll', typicalAmount: '1200.00'})],
 				monthlyTotal: '1200.00',
+				yearlyTotal: '14400.00',
 				unconvertedCount: 0,
 				baseCurrency: 'EUR',
 			});

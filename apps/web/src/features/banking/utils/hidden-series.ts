@@ -32,6 +32,7 @@ const sum = (payments: readonly {amount: string | null}[] | undefined) =>
 
 const shareOf = (series: RecurringSeries) => ({
   monthly: isCounted(series) ? toCents(series.monthlyEquivalent ?? '0') : 0,
+  yearly: isCounted(series) ? toCents(series.yearlyEquivalent ?? '0') : 0,
   unconverted: Number(isCounted(series) && series.monthlyEquivalent === null),
   paid: sum(series.thisMonth?.paid),
   due: sum(series.thisMonth?.due),
@@ -48,6 +49,7 @@ function withOne(list: RecurringSeriesList, next: RecurringSeries): RecurringSer
     ...list,
     series: list.series.map((one) => (one === now ? next : one)),
     monthlyTotal: moved(list.monthlyTotal, 'monthly'),
+    yearlyTotal: moved(list.yearlyTotal, 'yearly'),
     unconvertedCount: list.unconvertedCount + after.unconverted - before.unconverted,
     thisMonth: {
       ...list.thisMonth,
