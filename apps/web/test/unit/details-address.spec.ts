@@ -1,10 +1,12 @@
 import {expect, test} from 'vitest';
 
 import {detailsSearchSchema} from '@/utils/details-address';
+import {renamed, shownOnPage, withoutLeftDetails} from '@/utils/details-trail';
 import {placeForDetails} from '@/utils/place-for-details';
 
 const ID = '3f0c2a52-6c1e-4a53-9c55-0d8a4f6f3b11';
 const OTHER = '8d7b1c7e-2f43-4f0a-8a35-5f1f6f1f2c22';
+const SHOP = 'k_0123456789abcdef0123456789abcdef';
 const SERIES = '0123456789abcdef0123456789abcdef';
 const named = `transaction.${ID}`;
 
@@ -32,6 +34,14 @@ const onHome = (first: string, open: string) => ({
     },
   },
 });
+
+const merchantOver = {
+  details: {
+    start: {index: 0, isOwnPage: false},
+    first: {kind: 'merchant' as const, search: {merchant: SHOP}},
+    below: [],
+  },
+};
 
 test.each([
   {
@@ -63,9 +73,37 @@ test.each([
   },
   {
     where: 'on the page of the first ones stay there',
-    location: {...onHome(ID, OTHER), pathname: '/transactions/'},
+    location: {
+      ...onHome(ID, OTHER),
+      pathname: '/transactions/',
+      search: {transactionId: ID, open: `transaction.${OTHER}`},
+    },
     isWide: true,
     place: undefined,
+  },
+  {
+    where: 'opened over balances go to the view that lists merchants',
+    location: {
+      pathname: '/trends',
+      search: {view: 'balance', open: `merchant.${SHOP}`},
+      state: merchantOver,
+    },
+    isWide: true,
+    place: {to: '/trends', search: {merchant: SHOP, open: undefined}, state: merchantOver},
+  },
+  {
+    where: 'opened over a page that can show them are named by that page',
+    location: {
+      pathname: '/trends/categories/HEALTH',
+      search: {accounts: ['a'], open: `merchant.${SHOP}`},
+      state: merchantOver,
+    },
+    isWide: true,
+    place: {
+      to: '/trends/categories/HEALTH',
+      search: {accounts: ['a'], merchant: SHOP, open: undefined},
+      state: merchantOver,
+    },
   },
   {
     where: 'of a payment named with its recurring payment open over it',
@@ -111,4 +149,35 @@ test.each([
   },
 ])('details $where', ({location, isWide, place}) => {
   expect(placeForDetails(location, isWide)).toEqual(place);
+});
+
+test('an account opened while a question about joining is open takes its place', () => {
+  expect(shownOnPage('/accounts', {range: '3m', join: OTHER}, {accountId: ID})).toEqual({
+    range: '3m',
+    join: undefined,
+    accountId: ID,
+    open: undefined,
+  });
+});
+
+test('balances in Trends have no place for a merchant', () => {
+  expect(shownOnPage('/trends', {view: 'balance'}, {merchant: SHOP})).toBeUndefined();
+});
+
+test('a page that leaves the first details leaves the ones opened from them too', () => {
+  const before = {merchant: SHOP, open: named};
+  expect(withoutLeftDetails('/trends', before, {view: 'balance', open: named})).toEqual({
+    view: 'balance',
+    open: undefined,
+  });
+  const sorted = {...before, by: 'merchant'};
+  expect(withoutLeftDetails('/trends', before, sorted)).toEqual(sorted);
+});
+
+test('details over another page that get a new id are the first ones by that id', () => {
+  const trail = {first: {kind: 'recurring' as const, search: {series: SERIES}}, below: []};
+  const next = SERIES.replace('0', 'f');
+  const moved = renamed('/', {open: `recurring.${SERIES}`}, trail, {kind: 'recurring', id: next});
+  expect(moved?.search).toEqual({open: `recurring.${next}`});
+  expect(moved?.details.first.search).toEqual({series: next});
 });

@@ -14,23 +14,21 @@ export type DetailsKind = 'transaction' | 'merchant' | 'recurring' | 'allRecurri
 type OwnPage = {
   to: string;
   parameter: string;
-  name: string;
   isId: (id: string) => boolean;
   alsoOn?: string;
   notWith?: string;
+  insteadOf?: string;
 };
 
 export const OWN_PAGES: Record<DetailsKind, OwnPage> = {
   transaction: {
     to: '/transactions',
     parameter: 'transactionId',
-    name: 'Transactions',
     isId: isUuid,
   },
   merchant: {
     to: '/trends',
     parameter: 'merchant',
-    name: 'Trends',
     isId: matches(MERCHANT_GROUP_ID_PATTERN),
     alsoOn: '/trends/categories/',
     notWith: 'view',
@@ -38,16 +36,14 @@ export const OWN_PAGES: Record<DetailsKind, OwnPage> = {
   recurring: {
     to: '/upcoming',
     parameter: 'series',
-    name: 'Upcoming',
     isId: matches(RECURRING_SERIES_KEY_PATTERN),
   },
   allRecurring: {
     to: '/upcoming',
     parameter: 'view',
-    name: 'Upcoming',
     isId: (id) => id === ALL_RECURRING,
   },
-  account: {to: '/accounts', parameter: 'accountId', name: 'Accounts', isId: isUuid},
+  account: {to: '/accounts', parameter: 'accountId', isId: isUuid, insteadOf: 'join'},
 };
 
 type DetailsParameter = 'open' | 'transactionId' | 'merchant' | 'series' | 'accountId';
@@ -116,11 +112,6 @@ export function shownDetails(matches: {pathname: string; search: Search}[]) {
   const page = matches[matches.length - 1];
   return page && detailsIn(page.pathname, page.search);
 }
-
-export const pageNameOfDetails = (search: Search) => {
-  const details = detailsNamed(search.open);
-  return details && OWN_PAGES[details.kind].name;
-};
 
 export const mayMove = (search: Search) =>
   'open' in search || 'payment' in search || ('view' in search && 'series' in search);

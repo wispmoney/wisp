@@ -10,6 +10,7 @@ import {
   nameOfDetails,
   ownDetails,
 } from './details-address';
+import {shownOnPage} from './details-trail';
 
 type Place = {to: string; search: Search; state: HistoryState};
 
@@ -53,8 +54,11 @@ export function placeForDetails(
     return {to, search: {[parameter]: open.id}, state: {}};
   }
   const {first} = details;
+  if (!isWide || ownDetails(pathname, search)?.kind === first.kind) return undefined;
   const {to} = OWN_PAGES[first.kind];
-  if (!isWide || isOwnPage(first.kind, pathname)) return undefined;
   const isFirst = nameOfDetails(open) === nameOfDetails(ownDetails(to, first.search) ?? open);
-  return {to, search: {...first.search, open: isFirst ? undefined : search.open}, state};
+  const step = {open: isFirst ? undefined : search.open};
+  const here = isOwnPage(first.kind, pathname) && shownOnPage(pathname, search, first.search);
+  if (here) return {to: pathname, search: {...here, ...step}, state};
+  return {to, search: {...first.search, ...step}, state};
 }

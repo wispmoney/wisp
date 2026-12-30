@@ -13,15 +13,15 @@ import {
   type Search,
   detailsIn,
   nameOfDetails,
-  ownDetails,
   withoutSlash,
 } from '@/utils/details-address';
-import {fromOwnList, withoutDetails} from '@/utils/details-trail';
+import {fromOwnList, shownOnPage} from '@/utils/details-trail';
 import {isShown} from '@/utils/is-shown';
 import {opensNewTab} from '@/utils/opens-new-tab';
 import {bringIntoView, knowsScrollOf} from '@/utils/page-scroller';
 import {shownPage} from '@/utils/shown-page';
 
+import {keptGrownList} from './use-grown-list';
 import {isWide} from './use-is-wide';
 import {type Kept, useKeepInEntry, useShownEntry, withoutOpener} from './use-shown-entry';
 
@@ -50,23 +50,32 @@ function targetOf(router: RegisteredRouter, {href, to, search}: NavigateOptions)
     : undefined;
 }
 
-function openingDetails(router: RegisteredRouter, next: NavigateOptions): NavigateOptions {
+function openingDetails(
+  router: RegisteredRouter,
+  next: NavigateOptions,
+): NavigateOptions | undefined {
   const target = targetOf(router, next);
   const details = target && detailsIn(target.path, target.search);
   if (!details) return next;
+  const latest = router.latestLocation;
+  const open = detailsIn(latest.pathname, latest.search);
+  if (open && nameOfDetails(open) === nameOfDetails(details)) return undefined;
   const {pathname, search: shown, state} = shownPage(router);
-  const over = {...withoutDetails(pathname, shown), ...target.search, open: undefined};
-  const isShownHere =
-    withoutSlash(target.path) === withoutSlash(pathname) &&
-    ownDetails(pathname, over)?.kind === details.kind;
-  if (isShownHere) {
+  const isSamePage = withoutSlash(target.path) === withoutSlash(pathname);
+  const here = isSamePage && shownOnPage(pathname, shown, target.search);
+  if (here) {
     const isOpen = detailsIn(pathname, shown) !== undefined;
     const first = {kind: details.kind, search: target.search};
     return {
       ...next,
       replace: isOpen,
-      search: over,
-      state: {...(next.state as HistoryState), details: fromOwnList(state, isOpen, first)},
+      search: here,
+      resetScroll: false,
+      state: {
+        ...keptGrownList(state),
+        ...(next.state as HistoryState),
+        details: fromOwnList(state, isOpen, first),
+      },
     } as NavigateOptions;
   }
   const trail: DetailsTrail = {
@@ -88,9 +97,10 @@ export function useLeavePage() {
   const router = useRouter();
   const keep = useKeepInEntry();
   return (opener: Opener, next: NavigateOptions, kept?: Kept) =>
-    void keep({...kept, state: {...kept?.state, opener}}).then(() =>
-      navigate(openingDetails(router, next)),
-    );
+    void keep({...kept, state: {...kept?.state, opener}}).then(() => {
+      const opening = openingDetails(router, next);
+      return opening && navigate(opening);
+    });
 }
 
 export function useOpenerLinks(part: string) {

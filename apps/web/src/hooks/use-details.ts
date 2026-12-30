@@ -13,6 +13,7 @@ import {
   type Search,
   detailsIn,
   nameOfDetails,
+  ownDetails,
 } from '@/utils/details-address';
 import {renamed, withoutDetails} from '@/utils/details-trail';
 import {holdPageScroll, holdScrollOf} from '@/utils/page-scroller';
@@ -53,9 +54,12 @@ export function useDetailsSteps() {
     if (isSteppingBack()) return;
     const {pathname, search, state} = router.latestLocation;
     const {details} = state;
-    if (!details || details.below.length > (details.linked ?? 0)) return router.history.back();
+    if (!details || details.below.length > (details.linked ?? 0))
+      return stepBackBefore(state.__TSR_index);
     const below = details.below.slice(0, -1);
-    const open = below.length > 0 ? details.below[below.length] : undefined;
+    const under = details.below[below.length];
+    const own = ownDetails(pathname, search);
+    const open = own && nameOfDetails(own) === under ? undefined : under;
     void router.navigate({
       to: pathname,
       search: {...search, open},
@@ -63,7 +67,7 @@ export function useDetailsSteps() {
       replace: true,
       resetScroll: false,
     } as NavigateOptions);
-  }, [router, isSteppingBack]);
+  }, [router, isSteppingBack, stepBackBefore]);
 
   const rename = useCallback(
     (target: Details) => {

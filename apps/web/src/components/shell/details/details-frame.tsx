@@ -20,7 +20,7 @@ import {scrollerOf} from '@/utils/scroller-of';
 
 import {placeIn, type useLeftDetails} from './use-left-details';
 
-export type DetailsLayer = Pick<LayerProps, 'title' | 'onBack' | 'action' | 'footer' | 'children'>;
+type DetailsLayer = Pick<LayerProps, 'title' | 'onBack' | 'action' | 'footer' | 'children'>;
 type Header = Omit<DetailsLayer, 'children'>;
 export type ShowHeader = (header: Header | undefined) => void;
 

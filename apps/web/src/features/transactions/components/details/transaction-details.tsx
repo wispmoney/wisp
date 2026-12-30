@@ -73,7 +73,7 @@ const onlySent = ({note, tags, sent}: Draft): Draft => ({
   sent,
 });
 
-export type DetailsLayer = Pick<LayerProps, 'title' | 'onBack' | 'action' | 'footer' | 'children'>;
+type DetailsLayer = Pick<LayerProps, 'title' | 'onBack' | 'action' | 'footer' | 'children'>;
 
 type TransactionStepsProps = {
   transactionId: string;

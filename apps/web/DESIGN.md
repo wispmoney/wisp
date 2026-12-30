@@ -62,8 +62,8 @@ Components use the named roles only. A missing role is added there first, for bo
 - Login, sign-up, their follow-up pages and adding data share one frame with a fixed start and equal gaps, so nothing moves.
 - From 1000 px a button without a field above starts level with the title.
 - Titles, centred text and buttons are balanced, the rest `text-pretty`. A link's words stay together.
-- **Details** (transaction, recurring payment, merchant, account) open over the page, from 1000 px beside their own page's list. Others opened there are steps; the X returns to where the first opened.
-- Other tasks' steps change their sheet's content. A new step opens at its top, a seen one where it was left. A double press does nothing in what its first opened.
+- **Details** (transaction, recurring payment, merchant, account) open over the page, from 1000 px beside their own page's list. Further ones are steps; the X returns where the first opened.
+- Other tasks' steps change their sheet's content. A new step opens at its top, a seen one where it was left. A double press does nothing in what its first opened. A sheet never opens another.
 - **A searchable list** marks the row Enter would take only once the keyboard is used. Escape first clears any search field with text. Quick search (from 1000 px) starts with its field.
 - **A menu item or tag that leads on** has an arrow and shows its step inside the same layer, with Back to that item. In every layer with steps, Escape and a press outside go one step back, closing it on the first.
 - Settings saved by choosing open at their row, others in the sheet.

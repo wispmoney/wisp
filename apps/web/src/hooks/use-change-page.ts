@@ -10,7 +10,7 @@ import {
 import {useCallback} from 'react';
 
 import {type DetailsTrail, detailsIn} from '@/utils/details-address';
-import {usedByPerson} from '@/utils/details-trail';
+import {usedByPerson, withoutLeftDetails} from '@/utils/details-trail';
 import {shownPage} from '@/utils/shown-page';
 
 type Path = RouteIds<RegisteredRouter['routeTree']>;
@@ -33,7 +33,7 @@ export function useChangePage<Page extends Path>() {
   return useCallback(
     ({search, state, details, ...options}: Change<SearchOf<Page>>) => {
       const shown = shownPage(router);
-      const next = search(shown.search);
+      const next = withoutLeftDetails(shown.pathname, shown.search, search(shown.search));
       const given = typeof state === 'function' ? state(shown.state) : state;
       const trailOf = () => {
         if (details && details !== 'kept') return details;

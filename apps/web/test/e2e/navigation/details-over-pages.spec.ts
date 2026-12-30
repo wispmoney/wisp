@@ -28,9 +28,14 @@ async function openHome(page: Page) {
   await expectLoaded(page.getByRole('main'));
 }
 
-for (const {device, viewport, over} of [
-  {device: 'phone', viewport: {width: 390, height: 700}, over: '/'},
-  {device: 'desktop', viewport: {width: 1440, height: 700}, over: '/transactions'},
+for (const {device, viewport, over, title} of [
+  {device: 'phone', viewport: {width: 390, height: 700}, over: '/', title: 'Wisp'},
+  {
+    device: 'desktop',
+    viewport: {width: 1440, height: 700},
+    over: '/transactions',
+    title: 'Transactions · Wisp',
+  },
 ])
   test(`on a ${device}, details opened from Home go on to others and Back, survive a reload, and close back to the row on Home`, async ({
     page,
@@ -50,6 +55,7 @@ for (const {device, viewport, over} of [
     await expect(details.facts).toContainText('3 Nov');
     await expect(details.back).toHaveCount(0);
     await isOver();
+    await expect(page).toHaveTitle(title);
 
     const next = details.aroundRows.filter({hasText: '27 Oct'});
     await next.click();
@@ -83,7 +89,7 @@ for (const {device, viewport, over} of [
   });
 
 for (const width of [390, 1440])
-  test(`at ${width} px, a merchant opened from a payment on Home goes on to another payment, one step at a time, and returns to the first by the row that names it`, async ({
+  test(`at ${width} px, a merchant opened from a payment on Home goes on to another payment, one step at a time also by double presses, and returns to the first by the row that names it`, async ({
     page,
     bankData,
   }) => {
@@ -92,17 +98,18 @@ for (const width of [390, 1440])
     await bankData(standingOutHome());
     await openHome(page);
     const row = latestGym(page);
-    await row.click();
+    await row.dblclick();
     const payment = transactionDetails(page);
     const merchant = merchantPanel(page);
     await expect(payment.facts).toContainText('3 Nov');
     await payment.merchant.click();
     await expect(merchant.kind).toBeFocused();
+    await expect(page).toHaveTitle(width === 390 ? 'Wisp' : 'Transactions · Wisp');
     await merchant.interval('Year').click();
     const other = merchant.rows.filter({hasText: '20 Oct'});
     await other.click();
     await expect(payment.facts).toContainText('20 Oct');
-    await payment.back.click();
+    await payment.back.dblclick();
     await expect(other).toBeFocused();
     await expect(merchant.interval('Year')).toHaveAttribute('aria-selected', 'true');
 
@@ -283,6 +290,21 @@ for (const width of [390, 1440])
     await expect(other).toHaveURL('/transactions');
   });
 
+test('on a phone, details opened by a double press on Home close with one press', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 700});
+  await bankData(standingOutHome());
+  await openHome(page);
+  await latestGym(page).dblclick();
+  const details = transactionDetails(page);
+  await expect(details.facts).toContainText('3 Nov');
+  await details.close.click();
+  await expect(details.root).toHaveCount(0);
+  await expect(page).toHaveURL('/');
+});
+
 test('on a phone, dragging down details opened from other details closes them all', async ({
   page,
   bankData,
@@ -326,6 +348,62 @@ test.describe('in a wide window', () => {
       await expect(merchant.root).toHaveCount(0);
       await expect(page).toHaveURL(start);
     });
+
+  test('a merchant found by quick search beside a list shown further closes back to all its rows', async ({
+    page,
+    bankData,
+  }) => {
+    const data = standingOutHome();
+    data.accounts[0].transactions!.push(
+      ...Array.from({length: 55}, (_, index) => ({
+        amount: '-3.00',
+        bookingDate: '2026-11-03',
+        counterpartyName: `Example Stall ${index}`,
+        category: 'GROCERIES' as const,
+        categorySource: 'AI' as const,
+      })),
+    );
+    await bankData(data);
+    await page.clock.setFixedTime(HOME_NOW);
+    await page.goto('/trends?by=merchant');
+    const rows = page.locator('[data-opener-part=breakdown]').getByRole('listitem');
+    await expect(rows).toHaveCount(50);
+    await rows.first().hover();
+    await page.mouse.wheel(0, 5000);
+    await expect.poll(() => rows.count()).toBeGreaterThan(55);
+    const all = await rows.count();
+    const {layer, merchants} = await openQuickSearch(page);
+    await page.keyboard.type('gym');
+    await merchants.getByRole('link', {name: /^Example Gym/}).click();
+    await expect(layer).toHaveCount(0);
+    const merchant = merchantPanel(page);
+    await expect(merchant.root).toBeVisible();
+    await merchant.close.click();
+    await expect(merchant.root).toHaveCount(0);
+    await expect(rows).toHaveCount(all);
+  });
+
+  test('Balance in Trends closes a merchant and the transaction opened from it', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(standingOutHome());
+    await page.clock.setFixedTime(HOME_NOW);
+    await page.goto('/trends?by=merchant');
+    await page
+      .getByRole('main')
+      .getByRole('link', {name: /Example Gym/})
+      .click();
+    const merchant = merchantPanel(page);
+    await merchant.rows.first().click();
+    const transaction = page.getByRole('complementary', {name: 'Transaction', exact: true});
+    await expect(transaction).toBeVisible();
+    await page.getByRole('tab', {name: 'Balance'}).click();
+    await expect(transaction).toHaveCount(0);
+    await expect(merchant.root).toHaveCount(0);
+    await expect(page).toHaveURL(/\/trends\?.*view=balance/);
+    await expect(page).not.toHaveURL(/open=|merchant=/);
+  });
 
   test('a transaction found by quick search opens over the filtered list, and closing it keeps the filter', async ({
     page,

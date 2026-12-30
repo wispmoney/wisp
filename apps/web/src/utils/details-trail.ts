@@ -9,6 +9,7 @@ import {
   detailsIn,
   isOwnPage,
   nameOfDetails,
+  ownDetails,
 } from './details-address';
 
 export function detailsAt(href: string) {
@@ -25,6 +26,19 @@ export function withoutDetails<S extends Search>(path: string, search: S): S {
     open: undefined,
     ...Object.fromEntries(parameters.map((parameter) => [parameter, undefined])),
   };
+}
+
+export function shownOnPage(path: string, shown: Search, named: Search): Search | undefined {
+  const next: Search = {...withoutDetails(path, shown), ...named, open: undefined};
+  const details = ownDetails(path, next);
+  if (!details) return undefined;
+  const {insteadOf} = OWN_PAGES[details.kind];
+  return insteadOf ? {...next, [insteadOf]: undefined} : next;
+}
+
+export function withoutLeftDetails<S extends Search>(path: string, before: Search, next: S): S {
+  const hadPanel = ownDetails(path, before) !== undefined;
+  return hadPanel && !ownDetails(path, next) ? {...next, open: undefined} : next;
 }
 
 export function fromOwnList(
@@ -54,13 +68,13 @@ export function renamed(
   const shown = detailsIn(path, search);
   if (!shown) return undefined;
   const {parameter} = OWN_PAGES[target.kind];
-  const own = search.open ? {open: nameOfDetails(target)} : {[parameter]: target.id};
+  const own = {[parameter]: target.id};
   const {first, ...steps} = trail ?? {first: {kind: shown.kind, search}, below: []};
   return {
-    search: {...search, ...own},
+    search: {...search, ...(search.open ? {open: nameOfDetails(target)} : own)},
     details: {
       ...steps,
-      first: search.open ? first : {...first, search: {...first.search, ...own}},
+      first: steps.below.length > 0 ? first : {...first, search: {...first.search, ...own}},
       session: trail?.session ?? nameOfDetails(shown),
     },
   };
