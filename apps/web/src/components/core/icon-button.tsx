@@ -14,7 +14,11 @@ const BARE = 'size-control hover-fill [&_svg]:size-glyph';
 const VARIANTS = {
   bare: BARE,
   step: cn(BARE, 'max-wide:text-ink-quiet'),
-  chosen: cn(BARE, 'bg-tint bg-clip-content p-1 text-action', 'forced-edge'),
+  chosen: cn(
+    BARE,
+    'text-action before:absolute before:inset-1 before:-z-1 before:rounded-round before:bg-tint wide:before:rounded-field',
+    'forced-edge',
+  ),
   place: cn(BARE, 'aria-[current=page]:text-action'),
   inverse:
     'size-control hover-fill text-paper [--color-row-hover:var(--color-inverse-hover)] [&_svg]:size-notice-glyph',

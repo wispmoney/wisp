@@ -844,10 +844,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'icon-chosen',
       both: {width: 44, height: 44},
       wide: {width: 36, height: 36},
-      light: {color: ACTION.light, backgroundColor: TINT.light},
-      dark: {color: ACTION.dark, backgroundColor: TINT.dark},
-      lightWide: {color: ACTION.lightWide, backgroundColor: TINT.lightWide},
-      darkWide: {color: ACTION.darkWide, backgroundColor: TINT.darkWide},
+      ...paint('color', ACTION),
+    },
+    {
+      sample: 'icon-chosen',
+      part: '::before',
+      both: {top: 4, right: 4, bottom: 4, left: 4, borderRadius: '999px'},
+      wide: {borderRadius: '12px'},
+      ...paint('backgroundColor', TINT),
     },
     {
       sample: 'icon-inverse',
