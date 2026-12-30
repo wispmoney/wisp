@@ -49,6 +49,7 @@ function useFold(name: string | undefined) {
 
 export function Fold({
   name,
+  leading,
   title,
   value,
   shown,
@@ -56,6 +57,7 @@ export function Fold({
   children,
 }: {
   name?: string;
+  leading?: ReactNode;
   title: ReactNode;
   value?: ReactNode;
   children: ReactNode;
@@ -76,6 +78,7 @@ export function Fold({
         onClick={toggle}
         className={FOLD}
       >
+        {leading}
         <FoldWords title={title} value={value} />
         <ChevronRight
           aria-hidden
@@ -108,10 +111,13 @@ export function FoldStep({
   );
 }
 
-export function FoldBones() {
+export function FoldBones({leading}: {leading?: ReactNode}) {
   return (
     <div className={FOLD}>
-      <WordBone className='w-20' />
+      {leading}
+      <span className='flex min-w-0 flex-1'>
+        <WordBone className='w-20' />
+      </span>
     </div>
   );
 }

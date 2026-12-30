@@ -1,3 +1,4 @@
+import type {Locator} from '@playwright/test';
 import type {Page} from '@playwright/test';
 import type {
   BankTransaction,
@@ -347,7 +348,7 @@ for (const {side, bound} of [
     expect(layoutShifts(before, await boxOf(around))).toEqual([]);
   });
 
-test('recurring details and a merchant that can’t be loaded each say so in the room of their row, on 320 px at 150% text, and Try again brings them', async ({
+test('recurring details and a merchant that can’t be loaded each say so in the room of their row, on 320 px at 150% text, and Try again brings them, every row after its sign', async ({
   page,
   bankData,
 }) => {
@@ -364,6 +365,17 @@ test('recurring details and a merchant that can’t be loaded each say so in the
   await page.reload();
   await expect(root.getByText("Couldn't load this recurring payment")).toBeVisible();
   await expect(root.getByText("Couldn't load this merchant")).toBeVisible();
+  const signs = root.locator('[data-row-icon]').filter({visible: true});
+  const expectLinedUp = async (...words: Locator[]) => {
+    await expect(signs).toHaveCount(words.length);
+    const signsAt = await Promise.all((await signs.all()).map(boxOf));
+    const wordsAt = await Promise.all(words.map(boxOf));
+    expect(new Set(signsAt.map(({x}) => Math.round(x))).size, 'signs').toBe(1);
+    expect(new Set(wordsAt.map(({x}) => Math.round(x))).size, 'words').toBe(1);
+    expect(wordsAt[0].x).toBeGreaterThan(signsAt[0].x + signsAt[0].width);
+  };
+  const folded = bankDetails.getByText('Bank details');
+  await expectLinedUp(...(await root.getByRole('alert').all()), folded);
   const failed = await boxOf(bankDetails);
   failing = false;
   const again = root.getByRole('button', {name: 'Try again'});
@@ -371,6 +383,11 @@ test('recurring details and a merchant that can’t be loaded each say so in the
   await expect(series).toBeVisible();
   await again.last().click();
   await expect(merchant).toContainText(MERCHANT);
+  await expectLinedUp(
+    series.getByText('Recurring payment'),
+    merchant.getByText('Merchant', {exact: true}),
+    folded,
+  );
   expect(layoutShifts(failed, await boxOf(bankDetails))).toEqual([]);
   const release = await holdRequests(page, ONE_MERCHANT);
   try {
@@ -378,6 +395,7 @@ test('recurring details and a merchant that can’t be loaded each say so in the
     await expect(root.getByRole('status', {name: 'Loading merchant'})).toBeVisible();
     await expect(series).toBeVisible();
     await animationsSettled(root);
+    await expect(signs).toHaveCount(3);
     const loading = await boxOf(bankDetails);
     release();
     await expect(merchant).toContainText(MERCHANT);

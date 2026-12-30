@@ -5,9 +5,10 @@ import {IdentityBones} from '@/components/core/identity';
 import {WordBone} from '@/components/core/line-bone';
 import {MarkBone} from '@/components/core/mark';
 import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
+import {RowIcon} from '@/components/core/row-icon';
 import {recurringName} from '@/features/banking/utils/recurring-format';
 
-import {RECURRING_ROOM} from '../../utils/details';
+import {OPENS, RECURRING_ROOM} from '../../utils/details';
 import {PaymentsAroundBones} from './payments-around';
 import {UnreadRow} from './unread-row';
 
@@ -25,9 +26,15 @@ export function DetailsBones({recurring}: {recurring?: RecurringSeriesDirection}
           <PropertyRow key={width} loading label={<WordBone className={width} />} />
         ))}
       </PropertyGroup>
-      {recurring && <UnreadRow title={recurringName(recurring)} {...RECURRING_ROOM} />}
-      <UnreadRow title='Merchant' words='Example Department Store · 12 transactions' />
-      <FoldBones />
+      {recurring && (
+        <UnreadRow icon={OPENS.recurring} title={recurringName(recurring)} {...RECURRING_ROOM} />
+      )}
+      <UnreadRow
+        icon={OPENS.merchant}
+        title='Merchant'
+        words='Example Department Store · 12 transactions'
+      />
+      <FoldBones leading={<RowIcon icon={OPENS.bankDetails} />} />
       <PaymentsAroundBones
         isRecurring={recurring !== undefined}
         noun={recurring === 'INCOME' ? 'transaction' : 'payment'}
