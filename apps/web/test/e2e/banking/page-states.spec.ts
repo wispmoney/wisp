@@ -196,7 +196,6 @@ test.describe('What a page says before it has data', () => {
     await expect(page).toHaveURL(/\/accounts$/);
     await page.reload();
     await expect(page.getByRole('link', {name: 'Back to Home'})).toBeVisible();
-    await page.unroute('**/bank-connections');
     await logOutOnServer(page);
     await refocus(page);
     await loginForm(page).submitWith(freshAccount.email, freshAccount.password);
