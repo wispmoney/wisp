@@ -7,7 +7,7 @@ import {
   burgerPayment,
   fetchedToday,
 } from '../../data/merchant-bank-data.data';
-import {expect, merchantPanel, test} from '../../fixtures';
+import {expect, merchantPanel, test, transactionDetails} from '../../fixtures';
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {mostLayersDuring} from '../../utils/layer-frames';
 import {
@@ -97,6 +97,7 @@ async function openAndGoBack(page: Page, opened: Locator) {
   await opened.click();
   await expect(page).toHaveURL(/\/transactions\?.*transactionId=/);
   await expect(leftPage).toHaveCount(0);
+  await expect(transactionDetails(page).root).toBeVisible();
   await page.goBack();
   await expect(opened).toBeFocused();
 }

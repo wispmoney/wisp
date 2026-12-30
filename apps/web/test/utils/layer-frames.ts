@@ -43,15 +43,19 @@ export async function mostLayersDuring(page: Page, act: () => Promise<void>) {
     const counts: number[] = [];
     Object.assign(window, {layerCounts: counts});
     const look = () => {
+      if ((window as unknown as {layerCounts?: number[]}).layerCounts !== counts) return;
       counts.push(document.querySelectorAll('[data-layer]').length);
       requestAnimationFrame(look);
     };
     look();
   });
   await act();
-  return page.evaluate(() =>
-    Math.max(...(window as unknown as {layerCounts: number[]}).layerCounts),
-  );
+  return page.evaluate(() => {
+    const recording = window as unknown as {layerCounts?: number[]};
+    const most = Math.max(...recording.layerCounts!);
+    delete recording.layerCounts;
+    return most;
+  });
 }
 
 export const recordLayer = (page: Page) => page.evaluate(record);
