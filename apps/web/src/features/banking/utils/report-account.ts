@@ -6,5 +6,5 @@ export type ReportAccount = {
   bankName: string | null;
   currency: string;
   artwork?: BankArtwork;
-  freshness: string;
+  freshness: string | null | undefined;
 };

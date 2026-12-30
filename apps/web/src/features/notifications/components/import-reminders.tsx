@@ -24,12 +24,14 @@ import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
 import {useKnownSize} from '@/hooks/use-known-size';
 import {longDayLabel} from '@/utils/day-labels';
+import {knowledgeOf} from '@/utils/knowledge';
 import {offlineReason} from '@/utils/offline-reason';
 import {withoutText} from '@/utils/save-failure';
 
 import {
   type ImportReminderAccount,
   importReminderAccounts,
+  remindersDiffer,
 } from '../utils/import-reminder-accounts';
 
 const TITLE = 'Emails';
@@ -44,40 +46,58 @@ const nextEmail = (date: string, status: string) =>
   `Next email on ${longDayLabel(date)}\u00a0· ${status}`;
 
 export function ImportReminders() {
-  const reminders = useImportReminders();
+  const {
+    data: listed,
+    isPlaceholderData,
+    isError,
+    error,
+    fetchStatus,
+    refetch,
+  } = useImportReminders();
   const {bankConnections, ...connections} = useGetAllBankConnections();
-  const accounts =
-    reminders.data && bankConnections && importReminderAccounts(reminders.data, bankConnections);
-  const lacksAccount = accounts !== undefined && accounts.length < reminders.data!.length;
+  const accounts = listed && bankConnections && importReminderAccounts(listed, bankConnections);
+  const differ = remindersDiffer(listed, bankConnections);
+  const reminders = {
+    data: differ ? undefined : listed,
+    isPlaceholderData,
+    isError,
+    error,
+    fetchStatus,
+    refetch,
+  };
   const failure = useHeldFailure(reminders, {
     countsFailedRefresh: true,
-    section: {missing: !bankConnections || lacksAccount, reads: [connections]},
+    section: {missing: !bankConnections || differ, reads: [connections]},
   });
+  const knowledge = [
+    knowledgeOf(reminders),
+    knowledgeOf({...connections, data: bankConnections}, {isOlder: differ}),
+  ];
+  const isReading = connections.fetchStatus !== 'idle' || fetchStatus !== 'idle';
   const size = useKnownSize('import-reminders', accounts?.length);
 
   if (accounts && accounts.length > 0)
     return (
       <ReminderGroup
         accounts={accounts}
-        awaitsAccount={
-          lacksAccount && (failure !== undefined || connections.fetchStatus !== 'idle')
-        }
+        awaitsList={differ && (isReading || failure !== undefined)}
         refreshFailure={failure}
       />
     );
   const content = () => {
-    if (accounts && !(failure && lacksAccount))
+    if (knowledge.every((is) => is === 'known'))
       return <p className='text-copy text-pretty text-ink-quiet'>{NO_ACCOUNTS}</p>;
     if (failure) return <FailedLoad title="Couldn't load import reminders" failure={failure} />;
+    if (!knowledge.includes('awaited')) return null;
     return (
       <div role='status'>
         <span className='sr-only'>Loading import reminders</span>
-        {size === 0 ? (
+        {size === 0 && !differ ? (
           <p className='text-copy text-pretty'>
             <WordBone words={NO_ACCOUNTS} />
           </p>
         ) : (
-          Array.from({length: size ?? 1}, (_, index) => (
+          Array.from({length: size || 1}, (_, index) => (
             <Switch
               key={index}
               loading
@@ -100,11 +120,11 @@ export function ImportReminders() {
 
 function ReminderGroup({
   accounts,
-  awaitsAccount,
+  awaitsList,
   refreshFailure,
 }: {
   accounts: ImportReminderAccount[];
-  awaitsAccount: boolean;
+  awaitsList: boolean;
   refreshFailure: Failure | undefined;
 }) {
   const online = useIsOnline();
@@ -141,7 +161,7 @@ function ReminderGroup({
           day={sameDay ? day : null}
           saving={asked?.isNewDay === true}
           locked={
-            on.length === 0 || awaitsAccount || !online || (asked !== undefined && !asked.isNewDay)
+            on.length === 0 || awaitsList || !online || (asked !== undefined && !asked.isNewDay)
           }
           onChange={(next) =>
             void save(

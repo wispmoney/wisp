@@ -9,6 +9,7 @@ import {API_URL, APP_ORIGIN_HEADERS, accountsPage, expect, home, test} from '../
 import {
   SETTLED_REPORTING_CURRENCY,
   fulfillJson,
+  holdRequests,
   mockApi,
   mockBankRefresh,
   worstCaseReply,
@@ -252,6 +253,50 @@ for (const {width, opened} of [
     await page.goForward();
     await expect(panel.getByRole('heading', {name: last})).toBeVisible();
   });
+
+test('a year asked for before a new balance is saved, and answered after another range is shown, draws the new balance', async ({
+  page,
+  bankData,
+}) => {
+  const {bankAccounts} = await bankData({
+    statementFiles: true,
+    accounts: [
+      {
+        name: 'Example Card',
+        balance: '1000.00',
+        transactionsFetchedThrough: daysAgo(0),
+        transactions: [{amount: '500.00', bookingDate: daysAgo(150)}],
+      },
+    ],
+  });
+  const release = await holdRequests(page, `${API_URL}/bank-transactions/balance-trend?**`, {
+    serverFirst: true,
+    times: 1,
+    when: (request) => /(?=.*interval=month)(?=.*outOfDate=carryOn)/.test(request.url()),
+  });
+  const {panel, ...parts} = accountsPage(page);
+  const chart = parts.balanceLine(panel);
+  const range = parts.balanceRange(panel);
+  try {
+    await page.goto(`/accounts?accountId=${bankAccounts[0].id}`);
+    await expect.poll(() => release.held).toHaveLength(1);
+    await range.getByRole('tab', {name: '3 months'}).click();
+    await expect(chart).toHaveAccessibleName('Balance at the end of each day');
+    await parts.edit('Balance').click();
+    await parts.balanceToday.fill('1500.00');
+    await parts.balanceToday.press('Enter');
+    await expect(parts.panelBalance).toHaveText('€1,500.00');
+  } finally {
+    release();
+  }
+  await (await release.held[0].response())?.finished();
+  await range.getByRole('tab', {name: '1 year'}).click();
+  await expect(chart).toHaveAccessibleName('Balance at the end of each month');
+  await chart.focus();
+  await page.keyboard.press('End');
+  await page.keyboard.press('ArrowLeft');
+  await expect(chart).toHaveAttribute('aria-valuetext', /€1,500\.00/);
+});
 
 test('the details of an account that never had a balance say so, without a chart or its ranges', async ({
   page,

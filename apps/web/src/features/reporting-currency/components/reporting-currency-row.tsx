@@ -5,6 +5,7 @@ import {SettingsPickerRow} from '@/components/shared/settings-picker-row';
 import {wasToasted} from '@/utils/api';
 import {currencyOptions} from '@/utils/currency-options';
 import {CURRENCY_SEARCH} from '@/utils/currency-search';
+import {knowledgeOf} from '@/utils/knowledge';
 
 import {
   CURRENCY_SAVE_FAILED,
@@ -16,10 +17,11 @@ import {MAIN_CURRENCY_ROW, useLandsHere} from '../hooks/use-lands-here';
 const LABEL = 'Main currency';
 
 export function ReportingCurrencyRow() {
-  const {data: settings, isError, error} = useReportingCurrency();
+  const read = useReportingCurrency();
+  const {data: settings, error} = read;
   useLandsHere(MAIN_CURRENCY_ROW, settings !== undefined);
   const {choose, isPending} = useChooseReportingCurrency();
-  if (!settings && !isError) return <PropertyRow label={LABEL} loading />;
+  if (knowledgeOf(read) === 'awaited') return <PropertyRow label={LABEL} loading />;
   if (!settings)
     return (
       <PropertyRow
