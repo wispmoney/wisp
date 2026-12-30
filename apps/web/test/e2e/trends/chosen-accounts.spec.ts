@@ -143,7 +143,7 @@ for (const [place, {wait, says}] of Object.entries({
     }) => {
       let isRunning = true;
       await page.setViewportSize({width, height: 900});
-      await page.clock.setFixedTime(OCTOBER_NOW);
+      await page.clock.install({time: OCTOBER_NOW});
       const [chosen] = (await bankData(EMPTY)).bankAccounts;
       await bankData({bankName: 'Example Third Bank', accounts: [{alias: 'Example Rainy Day'}]});
       await wait(page, () => isRunning);
@@ -157,6 +157,7 @@ for (const [place, {wait, says}] of Object.entries({
       await layer.getByRole('button', {name: /^Example Rainy Day/}).click();
       for (const bank of lateSavingsHome()) await bankData(bank);
       isRunning = false;
+      await page.clock.runFor(5_000);
       await expect(main).not.toContainText(says);
       await expect(main).toContainText('No data yet');
       await layer.getByRole('button', {name: 'Show 2 accounts'}).click();
