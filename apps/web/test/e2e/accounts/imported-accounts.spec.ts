@@ -13,6 +13,7 @@ import {API_URL, APP_ORIGIN_HEADERS, accountsPage, addDataPage, expect, test} fr
 import {expectAccessible} from '../../utils/accessibility';
 import {fulfillError, holdRequests, mockApi, mockBankRefresh} from '../../utils/api-mocks';
 import {mockBankLogos} from '../../utils/bank-connections';
+import {expectEscapeClears} from '../../utils/keyboard';
 import {
   animationsSettled,
   boxOf,
@@ -229,7 +230,7 @@ test('changes an imported account’s bank from its panel, which moves it under 
   await expectAccessible(page);
 });
 
-test('finds a bank whatever its spaces and capitals, says why its list is off while offline, and tries a typed bank again in the same place', async ({
+test('finds a bank whatever its spaces and capitals, clears the search with Escape, says why its list is off while offline, and tries a typed bank again in the same place', async ({
   page,
   context,
   bankData,
@@ -249,6 +250,7 @@ test('finds a bank whatever its spaces and capitals, says why its list is off wh
   await context.setOffline(false);
   await findBank.fill('example  bank');
   await expect(panel.getByRole('option')).toHaveText([BANK]);
+  await expectEscapeClears(findBank);
 
   await findBank.fill('Example Savings Bank');
   await context.setOffline(true);

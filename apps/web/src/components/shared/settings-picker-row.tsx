@@ -58,7 +58,6 @@ export function SettingsPickerRow({
       <Layer open={open} title={label} opener={opener} onClose={() => setOpen(false)}>
         <div className='min-h-picker-list'>
           <SearchList
-            escapeClears
             off={!online}
             line={
               <LayerIntro>

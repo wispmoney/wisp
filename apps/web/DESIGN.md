@@ -63,7 +63,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - From 1000 px a button without a field above starts level with the title.
 - Titles, centred text and buttons are balanced, the rest `text-pretty`. A link's words stay together.
 - Other tasks' steps change their sheet's content. A new step opens at its top, a seen one where it was left. A double press does nothing in what its first opened. A sheet never opens another.
-- **A searchable list** marks the row Enter would take only once the keyboard is used. Quick search (from 1000 px) starts with its field.
+- **A searchable list** marks the row Enter would take only once the keyboard is used. Escape first clears any search field with text. Quick search (from 1000 px) starts with its field.
 - **A menu item or tag that leads on** has an arrow and shows its step inside the same layer, with Back to that item. In every layer with steps, Escape and a press outside go one step back, closing it on the first.
 - Settings saved by choosing open at their row, others in the sheet.
 - **To do**'s dot means only bank access or a failing sync, in its tasks' strongest colour.
