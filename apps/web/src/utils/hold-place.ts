@@ -1,10 +1,11 @@
 import {isWebKit} from './is-webkit';
 
 const SCROLL_ENDS_AFTER = 150;
-const KEY_SCROLLS_WITHIN = 300;
+const SCROLLS_WITHIN = 300;
 const SCROLL_KEYS = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '];
 
-type Held = {part: HTMLElement; seen: number; laid: number; scrollTop: number};
+type Part = {element: HTMLElement; seen: number; laid: number};
+type Held = {parts: Part[]; scrollTop: number};
 
 const topOf = (element: Element) => element.getBoundingClientRect().top;
 
@@ -22,36 +23,58 @@ function laidTop(part: HTMLElement, scroller: HTMLElement | null) {
 const canBeRead = (part: Element) =>
   part.textContent.trim() !== '' && part.closest('[aria-hidden=true]') === null;
 
-function partInView(content: Element, edge: number): HTMLElement | null {
+const holdsRows = (part: Element) => !part.matches('li') && part.querySelector('li') !== null;
+
+function* partsInView(content: Element, edge: number): Generator<HTMLElement> {
   let cut: HTMLElement | null = null;
+  let isFound = false;
   for (const child of content.children) {
     if (!(child instanceof HTMLElement)) continue;
     const {top, bottom, height} = child.getBoundingClientRect();
     if (height > 0 && bottom <= edge) continue;
     const {display, position, overflowAnchor} = getComputedStyle(child);
-    if (display === 'contents') {
-      const inside = partInView(child, edge);
-      if (inside) return inside;
-    }
-    if (height === 0 || overflowAnchor === 'none' || ['sticky', 'fixed'].includes(position))
+    const isOutOfFlow = overflowAnchor === 'none' || ['sticky', 'fixed'].includes(position);
+    if (display !== 'contents' && (height === 0 || isOutOfFlow || !canBeRead(child))) continue;
+    if (height > 0 && top >= edge && !holdsRows(child)) {
+      isFound = true;
+      yield child;
       continue;
-    if (!canBeRead(child)) continue;
-    if (top >= edge) return child;
-    const inside = partInView(child, edge);
-    if (inside) return inside;
-    cut ??= child;
+    }
+    let isInside = false;
+    for (const part of partsInView(child, edge)) {
+      isInside = true;
+      yield part;
+    }
+    if (isInside) isFound = true;
+    else if (height > 0) cut ??= child;
   }
-  return cut;
+  if (!isFound && cut) yield cut;
 }
 
-const holds = new Set<{forget: () => void; look: () => void}>();
+function twoNeighbours(parts: Iterable<HTMLElement>) {
+  let first: HTMLElement | undefined;
+  for (const part of parts) {
+    if (!first) first = part;
+    else if (!first.closest('li')?.contains(part)) return [first, part];
+  }
+  return first ? [first] : [];
+}
+
+const holds = new Map<HTMLElement, {forget: () => void; look: () => void}>();
+
+function scrolledFrom(target: EventTarget | null) {
+  let at = target instanceof Element ? target : null;
+  while (at && !(at instanceof HTMLElement && holds.has(at) && at.scrollHeight > at.clientHeight))
+    at = at.parentElement;
+  return at;
+}
 
 export function forgetPlaces() {
-  for (const {forget} of holds) forget();
+  for (const {forget} of holds.values()) forget();
 }
 
 export function lookAgain() {
-  for (const {look} of holds) look();
+  for (const {look} of holds.values()) look();
 }
 
 // Safari: often moves the page when content above the reader changes; other browsers keep the place themselves.
@@ -67,7 +90,7 @@ export function holdPlace(scroller: HTMLElement | null, content: HTMLElement) {
   let isReaders = false;
   let isPressed = false;
   let isTouched = false;
-  let keyAt = -Infinity;
+  let inputAt = -Infinity;
   let timer: number | undefined;
 
   const look = () => {
@@ -76,17 +99,24 @@ export function holdPlace(scroller: HTMLElement | null, content: HTMLElement) {
     if (isReaders || at <= 0) return;
     const edge =
       (scroller ? topOf(scroller) : 0) + (parseFloat(getComputedStyle(root).scrollPaddingTop) || 0);
-    const part = partInView(content, edge);
-    if (part) held = {part, seen: inContent(part), laid: laidTop(part, scroller), scrollTop: at};
+    const parts = twoNeighbours(partsInView(content, edge)).map((element) => ({
+      element,
+      seen: inContent(element),
+      laid: laidTop(element, scroller),
+    }));
+    if (parts.length > 0) held = {parts, scrollTop: at};
   };
   const correct = () => {
     if (isReaders) return;
-    if (!held || held.scrollTop !== scrollTop() || held.part.getClientRects().length === 0)
-      return look();
-    const laid = laidTop(held.part, scroller) - held.laid;
+    if (!held || held.scrollTop !== scrollTop()) return look();
+    const isShown = held.parts.every(({element}) => element.getClientRects().length > 0);
+    const [laid, nextLaid = laid] = held.parts.map(
+      (part) => laidTop(part.element, scroller) - part.laid,
+    );
+    if (!isShown || Math.abs(nextLaid! - laid!) >= 2) return look();
     if (laid === 0) return;
-    const seen = inContent(held.part) - held.seen;
-    target.scrollBy({top: Math.abs(seen - laid) < 2 ? seen : laid, behavior: 'instant'});
+    const seen = inContent(held.parts[0]!.element) - held.parts[0]!.seen;
+    target.scrollBy({top: Math.abs(seen - laid!) < 2 ? seen : laid!, behavior: 'instant'});
     look();
   };
 
@@ -102,19 +132,23 @@ export function holdPlace(scroller: HTMLElement | null, content: HTMLElement) {
   };
   const onScroll = () => {
     if (held?.scrollTop === scrollTop()) return;
-    if (isReaders || isPressed || performance.now() - keyAt < KEY_SCROLLS_WITHIN) readerScrolls();
+    if (isReaders || isPressed || performance.now() - inputAt < SCROLLS_WITHIN) readerScrolls();
     else look();
   };
-  const onTouch = ({touches}: TouchEvent) => {
-    isTouched = touches.length > 0;
-    readerScrolls();
+  const onScrollInput = ({target: over}: Event) => {
+    inputAt = performance.now();
+    if (isReaders || scrolledFrom(over) === root) readerScrolls();
+  };
+  const onTouch = (event: TouchEvent) => {
+    isTouched = event.touches.length > 0;
+    onScrollInput(event);
   };
   const onPress = ({type}: PointerEvent) => {
     isPressed = type === 'pointerdown';
     if (isReaders) readerScrolls();
   };
   const onKey = ({key}: KeyboardEvent) => {
-    if (SCROLL_KEYS.includes(key)) keyAt = performance.now();
+    if (SCROLL_KEYS.includes(key)) inputAt = performance.now();
   };
 
   const sizes = new ResizeObserver(correct);
@@ -130,7 +164,7 @@ export function holdPlace(scroller: HTMLElement | null, content: HTMLElement) {
   const listening = new AbortController();
   const options = {passive: true, capture: true, signal: listening.signal};
   target.addEventListener('scroll', onScroll, {passive: true, signal: listening.signal});
-  window.addEventListener('wheel', readerScrolls, options);
+  window.addEventListener('wheel', onScrollInput, options);
   for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const)
     window.addEventListener(type, onTouch, options);
   for (const type of ['pointerdown', 'pointerup', 'pointercancel'] as const)
@@ -143,12 +177,12 @@ export function holdPlace(scroller: HTMLElement | null, content: HTMLElement) {
       held = null;
     },
   };
-  holds.add(hold);
+  holds.set(root, hold);
   root.style.setProperty('overflow-anchor', 'none');
   look();
 
   return () => {
-    holds.delete(hold);
+    holds.delete(root);
     root.style.removeProperty('overflow-anchor');
     window.clearTimeout(timer);
     sizes.disconnect();

@@ -5,6 +5,7 @@ import {manyMarkets} from '../../data/spending-bank-data.data';
 import {expect, test} from '../../fixtures';
 import {transactionList} from '../../parts/transaction-list';
 import {holdRequests} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {pauseInstalledClock, skipClock} from '../../utils/clock';
 import {boxOf, expectLoaded, pageScroller, wheelPage} from '../../utils/layout';
 import {refocus} from '../../utils/saved-data';
@@ -13,6 +14,7 @@ import type {BankData} from '../../utils/trends';
 test.use({timezoneId: 'Europe/Amsterdam'});
 
 const LIST = /\/bank-transactions\?/;
+const MERCHANTS = /\/merchants\/ranking\?/;
 
 const scrolled = (page: Page) => pageScroller(page).evaluate((scroller) => scroller.scrollTop);
 
@@ -87,26 +89,136 @@ for (const {width, isTouch} of [
     });
   });
 
-test('at the top of the merchants in Trends, a new largest one is shown at once', async ({
-  page,
-  bankData,
-}) => {
+async function openMerchants(page: Page, bankData: BankData) {
   await page.setViewportSize({width: 1440, height: 844});
   await bankData(manyMarkets());
   await page.clock.install({time: HOME_NOW});
   await page.goto('/trends?interval=year&period=2026-01-01&by=merchant');
   const list = page.locator('[data-side-scroller]');
-  await expect(list.getByRole('listitem').nth(20)).toBeAttached();
+  const rows = list.getByRole('listitem');
+  await expect(rows.nth(20)).toBeAttached();
   await expectLoaded(page);
-  await bankData({
-    syncedAt: HOME_NOW.toISOString(),
-    accounts: [{transactions: [paid('2026-11-04', '-90000.00', 'Example Newcomer', 'GROCERIES')]}],
-  });
-  await skipClock(page, 61_000);
-  await refocus(page);
-  const newcomer = list.getByRole('listitem').filter({hasText: 'Example Newcomer'});
+  const topOf = (row: Locator) =>
+    row.evaluate(
+      (element) =>
+        element.getBoundingClientRect().top -
+        element.closest('[data-side-scroller]')!.getBoundingClientRect().top,
+    );
+  const scrollList = async (by: number) => {
+    await list.hover();
+    await page.mouse.wheel(0, by);
+    await expect.poll(() => list.evaluate((area) => area.firstElementChild!.scrollTop)).toBe(by);
+    const at = await rows.evaluateAll((all) => {
+      const area = all[0].closest('[data-side-scroller]')!.firstElementChild!;
+      const edge =
+        area.getBoundingClientRect().top +
+        (parseFloat(getComputedStyle(area).scrollPaddingTop) || 0);
+      return all.findIndex((row) => row.getBoundingClientRect().top >= edge);
+    });
+    const nameOf = async (row: number) =>
+      /Example Market \d+/.exec(await rows.nth(row).innerText())![0];
+    return {cut: await nameOf(at - 1), first: await nameOf(at), next: await nameOf(at + 1)};
+  };
+  const becomesLargest = async (name: string) => {
+    await bankData({
+      syncedAt: HOME_NOW.toISOString(),
+      accounts: [{transactions: [paid('2026-11-04', '-90000.00', name, 'GROCERIES')]}],
+    });
+    const next = await holdRequests(page, MERCHANTS);
+    await skipClock(page, 61_000);
+    await refocus(page);
+    await expect.poll(() => next.held.length).toBeGreaterThan(0);
+    return next;
+  };
+  return {rows, topOf, scrollList, becomesLargest};
+}
+
+test('at the top of the merchants in Trends, a new largest one is shown at once', async ({
+  page,
+  bankData,
+}) => {
+  const {rows, becomesLargest} = await openMerchants(page, bankData);
+  (await becomesLargest('Example Newcomer'))();
+  const newcomer = rows.filter({hasText: 'Example Newcomer'});
   await expect(newcomer).toBeAttached();
   await expect(newcomer).toBeInViewport({ratio: 1});
+});
+
+for (const {where, by, leaves, stays} of [
+  {where: 'at the top of the list in view', by: 700, leaves: 'first', stays: 'next'},
+  {where: 'half scrolled out of view', by: 680, leaves: 'cut', stays: 'first'},
+] as const)
+  test(`a merchant ${where} that becomes the largest leaves without taking the reader along`, async ({
+    page,
+    bankData,
+    browserName,
+  }) => {
+    test.skip(
+      browserName !== 'webkit',
+      'Other browsers choose what they keep in place themselves.',
+    );
+    const {rows, topOf, scrollList, becomesLargest} = await openMerchants(page, bankData);
+    const names = await scrollList(by);
+    const read = rows.filter({hasText: names[stays]});
+    const top = await topOf(read);
+    (await becomesLargest(names[leaves]))();
+    await expect(rows.first()).toContainText(names[leaves]);
+    await nextFrames(page);
+    expect(await topOf(read)).toBeCloseTo(top, 0);
+  });
+
+test('a list at rest keeps its place while the wheel turns over the page around it', async ({
+  page,
+  bankData,
+}) => {
+  const {rows, topOf, scrollList, becomesLargest} = await openMerchants(page, bankData);
+  const read = rows.filter({hasText: (await scrollList(700)).first});
+  const top = await topOf(read);
+  const arrive = await becomesLargest('Example Newcomer');
+  await pauseInstalledClock(page);
+  await page.getByRole('heading', {level: 1}).hover();
+  const turned = await page.evaluateHandle(() => {
+    const seen = {count: 0};
+    window.addEventListener('wheel', () => (seen.count += 1));
+    return seen;
+  });
+  await page.mouse.wheel(0, 60);
+  await expect.poll(() => turned.evaluate(({count}) => count)).toBe(1);
+  arrive();
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(1);
+      return rows.filter({hasText: 'Example Newcomer'}).count();
+    })
+    .toBe(1);
+  expect(await topOf(read)).toBeCloseTo(top, 0);
+});
+
+test('a payment that arrives in the day being read leaves the first row where it is', async ({
+  page,
+  bankData,
+  browserName,
+}) => {
+  test.skip(browserName !== 'webkit', 'Other browsers choose what they keep in place themselves.');
+  const {rows, askAgain} = await openTransactions(page, bankData);
+  const day = page.getByRole('region', {name: /15 September/}).getByRole('listitem');
+  const first = /Example Market \d+/.exec(await day.first().innerText())![0];
+  const read = rows.filter({hasText: first});
+  const edge = await pageScroller(page).evaluate(
+    (scroller) =>
+      scroller.getBoundingClientRect().top +
+      (parseFloat(getComputedStyle(scroller).scrollPaddingTop) || 0),
+  );
+  await wheelPage(page.getByRole('main'), Math.round((await boxOf(read)).y - edge - 4));
+  const {y} = await boxOf(read);
+  await bankData({
+    syncedAt: HOME_NOW.toISOString(),
+    accounts: [{transactions: [paid('2026-09-15', '-500.00', 'Example Newcomer', 'GROCERIES')]}],
+  });
+  (await askAgain())();
+  await expect(day.first()).toContainText('Example Newcomer');
+  await nextFrames(page);
+  expect((await boxOf(read)).y).toBeCloseTo(y, 0);
 });
 
 test('payments that arrive above between two turns of the wheel never throw the reader', async ({
