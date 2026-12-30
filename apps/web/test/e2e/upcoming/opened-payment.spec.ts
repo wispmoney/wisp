@@ -213,7 +213,7 @@ for (const width of [390, 1280])
     await listed(page).first().getByRole('link').click();
     const details = transactionDetails(page);
     await expect(details.aroundRows).toHaveText([
-      /^29 Oct.*This one · €1\.50 more than before-€12\.99$/,
+      /^29 Oct.*This one\s· €1\.50 more than before-€12\.99$/,
       /^29 Sep.*€1\.50 less than before-€11\.49$/,
       /^29 Aug.*€2\.00 more than before-€12\.99$/,
     ]);

@@ -23,6 +23,7 @@ import {useLeavePage} from '@/hooks/use-opener';
 import {useShownEntry} from '@/hooks/use-shown-entry';
 import {withoutIbans} from '@/utils/account-numbers';
 import {cn} from '@/utils/cn';
+import {DOT} from '@/utils/dotted';
 import {unlessHidden} from '@/utils/hidden-amounts';
 import {formatMoney, toCents} from '@/utils/money';
 
@@ -191,7 +192,7 @@ export function TagRows({
   const total = sharedTotal((spending?.categories ?? []).map((row) => toCents(row.spending)));
   const share = shareText(toCents(tagged) / total);
   const line = unlessHidden(
-    `${money(toCents(tagged), baseCurrency)} tagged${share ? ` · ${share} of your spending` : ''}`,
+    `${money(toCents(tagged), baseCurrency)} tagged${share ? `${DOT}${share} of your spending` : ''}`,
     share && `${share} of your spending is tagged`,
   );
   return (

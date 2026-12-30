@@ -26,6 +26,7 @@ import type {PageLink} from '@/hooks/use-opener';
 import {withoutIbans} from '@/utils/account-numbers';
 import {errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
+import {DOT} from '@/utils/dotted';
 import {longestOf} from '@/utils/figure-text';
 import {formatMoney} from '@/utils/money';
 import {roomToStay} from '@/utils/page-scroller';
@@ -178,7 +179,7 @@ function MerchantTotal({
       }
     >
       <HoldRoom as='text' room={[total.caption]}>
-        {read ? `${read.verb} · ${read.name}` : total.caption}
+        {read ? `${read.verb}${DOT}${read.name}` : total.caption}
       </HoldRoom>
       <HoldRoom as='text' room={[total.scope]}>
         {read ? 'All accounts and categories' : total.scope}
@@ -199,7 +200,7 @@ function StatementNames({names}: {names: ReturnType<typeof statementNames>}) {
                   <span className='text-ink'>{name}</span>
                   <span className='block text-detail'>
                     {count}
-                    {lastDate && ` · last ${formatBankTransactionCompactDate(lastDate)}`}
+                    {lastDate && `${DOT}last ${formatBankTransactionCompactDate(lastDate)}`}
                   </span>
                 </>
               }

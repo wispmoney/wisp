@@ -13,6 +13,7 @@ import {formatAmount, isCounted, signed} from '@/features/banking/utils/recurrin
 import {pastSeries} from '@/features/banking/utils/recurring-month';
 import {formatCount} from '@/utils/count';
 import {dayLabelSeenFrom} from '@/utils/day-labels';
+import {DOT} from '@/utils/dotted';
 import {groupBy} from '@/utils/group-by';
 import {formatMoney, toCents} from '@/utils/money';
 
@@ -35,10 +36,11 @@ const byCost = (series: RecurringSeries[]) =>
 function endOf(series: RecurringSeries, today: string): FittingTexts {
   const rhythm = RECURRING_CADENCE_LABELS[series.cadence];
   const {cancellation, lastDate} = series;
-  if (!cancellation) return [{text: `${rhythm} · last paid ${dayLabelSeenFrom(lastDate, today)}`}];
+  if (!cancellation)
+    return [{text: `${rhythm}${DOT}last paid ${dayLabelSeenFrom(lastDate, today)}`}];
   const day = dayLabelSeenFrom(cancellation.on, today);
   return [
-    {text: `${rhythm} · you cancelled this on ${day}`},
+    {text: `${rhythm}${DOT}you cancelled this on ${day}`},
     {text: `You cancelled this on ${day}`},
     {text: `Cancelled ${day}`},
   ];
@@ -134,7 +136,7 @@ export function AllPayments({
         rows={rows}
         series={series}
         wrappingDetail={[
-          {text: `${RECURRING_CADENCE_LABELS[cadence]} · next ${next}`},
+          {text: `${RECURRING_CADENCE_LABELS[cadence]}${DOT}next ${next}`},
           {text: `Next ${next}`},
         ]}
         amount={signed(

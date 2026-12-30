@@ -15,6 +15,7 @@ import {monthName} from '@/features/banking/utils/owner-months';
 import {formatAmount, signed} from '@/features/banking/utils/recurring-format';
 import {type MonthItem, itemAmount} from '@/features/banking/utils/recurring-month';
 import {dayLabelSeenFrom} from '@/utils/day-labels';
+import {DOT} from '@/utils/dotted';
 import {groupBy} from '@/utils/group-by';
 import {formatMoney} from '@/utils/money';
 
@@ -195,7 +196,7 @@ export function PaymentList({
                               key={id}
                               rows={rows}
                               series={series}
-                              detail={`${RECURRING_CADENCE_LABELS[series.cadence]} · ${dayLabelSeenFrom(date, today)}`}
+                              detail={`${RECURRING_CADENCE_LABELS[series.cadence]}${DOT}${dayLabelSeenFrom(date, today)}`}
                               amount={
                                 isCounted
                                   ? itemAmount(item, currency)

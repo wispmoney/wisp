@@ -8,6 +8,7 @@ import {CategoryMark, PaymentMark, SeriesMark} from '@/features/banking/componen
 import {PriceChange} from '@/features/banking/components/price-change';
 import {categoryLabel, categoryMark} from '@/features/banking/utils/bank-transaction-category-meta';
 import {type PageLink, useOpenerLinks} from '@/hooks/use-opener';
+import {DOT} from '@/utils/dotted';
 
 import {useRememberedRoom} from '../hooks/use-remembered-room';
 import {STANDS_OUT_ROWS} from '../utils/section-counts';
@@ -84,7 +85,7 @@ function OneOffCategory({item}: {item: StandsOutItem}) {
   const [first, ...rest] = categoryLabel(category).split(' ');
   return (
     <>
-      {' · '}
+      {DOT}
       <span className='whitespace-nowrap'>
         <Icon aria-hidden />
         {first}
