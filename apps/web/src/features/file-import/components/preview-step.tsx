@@ -158,6 +158,7 @@ export function PreviewStep({
             )}
           </div>
           <PreviewTotals
+            asInFile
             preview={preview}
             currency={currencyNeeded ? currency : null}
             ruled={countsDays(proposal.dateExample)}

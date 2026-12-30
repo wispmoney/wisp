@@ -216,7 +216,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     await expect(check.rows.first()).toContainText('-€12.50');
     await expect(check.rows.first()).toContainText('Balance €1,250.00');
     await expect(check.rows.nth(2)).toContainText('+€2,500.00');
-    await expect(check.totals).toContainText('+€••••');
+    await expect(check.totals).toContainText(/Money in\+€[\d,]+\.\d\dMoney out-€[\d,]+\.\d\d/);
     await expect(check.dates).toContainText('02.03.2026 ••4300');
     await check.howRead.click();
     await expect(dialog.getByText('Column 6 "Haben ••4300"', {exact: true})).toBeVisible();

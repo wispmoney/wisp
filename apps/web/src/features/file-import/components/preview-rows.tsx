@@ -118,7 +118,9 @@ export function PreviewTotals({
   preview: {totals, accounts},
   currency,
   ruled = true,
-}: Preview & {ruled?: boolean}) {
+  asInFile = false,
+}: Preview & {ruled?: boolean; asInFile?: boolean}) {
+  const signed = asInFile ? signedAmountInFile : signedAmount;
   return (
     <div role='group' aria-label='Totals'>
       <PropertyGroup ruled={ruled}>
@@ -128,12 +130,12 @@ export function PreviewTotals({
             <PropertyRow
               key={`${total.currency}-in`}
               label='Money in'
-              value={signedAmount(Number(total.moneyIn), unit)}
+              value={signed(Number(total.moneyIn), unit)}
             />,
             <PropertyRow
               key={`${total.currency}-out`}
               label='Money out'
-              value={signedAmount(-Number(total.moneyOut), unit)}
+              value={signed(-Number(total.moneyOut), unit)}
             />,
           ];
         })}
