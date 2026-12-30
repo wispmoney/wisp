@@ -55,6 +55,7 @@ export function BankSection({
   const nameOf = useAccountName();
   const {connection, accounts} = group;
   const nameId = useId();
+  const twice = connection?.bankAccounts.find(({id}) => id === candidates[0]?.syncedAccountId);
   const hasSeveral = accounts.length > 1;
   const problem = connection && connectionProblem(connection, now, bankSync);
   const isBehind = connection && !problem && isSyncBroken(connection, now);
@@ -149,6 +150,7 @@ export function BankSection({
         <JoinReviewLine
           connectionId={connection.id}
           count={new Set(candidates.map(({importedAccountId}) => importedAccountId)).size}
+          name={candidates.length === 1 && twice ? nameOf(twice) : undefined}
           onReview={onReview}
         />
       )}

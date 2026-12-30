@@ -3635,7 +3635,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 51, fontSize: 15.36, fontWeight: '490', columnGap: 12},
       wide: {height: 44, fontSize: 14.4},
     },
-    {sample: 'checkbox-pair', both: {height: 52.31}, wide: {height: 50.88}},
     {
       sample: 'checkbox-busy',
       both: {opacity: '0.5'},

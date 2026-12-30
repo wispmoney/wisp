@@ -12,7 +12,6 @@ type CheckboxProps = {[data: `data-${string}`]: string | undefined} & {
   disabled?: boolean;
   busy?: boolean;
   locked?: boolean;
-  tickBeside?: 'all' | 'first-line';
   children: ReactNode;
 };
 
@@ -23,7 +22,6 @@ export function Checkbox({
   disabled,
   busy = false,
   locked = false,
-  tickBeside = 'all',
   children,
   ...props
 }: CheckboxProps) {
@@ -41,14 +39,7 @@ export function Checkbox({
       <ChoiceLabel mark={mark} checked={checked}>
         {children}
       </ChoiceLabel>
-      <span
-        className={cn(
-          'ml-auto flex shrink-0 items-center',
-          tickBeside === 'first-line' && 'h-lh self-start',
-        )}
-      >
-        <Tick checked={checked} />
-      </span>
+      <Tick checked={checked} />
     </BaseCheckbox.Root>
   );
 }

@@ -1,17 +1,19 @@
 import {Link2} from 'lucide-react';
 
 import {Button} from '@/components/core/button';
-import {formatCount} from '@/utils/count';
+import {countLabel} from '@/utils/count-label';
 
 import {BankLine} from './bank-line';
 
 export function JoinReviewLine({
   connectionId,
   count,
+  name,
   onReview,
 }: {
   connectionId: string;
   count: number;
+  name: string | undefined;
   onReview: (connectionId: string) => void;
 }) {
   return (
@@ -28,7 +30,7 @@ export function JoinReviewLine({
         </Button>
       }
     >
-      You may already import {formatCount(count)} of these accounts
+      {name ?? countLabel(count, 'account')} may be here twice: synced and from files
     </BankLine>
   );
 }

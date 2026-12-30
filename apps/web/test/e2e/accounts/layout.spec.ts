@@ -491,9 +491,7 @@ for (const {width, theme} of CASES) {
       await expectTheme(page, theme);
       const accounts = accountsPage(page);
       await expect(accounts.accounts).toHaveCount(data.accounts);
-      await expect(
-        accounts.main.getByText(/^You may already import \d+ of these accounts/),
-      ).toBeVisible();
+      await expect(accounts.main.getByText(/may be here twice/)).toBeVisible();
       await expect(accounts.bank('Unknown bank')).toBeVisible();
       await expect(accounts.main.getByRole('button', {name: 'Add a newer statement'})).toHaveCount(
         2,

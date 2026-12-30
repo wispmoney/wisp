@@ -96,14 +96,14 @@ test('the details of an imported account close when the account it was joined in
   await expect(accounts.hideSwitch).toBeVisible();
   await accounts.bank(BANK).getByRole('button', {name: 'Review'}).click();
   const {dialog} = joinDialog(page);
-  await expect(dialog.getByRole('button', {name: 'Join 1 account'})).toBeEnabled();
+  await expect(dialog.getByRole('button', {name: 'Join into Example Checking'})).toBeEnabled();
   await transformBankConnections(page, (connections) =>
     connections.map((connection) => ({
       ...connection,
       bankAccounts: connection.bankAccounts.filter(({id}) => id !== syncedAccountId),
     })),
   );
-  await dialog.getByRole('button', {name: 'Join 1 account'}).click();
+  await dialog.getByRole('button', {name: 'Join into Example Checking'}).click();
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/\/accounts$/);
   await expect(accounts.panel).toHaveCount(0);
