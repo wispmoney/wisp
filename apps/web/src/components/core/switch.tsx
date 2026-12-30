@@ -47,6 +47,24 @@ const WORDS = '-col-start-3 wrap-anywhere';
 const BESIDE = 'row-start-1 row-end-3 self-center';
 const TRACK = cn('-col-start-2 h-switch-height w-switch-width rounded-full', BESIDE);
 
+const LINE = 'row-start-2 row-end-4 pt-0.75 text-detail text-pretty text-ink-quiet';
+
+const Words = ({words}: {words: string}) => (
+  <span data-words={words} className='after:content-[attr(data-words)]' />
+);
+
+export const SwitchRoom = ({label, detail}: {label: string; detail: string}) => (
+  <div className={cn(ROW, COLUMNS.plain, 'py-3.5')}>
+    <span className={cn(WORDS, 'row-start-1 text-row text-balance')}>
+      <Words words={label} />
+    </span>
+    <span className={cn(WORDS, LINE)}>
+      <Words words={detail} />
+    </span>
+    <span className={TRACK} />
+  </div>
+);
+
 const DIMMED_WHILE_OFF = 'group-disabled/switch:opacity-50 group-aria-disabled/switch:opacity-50';
 
 const SAVING = 'Saving…';
@@ -118,13 +136,7 @@ export function Switch({
       >
         {label}
       </span>
-      <span
-        id={detailId}
-        className={cn(
-          WORDS,
-          'row-start-2 row-end-4 pt-0.75 text-detail text-pretty text-ink-quiet',
-        )}
-      >
+      <span id={detailId} className={cn(WORDS, LINE)}>
         {failed !== undefined && <span className='sr-only'>{detail} </span>}
         {holdsFailureRoom && failure ? (
           <GivesWay failure={withoutText(failure)} announced={false} className='items-start'>

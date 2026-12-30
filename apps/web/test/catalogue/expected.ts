@@ -3431,6 +3431,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 65.88},
     },
     {sample: 'switch-line-room', both: {height: 85.19}, wide: {height: 83.14}},
+    {sample: 'switch-room', both: {height: 85.19}, wide: {height: 83.14}},
     {sample: 'switch-row', both: {paddingTop: 14, paddingBottom: 0, columnGap: 10}},
     {sample: 'switch-loading', part: '[data-switch-bone]', both: {width: 44, height: 26}},
     ...['switch-saving', 'switch-why-off'].flatMap((sample) => [
