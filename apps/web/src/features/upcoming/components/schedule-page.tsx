@@ -160,7 +160,8 @@ export function SchedulePage({
     return {value, label, alert: own && alertOf(own)};
   });
   const drawn = (part: ReactNode) => (isOutline ? <Outline>{part}</Outline> : part);
-  const waitsForTotal = isOutline || waitsForMessage || (recalculating && currency === null);
+  const waitsForTotal =
+    !schedule || isOutline || waitsForMessage || (recalculating && currency === null);
 
   return (
     <>

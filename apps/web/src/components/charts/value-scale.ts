@@ -63,6 +63,35 @@ export const shareFromLeft = (x: number) => `${(x / PLOT_WIDTH) * 100}%`;
 
 export type Point = {index: number; cents: number};
 
+export function highestBetween(
+  points: readonly Point[],
+  [from, to]: readonly [number, number],
+  x: (index: number) => number,
+  y: (cents: number) => number,
+) {
+  const heights = pairsOf(points).flatMap(({before, item}) => {
+    const [start, end] = [x(before.index), x(item.index)];
+    if (end < from || start > to) return [];
+    const top = y(before.cents);
+    return [from, to].map((place) => {
+      const along = Math.min(1, Math.max(0, (place - start) / (end - start)));
+      const at = alongCurve(along);
+      return top + (y(item.cents) - top) * at * at * (3 - 2 * at);
+    });
+  });
+  return Math.min(...heights);
+}
+
+function alongCurve(share: number) {
+  let [low, high] = [0, 1];
+  for (let step = 0; step < 20; step++) {
+    const at = (low + high) / 2;
+    if (1.5 * at * (1 - at) + at ** 3 < share) low = at;
+    else high = at;
+  }
+  return high;
+}
+
 export function smoothPath(
   points: readonly Point[],
   x: (index: number) => number,

@@ -31,6 +31,7 @@ async function expectWholeNameInPeriodButton(page: Page) {
     const box = element.getBoundingClientRect();
     const middle = box.top + box.height / 2;
     return {
+      lines: new Set(lines.map((line) => Math.round(line.top))).size,
       above: Math.min(...lines.map((line) => line.top)) - box.top,
       below: box.bottom - Math.max(...lines.map((line) => line.bottom)),
       before: left - box.left,
@@ -45,6 +46,7 @@ async function expectWholeNameInPeriodButton(page: Page) {
   expect.soft(name.before).toBeGreaterThanOrEqual(RING_ROOM);
   expect.soft(name.after).toBeGreaterThanOrEqual(RING_ROOM);
   expect.soft(name.isPressed).toEqual([true, true]);
+  return name.lines;
 }
 
 async function controlsPlace(page: Page) {
@@ -78,17 +80,18 @@ for (const {width, place} of [
     await bankData(cashFlowBankData({firstMonth: '2026-11'}));
     await page.clock.setFixedTime(HOME_NOW);
     const starts: number[][] = [];
-    for (const [address, name] of [
-      ['', 'Nov 2026'],
-      ['?period=2025-12-25&interval=custom&to=2026-01-24', '25 Dec –\n24 Jan 2026'],
-      ['?period=2024-09-28&interval=custom&to=2025-09-28', "28 Sep '24 –\n28 Sep '25"],
-    ]) {
+    for (const [address, name, lines] of [
+      ['', 'Nov 2026', 1],
+      ['?period=2026-10-19&interval=week', '19 – 25 Oct', 1],
+      ['?period=2025-12-25&interval=custom&to=2026-01-24', '25 Dec –\n24 Jan 2026', 2],
+      ['?period=2024-09-28&interval=custom&to=2025-09-28', "28 Sep '24 –\n28 Sep '25", 2],
+    ] as const) {
       await openInTitleFont(page, `/trends${address}`);
       const period = page.getByRole('button', {name: /^Period, /});
       await expect.soft(period).toContainText(name);
       expect.soft(await controlsPlace(page)).toBe(place);
       await expectPeriodControlsFit(page, width);
-      await expectWholeNameInPeriodButton(page);
+      expect.soft(await expectWholeNameInPeriodButton(page)).toBe(lines);
       const tabs = page.getByRole('tablist', {name: 'Show'});
       const start = [(await boxOf(tabs)).y];
       await atLargeText(page, async () => {
@@ -99,7 +102,7 @@ for (const {width, place} of [
       });
       starts.push(start);
     }
-    expect(starts).toEqual([starts[0], starts[0], starts[0]]);
+    expect(starts).toEqual([starts[0], starts[0], starts[0], starts[0]]);
   });
 
 for (const [width, lines] of [

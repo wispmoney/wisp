@@ -87,7 +87,13 @@ export function balanceReadings(
     counted,
     now,
     coveredThrough,
-  }: {counted: CountedAccount[]; now?: BalanceNow; coveredThrough?: string | null},
+    runningSince,
+  }: {
+    counted: CountedAccount[];
+    now?: BalanceNow;
+    coveredThrough?: string | null;
+    runningSince?: string;
+  },
 ) {
   const {currency, isOwn} = trend
     ? lineCurrency(trend, counted, now)
@@ -116,7 +122,7 @@ export function balanceReadings(
         lacksRate: lacking.length > 0,
         accountsWithoutRate: lacking,
         unknownAccounts: unknownIn(accounts),
-        isRunning: !period.complete,
+        isRunning: runningSince !== undefined && period.end >= runningSince,
         carriedFrom:
           cents !== null && coveredThrough && period.end > coveredThrough
             ? coveredThrough

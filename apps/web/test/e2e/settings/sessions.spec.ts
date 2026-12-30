@@ -74,7 +74,7 @@ test.describe('Account Settings: Sessions', () => {
 
     await expect(dialog).toBeHidden();
     await expect(settingsDialog(page).root).toBeVisible();
-    await expect(page.getByText('Device logged out.')).toBeVisible();
+    await expect(page.getByText('Device logged out')).toBeVisible();
     await expect(otherSessionCard).toBeHidden();
 
     await page2.reload();
@@ -115,7 +115,7 @@ test.describe('Account Settings: Sessions', () => {
     await security.logOutOthers.click();
     await security.confirmLogOutOthers.click();
 
-    await expect(page1.getByText('Other devices logged out.', {exact: true})).toBeVisible();
+    await expect(page1.getByText('Other devices logged out', {exact: true})).toBeVisible();
     await expect(security.thisDevice).toBeVisible();
     await expect(security.devices).toHaveCount(1);
     await expect(security.logOutOthers).toBeHidden();

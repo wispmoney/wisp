@@ -57,9 +57,7 @@ export function CategoryPage({category, search}: {category: string; search: Cate
         )
       }
     >
-      <LongPageTitle>
-        {isCategory ? categoryLabel(category) : "Couldn't find this category"}
-      </LongPageTitle>
+      {isCategory && <LongPageTitle>{categoryLabel(category)}</LongPageTitle>}
     </TitleLine>
   );
   return (
@@ -73,6 +71,7 @@ export function CategoryPage({category, search}: {category: string; search: Cate
           <StateBlock
             icon={<FileQuestion />}
             title="Couldn't find this category"
+            titleAs='h1'
             detail='Choose a category in Trends.'
             action={<ButtonLink {...trends}>Open Trends</ButtonLink>}
           />

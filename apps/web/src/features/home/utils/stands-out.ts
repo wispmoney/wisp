@@ -10,6 +10,7 @@ import {
   priceChangeWords,
 } from '@/features/banking/utils/recurring-format';
 import {withoutIbans} from '@/utils/account-numbers';
+import {DOT} from '@/utils/dotted';
 import {wholeCents} from '@/utils/format';
 import {unlessHidden} from '@/utils/hidden-amounts';
 import {formatMoney, toCents} from '@/utils/money';
@@ -37,7 +38,7 @@ export function standsOutWords(
           `${categoryLabel(item.category)} is ${side} usual`,
         ),
         detail: unlessHidden(
-          `${wholeCents(spent, currency)} so far · usually ${wholeCents(usual, currency)} by ${shortDate(item.through, now)}`,
+          `${wholeCents(spent, currency)} so far${DOT}usually ${wholeCents(usual, currency)} by ${shortDate(item.through, now)}`,
           `So far, to ${shortDate(item.through, now)}`,
         ),
       };
@@ -55,7 +56,7 @@ export function standsOutWords(
       return {
         title: newSeriesTitle(withoutIbans(item.series.name), item.series.direction),
         detail: unlessHidden(
-          `${formatAmount(item.series)} · first on ${shortDate(item.firstDate, now)}`,
+          `${formatAmount(item.series)}${DOT}first on ${shortDate(item.firstDate, now)}`,
           `First on ${shortDate(item.firstDate, now)}`,
         ),
       };

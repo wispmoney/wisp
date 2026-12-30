@@ -302,7 +302,7 @@ test('a line about a recurring payment opens it, and hiding the payment there ta
   const details = detail(page);
   await expect(details).toContainText('Example Mobile');
   await details.getByRole('switch', {name: 'Hide from recurring'}).click();
-  await expect(page.getByText('Hidden from recurring.')).toBeVisible();
+  await expect(page.getByText('Hidden from recurring')).toBeVisible();
   await sidebar(page).link('Home').click();
   await expect(standsOut.getByRole('listitem').last()).toContainText('One-off purchase');
   await expect(mobile).toHaveCount(0);

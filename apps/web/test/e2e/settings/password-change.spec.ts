@@ -52,7 +52,7 @@ test.describe('Account Settings: Password change', () => {
       release();
     }
     await expect(form).toBeHidden();
-    await expect(page.getByText('Password changed.')).toBeVisible();
+    await expect(page.getByText('Password changed')).toBeVisible();
     await expect(changePasswordButton).toBeFocused();
     await expect(changePasswordButton).toHaveAccessibleName(`Password ${lastChanged}`);
 
@@ -75,7 +75,7 @@ test.describe('Account Settings: Password change', () => {
 
     await security.currentPassword.fill(freshAccount.password);
     await security.confirmPassword.click();
-    await expect(page.getByText('Password changed.')).toBeVisible();
+    await expect(page.getByText('Password changed')).toBeVisible();
   });
 
   test.describe('Validation errors', () => {
@@ -144,7 +144,7 @@ test('says before it is done that it logs out other devices and ends access toke
   await security.currentPassword.fill(freshAccount.password);
   await security.newPassword.fill('another-example-password');
   await security.confirmPassword.click();
-  await expect(page.getByText('Password changed.')).toBeVisible();
+  await expect(page.getByText('Password changed')).toBeVisible();
   await expect(security.devices).toHaveCount(1);
   expect((await device.get('/accounts/me')).status()).toBe(401);
   expect((await listTools()).status()).toBe(401);

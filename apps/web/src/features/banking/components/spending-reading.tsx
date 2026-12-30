@@ -7,7 +7,7 @@ import type {PickedDay} from '@/hooks/use-picked-day';
 import type {Against} from '../utils/against';
 import type {ReadingDay} from '../utils/reading-days';
 import type {MissingRuns} from '../utils/scope-notes';
-import type {ShownPeriod} from '../utils/shown-period';
+import {type ShownPeriod, totalColumn} from '../utils/shown-period';
 import {flowLinks, spendingDays} from '../utils/spending-days';
 import type {LineRoom} from './day-line';
 import {PeriodReading} from './period-reading';
@@ -76,7 +76,11 @@ export function SpendingReading({
         table: {
           title: 'Day by day',
           caption: 'Spending by day, with links to its transactions',
-          columns: {only: 'Spent', through: 'Total so far', compared: `${against.title} by then`},
+          columns: {
+            only: 'Spent',
+            through: totalColumn(frame.period),
+            compared: `${against.title} by then`,
+          },
         },
       }}
       delta={(day) =>

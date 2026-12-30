@@ -6,13 +6,14 @@ import {Fold} from '@/components/core/fold';
 import {GroupHeading} from '@/components/core/group-heading';
 import {WordBone} from '@/components/core/line-bone';
 import {RowBones} from '@/components/core/row-bones';
-import {Total} from '@/components/core/total';
+import {Total, TotalBone} from '@/components/core/total';
 import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
 import {formatAmount, isCounted, signed} from '@/features/banking/utils/recurring-format';
 import {pastSeries} from '@/features/banking/utils/recurring-month';
 import {formatCount} from '@/utils/count';
 import {dayLabelSeenFrom} from '@/utils/day-labels';
+import {DOT} from '@/utils/dotted';
 import {groupBy} from '@/utils/group-by';
 import {formatMoney, toCents} from '@/utils/money';
 
@@ -35,10 +36,11 @@ const byCost = (series: RecurringSeries[]) =>
 function endOf(series: RecurringSeries, today: string): FittingTexts {
   const rhythm = RECURRING_CADENCE_LABELS[series.cadence];
   const {cancellation, lastDate} = series;
-  if (!cancellation) return [{text: `${rhythm} · last paid ${dayLabelSeenFrom(lastDate, today)}`}];
+  if (!cancellation)
+    return [{text: `${rhythm}${DOT}last paid ${dayLabelSeenFrom(lastDate, today)}`}];
   const day = dayLabelSeenFrom(cancellation.on, today);
   return [
-    {text: `${rhythm} · you cancelled this on ${day}`},
+    {text: `${rhythm}${DOT}you cancelled this on ${day}`},
     {text: `You cancelled this on ${day}`},
     {text: `Cancelled ${day}`},
   ];
@@ -87,7 +89,7 @@ export function AllPaymentsBones() {
   return (
     <div role='status' aria-label='Loading your bills and income' aria-busy>
       <div aria-hidden className='flex flex-col gap-4'>
-        <Costs total={<Total amount={null} currency='EUR' />}>
+        <Costs total={<TotalBone />}>
           <WordBone className='w-32' />
         </Costs>
         {[3, 2, 2].map((count, index) => (
@@ -134,7 +136,7 @@ export function AllPayments({
         rows={rows}
         series={series}
         wrappingDetail={[
-          {text: `${RECURRING_CADENCE_LABELS[cadence]} · next ${next}`},
+          {text: `${RECURRING_CADENCE_LABELS[cadence]}${DOT}next ${next}`},
           {text: `Next ${next}`},
         ]}
         amount={signed(
@@ -157,7 +159,7 @@ export function AllPayments({
           )
         }
       >
-        <p>{money(billsTotal * 12)} a year</p>
+        <p>{money(toCents(expenses.yearlyTotal))} a year</p>
         {unconverted > 0 && <p className='text-pretty'>{leftOutLine(unconverted)}</p>}
       </Costs>
       {categories.map(([key, series]) => (

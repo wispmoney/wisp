@@ -3,7 +3,7 @@ import {centsMoney} from '@/utils/money';
 
 import type {LineRoom, LongestLink} from '../components/day-line';
 import {type ReadingDay, sampleDay} from './reading-days';
-import type {Calendar} from './shown-period';
+import {type Calendar, soFar} from './shown-period';
 import {ROOM_CENTS} from './spending-days';
 
 export const POINT_TABLES = {
@@ -29,7 +29,7 @@ export const transactionsIn =
   (today: string) =>
   ({from, date, isRunning}: ReadingDay) => {
     const span = from ? datedRangeLabel(from, date, today) : dayLabel(date);
-    return `Transactions, ${span}${isRunning ? ' so far' : ''}`;
+    return `Transactions, ${span}${soFar({isRunning})}`;
   };
 
 function roomOf(spans: ReadingDay[], {today}: Calendar) {

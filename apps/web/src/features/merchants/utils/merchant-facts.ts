@@ -3,6 +3,7 @@ import type {MerchantGroup} from '@wisp/contracts';
 import {formatBankTransactionDate} from '@/features/banking/utils/formatters';
 import {withoutIbans} from '@/utils/account-numbers';
 import {countLabel} from '@/utils/count-label';
+import {DOT} from '@/utils/dotted';
 import {formatMoney, toCents} from '@/utils/money';
 
 import {formatFrequency, merchantSummary} from './merchant-format';
@@ -38,7 +39,7 @@ export function merchantTotal(merchant: MerchantGroup): MerchantTotal {
   const scope = 'All accounts and categories, all time';
   const incoming = (amount: string) => `+${formatMoney(amount, baseCurrency)}`;
   return {
-    uncounted: {text: payments, isIncome: false, caption: words('Not in totals', ' · '), scope},
+    uncounted: {text: payments, isIncome: false, caption: words('Not in totals', DOT), scope},
     income: {
       text: incoming(received),
       isIncome: true,

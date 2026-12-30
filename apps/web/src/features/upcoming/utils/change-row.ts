@@ -3,6 +3,7 @@ import type {RecurringChange} from '@wisp/contracts';
 import type {FittingTexts} from '@/components/core/fitting-text';
 import {formatAmount, riseTone} from '@/features/banking/utils/recurring-format';
 import {dayLabelSeenFrom} from '@/utils/day-labels';
+import {DOT} from '@/utils/dotted';
 import {unlessHidden} from '@/utils/hidden-amounts';
 import {centsMoney, toCents} from '@/utils/money';
 
@@ -16,7 +17,7 @@ export function changeRow(
   if (change.kind === 'NEW_SERIES') {
     const day = dayLabelSeenFrom(change.firstDate, today);
     return {
-      detail: [{text: `New · first paid ${day}`}, {text: `New · ${day}`}],
+      detail: [{text: `New${DOT}first paid ${day}`}, {text: `New${DOT}${day}`}],
       amount: formatAmount({...series, typicalAmount: amount}),
       hint: null,
     };
@@ -24,7 +25,7 @@ export function changeRow(
   const difference = toCents(change.priceChange.amount);
   const money = (cents: number) => centsMoney(cents, series.currency);
   const since = dayLabelSeenFrom(change.priceChange.since, today);
-  const was = `Was ${money(toCents(amount) - difference)} · since ${since}`;
+  const was = `Was ${money(toCents(amount) - difference)}${DOT}since ${since}`;
   return {
     detail: [{text: unlessHidden(was, `Since ${since}`)}],
     amount: money(toCents(amount)),

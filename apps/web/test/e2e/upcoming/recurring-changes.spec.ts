@@ -79,8 +79,8 @@ for (const width of [390, 1280])
       await step(page, 'Previous month').click();
       await expect(month(page, 'September 2026')).toBeVisible();
       await expect(changes(page)).toHaveText([
-        /^Example StreamingWas €12\.99 · since 3 Sep.*€14\.99.*€2\.00 more/,
-        /^Example PhoneWas €9\.00 · since 23 Sep.*€5\.50.*€3\.50 less/,
+        /^Example StreamingWas €12\.99\s· since 3 Sep.*€14\.99.*€2\.00 more/,
+        /^Example PhoneWas €9\.00\s· since 23 Sep.*€5\.50.*€3\.50 less/,
       ]);
       await expectNoHorizontalOverflow(page);
 
@@ -95,7 +95,7 @@ for (const width of [390, 1280])
         await step(page, 'Previous month').click();
         await expect(month(page, name)).toBeVisible();
       }
-      await expect(changes(page)).toHaveText([/^Example GymNew · first paid 1 Jul.*€30\.50/]);
+      await expect(changes(page)).toHaveText([/^Example GymNew\s· first paid 1 Jul.*€30\.50/]);
       for (const name of ['June 2026', 'May 2026']) {
         await step(page, 'Previous month').click();
         await expect(month(page, name)).toBeVisible();
@@ -133,7 +133,7 @@ for (const width of [390, 1280])
       await openListedSeries(page, 'Example Phone');
       await rateLimited(page, CHANGES);
       await hideSwitch(page).click();
-      await expect(page.getByText('Hidden from recurring.')).toBeAttached();
+      await expect(page.getByText('Hidden from recurring')).toBeAttached();
       await expect(hideSwitch(page)).toBeChecked();
       await backToAll(page);
       await expect(month(page, 'September 2026')).toBeVisible();

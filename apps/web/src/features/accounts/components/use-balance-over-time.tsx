@@ -11,7 +11,7 @@ import {type BalanceRange, RANGE_TABS, trendWindow} from '@/features/banking/uti
 import {POINT_TABLES, balancesLineRoom, transactionsIn} from '@/features/banking/utils/line-room';
 import {currenciesOf, lacksRateFor, lineStopsAfter} from '@/features/banking/utils/missing-rates';
 import {ownerMonthStart} from '@/features/banking/utils/owner-months';
-import type {ReadingDay} from '@/features/banking/utils/reading-days';
+import {soFar} from '@/features/banking/utils/shown-period';
 import {balanceDrill} from '@/features/banking/utils/spending-days';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useHeldFailure} from '@/hooks/use-held-failure';
@@ -73,7 +73,14 @@ export function useBalanceOverTime({
   const trend = onlyAccount || accepted(read.data?.baseCurrency) ? read.data : undefined;
   const failure = useHeldFailure(read, {scope: `${range} ${today}`});
   const lastCovered = onlyAccount && trend?.scope.outOfDate[0]?.coveredThrough;
-  const readings = balanceReadings(trend, {counted, now, coveredThrough: lastCovered});
+  const periodStart =
+    interval === 'day' ? undefined : (date: string) => ownerMonthStart(date, startDay);
+  const readings = balanceReadings(trend, {
+    counted,
+    now,
+    coveredThrough: lastCovered,
+    runningSince: periodStart?.(today) ?? today,
+  });
   const {currency, days, since, noRateAfter} = readings;
   const lastWithTotal = noRateAfter && days.find(({date}) => date === noRateAfter.date);
   const readDay = useReadDay(days, lastWithTotal ?? null, pickedDay, {picksRest: true});
@@ -82,7 +89,6 @@ export function useBalanceOverTime({
   const isKnownAtAll = days.some(({known}) => known);
 
   const dateLabel = (date: string) => datedRangeLabel(date, date, today);
-  const soFar = (day: ReadingDay) => (day.isRunning ? ' so far' : '');
 
   const deltaWords = () => {
     if (!trend) return failure ? null : <DeltaBone isBalance />;
@@ -144,7 +150,7 @@ export function useBalanceOverTime({
         return {only: rows, through: rows};
       }}
       isDated={interval !== 'day'}
-      periodStart={interval === 'day' ? undefined : (date) => ownerMonthStart(date, startDay)}
+      periodStart={periodStart}
       isRunning={days[days.length - 1]?.isRunning}
       nameOf={dateLabel}
       zero='when-near'

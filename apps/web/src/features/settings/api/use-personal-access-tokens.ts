@@ -65,7 +65,7 @@ export function useRevokePersonalAccessToken() {
     );
   const writes = useWritesTo<void, string>([{queryKey: TOKENS_QUERY_KEY}], {
     stores: (_answer, id) => {
-      notice('Access token deleted.');
+      notice('Access token deleted');
       takeOut(id);
     },
   });

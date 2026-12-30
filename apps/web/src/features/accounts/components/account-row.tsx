@@ -5,6 +5,7 @@ import {type BankArtwork, BankMark} from '@/features/banking/components/bank-mar
 import {accountBankName} from '@/features/banking/utils/account-bank-name';
 import type {AccountEntry} from '@/features/banking/utils/account-groups';
 import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
+import {dotted} from '@/utils/dotted';
 
 import {accountRow} from '../hooks/use-opened-account';
 import {accountDetail} from '../utils/account-labels';
@@ -29,13 +30,11 @@ export function AccountRow({
   const name = useAccountName()(account);
   const balance = balanceText(entry);
   const converted = convertedText(entry);
-  const facts = [
+  const facts = dotted([
     namesBank && accountBankName(account),
     accountDetail(account, name),
     isFileConnection(connection) && (oldImport ?? 'Imported'),
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  ]);
   return (
     <li data-testid={accountRow(account.id)} className='@container/rows min-h-row'>
       <Row
