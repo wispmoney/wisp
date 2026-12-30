@@ -42,6 +42,8 @@ function pwaManifestPlugin(basePath: string): Plugin {
   };
 }
 
+const RUNNING_CODE = /assets\/index-[^/]+\.js$/;
+
 export default defineConfig(({mode}) => {
   const env = loadEnv(mode, process.cwd(), '');
   const basePath = env.VITE_BASE_PATH || '/';
@@ -61,8 +63,15 @@ export default defineConfig(({mode}) => {
     build: {
       target: browserTargets(),
       sourcemap: 'hidden',
+      modulePreload: {
+        // Safari: fetches the running code again when a lazy chunk lists it.
+        resolveDependencies: (_file, files, {hostType}) =>
+          hostType === 'js' ? files.filter((file) => !RUNNING_CODE.test(file)) : files,
+      },
       rolldownOptions: {
         output: {
+          chunkFileNames: ({name}) =>
+            `assets/${name.startsWith('shared') ? 'shared' : '[name]'}-[hash].js`,
           // apps/web/docs/env-boundaries.md, "Production image": pieces of shared code under 4 KB are merged.
           codeSplitting: {
             groups: [
