@@ -537,7 +537,7 @@ test('a line needs two known days, whichever range is loaded: days within one mo
   const lengthOf = (from: string, to: string, startDay = 1) =>
     lineLength(
       {...trend(period(to, '10.00', {one: has('10.00')})), knownDays: {from, to}},
-      {counted: [holds('one', 'EUR')], startDay, dailyFrom: '2026-08-27'},
+      {startDay, dailyFrom: '2026-08-27'},
     );
   expect(lengthOf('2026-11-26', '2026-11-26')).toBe('one-day');
   expect(lengthOf('2025-03-20', '2025-03-20')).toBe('one-day');
@@ -546,4 +546,19 @@ test('a line needs two known days, whichever range is loaded: days within one mo
   expect(lengthOf('2026-10-31', '2026-11-26')).toBe('line');
   expect(lengthOf('2026-08-26', '2026-08-31')).toBe('line');
   expect(lengthOf('2026-08-27', '2026-08-31')).toBe('by-day');
+});
+
+test('a missing exchange rate changes nothing about how many days are known', () => {
+  const yesterday = period('2026-11-25', '10.00', {one: has('10.00')});
+  const withoutRate = period('2026-11-26', null, {one: has('10.00'), two: {ownBalance: '5.00'}});
+  const counted = [holds('one', 'EUR'), holds('two', 'USD')];
+  const lengthOf = (from: string) =>
+    lineLength(
+      {...trend(yesterday, withoutRate), knownDays: {from, to: '2026-11-25'}},
+      {startDay: 1, dailyFrom: '2026-08-27'},
+    );
+  expect(balanceReadings(trend(yesterday, withoutRate), {counted}).days[1].lacksRate).toBe(true);
+  expect(lengthOf('2026-11-25')).toBe('one-day');
+  expect(lengthOf('2026-11-02')).toBe('by-day');
+  expect(lengthOf('2026-10-02')).toBe('line');
 });

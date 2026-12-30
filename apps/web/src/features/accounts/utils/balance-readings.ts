@@ -207,11 +207,10 @@ export const isKnownFromToday = (
 export type LineLength = 'line' | 'by-day' | 'one-day';
 
 export function lineLength(
-  trend: ScopedBankBalanceTrend,
-  {counted, startDay, dailyFrom}: {counted: CountedAccount[]; startDay: number; dailyFrom: string},
+  {knownDays}: Pick<ScopedBankBalanceTrend, 'knownDays'>,
+  {startDay, dailyFrom}: {startDay: number; dailyFrom: string},
 ): LineLength {
-  if (balanceReadings(trend, {counted}).days.some(({lacksRate}) => lacksRate)) return 'line';
-  const {from, to} = trend.knownDays ?? {};
+  const {from, to} = knownDays ?? {};
   if (!from || !to || from === to) return 'one-day';
   const isInOneMonth = ownerMonthStart(from, startDay) === ownerMonthStart(to, startDay);
   return isInOneMonth && from >= dailyFrom ? 'by-day' : 'line';

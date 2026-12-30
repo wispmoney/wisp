@@ -87,7 +87,7 @@ export function useBalanceOverTime({
   });
   const daily = trendWindow('3m', today, startDay);
   const chosenTrend = trendIn(inRange);
-  const length = chosenTrend && lineLength(chosenTrend, {counted, startDay, dailyFrom: daily.from});
+  const length = chosenTrend && lineLength(chosenTrend, {startDay, dailyFrom: daily.from});
   const isByDay = length === 'by-day';
   const isDaily = isByDay || range === '3m';
   const {interval, from} = isByDay ? daily : chosen;
