@@ -1,35 +1,21 @@
-import {type ReactNode, createContext, use, useLayoutEffect, useRef, useState} from 'react';
+import {type ReactNode, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 
 import {ChipLine} from '@/components/core/chip-line';
 import {FilterChip} from '@/components/core/filter-chip';
+import {PartPlace} from '@/components/shared/part-place';
 import {useIsOutline} from '@/components/shared/use-outline';
-import type {Opener} from '@/hooks/use-opener';
+import {type Opener, openerElement} from '@/hooks/use-opener';
+import {movingPart} from '@/utils/moving-part';
 
 import {useAccountsLabel} from '../api/use-accounts-label';
+import {useReportAccounts} from '../api/use-report-accounts';
+import {AccountsInForceContext, useAccountsInForce} from '../hooks/use-accounts-in-force';
 import {CHOSEN_ACCOUNTS, useScopeTo} from '../hooks/use-scope-to';
 import type {ChipLabel} from '../utils/filter-label';
-import {AccountsChoice} from './accounts-choice';
+import {AccountChooser} from './account-chooser';
 
 const nothing = () => undefined;
-
-function movingChip() {
-  const element = document.createElement('div');
-  let focused: HTMLElement | null = null;
-  return {
-    element,
-    standIn: (place: HTMLElement) => {
-      place.append(element);
-      focused?.focus({preventScroll: true});
-      focused = null;
-      return () => {
-        focused = element.querySelector<HTMLElement>(':focus');
-      };
-    },
-  };
-}
-
-const ChipInForce = createContext<ReturnType<typeof movingChip> | null>(null);
 
 export function AccountsInForce({
   part,
@@ -42,43 +28,56 @@ export function AccountsInForce({
   allFocus: Opener;
   children: ReactNode;
 }) {
-  const [chip] = useState(movingChip);
+  const [chip] = useState(movingPart);
+  const [opened, setOpened] = useState<{element: HTMLElement; opener: Opener}>();
+  const [isOpen, setIsOpen] = useState(false);
+  const {accounts, failure} = useReportAccounts();
   const scopeTo = useScopeTo(part);
   const labelOf = useAccountsLabel();
+  const chipOpener = {part, name: CHOSEN_ACCOUNTS};
+  const openChooser = (element: HTMLElement, opener: Opener) => {
+    setOpened({element, opener});
+    setIsOpen(true);
+  };
+  const openerNow = () => {
+    if (!opened) return null;
+    return opened.element.isConnected ? opened.element : (openerElement(allFocus) ?? null);
+  };
+  const choose = (next: string[] | undefined) => {
+    const from = opened?.opener ?? chipOpener;
+    scopeTo(next, {from, to: next ? from : allFocus});
+  };
   return (
-    <ChipInForce value={chip}>
+    <AccountsInForceContext value={{chosen, chip, openChooser}}>
       {children}
-      <AccountsChoice
-        chosen={chosen}
-        onChoose={(next) => scopeTo(next, next ? undefined : {to: allFocus})}
-      >
-        {(open) =>
-          chosen &&
-          createPortal(
-            <div data-opener-part={part}>
-              <AccountsChip
-                {...labelOf(chosen)}
-                openerName={CHOSEN_ACCOUNTS}
-                onEdit={open}
-                onRemove={() => scopeTo(undefined, {to: allFocus})}
-              />
-            </div>,
-            chip.element,
-          )
-        }
-      </AccountsChoice>
-    </ChipInForce>
+      {chosen &&
+        createPortal(
+          <div data-opener-part={part}>
+            <AccountsChip
+              {...labelOf(chosen)}
+              openerName={CHOSEN_ACCOUNTS}
+              onEdit={(element) => openChooser(element, chipOpener)}
+              onRemove={() => scopeTo(undefined, {to: allFocus})}
+            />
+          </div>,
+          chip.element,
+        )}
+      <AccountChooser
+        open={isOpen}
+        opener={openerNow}
+        onClose={() => setIsOpen(false)}
+        accounts={accounts}
+        failure={failure}
+        value={chosen}
+        onChoose={choose}
+      />
+    </AccountsInForceContext>
   );
 }
 
 export function ChipPlace() {
-  const chip = use(ChipInForce);
-  const isOutline = useIsOutline();
-  const place = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (!isOutline) return chip?.standIn(place.current!);
-  }, [chip, isOutline]);
-  return <div ref={place} />;
+  const {chip} = useAccountsInForce();
+  return !useIsOutline() && <PartPlace part={chip} />;
 }
 
 export function AccountsChip({

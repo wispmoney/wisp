@@ -22,10 +22,8 @@ type TrendsHeaderProps = {
   today: string;
   startDay: number;
   firstDate: string | undefined;
-  accounts: string[] | undefined;
   view: TrendsView;
   onPeriod: (period: ReportPeriodQuery) => void;
-  onAccounts: (accounts: string[] | undefined) => void;
   onView: (view: TrendsSearch['view']) => void;
   onAboutToOpen: (period: ShownPeriod) => void;
 };
@@ -37,10 +35,8 @@ export function TrendsHeader({
   today,
   startDay,
   firstDate,
-  accounts,
   view,
   onPeriod,
-  onAccounts,
   onView,
   onAboutToOpen,
 }: TrendsHeaderProps) {
@@ -58,7 +54,7 @@ export function TrendsHeader({
               className='-mr-1.5 flex grow items-center justify-between'
             >
               <PeriodStepper {...{period, today, startDay, firstDate, onPeriod, onAboutToOpen}} />
-              <AccountsButton chosen={accounts} onChoose={onAccounts} />
+              <AccountsButton />
             </OutlineControls>
           }
         >

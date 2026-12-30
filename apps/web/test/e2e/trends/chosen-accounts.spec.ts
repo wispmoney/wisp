@@ -28,6 +28,7 @@ const PATHS = {
   'a category': {path: '/trends/categories/GROCERIES?', next: ACCOUNTS, isOffAtFirst: false},
   Home: {path: '/?', next: /^Period, /, isOffAtFirst: true},
 };
+const RECALCULATING = /Recalculating totals in EUR/;
 const ARRIVING = /(is|are) sending your transactions/;
 const GONE = '00000000-0000-4000-8000-000000000000';
 const EMPTY: TestBankDataRequest = {
@@ -97,7 +98,7 @@ const STATES: Record<string, State> = {
   },
   'totals are recalculated': {
     prepare: (page) => recalculate(page, () => true),
-    says: /Recalculating totals in EUR/,
+    says: RECALCULATING,
   },
   "a bank's first transactions are on their way": {
     data: [EMPTY],
@@ -131,13 +132,17 @@ for (const [
       await expect(focusAfterRemoval(page, at, says)).toBeFocused();
     });
 
-for (const [place, {wait, says}] of Object.entries({
-  Trends: {wait: recalculate, says: /Recalculating totals in EUR/},
-  'a category': {wait: recalculate, says: /Recalculating totals in EUR/},
-  Home: {wait: fetchFirst, says: ARRIVING},
-}))
+const CHIP = /, edit account$/;
+
+for (const {place, opener, wait, says} of [
+  {place: 'Trends', opener: CHIP, wait: recalculate, says: RECALCULATING},
+  {place: 'Trends', opener: ACCOUNTS, wait: recalculate, says: RECALCULATING},
+  {place: 'a category', opener: CHIP, wait: recalculate, says: RECALCULATING},
+  {place: 'a category', opener: ACCOUNTS, wait: recalculate, says: RECALCULATING},
+  {place: 'Home', opener: CHIP, wait: fetchFirst, says: ARRIVING},
+] as const)
   for (const width of [390, 1480])
-    test(`at ${width}px accounts ticked in the chooser stay ticked when ${place} gets its report`, async ({
+    test(`at ${width}px accounts ticked in the chooser of ${opener === CHIP ? 'the chip' : 'the header button'} stay ticked when ${place} gets its report`, async ({
       page,
       bankData,
     }) => {
@@ -147,12 +152,11 @@ for (const [place, {wait, says}] of Object.entries({
       const [chosen] = (await bankData(EMPTY)).bankAccounts;
       await bankData({bankName: 'Example Third Bank', accounts: [{alias: 'Example Rainy Day'}]});
       await wait(page, () => isRunning);
-      await page.goto(`${PATHS[place as keyof typeof PATHS].path}${chosenAddress([chosen.id])}`);
+      await page.goto(`${PATHS[place].path}${chosenAddress([chosen.id])}`);
       const main = page.getByRole('main', {includeHidden: true});
       await expect(main).toContainText(says);
-      await chipOf(page)
-        .getByRole('button', {name: /, edit account$/})
-        .click();
+      const button = page.getByRole('main').getByRole('button', {name: opener});
+      await button.click();
       const layer = page.getByRole('dialog', {name: 'Accounts', exact: true});
       await layer.getByRole('button', {name: /^Example Rainy Day/}).click();
       for (const bank of lateSavingsHome()) await bankData(bank);
@@ -161,5 +165,5 @@ for (const [place, {wait, says}] of Object.entries({
       await expect(main).toContainText('No data yet');
       await layer.getByRole('button', {name: 'Show 2 accounts'}).click();
       await expect(chipOf(page)).toHaveText('Example Rainy Day +1');
-      await expect(chipOf(page).getByRole('button', {name: /, edit account$/})).toBeFocused();
+      await expect(button).toBeFocused();
     });

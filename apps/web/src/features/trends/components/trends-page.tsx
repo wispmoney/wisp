@@ -120,13 +120,11 @@ function TrendsReport({
       today={today}
       startDay={startDay}
       firstDate={categories.data?.firstDate ?? (firstMonth && `${firstMonth}-01`)}
-      accounts={accounts}
       view={search.view ?? 'spending'}
       onPeriod={(next) => {
         room.keepPlace(columns);
         onChange({...periodSearch(next), day: undefined});
       }}
-      onAccounts={(next) => onChange({accounts: next, day: undefined})}
       onView={(view) => onChange({view, merchant: undefined})}
       onAboutToOpen={(next) => prefetch.report({accounts, period: next.query}, search.by)}
     />
