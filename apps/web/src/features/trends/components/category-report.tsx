@@ -1,4 +1,3 @@
-import {useRouter} from '@tanstack/react-router';
 import type {BankTransactionCategoryFilterValue} from '@wisp/contracts';
 import {type ReactNode, useEffect, useState} from 'react';
 
@@ -22,7 +21,6 @@ import {arrivalOf} from '@/features/banking/utils/first-fetch';
 import {joinedDuring} from '@/features/banking/utils/scope-notes';
 import {type Calendar, periodSearch, shownPeriod} from '@/features/banking/utils/shown-period';
 import {chosenAccounts} from '@/features/banking/utils/spending-days';
-import {MerchantLayer} from '@/features/merchants/components/merchant-layer';
 import {
   reportingCurrencyKnown,
   useReportingCurrency,
@@ -30,9 +28,7 @@ import {
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useIsInTime} from '@/hooks/use-is-in-time';
 import {useFocusOpener} from '@/hooks/use-opener';
-import {useShownEntry} from '@/hooks/use-shown-entry';
 import {toCents} from '@/utils/money';
-import {holdPageScroll} from '@/utils/page-scroller';
 
 import {
   type CategoryMerchantsRead,
@@ -41,11 +37,11 @@ import {
 } from '../api/report-reads';
 import {useUncountedInCategory} from '../api/use-category-transactions';
 import {useFiguresAccepted} from '../api/use-figures-accepted';
+import {useMerchantPanel} from '../hooks/use-merchant-panel';
 import {useWaitsForNotes} from '../hooks/use-waits-for-notes';
 import type {CategorySearch} from '../types/trends-search';
 import {categoryFigures} from '../utils/category-figures';
 import {categoryPeriod, periodChoices} from '../utils/category-periods';
-import {merchantRow} from '../utils/merchant-row';
 import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
 import {CategoryMerchants, MoreMerchantsBone} from './category-merchants';
 import {
@@ -73,7 +69,7 @@ export function CategoryReport({
   category: BankTransactionCategoryFilterValue;
   search: CategorySearch;
   calendar: Calendar;
-  onChange: (next: Partial<CategorySearch>, options?: {replace: boolean}) => void;
+  onChange: (next: Partial<CategorySearch>) => void;
 }) {
   const {today} = calendar;
   const {accounts, merchant} = search;
@@ -84,9 +80,7 @@ export function CategoryReport({
   };
   const round = JSON.stringify([category, choice, period.start, period.end, today]);
   const wide = useWide();
-  const router = useRouter();
-  const shown = useShownEntry();
-  const [merchantPlace, setMerchantPlace] = useState<HTMLElement | null>(null);
+  const merchantRef = useMerchantPanel(merchant);
   useFocusOpener();
 
   const reporting = useReportingCurrency();
@@ -177,12 +171,6 @@ export function CategoryReport({
     accountNames,
     basis: {reachable: reachableNow},
   });
-
-  const closeMerchant = () => {
-    if (!shown.merchantOpened) return onChange({merchant: undefined}, {replace: true});
-    holdPageScroll();
-    router.history.back();
-  };
 
   const allFailure = useHeldFailure(all);
   const [knownStart, setKnownStart] = useState<string>();
@@ -335,16 +323,10 @@ export function CategoryReport({
         side={
           wide &&
           ((hasSide && top) || isOpen) && (
-            <SidePlace list={hasSide && top} panel={{ref: setMerchantPlace, isOpen}} />
+            <SidePlace list={hasSide && top} panel={{ref: merchantRef, isOpen}} />
           )
         }
         sideLabel={hasSide && top ? 'Top merchants' : undefined}
-      />
-      <MerchantLayer
-        id={merchant}
-        panel={merchantPlace}
-        openerOf={merchantRow}
-        onClose={closeMerchant}
       />
     </>
   );

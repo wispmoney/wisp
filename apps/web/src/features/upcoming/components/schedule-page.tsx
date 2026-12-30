@@ -61,7 +61,6 @@ type SchedulePageProps = {
   awaited: (item: MonthItem) => string[];
   rows: SeriesRows;
   side: PanelPlace;
-  panel?: ReactNode;
 };
 
 function SummaryNote({
@@ -96,7 +95,6 @@ export function SchedulePage({
   awaited,
   rows,
   side,
-  panel,
 }: SchedulePageProps) {
   const wide = useWide();
   const direction = search.kind === 'income' ? 'INCOME' : 'EXPENSE';
@@ -248,7 +246,6 @@ export function SchedulePage({
           </>
         )}
       </UpcomingFrame>
-      {panel}
     </>
   );
 }

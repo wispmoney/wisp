@@ -9,7 +9,9 @@ import {
 } from '@tanstack/react-router';
 import {useCallback} from 'react';
 
-import {detailsIn, usedByPerson} from '@/utils/details-address';
+import {detailsIn} from '@/utils/details-address';
+import {usedByPerson} from '@/utils/details-trail';
+import {shownPage} from '@/utils/shown-page';
 
 type Path = RouteIds<RegisteredRouter['routeTree']>;
 type SearchOf<Page extends Path> = RouteById<
@@ -24,27 +26,19 @@ type Change<Search> = {
   resetScroll?: boolean;
 };
 
-const withoutEnd = (path: string) => path.replace(/\/$/, '');
-
 export function useChangePage<Page extends Path>() {
   const router = useRouter();
   const navigate = useNavigate();
   return useCallback(
     ({search, state, ...options}: Change<SearchOf<Page>>) => {
-      const {matches} = router.state;
-      const page = matches[matches.length - 1]!;
-      const {latestLocation: latest} = router;
-      const isOtherLoading = withoutEnd(latest.pathname) !== withoutEnd(page.pathname);
-      const shown = isOtherLoading
-        ? {search: page.search, state: matches[0]!.context.entry}
-        : latest;
+      const shown = shownPage(router);
       const next = search(shown.search);
       const given = typeof state === 'function' ? state(shown.state) : state;
       const {details} = shown.state;
-      const keepsDetails = details && !given?.details && detailsIn(page.pathname, next);
+      const keepsDetails = details && !given?.details && detailsIn(shown.pathname, next);
       return navigate({
         ...options,
-        to: page.pathname as NavigateOptions['to'],
+        to: shown.pathname as NavigateOptions['to'],
         search: next,
         state: keepsDetails ? {...given, details: usedByPerson(details)} : given,
       } as NavigateOptions);

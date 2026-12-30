@@ -1,9 +1,9 @@
 import {type HistoryState, useNavigate, useRouteContext, useRouter} from '@tanstack/react-router';
 
-export type LeftDetails = {
-  pressed?: {selector: string; top: number};
+export interface LeftDetails {
+  pressed?: {selector: string; top: number; scrollTop: number};
   folds: readonly string[];
-};
+}
 
 declare module '@tanstack/react-router' {
   interface HistoryState {

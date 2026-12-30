@@ -13,7 +13,7 @@ export function transactionDetails(page: Page) {
     )
     .or(
       page
-        .getByRole('complementary', {name: /^(Upcoming|Details)$/})
+        .getByRole('complementary', {name: /^(Upcoming|Details|Top merchants|Account details)$/})
         .getByRole('complementary', {name: STEP}),
     );
   const title = root.getByRole('heading', {level: 3}).first();

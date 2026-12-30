@@ -148,13 +148,13 @@ Every text follows the repository's `docs/wording.md`.
 
 ## Routing and URL state
 
-- Dialog state that Back closes lives in the host route's search schema (close/back rule and test: `docs/browser-and-e2e-testing.md`).
+- Dialog state that Back closes: `docs/browser-and-e2e-testing.md`.
 - `src/hooks/use-grown-list.ts` keeps a list's loaded length in the history entry.
-- An opened item (a transaction, a merchant) lives in search: push from another page, `replace` when switching.
+- **Details** are named by `open=`, on their own page by its parameter; the history entry holds their steps and start (`src/utils/details-address.ts`). Links open them through `src/hooks/use-opener.ts`, details through `useDetailsSteps`; a page with room for them calls `useDetailsPlace`. A new kind goes in `OWN_PAGES` and `DETAILS_CONTENT`.
 - Input limits that reach the URL: one constant for schema and `maxLength` (`BANK_TRANSACTION_SEARCH_MAX_LENGTH`).
 - Transactions ignores an address's broken part (`src/features/banking/utils/transaction-address.ts`).
 - A renamed search key: the schema reads the old name, and the route strips it with `stripSearchParams` (`src/routes/transactions/index.tsx`), or the router re-applies it.
-- Start-up without a saved account checks the session before loading the first page (`src/main.tsx`), so a signed-out browser shows login at once. `App` keeps that answer; it checks again only when the check itself failed.
+- Start-up without a saved account checks the session before loading the first page (`src/main.tsx`), so a signed-out browser shows login at once.
 - After a session ends by itself, that account's next login returns to the open page; the first kept wins. A Settings page asked for while logged out, or where a session ended, opens for any account, by path alone, unless another page opens first. The tab keeps both (`src/utils/return-page.ts`), plus the account's id as saved data lasts a day; never the login page's address, which could hold search text. Logging out forgets both, and the pages Back links lead to; finding another account also opens Home (`src/utils/tab-account.ts`).
 
 ## Query caches

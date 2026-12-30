@@ -16,13 +16,26 @@ import {
   periodsShown,
 } from '../utils/merchant-periods';
 
+export type MerchantPlace = {
+  listed: number;
+  interval: MerchantInterval;
+  picked: string | null;
+  table: MerchantInterval | undefined;
+};
+
+declare module '@/hooks/use-shown-entry' {
+  interface LeftDetails {
+    merchant?: MerchantPlace;
+  }
+}
+
 const hasTransactions = (periods: ScopedMerchantGroupPeriod[]) =>
   periods.some(({count}) => count > 0);
 
 export function useMerchantPeriods(
   id: string,
   merchant: MerchantGroup | undefined,
-  returned: {interval: MerchantInterval; picked: string | null} | undefined,
+  returned: MerchantPlace | undefined,
 ) {
   const [chosen, setChosen] = useState(returned?.interval);
   const [pickedStart, setPickedStart] = useState(returned?.picked ?? null);

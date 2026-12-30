@@ -1,10 +1,11 @@
-import {createContext, useContext, useLayoutEffect, useMemo, useRef} from 'react';
+import {useContext, useLayoutEffect, useMemo, useRef} from 'react';
 
-type PlaceActions = {opener: () => HTMLElement | null; close: () => void};
-export type DetailsPlace = PlaceActions & {panel: HTMLElement | null};
-
-export const PlaceContext = createContext<DetailsPlace | null>(null);
-export const SetPlaceContext = createContext<(place: DetailsPlace | null) => void>(() => undefined);
+import {
+  type DetailsPlace,
+  type PlaceActions,
+  PlaceContext,
+  SetPlaceContext,
+} from './details-place-context';
 
 export const useShownDetailsPlace = () => useContext(PlaceContext);
 

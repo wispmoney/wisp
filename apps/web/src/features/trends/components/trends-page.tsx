@@ -1,4 +1,3 @@
-import {useNavigate, useRouter} from '@tanstack/react-router';
 import {type Ref, useState} from 'react';
 
 import {GroupTop} from '@/components/core/group-top';
@@ -10,7 +9,6 @@ import type {ReportChoice} from '@/features/banking/api/report-scope';
 import {AccountsInForce, ChipPlace} from '@/features/banking/components/accounts-in-force';
 import {isMessageAlone} from '@/features/banking/utils/page-state';
 import {periodSearch, shownPeriod} from '@/features/banking/utils/shown-period';
-import {MerchantLayer} from '@/features/merchants/components/merchant-layer';
 import {useCurrencyAnswer} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useChangePage} from '@/hooks/use-change-page';
 import {keptGrownList} from '@/hooks/use-grown-list';
@@ -18,17 +16,15 @@ import {useKeptRoom} from '@/hooks/use-kept-room';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useMonthStartDay} from '@/hooks/use-month-start-day';
 import {useFocusOpener} from '@/hooks/use-opener';
-import {useIsNextLoading, useShownEntry} from '@/hooks/use-shown-entry';
 import {cn} from '@/utils/cn';
-import {holdScrollOf} from '@/utils/page-scroller';
 
 import {useCategories} from '../api/report-reads';
 import {useHistoryMonths} from '../api/use-history-months';
 import {usePrefetchReport} from '../api/use-prefetch-report';
+import {useMerchantPanel} from '../hooks/use-merchant-panel';
 import {useTrendsState} from '../hooks/use-trends-state';
 import type {TrendsSearch} from '../types/trends-search';
 import {ACCOUNTS_BUTTON} from '../utils/accounts-opener';
-import {merchantRow} from '../utils/merchant-row';
 import {PeriodReport} from './period-report';
 import {PART} from './report-frame';
 import {TrendsHeader, TrendsTitle} from './trends-header';
@@ -36,49 +32,19 @@ import {trendsMessage} from './trends-message';
 import {TrendsOutline} from './trends-outline';
 
 export function TrendsPage({search}: {search: TrendsSearch}) {
-  const navigate = useNavigate({from: '/trends/'});
   const changePage = useChangePage<'/trends/'>();
-  const router = useRouter();
-  const shown = useShownEntry();
-  const isNextLoading = useIsNextLoading();
-  const [merchantPlace, setMerchantPlace] = useState<HTMLElement | null>(null);
-  const change = (next: Partial<TrendsSearch>, {replace = false} = {}) =>
+  const merchantRef = useMerchantPanel(search.view ? undefined : search.merchant);
+  const change = (next: Partial<TrendsSearch>) =>
     void changePage({
-      replace,
       resetScroll: false,
       search: (previous) => ({...previous, ...next}),
       state: keptGrownList,
     });
-  const closeMerchant = () => {
-    if (!shown.merchantOpened) return change({merchant: undefined}, {replace: true});
-    const now = router.latestLocation;
-    const steps = shown.__TSR_index - 1 - now.state.__TSR_index;
-    if (steps >= 0) return;
-    const {day} = isNextLoading() ? search : (now.search as TrendsSearch);
-    const stop = router.history.subscribe(() => {
-      stop();
-      const {latestLocation} = router;
-      holdScrollOf(latestLocation);
-      void navigate({
-        replace: true,
-        resetScroll: false,
-        search: {...search, merchant: undefined, day},
-        state: {...latestLocation.state, ...keptGrownList(shown)},
-      });
-    });
-    router.history.go(steps);
-  };
   return (
     <PageFrame className='mb-6 wide:mb-page-top'>
       <WaitingPage name='Trends'>
-        <TrendsReport search={search} onChange={change} merchantRef={setMerchantPlace} />
+        <TrendsReport search={search} onChange={change} merchantRef={merchantRef} />
       </WaitingPage>
-      <MerchantLayer
-        id={search.view ? undefined : search.merchant}
-        panel={merchantPlace}
-        openerOf={merchantRow}
-        onClose={closeMerchant}
-      />
     </PageFrame>
   );
 }

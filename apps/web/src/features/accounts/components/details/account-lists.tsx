@@ -18,6 +18,7 @@ import {shortDate} from '@/features/banking/utils/account-freshness';
 import {ImportRow} from '@/features/file-import/components/imports-list';
 import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useHeldFailure} from '@/hooks/use-held-failure';
+import {opensNewTab} from '@/utils/opens-new-tab';
 
 import {RECENT_TRANSACTIONS, type useAccountTransactions} from '../../api/use-account-transactions';
 
@@ -26,8 +27,10 @@ const IMPORTS_SHOWN = 5;
 export function RecentTransactions({
   account,
   query,
+  onOpen,
 }: {
   account: BankAccount;
+  onOpen: (id: string) => void;
   query: ReturnType<typeof useAccountTransactions>;
 }) {
   const failure = useHeldFailure(query);
@@ -53,7 +56,7 @@ export function RecentTransactions({
           detail='They appear here once the account has some.'
         />
       );
-    return <TransactionRows account={account} rows={rows} />;
+    return <TransactionRows account={account} rows={rows} onOpen={onOpen} />;
   };
   return (
     <PropertyGroup
@@ -70,7 +73,15 @@ export function RecentTransactions({
   );
 }
 
-function TransactionRows({account, rows}: {account: BankAccount; rows: BankTransaction[]}) {
+function TransactionRows({
+  account,
+  rows,
+  onOpen,
+}: {
+  account: BankAccount;
+  rows: BankTransaction[];
+  onOpen: (id: string) => void;
+}) {
   const {items, longest} = useListedAmounts(rows, useKnownCurrency());
   return (
     <FigureRoom as='column' longest={longest}>
@@ -81,6 +92,11 @@ function TransactionRows({account, rows}: {account: BankAccount; rows: BankTrans
               look='list'
               to='/transactions'
               search={{bankAccountIds: [account.id], transactionId: transaction.id}}
+              onClick={(event) => {
+                if (opensNewTab(event)) return;
+                event.preventDefault();
+                onOpen(transaction.id);
+              }}
               leading={<PaymentMark transaction={transaction} />}
               {...drawTransaction({
                 ...line,

@@ -1,7 +1,10 @@
-import type {BankTransaction, BankTransactionCategory} from '@wisp/contracts';
+import type {
+  BankTransaction,
+  BankTransactionCategory,
+  RecurringSeriesDirection,
+} from '@wisp/contracts';
 import {type ReactNode, useEffect, useRef, useState} from 'react';
 
-import {PERIODS} from '@/components/charts/period-bar';
 import type {LayerProps} from '@/components/core/layer';
 import {notice} from '@/components/core/notice';
 import {StepMovement} from '@/components/core/step-movement';
@@ -14,11 +17,8 @@ import {useUpdateNote, useUpdateTransactionTags} from '@/features/banking/api/us
 import {SaveDraft} from '@/features/banking/components/transaction-draft';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
 import {type DraftKind, noticeUnsaved} from '@/features/banking/utils/unsaved-draft';
-import {MerchantDetails} from '@/features/merchants/components/merchant-details';
-import type {MerchantInterval} from '@/features/merchants/utils/merchant-periods';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {isReportedElsewhere} from '@/utils/api';
-import {opensNewTab} from '@/utils/opens-new-tab';
 
 import {
   canUndo,
@@ -28,13 +28,13 @@ import {
   undoMessage,
 } from '../../utils/details';
 import {CategoryStep} from './category-step';
-import {DetailsStep, DetailsUnavailable, type SeriesInView} from './details-step';
+import {DetailsStep, DetailsUnavailable} from './details-step';
 import {NoteStep, TagsStep} from './edit-steps';
 import {ReviewStep, UpdateButton} from './review-step';
 import {TotalsStep} from './totals-step';
 import {UndoButton} from './undo';
 
-export type Step = 'details' | 'category' | 'review' | 'note' | 'tags' | 'totals' | 'merchant';
+export type Step = 'details' | 'category' | 'review' | 'note' | 'tags' | 'totals';
 
 const TITLES: Record<Step, string> = {
   details: 'Transaction',
@@ -43,7 +43,6 @@ const TITLES: Record<Step, string> = {
   note: 'Note',
   tags: 'Tags',
   totals: 'In totals',
-  merchant: 'Merchant',
 };
 
 const PLACES: Record<Step, number> = {
@@ -53,7 +52,6 @@ const PLACES: Record<Step, number> = {
   note: 1,
   tags: 1,
   totals: 1,
-  merchant: 1,
 };
 
 export type Draft = {
@@ -80,16 +78,20 @@ export type DetailsLayer = Pick<LayerProps, 'title' | 'onBack' | 'action' | 'foo
 type TransactionStepsProps = {
   transactionId: string;
   open: boolean;
-  seriesInView?: SeriesInView;
+  recurring: RecurringSeriesDirection | undefined;
   onOpenTransaction: (id: string) => void;
+  onOpenMerchant: (id: string) => void;
+  onOpenSeries: (key: string) => void;
   children: (layer: DetailsLayer) => ReactNode;
 };
 
 export function TransactionSteps({
   transactionId,
   open,
-  seriesInView,
+  recurring,
   onOpenTransaction,
+  onOpenMerchant,
+  onOpenSeries,
   children,
 }: TransactionStepsProps) {
   const [step, setStep] = useState<Step>('details');
@@ -97,7 +99,6 @@ export function TransactionSteps({
   const [wasOpen, setWasOpen] = useState(open);
   const [visit, setVisit] = useState(0);
   const [hint, setHint] = useState<string | null>(null);
-  const [table, setTable] = useState<MerchantInterval>();
   const correction = useCategoryCorrection(transactionId);
   const saving = correction.phase === 'saving' || correction.phase === 'checking';
   if (open !== wasOpen) {
@@ -107,7 +108,6 @@ export function TransactionSteps({
       setStep('details');
       setDraft(EMPTY_DRAFT);
       setHint(null);
-      setTable(undefined);
       correction.reset();
     }
   }
@@ -123,7 +123,6 @@ export function TransactionSteps({
   const goTo = (next: Step) => {
     if (next === 'details') setDraft(onlySent);
     else if (next !== 'totals') setHint(null);
-    setTable(undefined);
     setVisit((current) => current + 1);
     setStep(next);
   };
@@ -194,12 +193,11 @@ export function TransactionSteps({
 
   const backTo = () => {
     if (saving) return;
-    if (table) return setTable(undefined);
     if (step === 'review') return back('category');
     change(step === 'category' ? {category: null, ticked: []} : {});
     goTo('details');
   };
-  const onBack = step === 'details' ? seriesInView?.onBack : backTo;
+  const onBack = step === 'details' ? undefined : backTo;
 
   const footer = (() => {
     if (!transaction) return undefined;
@@ -231,8 +229,7 @@ export function TransactionSteps({
   })();
 
   const body = () => {
-    if (!transaction)
-      return <DetailsUnavailable failure={unavailable} recurring={seriesInView?.direction} />;
+    if (!transaction) return <DetailsUnavailable failure={unavailable} recurring={recurring} />;
     switch (step) {
       case 'details':
         return (
@@ -242,7 +239,8 @@ export function TransactionSteps({
             hint={hint}
             onStep={(next) => goTo(next)}
             onOpenTransaction={onOpenTransaction}
-            seriesInView={seriesInView}
+            onOpenMerchant={onOpenMerchant}
+            onOpenSeries={onOpenSeries}
           />
         );
       case 'category':
@@ -288,26 +286,11 @@ export function TransactionSteps({
             onHint={(text) => latest.current.open && setHint(text)}
           />
         );
-      case 'merchant':
-        return (
-          <MerchantDetails
-            id={transaction.merchantGroupId!}
-            isTable={table !== undefined}
-            onTable={setTable}
-            currentTransactionId={transactionId}
-            onPressTransaction={(id, event) => {
-              if (opensNewTab(event)) return;
-              event.preventDefault();
-              if (id === transactionId) goTo('details');
-              else onOpenTransaction(id);
-            }}
-          />
-        );
     }
   };
 
   return children({
-    title: table ? PERIODS[table].title : TITLES[step],
+    title: TITLES[step],
     onBack,
     action:
       transaction && step === 'details' && canUndo(correction.undo) ? (

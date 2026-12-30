@@ -1,9 +1,11 @@
 import {expect, test} from 'vitest';
 
-import {detailsSearchSchema, placeForDetails} from '@/utils/details-address';
+import {detailsSearchSchema} from '@/utils/details-address';
+import {placeForDetails} from '@/utils/place-for-details';
 
 const ID = '3f0c2a52-6c1e-4a53-9c55-0d8a4f6f3b11';
 const OTHER = '8d7b1c7e-2f43-4f0a-8a35-5f1f6f1f2c22';
+const SERIES = '0123456789abcdef0123456789abcdef';
 const named = `transaction.${ID}`;
 
 test.each([
@@ -36,7 +38,7 @@ test.each([
     where: 'opened from a copied address go to their own page',
     location: {...onHome(ID, ID), state: {}},
     isWide: false,
-    place: {to: '/transactions', search: {transactionId: ID}, keepsState: false},
+    place: {to: '/transactions', search: {transactionId: ID}, state: {}},
   },
   {where: 'on a phone stay over Home', location: onHome(ID, ID), isWide: false, place: undefined},
   {
@@ -46,7 +48,7 @@ test.each([
     place: {
       to: '/transactions',
       search: {search: 'shop', transactionId: ID, open: undefined},
-      keepsState: true,
+      state: onHome(ID, ID).state,
     },
   },
   {
@@ -56,12 +58,54 @@ test.each([
     place: {
       to: '/transactions',
       search: {search: 'shop', transactionId: ID, open: `transaction.${OTHER}`},
-      keepsState: true,
+      state: onHome(ID, OTHER).state,
     },
   },
   {
     where: 'on the page of the first ones stay there',
     location: {...onHome(ID, OTHER), pathname: '/transactions/'},
+    isWide: true,
+    place: undefined,
+  },
+  {
+    where: 'of a payment named with its recurring payment open over it',
+    location: {
+      pathname: '/upcoming',
+      search: {kind: 'income', series: SERIES, payment: ID},
+      state: {},
+    },
+    isWide: false,
+    place: {
+      to: '/upcoming',
+      search: {kind: 'income', series: SERIES, open: `transaction.${ID}`},
+      state: {
+        details: {
+          first: {kind: 'recurring', search: {kind: 'income', series: SERIES}},
+          below: [`recurring.${SERIES}`],
+          linked: 1,
+        },
+      },
+    },
+  },
+  {
+    where: 'of a recurring payment named with all recurring open over them',
+    location: {pathname: '/upcoming/', search: {view: 'changes', series: SERIES}, state: {}},
+    isWide: true,
+    place: {
+      to: '/upcoming',
+      search: {view: 'changes', open: `recurring.${SERIES}`},
+      state: {
+        details: {
+          first: {kind: 'allRecurring', search: {view: 'changes'}},
+          below: ['allRecurring.all'],
+          linked: 1,
+        },
+      },
+    },
+  },
+  {
+    where: 'with a malformed recurring payment stay where they are',
+    location: {pathname: '/upcoming', search: {view: 'all', series: 'x', payment: ID}, state: {}},
     isWide: true,
     place: undefined,
   },

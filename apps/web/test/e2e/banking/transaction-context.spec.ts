@@ -182,7 +182,7 @@ for (const viewport of [
     await expect(details.title).toBeInViewport();
   });
 
-test('an ended recurring payment says so in the details of its payment, and its row opens it in Upcoming', async ({
+test('an ended recurring payment says so in the details of its payment, and its row opens it', async ({
   page,
   bankData,
 }) => {
@@ -194,7 +194,7 @@ test('an ended recurring payment says so in the details of its payment, and its 
   await expect(details.series).toContainText('Monthly · Ended');
   await expect(details.aroundRows).toHaveCount(3);
   await details.series.click();
-  await expect(page).toHaveURL(/\/upcoming\?series=[0-9a-f]{32}$/);
+  await expect(page).toHaveURL(/&open=recurring\.[0-9a-f]{32}$/);
 });
 
 test('a one-off shows its merchant’s payments around it without comparing them, counts at least the ones loaded, and All payments lists them', async ({
@@ -232,7 +232,7 @@ test('a one-off shows its merchant’s payments around it without comparing them
   await expect(page).toHaveURL(/[?&]merchantGroup=/);
 });
 
-test('income that repeats is called recurring income, among the transactions around it and once opened in Upcoming', async ({
+test('income that repeats is called recurring income, among the transactions around it and once opened', async ({
   page,
   bankData,
 }) => {
@@ -252,7 +252,7 @@ test('income that repeats is called recurring income, among the transactions aro
   await expect(details.around).toHaveAccessibleName('Transactions around this one');
   await expect(details.aroundRows.first()).toContainText('This one');
   await details.series.click();
-  await expect(page).toHaveURL(/\/upcoming\?series=/);
+  await expect(page).toHaveURL(/&open=recurring\./);
   await expect(detail(page)).toHaveAccessibleName('Recurring income');
 });
 

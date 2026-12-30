@@ -204,7 +204,7 @@ export function CategoryMerchants({
                   {part: PART, name: id},
                   {
                     ...link,
-                    state: {...keptGrownList(shown), merchantOpened: true},
+                    state: keptGrownList(shown),
                     resetScroll: false,
                   },
                 ),

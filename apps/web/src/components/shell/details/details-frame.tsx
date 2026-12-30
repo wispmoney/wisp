@@ -14,6 +14,7 @@ import {Layer, type LayerProps} from '@/components/core/layer';
 import type {LeftDetails} from '@/hooks/use-shown-entry';
 import type {Details} from '@/utils/details-address';
 import {isShown} from '@/utils/is-shown';
+import {onReaderInput} from '@/utils/on-reader-input';
 import {untilMovedOn} from '@/utils/return-focus';
 import {scrollerOf} from '@/utils/scroller-of';
 
@@ -26,10 +27,14 @@ export type ShowHeader = (header: Header | undefined) => void;
 export type DetailsContentProps = {
   id: string;
   open: boolean;
+  from: Details | undefined;
   slot: HTMLElement;
   headerRef: RefObject<ShowHeader | null>;
   onBack: (() => void) | undefined;
   onOpen: (target: Details, left: LeftDetails) => void;
+  onMoved: (target: Details) => void;
+  onGone: () => void;
+  onClose: () => void;
 };
 
 export function HeadedLayer({
@@ -50,21 +55,39 @@ export function DetailsSlot({onSlot}: {onSlot: (slot: HTMLElement | null) => voi
   return <div ref={root} />;
 }
 
+const isLoading = (slot: HTMLElement) =>
+  !slot.querySelector('a, button') || slot.querySelector('[role=status][aria-label^=Loading]');
+
+function nearestControl(slot: HTMLElement, scroller: HTMLElement, top: number) {
+  const away = (control: HTMLElement) => Math.abs(placeIn(scroller, control) - top);
+  return [...slot.querySelectorAll<HTMLElement>('a, button')]
+    .filter(isShown)
+    .sort((a, b) => away(a) - away(b))[0];
+}
+
 function useReturnToPressed(slot: HTMLElement, left: LeftDetails | undefined) {
   const [pressed] = useState(left?.pressed);
   useEffect(() => {
     if (!pressed) return;
+    const scroller = scrollerOf(slot);
     const attempt = () => {
+      if (!scroller) return false;
       const control = slot.querySelector<HTMLElement>(pressed.selector);
-      const scroller = control && scrollerOf(control);
-      if (!scroller || !isShown(control)) return false;
-      scroller.scrollTop += placeIn(scroller, control) - pressed.top;
-      control.focus({preventScroll: true});
+      if (control && isShown(control)) {
+        scroller.scrollTop += placeIn(scroller, control) - pressed.top;
+        control.focus({preventScroll: true});
+        return true;
+      }
+      if (isLoading(slot)) return false;
+      scroller.scrollTop = pressed.scrollTop;
+      nearestControl(slot, scroller, pressed.top)?.focus({preventScroll: true});
       return true;
     };
     if (attempt()) return;
     const title = slot.closest('[data-layer]')?.querySelector('h2');
-    return untilMovedOn(attempt, {standIn: title});
+    const stopWaiting = untilMovedOn(attempt, {standIn: title, onStop: () => stopListening()});
+    const stopListening = onReaderInput(stopWaiting);
+    return stopWaiting;
   }, [slot, pressed]);
 }
 

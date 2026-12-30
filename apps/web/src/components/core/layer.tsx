@@ -56,7 +56,6 @@ export type LayerProps = {
   centred?: boolean;
   locked?: boolean;
   showsOnce?: boolean;
-  keepsPlace?: boolean;
   progress?: number;
   onClosed?: () => void;
   action?: ReactNode;
@@ -109,7 +108,6 @@ function Body({
   onAttached,
   presentation,
   tall,
-  keepsPlace,
   hasFooter,
 }: {
   title: string;
@@ -117,7 +115,6 @@ function Body({
   onAttached: () => void;
   presentation: Presentation;
   tall: boolean;
-  keepsPlace: boolean;
   hasFooter: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
@@ -130,7 +127,6 @@ function Body({
   return (
     <ScrollArea
       data-popup-body
-      data-side-scroller={keepsPlace ? '' : undefined}
       label={title}
       className={cn(
         'under-lid min-h-0 flex-1 rounded-focus whole:flex-none',
@@ -319,7 +315,6 @@ export function Layer({
   centred = false,
   locked = false,
   showsOnce = false,
-  keepsPlace = false,
   progress,
   onClosed,
   action,
@@ -427,7 +422,6 @@ export function Layer({
         onAttached={attach}
         presentation={presentation}
         tall={tall}
-        keepsPlace={keepsPlace}
         hasFooter={Boolean(footer)}
       />
       {footer && <Footer presentation={presentation}>{footer}</Footer>}

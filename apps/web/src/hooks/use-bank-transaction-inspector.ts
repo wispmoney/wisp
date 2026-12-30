@@ -2,6 +2,7 @@ import {useRouter, useRouterState} from '@tanstack/react-router';
 import {useLayoutEffect, useRef} from 'react';
 
 import {detailsIn} from '@/utils/details-address';
+import {fromOwnList} from '@/utils/details-trail';
 import {canTakeFocusBack} from '@/utils/is-shown';
 import {keepInPlace, keepRowInView} from '@/utils/page-scroller';
 import {returnFocusTo} from '@/utils/return-focus';
@@ -38,19 +39,15 @@ export function useBankTransactionInspector(shownId: string | undefined) {
     transactionTriggerRef.current = trigger;
     remember(rowOf(transactionId));
     keepInPlace(trigger);
-    const {details, __TSR_index: index} = router.history.location.state;
-    const opened = {index, isOwnPage: true};
-    const start = isOpen ? details?.start : opened;
     void changePage({
       replace: isOpen,
       resetScroll: false,
       search: (prev) => ({...prev, transactionId, open: undefined}),
       state: {
-        details: {
-          start: start?.isOwnPage ? start : undefined,
-          first: {kind: 'transaction', search: {transactionId}},
-          below: [],
-        },
+        details: fromOwnList(router.history.location.state, isOpen, {
+          kind: 'transaction',
+          search: {transactionId},
+        }),
       },
     });
   };

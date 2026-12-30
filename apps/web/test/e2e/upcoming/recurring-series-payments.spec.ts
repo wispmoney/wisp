@@ -341,7 +341,7 @@ for (const width of [390, 1280]) {
     const payment = transactionDetails(page);
     try {
       await link.click();
-      await expect(page).toHaveURL(new RegExp(`[?&]series=[0-9a-f]{32}&payment=${id}`));
+      await expect(page).toHaveURL(new RegExp(`[?&]series=[0-9a-f]{32}&open=transaction.${id}`));
       await expect(detail(page)).toHaveCount(0);
     } finally {
       release();
@@ -349,7 +349,7 @@ for (const width of [390, 1280]) {
     await expect(payment.amount).toHaveText('-€11.00');
 
     await transactionDetails(page).back.click();
-    await expect(page).not.toHaveURL(/[?&]payment=/);
+    await expect(page).not.toHaveURL(/[?&](payment|open)=/);
     await expect(link).toBeFocused();
     await animationsSettled(detail(page));
     expect(layoutShifts(place, await boxOf(eighth))).toEqual([]);
@@ -396,7 +396,7 @@ test('a listed payment pressed for a new tab opens there in Transactions', async
     .getByRole('link')
     .click({modifiers: ['ControlOrMeta']});
   await expect(await opened).toHaveURL(/\/transactions\?.*transactionId=/);
-  await expect(page).not.toHaveURL(/[?&]payment=/);
+  await expect(page).not.toHaveURL(/[?&](payment|open)=/);
   await expect(detail(page)).toBeVisible();
 });
 
@@ -422,7 +422,7 @@ test('a link to a payment that is not a transaction opens the recurring payment 
   const series = new URL(page.url()).searchParams.get('series')!;
   await page.goto(`/upcoming?series=${series}&payment=totals`);
   await expect(detail(page)).toBeVisible();
-  await expect(page).not.toHaveURL(/[?&]payment=/);
+  await expect(page).not.toHaveURL(/[?&](payment|open)=/);
 });
 
 test('details open on a wide screen become a sheet on a phone that a finger scrolls to the oldest payment', async ({

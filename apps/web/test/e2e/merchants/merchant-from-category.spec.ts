@@ -92,12 +92,9 @@ async function openByLink(page: Page) {
 }
 
 async function openAndGoBack(page: Page, opened: Locator) {
-  const leftPage = page.getByRole('region', {name: 'Top merchants', includeHidden: true});
-  await expect(leftPage).toHaveCount(1);
   await opened.click();
-  await expect(page).toHaveURL(/\/transactions\?.*transactionId=/);
-  await expect(leftPage).toHaveCount(0);
-  await expect(transactionDetails(page).root).toBeVisible();
+  await expect(page).toHaveURL(/\/trends\/categories\/.*open=transaction\./);
+  await expect(transactionDetails(page).amount).toBeVisible();
   await page.goBack();
   await expect(opened).toBeFocused();
 }
@@ -147,7 +144,7 @@ for (const width of [390, 999, 1280]) {
 }
 
 for (const width of [390, 1280]) {
-  test(`at ${width}px Back puts a transaction of a grown list where it was pressed, with the statement names folded again`, async ({
+  test(`at ${width}px Back puts a transaction of a grown list where it was pressed, with the statement names open as they were`, async ({
     page,
     bankData,
   }) => {
@@ -170,7 +167,7 @@ for (const width of [390, 1280]) {
     const place = await boxOf(opened);
     await openAndGoBack(page, opened);
     await animationsSettled(details.root);
-    await expect(details.names).toHaveCount(0);
+    await expect(details.names).toHaveCount(4);
     expect((await boxOf(opened)).y).toBeCloseTo(place.y, 0);
   });
 }
@@ -182,7 +179,7 @@ test('Back to a list that starts over after a reload keeps the place, with the f
   const details = await openByLink(page);
   await wheelTo(details.root, details.rows.nth(19));
   await details.rows.nth(17).click();
-  await expect(page).toHaveURL(/\/transactions\?.*transactionId=/);
+  await expect(page).toHaveURL(/open=transaction\./);
   await page.reload();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.goBack();

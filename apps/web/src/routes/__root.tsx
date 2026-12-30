@@ -26,7 +26,7 @@ import {DeviceAlerts} from '@/features/notifications/components/device-alerts';
 import {reportingCurrencyQueryOptions} from '@/features/reporting-currency/api/use-reporting-currency';
 import {isWide} from '@/hooks/use-is-wide';
 import {usePageStep} from '@/hooks/use-page-step';
-import {detailsIn, detailsSearchSchema, placeForDetails} from '@/utils/details-address';
+import {detailsIn, detailsSearchSchema, mayMove} from '@/utils/details-address';
 import {appHead} from '@/utils/page-title';
 
 export const Route = createRootRouteWithContext<{
@@ -40,14 +40,11 @@ export const Route = createRootRouteWithContext<{
   validateSearch: detailsSearchSchema,
   beforeLoad: async ({location, context}) => {
     const {pathname, search, state} = location;
-    const place = placeForDetails({pathname, search, state}, isWide());
-    if (place)
-      throw redirect({
-        to: place.to,
-        search: place.search,
-        state: place.keepsState ? true : {},
-        replace: true,
-      });
+    if (mayMove(search)) {
+      const {placeForDetails} = await import('@/utils/place-for-details');
+      const place = placeForDetails({pathname, search, state}, isWide());
+      if (place) throw redirect({...place, replace: true});
+    }
     const details = context.isAuthenticated && detailsIn(pathname, search);
     if (details) await loadDetailsCode(details.kind);
     return {entry: state};

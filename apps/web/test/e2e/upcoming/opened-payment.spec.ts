@@ -204,7 +204,7 @@ for (const width of [320, 1000])
   });
 
 for (const width of [390, 1280])
-  test(`at ${width}px a payment around the opened one takes its place from the top, and Back still leads to the recurring payment and then out of it`, async ({
+  test(`at ${width}px a payment around the opened one opens from the top as the next step, and Back leads one step at a time to the recurring payment and then out of it`, async ({
     page,
     bankData,
   }) => {
@@ -219,20 +219,23 @@ for (const width of [390, 1280])
     ]);
     await expect(details.aroundRows.first()).toHaveAttribute('aria-current', 'true');
     await details.aroundRows.nth(1).click();
-    await expect(page).toHaveURL(new RegExp(`[?&]series=[0-9a-f]{32}&payment=${ids[1]}`));
+    await expect(page).toHaveURL(new RegExp(`[?&]series=[0-9a-f]{32}&open=transaction.${ids[1]}`));
     await expect(details.amount).toHaveText('-€11.49');
     await expect(details.step).toBeFocused();
     expect(await isInScroller(details.title)).toBe(true);
 
     await details.back.click();
+    await expect(details.amount).toHaveText('-€12.99');
+    await expect(details.aroundRows.nth(1)).toBeFocused();
+    await details.back.click();
     await expect(detail(page)).toBeVisible();
-    await expect(page).not.toHaveURL(/[?&]payment=/);
+    await expect(page).not.toHaveURL(/[?&]open=/);
     await page.keyboard.press('Escape');
     await expect(detail(page)).toBeHidden();
     await expect(row(page, MERCHANT).first().getByRole('button').first()).toBeFocused();
   });
 
-test('the merchant of an opened payment and its table open as steps that Back and Escape leave one at a time, and another of its payments starts at its own first step', async ({
+test('the merchant of an opened payment and its table open as steps that Back and Escape leave one at a time, and another of its payments is a step above it', async ({
   page,
   bankData,
 }) => {
@@ -259,10 +262,14 @@ test('the merchant of an opened payment and its table open as steps that Back an
   await expect(details.merchant).toBeFocused();
   await details.merchant.click();
   await details.root.getByRole('link', {name: /11\.49/}).click();
-  await expect(page).toHaveURL(new RegExp(`payment=${ids[1]}`));
+  await expect(page).toHaveURL(new RegExp(`open=transaction\\.${ids[1]}`));
   await expect(details.step).toHaveText('Transaction');
   await expect(details.step).toBeFocused();
   await expect(details.amount).toHaveText('-€11.49');
+  for (const step of ['Merchant', 'Transaction']) {
+    await page.keyboard.press('Escape');
+    await expect(details.step).toHaveText(step);
+  }
   await page.keyboard.press('Escape');
   await expect(detail(page)).toBeVisible();
 });
@@ -275,7 +282,7 @@ test('the recurring payment’s row in an opened payment goes back to it, and Ba
   await listed(page).first().getByRole('link').click();
   await transactionDetails(page).series.click();
   await expect(detail(page)).toBeVisible();
-  await expect(page).not.toHaveURL(/[?&]payment=/);
+  await expect(page).not.toHaveURL(/[?&]open=/);
   await page.goBack();
   await expect(detail(page)).toBeHidden();
   await expect(page).toHaveURL(/\/upcoming$/);

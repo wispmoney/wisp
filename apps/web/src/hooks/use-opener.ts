@@ -46,21 +46,6 @@ export function useOpenerLinks(part: string) {
   });
 }
 
-export function useOpenersIn(part: string) {
-  const leave = useLeavePage();
-  return {
-    'data-opener-part': part,
-    onClickCapture: (event: MouseEvent<HTMLElement>) => {
-      const link = (event.target as Element).closest('a');
-      const href = link?.getAttribute('href');
-      if (!href?.startsWith('/') || !event.currentTarget.contains(link)) return;
-      if (link?.dataset.reportOpener || opensNewTab(event)) return;
-      event.preventDefault();
-      leave({part, name: href}, {href});
-    },
-  };
-}
-
 const shownIn = (part: string, selector: string) =>
   [
     ...document.querySelectorAll<HTMLElement>(

@@ -1,38 +1,106 @@
-import {Suspense, useRef, useState} from 'react';
+import {useMatches, useRouter} from '@tanstack/react-router';
+import {Suspense, useCallback, useEffect, useRef, useState} from 'react';
 
-import type {LayerProps} from '@/components/core/layer';
 import {StepMovement} from '@/components/core/step-movement';
-import {type Details, type DetailsKind, nameOfDetails} from '@/utils/details-address';
+import {useWide} from '@/components/core/use-wide';
+import {useCurrentAccountId} from '@/hooks/use-current-account';
+import {useDetailsSteps} from '@/hooks/use-details';
+import {useShownDetailsPlace} from '@/hooks/use-details-place';
+import {openerElement, useFocusOpener} from '@/hooks/use-opener';
+import {useShownEntry} from '@/hooks/use-shown-entry';
+import {
+  type Details,
+  type DetailsKind,
+  detailsNamed,
+  nameOfDetails,
+  shownDetails,
+} from '@/utils/details-address';
+import {placeForDetails} from '@/utils/place-for-details';
 
-import {DETAILS_CONTENT} from './details-code';
-import {type DetailsContentProps, DetailsSlot, HeadedLayer, type ShowHeader} from './details-frame';
+import {DETAILS_CONTENT} from './details-content';
+import {DetailsSlot, HeadedLayer, type ShowHeader} from './details-frame';
 
-const TITLES: Record<DetailsKind, string> = {transaction: 'Transaction'};
+const TITLES: Record<DetailsKind, string> = {
+  transaction: 'Transaction',
+  merchant: 'Merchant',
+  recurring: 'Recurring payment',
+  allRecurring: 'All recurring',
+  account: 'Account',
+};
 
-type DetailsSheetProps = Pick<LayerProps, 'open' | 'alreadyOpen' | 'panel' | 'opener' | 'onClose'> &
-  Pick<DetailsContentProps, 'onBack' | 'onOpen'> & {
-    details: Details;
-    index: number;
-    visit: number;
-    layer: number;
-    accountId: string | undefined;
-  };
+type Shown = {
+  details: Details | undefined;
+  name: string | undefined;
+  open: boolean;
+  depth: number;
+  visit: number;
+  layer: number;
+  alreadyOpen: boolean;
+};
 
-export function DetailsSheet({
-  details,
-  open,
-  index,
-  visit,
-  layer,
-  accountId,
-  onBack,
-  onOpen,
-  ...sheet
-}: DetailsSheetProps) {
+function useShownDetails(panel: HTMLElement | null | undefined, wide: boolean) {
+  const router = useRouter();
+  const {leftDetails, details: trail} = useShownEntry();
+  const details = useMatches({select: shownDetails, structuralSharing: true});
+  const open = details !== undefined;
+  const depth = trail?.below.length ?? 0;
+  const name = details && (trail?.session ?? nameOfDetails(details));
+  const [shown, setShown] = useState<Shown>({
+    details,
+    name,
+    open,
+    depth,
+    visit: 0,
+    layer: 0,
+    alreadyOpen: !router.state.resolvedLocation,
+  });
+  const isReturn = leftDetails !== undefined;
+  const isOpening = open && !shown.open;
+  const startsOver = isOpening && (isReturn || details.kind !== 'transaction');
+  const isNext = open && (startsOver || name !== shown.name);
+  if (open !== shown.open || isNext) {
+    const startsLayer = isNext && (!shown.open || depth === shown.depth);
+    setShown({
+      details: details ?? shown.details,
+      name: name ?? shown.name,
+      open,
+      depth: isNext ? depth : shown.depth,
+      visit: isNext ? shown.visit + 1 : shown.visit,
+      layer: startsLayer ? shown.layer + 1 : shown.layer,
+      alreadyOpen: startsLayer ? shown.open || isReturn : shown.alreadyOpen,
+    });
+  } else if (details && details.id !== shown.details?.id) setShown({...shown, details});
+  else if (!open && shown.details && wide && !panel)
+    setShown({...shown, details: undefined, name: undefined});
+  return shown;
+}
+
+export function DetailsSheet() {
+  const wide = useWide();
+  const place = useShownDetailsPlace();
+  const accountId = useCurrentAccountId();
+  const entry = useShownEntry();
+  const {details, name, open, depth, visit, layer, alreadyOpen} = useShownDetails(
+    place?.panel,
+    wide,
+  );
+  const steps = useDetailsSteps();
+  useFocusOpener();
+  const router = useRouter();
+  useEffect(() => {
+    if (wide && placeForDetails(router.latestLocation, wide)) void router.invalidate();
+  }, [wide, router]);
   const headerRef = useRef<ShowHeader | null>(null);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const opener = useCallback(
+    () => place?.opener() ?? (entry.opener ? (openerElement(entry.opener) ?? null) : null),
+    [place, entry],
+  );
+  if (!details) return null;
+  const {below = []} = entry.details ?? {};
+  const from = detailsNamed(below[below.length - 1]);
   const Content = DETAILS_CONTENT[details.kind];
-  const step = `${nameOfDetails(details)} ${index}`;
+  const step = `${name} ${depth}`;
   return (
     <>
       <HeadedLayer
@@ -42,9 +110,12 @@ export function DetailsSheet({
         title={TITLES[details.kind]}
         stepId={step}
         fillsPhone
-        {...sheet}
+        alreadyOpen={alreadyOpen}
+        panel={place?.panel ?? null}
+        opener={opener}
+        onClose={place ? place.close : () => steps.close()}
       >
-        <StepMovement isInAddress step={step} place={index}>
+        <StepMovement isInAddress step={step} place={depth}>
           <DetailsSlot onSlot={setSlot} />
         </StepMovement>
       </HeadedLayer>
@@ -56,8 +127,12 @@ export function DetailsSheet({
             open={open}
             slot={slot}
             headerRef={headerRef}
-            onBack={onBack}
-            onOpen={onOpen}
+            from={from}
+            onBack={open && from ? steps.back : undefined}
+            onOpen={steps.openFurther}
+            onMoved={steps.rename}
+            onClose={place ? place.close : () => steps.close()}
+            onGone={() => (from ? steps.back() : steps.close())}
           />
         </Suspense>
       )}

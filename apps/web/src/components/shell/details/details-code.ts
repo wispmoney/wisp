@@ -2,12 +2,11 @@ import {lazyRouteComponent} from '@tanstack/react-router';
 
 import type {DetailsKind} from '@/utils/details-address';
 
-export const DetailsSheet = lazyRouteComponent(() => import('./details-sheet'), 'DetailsSheet');
+const loadParts = () => import('./details-parts');
 
-export const DETAILS_CONTENT = {
-  transaction: lazyRouteComponent(() => import('./transaction-content'), 'TransactionContent'),
-} satisfies Record<DetailsKind, unknown>;
+export const DetailsSheet = lazyRouteComponent(loadParts, 'DetailsSheet');
 
 export const loadDetailsCode = async (kind: DetailsKind) => {
-  await Promise.all([DetailsSheet.preload?.(), DETAILS_CONTENT[kind].preload?.()]);
+  const {loadDetailsContent} = await loadParts();
+  await Promise.all([DetailsSheet.preload?.(), loadDetailsContent(kind)]);
 };

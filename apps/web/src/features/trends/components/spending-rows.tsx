@@ -33,12 +33,6 @@ import {type SpendingChange, rowChange} from '../utils/spending-changes';
 import {shareText, sharedTotal} from '../utils/spending-shares';
 import {BreakdownText, PART, ReportRows} from './report-rows';
 
-declare module '@tanstack/react-router' {
-  interface HistoryState {
-    merchantOpened?: boolean;
-  }
-}
-
 const NothingSpent = () => <EmptyText title='No spending in this period' />;
 
 const money = (cents: number, currency: string | null) => formatMoney(cents / 100, currency);
@@ -148,7 +142,7 @@ export function MerchantRows({
               {part: PART, name: merchant.id},
               {
                 ...link,
-                state: {...keptGrownList(shown), merchantOpened: true},
+                state: keptGrownList(shown),
                 resetScroll: false,
               },
             ),
