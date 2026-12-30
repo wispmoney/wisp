@@ -114,7 +114,10 @@ test('a year’s spending adds up its transactions, and a category’s page open
   await bars.focus();
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
-  await expect(bars).toHaveAttribute('aria-valuetext', 'August 2026, so far, Spent €120.00');
+  await expect(bars).toHaveAttribute(
+    'aria-valuetext',
+    'August 2026, some days missing, Spent €120.00',
+  );
   await openMonth.click();
   await expect(page).toHaveURL('/trends/categories/GROCERIES?period=2026-08-01');
   await expect(categorySpent(page).amount).toHaveText('€120.00');

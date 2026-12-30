@@ -14,7 +14,7 @@ export const useRevokeSession = () => {
   const queryClient = useQueryClient();
   const writes = useWritesTo<void, Pick<Session, 'id'>>([{queryKey: SESSIONS_QUERY_KEY}], {
     stores: (_answer, {id}) => {
-      notice('Device logged out.');
+      notice('Device logged out');
 
       queryClient.setQueryData<Session[]>(SESSIONS_QUERY_KEY, (prevSessions) => {
         return prevSessions?.filter((session) => session.id !== id);

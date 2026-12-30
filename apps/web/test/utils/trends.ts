@@ -65,7 +65,7 @@ export async function expectSpent(
 }
 const VIEWS = {
   income: {region: /^Income in /, label: /^Income/},
-  'left-over': {region: /^Left over in /, label: /^(Left over( so far.*)?|To .*)$/},
+  'left-over': {region: /^Left over in /, label: /^(Left over(( so far)?, to .*)?|To .*)$/},
   balance: {region: /^Balance in /, label: /^Balance/},
 } as const;
 export function viewed(page: Page, view: keyof typeof VIEWS) {
@@ -231,7 +231,7 @@ export const reportPlaces = async (page: Page) => {
 export async function expectPeriodControlsFit(page: Page, width: number) {
   const controls = page
     .getByRole('main')
-    .getByRole('button', {name: /^(Previous (month|year|period)|Period, |Next |Accounts, )/});
+    .getByRole('button', {name: /^(Previous (week|month|year|period)|Period, |Next |Accounts, )/});
   await expect(controls).toHaveCount(4);
   const boxes = await Promise.all((await allOf(controls)).map(boxOf));
   const ends = boxes.map((box) => box.x + box.width);

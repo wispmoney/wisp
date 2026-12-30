@@ -34,6 +34,7 @@ import {withoutIbans} from '@/utils/account-numbers';
 import {cn} from '@/utils/cn';
 import {countLabel} from '@/utils/count-label';
 import {dayLabelSeenFrom} from '@/utils/day-labels';
+import {DOT, dotted} from '@/utils/dotted';
 import {longestOf} from '@/utils/figure-text';
 import {unlessHidden} from '@/utils/hidden-amounts';
 import {centsMoney, formatMoney, formatWholeMoney, toCents} from '@/utils/money';
@@ -225,13 +226,11 @@ const cancelledOn = (day: string) => ({on: day, paidSince: [], answered: []});
 
 function captionOf({cadence, category, status, cancellation}: RecurringSeries, asOf: string) {
   const ended = cancellation ? `Cancelled ${dayLabelSeenFrom(cancellation.on, asOf)}` : 'Ended';
-  return [
+  return dotted([
     RECURRING_CADENCE_LABELS[cadence],
     categoryLabel(category ?? ''),
     status === 'ENDED' && ended,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  ]);
 }
 
 function PaidSinceCancelling({
@@ -404,7 +403,7 @@ function FactRows({
   awaited,
   loading = false,
 }: FactsProps & {loading?: boolean}) {
-  const {currency, typicalAmount, monthlyEquivalent, flags} = series;
+  const {currency, typicalAmount, yearlyEquivalent, flags} = series;
   const isVariable = series.amountKind === 'VARIABLE';
   const yearly = isVariable ? formatEstimate : formatWholeMoney;
   const price = series.direction === 'INCOME' ? 'Amount' : 'Price';
@@ -424,19 +423,15 @@ function FactRows({
           value={
             <span className={RISE[riseTone(series)]}>
               {unlessHidden(
-                `${formatMoney(series.latestAmount, currency)} · higher than usual`,
+                `${formatMoney(series.latestAmount, currency)}${DOT}higher than usual`,
                 'Higher than usual',
               )}
             </span>
           }
         />
       )}
-      {monthlyEquivalent !== null && (
-        <Fact
-          loading={loading}
-          label='Per year'
-          value={yearly(Number(monthlyEquivalent) * 12, baseCurrency)}
-        />
+      {yearlyEquivalent !== null && (
+        <Fact loading={loading} label='Per year' value={yearly(yearlyEquivalent, baseCurrency)} />
       )}
       <Fact
         loading={loading}
@@ -488,7 +483,9 @@ function WhenDue({
         label='Expected'
         value={
           <span className='text-attention'>
-            {weekday(date)} · {relative}
+            {weekday(date)}
+            {DOT}
+            {relative}
           </span>
         }
       />
@@ -519,7 +516,10 @@ function WhenDue({
       value={
         <>
           {weekday(date)}
-          <span className='text-ink-quiet'> · {relative}</span>
+          <span className='text-ink-quiet'>
+            {DOT}
+            {relative}
+          </span>
         </>
       }
     />

@@ -4,6 +4,7 @@ import {axisTicks} from '../../src/components/charts/chart-axis';
 import {
   PLOT_HEIGHT,
   axisLabels,
+  highestBetween,
   paymentScale,
   valueScale,
 } from '../../src/components/charts/value-scale';
@@ -88,4 +89,17 @@ test('an axis label states the amount of its line', () => {
     '€94,000',
   ]);
   expect(labelled([700])).toEqual([0, 5, 10, 15]);
+});
+
+test('the highest place of a line over a stretch is where it enters or leaves it, or a point inside', () => {
+  const x = (index: number) => index * 100;
+  const y = (cents: number) => 100 - cents;
+  const line = [20, 20, 80, 80, 0].map((cents, index) => ({index, cents}));
+  const over = (from: number, to: number) => highestBetween(line, [from, to], x, y);
+  expect(over(10, 90)).toBe(80);
+  expect(over(110, 150)).toBeCloseTo(50, 3);
+  expect(over(150, 390)).toBe(20);
+  expect(over(350, 400)).toBeCloseTo(60, 3);
+  expect(over(380, 500)).toBeGreaterThan(80);
+  expect(over(450, 500)).toBe(Infinity);
 });

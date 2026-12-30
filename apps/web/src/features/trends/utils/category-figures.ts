@@ -50,16 +50,17 @@ function monthState(
 ): CategoryBar['state'] {
   if (!isKnown) return 'no-data';
   if (isComplete) return 'complete';
-  if (end >= today || through === null || end > through) return 'so-far';
+  if (end >= today) return 'so-far';
+  if (through === null || end > through) return 'partly-covered';
   const isChosenPart = start !== whole.from || end !== whole.to;
   const hasGap = missingDays.some(({from, to}) => from <= end && start <= to);
   return isChosenPart && !hasGap ? 'complete' : 'partly-covered';
 }
 
-function stateTogether(states: CategoryBar['state'][]): CategoryBar['state'] {
+function stateTogether(states: CategoryBar['state'][], isRunning: boolean): CategoryBar['state'] {
   const [first] = states;
   if (first && states.every((state) => state === first)) return first;
-  return states.includes('so-far') ? 'so-far' : 'partly-covered';
+  return isRunning ? 'so-far' : 'partly-covered';
 }
 
 export function mayHaveBars({start, end}: Pick<CategoryPeriod, 'start' | 'end'>) {
@@ -99,7 +100,10 @@ export function categoryFigures(
   }
   const bars = [...groups].map(([key, {start, end, inBar}]): CategoryBar => {
     const shown = shownPeriod({interval: by, period: key}, calendar);
-    const state = stateTogether(inBar.map((month) => monthState(month, scope, today)));
+    const state = stateTogether(
+      inBar.map((month) => monthState(month, scope, today)),
+      end >= today,
+    );
     const isClipped = start !== shown.start || (end !== shown.end && state !== 'so-far');
     return {
       key,

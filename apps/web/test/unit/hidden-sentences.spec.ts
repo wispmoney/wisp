@@ -63,10 +63,10 @@ test('a sentence about an amount says the rest while amounts are hidden', () => 
   };
   expect(said()).toEqual([
     'Groceries is €40 above usual',
-    '€240 so far · usually €200 by 17 Dec',
+    '€240 so far\u00a0· usually €200 by 17 Dec',
     '+€2.00 since Nov',
     '€10–€14',
-    'Was €10.00 · since 3 Nov',
+    'Was €10.00\u00a0· since 3 Nov',
     'You cancelled this on 28 Oct. Since then you paid €12.00 on 3 Nov and €12.00 on 3 Dec.',
     '2 payments from 3 Nov to 3 Dec, between €10.00 and €14.00. The dashed line marks the usual amount, €12.',
     '1 bill, €12.00',

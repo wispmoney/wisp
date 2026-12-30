@@ -23,6 +23,7 @@ const bill = (name: string, overrides: Partial<RecurringSeries> = {}): Recurring
   typicalAmount: '30.00',
   latestAmount: '30.00',
   monthlyEquivalent: '30.00',
+  yearlyEquivalent: '360.00',
   transactionCount: 6,
   firstDate: '2026-04-20',
   lastDate: '2026-09-20',
@@ -52,6 +53,7 @@ function listOf(series: RecurringSeries[]): RecurringSeriesList {
   return {
     series,
     monthlyTotal: total.toFixed(2),
+    yearlyTotal: (total * 12).toFixed(2),
     unconvertedCount: active.filter(({monthlyEquivalent}) => monthlyEquivalent === null).length,
     thisMonth: {month: '2026-10', paid: '0.00', remaining: '0.00'},
     nextMonth: {month: '2026-11', remaining: '0.00'},
@@ -67,8 +69,14 @@ const LISTS: RecurringSeriesLists = {
       typicalAmount: '19.00',
       latestAmount: '19.00',
       monthlyEquivalent: null,
+      yearlyEquivalent: null,
     }),
-    bill('Example Club', {category: null, typicalAmount: '12.50', monthlyEquivalent: '12.50'}),
+    bill('Example Club', {
+      category: null,
+      typicalAmount: '12.50',
+      monthlyEquivalent: '12.50',
+      yearlyEquivalent: '150.00',
+    }),
     bill('Example Magazine', {
       status: 'ENDED',
       lastDate: '2026-10-10',

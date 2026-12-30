@@ -21,6 +21,7 @@ import {
 } from '@/features/banking/utils/bank-sync-status';
 import {failedFirstFetch} from '@/features/banking/utils/first-fetch';
 import {formatCount} from '@/utils/count';
+import {DOT} from '@/utils/dotted';
 import {longestOf} from '@/utils/figure-text';
 
 import {useImportHistory} from '../hooks/use-import-history';
@@ -208,7 +209,7 @@ function HiddenAccounts({
         title={
           <span className='flex items-center gap-2 [&_svg]:size-4.25 [&_svg]:icon-stroke'>
             <EyeOff aria-hidden />
-            Hidden accounts · {formatCount(hidden.length)}
+            {`Hidden accounts${DOT}${formatCount(hidden.length)}`}
           </span>
         }
         shown={isShown}

@@ -48,7 +48,7 @@ describe('Hide a recurring series', () => {
 		const seriesIds = owner.ids.slice(0, 2 * MONTHS.length).sort();
 		const before = await owner.expenses();
 		expect(await owner.recurringRows()).toEqual(seriesIds);
-		expect(before).toMatchObject({monthlyTotal: '41.49', unconvertedCount: 0});
+		expect(before).toMatchObject({monthlyTotal: '41.49', yearlyTotal: '497.88', unconvertedCount: 0});
 		expect(before.series.map(({hidden}) => hidden)).toEqual([false, false]);
 		const rows = await storedRows(owner.ids);
 		const [streaming] = byName(before.series, 'Example Streaming');
@@ -58,7 +58,7 @@ describe('Hide a recurring series', () => {
 
 		const after = await owner.expenses();
 		expect(after.series.at(-1)).toMatchObject({key: streaming.key, hidden: true});
-		expect(after.monthlyTotal).toBe('29.99');
+		expect(after).toMatchObject({monthlyTotal: '29.99', yearlyTotal: '359.88'});
 		expect(await owner.detail(streamingId)).toBeNull();
 		expect(await owner.recurringRows()).toEqual(gymIds);
 		expect(await storedRows(owner.ids)).toEqual(rows);

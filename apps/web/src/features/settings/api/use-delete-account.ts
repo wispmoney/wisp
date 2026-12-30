@@ -22,7 +22,7 @@ export const useDeleteAccount = () => {
     },
     onSuccess: () => {
       signOut();
-      notice('Account deleted.');
+      notice('Account deleted');
     },
     onError: (error) => onError(error),
   });

@@ -150,7 +150,7 @@ test('the details of a hidden account show the days missing between two statemen
   await animationsSettled(chart);
   await expect(chart).toHaveAccessibleName('Balance at the end of each month');
   await expect(chart.locator('[data-chart-missing]')).toHaveCount(1);
-  await expect(parts.hiddenList.getByText(/ · Imported$/)).toBeVisible();
+  await expect(parts.hiddenList.getByText(/\s· Imported$/)).toBeVisible();
   await parts.balanceRange(panel).getByRole('tab', {name: '3 months'}).click();
   await expect(chart).toHaveAccessibleName('Balance at the end of each day');
   await expect(chart.locator('[data-chart-missing]')).toHaveCount(1);

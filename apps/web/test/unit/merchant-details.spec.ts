@@ -103,7 +103,7 @@ test('the total says what it is, and a merchant outside every total says how man
   });
   expect(merchantTotal(uncounted)).toMatchObject({
     text: '3 transactions',
-    caption: 'Not in totals · since Oct 2025',
+    caption: 'Not in totals\u00a0· since Oct 2025',
   });
   expect(labels(uncounted)).toEqual([]);
   expect(hasPeriods(uncounted)).toBe(false);

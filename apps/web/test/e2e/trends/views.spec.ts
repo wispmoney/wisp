@@ -63,7 +63,7 @@ for (const width of [390, 1440])
 
     await showTab(page, 'Left over').click();
     await expectViewed(page, 'left-over', [
-      'Left over so far, to 12 Mar',
+      'Left over, to 12 Mar',
       '-€3,460.00',
       /less than March 2025/,
     ]);
@@ -81,7 +81,7 @@ for (const width of [390, 1440])
 
     await page.goBack();
     await expect(showTab(page, 'Left over')).toHaveAttribute('aria-selected', 'true');
-    await expect(viewed(page, 'left-over').label).toHaveText('Left over so far, to 12 Mar');
+    await expect(viewed(page, 'left-over').label).toHaveText('Left over, to 12 Mar');
     await showTab(page, 'Spending').click();
     await expectSpent(page, 'Spent, to 12 Mar', '€3,460.00', /than March 2025/);
     expect(new URL(page.url()).searchParams.has('view')).toBe(false);
@@ -114,6 +114,7 @@ test('income names who paid, reads each day, and opens the transactions it count
   await pickComparison(page, 'Previous month');
   await expect(income.delta).toHaveText('€4,000.00 more than May May €3,000.00');
   await income.region.getByRole('button', {name: 'Day by day'}).click();
+  await expect(dayTable(page).getByRole('columnheader').nth(2)).toHaveText('Total by then');
   await expect(dayTable(page).getByRole('row', {name: /^20 June/})).toContainText(
     '€4,000.00€4,000.00€0.00',
   );
@@ -242,7 +243,7 @@ test('data that stops inside an ended period says so, and dates the balance', as
     '/trends?view=left-over&period=2026-09-01',
   );
   await expectViewed(page, 'left-over', [
-    'Left over so far, to 20 Sep',
+    'Left over, to 20 Sep',
     '-€1,990.00',
     'Your data ends on 20 September',
   ]);
@@ -420,7 +421,7 @@ test('without an exchange rate for an account the balance says why it has no tot
   await page.reload();
   await expect(amount).toHaveText('€18,500.00');
   await expect(delta).toHaveText(
-    'Not compared with 28 Feb, because an exchange rate for EUR is missing',
+    'Not compared with 28 Feb because an exchange rate for EUR is missing',
   );
 });
 
@@ -566,7 +567,7 @@ test('days between two statements have no balance and break the line, balances o
   });
   await page.goto('/trends?view=balance&interval=custom&period=2026-10-07&to=2026-10-14');
   const balance = viewed(page, 'balance');
-  await expect(balance.delta).toHaveText(`Not compared with 6 Oct. ${gap} 6 Oct`);
+  await expect(balance.delta).toHaveText(`Not compared with 6 Oct ${gap} 6 Oct`);
   expect(await gapAfterChevron(balance.delta)).toBeLessThan(1);
   await expect(breakdownRows(page, 'By account')).toContainText('€906.50');
 

@@ -85,6 +85,7 @@ function readOn(today: string, bills: Bill[]) {
         ),
       },
       monthlyTotal: sum(series.filter(isCounted).map((one) => one.monthlyEquivalent)),
+      yearlyTotal: sum(series.filter(isCounted).map((one) => one.yearlyEquivalent)),
       baseCurrency: 'EUR',
     } as RecurringSeriesList;
   };

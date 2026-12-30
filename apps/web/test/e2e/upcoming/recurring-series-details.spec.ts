@@ -451,7 +451,7 @@ const joinedHistory = () =>
   ]);
 
 const undoUnlinkingBeside = async (page: Page) => {
-  await expect(toasts(page)).toContainText('Kept apart from Example Motion Ltd.');
+  await expect(toasts(page)).toContainText('Kept apart from Example Motion Ltd');
   await toasts(page).getByRole('button', {name: 'Undo'}).click();
 };
 
@@ -535,11 +535,11 @@ for (const {undoUnlinking, ...viewport} of [
       await expect(joinedSwitch(page)).not.toBeChecked();
       await expect(cancelSwitch(page)).toBeChecked();
       await closeDetails(page);
-      await expect(toasts(page)).toContainText('Kept apart from Example Motion Ltd.');
+      await expect(toasts(page)).toContainText('Kept apart from Example Motion Ltd');
       await toasts(page).getByRole('button', {name: 'Close'}).click();
-      await expect(toasts(page)).toContainText('is marked as cancelled.');
+      await expect(toasts(page)).toContainText('is marked as cancelled');
       await toasts(page).getByRole('button', {name: 'Undo'}).click();
-      await expect(toasts(page)).toContainText('is no longer marked as cancelled.');
+      await expect(toasts(page)).toContainText('is no longer marked as cancelled');
       await openSeries(page, 'Example Motion Exampletown');
       await expect(cancelSwitch(page)).not.toBeChecked();
       await expect(properties(page).first()).toHaveText('Next paymentThu 12 Nov · in 28 days');
@@ -639,7 +639,7 @@ for (const width of [320, 1280]) {
       "It goes on, but isn't listed or counted in Upcoming",
     );
     await closeDetails(page);
-    await expect(page.getByText('Hidden from recurring.')).toBeVisible();
+    await expect(page.getByText('Hidden from recurring')).toBeVisible();
   });
 }
 
@@ -653,9 +653,9 @@ test('beside the panel, a saved switch is told at once, and Undo turns it back w
   await page.goto('/upcoming');
   await openSeries(page, 'Example Gym');
   await hideSwitch(page).click();
-  await expect(toasts(page)).toContainText('Hidden from recurring.');
+  await expect(toasts(page)).toContainText('Hidden from recurring');
   await toasts(page).getByRole('button', {name: 'Undo'}).click();
-  await expect(toasts(page)).toHaveText('Shown in recurring again.');
+  await expect(toasts(page)).toHaveText('Shown in recurring again');
   await expect(hideSwitch(page)).not.toBeChecked();
 });
 
@@ -670,7 +670,7 @@ test('over a phone’s list, a saved switch is told once its sheet has closed', 
   await openSeries(page, 'Example Gym');
   await hideSwitch(page).click();
   await expect(hideSwitch(page)).toHaveAccessibleDescription(/^It goes on/);
-  const message = page.getByText('Hidden from recurring.').filter({visible: true});
+  const message = page.getByText('Hidden from recurring').filter({visible: true});
   expect(await countAfterToasts(page, message)).toBe(0);
   await closeDetails(page);
   await expect(message).toBeVisible();
@@ -728,7 +728,7 @@ test('hiding a series keeps its loaded payments without reading them again', asy
   await openSeries(page, 'Example Gym');
   await expect.poll(() => seriesReads().length).toBe(1);
   await hideSwitch(page).click();
-  await expect(page.getByText('Hidden from recurring.')).toBeVisible();
+  await expect(page.getByText('Hidden from recurring')).toBeVisible();
   await expect(hideSwitch(page)).toBeChecked();
   expect(seriesReads()).toHaveLength(1);
 });

@@ -317,11 +317,11 @@ for (const viewport of [
       await hideSwitch(page).click();
       await expect(hideSwitch(page)).toHaveAccessibleDescription(/^It goes on/);
       await closeDetails(page);
-      await expect(page.getByText('Hidden from recurring.')).toBeVisible();
+      await expect(page.getByText('Hidden from recurring')).toBeVisible();
       await expect(figureOf(page)).toContainText('€69.99');
       await expect(section(page, 'Late')).toBeHidden();
       await page.getByRole('button', {name: 'Undo'}).click();
-      await expect(page.getByText('Hidden from recurring.')).toBeHidden();
+      await expect(page.getByText('Hidden from recurring')).toBeHidden();
       await expect(row(section(page, 'Late'), ENERGY)).toBeVisible();
     });
 
@@ -496,12 +496,12 @@ test('Undo brings a hidden bill back while Settings is open, and leaves Settings
   await page.goto('/upcoming');
   await row(section(page, 'Late'), ENERGY).getByRole('button').first().click();
   await hideSwitch(page).click();
-  await expect(page.getByText('Hidden from recurring.')).toBeVisible();
+  await expect(page.getByText('Hidden from recurring')).toBeVisible();
   await closeDetails(page);
   await page.getByRole('link', {name: 'Settings', exact: true}).click();
   await expect(settingsDialog(page).root).toBeVisible();
   await page.getByRole('button', {name: 'Undo'}).click();
-  await expect(page.getByText('Hidden from recurring.')).toBeHidden();
+  await expect(page.getByText('Hidden from recurring')).toBeHidden();
   await expect(settingsDialog(page).root).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(settingsDialog(page).root).toBeHidden();

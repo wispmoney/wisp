@@ -495,14 +495,14 @@ describe('detectRecurringSeries', () => {
 			});
 		});
 
-		it('counts this month at what was paid once its payment is in', () => {
+		it('counts this month at what was paid once its payment is in, and a year at the usual amount', () => {
 			const rows = bill(['61.00', '95.00', '48.00', '120.00', '77.00', '140.00']);
 
 			expect(detectRecurringSeries(rows, '2026-06-20')).toEqual([
-				expect.objectContaining({typicalAmount: '86.00', monthlyEquivalent: 14000n}),
+				expect.objectContaining({typicalAmount: '86.00', monthlyEquivalent: 14000n, yearlyEquivalent: 103200n}),
 			]);
 			expect(detectRecurringSeries(rows, '2026-07-02')).toEqual([
-				expect.objectContaining({typicalAmount: '86.00', monthlyEquivalent: 8600n}),
+				expect.objectContaining({typicalAmount: '86.00', monthlyEquivalent: 8600n, yearlyEquivalent: 103200n}),
 			]);
 		});
 	});

@@ -18,7 +18,7 @@ const period = (
 ): BankBalanceTrendPeriod => ({
   start: `${end.slice(0, 7)}-01`,
   end,
-  complete: end !== '2026-11-26',
+  complete: end !== '2026-11-26' && end !== '2026-10-29',
   total,
   unknownBalances: Object.values(accounts).filter(({unknown}) => unknown).length,
   accounts: Object.entries(accounts).map(([id, account]) => ({
@@ -69,7 +69,7 @@ test('the total draws every known month end and compares with the first one that
       period('2026-10-31', null, {one: unknown, two: unknown}),
       period('2026-11-26', '-5.05', {one: has('-25.05'), two: has('20.00')}),
     ),
-    {counted: SHOWN},
+    {counted: SHOWN, runningSince: '2026-11-01'},
   );
   expect(days.map(({date, through}) => [date, through])).toEqual([
     ['2026-07-31', 1000],
@@ -79,6 +79,14 @@ test('the total draws every known month end and compares with the first one that
     ['2026-11-26', -505],
   ]);
   expect(days.map(({isRunning}) => isRunning)).toEqual([false, false, false, false, true]);
+  const ended = balanceReadings(
+    trend(
+      period('2026-09-30', '30.50', {one: has('30.50')}),
+      period('2026-10-29', '20.00', {one: has('20.00')}),
+    ),
+    {counted: SHOWN, runningSince: '2026-12-01'},
+  );
+  expect(ended.days.map(({isRunning}) => isRunning)).toEqual([false, false]);
   expect(since).toBe('2026-09-30');
 });
 
@@ -203,7 +211,7 @@ test("an account's line is in its own currency, starts with its history, keeps l
     ),
     [{bankAccountId: 'mine', coveredFrom: '2026-08-10'}],
   );
-  const mine = {counted: [holds('mine', 'GBP', -40.05)]};
+  const mine = {counted: [holds('mine', 'GBP', -40.05)], runningSince: '2026-11-01'};
   const {days, since, currency, on} = balanceReadings(months, {
     ...mine,
     coveredThrough: '2026-10-31',

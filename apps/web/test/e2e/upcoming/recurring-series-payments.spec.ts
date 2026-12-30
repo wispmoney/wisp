@@ -25,6 +25,7 @@ import {filterChip} from '../../utils/transaction-filters';
 import {
   allRecurring,
   closeDetails,
+  costOf,
   detail,
   monthLabels,
   openListedSeries,
@@ -118,7 +119,7 @@ const histories = [
       ['2026-08-28', '-5.50'],
       ['2026-10-02', '-9.00'],
     ]),
-    year: '€108',
+    year: '€81',
     months: ['Jun', 'Jul', 'Aug', 'Sep'],
   },
   {
@@ -242,15 +243,18 @@ async function openLongHistory(
   return (count: number) => [...ids].reverse().slice(0, count);
 }
 
-test('a long history states its yearly cost and charts its last 12 payments', async ({
+test('a long history states its yearly cost from the usual amount and charts its last 12 payments', async ({
   page,
   bankData,
 }) => {
   await openLongHistory(page, bankData);
-  await expect(properties(page).filter({hasText: 'Per year'})).toHaveText('Per yearabout €96');
+  await expect(properties(page).filter({hasText: 'Per year'})).toHaveText('Per yearabout €114');
   await expect(paymentChart(page)).toHaveAccessibleName(/^12 payments from/);
   await expect(monthLabels(page)).toHaveText(['Dec', 'Feb', 'Apr', 'Jun', 'Aug', 'Oct']);
   await expectMonthLabelsFit(page);
+  await closeDetails(page);
+  await showAllRecurring(page);
+  await expect(costOf(page)).toHaveText('Monthly bills cost about€22.99€293.88 a year');
 });
 
 test('a varying bill from a statement file that gives only value dates charts every payment', async ({

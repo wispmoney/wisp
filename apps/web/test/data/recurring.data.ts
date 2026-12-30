@@ -23,9 +23,13 @@ import {MOCK_CONNECTION} from './bank-connection.data';
 import {createBankTransaction} from './bank-transaction.data';
 import {reportScope} from './report-scope.data';
 
+export const ofTwelveMonths = (month: string | null) =>
+  month === null ? null : ((Math.round(Number(month) * 100) * 12) / 100).toFixed(2);
+
 export function recurringSeries(
   overrides: Partial<RecurringSeries> & Pick<RecurringSeries, 'key' | 'name'>,
 ) {
+  const {monthlyEquivalent = '30.00'} = overrides;
   return {
     direction: 'EXPENSE',
     cadence: 'MONTHLY',
@@ -33,7 +37,8 @@ export function recurringSeries(
     currency: 'EUR',
     typicalAmount: '30.00',
     latestAmount: '30.00',
-    monthlyEquivalent: '30.00',
+    monthlyEquivalent,
+    yearlyEquivalent: ofTwelveMonths(monthlyEquivalent),
     transactionCount: 6,
     firstDate: '2026-04-03',
     lastDate: '2026-09-03',
@@ -77,13 +82,12 @@ function recurringList(entries: RecurringSeries[], month: string): RecurringSeri
   const months = shown.flatMap(({thisMonth}) => (thisMonth ? [thisMonth] : []));
   const nextMonths = shown.flatMap(({nextMonth}) => (nextMonth ? [nextMonth] : []));
   const counted = shown.filter(({hidden, status}) => !hidden && status === 'ACTIVE');
-  const total = counted.reduce(
-    (cents, entry) => cents + Math.round(Number(entry.monthlyEquivalent ?? 0) * 100),
-    0,
-  );
+  const total = (figure: 'monthlyEquivalent' | 'yearlyEquivalent') =>
+    sum(counted.map((entry) => ({amount: entry[figure]})));
   return {
     series: [...shown].sort((a, b) => Number(a.hidden) - Number(b.hidden)),
-    monthlyTotal: (total / 100).toFixed(2),
+    monthlyTotal: total('monthlyEquivalent'),
+    yearlyTotal: total('yearlyEquivalent'),
     unconvertedCount: counted.filter(({monthlyEquivalent}) => monthlyEquivalent === null).length,
     thisMonth: {
       month,
