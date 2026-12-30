@@ -2645,7 +2645,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
   Tabs: [
     {sample: 'page-switch', part: ':scope > div', both: {paddingTop: 8}, wide: {paddingTop: 0}},
-    {sample: 'page-switch', part: '[role="tablist"]', both: {columnGap: 14}, wide: {columnGap: 15}},
+    {sample: 'page-switch', part: '[role="tablist"]', both: {columnGap: 2}},
     {
       sample: 'tabs-bone',
       part: ':scope > div',
@@ -2686,12 +2686,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('backgroundColor', LABEL_GROUND),
     },
     {sample: 'tabs', part: '[role="tab"][aria-selected="false"]', ...paint('color', INK_QUIET)},
-    {
-      sample: 'tabs-alert',
-      part: '[role="tab"] svg',
-      both: {width: 16, height: 16},
-      ...paint('color', COLOURS.attention),
-    },
     {
       sample: 'tab-hover',
       both: {scale: 'none'},
