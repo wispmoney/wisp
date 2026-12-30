@@ -96,7 +96,7 @@ import {FiltersLayer} from './filters-layer';
 import {COUNTS_FAILED, ListMeta} from './list-meta';
 import {Organize} from './organize/organize';
 import {TransactionList} from './transaction-list';
-import {MetaSummary, ViewTotals} from './view-summary';
+import {MetaSummary, TOTALS_FAILED, ViewTotals} from './view-summary';
 import {WaitingNote} from './waiting-note';
 
 declare module '@tanstack/react-router' {
@@ -110,7 +110,6 @@ const NOUN = 'transactions';
 const ALL_CATEGORIZED = 'All categorized';
 const NOTHING_YET = 'No transactions yet';
 const LOAD_FAILED = "Couldn't load transactions";
-const TOTALS_FAILED = "Couldn't load the totals";
 
 type FiltersState = {open: boolean; run: number; direct?: Facet; opener: HTMLElement | null};
 
@@ -426,6 +425,7 @@ function Ledger({searchParams: asked}: PageProps) {
   const metaStart = () => {
     if (isFiltered) {
       if (!settled || noMatches) return null;
+      if (totalsFailure && wide && !transactionId) return <span>{transactionCount(total)}</span>;
       if (totalsFailure)
         return <FailedLoad size='line' isInRow title={TOTALS_FAILED} failure={totalsFailure} />;
       return (
@@ -760,6 +760,7 @@ function Ledger({searchParams: asked}: PageProps) {
       settling={totalsPlaceholder}
       filters={filters}
       onFlow={showFlow}
+      failure={totalsFailure}
     />
   );
   const totalsSide =

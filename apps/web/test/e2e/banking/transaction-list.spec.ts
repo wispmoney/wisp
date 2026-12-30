@@ -671,7 +671,7 @@ test('a filter whose list fails after another list loaded keeps its failure and 
   await expect(alert).toHaveCount(0);
 });
 
-test('when the totals fail to load, the list shows and the totals beside it stay blank', async ({
+test('when the totals fail to load, the list shows and the totals beside it say so', async ({
   page,
   bankData,
 }) => {
@@ -687,18 +687,18 @@ test('when the totals fail to load, the list shows and the totals beside it stay
   await page.goto('/transactions');
   await expect(list.rows.first()).toBeVisible();
   await expect.poll(() => failed, {timeout: 15_000}).toBeGreaterThan(1);
-  await expect(list.totals).toBeVisible();
+  await expect(list.totals.getByRole('alert')).toContainText("Couldn't load the totals");
   await expect(list.totals).not.toContainText('€');
   await expect(list.totalsCount).toHaveCount(0);
   await expect(list.summary).toHaveCount(0);
   await expect(rowParts(list.rows.first()).open).toBeVisible();
 });
 
-for (const {width, isNoteUnderList} of [
-  {width: 320, isNoteUnderList: true},
-  {width: 390, isNoteUnderList: true},
-  {width: 1000, isNoteUnderList: false},
-  {width: 1440, isNoteUnderList: false},
+for (const {width, isNoteUnderList, alertsBeside} of [
+  {width: 320, isNoteUnderList: true, alertsBeside: 0},
+  {width: 390, isNoteUnderList: true, alertsBeside: 0},
+  {width: 1000, isNoteUnderList: false, alertsBeside: 1},
+  {width: 1440, isNoteUnderList: false, alertsBeside: 1},
 ])
   test(`at ${width}px, with 100% and 150% text, a filter's totals load, fail and come on Try again without moving Categorize or a row, with a large payment on a later page and one left out of them`, async ({
     page,
@@ -722,7 +722,7 @@ for (const {width, isNoteUnderList} of [
     await page.clock.setFixedTime(TODAY);
     const {rows, summary, categorize, totals, missingAmounts} = transactionList(page);
     const main = page.getByRole('main');
-    const failure = page.getByRole('alert').filter({hasText: "Couldn't load the totals."});
+    const failure = page.getByRole('alert').filter({hasText: "Couldn't load the totals"});
     const places = () => Promise.all([categorize, rows.first()].map(boxOf));
     for (const size of ['100%', '150%']) {
       await setTextSize(page, size);
@@ -740,6 +740,9 @@ for (const {width, isNoteUnderList} of [
         firstAnswer();
       }
       await expect(failure).toBeVisible();
+      await expect(failure).toHaveCount(1);
+      await expect(totals.getByRole('alert')).toHaveCount(alertsBeside);
+      await expect(totals.getByText('Spending')).toHaveCount(0);
       expect(layoutShifts(loading, await places())).toEqual([]);
       failing = false;
       const secondAnswer = await holdRequests(page, TOTALS);
