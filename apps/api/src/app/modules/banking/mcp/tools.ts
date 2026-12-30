@@ -128,13 +128,13 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	const merchantId = z.string().regex(new RegExp(MERCHANT_GROUP_ID_PATTERN));
 	dataTool(
 		'list_recurring',
-		`Read recurring bills and income, each list with its monthly and yearly total. unconvertedCount is the number of recurring payments left out of both totals because one of their payments isn't converted into the main currency yet. cancellation is set for a bill the owner says they cancelled, which counts as ended. Its paidSince lists the payments still taken after that day. ${asOfDefault}`,
+		`Read recurring bills and income, each list with its monthly and yearly total. Both count a payment that varies at its usual amount, and thisMonth has what was paid this month. unconvertedCount is the number of recurring payments left out of both totals because one of their payments isn't converted into the main currency yet. cancellation is set for a bill the owner says they cancelled, which counts as ended. Its paidSince lists the payments still taken after that day. ${asOfDefault}`,
 		z.strictObject({asOf: asOfInput}),
 		({asOf}) => reader.listRecurring({asOf: asOf ?? today()}),
 	);
 	dataTool(
 		'recurring_summary',
-		`Read the monthly totals of recurring bills and income. expenseUnconvertedCount and incomeUnconvertedCount are the number of recurring payments left out of those monthly totals because one of their payments isn't converted into the main currency yet. upcoming lists up to three upcoming or late payments, soonest first. flagged lists the bills that are late or higher than usual. ${asOfDefault}`,
+		`Read the monthly totals of recurring bills and income, which count a payment that varies at its usual amount. expenseUnconvertedCount and incomeUnconvertedCount are the number of recurring payments left out of those monthly totals because one of their payments isn't converted into the main currency yet. upcoming lists up to three upcoming or late payments, soonest first. flagged lists the bills that are late or higher than usual. ${asOfDefault}`,
 		z.strictObject({asOf: asOfInput}),
 		({asOf}) => reader.recurringSummary({asOf: asOf ?? today()}),
 	);

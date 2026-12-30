@@ -115,8 +115,8 @@ export type RecurringSeries = {
 	typicalAmount: string;
 	latestAmount: string;
 	/**
-	 * This month's cost: the usual amount per month, or what a variable monthly bill was paid in the month of its latest
-	 * payment. Null until every payment in the series has a base-currency amount.
+	 * A twelfth of `yearlyEquivalent`: the usual cost, also once this month's payment is in, which `thisMonth.paid` holds.
+	 * Null until every payment in the series has a base-currency amount.
 	 */
 	monthlyEquivalent: string | null;
 	/** The usual amount times the rhythm's payments in a year. Null whenever `monthlyEquivalent` is. */
@@ -216,7 +216,7 @@ export type RecurringNextMonth = {
 export type RecurringSeriesList = {
 	/** Shown before hidden; active before ended; larger monthly cost first. */
 	series: RecurringSeries[];
-	/** Monthly cost of shown active series that have a base amount. */
+	/** The sum of `monthlyEquivalent` over the shown active series that have a base amount. */
 	monthlyTotal: string;
 	/** The sum of those series' `yearlyEquivalent`. */
 	yearlyTotal: string;
