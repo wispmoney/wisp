@@ -70,7 +70,7 @@ function ChosenAccounts({
           label={label}
           spoken={full}
           name='account'
-          opener={live ? CHOSEN_ACCOUNTS : undefined}
+          openerName={live ? CHOSEN_ACCOUNTS : undefined}
           onEdit={({currentTarget}) => onEdit(currentTarget)}
           onRemove={onShowAll}
         />
