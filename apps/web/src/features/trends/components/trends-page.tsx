@@ -12,6 +12,7 @@ import {isMessageAlone} from '@/features/banking/utils/page-state';
 import {periodSearch, shownPeriod} from '@/features/banking/utils/shown-period';
 import {MerchantLayer} from '@/features/merchants/components/merchant-layer';
 import {useCurrencyAnswer} from '@/features/reporting-currency/api/use-reporting-currency';
+import {useChangePage} from '@/hooks/use-change-page';
 import {keptGrownList} from '@/hooks/use-grown-list';
 import {useKeptRoom} from '@/hooks/use-kept-room';
 import {useLocalDate} from '@/hooks/use-local-date';
@@ -36,16 +37,17 @@ import {TrendsOutline} from './trends-outline';
 
 export function TrendsPage({search}: {search: TrendsSearch}) {
   const navigate = useNavigate({from: '/trends/'});
+  const changePage = useChangePage<'/trends/'>();
   const router = useRouter();
   const shown = useShownEntry();
   const isNextLoading = useIsNextLoading();
   const [merchantPlace, setMerchantPlace] = useState<HTMLElement | null>(null);
   const change = (next: Partial<TrendsSearch>, {replace = false} = {}) =>
-    void navigate({
+    void changePage({
       replace,
       resetScroll: false,
-      search: (previous) => ({...(isNextLoading() ? search : previous), ...next}),
-      state: (previous) => keptGrownList(isNextLoading() ? shown : previous),
+      search: (previous) => ({...previous, ...next}),
+      state: keptGrownList,
     });
   const closeMerchant = () => {
     if (!shown.merchantOpened) return change({merchant: undefined}, {replace: true});

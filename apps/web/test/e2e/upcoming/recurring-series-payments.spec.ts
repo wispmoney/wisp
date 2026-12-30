@@ -243,7 +243,7 @@ async function openLongHistory(
   return (count: number) => [...ids].reverse().slice(0, count);
 }
 
-test('a long history states its yearly cost from the usual amount and charts its last 12 payments', async ({
+test('a long history states its monthly and yearly cost from the usual amount and charts its last 12 payments', async ({
   page,
   bankData,
 }) => {
@@ -254,7 +254,7 @@ test('a long history states its yearly cost from the usual amount and charts its
   await expectMonthLabelsFit(page);
   await closeDetails(page);
   await showAllRecurring(page);
-  await expect(costOf(page)).toHaveText('Monthly bills cost about€22.99€293.88 a year');
+  await expect(costOf(page)).toHaveText('Monthly bills cost about€24.49€293.88 a year');
 });
 
 test('a varying bill from a statement file that gives only value dates charts every payment', async ({

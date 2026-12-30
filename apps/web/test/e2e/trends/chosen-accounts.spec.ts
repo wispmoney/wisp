@@ -168,3 +168,47 @@ for (const {place, opener, wait, says} of [
       await expect(chipOf(page)).toHaveText('Example Rainy Day +1');
       await expect(button).toBeFocused();
     });
+
+for (const {place, path, opener} of [
+  {place: 'Trends', path: '/trends?period=2026-09-01&by=merchant', opener: ACCOUNTS},
+  {place: 'a category', path: '/trends/categories/GROCERIES?period=2026-09-01', opener: ACCOUNTS},
+  {place: 'Home', path: '/?period=2026-09-01', opener: CHIP},
+])
+  test(`while a slow next page loads, accounts chosen or removed on ${place} change only the accounts of its address`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width: 1440, height: 900});
+    await page.clock.setFixedTime(OCTOBER_NOW);
+    const ids = [];
+    for (const bank of [...lateSavingsHome(), EMPTY])
+      ids.push((await bankData(bank)).bankAccounts[0].id);
+    const [current, savings] = ids;
+    await page.goto(`${path}&${chosenAddress([savings])}`);
+    const chip = chipOf(page);
+    await expect(chip).toHaveText('Savings');
+    const release = await holdRequests(page, '**/assets/accounts-*.js');
+    const openSlowPage = async () => {
+      await page
+        .getByRole('navigation', {name: 'Primary'})
+        .getByRole('link', {name: 'Accounts'})
+        .click();
+      await expect(page).toHaveURL('/accounts');
+    };
+    try {
+      await openSlowPage();
+      await page.getByRole('main').getByRole('button', {name: opener}).click();
+      const layer = page.getByRole('dialog', {name: 'Accounts', exact: true});
+      await layer.getByRole('button', {name: /^Current account/}).click();
+      await layer.getByRole('button', {name: /^Savings/}).click();
+      await layer.getByRole('button', {name: 'Show 1 account'}).click();
+      await expect(page).toHaveURL(`${path}&${chosenAddress([current])}`);
+      await expect(chip).toHaveText('Current account');
+      await openSlowPage();
+      await chip.getByRole('button', {name: /^Remove account, /}).click();
+      await expect(page).toHaveURL(path);
+      await expect(chip).toHaveCount(0);
+    } finally {
+      release();
+    }
+  });
