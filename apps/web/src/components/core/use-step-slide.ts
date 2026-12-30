@@ -11,7 +11,7 @@ const isOnItsWay = (sheet: HTMLElement) =>
   sheet.matches('[data-starting-style], [data-ending-style]') ||
   sheet
     .getAnimations()
-    .some((moving) => moving instanceof CSSTransition && moving.transitionProperty === 'translate');
+    .some((moving) => moving instanceof CSSTransition && moving.transitionProperty === 'transform');
 
 function stopSlide(sheet: HTMLElement) {
   delete sheet.dataset.slides;
