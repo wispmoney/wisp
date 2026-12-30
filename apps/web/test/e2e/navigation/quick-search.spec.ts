@@ -167,7 +167,8 @@ test.describe('quick search', () => {
     await expectLoaded(page);
     const {field, pages} = await openQuickSearch(page);
     for (const [typed, name] of [
-      ['ai', 'Categorization'],
+      ['ai', 'Preferences'],
+      ['categorize with ai', 'Preferences'],
       ['main', 'Preferences'],
       ['currency', 'Preferences'],
       ['two-factor', 'Login and security'],

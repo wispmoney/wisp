@@ -1,6 +1,7 @@
 import {type Locator, type Page, expect} from '@playwright/test';
 import type {
   Account,
+  AiAllowance,
   BankAccountJoinCandidate,
   BankConnectionAspsp,
   BankConnectionAuthorizationResponse,
@@ -107,6 +108,8 @@ export async function routeMockedBankApp(page: Page, baseURL: string | undefined
     if (url.origin === API_URL && url.pathname === '/accounts/me') {
       return fulfillJson<Account>(route, createAccount());
     }
+    if (url.origin === API_URL && url.pathname === '/accounts/me/ai-allowance')
+      return fulfillJson<AiAllowance>(route, {left: 20_000, max: 20_000, dailyRefill: 100});
     if (url.origin === API_URL && url.pathname === '/bank-connections/aspsps')
       return fulfillJson<BankConnectionAspsp[]>(route, []);
     if (url.origin === API_URL && url.pathname === '/bank-connections/join-candidates')

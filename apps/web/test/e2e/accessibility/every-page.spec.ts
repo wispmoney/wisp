@@ -129,7 +129,12 @@ const PAGES: PageScan[] = [
     width: 390,
     visit: withHistory('/settings', (page) => [page.getByRole('link', {name: 'Preferences'})]),
   },
-  {route: '/settings/preferences/', visit: withHistory('/settings/preferences')},
+  {
+    route: '/settings/preferences/',
+    visit: withHistory('/settings/preferences', (page) => [
+      page.getByRole('switch', {name: 'Categorize with AI'}),
+    ]),
+  },
   {
     route: '/settings/login/',
     visit: async (page) => {
@@ -148,12 +153,6 @@ const PAGES: PageScan[] = [
     visit: withHistory('/settings/notifications', (page) => [
       page.getByText("Notifications aren't available yet."),
       page.getByRole('heading', {name: 'Emails'}),
-    ]),
-  },
-  {
-    route: '/settings/categorization/',
-    visit: withHistory('/settings/categorization', (page) => [
-      page.getByRole('switch', {name: 'Categorize with AI'}),
     ]),
   },
   {
@@ -219,6 +218,7 @@ const NOT_SCANNED: Record<string, string> = {
   '/settings': 'the parent of every Settings address; scanned with each section',
   '/settings/profile/': 'moves to the tab that holds what the address named',
   '/settings/appearance/': 'moves to Preferences',
+  '/settings/categorization/': 'moves to Preferences',
   '/settings/security/': 'moves to Login and security',
   '/import': 'moves to Add data, at the bank picker',
   '/verify-email-change': "sends the link's code and moves to Settings › Login and security",

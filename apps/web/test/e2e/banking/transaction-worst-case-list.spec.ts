@@ -56,7 +56,8 @@ async function signInAsNewUser(page: Page) {
 }
 
 const WAITING_NOTE = '52,840 transactions will be categorized from 28 Oct 2027.';
-const WAITING_NOTE_BODY = 'You can choose their categories yourself now. AI allowance';
+const WAITING_NOTE_BODY =
+  'You can choose their categories yourself now. AI allowance in Preferences';
 
 const endsInEllipsis = (line: Locator) =>
   line.evaluate((element) =>
@@ -110,7 +111,7 @@ async function openWaitingNote(
     boxOf(page.getByRole('main')),
     boxOf(note),
     boxOf(note.getByRole('button', {name: 'Close'})),
-    note.getByRole('link', {name: 'AI allowance'}).evaluate((element) => {
+    note.getByRole('link', {name: 'AI allowance in Preferences'}).evaluate((element) => {
       const lineHeight = parseFloat(getComputedStyle(element.parentElement!).lineHeight);
       return [...element.getClientRects()].map((part) => part.height - lineHeight);
     }),
