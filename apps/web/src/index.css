@@ -1524,6 +1524,7 @@
     display: inline-block;
     max-width: 100%;
     overflow: clip;
+    vertical-align: top;
   }
   [data-sweeps] & {
     animation: none;
