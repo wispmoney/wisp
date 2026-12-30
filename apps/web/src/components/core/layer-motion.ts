@@ -18,6 +18,13 @@ const isGone = (popup: HTMLElement) =>
 const MOVING = '.shade, [data-layer]';
 const MOVED_BY = ['transform', 'translate', 'scale', 'opacity'] as const;
 
+const leaving = new Set<HTMLElement>();
+
+function forget(copy: HTMLElement) {
+  leaving.delete(copy);
+  copy.remove();
+}
+
 function copyOf(portal: Element) {
   const copy = portal.cloneNode(true) as HTMLElement;
   copy.inert = true;
@@ -52,7 +59,7 @@ function leave({copy, now, tops}: ReturnType<typeof copyOf>, place: Element) {
     for (const property of MOVED_BY) part.style.removeProperty(property);
   }
   const ends = moving.flatMap((part) => part.getAnimations()).map(({finished}) => finished);
-  void Promise.allSettled(ends).then(() => copy.remove());
+  void Promise.allSettled(ends).then(() => forget(copy));
 }
 
 function leavesAfterRemoval(popup: HTMLElement | null) {
@@ -60,8 +67,11 @@ function leavesAfterRemoval(popup: HTMLElement | null) {
   if (!popup || !portal || isGone(popup) || isMotionReduced()) return;
   const place = portal.parentElement!;
   const last = copyOf(portal);
+  leaving.add(last.copy);
   queueMicrotask(() => {
-    if (!popup.isConnected && place.isConnected) leave(last, place);
+    const hasNextLayer = !leaving.has(last.copy);
+    if (hasNextLayer || popup.isConnected || !place.isConnected) forget(last.copy);
+    else leave(last, place);
   });
 }
 
@@ -70,6 +80,7 @@ export function useLeavesWhenRemoved() {
   useLayoutEffect(() => () => leavesAfterRemoval(popup.current), []);
   return useCallback((opened: HTMLElement | null) => {
     popup.current = opened;
+    if (opened) leaving.forEach(forget);
     const forgetsOpen = marksLayerOpen(opened);
     return () => {
       popup.current = null;

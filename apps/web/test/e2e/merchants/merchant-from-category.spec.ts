@@ -9,6 +9,7 @@ import {
 } from '../../data/merchant-bank-data.data';
 import {expect, merchantPanel, test} from '../../fixtures';
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
+import {mostLayersDuring} from '../../utils/layer-frames';
 import {
   allOf,
   animationsSettled,
@@ -124,7 +125,7 @@ for (const width of [390, 999, 1280]) {
     }
   });
 
-  test(`at ${width}px a transaction opened from the merchant is returned to by Back, in the same place`, async ({
+  test(`at ${width}px a transaction opened from the merchant takes its place, and Back returns to it in the same place`, async ({
     page,
   }) => {
     await page.setViewportSize({width, height: 700});
@@ -134,7 +135,7 @@ for (const width of [390, 999, 1280]) {
     await wheelTo(details.root, opened);
     await animationsSettled(details.root);
     const place = await boxOf(opened);
-    await openAndGoBack(page, opened);
+    expect(await mostLayersDuring(page, () => openAndGoBack(page, opened))).toBe(1);
     await animationsSettled(details.root);
     expect(layoutShifts(place, await boxOf(opened))).toEqual([]);
     await expect(details.interval('Year')).toHaveAttribute('aria-selected', 'true');

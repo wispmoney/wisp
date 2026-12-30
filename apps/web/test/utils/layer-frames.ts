@@ -38,6 +38,22 @@ function record() {
   look();
 }
 
+export async function mostLayersDuring(page: Page, act: () => Promise<void>) {
+  await page.evaluate(() => {
+    const counts: number[] = [];
+    Object.assign(window, {layerCounts: counts});
+    const look = () => {
+      counts.push(document.querySelectorAll('[data-layer]').length);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await act();
+  return page.evaluate(() =>
+    Math.max(...(window as unknown as {layerCounts: number[]}).layerCounts),
+  );
+}
+
 export const recordLayer = (page: Page) => page.evaluate(record);
 export const recordLayerFromLoad = (page: Page) => page.addInitScript(record);
 
