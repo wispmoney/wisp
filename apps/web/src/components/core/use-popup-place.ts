@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useState} from 'react';
 
 import {hasKeyboard, useHeightInView} from '@/hooks/use-height-above-keyboard';
+import {isWebKit} from '@/utils/is-webkit';
 
 import {POPUP_GAP, SCREEN_EDGE_GAP} from './popup';
 import {
@@ -19,14 +20,12 @@ const PARTS = ['header', 'footer', 'row', 'frame', 'list'] as const;
 const keepSame = (current: PopupParts, next: PopupParts) =>
   PARTS.every((part) => current[part] === next[part]) ? current : next;
 
-// Safari: measures elements from the visible part of a panned page, other browsers from the page's own window.
-const measuresFromVisible = () => CSS.supports('-webkit-backdrop-filter', 'none');
-
 function viewAround(opener: Element): PopupView {
   const root = document.documentElement;
   const {top, bottom} = opener.getBoundingClientRect();
   const {offsetTop, height} = window.visualViewport!;
-  const panned = measuresFromVisible() ? offsetTop : 0;
+  // Safari: measures elements from the visible part of a panned page, other browsers from the page's own window.
+  const panned = isWebKit() ? offsetTop : 0;
   return {
     windowHeight: root.clientHeight,
     visible: {top: offsetTop, height},

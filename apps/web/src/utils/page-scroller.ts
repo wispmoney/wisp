@@ -2,6 +2,7 @@ import type {AnyRouter, ParsedLocation, RouterHistory} from '@tanstack/react-rou
 
 import {heightOf} from '@/components/core/use-measured';
 
+import {forgetPlaces, lookAgain} from './hold-place';
 import {isShown} from './is-shown';
 import {onReaderInput} from './on-reader-input';
 
@@ -157,7 +158,8 @@ export function keepPageScrollForBack(router: {
   router.history.subscribe(({action}) => {
     traversed = action.type === 'BACK' || action.type === 'FORWARD' || action.type === 'GO';
   });
-  router.subscribe('onBeforeLoad', ({fromLocation}) => {
+  router.subscribe('onBeforeLoad', ({fromLocation, hrefChanged}) => {
+    if (hrefChanged) forgetPlaces();
     const scroller = pageScroller();
     if (!fromLocation || !scroller) return;
     const key = entryKey(fromLocation);
@@ -178,5 +180,6 @@ export function keepPageScrollForBack(router: {
     const side = sideScroller();
     scrollTo(side, tops?.side);
     awaitedSide = side ? undefined : tops?.side;
+    lookAgain();
   });
 }

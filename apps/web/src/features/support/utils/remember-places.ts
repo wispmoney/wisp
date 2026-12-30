@@ -3,7 +3,7 @@ import type {AnyRouter} from '@tanstack/react-router';
 import {isShown} from '@/utils/is-shown';
 import {entryKey} from '@/utils/page-scroller';
 
-import type {SectionPlace, holdPlace} from './hold-place';
+import type {SectionPlace, sectionPlace} from './section-place';
 
 type Left = {place: SectionPlace; focus: string};
 
@@ -19,7 +19,7 @@ function selectorOf(link: Element) {
 export function rememberPlaces(
   router: AnyRouter,
   page: HTMLElement,
-  place: ReturnType<typeof holdPlace>,
+  place: ReturnType<typeof sectionPlace>,
   contents: string,
 ) {
   let entry: string | undefined;
