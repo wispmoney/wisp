@@ -237,7 +237,7 @@ test.describe('which account a statement is', () => {
     const release = await holdRequests(page, `${API_URL}/bank-imports/preview`, {method: 'POST'});
     try {
       await continueButton.click();
-      await expect(files.sheet.getByRole('button', {name: 'Reading your file'})).toHaveAttribute(
+      await expect(files.sheet.getByRole('button', {name: 'Reading your file…'})).toHaveAttribute(
         'aria-disabled',
         'true',
       );

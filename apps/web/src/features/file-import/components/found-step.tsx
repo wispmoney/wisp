@@ -7,6 +7,7 @@ import {StepHint} from '@/components/core/step-page';
 import {bringIntoView} from '@/utils/bring-into-view';
 import {formatCount} from '@/utils/count';
 import {countLabel} from '@/utils/count-label';
+import {dotted} from '@/utils/dotted';
 
 import {namesIn} from '../utils/found-accounts';
 import {fileRowsTitle, formatDateRange} from '../utils/import-format';
@@ -61,9 +62,7 @@ export function FoundStep({
       art={<ImportBankMark size='way' bank={pickedBank(step.bankId)} />}
       description={
         <FileWords files={files}>
-          {[counts.length < 2 && countLabel(totalIn(preview), 'transaction'), range]
-            .filter(Boolean)
-            .join(' · ')}
+          {dotted([counts.length < 2 && countLabel(totalIn(preview), 'transaction'), range])}
         </FileWords>
       }
       side={counts.length > 1 && <CountStrip counts={counts} />}

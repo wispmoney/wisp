@@ -6,6 +6,7 @@ import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatt
 import {ROWS_AT_ONCE} from '@/hooks/use-grown-list';
 import {withoutIbans} from '@/utils/account-numbers';
 import {withoutAccountNumbers} from '@/utils/account-numbers';
+import {dotted} from '@/utils/dotted';
 
 import {rowSearch, searchableRows} from '../utils/file-row-search';
 import {namesIn} from '../utils/found-accounts';
@@ -85,13 +86,11 @@ export function FileRowsStep({
         <li key={index}>
           <PaymentPreview
             title={withoutIbans(row.name)}
-            detail={[
+            detail={dotted([
               formatBankTransactionCompactDate(row.date),
               accounts.length > 1 && withoutAccountNumbers(names[row.account] ?? ''),
               OUTCOME_WORDS[row.outcome],
-            ]
-              .filter(Boolean)
-              .join(' · ')}
+            ])}
             amount={row.amount}
             currency={row.currency}
           />

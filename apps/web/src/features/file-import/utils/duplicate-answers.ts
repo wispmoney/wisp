@@ -46,6 +46,9 @@ export function answerTo(row: BankImportDoubtfulRow, answers: DuplicateAnswers) 
   return isStillThere ? answer : undefined;
 }
 
+export const isMatchGone = (row: BankImportDoubtfulRow, answers: DuplicateAnswers) =>
+  answers[row.id] !== undefined && !answerTo(row, answers);
+
 export function questionAfter(
   rows: readonly BankImportDoubtfulRow[],
   answers: DuplicateAnswers,

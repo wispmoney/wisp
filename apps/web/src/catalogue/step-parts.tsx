@@ -609,7 +609,7 @@ function FileParts() {
             <DropArea
               busy
               title={UNBROKEN}
-              hint='Reading your file'
+              hint='Reading your file…'
               over={false}
               onClick={nothing}
             />
@@ -618,7 +618,7 @@ function FileParts() {
             <DropArea
               busy
               title='statement.csv'
-              hint='Reading your file'
+              hint='Reading your file…'
               over={false}
               onClick={nothing}
             />
@@ -678,9 +678,9 @@ function FileParts() {
               icon={<CloudOff />}
               tone='negative'
               title="Couldn't import this file"
-              waiting={{title: 'Reading your file', detail: 'other-statement.csv'}}
+              waiting={{title: 'Reading your file…', detail: 'other-statement.csv'}}
               actions={
-                <Button busy busyLabel='Reading your file'>
+                <Button busy busyLabel='Reading your file…'>
                   Choose another file
                 </Button>
               }

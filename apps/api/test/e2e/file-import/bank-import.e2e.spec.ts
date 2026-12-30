@@ -637,7 +637,7 @@ describe('Bank imports', () => {
 			status: 422,
 			code: 'parse_failed',
 			message:
-				"This file couldn't be read. It may be incomplete or protected with a password. Download it again from your bank. Nothing was imported.",
+				"Couldn't read this file. It may be incomplete or protected with a password. Download it again from your bank. Nothing was imported.",
 			file: 1,
 		},
 		{

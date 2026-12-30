@@ -3,6 +3,7 @@ import {CalendarClock, LogIn, ReceiptText} from 'lucide-react';
 import {BrandSymbol} from '@/components/core/brand-symbol';
 import {Button} from '@/components/core/button';
 import {FailingLine, type FailureInPlace} from '@/components/core/gives-way';
+import {StepAction} from '@/components/core/step-form';
 import {StepPage, StepPoint} from '@/components/core/step-page';
 import {BankConnectionLine} from '@/components/shared/bank-connection-line';
 import {useGetSupportedBanks} from '@/features/banking/api/use-get-supported-banks';
@@ -57,18 +58,21 @@ export function ConfirmConnect({
       art={<Joined bank={bank} />}
       foot={
         <>
-          <Button
-            busy={isStarting}
-            busyLabel={taking(bank.name)}
-            failed={failed}
-            onClick={onContinue}
+          <StepAction
+            message={failed ? {kind: 'failure', text: failure.text} : null}
+            room={failure.room}
           >
-            Continue to {bank.name}
-          </Button>
-          <div className='w-full pt-2.5 text-detail'>
-            <FailingLine failure={failure}>
-              <BankConnectionLine />
-            </FailingLine>
+            <Button
+              busy={isStarting}
+              busyLabel={taking(bank.name)}
+              failed={failed}
+              onClick={onContinue}
+            >
+              Continue to {bank.name}
+            </Button>
+          </StepAction>
+          <div className='w-full pt-2.5'>
+            <BankConnectionLine />
           </div>
         </>
       }

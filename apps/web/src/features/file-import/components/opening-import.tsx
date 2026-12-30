@@ -1,5 +1,8 @@
+import {FileUp} from 'lucide-react';
+
 import {FailedLoad} from '@/components/core/failed-load';
 import {LineBone} from '@/components/core/line-bone';
+import {Mark} from '@/components/core/mark';
 import {RowBones} from '@/components/core/row-bones';
 import {LoadingLabel} from '@/components/shared/loading';
 
@@ -29,10 +32,16 @@ export function OpeningImport({
   error: unknown;
   onRetry: () => void;
 }) {
+  const mark =
+    error === undefined ? (
+      <LineBone className='size-way-mark' />
+    ) : (
+      <Mark size='way' icon={<FileUp />} />
+    );
   return (
     <ImportFrame
       title='Your import'
-      art={isSummary && <LineBone className='size-way-mark' />}
+      art={isSummary && mark}
       body={
         error === undefined ? (
           <LoadingImport />

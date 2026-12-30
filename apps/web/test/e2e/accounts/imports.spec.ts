@@ -123,7 +123,7 @@ test.describe('imports in Settings and on Accounts', () => {
       '1 file · 1 newToday',
       ...Array.from(
         {length: 18},
-        (_, index) => new RegExp(`${19 - index} Sep( 2026)? · Example Older ${18 - index}`),
+        (_, index) => new RegExp(`${19 - index} Sep( 2026)?\\s· Example Older ${18 - index}`),
       ),
     ]);
 

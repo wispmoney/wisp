@@ -3,12 +3,12 @@ import {useEffect, useEffectEvent, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FigureRoom, MoneyWords} from '@/components/core/figure';
-import {FailingLine} from '@/components/core/gives-way';
 import {HoldRoom} from '@/components/core/hold-room';
 import {LoadedListEnd} from '@/components/core/list-end';
 import {notice} from '@/components/core/notice';
 import {Row} from '@/components/core/row';
 import {RowList} from '@/components/core/row-list';
+import {StepAction} from '@/components/core/step-form';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {useGrownList} from '@/hooks/use-grown-list';
@@ -17,6 +17,7 @@ import {HttpError, NetworkError, SessionChangedError, errorCode} from '@/utils/a
 import {cn} from '@/utils/cn';
 import {formatCount} from '@/utils/count';
 import {countLabel} from '@/utils/count-label';
+import {dotted} from '@/utils/dotted';
 import {pageLanded} from '@/utils/page-changes';
 
 import {useResolveDoubtfulRow} from '../api/use-bank-import-doubtful-rows';
@@ -28,6 +29,7 @@ import {
   answerWords,
   fileRowDate,
   fileRowName,
+  isMatchGone,
 } from '../utils/duplicate-answers';
 import {ImportFrame} from './import-frame';
 
@@ -41,7 +43,36 @@ const stopsSaving = (error: unknown) =>
   (error instanceof HttpError && [401, 429].includes(error.status));
 
 const ALREADY_ANSWERED = 'Already answered';
-const MATCH_GONE = 'The match is gone. Answer this one again.';
+const MATCH_GONE = 'Match gone';
+
+function MatchesGone({names}: {names: readonly string[]}) {
+  if (names.length > 1) return `${formatCount(names.length)} matches are gone. Answer these again.`;
+  return (
+    <span className='flex flex-wrap'>
+      <span className='flex max-w-max min-w-0 grow basis-[11em] whitespace-pre'>
+        <span className='shrink-0'>The match for </span>
+        <span className='truncate'>{names[0]}</span>
+        <span className='shrink-0'> is gone. </span>
+      </span>
+      <span className='shrink-0'>Answer it again.</span>
+    </span>
+  );
+}
+
+function finishedWords(saved: number, elsewhere: number) {
+  if (saved === 0)
+    return {
+      title: ALREADY_ANSWERED,
+      description: elsewhere === 1 ? 'The earlier answer stays.' : 'The earlier answers stay.',
+    };
+  return {
+    title: `${countLabel(saved, 'answer')} saved`,
+    description:
+      elsewhere === 1
+        ? '1 had an earlier answer, which stays.'
+        : `${formatCount(elsewhere)} had earlier answers, which stay.`,
+  };
+}
 
 export function SaveAnswers({
   summary,
@@ -83,10 +114,12 @@ export function SaveAnswers({
   });
   const noticeId = `bank-import-answers-${summary.id}`;
   const failure = useFailureInPlace(
-    [`Couldn't save ${countLabel(rows.length, 'answer')}. Try again.`, MATCH_GONE],
+    `Couldn't save ${countLabel(rows.length, 'answer')}. Try again.`,
     {toastId: noticeId},
   );
-  const left = rows.filter((row) => !elsewhere.has(row.id)).length - answered.length;
+  const goneRows = rows.filter((row) => isMatchGone(row, answers) && !elsewhere.has(row.id));
+  const left = rows.filter(({id}) => !elsewhere.has(id)).length - goneRows.length - answered.length;
+  const goneAt = answered.length === 0 && goneRows.length > 0 ? rows.indexOf(goneRows[0]!) + 1 : 0;
   const locked = saving || finished !== undefined;
 
   const save = async () => {
@@ -128,6 +161,11 @@ export function SaveAnswers({
     const said = done.size > 0 ? `${countLabel(done.size, 'answer')} saved` : undefined;
     const forgetOnceLeft = () =>
       !isHere.current && onSaved(new Set([...done, ...answeredElsewhere]));
+    if (missed === 0 && isHere.current && goneRows.length > 0) {
+      setSaving(false);
+      setSaved(new Set());
+      return onSaved(done);
+    }
     if (missed === 0) {
       if (isHere.current && answeredElsewhere.size === 0) return onDone(latest, said);
       setSaving(false);
@@ -144,7 +182,7 @@ export function SaveAnswers({
     setFailed(refused);
     const title = `Couldn't save ${countLabel(missed, 'answer')}`;
     report(problem, {
-      said: withoutMatch.size === missed ? MATCH_GONE : `${title}. Try again.`,
+      said: `${title}. Try again.`,
       away: {title, description: 'Open the import to answer again.'},
     });
     onSaved(done);
@@ -155,6 +193,7 @@ export function SaveAnswers({
     const answer = answerTo(row, answers);
     if (saved.has(row.id)) return 'Saved';
     if (elsewhere.has(row.id)) return ALREADY_ANSWERED;
+    if (isMatchGone(row, answers)) return MATCH_GONE;
     if (answer && failed.has(row.id)) return 'Not saved';
     return answerWords(row, answer);
   };
@@ -163,18 +202,41 @@ export function SaveAnswers({
     ...answerRoom(row),
     'Saved',
     'Not saved',
+    MATCH_GONE,
     ALREADY_ANSWERED,
   ];
 
+  const message = () => {
+    if (goneAt > 0 && !saving)
+      return <MatchesGone names={goneRows.map(({row}) => fileRowName(row))} />;
+    return failure.failed && failure.inPlace.text;
+  };
+  const said = message();
+
   const buttonWords = () => {
     if (finished) return 'Back to the import';
+    if (goneAt > 0) return 'Answer again';
     return answered.length === 0 ? 'Save answers' : `Save ${countLabel(answered.length, 'answer')}`;
+  };
+
+  const press = () => {
+    if (finished) return onDone(finished.summary);
+    if (goneAt > 0) return onQuestion(goneAt);
+    void save();
+  };
+
+  const outcome = finished && finishedWords(saved.size, elsewhere.size);
+
+  const progressWords = () => {
+    if (outcome) return `${outcome.title}. ${outcome.description}`;
+    if (saved.size > 0) return `${countLabel(saved.size, 'answer')} saved`;
+    return saving && 'Saving…';
   };
 
   return (
     <ImportFrame
-      title='Save your answers'
-      description='Check your answers before you save them.'
+      title={outcome?.title ?? 'Save your answers'}
+      description={outcome?.description ?? 'Check your answers before you save them.'}
       body={
         <>
           <RowList label='Your answers'>
@@ -186,7 +248,10 @@ export function SaveAnswers({
                   detail={
                     <FigureRoom longest={{text: amountOf(row.row)}}>
                       <MoneyWords size='detail'>
-                        {`${formatBankTransactionCompactDate(fileRowDate(row.row))} · ${amountOf(row.row)}`}
+                        {dotted([
+                          formatBankTransactionCompactDate(fileRowDate(row.row)),
+                          amountOf(row.row),
+                        ])}
                       </MoneyWords>
                     </FigureRoom>
                   }
@@ -194,7 +259,9 @@ export function SaveAnswers({
                     <span
                       className={cn(
                         'text-right text-detail',
-                        stateOf(row) === 'Not saved' ? 'text-negative' : 'text-ink-soft',
+                        [MATCH_GONE, 'Not saved'].includes(stateOf(row))
+                          ? 'text-negative'
+                          : 'text-ink-soft',
                       )}
                     >
                       <HoldRoom as='text' room={roomOf(row)}>
@@ -214,28 +281,27 @@ export function SaveAnswers({
             </p>
           )}
           <p role='status' className='sr-only'>
-            {saving && saved.size === 0
-              ? 'Saving…'
-              : saved.size > 0 && `${countLabel(saved.size, 'answer')} saved`}
+            {progressWords()}
           </p>
           <LoadedListEnd shown={shown} total={rows.length} onMore={showMore} />
         </>
       }
-      holdsFoot
       foot={
         <>
-          <Button
-            locked={answered.length === 0 && !finished}
-            busy={saving}
-            busyLabel='Saving…'
-            failed={failure.failed && answered.length > 0}
-            onClick={() => (finished ? onDone(finished.summary) : void save())}
+          <StepAction
+            message={said ? {kind: 'failure', text: said} : null}
+            room={failure.inPlace.room}
           >
-            {buttonWords()}
-          </Button>
-          <div className='w-full text-center text-detail text-balance text-ink-quiet'>
-            <FailingLine failure={failure.inPlace}>{null}</FailingLine>
-          </div>
+            <Button
+              locked={answered.length === 0 && !finished && goneAt === 0}
+              busy={saving}
+              busyLabel='Saving…'
+              failed={failure.failed && answered.length > 0}
+              onClick={press}
+            >
+              {buttonWords()}
+            </Button>
+          </StepAction>
           <div
             className={cn(
               'flex w-full items-center justify-between gap-4',
