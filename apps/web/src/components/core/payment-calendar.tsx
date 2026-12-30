@@ -66,7 +66,7 @@ const LOW_ROW_REACH = {
   last: 'low-day-reach pointer-coarse:before:top-0',
 } as const;
 
-const TODAY = 'text-action group-aria-pressed/day:text-on-action';
+const TODAY = 'text-ink group-aria-pressed/day:text-on-action';
 
 function LateIcon() {
   return (

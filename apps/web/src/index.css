@@ -2302,7 +2302,7 @@
     content: '';
     position: absolute;
     inset: 0;
-    border: 1.5px solid var(--color-action);
+    border: 1.5px solid var(--color-ink-soft);
     border-radius: inherit;
     pointer-events: none;
   }
