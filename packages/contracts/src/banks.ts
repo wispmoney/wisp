@@ -315,7 +315,7 @@ export const BANK_LIST: readonly Bank[] = [
 		formats: ['camt053'],
 		exportSteps: {
 			website: [
-				'Log in to GLS Onlinebanking.',
+				'Log in to GLS Onlinebanking on the web.',
 				'Click "Banking&Verträge" (banking and contracts), then "Start".',
 				'Choose the account and open "Umsätze" (transactions).',
 				'Click the arrow icon ("Pfeil").',
@@ -333,7 +333,7 @@ export const BANK_LIST: readonly Bank[] = [
 		formats: [],
 		exportSteps: {
 			website: [
-				'Log in to online banking with your "Anmeldename" (login name) and PIN.',
+				'Log in to online banking on the web with your "Anmeldename" (login name) and PIN.',
 				'In the "Finanzstatus" (financial status), choose the account\'s "Umsatzabfrage" (transaction search).',
 				'Choose the period and export the transactions in the file type below.',
 			],
@@ -395,7 +395,7 @@ export const BANK_LIST: readonly Bank[] = [
 		formats: [],
 		exportSteps: {
 			website: [
-				'Log in to online banking with your access data and BestSign.',
+				'Log in to online banking on the web with your access data and BestSign.',
 				'Choose the account in the "Finanzübersicht" (financial overview).',
 				'Click "Filtern" (filter), set "Von" and "Bis" (from and to), then click "Anwenden" (apply).',
 				'Download the filtered transactions as CSV.',
@@ -898,7 +898,7 @@ export const BANK_LIST: readonly Bank[] = [
 		formats: [],
 		exportSteps: {
 			website: [
-				"In Santander internet banking, open the account's transactions.",
+				"Log in to Santander internet banking on the web and open the account's transactions.",
 				'Export them as CSV, up to three months at a time. The name of the button may differ.',
 			],
 			file: 'CSV',
