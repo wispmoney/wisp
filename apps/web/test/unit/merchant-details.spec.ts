@@ -54,7 +54,7 @@ test('a merchant with payments, refunds, income and uncounted transactions lists
     'Latest payment: 14 Oct 2026',
     'Refunded: €10.00',
     'Received: +€1,200.00',
-    'Not in totals: 2 transactions',
+    'Not in totals: 2\u00a0transactions',
   ]);
 });
 
@@ -89,7 +89,7 @@ test('the total says what it is, and a merchant outside every total says how man
   expect(merchantTotal(merchant({paymentCount: 1234, count: 1236}))).toEqual({
     text: '€90.40',
     isIncome: false,
-    caption: 'Spent across 1,234 payments since Oct 2025',
+    caption: 'Spent across 1,234\u00a0payments since Oct 2025',
     scope: 'All accounts and categories, all time',
   });
   const uncounted = merchant({
@@ -102,7 +102,7 @@ test('the total says what it is, and a merchant outside every total says how man
     excluded: {missingBaseAmount: 0, leftOutOrHidden: 3},
   });
   expect(merchantTotal(uncounted)).toMatchObject({
-    text: '3 transactions',
+    text: '3\u00a0transactions',
     caption: 'Not in totals · since Oct 2025',
   });
   expect(labels(uncounted)).toEqual([]);
@@ -132,9 +132,9 @@ test('statement names come most used first with a count of payments and refunds 
     }),
   );
   expect(names.map(({name, count, amount}) => [name, count, amount])).toEqual([
-    ['Shop B', '4 transactions', null],
-    ['Shop C', '2 transactions', '€15.00'],
-    ['Shop A', '1 transaction', '+€5.00'],
+    ['Shop B', '4\u00a0transactions', null],
+    ['Shop C', '2\u00a0transactions', '€15.00'],
+    ['Shop A', '1\u00a0transaction', '+€5.00'],
   ]);
 });
 

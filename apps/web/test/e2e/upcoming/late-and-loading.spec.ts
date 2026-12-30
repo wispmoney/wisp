@@ -361,7 +361,7 @@ for (const [currency, rate] of [
         });
       }
     await expect(calendarDay(page, '2026-11-12')).toHaveAccessibleName(
-      new RegExp(`Thursday 12 November, 1 bill, .*${(123456.78 * rate).toLocaleString('en-US')}`),
+      new RegExp(`Thursday 12 November, 1\\sbill, .*${(123456.78 * rate).toLocaleString('en-US')}`),
     );
   });
 

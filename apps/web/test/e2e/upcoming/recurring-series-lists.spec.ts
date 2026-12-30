@@ -57,10 +57,10 @@ test('lists the quarterly and yearly bills due within a year under Later, soones
 
   const listed = (name: string) => section(page, name).getByRole('listitem');
   await expect(listed('December')).toHaveText(
-    /^Example WaterQuarterly · 1 Dec€30\.00€10\.00 a month$/,
+    /^Example WaterQuarterly\s· 1 Dec€30\.00€10\.00 a month$/,
   );
   await expect(listed('March 2027')).toHaveText(
-    /^Example InsuranceYearly · 10 Mar.*€120\.00€10\.00 a month$/,
+    /^Example InsuranceYearly\s· 10 Mar.*€120\.00€10\.00 a month$/,
   );
   await listed('December').getByRole('button').click();
   await expect(detail(page)).toContainText('Example Water');

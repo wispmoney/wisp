@@ -9,6 +9,7 @@ import {
 import {format, isThisYear, parseISO} from 'date-fns';
 
 import {withoutIbans} from '@/utils/account-numbers';
+import {countLabel} from '@/utils/count-label';
 
 import {
   BANK_TRANSACTION_ACTIVITY_LABELS,
@@ -145,7 +146,7 @@ export const unbrokenDate = (day: string) =>
   formatBankTransactionCompactDate(day).replace(/ /g, '\u00a0');
 
 export const formatWaitingTransactions = (count: number, until: string) =>
-  `${count.toLocaleString()} ${count === 1 ? 'transaction' : 'transactions'} will be categorized from ${unbrokenDate(until)}`;
+  `${countLabel(count, 'transaction')} will be categorized from ${unbrokenDate(until)}`;
 
 export const formatWaitingTransaction = (until: string) =>
   `Will be categorized from ${unbrokenDate(until)}.`;

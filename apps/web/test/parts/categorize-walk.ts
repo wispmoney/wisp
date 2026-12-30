@@ -10,11 +10,11 @@ export function categorizeWalk(page: Page) {
   const suggested = root.getByRole('group', {name: 'Suggested categories', exact: true});
   return {
     root,
-    left: root.getByText(/^[\d,]+ transactions? left$/),
+    left: root.getByText(/^[\d,]+\stransactions? left$/),
     header,
     merchant: (name: string) => header.getByRole('heading', {name, exact: true}),
     amount: header.getByText(/^[-+].*\d$/),
-    payments: header.getByRole('button', {name: /^[\d,]+ payments?$/}),
+    payments: header.getByRole('button', {name: /^[\d,]+\spayments?$/}),
     payment: (name: string | RegExp) => root.getByRole('checkbox', {name}),
     alreadyIn: (category: string) =>
       root.getByRole('group', {name: `Already in ${category}`, exact: true}),

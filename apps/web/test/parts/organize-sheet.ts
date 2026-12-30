@@ -27,7 +27,7 @@ export function organizeSheet(page: Page) {
       rows
         .filter({has: page.locator('[data-tag-label]').getByText(name, {exact: true})})
         .getByRole('button'),
-    transactions: root.getByRole('link', {name: /^See [\d,]+ transactions?$/}),
+    transactions: root.getByRole('link', {name: /^See [\d,]+\stransactions?$/}),
     name: root.getByRole('textbox', {name: 'Name', exact: true}),
     color: (label: string) => root.getByRole('radio', {name: label, exact: true}),
     merge: button('Merge into another tag'),

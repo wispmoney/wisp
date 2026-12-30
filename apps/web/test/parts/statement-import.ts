@@ -8,7 +8,7 @@ export function statementImport(page: Page) {
   const addData = addDataPage(page);
   const {root: sheet} = addData;
   const importButton = sheet.getByRole('button', {
-    name: /^Import ([\d,]+ transactions?|this file|these files)$/,
+    name: /^Import ([\d,]+\stransactions?|this file|these files)$/,
   });
   const reminderDay = sheet.getByRole('button', {name: /^(Send on |Saving…)/});
   return {
@@ -29,7 +29,7 @@ export function statementImport(page: Page) {
         name: /^(Transactions in th(is file|ese files)|Imported transactions)$/,
       }),
       search: sheet.getByRole('searchbox', {name: 'Merchant, date or amount'}),
-      count: sheet.getByRole('status').filter({hasText: /^[\d,]+( of [\d,]+)? transactions?$/}),
+      count: sheet.getByRole('status').filter({hasText: /^[\d,]+( of [\d,]+)?\stransactions?$/}),
       rows: sheet
         .getByRole('list', {
           name: /^(Transactions in th(is file|ese files)|Imported transactions)$/,
@@ -51,16 +51,16 @@ export function statementImport(page: Page) {
     },
     wentTo: sheet.getByRole('list', {name: 'Went to'}).getByRole('listitem'),
     neverSent: {
-      way: sheet.getByRole('button', {name: /^[\d,]+ transactions? (not added|removed)/}),
+      way: sheet.getByRole('button', {name: /^[\d,]+\stransactions? (not added|removed)/}),
       heading: sheet.getByRole('heading', {
-        name: /^[\d,]+ transactions? (not added|removed)$/,
+        name: /^[\d,]+\stransactions? (not added|removed)$/,
       }),
       rows: sheet
-        .getByRole('list', {name: /^[\d,]+ transactions? (not added|removed)$/})
+        .getByRole('list', {name: /^[\d,]+\stransactions? (not added|removed)$/})
         .getByRole('listitem'),
       tick: (name: string | RegExp) => sheet.getByRole('checkbox', {name}),
       add: sheet.getByRole('button', {
-        name: /^(Add( back)? [\d,]+ transactions?|Adding( back)?…|Tick a transaction first)$/,
+        name: /^(Add( back)? [\d,]+\stransactions?|Adding( back)?…|Tick a transaction first)$/,
       }),
       again: sheet.getByRole('button', {name: 'Try again', exact: true}),
     },

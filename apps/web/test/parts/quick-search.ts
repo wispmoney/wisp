@@ -12,7 +12,7 @@ export function quickSearch(page: Page) {
     recent: group('Recent transactions'),
     transactions: group('Transactions'),
     results: layer.getByRole('link', {
-      name: /^See (all [\d,]+ transactions|results in Transactions)$/,
+      name: /^See (all [\d,]+\stransactions|results in Transactions)$/,
     }),
     status: layer.getByRole('status').first(),
   };

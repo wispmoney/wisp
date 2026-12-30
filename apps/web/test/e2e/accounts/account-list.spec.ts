@@ -487,7 +487,7 @@ test('keeps the account list usable at phone widths and with enlarged text', asy
 
     await accounts.main.getByRole('link', {name: 'Back to Home'}).click();
     await expect(page).toHaveURL('/');
-    await page.getByRole('link', {name: /^(Accounts|\d+ accounts?)/}).click();
+    await page.getByRole('link', {name: /^(Accounts|\d+\saccounts?)/}).click();
     await expect(row).toBeVisible();
     await accounts.main.getByRole('link', {name: 'Back to Home'}).click();
     await expect(page).toHaveURL('/');

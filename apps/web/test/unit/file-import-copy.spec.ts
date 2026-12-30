@@ -223,7 +223,7 @@ test('the date range names a month or year only once, and no year for days in th
 
 test('removing an import says how many transactions go', () => {
   expect(removeDescription({rowsAdded: 212}, {intoSyncedAccount: true})).toBe(
-    "This deletes the 212 transactions it added, and any changes you made to them. Any that bank sync has picked up since then are kept. This can't be undone.",
+    "This deletes the 212\u00a0transactions it added, and any changes you made to them. Any that bank sync has picked up since then are kept. This can't be undone.",
   );
   expect(removeDescription({rowsAdded: 1}, {intoSyncedAccount: false})).toBe(
     "This deletes the transaction it added, and any changes you made to it. This can't be undone.",
@@ -241,10 +241,10 @@ test('an import says in one line what it added, over how many calendar months', 
     dateFrom: '2026-08-31',
     dateTo: '2026-10-01',
   };
-  expect(summaryLine(summary)).toBe('214 transactions from 3 months');
-  expect(summaryLine({...summary, rowsAdded: 1, dateTo: '2026-08-31'})).toBe('1 transaction');
+  expect(summaryLine(summary)).toBe('214\u00a0transactions from 3 months');
+  expect(summaryLine({...summary, rowsAdded: 1, dateTo: '2026-08-31'})).toBe('1\u00a0transaction');
   expect(summaryLine({...summary, rowsAdded: 0, rowsAlreadyPresent: 4})).toBe(
-    'Nothing new, 4 transactions already in Wisp',
+    'Nothing new, 4\u00a0transactions already in Wisp',
   );
   expect(summaryLine({...summary, rowsAdded: 0, rowsDoubtful: 2})).toBe(
     'Nothing new until you answer',

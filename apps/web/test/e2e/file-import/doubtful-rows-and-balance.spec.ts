@@ -180,7 +180,7 @@ test.describe('possible duplicates and balances', () => {
     await expect(review.matches).toHaveCount(2);
     for (const match of await allOf(review.matches)) await expect(match).not.toBeChecked();
     await expect(review.match('Example Grocer Outlet')).toHaveAccessibleDescription(
-      /[-−]€23\.40 · 3 Oct · 2 days later/,
+      /[-−]€23\.40\s· 3 Oct\s· 2\sdays later/,
     );
     await expect(review.previous).toBeDisabled();
     await expect(review.same).toBeDisabled();
@@ -207,7 +207,7 @@ test.describe('possible duplicates and balances', () => {
     await expect(review.place).toHaveText('2 of 2');
     await expect(review.onlyMatch).toContainText('Example Refund');
     await expect(review.onlyMatch).toContainText('€12.00');
-    await expect(review.onlyMatch).toContainText(/2 Oct · same day$/);
+    await expect(review.onlyMatch).toContainText(/2 Oct\s· same day$/);
     await expect(review.matches).toHaveCount(0);
     await expect(review.same).toBeEnabled();
 
@@ -281,8 +281,8 @@ test.describe('possible duplicates and balances', () => {
       await expect(review.matchesFold).toHaveAttribute('aria-expanded', 'false');
       await review.matchesFold.click();
       await expect(review.decided).toHaveText([
-        /^Example Grocer1 Oct · Matched to Example Grocer Outlet on 3 Oct-€23.40$/,
-        /^Example Refund2 Oct · Kept as its own transaction€12.00$/,
+        /^Example Grocer1 Oct\s· Matched to Example Grocer Outlet on 3 Oct-€23.40$/,
+        /^Example Refund2 Oct\s· Kept as its own transaction€12.00$/,
       ]);
     };
     await expectMatches();

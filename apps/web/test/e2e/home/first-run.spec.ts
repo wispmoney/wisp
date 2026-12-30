@@ -405,7 +405,7 @@ test.describe('First run', () => {
     await expect(importedLine(page)).toHaveCount(0);
     await toDo(page).open();
     await expect(toDo(page).rows).toHaveText([
-      /^3 uncategorized transactions/,
+      /^3\suncategorized transactions/,
       /^Set an import reminder/,
     ]);
   });
@@ -559,7 +559,7 @@ test.describe('First run on an iPhone', () => {
     await expect(importedLine(page)).toHaveCount(0);
     await toDo(page).open();
     await expect(toDo(page).rows).toHaveText([
-      /^1 uncategorized transaction/,
+      /^1\suncategorized transaction/,
       /^Set an import reminder/,
       /^Add Wisp to your home screen/,
     ]);

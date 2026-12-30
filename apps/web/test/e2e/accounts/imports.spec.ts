@@ -421,7 +421,7 @@ test.describe('imports in Settings and on Accounts', () => {
     const dialog = addDataPage(page).root;
 
     await rows.nth(0).click();
-    await dialog.getByRole('button', {name: /^4 transactions not added/}).click();
+    await dialog.getByRole('button', {name: /^4\stransactions not added/}).click();
     await expect(dialog).toContainText("so they weren't added");
     await addDataPage(page).leave();
 
@@ -589,7 +589,7 @@ test.describe('imports in Settings and on Accounts', () => {
       await field.fill('99.5');
       await save.click();
       await expect(accounts.panelBalance).toHaveText('€99.50');
-      await expect(balance).toHaveText(/^BalanceEntered \d{1,2} [A-Z][a-z]{2}$/);
+      await expect(balance).toHaveText(/^BalanceEntered \d{1,2}\s[A-Z][a-z]{2}$/);
       await expect(balance).toBeFocused();
 
       await balance.click();

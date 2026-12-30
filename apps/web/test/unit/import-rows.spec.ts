@@ -59,8 +59,8 @@ describe('answers about possible duplicates', () => {
 
   test('the days between two payments are counted from the one in the file', () => {
     expect(dayGap('2026-06-02', '2026-06-02')).toBe('same day');
-    expect(dayGap('2026-06-03', '2026-06-02')).toBe('1 day later');
-    expect(dayGap('2026-05-30', '2026-06-02')).toBe('3 days earlier');
+    expect(dayGap('2026-06-03', '2026-06-02')).toBe('1\u00a0day later');
+    expect(dayGap('2026-05-30', '2026-06-02')).toBe('3\u00a0days earlier');
     expect(dayGap(null, '2026-06-02')).toBeNull();
   });
 

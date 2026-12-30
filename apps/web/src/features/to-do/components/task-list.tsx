@@ -126,7 +126,7 @@ function TaskWords({
           {...row}
           icon={<FileUp />}
           title={`Add your ${task.name} statement`}
-          detail={`Last imported ${task.days.toLocaleString()} days ago`}
+          detail={`Last imported ${countLabel(task.days, 'day')} ago`}
           action={{label: 'Add', press: {onClick: onImport}}}
         />
       );

@@ -145,8 +145,8 @@ test.describe('what stays in place after an import, against a mocked API', () =>
       const places = async () =>
         Promise.all([...[0, 1, 2, 3, 4].map((at) => neverSent.rows.nth(at)), button].map(boxOf));
       const before = await places();
-      await neverSent.tick(/^Example Pocket 3 transactions/).click();
-      await expect(neverSent.add).toHaveText(/Add 3 transactions/);
+      await neverSent.tick(/^Example Pocket 3\stransactions/).click();
+      await expect(neverSent.add).toHaveText(/Add 3\stransactions/);
       expect(layoutShifts(before, await places())).toEqual([]);
       const {x, y, width: across, height} = await boxOf(neverSent.add);
       await page.mouse.click(x + across / 2, y + height / 2);

@@ -364,7 +364,7 @@ test('an import whose transactions have all left it says so and leads to Transac
   await expect(
     files.sheet.getByRole('heading', {name: 'No transactions left in this import'}),
   ).toBeVisible();
-  await expect(files.sheet.getByText(/^It added 12 transactions\./)).toBeVisible();
+  await expect(files.sheet.getByText(/^It added 12\stransactions\./)).toBeVisible();
   await expect(files.rowList.search).toHaveCount(0);
   expect(await boxOf(button)).toEqual(place);
   await files.sheet.getByRole('link', {name: 'Open Transactions'}).click();

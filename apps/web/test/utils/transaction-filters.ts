@@ -7,7 +7,7 @@ import {animationsSettled} from './layout';
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export const uncategorizedChip = (page: Page) =>
-  page.getByRole('button', {name: /^[\d,]+ uncategorized$/});
+  page.getByRole('button', {name: /^[\d,]+\suncategorized$/});
 
 export async function showUncategorized(page: Page) {
   await uncategorizedChip(page).click();

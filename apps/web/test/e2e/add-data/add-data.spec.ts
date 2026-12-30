@@ -153,7 +153,7 @@ test.describe('Add data', () => {
     await expect(files.checkHeading).toBeVisible();
     await files.confirm();
     await expect(sheet.getByRole('heading', {name: 'Statement imported'})).toBeVisible();
-    await expect(sheet.getByText(/^3 transactions/)).toBeVisible();
+    await expect(sheet.getByText(/^3\stransactions/)).toBeVisible();
     await sheet.getByRole('button', {name: 'Back to Accounts'}).click();
     await expect(sheet).toBeHidden();
     await expect(page).toHaveURL(/\/accounts$/);
@@ -170,7 +170,7 @@ test.describe('Add data', () => {
     const accounts = accountsPage(page);
     await expect(accounts.accounts).toHaveCount(1);
     await expect(accounts.accounts).toContainText('Imported');
-    await expect(accounts.main.getByText(/^Nothing after 10 Mar/)).toBeVisible();
+    await expect(accounts.main.getByText(/^Nothing after 10\sMar/)).toBeVisible();
     await expect(accounts.main.getByRole('button', {name: 'Add a newer statement'})).toBeVisible();
   });
 

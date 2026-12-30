@@ -366,7 +366,7 @@ for (const width of [390, 1280])
     await expectAccessible(page);
 
     await behind.getByRole('button', {name: 'Leave them out'}).click();
-    await expect(scopeBand).toHaveText(/^4 accounts chosen\s*Show all accounts$/);
+    await expect(scopeBand).toHaveText(/^4\saccounts chosen\s*Show all accounts$/);
     await expect(showAll).toBeFocused();
     expect(await toChart()).toBeCloseTo(before, 0);
     await page.getByRole('button', {name: '4 accounts chosen'}).click();

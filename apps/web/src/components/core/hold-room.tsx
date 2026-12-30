@@ -4,12 +4,11 @@ import {cn} from '@/utils/cn';
 
 type Words = string | readonly string[];
 
-const breaksBetween = (words: Words) => [words].flat().join('\u200b');
-
 type HoldRoomProps =
   | {as?: 'block'; room: ReactNode[]; align?: 'fill' | 'end'; children: ReactNode}
   | {as: 'text'; room: Words[]; align?: undefined; children: ReactNode};
 
+const WHOLE_PART = 'inline-block max-w-full wrap-break-word';
 const ALIGN = {fill: 'grid-cols-1', end: 'ml-auto justify-items-end'} as const;
 
 export function HoldRoom({children, ...props}: HoldRoomProps) {
@@ -18,12 +17,15 @@ export function HoldRoom({children, ...props}: HoldRoomProps) {
       <span className='grid *:col-start-1 *:row-start-1'>
         <span className='min-w-0'>{children}</span>
         {props.room.map((words, i) => (
-          <span
-            key={i}
-            aria-hidden
-            data-words={breaksBetween(words)}
-            className='invisible after:content-[attr(data-words)]'
-          />
+          <span key={i} aria-hidden className='invisible'>
+            {[words].flat().map((part, at) => (
+              <span
+                key={at}
+                data-words={part}
+                className={cn('after:content-[attr(data-words)]', at > 0 && WHOLE_PART)}
+              />
+            ))}
+          </span>
         ))}
       </span>
     );

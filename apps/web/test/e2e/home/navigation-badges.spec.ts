@@ -94,7 +94,7 @@ test('a bank with a sync problem whose consent ends soon leads with reconnecting
   });
   await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', []);
   await page.goto('/accounts');
-  await expect(page.getByRole('main').getByText(/^Access ends in 3 days/)).toHaveCount(1);
+  await expect(page.getByRole('main').getByText(/^Access ends in 3\sdays/)).toHaveCount(1);
 });
 
 for (const {name, banks, label, dots} of [
@@ -193,7 +193,7 @@ test("on a phone, the dock counts what is uncategorized and Home's balance opens
   const dock = page.getByRole('navigation', {name: 'Primary'});
   await expect(dock.getByRole('link', {name: 'Transactions, 3 uncategorized'})).toBeVisible();
   const accounts = home(page).phoneBalance;
-  await expect(accounts).toHaveAccessibleName(/^1 account · 5 Nov €24,300\.00$/);
+  await expect(accounts).toHaveAccessibleName(/^1\saccount\s· 5\sNov €24,300\.00$/);
   await accounts.click();
   await expect(page).toHaveURL(/\/accounts/);
 });
