@@ -1,7 +1,7 @@
 import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
 import {expect, test, transactionDetails, transactionList} from '../../fixtures';
-import {boxOf, pageScroller} from '../../utils/layout';
+import {atTextSize, boxOf, linesOf, pageScroller} from '../../utils/layout';
 import {chooseCategory} from '../../utils/transaction-details';
 
 type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
@@ -62,6 +62,7 @@ test('links the other side of an exchange both ways', async ({page, bankData}) =
   await expect(details.root.getByText('In totals', {exact: true})).toHaveCount(0);
   await expect(details.inTotals).toHaveCount(0);
   await expect(details.otherSide).toHaveText('Other sideDollars · +$92.00');
+  await expect(details.otherSide.locator('bdi')).toHaveText('Dollars');
   const scroller = pageScroller(page);
   await expect(transactionList(page).rows.first()).toBeVisible();
   await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
@@ -75,6 +76,17 @@ test('links the other side of an exchange both ways', async ({page, bankData}) =
   await expect(details.otherSide).toHaveText('Other sideTravel · -€80.00');
   await details.otherSide.click();
   await expect(page).toHaveURL(new RegExp(`transactionId=${outgoing}`));
+
+  const starts: string[] = [];
+  for (const text of [150, 200])
+    for (const width of [250, 270, 290, 310, 330, 350, 370, 390]) {
+      await page.setViewportSize({width, height: 844});
+      await atTextSize(page, text, async () => {
+        for (const line of [details.facts, details.otherSide])
+          starts.push(...(await linesOf(line)).map((words) => words[0]));
+      });
+    }
+  expect(starts).not.toContain('·');
 });
 
 test('an exchange whose category was set by hand shows it, and the category can be changed', async ({

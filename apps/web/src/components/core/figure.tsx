@@ -37,7 +37,7 @@ export function Figure({
 }
 
 // Intl.NumberFormat: puts a no-break space, or nothing, between a currency and its amount.
-const MONEY = /([^ ]*[\p{Sc}\u00a0\u202f][^ ]*)/u;
+const MONEY = /([^ ]*(?:[\p{Sc}\u202f]|[A-Z]{3}\u00a0|\u00a0[A-Z]{3})[^ ]*)/u;
 
 export function MoneyWords({size, children}: {size: keyof typeof LOOK; children: string}) {
   return children.split(MONEY).map((part, i) =>

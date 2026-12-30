@@ -741,7 +741,7 @@ test.describe('on a touch phone', () => {
     const last = await addWaiting('Example Waiting Last', '2027-03-01');
     await openList(page, '/transactions?waiting=true');
     await page.setViewportSize({width: 390, height: 844});
-    await expect(row('Example Waiting Last').line).toHaveText(/^Waiting( · |$)/);
+    await expect(row('Example Waiting Last').line).toHaveText(/^Waiting(\s· |$)/);
     await expectNoHorizontalOverflow(page);
     const bulk = bulkEditing(page);
     await bulk.start();

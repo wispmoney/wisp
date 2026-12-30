@@ -1,10 +1,11 @@
 import {BANK_CONNECTION_ERROR_COPY, type ErrorCopy, INVALID_REQUEST_CODE} from '@wisp/contracts';
 
 import {errorCode} from '@/utils/api';
+import {dotted} from '@/utils/dotted';
 
 import {AccountGoneError} from '../api/use-set-account-balance';
 
-export const ADD_BALANCE = 'No balance yet · Add balance';
+export const ADD_BALANCE = dotted(['No balance yet', 'Add balance']);
 export const BALANCE_HELP = 'Earlier balances are worked out from your transactions.';
 
 export function balanceLabel(accountName: string) {

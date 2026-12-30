@@ -7,6 +7,7 @@ import {
   resolveBankTransactionDisplayTitle,
 } from '@/features/banking/utils/formatters';
 import {countLabel} from '@/utils/count-label';
+import {dotted} from '@/utils/dotted';
 
 import type {CategorizeList} from '../../api/every-transaction';
 import {type Place, type Walk, paymentsSkipped, whereItWent} from '../../utils/categorize-walk';
@@ -72,7 +73,7 @@ export function Done({
                 .map(([place, count]) =>
                   step.payments.length === 1 && places.length === 1 && count === 1
                     ? nameOf(place)
-                    : `${nameOf(place)} · ${countLabel(count, 'payment')}`,
+                    : dotted([nameOf(place), countLabel(count, 'payment')]),
                 )
                 .join(', ')}
               onClick={() => onStep(at)}

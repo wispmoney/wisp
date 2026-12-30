@@ -20,6 +20,7 @@ import {useIsOnline} from '@/hooks/use-connection';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {formatCount} from '@/utils/count';
 import {countLabel} from '@/utils/count-label';
+import {DOT} from '@/utils/dotted';
 import {signedAmount} from '@/utils/format-currency';
 import {groupBy} from '@/utils/group-by';
 
@@ -77,7 +78,8 @@ export function ReviewStep({
   return (
     <div className='flex flex-col gap-5' inert={busy || undefined}>
       <ChosenCategory category={category}>
-        {resolveBankTransactionDisplayTitle(transaction)} ·{' '}
+        <bdi>{resolveBankTransactionDisplayTitle(transaction)}</bdi>
+        {DOT}
         {formatBankTransactionDate(transaction.date)}
       </ChosenCategory>
       <EffectPreview effect={effect} />
@@ -116,7 +118,8 @@ export function ReviewStep({
                 >
                   <span className='flex min-w-0 flex-wrap items-baseline justify-between gap-x-3'>
                     <span className='min-w-0 wrap-anywhere'>
-                      {shortDate(row.date, true)} ·{' '}
+                      {shortDate(row.date, true)}
+                      {DOT}
                       {row.category ? formatBankTransactionCategory(row.category) : 'Uncategorized'}
                     </span>
                     <span className='ml-auto whitespace-nowrap tabular-nums'>

@@ -538,7 +538,7 @@ test('Amount shows no error for a number on its way to an amount, one at once fo
   await atLeast.pressSequentially('.5', {delay: 40});
   await atLeast.fill('25.');
   await atMost.pressSequentially('300', {delay: 40});
-  await expect(filters.show).toHaveText(/^Show [\d,]+ transactions?$/);
+  await expect(filters.show).toHaveText(/^Show [\d,]+\stransactions?$/);
   await expect(filters.show).toBeEnabled();
   expect(await page.evaluate(() => Reflect.get(window, 'amountErrors') as number)).toBe(0);
 

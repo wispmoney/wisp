@@ -16,6 +16,7 @@ import {
   unbrokenDate,
 } from '@/features/banking/utils/formatters';
 import {categoryOf} from '@/features/banking/utils/transaction-lines';
+import {dotted} from '@/utils/dotted';
 import {formatMoney} from '@/utils/money';
 
 import {transactionCount} from './lines';
@@ -209,6 +210,6 @@ const EVERY_MONTH = Array.from({length: 12}, (_, month) =>
 );
 
 export const RECURRING_ROOM = {
-  words: 'Monthly · Next expected 28 Sep 2026',
-  room: EVERY_MONTH.map((date) => `Every 4 weeks · Next expected ${date}`),
+  words: dotted(['Monthly', 'Next expected 28 Sep 2026']),
+  room: EVERY_MONTH.map((date) => dotted(['Every 4 weeks', `Next expected ${date}`])),
 };

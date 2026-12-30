@@ -18,6 +18,7 @@ import {
 } from '@/features/banking/utils/formatters';
 import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import {countLabel} from '@/utils/count-label';
+import {dotted} from '@/utils/dotted';
 import {unlessHidden} from '@/utils/hidden-amounts';
 import {centsMoney, toCents} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
@@ -104,12 +105,10 @@ function Nearby({
   const {items, longest} = useListedAmounts(nearby?.shown ?? [], useKnownCurrency());
   const noteOf = (payment: BankTransaction, index: number) => {
     const before = nearby?.shown[index + 1] ?? nearby?.below;
-    return [
+    return dotted([
       payment.id === transaction.id && 'This one',
       !ofMerchant && !nearby?.hasGap && before && changeFrom(payment, before),
-    ]
-      .filter(Boolean)
-      .join(' · ');
+    ]);
   };
   const press = (id: string, event: MouseEvent) => {
     if (opensNewTab(event)) return;
