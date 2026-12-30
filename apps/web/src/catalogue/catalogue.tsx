@@ -2130,6 +2130,7 @@ export function Catalogue() {
                 data-sample='chip'
                 label='Groceries'
                 name='category'
+                opener='chosen-category'
                 onEdit={() => undefined}
                 onRemove={() => undefined}
               />
