@@ -134,6 +134,11 @@ test.describe('over a list', () => {
     await expectSize(page, FULL);
   });
 
+  test('one quick flick down shrinks the dock', async ({page}) => {
+    await scrollInSteps(page, [300]);
+    await expectSize(page, SMALL);
+  });
+
   test('a list that grows or shrinks leaves the dock as it is, until the page is near its top', async ({
     page,
   }) => {
