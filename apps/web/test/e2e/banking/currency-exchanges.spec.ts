@@ -76,17 +76,28 @@ test('links the other side of an exchange both ways', async ({page, bankData}) =
   await expect(details.otherSide).toHaveText('Other sideTravel · -€80.00');
   await details.otherSide.click();
   await expect(page).toHaveURL(new RegExp(`transactionId=${outgoing}`));
-
-  const starts: string[] = [];
-  await atTextSize(page, 200, async () => {
-    for (const width of [250, 290, 330, 370]) {
-      await page.setViewportSize({width, height: 844});
-      for (const line of [details.facts, details.otherSide])
-        starts.push(...(await linesOf(line)).map((words) => words[0]));
-    }
-  });
-  expect(starts).not.toContain('·');
 });
+
+for (const text of [150, 200])
+  test(`at ${text}% text, no line of an exchange starts with the dot between two facts`, async ({
+    page,
+    bankData,
+  }) => {
+    const {outgoing} = await createExchanges(bankData);
+    await page.goto(`/transactions?transactionId=${outgoing}`);
+    const details = transactionDetails(page);
+    await expect(details.facts).toContainText('16 Aug 2026');
+    await expect(details.otherSide).toHaveText('Other sideDollars · +$92.00');
+    const starts: string[] = [];
+    await atTextSize(page, text, async () => {
+      for (const width of [250, 270, 290, 310, 330, 350, 370, 390]) {
+        await page.setViewportSize({width, height: 844});
+        for (const line of [details.facts, details.otherSide])
+          starts.push(...(await linesOf(line)).map((words) => words[0]));
+      }
+    });
+    expect(starts).not.toContain('·');
+  });
 
 test('an exchange whose category was set by hand shows it, and the category can be changed', async ({
   page,
