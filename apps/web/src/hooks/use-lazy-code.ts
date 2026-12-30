@@ -65,13 +65,20 @@ export function lazyCode<Code>(importCode: () => Promise<Code>): LazyCode<Code> 
 const reloadMark = (error: unknown) => `tanstack_router_reload:${(error as Error).message}`;
 
 let reloadCheck: Promise<void> | undefined;
+const asking: (() => boolean)[] = [];
 
-const reloadIfServerAnswers = (error: unknown, isWanted: () => boolean) =>
-  (reloadCheck ??= serverAnswers().then((answers) => {
-    if (answers && isWanted() && writeStorage('session', reloadMark(error), '1'))
-      window.location.reload();
+export function reloadIfServerAnswers(
+  error: unknown,
+  isWanted: () => boolean,
+  {isPress = false} = {},
+) {
+  asking.push(() => isWanted() && (writeStorage('session', reloadMark(error), '1') || isPress));
+  return (reloadCheck ??= serverAnswers().then((answers) => {
+    const wanting = asking.splice(0).filter((mayReload) => answers && mayReload());
+    if (wanting.length > 0) window.location.reload();
     else reloadCheck = undefined;
   }));
+}
 
 export function useLazyCode<Code>(
   code: LazyCode<Code>,
@@ -101,7 +108,9 @@ export function useLazyCode<Code>(
   }, [reloadsItself, isNeeded, error, code]);
   const retry = useCallback(async () => {
     if (await code.load()) return;
-    await reloadIfServerAnswers(code.now().error, () => needed.current && !code.now().content);
+    await reloadIfServerAnswers(code.now().error, () => needed.current && !code.now().content, {
+      isPress: true,
+    });
   }, [code]);
   if (content !== undefined) return {content};
   return error === undefined ? {} : {failure: {error, retry}};
