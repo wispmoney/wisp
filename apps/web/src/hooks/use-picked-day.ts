@@ -4,7 +4,7 @@ import {type Kept, useKeepInEntry, useShownEntry} from './use-shown-entry';
 
 type Day = string | undefined;
 
-const dayAlone = (day: Day): Kept => ({search: {day}});
+const dayAlone = (day: Day): Kept => ({search: {day}, usesPage: true});
 
 export function usePickedDay(savedDay: Day, keptWith = dayAlone) {
   const keep = useKeepInEntry();

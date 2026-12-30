@@ -1,9 +1,18 @@
 import type {Page} from '@playwright/test';
 
 import {HOME_NOW, standingOutHome} from '../../data/home-bank-data.data';
-import {accountsPage, expect, home, merchantPanel, test} from '../../fixtures';
+import {
+  accountsPage,
+  bulkEditing,
+  expect,
+  home,
+  merchantPanel,
+  openQuickSearch,
+  sortMenu,
+  test,
+} from '../../fixtures';
 import {transactionDetails} from '../../parts/transaction-details';
-import {boxOf, expectLoaded, layoutShifts} from '../../utils/layout';
+import {boxOf, expectLoaded, layoutShifts, swipeDrawerDown} from '../../utils/layout';
 import {allRecurring, detail, row as seriesRow} from '../../utils/upcoming';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -273,3 +282,155 @@ for (const width of [390, 1440])
     await expect(opened.root).toHaveCount(0);
     await expect(other).toHaveURL('/transactions');
   });
+
+test('on a phone, dragging down details opened from other details closes them all', async ({
+  page,
+  bankData,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', "needs Chromium's touch input");
+  await page.setViewportSize({width: 390, height: 700});
+  await bankData(standingOutHome());
+  await openHome(page);
+  const row = latestGym(page);
+  await row.click();
+  const details = transactionDetails(page);
+  await details.merchant.click();
+  const merchant = merchantPanel(page);
+  await expect(merchant.back).toBeVisible();
+  await swipeDrawerDown(page, merchant.root);
+  await expect(page).toHaveURL('/');
+  await expect(row).toBeFocused();
+});
+
+test.describe('in a wide window', () => {
+  test.use({viewport: {width: 1440, height: 900}});
+
+  for (const start of ['/', '/trends?view=balance'])
+    test(`a merchant found by quick search on ${start} closes back to it`, async ({
+      page,
+      bankData,
+    }) => {
+      await bankData(standingOutHome());
+      await page.clock.setFixedTime(HOME_NOW);
+      await page.goto(start);
+      await expectLoaded(page.getByRole('main'));
+      const {layer, merchants} = await openQuickSearch(page);
+      await page.keyboard.type('gym');
+      await merchants.getByRole('link', {name: /^Example Gym/}).click();
+      await expect(layer).toHaveCount(0);
+      const merchant = merchantPanel(page);
+      await expect(merchant.root).toBeVisible();
+      await expect(page).toHaveURL(/\/trends\?merchant=[\w-]+$/);
+      await merchant.close.click();
+      await expect(merchant.root).toHaveCount(0);
+      await expect(page).toHaveURL(start);
+    });
+
+  test('a transaction found by quick search opens over the filtered list, and closing it keeps the filter', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(standingOutHome());
+    await page.clock.setFixedTime(HOME_NOW);
+    await page.goto('/transactions?cashFlows=%5B%22INCOME%22%5D');
+    await expectLoaded(page.getByRole('main'));
+    const filtered = page.url();
+    const {layer, transactions} = await openQuickSearch(page);
+    await page.keyboard.type('gym');
+    await transactions
+      .getByRole('link', {name: /Example Gym/})
+      .first()
+      .click();
+    await expect(layer).toHaveCount(0);
+    const details = transactionDetails(page);
+    await expect(details.root).toBeVisible();
+    await expect(page).toHaveURL(/cashFlows=.+transactionId=/);
+    await details.close.click();
+    await expect(details.root).toHaveCount(0);
+    await expect(page).toHaveURL(filtered);
+  });
+
+  test('sorting the list beside details opened from Home keeps their steps, and closing them stays on the list', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(standingOutHome());
+    await openHome(page);
+    await latestGym(page).click();
+    const details = transactionDetails(page);
+    await details.merchant.click();
+    const merchant = merchantPanel(page);
+    await expect(merchant.back).toBeVisible();
+
+    const sort = sortMenu(page);
+    await sort.open();
+    await sort.order('Largest in first').click();
+    await expect(sort.root).toHaveCount(0);
+    await expect(page).toHaveURL(/sort=/);
+    await merchant.back.click();
+    await expect(details.facts).toContainText('3 Nov');
+    await expect(details.back).toHaveCount(0);
+    await expect(page).toHaveURL(/sort=/);
+
+    await details.merchant.click();
+    await expect(merchant.back).toBeVisible();
+    await merchant.close.click();
+    await expect(merchant.root).toHaveCount(0);
+    await expect(page).toHaveURL(/\/transactions\?.*sort=/);
+    await expect(page).not.toHaveURL(/transactionId|open=/);
+  });
+
+  for (const {what, use, left} of [
+    {
+      what: 'range of the balance',
+      use: (page: Page) => {
+        const {balanceRange, total} = accountsPage(page);
+        return balanceRange(total).getByRole('tab', {name: '3 months'}).click();
+      },
+      left: /\/accounts\?range=[^&]+$/,
+    },
+    {
+      what: 'day on the balance line',
+      use: async (page: Page) => {
+        const {balanceLine, total} = accountsPage(page);
+        await balanceLine(total).press('ArrowLeft');
+        await page.keyboard.press('Tab');
+      },
+      left: /\/accounts\?day=[^&]+$/,
+    },
+  ])
+    test(`choosing another ${what} beside an account opened from Trends makes Close stay on Accounts`, async ({
+      page,
+      bankData,
+    }) => {
+      await bankData(standingOutHome());
+      await page.clock.setFixedTime(HOME_NOW);
+      await page.goto('/trends?view=balance');
+      await page.getByRole('region', {name: 'By account'}).getByRole('link').first().click();
+      const {panel, closePanel} = accountsPage(page);
+      await expect(panel).toBeVisible();
+      await use(page);
+      await expect(page).toHaveURL(/(range|day)=/);
+      await closePanel.click();
+      await expect(panel).toHaveCount(0);
+      await expect(page).toHaveURL(left);
+    });
+
+  test('Select transactions beside details opened from Home closes them and selects on the list', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(standingOutHome());
+    await openHome(page);
+    await latestGym(page).click();
+    const details = transactionDetails(page);
+    await expect(details.root).toBeVisible();
+    const bulk = bulkEditing(page);
+    await bulk.start();
+    await expect(details.root).toHaveCount(0);
+    await expect(page).toHaveURL(/\/transactions/);
+    await expect(page).not.toHaveURL(/transactionId/);
+    await expect(bulk.cancel).toBeFocused();
+  });
+});

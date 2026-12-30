@@ -35,7 +35,7 @@ export function useUpcomingAddress(search: RecurringSearch) {
         replace: true,
         resetScroll: false,
         search: (prev) => ({...prev, ...next}),
-        state: ({details}) => ({details}),
+        details: 'kept',
       }),
     [changePage],
   );
@@ -63,12 +63,10 @@ export function useUpcomingAddress(search: RecurringSearch) {
       replace: isOpen,
       resetScroll: false,
       search: (prev) => ({...prev, ...NO_PANEL, ...own, open: undefined}),
-      state: {
-        details: fromOwnList(router.history.location.state, isOpen, {
-          kind: own.view ? 'allRecurring' : 'recurring',
-          search: own,
-        }),
-      },
+      details: fromOwnList(router.history.location.state, isOpen, {
+        kind: own.view ? 'allRecurring' : 'recurring',
+        search: own,
+      }),
     });
 
   const openSeries = (key: string, button: HTMLElement) => {

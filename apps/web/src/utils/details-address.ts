@@ -1,4 +1,5 @@
 import {MERCHANT_GROUP_ID_PATTERN, RECURRING_SERIES_KEY_PATTERN} from '@wisp/contracts';
+import type {MouseEventHandler} from 'react';
 import {z} from 'zod';
 
 export type Search = Record<string, unknown>;
@@ -48,6 +49,12 @@ export const OWN_PAGES: Record<DetailsKind, OwnPage> = {
   },
   account: {to: '/accounts', parameter: 'accountId', name: 'Accounts', isId: isUuid},
 };
+
+type DetailsParameter = 'open' | 'transactionId' | 'merchant' | 'series' | 'accountId';
+
+export type OpensDetails =
+  | {onClick: MouseEventHandler<HTMLAnchorElement>}
+  | {onClick?: undefined; search?: {[parameter in DetailsParameter]?: undefined} | true};
 
 export type Details = {kind: DetailsKind; id: string};
 

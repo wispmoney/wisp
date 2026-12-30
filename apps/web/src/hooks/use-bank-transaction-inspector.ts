@@ -43,20 +43,22 @@ export function useBankTransactionInspector(shownId: string | undefined) {
       replace: isOpen,
       resetScroll: false,
       search: (prev) => ({...prev, transactionId, open: undefined}),
-      state: {
-        details: fromOwnList(router.history.location.state, isOpen, {
-          kind: 'transaction',
-          search: {transactionId},
-        }),
-      },
+      details: fromOwnList(router.history.location.state, isOpen, {
+        kind: 'transaction',
+        search: {transactionId},
+      }),
     });
   };
 
-  const closeTransaction = (returnTo?: HTMLElement) => {
-    if (returnTo) transactionTriggerRef.current = returnTo;
+  const closeTransaction = (options?: {staysOnPage: boolean}) => {
     keepRowInView(ROWS, detailsOpener());
-    close(() => returnFocusTo(detailsOpener, {preventScroll: true}));
+    close(() => returnFocusTo(detailsOpener, {preventScroll: true}), options);
   };
 
-  return {openTransaction, closeTransaction, detailsOpener};
+  const closeToPick = (from: HTMLElement | undefined) => {
+    if (from) transactionTriggerRef.current = from;
+    closeTransaction({staysOnPage: true});
+  };
+
+  return {openTransaction, closeTransaction, closeToPick, detailsOpener};
 }

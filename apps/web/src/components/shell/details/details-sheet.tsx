@@ -106,6 +106,7 @@ export function DetailsSheet() {
       <HeadedLayer
         key={`${accountId} ${layer}`}
         headerRef={headerRef}
+        back={steps.back}
         open={open}
         title={TITLES[details.kind]}
         stepId={step}

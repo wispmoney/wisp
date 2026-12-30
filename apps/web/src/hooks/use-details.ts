@@ -13,6 +13,7 @@ import {
   type Search,
   detailsIn,
   nameOfDetails,
+  ownDetails,
   withoutSlash,
 } from '@/utils/details-address';
 import {fromOwnList, renamed, withoutDetails} from '@/utils/details-trail';
@@ -39,13 +40,17 @@ export function openingDetails(router: RegisteredRouter, next: NavigateOptions):
   const details = target && detailsIn(target.path, target.search);
   if (!details) return next;
   const {pathname, search: shown, state} = shownPage(router);
-  if (withoutSlash(target.path) === withoutSlash(pathname)) {
+  const over = {...withoutDetails(pathname, shown), ...target.search, open: undefined};
+  const isShownHere =
+    withoutSlash(target.path) === withoutSlash(pathname) &&
+    ownDetails(pathname, over)?.kind === details.kind;
+  if (isShownHere) {
     const isOpen = detailsIn(pathname, shown) !== undefined;
     const first = {kind: details.kind, search: target.search};
     return {
       ...next,
       replace: isOpen,
-      search: {...target.search, open: undefined},
+      search: over,
       state: {...(next.state as HistoryState), details: fromOwnList(state, isOpen, first)},
     } as NavigateOptions;
   }

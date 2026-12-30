@@ -132,10 +132,10 @@ function Ledger({searchParams: asked}: PageProps) {
   const wide = useWide();
   const today = useLocalDate();
   const transactionId = searchParams.transactionId;
-  const {openTransaction, closeTransaction, detailsOpener} =
+  const {openTransaction, closeTransaction, closeToPick, detailsOpener} =
     useBankTransactionInspector(transactionId);
   const [detailsHost, setDetailsHost] = useState<HTMLDivElement | null>(null);
-  useDetailsPlace({panel: detailsHost, opener: detailsOpener, close: closeTransaction});
+  useDetailsPlace({panel: detailsHost, opener: detailsOpener, close: () => closeTransaction()});
   const {
     pages,
     transactions,
@@ -203,7 +203,7 @@ function Ledger({searchParams: asked}: PageProps) {
     flushSync(selection.startEmpty);
     const cancel = cancelPicking.current!;
     cancel.focus();
-    if (transactionId) closeTransaction(cancel);
+    if (transactionId) closeToPick(cancel);
   };
   const sayTooMany = () =>
     notice(
@@ -214,7 +214,7 @@ function Ledger({searchParams: asked}: PageProps) {
     if (!picking) {
       pickingFrom.current = from ?? null;
       setHasPicked(true);
-      if (transactionId) closeTransaction(from);
+      if (transactionId) closeToPick(from);
     }
     const picked = selection.toggle(id, {range});
     if (picked === 0) endPicking();

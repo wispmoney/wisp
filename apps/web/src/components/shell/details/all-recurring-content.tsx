@@ -31,7 +31,7 @@ export function AllRecurringContent({slot, headerRef, onBack, onOpen}: DetailsCo
             replace: true,
             resetScroll: false,
             search: (previous) => ({...previous, ...next}),
-            state: ({details}) => ({details}),
+            details: 'kept',
           })
         }
         rows={{

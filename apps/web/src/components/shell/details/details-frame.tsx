@@ -39,11 +39,15 @@ export type DetailsContentProps = {
 
 export function HeadedLayer({
   headerRef,
+  back,
   ...layer
-}: Omit<LayerProps, 'field'> & {headerRef: RefObject<ShowHeader | null>}) {
+}: Omit<LayerProps, 'field' | 'dragCloses'> & {
+  headerRef: RefObject<ShowHeader | null>;
+  back: () => void;
+}) {
   const [header, setHeader] = useState<Header>();
   useImperativeHandle(headerRef, () => setHeader, []);
-  return <Layer {...layer} {...header} />;
+  return <Layer {...layer} {...header} dragCloses={header?.onBack === back} />;
 }
 
 export function DetailsSlot({onSlot}: {onSlot: (slot: HTMLElement | null) => void}) {

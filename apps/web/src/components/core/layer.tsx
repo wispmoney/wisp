@@ -44,6 +44,7 @@ export type LayerProps = {
   stepId?: string;
   onClose: () => void;
   onBack?: () => void;
+  dragCloses?: boolean;
   opener: Opener | (() => Opener);
   field?: HTMLElement | null;
   returnTo?: () => Opener | false;
@@ -303,6 +304,7 @@ export function Layer({
   stepId,
   onClose,
   onBack,
+  dragCloses = false,
   opener,
   field,
   returnTo,
@@ -367,6 +369,8 @@ export function Layer({
       return openerBox.current ?? new DOMRect();
     },
   };
+  const closesAll = (reason: string) =>
+    reason === 'close-press' || (dragCloses && reason === 'swipe');
   const change = ignoresNotices((next: boolean, details: ChangeDetails) => {
     if (next) return;
     if (isHeldKey(details.event)) return details.cancel();
@@ -374,7 +378,7 @@ export function Layer({
     const pressesOutside = presentation === 'popover' && details.reason === 'outside-press';
     const ownButton = pressesOutside ? openerOf(opener) : null;
     if (isWithin(ownButton, details.event)) details.cancel();
-    else if (onBack && details.reason !== 'close-press' && !isOver(ownButton, details.event)) {
+    else if (onBack && !closesAll(details.reason) && !isOver(ownButton, details.event)) {
       details.cancel();
       onBack();
     } else onClose();

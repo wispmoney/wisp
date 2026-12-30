@@ -36,7 +36,14 @@ export function fromOwnList(
   return {start: start?.isOwnPage ? start : undefined, first, below: []};
 }
 
-export const usedByPerson = ({first}: DetailsTrail): DetailsTrail => ({first, below: []});
+export const usedByPerson = (
+  {start, ...trail}: DetailsTrail,
+  {isReplaced}: {isReplaced: boolean},
+): DetailsTrail => ({
+  ...trail,
+  start: isReplaced && start?.isOwnPage ? start : undefined,
+  linked: trail.below.length,
+});
 
 export function renamed(
   path: string,

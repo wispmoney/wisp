@@ -84,13 +84,11 @@ export function useOpenedAccount(accountId: string | undefined, panel: HTMLEleme
     const isOpen = accountId !== undefined;
     void changePage({
       search: (prev) => ({...prev, accountId: id, join: undefined, open: undefined}),
-      state: {
-        details: fromOwnList(router.history.location.state, isOpen, {
-          kind: 'account',
-          search: {accountId: id},
-        }),
-        isAccountFromMix: from === 'mix',
-      },
+      details: fromOwnList(router.history.location.state, isOpen, {
+        kind: 'account',
+        search: {accountId: id},
+      }),
+      state: {isAccountFromMix: from === 'mix'},
       replace: isOpen,
       resetScroll: false,
     });
