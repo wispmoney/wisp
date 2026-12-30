@@ -2,7 +2,7 @@ import type {Locator, Page} from '@playwright/test';
 
 import {cashFlowBankData} from '../../data/home-bank-data.data';
 import {HOME_NOW} from '../../data/home-history.data';
-import {addDataPage, expect, statementImport, test} from '../../fixtures';
+import {addDataPage, expect, settingsDialog, statementImport, test} from '../../fixtures';
 import {atLargeText, atUsualText, boxOf} from '../../utils/layout';
 
 test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam'});
@@ -58,6 +58,11 @@ test.beforeEach(({page}) =>
 
 const PAGES: [name: string, path: string, part: (page: Page) => Locator][] = [
   ['Settings', '/settings/preferences', (page) => page.getByRole('heading', {name: 'Settings'})],
+  [
+    'Settings, the link back,',
+    '/settings/login',
+    (page) => settingsDialog(page).root.getByRole('button', {name: 'Home', exact: true}),
+  ],
   ['Help', '/help', (page) => page.getByRole('navigation', {name: 'On this page'})],
   ['the start of Add data', '/add-data', (page) => addDataPage(page).start],
   [

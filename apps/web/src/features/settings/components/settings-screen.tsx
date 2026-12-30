@@ -88,8 +88,13 @@ export function SettingsScreen() {
       <section aria-label='Settings' data-settings=''>
         <PageFrame className='mb-10' phoneRow={!wide && back}>
           {wide ? (
-            <>
-              {back}
+            <div>
+              <div
+                ref={pinsWhereItStarts}
+                className='sticky top-(--pinned-start) flex w-fit short:static'
+              >
+                {back}
+              </div>
               <div className={SETTINGS_COLUMNS}>
                 <div
                   ref={pinsWhereItStarts}
@@ -123,7 +128,7 @@ export function SettingsScreen() {
                   </div>
                 </div>
               </div>
-            </>
+            </div>
           ) : (
             <>
               <PageTitle ref={title} tabIndex={-1}>
