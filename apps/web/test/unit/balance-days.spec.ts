@@ -34,6 +34,7 @@ const trend = (
   baseCurrency: 'EUR',
   interval,
   periods,
+  knownDays: null,
   scope: reportScope(periods[0]?.start ?? null, periods[periods.length - 1]?.end ?? null),
 });
 

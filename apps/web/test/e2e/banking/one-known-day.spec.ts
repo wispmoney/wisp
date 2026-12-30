@@ -3,6 +3,7 @@ import {format, subDays} from 'date-fns';
 
 import {API_URL, accountsPage, expect, home, test} from '../../fixtures';
 import {holdRequests, mockBankRefresh} from '../../utils/api-mocks';
+import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 
 const daysAgo = (days: number) => format(subDays(new Date(), days), 'yyyy-MM-dd');
 const today = daysAgo(0);
@@ -64,6 +65,47 @@ test('a balance known since this week is drawn by day, without ranges that would
   await expect(balanceLine(total)).toHaveAttribute('aria-valuemax', '5');
   await expect(balanceRange(total)).toHaveCount(0);
 });
+
+for (const {what, today: now, days, line, ranges} of [
+  {
+    what: 'two statements of one month with days missing between them are drawn by day, without ranges',
+    today: '2026-11-25',
+    days: [
+      ['2026-11-02', '2026-11-05'],
+      ['2026-11-15', '2026-11-20'],
+    ],
+    line: 'Total balance at the end of each day',
+    ranges: 0,
+  },
+  {
+    what: 'a statement that starts before the daily range keeps its line and ranges',
+    today: '2026-12-15',
+    days: [['2026-09-10', '2026-09-16']],
+    line: 'Total balance at the end of each month',
+    ranges: 1,
+  },
+])
+  test(what, async ({page, freshAccount: _account}) => {
+    await page.clock.setFixedTime(new Date(`${now}T10:00:00Z`));
+    await importStatements(
+      page.request,
+      days.map(([first, last], index) =>
+        statementFile(
+          `statement-${index}.xml`,
+          camt053({
+            opening: `${index + 1}000.00`,
+            closing: `${index + 1}020.00`,
+            entries: [first, last].map((day) => ({amount: '10.00', day, info: 'Example Shop'})),
+          }),
+        ),
+      ),
+    );
+    await page.goto('/accounts');
+    const {total, balanceLine, balanceRange} = accountsPage(page);
+    await expect(balanceLine(total)).toHaveAccessibleName(line);
+    await expect(balanceRange(total)).toHaveCount(ranges);
+    await expect(total.getByText(ONE_DAY)).toHaveCount(0);
+  });
 
 test('on the first day of a month Home and Trends say when the line starts, and a finished day has none', async ({
   page,

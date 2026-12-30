@@ -120,7 +120,7 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 
 - **Accounts:** the total counts shown accounts, an account's line only itself. It is asked for alone, hidden or not, so no other account holds it back. Both go on after the last covered day to today (`afterCoveredDays=carryOn`), faint, so the line ends at the large figure. The dot stays on that day, also while a later one is read.
 - **Currency:** the one currency of every balance that isn't zero, at every point; otherwise the main one.
-- **One known day** draws no line (`TooFewPoints`); days within one month are drawn by day, without ranges.
+- **One known day** draws no line (`TooFewPoints`); days within one month are drawn by day, without ranges. The API's `knownDays` decides.
 - **Unknown:** a sum is unknown where one of its accounts is. One whose history starts later (`scope.newAccounts`) counts as nothing until then, with or without an exchange rate. A gap stays, also where the range starts in it.
 - **Day:** at rest the figure is today's; a read point gives its own day and balance. No amount stands beside a day without data: a carried point (`carriedFrom`) gives the last covered day and its balance, links to its transactions and starts no comparison.
 - **Change:** only between points that know the same accounts. Today's figure has one only if the line is in its currency and the last point knows every account in it.

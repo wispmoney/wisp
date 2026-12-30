@@ -119,6 +119,7 @@ export async function routeMockedBankApp(page: Page, baseURL: string | undefined
         baseCurrency: 'EUR',
         interval: 'month',
         periods: [],
+        knownDays: null,
         scope: reportScope(url.searchParams.get('from'), null),
       });
     if (url.origin === API_URL && url.pathname === '/bank-connections/coverage')

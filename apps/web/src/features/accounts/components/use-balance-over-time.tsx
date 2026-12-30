@@ -8,7 +8,6 @@ import {useGetBankBalanceTrend} from '@/features/banking/api/use-get-bank-balanc
 import {type LineWords, ReadingLine} from '@/features/banking/components/reading-line';
 import {DELTA, DeltaBone} from '@/features/banking/components/spending-comparison';
 import {TooFewPoints} from '@/features/banking/components/too-few-points';
-import {useWholeHistory} from '@/features/banking/hooks/use-has-line';
 import {useReadDay} from '@/features/banking/hooks/use-read-day';
 import {type BalanceRange, RANGE_TABS, trendWindow} from '@/features/banking/utils/balance-range';
 import {POINT_TABLES, balancesLineRoom, transactionsIn} from '@/features/banking/utils/line-room';
@@ -29,7 +28,6 @@ import {
   type CountedAccount,
   balanceReadings,
   lineLength,
-  mayBeShort,
 } from '../utils/balance-readings';
 import {
   BalanceChange,
@@ -87,18 +85,11 @@ export function useBalanceOverTime({
     onlyAccount,
     carriesOn: true,
   });
+  const daily = trendWindow('3m', today, startDay);
   const chosenTrend = trendIn(inRange);
-  const isAsked = chosenTrend !== undefined && mayBeShort(chosenTrend, counted, startDay);
-  const whole = useWholeHistory({isAsked, onlyAccount});
-  const lengthOf = () => {
-    const {byMonth, byDay} = whole;
-    if (!isAsked) return 'line';
-    if (byMonth.data && byDay.data) return lineLength(byMonth.data, byDay.data, counted);
-    return byMonth.isLoading || byDay.isLoading ? undefined : 'line';
-  };
-  const length = lengthOf();
+  const length = chosenTrend && lineLength(chosenTrend, {counted, startDay, dailyFrom: daily.from});
   const isByDay = length === 'by-day';
-  const {interval, from} = isByDay ? trendWindow('3m', today, startDay) : chosen;
+  const {interval, from} = isByDay ? daily : chosen;
   const byDay = useGetBankBalanceTrend(interval, from, today, today, {
     enabled: isByDay,
     onlyAccount,

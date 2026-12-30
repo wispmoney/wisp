@@ -8,7 +8,7 @@ import {
   withoutRate,
 } from '@/features/banking/utils/known-accounts';
 import {ownerMonthStart} from '@/features/banking/utils/owner-months';
-import {type ReadingDay, coveredPoints, lastCovered} from '@/features/banking/utils/reading-days';
+import {type ReadingDay, lastCovered} from '@/features/banking/utils/reading-days';
 import {toCents} from '@/utils/money';
 import {localDate} from '@/utils/month';
 
@@ -207,28 +207,14 @@ export const isKnownFromToday = (
 export type LineLength = 'line' | 'by-day' | 'one-day';
 
 export function lineLength(
-  byMonth: ScopedBankBalanceTrend,
-  byDay: ScopedBankBalanceTrend,
-  counted: CountedAccount[],
-): LineLength {
-  const months = coveredPoints(balanceReadings(byMonth, {counted}).days);
-  if (months.length > 1) return 'line';
-  const days = coveredPoints(balanceReadings(byDay, {counted}).days);
-  if (days.length > 1) return 'by-day';
-  const starts = byMonth.scope.newAccounts.map(({coveredFrom}) => coveredFrom);
-  const isOlder = days.length === 0 && months.some(({date}) => starts.some((from) => from < date));
-  return isOlder ? 'line' : 'one-day';
-}
-
-export function mayBeShort(
   trend: ScopedBankBalanceTrend,
-  counted: CountedAccount[],
-  startDay: number,
-) {
-  const {days} = balanceReadings(trend, {counted});
-  if (days.some(({known}) => !known)) return false;
-  const [first, ...later] = coveredPoints(days).map(({date}) => ownerMonthStart(date, startDay));
-  return first !== undefined && later.every((month) => month === first);
+  {counted, startDay, dailyFrom}: {counted: CountedAccount[]; startDay: number; dailyFrom: string},
+): LineLength {
+  if (balanceReadings(trend, {counted}).days.some(({lacksRate}) => lacksRate)) return 'line';
+  const {from, to} = trend.knownDays ?? {};
+  if (!from || !to || from === to) return 'one-day';
+  const isInOneMonth = ownerMonthStart(from, startDay) === ownerMonthStart(to, startDay);
+  return isInOneMonth && from >= dailyFrom ? 'by-day' : 'line';
 }
 
 export const hasLineOf = (trend: ScopedBankBalanceTrend, counted: CountedAccount[]) =>

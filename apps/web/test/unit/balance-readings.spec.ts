@@ -5,7 +5,6 @@ import {
   type CountedAccount,
   balanceReadings,
   lineLength,
-  mayBeShort,
 } from '../../src/features/accounts/utils/balance-readings';
 import {accountsTotal} from '../../src/features/banking/utils/account-groups';
 import {ownerMonthStart} from '../../src/features/banking/utils/owner-months';
@@ -40,6 +39,7 @@ const trend = (...periods: BankBalanceTrendPeriod[]): ScopedBankBalanceTrend => 
   baseCurrency: 'EUR',
   interval: 'month',
   periods,
+  knownDays: null,
   scope: {
     bankAccountIds: [...new Set(periods.flatMap(({accounts}) => accounts.map(({id}) => id)))],
     from: '2026-07-01',
@@ -533,19 +533,17 @@ test('the most a sentence can say is the balance now, or a larger change among i
   expect(balanceReadings(undefined, {counted}).mostToSay).toBe(0);
 });
 
-test('a line needs two known days: months first, else days, and one old month still counts', () => {
-  const counted = [holds('one', 'EUR')];
-  const known = (...ends: string[]) =>
-    trend(...ends.map((end) => period(end, '10.00', {one: has('10.00')})));
-  const since = (coveredFrom: string, answer: ScopedBankBalanceTrend) =>
-    withNew(answer, [{bankAccountId: 'one', coveredFrom}]);
-  const today = '2026-11-26';
-  expect(lineLength(known('2026-10-31', today), known(today), counted)).toBe('line');
-  expect(lineLength(known(today), known('2026-11-25', today), counted)).toBe('by-day');
-  expect(lineLength(since('2026-09-01', known(today)), known(today), counted)).toBe('one-day');
-  expect(lineLength(since('2025-03-02', known('2025-03-20')), known(), counted)).toBe('line');
-  expect(lineLength(since('2025-03-20', known('2025-03-20')), known(), counted)).toBe('one-day');
-  expect(mayBeShort(known('2026-11-20', today), counted, 1)).toBe(true);
-  expect(mayBeShort(known('2026-11-20', today), counted, 25)).toBe(false);
-  expect(mayBeShort(known('2026-10-31', today), counted, 1)).toBe(false);
+test('a line needs two known days, whichever range is loaded: days within one month are drawn by day, unless they start before the daily range', () => {
+  const lengthOf = (from: string, to: string, startDay = 1) =>
+    lineLength(
+      {...trend(period(to, '10.00', {one: has('10.00')})), knownDays: {from, to}},
+      {counted: [holds('one', 'EUR')], startDay, dailyFrom: '2026-08-27'},
+    );
+  expect(lengthOf('2026-11-26', '2026-11-26')).toBe('one-day');
+  expect(lengthOf('2025-03-20', '2025-03-20')).toBe('one-day');
+  expect(lengthOf('2026-11-02', '2026-11-20')).toBe('by-day');
+  expect(lengthOf('2026-11-02', '2026-11-20', 15)).toBe('line');
+  expect(lengthOf('2026-10-31', '2026-11-26')).toBe('line');
+  expect(lengthOf('2026-08-26', '2026-08-31')).toBe('line');
+  expect(lengthOf('2026-08-27', '2026-08-31')).toBe('by-day');
 });

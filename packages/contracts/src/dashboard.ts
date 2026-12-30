@@ -624,7 +624,15 @@ export type ScopedPeriodSpending = Omit<PeriodSpending, 'total'> & {
  * day. No period starts after that day, except with `afterCoveredDays=carryOn`. An account named alone has its own balances; a hidden one's are only in `accounts`, never in `total`; one whose
  * transactions were never fetched completely covers through its newest transaction or, when later, its balance's day.
  */
-export type ScopedBankBalanceTrend = BankBalanceTrend & {scope: ReportScope};
+export type ScopedBankBalanceTrend = BankBalanceTrend & {
+	/**
+	 * The first and the last day, whatever period is asked for, on which every balance counted by then is known, not after
+	 * the last day the accounts all cover; days between them can be unknown. Null when there is none. Without regard to
+	 * exchange rates. A hidden account's days count only when it is named alone.
+	 */
+	knownDays: DateRange | null;
+	scope: ReportScope;
+};
 
 export const CUSTOM_PERIOD_RANGE =
 	'A custom range needs a last day on or after its first. Other periods take no last day.';

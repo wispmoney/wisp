@@ -36,7 +36,7 @@ import {Repository, SelectQueryBuilder} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
 import {invalidRequest} from '@core/errors/wisp.error';
-import {addDays, earlierDate} from '@core/time/days';
+import {addDays, earlierDate, laterDate} from '@core/time/days';
 import {Account} from '@modules/account/account.entity';
 
 import {convertAmountSql, newestRatePairSql} from '../amount-conversion/bank-transaction-amount-conversion.utils';
@@ -68,7 +68,7 @@ import {
 	selectPeriodStart,
 } from '../transactions/bank-transaction-filters';
 import {sqlBalanceDay} from './balance-day-sql';
-import {BalanceStretchService} from './balance-stretch.service';
+import {type AccountStretch, BalanceStretchService} from './balance-stretch.service';
 import {
 	addTo,
 	formatCents,
@@ -88,6 +88,7 @@ import {
 	periodEndIn,
 	periodLength,
 } from './calendar';
+import {knownDays} from './known-days';
 import {
 	type ComparedStarts,
 	type Report,
@@ -137,6 +138,21 @@ function toTotals(row: TotalsRow) {
 	const income = BigInt(row.income);
 	return {spending: formatCents(spending), income: formatCents(income), net: formatCents(income - spending)};
 }
+
+const BALANCE_CONNECTION_STATUSES = [BANK_CONNECTION_STATUSES.AUTHORIZED, BANK_CONNECTION_STATUSES.EXPIRED];
+const BALANCE_ACCOUNTS_SQL = `
+	SELECT a."id", a."currency", ${sqlHiddenAccount('a')} AS "hidden", a."currentBalanceAmount" AS "current",
+		${sqlBalanceDay({bankAccount: 'a', connection: 'c', timeZone: 'o."timeZone"'})} AS "reported",
+		LEAST(
+			$3::date,
+			(a."createdAt" AT TIME ZONE o."timeZone")::date,
+			(SELECT MIN(t."bookingDate") FROM "bank_transactions" t WHERE t."bankAccountId" = a."id")
+		) AS "first"
+	FROM "bank_accounts" a
+	JOIN "bank_connections" c ON c."id" = a."bankConnectionId"
+	JOIN "accounts" o ON o."id" = $1
+	WHERE ${ownedBankAccountSql('$1', 'a."id"')} AND c."status" = ANY($2::varchar[]) AND a."isActive"
+		AND a."currentBalanceAmount" IS NOT NULL AND ($4::uuid[] IS NULL OR a."id" = ANY($4::uuid[]))`;
 
 @Injectable()
 export class BankTransactionSummaryService {
@@ -567,6 +583,8 @@ export class BankTransactionSummaryService {
 		const {lastCoveredDay, covered} = report;
 		const carriesOn = query.afterCoveredDays === 'carryOn' && lastCoveredDay !== null;
 		const lastDay = carriesOn ? earlierDate(to, asOf) : description.through;
+		const bankAccountIds = scope?.bankAccountIds ? report.bankAccountIds : undefined;
+		const stretches = await this.balanceStretchService.find(this.bankTransactionRepository.manager, owner);
 		const trend = lastDay
 			? await this.buildBalanceTrend(
 					owner,
@@ -575,7 +593,9 @@ export class BankTransactionSummaryService {
 					lastDay,
 					{
 						calendar,
-						bankAccountIds: scope?.bankAccountIds ? report.bankAccountIds : undefined,
+						firstDay,
+						stretches,
+						bankAccountIds,
 						lastCoveredDay: lastCoveredDay ?? lastDay,
 						covered,
 					},
@@ -584,8 +604,34 @@ export class BankTransactionSummaryService {
 		return {
 			...trend,
 			periods: windowsFrom(trend.periods, firstDay).map(({from: start, ...period}) => ({...period, start})),
+			knownDays: lastCoveredDay
+				? await this.findKnownDays(owner.id, {asOf, bankAccountIds, stretches, last: lastCoveredDay})
+				: null,
 			scope: description,
 		};
+	}
+
+	private async findKnownDays(
+		accountId: Account['id'],
+		{
+			asOf,
+			bankAccountIds,
+			stretches,
+			last,
+		}: Pick<Report, 'bankAccountIds'> & {asOf: string; stretches: readonly AccountStretch[]; last: string},
+	): Promise<DateRange | null> {
+		const {rows} = await rawQuery<{id: string; first: string; hidden: boolean}>(
+			this.bankTransactionRepository.manager,
+			`WITH accounts AS (${BALANCE_ACCOUNTS_SQL})
+			SELECT "id", "hidden", to_char("first", 'YYYY-MM-DD') AS "first" FROM accounts`,
+			[accountId, BALANCE_CONNECTION_STATUSES, asOf, bankAccountIds ?? null],
+		);
+		const counted = rows.filter(({hidden}) => !hidden || bankAccountIds?.length === 1);
+		const histories = counted.map(({id, first}) => ({
+			first,
+			stretches: stretches.filter(({bankAccountId}) => bankAccountId === id),
+		}));
+		return knownDays(histories, last);
 	}
 
 	private async buildBalanceTrend(
@@ -596,23 +642,29 @@ export class BankTransactionSummaryService {
 		{
 			bankAccountIds,
 			calendar,
+			firstDay,
 			lastCoveredDay,
 			covered,
-		}: Pick<ScopedReport, 'calendar' | 'covered'> & Pick<Report, 'bankAccountIds'> & {lastCoveredDay: string},
+			stretches,
+		}: Pick<ScopedReport, 'calendar' | 'covered'> &
+			Pick<Report, 'bankAccountIds'> & {
+				firstDay: string;
+				lastCoveredDay: string;
+				stretches: readonly AccountStretch[];
+			},
 	): Promise<BankBalanceTrend> {
 		const {id: accountId} = owner;
 		const baseCurrency = totalsCurrency(owner);
 		const windows = starts.flatMap((start) => {
 			const last = periodEnd(start, interval, calendar);
 			const end = earlierDate(last, lastDay);
-			if (start > lastCoveredDay || end <= lastCoveredDay) return [{start, last, end}];
+			if (laterDate(start, firstDay) > lastCoveredDay || end <= lastCoveredDay) return [{start, last, end}];
 			return [
 				{start, last, end: lastCoveredDay},
 				{start: addDays(lastCoveredDay, 1), last, end},
 			];
 		});
 		const {manager} = this.bankTransactionRepository;
-		const stretches = await this.balanceStretchService.find(manager, owner);
 
 		const {rows} = await rawQuery<{
 			id: string;
@@ -626,18 +678,7 @@ export class BankTransactionSummaryService {
 			manager,
 			`
 			WITH accounts AS (
-				SELECT a."id", a."currency", ${sqlHiddenAccount('a')} AS "hidden", a."currentBalanceAmount" AS "current",
-					${sqlBalanceDay({bankAccount: 'a', connection: 'c', timeZone: 'o."timeZone"'})} AS "reported",
-					LEAST(
-						$5::date,
-						(a."createdAt" AT TIME ZONE o."timeZone")::date,
-						(SELECT MIN(t."bookingDate") FROM "bank_transactions" t WHERE t."bankAccountId" = a."id")
-					) AS "first"
-				FROM "bank_accounts" a
-				JOIN "bank_connections" c ON c."id" = a."bankConnectionId"
-				JOIN "accounts" o ON o."id" = $1
-				WHERE ${ownedBankAccountSql('$1', 'a."id"')} AND c."status" = ANY($2::varchar[]) AND a."isActive"
-					AND a."currentBalanceAmount" IS NOT NULL AND ($6::uuid[] IS NULL OR a."id" = ANY($6::uuid[]))
+				${BALANCE_ACCOUNTS_SQL}
 			), stretches AS (
 				SELECT * FROM jsonb_to_recordset($7::jsonb) AS s("bankAccountId" uuid, "through" date, "amount" numeric)
 			), covered AS (
@@ -656,7 +697,7 @@ export class BankTransactionSummaryService {
 								AND t."date" <= a."reported"
 							))
 					), 0) END AS "amount"
-				FROM accounts a CROSS JOIN unnest($3::date[]) AS period("end")
+				FROM accounts a CROSS JOIN unnest($5::date[]) AS period("end")
 				LEFT JOIN covered c ON c."bankAccountId" = a."id"
 				CROSS JOIN LATERAL (
 					SELECT period."end", LEAST(period."end", GREATEST(c."coveredThrough", $9::date)) AS "balanceDay"
@@ -671,20 +712,20 @@ export class BankTransactionSummaryService {
 				NOT n."hidden" AND (NOT n."known" OR (NOT n."included" AND ROUND(n."amount", 2) <> 0)) AS "unknown",
 				CASE
 					WHEN NOT n."included" THEN NULL
-					WHEN n."currency" = $4::varchar THEN ROUND(n."amount", 2)
+					WHEN n."currency" = $6::varchar THEN ROUND(n."amount", 2)
 					ELSE ${convertAmountSql('n."amount"', 'rate."source"', 'rate."base"')}
 				END::text AS "balance",
 				CASE WHEN n."included" THEN ROUND(n."amount", 2) END::text AS "ownBalance"
 			FROM native n
-			LEFT JOIN LATERAL (${newestRatePairSql('n."currency"', '$4::varchar', 'n."end"')}) rate ON TRUE
+			LEFT JOIN LATERAL (${newestRatePairSql('n."currency"', '$6::varchar', 'n."end"')}) rate ON TRUE
 			ORDER BY n."id"`,
 			[
 				accountId,
-				[BANK_CONNECTION_STATUSES.AUTHORIZED, BANK_CONNECTION_STATUSES.EXPIRED],
-				windows.map(({end}) => end),
-				baseCurrency,
+				BALANCE_CONNECTION_STATUSES,
 				asOf,
 				bankAccountIds ?? null,
+				windows.map(({end}) => end),
+				baseCurrency,
 				JSON.stringify(stretches),
 				JSON.stringify(covered),
 				lastCoveredDay,

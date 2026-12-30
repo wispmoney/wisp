@@ -146,7 +146,7 @@ describe('Balance trend of one named account', () => {
 			.send({isHidden: true})
 			.expect(200);
 
-		const {periods, scope} = await trendOf(agent, account.id);
+		const {periods, scope, knownDays} = await trendOf(agent, account.id);
 
 		expect(periods.map(({end, accounts}) => [end, accounts[0].ownBalance, accounts[0].unknown])).toEqual([
 			['2026-08-31', null, false],
@@ -157,6 +157,8 @@ describe('Balance trend of one named account', () => {
 			newAccounts: [],
 			missingDays: [{bankAccountId: account.id, from: '2026-08-01', to: '2026-09-09'}],
 		});
+		expect(knownDays).toEqual({from: '2026-07-10', to: '2026-10-15'});
+		expect((await trendOf(agent)).knownDays).toBeNull();
 	});
 
 	it('carries on one account, hidden or not, several or the total after the last day they all cover, only when asked, which the AI assistant doesn’t', async () => {
@@ -273,6 +275,25 @@ describe('Balance trend of one named account', () => {
 			[AS_OF, '120.00', '120.00'],
 		]);
 		expect(await carried('month', '2026-08-01', withoutPayments)).toEqual([[AS_OF, '12.00', '12.00']]);
+
+		const chosen = async (from: string, to: string) => {
+			const period = {
+				'scope[interval]': 'custom',
+				'scope[period]': from,
+				'scope[to]': to,
+			};
+			const {body} = await agent
+				.get(BALANCE_TREND)
+				.query({interval: 'month', asOf: AS_OF, ...scopeTo(id), ...period, afterCoveredDays: 'carryOn'})
+				.expect(200);
+			return (body as ScopedBankBalanceTrend).periods.map(({start, end}) => [start, end]);
+		};
+		expect(await chosen('2026-08-10', '2026-08-20')).toEqual([['2026-08-10', '2026-08-20']]);
+		expect(await chosen('2026-07-25', '2026-08-20')).toEqual([
+			['2026-07-25', '2026-07-31'],
+			['2026-08-01', '2026-08-01'],
+			['2026-08-02', '2026-08-20'],
+		]);
 	});
 
 	it('goes on to today’s total while one account is behind: the others move, it keeps the balance of its last covered day', async () => {
