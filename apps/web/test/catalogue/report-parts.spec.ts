@@ -668,7 +668,7 @@ for (const width of [320, 390, 1000, 1440])
       });
   });
 
-test('Month by month lists what every bar shows, with its link, and gives the focus back', async ({
+test('Month by month lists what every bar shows from the newest, with its link, and gives the focus back', async ({
   page,
 }) => {
   await openCatalogue(page, {sections: ['period-bars']});
@@ -678,13 +678,13 @@ test('Month by month lists what every bar shows, with its link, and gives the fo
   const table = layer(page).getByRole('table', {name: 'Spending by period'});
   await expect(table.getByRole('row')).toHaveText([
     'MonthSpent',
-    'April 2026No data',
-    'May 2026€980.00',
-    'June 2026, some days missing€1,120.50',
-    'July 2026No data',
-    'August 2026€840.20',
-    'September 2026€1,200.00',
     'October 2026, so far€610.10',
+    'September 2026€1,200.00',
+    'August 2026€840.20',
+    'July 2026No data',
+    'June 2026, some days missing€1,120.50',
+    'May 2026€980.00',
+    'April 2026No data',
     'Average month€1,035.00',
   ]);
   await expect(table.getByRole('link')).toHaveCount(5);

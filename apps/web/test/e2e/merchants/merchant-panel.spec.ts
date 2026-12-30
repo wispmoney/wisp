@@ -710,8 +710,8 @@ test.describe('on a touch phone', () => {
     await expect(details.table.getByRole('columnheader')).toHaveCount(4);
     const expectPaired = async () => {
       await animationsSettled(details.root);
-      const [august, september] = await Promise.all(
-        ['August 2026', 'September 2026'].map(async (name) => {
+      const [september, august] = await Promise.all(
+        ['September 2026', 'August 2026'].map(async (name) => {
           const row = details.table.getByRole('row', {name: new RegExp(`^${name}`)});
           return {
             period: await boxOf(row.getByRole('rowheader')),
@@ -719,8 +719,8 @@ test.describe('on a touch phone', () => {
           };
         }),
       );
-      const toOwn = august.figure.y - august.period.y - august.period.height;
-      const toNext = september.period.y - august.figure.y - august.figure.height;
+      const toOwn = september.figure.y - september.period.y - september.period.height;
+      const toNext = august.period.y - september.figure.y - september.figure.height;
       expect(toOwn).toBeLessThanOrEqual(1);
       expect(toNext).toBeGreaterThan(8);
     };
