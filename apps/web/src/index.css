@@ -1489,6 +1489,7 @@
     --line: 0.7em;
     content: attr(data-words);
     color: transparent;
+    forced-color-adjust: none;
     background:
       radial-gradient(circle closest-side, var(--color-bone) 96%, transparent) left / var(--line)
         var(--line),

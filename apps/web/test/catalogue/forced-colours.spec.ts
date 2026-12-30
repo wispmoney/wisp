@@ -91,3 +91,14 @@ for (const {width, tinted} of [
     await sample('notice-failure-open').click();
     expect(await edgeOf(toasts(page))).toBe(1);
   });
+
+test('in forced colours loading rows and amounts show no sample words', async ({page}) => {
+  await page.emulateMedia({forcedColors: 'active'});
+  await openCatalogue(page, {sections: ['lists', 'loading']});
+  const words = page.locator('.word-bone');
+  expect(await words.count()).toBeGreaterThan(0);
+  const colours = await words.evaluateAll((all) =>
+    all.map((word) => getComputedStyle(word, '::after').color),
+  );
+  expect([...new Set(colours)]).toEqual(['rgba(0, 0, 0, 0)']);
+});
