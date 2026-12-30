@@ -621,7 +621,7 @@ test.describe('the bank picker in Add data', () => {
     await expect(alert).toHaveText("Couldn't confirm it. Check it before you try again.");
     expect(lost).toHaveLength(1);
     await name.press('Enter');
-    await expect(alert).toHaveText('Too many requests. Wait 30 seconds.');
+    await expect(alert).toHaveText('Too many requests. Try again in 30 seconds.');
     await context.setOffline(true);
     await name.press('Enter');
     await expect(alert).toHaveText("Can't reach Wisp. Try again in a moment.");

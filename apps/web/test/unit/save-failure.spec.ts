@@ -7,7 +7,7 @@ const OWN = "Couldn't save the name. Try again.";
 
 it.each([
   ['a refusal without a cause of its own', new HttpError(500, 'Internal Server Error'), OWN],
-  ['too many requests', new HttpError(429, '', 45), 'Too many requests. Wait 45 seconds.'],
+  ['too many requests', new HttpError(429, '', 45), 'Too many requests. Try again in 45 seconds.'],
   [
     'too many requests for an unknown time',
     new HttpError(429, ''),
@@ -25,7 +25,7 @@ it.each([
 
 it.each([
   ['a refusal', new HttpError(500, 'Internal Server Error'), 'Try again.'],
-  ['too many requests', new HttpError(429, '', 45), 'Try again in about 45 seconds.'],
+  ['too many requests', new HttpError(429, '', 45), 'Try again in 45 seconds.'],
 ])('%s says when to try again', (_, error, text) => {
   expect(whenToTryAgain(error)).toBe(text);
 });

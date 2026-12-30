@@ -169,7 +169,10 @@ test.describe('Password Reset', () => {
       const url = '**/auth/reset-password/request';
       await rateLimited(page, url, {times: 1});
       await resend.press('Enter');
-      await expectSaidOnce(page, failureAtButton(page, 'Too many requests. Wait 30 seconds.'));
+      await expectSaidOnce(
+        page,
+        failureAtButton(page, 'Too many requests. Try again in 30 seconds.'),
+      );
       await loseConnection(page, url, {times: 1});
       await resend.press('Enter');
       await expectSaidOnce(page, failureAtButton(page, "Couldn't send the link. Try again."));

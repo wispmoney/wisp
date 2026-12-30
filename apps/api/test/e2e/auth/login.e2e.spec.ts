@@ -205,7 +205,7 @@ describe('AuthController - Login', () => {
 				Array(2).fill({
 					statusCode: 429,
 					code: TOO_MANY_REQUESTS_CODE,
-					message: 'Too many requests. Try again in about 15 minutes.',
+					message: 'Too many requests. Try again in 15 minutes.',
 					retryAfterSeconds: 0,
 				} satisfies TooManyRequestsError),
 			);
@@ -228,7 +228,7 @@ describe('AuthController - Login', () => {
 
 			const {body} = await logIn(email, 'wrong-password').expect(429);
 
-			expect(body.message).toBe('Too many requests. Try again in about 22 hours.');
+			expect(body.message).toBe('Too many requests. Try again in 22 hours.');
 			clockOffsetMs = (24 * 60 + 1) * MINUTE_MS;
 			await failToLogIn(email, 1);
 		});

@@ -589,7 +589,7 @@ test.describe('when accounts or Wisp cannot load', () => {
     await rateLimited(page, '**/accounts/me');
     await page.goto('/accounts');
     await expect(page.getByRole('heading', {level: 1})).toHaveText("Couldn't open Wisp");
-    await expect(page.getByText('Too many requests. Try again in about 30 seconds.')).toBeVisible();
+    await expect(page.getByText('Too many requests. Try again in 30 seconds.')).toBeVisible();
     expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
   });
 });

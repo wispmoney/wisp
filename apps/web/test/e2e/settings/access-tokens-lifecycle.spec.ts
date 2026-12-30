@@ -214,7 +214,7 @@ for (const width of [320, 1440])
       answer = 'too many requests';
       await tokens.getByRole('button', {name: 'Try again'}).click();
       await expect(tokens.getByRole('alert')).toHaveText(
-        "Couldn't load access tokens. Too many requests. Try again in about 59 minutes.",
+        "Couldn't load access tokens. Too many requests. Try again in 59 minutes.",
         {timeout: 15_000},
       );
       expect(await boxOf(connect), 'too many requests').toEqual(place);
@@ -255,7 +255,7 @@ test.describe('on a phone 320 px wide', () => {
     await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
     const failed = root.getByRole('alert');
     await expect(failed).toHaveText(
-      "Couldn't refresh access tokens. Too many requests. Try again in about 59 minutes.",
+      "Couldn't refresh access tokens. Too many requests. Try again in 59 minutes.",
       {timeout: 15_000},
     );
     await expect(tokens).toHaveCount(2);

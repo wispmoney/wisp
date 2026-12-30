@@ -157,7 +157,9 @@ test('a save refused for too many requests says how long to wait', async ({page}
   const walk = await openWalk(page);
   await rateLimited(page, SAVE, {times: 1});
   await walk.onTop(/^Eating out/).click();
-  await expect(walk.root.getByRole('alert')).toHaveText('Too many requests. Wait 30 seconds.');
+  await expect(walk.root.getByRole('alert')).toHaveText(
+    'Too many requests. Try again in 30 seconds.',
+  );
 });
 
 test('a step whose ticks under "Already in" take it past 500 payments has room for what a save leaves over', async ({
@@ -190,7 +192,7 @@ test('a step whose ticks under "Already in" take it past 500 payments has room f
   const groceries = walk.onTop(/^Groceries/);
   await groceries.click();
   await expect(groceries).toContainText(
-    "Couldn't categorize 1 of 501 transactions. Try again in about 30 seconds.",
+    "Couldn't categorize 1 of 501 transactions. Try again in 30 seconds.",
   );
   expect(await boxOf(walk.allCategories)).toEqual(before);
 });

@@ -207,7 +207,7 @@ async function expectRefusalsInPlace(page: Page, failing: FailingForm) {
   await expectSaidAfter(page, failing, [
     [failing.said, (route) => fulfillError(route, 500)],
     [
-      'Too many requests. Wait 30 seconds.',
+      'Too many requests. Try again in 30 seconds.',
       (route) => fulfillJson<ErrorResponse>(route, TOO_MANY_REQUESTS, 429),
     ],
   ]);

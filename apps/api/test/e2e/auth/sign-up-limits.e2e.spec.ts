@@ -99,7 +99,7 @@ describe('Sign-up limits', () => {
 				const {body} = await signUp({email: email.toUpperCase(), password: uniquePassword()}).expect(429);
 				refusals.push(body.message);
 			}
-			expect(refusals).toEqual(Array(2).fill('Too many requests. Try again in about 24 hours.'));
+			expect(refusals).toEqual(Array(2).fill('Too many requests. Try again in 24 hours.'));
 
 			clockOffsetMs = 24 * HOUR_MS + 1000;
 			await endRequestWindowsE2e(DEFAULT_WINDOW);
@@ -131,7 +131,7 @@ describe('Sign-up limits', () => {
 			expect(hourly.body).toEqual({
 				statusCode: 429,
 				code: TOO_MANY_REQUESTS_CODE,
-				message: 'Too many requests. Try again in about 1 hour.',
+				message: 'Too many requests. Try again in 1 hour.',
 				retryAfterSeconds: HOUR_MS / 1000,
 			} satisfies TooManyRequestsError);
 			expect(hourly.headers['retry-after']).toBe(String(HOUR_MS / 1000));
@@ -153,7 +153,7 @@ describe('Sign-up limits', () => {
 			expect(daily.body).toEqual({
 				statusCode: 429,
 				code: TOO_MANY_REQUESTS_CODE,
-				message: 'Too many requests. Try again in about 24 hours.',
+				message: 'Too many requests. Try again in 24 hours.',
 				retryAfterSeconds: (24 * HOUR_MS) / 1000,
 			} satisfies TooManyRequestsError);
 			expect(daily.headers['retry-after']).toBe(String((24 * HOUR_MS) / 1000));
