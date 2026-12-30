@@ -499,7 +499,7 @@ test('filters by where a category came from, one source at a time, and its chip 
   await open('Category source');
   await expect(root.locator('[aria-pressed]')).toHaveText([
     'Suggested by AI',
-    'From your history',
+    'Based on your choices',
     'Chosen by you',
   ]);
   await choice('Chosen by you').click();
@@ -511,7 +511,7 @@ test('filters by where a category came from, one source at a time, and its chip 
 
   await page.getByRole('button', {name: 'Chosen by you, edit category source'}).click();
   await choice('Chosen by you').click();
-  await choice('From your history').click();
+  await choice('Based on your choices').click();
   await close();
   expect(sourcesIn(page)).toEqual(['HISTORY']);
   await expect(list.rows).toHaveCount(1);
@@ -519,7 +519,7 @@ test('filters by where a category came from, one source at a time, and its chip 
   await expect(shop.root).toBeHidden();
 
   await expect(list.clearAll).toHaveCount(0);
-  await filterChip(page, 'From your history').click();
+  await filterChip(page, 'Based on your choices').click();
   await expect(page).not.toHaveURL(/categorySources=/);
   expect(new URL(page.url()).searchParams.has('categories')).toBe(false);
   await expect(salary.root).toBeVisible();

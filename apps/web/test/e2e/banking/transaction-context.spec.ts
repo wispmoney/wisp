@@ -79,10 +79,10 @@ for (const {what, transaction, value, reason} of [
     reason: ['Suggested by AI'],
   },
   {
-    what: 'taken from earlier choices',
+    what: 'based on earlier choices',
     transaction: {category: 'GROCERIES', categorySource: 'HISTORY'},
     value: 'Groceries',
-    reason: ['From your history'],
+    reason: ['Based on your choices'],
   },
   {
     what: 'whose latest check failed',

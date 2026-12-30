@@ -526,13 +526,13 @@ test('the pop-up’s layout holds as its filters open: a centred title, even opt
   expect(second.y - first.y).toBeCloseTo(third.y - second.y, 1);
 
   await layer.open('Category source');
-  await layer.choice('From your history').click();
+  await layer.choice('Based on your choices').click();
   await layer.back.click();
   const source = layer.facet('Category source');
-  await expect(source).toHaveText('Category sourceFrom your history');
+  await expect(source).toHaveText('Category sourceBased on your choices');
   expect(
     await source
-      .getByText('From your history')
+      .getByText('Based on your choices')
       .evaluate((element) => element.scrollWidth <= element.clientWidth),
   ).toBe(true);
 
