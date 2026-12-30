@@ -193,7 +193,9 @@ for (const {width, text} of [
     await setTextSize(page, text);
     const chosen = (ids: string[]) =>
       `interval=month&period=2026-10-01&accounts=${encodeURIComponent(JSON.stringify(ids))}`;
-    const line = page.getByRole('main').getByRole('button', {name: /start later or have days missing$/});
+    const line = page
+      .getByRole('main')
+      .getByRole('button', {name: /start later or have days missing$/});
     const list = page.getByRole('dialog', {name: /start later or have days missing$/});
     for (const path of [
       '/trends?',
