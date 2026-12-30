@@ -10,6 +10,7 @@ import {datedRangeLabel} from '@/utils/day-labels';
 import {HISTORY_YEARS} from '@/utils/history';
 
 import type {CategorySearch} from '../types/trends-search';
+import type {CategoryFigures} from './category-figures';
 
 export type CategoryPeriod = {
   key: string;
@@ -111,9 +112,16 @@ export function periodChoices(
   ];
 }
 
-export const datesShown = (
-  from: string,
+const MONTHS_IN_A_YEAR = 12;
+
+export function datesUnsaid(
+  {from, by, bars}: Pick<CategoryFigures, 'from' | 'by' | 'bars'>,
   through: string,
-  {opened}: Pick<CategoryPeriod, 'opened'>,
-  today: string,
-) => opened?.name ?? datedRangeLabel(from, through, today);
+  {key, opened}: Pick<CategoryPeriod, 'key' | 'opened'>,
+  {today, startDay}: Calendar,
+) {
+  const isNamedInTab = key === 'opened' || (opened !== undefined && startDay === 1);
+  const areMonthsClear =
+    startDay === 1 && by === 'month' && bars.length > 1 && bars.length <= MONTHS_IN_A_YEAR;
+  return isNamedInTab || areMonthsClear ? undefined : datedRangeLabel(from, through, today);
+}

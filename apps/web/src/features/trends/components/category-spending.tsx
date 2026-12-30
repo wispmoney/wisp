@@ -26,6 +26,7 @@ import {
   nameWithoutYear,
   periodSearch,
   shownPeriod,
+  soFar,
 } from '@/features/banking/utils/shown-period';
 import type {TransactionsSearch} from '@/features/banking/utils/spending-days';
 import {type PageLink, useOpenerLinks} from '@/hooks/use-opener';
@@ -36,7 +37,7 @@ import {formatMonth} from '@/utils/month';
 
 import type {CategorySearch} from '../types/trends-search';
 import {type CategoryBar, type CategoryFigures, mayHaveBars} from '../utils/category-figures';
-import {type CategoryPeriod, monthsOf} from '../utils/category-periods';
+import {type CategoryPeriod, datesUnsaid, monthsOf} from '../utils/category-periods';
 import {PART, ReadingLabel} from './report-frame';
 import {UncountedLink} from './uncounted-note';
 
@@ -152,7 +153,7 @@ export function EmptyCategorySpending({
 export function CategorySpending({
   category,
   search,
-  figures: {total, average, by, bars},
+  figures,
   uncounted,
   months,
   calendar,
@@ -171,6 +172,7 @@ export function CategorySpending({
   drill: TransactionsSearch;
 }) {
   const {today} = calendar;
+  const {total, average, by, bars} = figures;
   const linkFrom = useOpenerLinks(PART);
   const {opener} = useShownEntry();
   const [picked, setPicked] = useState<number | null>(() => {
@@ -180,7 +182,10 @@ export function CategorySpending({
   const {baseCurrency, scope} = months;
   const currency = baseCurrency ?? 'EUR';
   const isRunning = period.end >= today;
-  const isPart = isRunning || scope.through! < period.end;
+  const through = scope.through!;
+  const isPart = isRunning || through < period.end;
+  const dates = datesUnsaid(figures, through, period, calendar);
+  const partLabel = isPart ? nameUntil('Spent', {isRunning}, through) : 'Spent';
   const {accounts, compare} = search;
   const linkOf = ({period: {query}}: CategoryBar): PageLink => ({
     to: '/trends/categories/$category',
@@ -231,7 +236,7 @@ export function CategorySpending({
               <UncountedLink count={uncounted} currency={baseCurrency} search={drill} part={PART} />
             }
           >
-            {isPart ? nameUntil('Spent', {isRunning}, scope.through!) : 'Spent'}
+            {dates ? `Spent${soFar({isRunning})}, ${dates}` : partLabel}
           </ReadingLabel>
         }
         total={<Total amount={total / 100} currency={currency} />}

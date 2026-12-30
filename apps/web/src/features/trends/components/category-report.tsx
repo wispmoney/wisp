@@ -42,7 +42,7 @@ import {useFiguresAccepted} from '../api/use-figures-accepted';
 import {useWaitsForNotes} from '../hooks/use-waits-for-notes';
 import type {CategorySearch} from '../types/trends-search';
 import {categoryFigures} from '../utils/category-figures';
-import {categoryPeriod, datesShown, periodChoices} from '../utils/category-periods';
+import {categoryPeriod, periodChoices} from '../utils/category-periods';
 import {merchantRow} from '../utils/merchant-row';
 import {rememberTrendsRows, trendsRows} from '../utils/remembered-rows';
 import {CategoryMerchants, MoreMerchantsBone} from './category-merchants';
@@ -201,9 +201,6 @@ export function CategoryReport({
 
   const strip = (
     <div className='pb-2'>
-      <p className='min-h-link content-center font-text text-delta text-ink-quiet tabular-nums'>
-        {figures && through && !empty && datesShown(figures.from, through, period, today)}
-      </p>
       {choices ? (
         <TabStrip
           label='Period'
