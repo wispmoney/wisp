@@ -227,6 +227,12 @@ test.describe('the top bar', () => {
     const bar = columnScrollbar(page);
     await expect(bar).toBeVisible();
     const thumb = bar.locator('div');
+    const partInView = await pageScroller(page).evaluate(
+      ({clientHeight, scrollHeight}) => clientHeight / scrollHeight,
+    );
+    await expect
+      .poll(async () => (await boxOf(thumb)).height / (await boxOf(bar)).height)
+      .toBeCloseTo(partInView, 1);
     const thumbFit = async () => {
       const [strip, box] = await Promise.all([boxOf(bar), boxOf(thumb)]);
       return {
@@ -237,7 +243,7 @@ test.describe('the top bar', () => {
     };
     const [resting, reached] = [
       await themeColour(page, 'scrollbar-thumb'),
-      await themeColour(page, 'input'),
+      await themeColour(page, 'scrollbar-thumb-held'),
     ];
     expect(resting).not.toBe(reached);
     await expect(thumb).toHaveCSS('background-color', resting);
@@ -253,6 +259,8 @@ test.describe('the top bar', () => {
     await page.mouse.move(strip.x - 200, box.y + box.height / 2);
     await expect.poll(thumbFit).toEqual({bar: 10, thumb: 10, edge: 0});
     await page.mouse.up();
+    await setTextSize(page, '150%');
+    await expect.poll(thumbFit).toEqual({bar: 15, thumb: 9, edge: 0});
   });
 
   test('the mouse wheel scrolls the page column while the window stays at its top', async ({
@@ -524,7 +532,7 @@ test.describe('on a tablet', () => {
     expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
     const viewport = pageScroller(page);
     await expect(viewport).toHaveCSS('scrollbar-width', 'auto');
-    await expect(page.locator('[data-orientation="vertical"][style*="--radix"]')).toHaveCount(0);
+    await expect(columnScrollbar(page)).toHaveCount(0);
     await viewport.evaluate((element) => element.scrollBy(0, 300));
     await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);

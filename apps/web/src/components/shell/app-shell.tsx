@@ -1,12 +1,12 @@
 import {type ReactNode, useState} from 'react';
 
 import {keepFocusClear} from '@/components/core/keep-focus-clear';
+import {AppScroller} from '@/components/core/scroll-area';
 import {ScrollEdge} from '@/components/core/scroll-edge';
 import {Wordmark} from '@/components/core/wordmark';
 import {InAppContext} from '@/components/shared/layout/in-app';
 import {AppPhoneHeader, Held} from '@/components/shared/layout/phone-frame';
 import {SettingsButton} from '@/components/shared/layout/settings-button';
-import {ScrollArea} from '@/components/ui/scroll-area';
 import {SearchButton} from '@/features/quick-search/components/search-button';
 import {ToDoButton} from '@/features/to-do/components/to-do-button';
 import {useIsWide} from '@/hooks/use-is-wide';
@@ -45,20 +45,11 @@ export function AppShell({children}: {children: ReactNode}) {
       <main className={MAIN}>
         <AppStateLine place='strip' className={STATE_STRIP} />
         <AppPhoneHeader />
-        <ScrollArea
-          type='auto'
-          className='min-h-0 flex-1 [&>[data-radix-scroll-area-viewport]>div]:block! max-wide:[&>[data-radix-scroll-area-viewport]>div]:pb-dock-band'
-          viewportProps={{
-            'data-page-scroller': '',
-            className: 'relative overscroll-contain max-md:overscroll-auto',
-            onKeyUp: isNavOverPage ? keepFocusClear : undefined,
-          }}
-          scrollbarProps={{className: 'z-30'}}
-        >
+        <AppScroller onKeyUp={isNavOverPage ? keepFocusClear : undefined}>
           <div ref={pageStart} aria-hidden className='absolute inset-x-0 top-0 h-px' />
           <div ref={setPageTop} className='contents' />
           <InAppContext value={true}>{children}</InAppContext>
-        </ScrollArea>
+        </AppScroller>
         <ScrollEdge scrollerOf={pageScroller} />
         {!isDockless && <div aria-hidden className='dock-fade z-15' />}
       </main>

@@ -6,7 +6,6 @@ const {isAny} = validators;
 // tailwind-merge: reads an unknown `text-*` or `shadow-*` class as a colour and `font-*` as a typeface.
 export const AMBIGUOUS_NAMES = {
   text: [
-    ...['page-title', 'section-title', 'card-title', 'body', 'body-small', 'label', 'caption'],
     ...[
       'total',
       'title',

@@ -33,7 +33,7 @@ export function goToPart(part: HTMLElement | null) {
 const sideScroller = () =>
   [
     ...document.querySelectorAll<HTMLElement>(
-      '[data-side-scroller]:is([role=group], [data-radix-scroll-area-viewport]), [data-side-scroller] > [role=group]',
+      '[data-side-scroller][role=group], [data-side-scroller] > [role=group]',
     ),
   ].find(isShown) ?? null;
 

@@ -2,12 +2,12 @@ import {TAG_COLORS, type TagColor} from '@wisp/contracts';
 import {expect, test} from 'vitest';
 
 import {TAG_COLOR_META} from '../../src/features/banking/utils/tag-color-meta';
-import {type Theme, oklab, resolve} from '../utils/theme-css';
+import {type Theme, designColour, oklab} from '../utils/theme-css';
 
 function resolveVariable(color: string, theme: Theme) {
-  const reference = color.match(/^var\((--[\w-]+)\)$/);
+  const reference = color.match(/^var\(--color-([\w-]+)\)$/);
   if (!reference) throw new Error(`${color} names no colour variable`);
-  return resolve(reference[1], theme);
+  return designColour(reference[1], {theme, wide: false});
 }
 const tagColour = (color: TagColor, theme: Theme) =>
   resolveVariable(TAG_COLOR_META[color].color, theme);

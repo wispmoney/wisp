@@ -4,7 +4,7 @@ import {openCatalogue} from '../utils/catalogue';
 import {boxOf} from '../utils/layout';
 import {coloursIn} from '../utils/pixels';
 
-const PARTS = ['slim-bar', 'step-top', 'toolbar', 'group', 'facts'];
+const PARTS = ['slim-bar', 'step-top', 'toolbar', 'facts'];
 const PLACES = [0, 0.3, 0.5, 0.8];
 const LOUD = `
   [data-loud] { background: #0f0 !important }

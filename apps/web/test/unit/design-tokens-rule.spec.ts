@@ -36,7 +36,7 @@ ruleTester.run('design/tokens', design.rules.tokens, {
     {name: 'a token read through var()', code: `const fill = 'var(--color-chart-1)';`},
     {
       name: 'an arbitrary value that points at a token',
-      code: `const a = 'w-[var(--radix-popover-trigger-width)]';`,
+      code: `const a = 'w-[var(--anchor-width)]';`,
     },
     {
       name: 'a size relative to the viewport or parent',
@@ -194,7 +194,7 @@ ruleTester.run('design/bans', design.rules.bans, {
     {name: 'a flat background', code: `const a = <div className="bg-card backdrop-opacity-50" />;`},
     {
       name: 'a destructive button with layout and type classes',
-      code: `const a = <Button variant="destructive" className="w-full text-body-small text-left" />;`,
+      code: `const a = <Button variant="destructive" className="w-full text-copy text-left" />;`,
     },
     {
       name: 'an image background',
@@ -282,28 +282,18 @@ ruleTester.run('design/values', design.rules.values, {
   ],
   invalid: [
     {
-      name: 'an older colour role',
-      code: `const a = <p className="text-muted-foreground" />;`,
+      name: 'an older corner',
+      code: `const a = <p className="rounded-lg" />;`,
       errors: [
         {
           message:
-            '\'text-muted-foreground\' is an older value: use a design value from `@theme static` in src/index.css (apps/web/DESIGN.md, "Enforcement"). Deleting the feature or disabling this rule is not a fix.',
+            '\'rounded-lg\' is an older value: use a design value from `@theme static` in src/index.css (apps/web/DESIGN.md, "Enforcement"). Deleting the feature or disabling this rule is not a fix.',
         },
       ],
     },
     {
       name: 'older values behind variants',
-      code: `const a = 'hover:bg-accent dark:border-border';`,
-      errors: [{messageId: 'older'}, {messageId: 'older'}],
-    },
-    {
-      name: 'an older type style',
-      code: `const a = 'text-body-small';`,
-      errors: [{messageId: 'older'}],
-    },
-    {
-      name: 'the older face and corners',
-      code: `const a = 'font-sans rounded-lg';`,
+      code: `const a = 'hover:rounded-sm dark:font-sans';`,
       errors: [{messageId: 'older'}, {messageId: 'older'}],
     },
   ],
@@ -318,7 +308,7 @@ exceptionTester.run('design/exceptions', design.rules.exceptions, {
   valid: [
     {
       name: 'a one-line exception with a reason',
-      code: `// eslint-disable-next-line design/tokens -- recharts needs a real value\nconst a = 1;`,
+      code: `// eslint-disable-next-line design/tokens -- the chart needs a real value\nconst a = 1;`,
     },
     {
       name: 'a disable for another rule with a reason',
@@ -364,11 +354,11 @@ exceptionTester.run('design/exceptions', design.rules.exceptions, {
 });
 
 describe('the app lint config', () => {
-  test('all source uses design values, except the older component kit', () => {
-    const code = `const a = <p className='text-body-small' />;`;
+  test('all source uses design values', () => {
+    const code = `const a = <p className='rounded-lg' />;`;
     const reportsIn = (path: string) => reportsOf('design/values', code, path);
     expect(reportsIn('src/features/settings/components/section-list.tsx')).toBe(1);
-    expect(reportsIn('src/components/ui/scroll-area.tsx')).toBe(0);
+    expect(reportsIn('src/components/core/button.tsx')).toBe(1);
   });
 
   test('only the core components import Base UI', () => {
