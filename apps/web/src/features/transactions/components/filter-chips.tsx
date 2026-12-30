@@ -55,7 +55,9 @@ export function FilterChips({
         {chips.map((chip, index) => {
           const facet = facetOf(chip.key);
           const edit = editOf(chip.key);
-          const name = facet ? FACETS[facet].title.toLowerCase() : (NAMES[chip.key] ?? 'filter');
+          const name = facet
+            ? FACETS[facet].title.toLowerCase()
+            : (chip.name ?? NAMES[chip.key] ?? 'filter');
           return (
             <FilterChip
               key={chip.key}

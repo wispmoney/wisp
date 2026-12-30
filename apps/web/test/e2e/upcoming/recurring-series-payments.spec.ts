@@ -531,6 +531,27 @@ test('opens a series as a removable filter on the transactions list', async ({pa
   await expect(list.rows).toHaveCount(3 + otherActivity.length);
 });
 
+test('recurring income is a filter by that name, also after a reload', async ({page, bankData}) => {
+  const name = 'Example Employer';
+  await addSeries(
+    bankData,
+    payments(name, 'INCOME', [
+      ['2026-07-25', '2100.00'],
+      ['2026-08-25', '2100.00'],
+      ['2026-09-25', '2100.00'],
+    ]),
+  );
+  await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
+  await page.goto('/upcoming?kind=income');
+  await openSeries(page, name);
+  await detail(page).getByRole('link', {name: 'All 3', exact: true}).click();
+  const chip = page.getByRole('button', {name: 'Remove recurring income, One recurring income'});
+  await expect(chip).toBeVisible();
+  await page.reload();
+  await expect(chip).toBeVisible();
+  await expect(transactionList(page).rows).toHaveCount(3);
+});
+
 test('a series that no longer exists fails at once, keeping the search line and its filter, which can be cleared', async ({
   page,
   bankData,
