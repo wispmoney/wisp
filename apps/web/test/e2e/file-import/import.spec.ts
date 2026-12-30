@@ -123,7 +123,7 @@ test.describe('importing statement files', () => {
         await page.goto('/accounts');
         await expect(bank).toBeVisible();
         await expect(accounts.total).not.toHaveAttribute('aria-busy');
-        await expect(bank).toContainText('Nothing after 2 Mar');
+        await expect(bank).toContainText('Up to 2 Mar');
         await animationsSettled(bank);
         const before = await boxOf(bank);
         await expect(page.getByRole('button', {name: /^(Import|Add a newer)/})).toHaveCount(0);
@@ -148,7 +148,7 @@ test.describe('importing statement files', () => {
       await page.getByRole('link', {name: 'Trends'}).click();
       await expect(page.getByRole('heading', {name: 'Trends', level: 1})).toBeVisible();
       await page.goBack();
-      await expect(bank).toContainText('Nothing after 2 Mar');
+      await expect(bank).toContainText('Up to 2 Mar');
       await expect(
         bank.getByRole('button', {name: 'Add statement', includeHidden: true}),
       ).toHaveCount(0);

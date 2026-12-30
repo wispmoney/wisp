@@ -93,27 +93,25 @@ test('lists imported accounts under their bank or Unknown bank, says how far an 
   await expect(example.getByText(/Synced|No updates/)).toHaveCount(0);
   await expect(example.getByRole('listitem')).toHaveCount(2);
   await expect(accounts.account('Example Card')).toContainText(`Imported · up to ${shortDay(400)}`);
-  await expect(example.getByText(/nothing after/i)).toHaveCount(0);
   await expect(example.getByRole('button', {name: 'Add statement'})).toHaveCount(0);
   const ing = accounts.bank('ING');
   await expect(
     accounts.account('Example Wallet').getByTestId('account-bank-logo').locator('img:visible'),
   ).toHaveAttribute('src', ING_LOGO_URL);
   const oldLines = [
-    `Example Purse · nothing after ${shortDay(60)}`,
-    `Example Wallet · nothing after ${shortDay(40)}`,
+    `Example Purse · up to ${shortDay(60)}`,
+    `Example Wallet · up to ${shortDay(40)}`,
   ];
-  await expect(ing.getByText(/up to/)).toHaveCount(0);
   const addNewer = (line: string) =>
     ing.getByRole('button', {name: 'Add statement', description: line});
-  await expect(ing.getByText(/nothing after/i)).toHaveCount(oldLines.length);
+  await expect(ing.getByText(/up to/)).toHaveCount(oldLines.length);
   for (const line of oldLines) {
     await expect(ing.getByText(line)).toBeVisible();
     await expect(addNewer(line)).toBeVisible();
   }
   const unknownBank = accounts.bank('Unknown bank');
   await expect(accounts.account('Example Pocket')).toContainText('Imported');
-  await expect(unknownBank.getByText(/nothing after/i)).toHaveCount(0);
+  await expect(unknownBank.getByRole('button', {name: 'Add statement'})).toHaveCount(0);
   await expect(accounts.banks.last()).toHaveAccessibleName('Unknown bank');
   await expect(accounts.attention).toHaveCount(0);
 
@@ -150,7 +148,7 @@ test('the action for an old imported account stands beside its words, and whole 
   await page.goto('/accounts');
   const ing = accountsPage(page).bank('ING');
   const lines = [longName, 'Example Wallet'].map((name) => {
-    const words = ing.getByText(`${name} · nothing after`);
+    const words = ing.getByText(`${name} · up to`);
     return {words, action: words.locator('xpath=ancestor::*[.//button][1]').getByRole('button')};
   });
   const middleOf = ({y, height}: {y: number; height: number}) => y + height / 2;
@@ -211,7 +209,7 @@ test('changes an imported account’s bank from its panel, which moves it under 
   await page.goto(`/accounts?accountId=${pocketId}`);
   const accounts = accountsPage(page);
   const ing = accounts.bank('ING');
-  const staleLine = ing.getByText(`Example Wallet · nothing after ${shortDay(40)}`);
+  const staleLine = ing.getByText(`Example Wallet · up to ${shortDay(40)}`);
   await expect(accounts.panel).toContainText('Unknown bank');
   const bank = accounts.edit('Bank');
   await expect(bank).toHaveText('BankChoose a bank');

@@ -142,7 +142,7 @@ export function BankSection({
             <span id={`${nameId}-${account.id}`}>
               {hasSeveral && `${nameOf(account)}\u00a0· `}
               <span className='text-attention'>
-                {hasSeveral ? 'nothing after' : 'Nothing after'} {shortDate(through, now)}
+                {hasSeveral ? 'up to' : 'Up to'} {shortDate(through, now)}
               </span>
             </span>
           </BankLine>
