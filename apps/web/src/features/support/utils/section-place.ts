@@ -1,4 +1,4 @@
-import {holdPlace} from '@/utils/hold-place';
+import {holdPlace, sharedScrollersHold} from '@/utils/hold-place';
 import {pageScroller} from '@/utils/page-scroller';
 
 export type SectionPlace = {section: string; top: number};
@@ -26,7 +26,7 @@ export function sectionPlace(content: HTMLElement) {
   target.addEventListener('scroll', accept, {passive: true});
   const sizes = new ResizeObserver(accept);
   for (const part of [content, ...content.querySelectorAll('section')]) sizes.observe(part);
-  const stopHolding = scroller ? undefined : holdPlace(null, content);
+  const stopHolding = scroller && sharedScrollersHold() ? undefined : holdPlace(scroller, content);
   return {
     current: () => last,
     accept,

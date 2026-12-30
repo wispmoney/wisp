@@ -1,3 +1,5 @@
+import {isWebKit} from './is-webkit';
+
 const SCROLL_ENDS_AFTER = 150;
 const KEY_SCROLLS_WITHIN = 300;
 const SCROLL_KEYS = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '];
@@ -51,6 +53,9 @@ export function forgetPlaces() {
 export function lookAgain() {
   for (const {look} of holds) look();
 }
+
+// Safari: often moves the page when content above the reader changes; other browsers keep the place themselves.
+export const sharedScrollersHold = isWebKit;
 
 export function holdPlace(scroller: HTMLElement | null, content: HTMLElement) {
   const target = scroller ?? window;

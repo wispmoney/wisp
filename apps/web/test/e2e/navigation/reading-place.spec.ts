@@ -23,6 +23,15 @@ const firstInView = async (rows: Locator) => {
   return rows.nth(at).innerText();
 };
 
+async function followsWheel(page: Page, read: Locator, browserName: string) {
+  const top = await scrolled(page);
+  const {y} = await boxOf(read);
+  // Safari: a corrected scroll position stops a page that still glides, so only the page follows the wheel there.
+  return browserName === 'webkit'
+    ? async () => (await scrolled(page)) - top
+    : async () => y - (await boxOf(read)).y;
+}
+
 async function openTransactions(page: Page, bankData: BankData) {
   await bankData(manyMarkets());
   await page.clock.install({time: HOME_NOW});
@@ -100,25 +109,29 @@ test('at the top of the merchants in Trends, a new largest one is shown at once'
   await expect(newcomer).toBeInViewport({ratio: 1});
 });
 
-test('while the reader scrolls, payments that arrive above do not move the page', async ({
+test('payments that arrive above between two turns of the wheel never throw the reader', async ({
   page,
   bankData,
+  browserName,
 }) => {
   await page.setViewportSize({width: 390, height: 844});
   const {rows, twoPaymentsArrive, askAgain} = await openTransactions(page, bankData);
   await wheelPage(page.getByRole('main'), 500);
+  const name = /Example [^\n]+/.exec(await firstInView(rows))![0];
+  const read = rows.filter({hasText: name}).first();
+  const followed = await followsWheel(page, read, browserName);
   await twoPaymentsArrive();
   const next = await askAgain();
   await pauseInstalledClock(page);
   await page.mouse.wheel(0, 60);
-  await expect.poll(() => scrolled(page)).toBe(560);
+  await expect.poll(() => followed()).toBeCloseTo(60, 0);
   next();
-  await page.clock.runFor(100);
   await expect
     .poll(async () => {
       await page.clock.runFor(1);
       return rows.filter({hasText: 'Newcomer'}).count();
     })
     .toBe(2);
-  expect(await scrolled(page)).toBe(560);
+  await page.mouse.wheel(0, 60);
+  await expect.poll(() => followed()).toBeCloseTo(120, 0);
 });

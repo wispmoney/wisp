@@ -9,7 +9,7 @@ import {
 } from 'react';
 
 import {cn} from '@/utils/cn';
-import {holdPlace} from '@/utils/hold-place';
+import {holdPlace, sharedScrollersHold} from '@/utils/hold-place';
 
 import {EdgeFades} from './edge-fades';
 import {keepFocusClear} from './keep-focus-clear';
@@ -19,7 +19,10 @@ const COARSE_POINTER =
   typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 
 function useHeldPlace(view: RefObject<HTMLElement | null>, holds = true) {
-  useEffect(() => (holds ? holdPlace(view.current, view.current!) : undefined), [view, holds]);
+  useEffect(
+    () => (holds && sharedScrollersHold() ? holdPlace(view.current, view.current!) : undefined),
+    [view, holds],
+  );
 }
 
 type ScrollAreaProps = {
