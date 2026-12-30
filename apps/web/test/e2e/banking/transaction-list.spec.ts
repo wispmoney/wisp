@@ -686,7 +686,7 @@ test('when the totals fail to load, the list shows and the totals beside it say 
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions');
   await expect(list.rows.first()).toBeVisible();
-  await expect.poll(() => failed, {timeout: 15_000}).toBeGreaterThan(1);
+  await expect.poll(() => failed, {timeout: 15_000}).toBeGreaterThan(3);
   await expect(list.totals.getByRole('alert')).toContainText("Couldn't load the totals");
   await expect(list.totals).not.toContainText('€');
   await expect(list.totalsCount).toHaveCount(0);
