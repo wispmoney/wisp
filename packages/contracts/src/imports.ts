@@ -727,7 +727,8 @@ export function bankSearchNames(name: string): readonly string[] {
 
 /** How bank names compare wherever an owner names or picks a bank: ignoring case, spacing and a change of name. */
 export function bankNameKey(name: string): string {
-	return lowerCased(bankSearchNames(name)[0]);
+	const [first] = RENAMED_BANK_NAMES.get(lowerCased(name)) ?? [name];
+	return lowerCased(first);
 }
 
 export const BANK_IMPORT_NOTHING_IMPORTED = 'Nothing was imported.';
