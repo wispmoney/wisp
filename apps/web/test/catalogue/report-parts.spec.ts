@@ -742,7 +742,7 @@ const TABLES = {
 
 for (const width of [320, 390, 1280])
   for (const [kind, states] of Object.entries(TABLES))
-    test(`at ${width}px a table with ${kind} has rows of one height, each name on one line inside its row, at usual and 150% text`, async ({
+    test(`at ${width}px a table with ${kind} has each name on one line inside its row, and rows of one height beside or above their figures, at usual and 150% text`, async ({
       page,
     }) => {
       await page.setViewportSize({width, height: 800});
@@ -775,23 +775,25 @@ for (const width of [320, 390, 1280])
                     ),
                     isOnOneLine: name.height < 1.5 * line,
                     isBeside: cells.every((cell) => cell.top < name.bottom),
-                    isInside: name.right <= box.right && name.bottom <= box.bottom,
+                    isInside:
+                      name.left >= box.left - 1 &&
+                      name.right <= box.right &&
+                      name.bottom <= box.bottom,
                   };
                 }),
               );
             expect(rows.length).toBeGreaterThan(2);
             const usual = {320: 13.872, 390: 15.36, 1280: 12.8}[width]!;
             expect(rows[0].size).toBeCloseTo(at === atUsualText ? usual : 1.5 * usual, 1);
-            const isBeside = width === 1280 && at === atUsualText ? true : rows[0].isBeside;
-            const whole = {
-              isBeside,
-              size: rows[0].size,
-              height: rows[0].height,
-              isApart: true,
-              isOnOneLine: true,
-              isInside: true,
-            };
-            expect(rows).toEqual(rows.map(() => whole));
+            const heights = [true, false].map(
+              (beside) =>
+                new Set(rows.flatMap((row) => (row.isBeside === beside ? [row.height] : []))),
+            );
+            const allAbove = width === 1280 && at === atUsualText ? 0 : 1;
+            expect(heights[0].size).toBeLessThanOrEqual(1);
+            expect(heights[1].size).toBeLessThanOrEqual(allAbove);
+            const whole = {isApart: true, isOnOneLine: true, isInside: true};
+            expect(rows).toEqual(rows.map((row) => ({...row, size: rows[0].size, ...whole})));
           });
         await page.keyboard.press('Escape');
         await expect(layer(page)).toHaveCount(0);
