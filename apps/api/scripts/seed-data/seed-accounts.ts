@@ -64,7 +64,7 @@ export async function seedAccounts(app: INestApplicationContext) {
 	const bankSyncEnabled = app.get(ConfigurationService).get('BANK_SYNC_DEFAULT');
 
 	const accounts = SEEDED_ACCOUNTS.map(([email, , passwordHash, isEmailVerified]) =>
-		accountRepository.create({name: '', email, password: passwordHash, isEmailVerified, bankSyncEnabled}),
+		accountRepository.create({email, password: passwordHash, isEmailVerified, bankSyncEnabled}),
 	);
 	await accountRepository.save(accounts);
 }

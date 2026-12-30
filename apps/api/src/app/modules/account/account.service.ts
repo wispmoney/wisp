@@ -106,7 +106,7 @@ export class AccountService {
 	async save(fields: Pick<Account, 'email' | 'password' | 'timeZone' | 'signUpRef' | 'signUpReferrer'>) {
 		const bankSyncEnabled = this.configurationService.get('BANK_SYNC_DEFAULT');
 		return this.accountRepository.save(
-			this.accountRepository.create({...fields, name: '', bankSyncEnabled, passwordChangedAt: new Date()}),
+			this.accountRepository.create({...fields, bankSyncEnabled, passwordChangedAt: new Date()}),
 		);
 	}
 

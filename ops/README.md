@@ -19,7 +19,7 @@ curl -fsS http://127.0.0.1:8080/api/health            # the API, through the web
 
 Production deploys itself. `:release` moves to the newest green `main` every night, and `wisp-deploy-production.timer` deploys it within minutes. To release `main` at once, run the `Release` workflow: Actions → Release → Run workflow on `main`, or `gh workflow run release.yml --ref main`.
 
-If the new images fail their health checks, `deploy.sh` puts the previous ones back. It never rolls back database migrations.
+If the new images fail their health checks, `deploy.sh` puts the previous ones back. It never rolls back database migrations. If the failed release dropped something the previous API reads, the site then reports healthy while nobody can log in: see step 2 of the next section at once.
 
 Deploying staging is under Staging below.
 
@@ -50,6 +50,17 @@ The database is not rolled back, so nothing people saved is lost. But the older 
      ```
 
      If one drops, renames or changes the meaning of something the older API uses, don't go back. Go to step 6.
+
+     One exception: `DropAccountNames20261230100000` dropped a column that was no longer used, so putting it back empty loses nothing. If it is in that list, do step 3, then run this before step 4, or at once if the older pair is already running. It works while the API runs. Without the `DELETE`, the fixed release leaves the column in place.
+
+     ```bash
+     docker exec -i wisp-production-postgres-1 psql -U wisp -d wisp -v ON_ERROR_STOP=1 <<'SQL'
+     BEGIN;
+     ALTER TABLE "accounts" ADD COLUMN IF NOT EXISTS "name" varchar(255) NOT NULL DEFAULT '';
+     DELETE FROM "migrations" WHERE "name" = 'DropAccountNames20261230100000';
+     COMMIT;
+     SQL
+     ```
 
 3. Turn the deploy timer off. While it is on, it deploys `:release` again within minutes. Stopping it isn't enough, because a stopped timer starts again when the server restarts.
 

@@ -53,10 +53,8 @@ describe('Account controller - /me', () => {
 	});
 
 	describe('PATCH /accounts/me', () => {
-		it('ignores a sent name, and answers an empty one even while another is stored', async () => {
-			const {id, agent, credentials} = await createOwner();
-			const storeName = 'UPDATE "accounts" SET "name" = $1 WHERE "id" = $2';
-			await app.get(DataSource).query(storeName, ['Example Name', id]);
+		it('ignores a sent name and answers an empty one', async () => {
+			const {agent, credentials} = await createOwner();
 
 			const {body: before} = await agent.get('/accounts/me').expect(200);
 			const {body: nameAlone} = await agent.patch('/accounts/me').send({name: 'Another Name'}).expect(200);
@@ -68,9 +66,6 @@ describe('Account controller - /me', () => {
 			expect(before).toMatchObject({name: '', email: credentials.email, monthStartDay: 1});
 			expect(nameAlone).toEqual(before);
 			expect(withDay).toEqual({...before, monthStartDay: 25, updatedAt: expect.any(String)});
-			expect(await app.get(DataSource).query('SELECT "name" FROM "accounts" WHERE "id" = $1', [id])).toEqual([
-				{name: 'Example Name'},
-			]);
 		});
 
 		it('should strip disallowed fields and update the rest', async () => {

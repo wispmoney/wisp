@@ -6,7 +6,7 @@ import {isPickableBankId} from './banks.js';
 /** `GET /accounts/me`, also returned by signup, login and `PATCH /accounts/me`. */
 export type Account = {
 	id: string;
-	/** Always empty: an app opened before names were removed fails without it. It goes with the database column. */
+	/** Always empty: an app opened before names were removed fails without it. */
 	name?: '';
 	email: string;
 	isEmailVerified: boolean;

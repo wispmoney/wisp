@@ -22,7 +22,7 @@ export async function resetSingleStagingAccountPassword(queryable: Pick<DataSour
 
 	const passwordHash = await argon2.hash(password);
 	const [updated, affectedRows] = await queryable.query<[Array<{id: string}>, number]>(
-		`UPDATE accounts SET password = $1, name = '', email = $2, "updatedAt" = NOW() WHERE id = $3 RETURNING id`,
+		'UPDATE accounts SET password = $1, email = $2, "updatedAt" = NOW() WHERE id = $3 RETURNING id',
 		[passwordHash, VERIFIED_ACCOUNT_EMAIL, accounts[0].id],
 	);
 	if (updated.length !== 1 || affectedRows !== 1) {

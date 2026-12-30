@@ -172,8 +172,8 @@ async function seedAccount(dataSource: DataSource, label: string): Promise<strin
 		((await dataSource.query(sql, params)) as Array<{id: string}>)[0].id;
 
 	const accountId = await one(
-		`INSERT INTO "accounts" ("name", "email", "password") VALUES ($1, $2, 'not-a-real-hash') RETURNING "id"`,
-		[`Example ${label}`, `${label}@example.test`],
+		`INSERT INTO "accounts" ("email", "password") VALUES ($1, 'not-a-real-hash') RETURNING "id"`,
+		[`${label}@example.test`],
 	);
 	await dataSource.query(
 		`INSERT INTO "personal_access_tokens" ("accountId", "name", "tokenHash", "prefix") VALUES ($1, 'Example token', $2, 'tmp_test')`,
