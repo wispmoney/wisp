@@ -28,6 +28,7 @@ const LABEL_ALIGN = {
   note: 'justify-items-start',
   text: 'justify-items-start',
   inline: 'justify-items-start',
+  sentence: 'justify-items-start',
   header: 'justify-items-center',
   field: 'justify-items-center',
 } as const;
@@ -44,6 +45,9 @@ const SOFT = cn(
   'wide:border-(length:--spacing-hairline) wide:border-rule wide:bg-paper wide:[--hit-border:var(--spacing-hairline)] wide:enabled:not-aria-disabled:hover:text-action',
   'disabled:opacity-50 aria-disabled:not-aria-busy:opacity-50 [&_svg]:size-soft-glyph',
 );
+
+const SENTENCE_LOOK =
+  'hit-area hit-words rounded-focus text-action underline decoration-action/25 underline-offset-3 focus-ring focus-inside hover:decoration-action active:bg-tint';
 
 const VARIANTS = {
   primary: cn(FILLED, 'bg-action'),
@@ -72,6 +76,7 @@ const VARIANTS = {
     TEXT_STATES,
     'focus-ring [&_svg]:size-4',
   ),
+  sentence: cn(SENTENCE_LOOK, 'text-[length:inherit] tracking-[inherit]'),
   header: cn(
     'focus-inside min-h-control gap-link-gap rounded-focus px-2.5 text-link text-action underline-offset-3 [&_svg]:size-4',
     'wide:min-h-layer-button wide:text-control aria-expanded:bg-tint',
@@ -221,8 +226,7 @@ export function ButtonLink({
 
 const INLINE_LINK = {
   'data-variant': 'inline',
-  className:
-    'hit-area hit-words rounded-focus text-action underline decoration-action/25 underline-offset-3 focus-ring focus-inside hover:decoration-action active:bg-tint',
+  className: SENTENCE_LOOK,
 } as const;
 
 export function InlineLink({
@@ -379,7 +383,7 @@ export function Button({
             className={cn(
               STACKED,
               !busy && 'opacity-0',
-              variant === 'inline' && 'whitespace-nowrap',
+              (variant === 'inline' || variant === 'sentence') && 'whitespace-nowrap',
             )}
           >
             {waitingLabel}

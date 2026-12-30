@@ -777,6 +777,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
   'Button inside a sentence': [
     {
+      sample: 'button-sentence',
+      both: {paddingLeft: 0, fontSize: 14.4, textDecorationLine: 'underline'},
+      ...paint('color', ACTION),
+    },
+    {
       sample: 'button-inline',
       both: {height: 22, paddingLeft: 6, fontSize: 14.4},
       ...paint('color', ACTION),
