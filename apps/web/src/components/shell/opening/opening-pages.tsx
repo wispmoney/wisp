@@ -281,7 +281,6 @@ const upcoming: OpeningPage = {
                 <div className={KIND_PLACE}>
                   <PageSwitch
                     label='Kind'
-                    canAlert
                     value='Bills'
                     onValueChange={nothing}
                     items={tabsOf(['Bills', 'Income'])}

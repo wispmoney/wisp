@@ -13,7 +13,6 @@ const SAMPLES = [
   'note',
   'nav-item',
   'select-field-icon',
-  'tabs-alert',
 ];
 
 const middlesApart = (sample: Locator) =>

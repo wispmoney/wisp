@@ -34,7 +34,6 @@ export type ConnectionProblem = AccountFreshness & {
 };
 
 const KEEPS_TRYING = 'Wisp keeps trying';
-const TRIES_AGAIN = 'Wisp tries again on its own';
 
 export const restsOnCoverage = (connection: BankConnection, bankSync: boolean) =>
   isFileConnection(connection) || !bankSync;
@@ -138,7 +137,7 @@ export function connectionProblems(
       label: problem,
       detail: dotted([
         lastSuccess && `no updates since ${shortDate(lastSuccess, now)}`,
-        TRIES_AGAIN,
+        KEEPS_TRYING,
       ]),
       action: null,
       inList: {label: problem, detail: KEEPS_TRYING},
@@ -148,7 +147,7 @@ export function connectionProblems(
     problems.push({
       tone: 'warning',
       label: firstData,
-      detail: TRIES_AGAIN,
+      detail: KEEPS_TRYING,
       action: null,
       isFirstData: true,
       inList: {label: firstData, detail: KEEPS_TRYING},

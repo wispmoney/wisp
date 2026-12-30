@@ -1460,7 +1460,7 @@ export function Catalogue() {
               titleOpenerName='example-title'
               icon={<Clock3 aria-hidden />}
               title='No transactions from Example Bank yet'
-              detail='The bank limits syncing. Wisp tries again on its own.'
+              detail='The bank limits syncing. Wisp keeps trying.'
             />
           </Specimen>
           <Specimen state='Failed'>
@@ -1468,7 +1468,7 @@ export function Catalogue() {
               kind='failure'
               data-sample='page-message-failure'
               title="Couldn't get transactions from Example Bank"
-              detail='Wisp tries again on its own.'
+              detail='Wisp keeps trying.'
             />
           </Specimen>
           <Specimen state='Warning'>

@@ -1,5 +1,5 @@
 import {Tabs as BaseTabs} from '@base-ui/react/tabs';
-import {ChevronDown, CircleAlert} from 'lucide-react';
+import {ChevronDown} from 'lucide-react';
 import {
   type ComponentProps,
   type FocusEvent,
@@ -19,10 +19,9 @@ type TabsProps = {
   label: string;
   value: string;
   onValueChange: (value: string) => void;
-  items: ({value: string; label: string; alert?: string; spokenLabel?: string} & {
+  items: readonly ({value: string; label: string; spokenLabel?: string} & {
     [data: `data-${string}`]: string;
   })[];
-  canAlert?: boolean;
   children?: ReactNode;
 };
 
@@ -78,7 +77,6 @@ function TabRow({
   label,
   value,
   onValueChange,
-  canAlert = false,
   scrolls,
   items,
   more,
@@ -96,30 +94,13 @@ function TabRow({
           if (!isInside(event)) event.preventBaseUIHandler();
         }}
         className={cn(
-          'relative isolate -mx-segment-side flex w-fit gap-y-0.5 font-text pointer-coarse:my-[calc(var(--spacing-segment-gap)/2)] pointer-coarse:gap-y-segment-gap',
-          canAlert
-            ? 'gap-x-[calc(var(--spacing-tab-sign-gap)+var(--spacing-tab-sign)-var(--spacing-segment-side)+--spacing(2))]'
-            : 'gap-x-0.5',
+          'relative isolate -mx-segment-side flex w-fit gap-0.5 font-text pointer-coarse:my-[calc(var(--spacing-segment-gap)/2)] pointer-coarse:gap-y-segment-gap',
           !scrolls && 'flex-wrap',
         )}
       >
-        {items.map(({value: tab, label: name, alert, spokenLabel, ...data}) => (
-          <BaseTabs.Tab
-            key={tab}
-            value={tab}
-            aria-label={alert ? `${name}, ${alert}` : spokenLabel}
-            {...data}
-            className={TAB}
-          >
-            <span>
-              {name}
-              {alert && (
-                <CircleAlert
-                  aria-hidden
-                  className='icon-level -mr-[calc(var(--spacing-tab-sign-gap)+var(--spacing-tab-sign))] ml-tab-sign-gap size-tab-sign icon-stroke text-attention'
-                />
-              )}
-            </span>
+        {items.map(({value: tab, label: name, spokenLabel, ...data}) => (
+          <BaseTabs.Tab key={tab} value={tab} aria-label={spokenLabel} {...data} className={TAB}>
+            <span>{name}</span>
           </BaseTabs.Tab>
         ))}
         {more && <MoreTab {...more} value={value} onValueChange={onValueChange} />}

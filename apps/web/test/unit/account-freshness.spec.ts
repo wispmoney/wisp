@@ -157,7 +157,7 @@ test('a connection in trouble shows its reason, with Reconnect when reconnecting
   ).toEqual({
     tone: 'warning',
     label: "Couldn't sync",
-    detail: 'no updates since 19\u00a0Nov\u00a0· Wisp tries again on its own',
+    detail: 'no updates since 19\u00a0Nov\u00a0· Wisp keeps trying',
     action: null,
     inList: {label: "Couldn't sync", detail: 'Wisp keeps trying'},
   });
@@ -174,7 +174,7 @@ test('a bank whose first fetch failed has its line in the list from the first da
   const line = {
     tone: 'warning',
     label: "Couldn't sync",
-    detail: 'Wisp tries again on its own',
+    detail: 'Wisp keeps trying',
     action: null,
     inList: {label: "Couldn't sync", detail: 'Wisp keeps trying'},
   };

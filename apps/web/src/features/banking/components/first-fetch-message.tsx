@@ -41,7 +41,7 @@ export function FirstFetchMessage({
       title={lateTitle(connections)}
       action={page !== 'accounts' && <OpenAccounts />}
     >
-      {problem ?? 'It takes longer than usual'}. Wisp tries again on its own.
+      {problem ?? 'It takes longer than usual'}. Wisp keeps trying.
     </WaitingMessage>
   );
 }

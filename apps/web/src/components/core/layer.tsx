@@ -358,7 +358,7 @@ export function Layer({
     const wanted = returnTo?.();
     if (wanted === false) return false;
     const target = wanted ?? openerOf(opener);
-    if (!wanted) awaitOpener(() => openerOf(opener));
+    if (!wanted) awaitOpener(opener);
     return canTakeFocusBack(target) ? target : true;
   };
   const titleUnlessFocused = () => (bodyNode.querySelector(':focus') ? false : titleRef.current);
@@ -586,7 +586,7 @@ function Panel({
   useEffect(() => {
     if (open) return;
     onClosed();
-    returnFocusTo(() => openerOf(returnTo), {preventScroll: true});
+    returnFocusTo(returnTo, {preventScroll: true});
   }, [open, onClosed, returnTo]);
   const aside = useRef<HTMLElement>(null);
   useEffect(() => {

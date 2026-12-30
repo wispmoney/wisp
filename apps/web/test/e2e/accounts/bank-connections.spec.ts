@@ -112,21 +112,21 @@ test.describe('a bank that needs attention', () => {
     {
       syncStatus: 'FAILED',
       label: "Couldn't sync",
-      detail: 'no updates since 1 Jan 2020 · Wisp tries again on its own',
+      detail: 'no updates since 1 Jan 2020 · Wisp keeps trying',
       inList: "Couldn't sync · Wisp keeps trying",
       reconnect: false,
     },
     {
       syncStatus: 'PARTIAL',
       label: "Couldn't get everything yet",
-      detail: 'no updates since 1 Jan 2020 · Wisp tries again on its own',
+      detail: 'no updates since 1 Jan 2020 · Wisp keeps trying',
       inList: "Couldn't get everything yet · Wisp keeps trying",
       reconnect: false,
     },
     {
       syncStatus: 'RATE_LIMITED',
       label: 'The bank limits syncing',
-      detail: 'no updates since 1 Jan 2020 · Wisp tries again on its own',
+      detail: 'no updates since 1 Jan 2020 · Wisp keeps trying',
       inList: 'The bank limits syncing · Wisp keeps trying',
       reconnect: false,
     },
@@ -237,10 +237,12 @@ test.describe('a bank that needs attention', () => {
     );
     await expect(accounts.attention).toHaveText('1 bank needs attention');
     await accounts.account('Example Checking').click();
-    await expect(
-      accounts.panel.getByText("Couldn't sync · no updates since 1 Jan 2020"),
-    ).toBeVisible();
-    await expect(accounts.panel.getByText('Access ends in 5 days · reconnect')).toBeVisible();
+    const failed = accounts.panel.getByText("Couldn't sync · no updates since 1 Jan 2020");
+    const ending = accounts.panel.getByText('Access ends in 5 days · reconnect');
+    await expect(failed).toBeVisible();
+    await expect(ending).toBeVisible();
+    const [above, below] = [await boxOf(failed), await boxOf(ending)];
+    expect(below.y - above.y - above.height).toBeGreaterThanOrEqual(6);
     await expect(accounts.panel.getByRole('button', {name: 'Reconnect'})).toHaveCount(1);
   });
 

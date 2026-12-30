@@ -1,6 +1,8 @@
 import {canTakeFocusBack} from './is-shown';
+import {onReaderInput} from './on-reader-input';
+import {bringIntoView} from './page-scroller';
 
-type Find = () => HTMLElement | null | undefined;
+type LateOpener = HTMLElement | null | (() => HTMLElement | null | undefined);
 
 const isStandIn = (element: Element) => element.matches('[data-details-fallback]');
 
@@ -21,29 +23,39 @@ export function untilMovedOn(
   const observer = new MutationObserver(() => {
     if (attempt()) stop();
   });
-  observer.observe(document.body, {childList: true, subtree: true});
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributeFilter: ['aria-busy'],
+  });
   document.addEventListener('focusin', moveOn);
   document.addEventListener('pointerdown', stop);
   window.addEventListener('popstate', stop);
   return stop;
 }
 
-export function awaitOpener(find: Find) {
-  const standIn = find();
-  if (canTakeFocusBack(standIn) && !isStandIn(standIn)) return;
+const isLoading = () => document.querySelector('main [aria-busy=true]') !== null;
+
+export function awaitOpener(opener: LateOpener) {
+  if (typeof opener !== 'function') return;
+  const standIn = opener();
+  if ((canTakeFocusBack(standIn) && !isStandIn(standIn)) || !isLoading()) return;
+  let hasScrolled = false;
+  const stopListening = onReaderInput(() => (hasScrolled = true));
   untilMovedOn(
     () => {
-      const opener = find();
-      if (!canTakeFocusBack(opener) || isStandIn(opener)) return false;
-      opener.focus({preventScroll: true});
+      const listed = opener();
+      if (!canTakeFocusBack(listed) || isStandIn(listed)) return !isLoading();
+      listed.focus({preventScroll: true});
+      if (!hasScrolled) bringIntoView(listed);
       return true;
     },
-    {standIn},
+    {standIn, onStop: stopListening},
   );
 }
 
-export function returnFocusTo(find: Find, options?: FocusOptions) {
-  const target = find();
+export function returnFocusTo(opener: LateOpener, options?: FocusOptions) {
+  const target = typeof opener === 'function' ? opener() : opener;
   if (canTakeFocusBack(target)) target.focus(options);
-  awaitOpener(find);
+  awaitOpener(opener);
 }

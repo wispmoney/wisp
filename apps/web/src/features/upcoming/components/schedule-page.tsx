@@ -64,14 +64,6 @@ type SchedulePageProps = {
   panel?: ReactNode;
 };
 
-const alertOf = ({late, paidSince}: KindSchedule) =>
-  [
-    late.length > 0 && `${late.length} late`,
-    paidSince.length > 0 && `${paidSince.length} paid after you cancelled`,
-  ]
-    .filter(Boolean)
-    .join(', ') || undefined;
-
 function SummaryNote({
   schedule,
   direction,
@@ -155,10 +147,6 @@ export function SchedulePage({
           ),
         )
       : undefined;
-  const kinds = KINDS.map(({value, label}) => {
-    const own = value === direction ? undefined : schedule?.[value];
-    return {value, label, alert: own && alertOf(own)};
-  });
   const drawn = (part: ReactNode) => (isOutline ? <Outline>{part}</Outline> : part);
   const waitsForTotal =
     !schedule || isOutline || waitsForMessage || (recalculating && currency === null);
@@ -199,13 +187,12 @@ export function SchedulePage({
                     <div data-stands className={KIND_PLACE}>
                       <PageSwitch
                         label='Kind'
-                        canAlert
                         value={direction}
                         onValueChange={(next) => {
                           if (next !== direction)
                             show({kind: next === 'INCOME' ? 'income' : undefined, day: undefined});
                         }}
-                        items={kinds}
+                        items={KINDS}
                       />
                     </div>
                     <div className={TOTAL_PLACE}>

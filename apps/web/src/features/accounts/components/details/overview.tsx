@@ -199,9 +199,13 @@ type BankProblemProps = {
 
 function BankProblem({connection, freshness, others}: BankProblemProps) {
   if (!freshness?.detail) return null;
-  const words = [...others, freshness].map((problem) => (
-    <LineWords key={problem.label} {...problemLine(problem)} />
-  ));
+  const words = (
+    <div className='flex flex-col gap-1.5'>
+      {[...others, freshness].map((problem) => (
+        <LineWords key={problem.label} {...problemLine(problem)} />
+      ))}
+    </div>
+  );
   if (freshness.action !== 'reconnect') return <div className='pb-4'>{words}</div>;
   return <Reconnect connection={connection}>{words}</Reconnect>;
 }

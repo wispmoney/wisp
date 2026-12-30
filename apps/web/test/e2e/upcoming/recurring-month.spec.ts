@@ -171,7 +171,7 @@ for (const viewport of [
       await expect(day).toBeFocused();
     });
 
-    test('Income has its own figures and list, the calendar stays put, and an icon on Bills says something is late there', async ({
+    test('Income has its own figures and list, the calendar stays put, and Bills and Income stand as close as other switches', async ({
       page,
     }) => {
       await page.goto('/upcoming');
@@ -189,13 +189,11 @@ for (const viewport of [
         'aria-selected',
         'true',
       );
-      const bills = page.getByRole('tab', {name: 'Bills'});
-      await expect(bills).toHaveAccessibleName('Bills, 1 late');
-      await expect(bills.locator('svg')).toBeVisible();
+      const bills = page.getByRole('tab', {name: 'Bills', exact: true});
+      const [first, second] = [bills, page.getByRole('tab', {name: 'Income'})].map(boxOf);
+      expect((await second).x - (await first).x - (await first).width).toBeCloseTo(2, 0);
       await bills.click();
       await expect(bills).toHaveAttribute('aria-selected', 'true');
-      await expect(bills).toHaveAccessibleName('Bills');
-      await expect(page.getByRole('tab', {name: 'Income'})).toHaveAccessibleName('Income');
       await expect(section(page, 'Late')).toBeInViewport();
     });
 

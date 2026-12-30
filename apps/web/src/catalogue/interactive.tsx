@@ -1351,20 +1351,6 @@ function TabsDemo() {
           </Tabs>
         </div>
       </Specimen>
-      <Specimen state='Something late under the other tab'>
-        <div data-sample='tabs-alert' className='max-w-64'>
-          <Tabs
-            label='Kind with something late'
-            canAlert
-            value='income'
-            onValueChange={() => undefined}
-            items={[
-              {value: 'bills', label: 'Bills', alert: '1 late'},
-              {value: 'income', label: 'Income'},
-            ]}
-          />
-        </div>
-      </Specimen>
       <Specimen state='Focus on a panel'>
         <ForcedWithin data-sample='panel-focus' force='focus' parts='[role=tabpanel]'>
           <Tabs
@@ -1412,7 +1398,6 @@ function TabsDemo() {
         <div data-sample='page-switch'>
           <PageSwitch
             label='Kind under a title'
-            canAlert
             value='bills'
             onValueChange={() => undefined}
             items={[

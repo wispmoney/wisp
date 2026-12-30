@@ -19,6 +19,7 @@ import {AccountMark} from './account-mark';
 type AccountChooserProps = {
   open: boolean;
   opener: LayerProps['opener'];
+  startsAtOpener?: boolean;
   onClose: () => void;
   accounts: ReportAccount[] | undefined;
   failure?: Failure;
@@ -29,6 +30,7 @@ type AccountChooserProps = {
 export function AccountChooser({
   open,
   opener,
+  startsAtOpener,
   onClose,
   accounts,
   failure,
@@ -52,6 +54,7 @@ export function AccountChooser({
       open={open}
       title='Accounts'
       opener={opener}
+      startsAtOpener={startsAtOpener}
       onClose={onClose}
       footer={
         <Button
