@@ -20,11 +20,12 @@ import {guardsOpened} from '@/utils/double-press';
 import {isHeldKey} from '@/utils/is-held-key';
 import {canTakeFocusBack, hasFocusMovedOn} from '@/utils/is-shown';
 
+import {ClosedFirst} from './closed-first';
 import {IconButton} from './icon-button';
 import {IntroPlaceContext} from './layer-intro-place';
+import {FADES, SHADE, SLIDES_UP, useLeavesWhenRemoved} from './layer-motion';
 import {announceMovedContent} from './moved-content';
 import {ignoresNotices, isInNotices} from './notice';
-import {marksLayerOpen} from './page-marks';
 import {FOOT_AS_SIDES, type Presentation, SCREEN_EDGE_GAP, popoverFrame} from './popup';
 import {PopupContent} from './popup-content';
 import {ScrollArea} from './scroll-area';
@@ -326,6 +327,7 @@ export function Layer({
   children,
 }: LayerProps) {
   const wide = useWide();
+  const leavesWhenRemoved = useLeavesWhenRemoved();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   const [bodyNode] = useState(() => {
@@ -336,7 +338,6 @@ export function Layer({
   const attach = useCallback(() => setAttached(true), []);
   const detach = useCallback(() => setAttached(false), []);
   const [canOpen, setCanOpen] = useState(alreadyOpen);
-  const allowOpening = useCallback(() => setCanOpen(true), []);
   const popupOpen = open && canOpen;
   const [introId, setIntroId] = useState<string>();
   const [firstTitle, setFirstTitle] = useState(title);
@@ -433,7 +434,7 @@ export function Layer({
 
   return (
     <>
-      <ClosedFirst onRendered={allowOpening} />
+      <ClosedFirst onRendered={setCanOpen} />
       {attached &&
         createPortal(
           <IntroPlaceContext value={introPlace}>{children}</IntroPlaceContext>,
@@ -443,7 +444,7 @@ export function Layer({
         <Drawer.Root open={popupOpen} onOpenChange={change} onOpenChangeComplete={settled}>
           <Drawer.VirtualKeyboardProvider>
             <Drawer.Portal container={container} className={container && 'absolute'}>
-              <Drawer.Backdrop className='shade z-40 transition-opacity duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0' />
+              <Drawer.Backdrop className={SHADE} />
               <Drawer.Viewport className='fixed inset-0 z-40 flex items-end justify-center'>
                 <Drawer.Popup
                   initialFocus={titleUnlessFocused}
@@ -451,8 +452,9 @@ export function Layer({
                   aria-labelledby={undefined}
                   aria-label={title}
                   aria-describedby={introId}
-                  ref={marksLayerOpen}
+                  ref={leavesWhenRemoved}
                   data-layer='sheet'
+                  data-from-below
                   className={cn(
                     'relative flex w-full max-w-sheet flex-col overflow-clip rounded-t-sheet bg-paper font-text text-ink shadow-float outline-none',
                     'px-edge pt-3.5 pb-[max(env(safe-area-inset-bottom),var(--spacing-sheet-foot))]',
@@ -460,8 +462,8 @@ export function Layer({
                     tall && 'h-dvh',
                     fillsPhone && 'h-(--sheet-most)',
                     'slides-between-steps',
-                    'transition-transform duration-enter ease-settle',
-                    'data-ending-style:translate-y-full data-swiping:transition-none motion-safe:data-starting-style:translate-y-full',
+                    SLIDES_UP,
+                    'data-swiping:transition-none',
                     'before:absolute before:top-2 before:left-[calc(50%-var(--spacing-handle-width)/2)] before:h-handle-height before:w-handle-width before:rounded-full before:bg-handle forced-colors:before:bg-forced-edge',
                     'forced-edge',
                   )}
@@ -476,7 +478,7 @@ export function Layer({
       {presentation === 'dialog' && (
         <Dialog.Root open={popupOpen} onOpenChange={change} onOpenChangeComplete={settled}>
           <Dialog.Portal>
-            <Dialog.Backdrop className='shade z-40 transition-opacity duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0' />
+            <Dialog.Backdrop className={SHADE} />
             <Dialog.Popup
               initialFocus={
                 search ? () => headerRef.current!.querySelector('input') : titleUnlessFocused
@@ -484,11 +486,11 @@ export function Layer({
               finalFocus={returnFocus}
               aria-label={title}
               aria-describedby={introId}
-              ref={marksLayerOpen}
+              ref={leavesWhenRemoved}
               data-layer='dialog'
               className={cn(
                 'fixed left-1/2 z-40 flex w-tall-dialog -translate-x-1/2 flex-col overflow-clip rounded-popover border border-rule bg-paper px-6 pt-2 pb-2 font-text text-ink shadow-lift outline-none',
-                'transition-[opacity,translate] duration-enter ease-settle data-ending-style:opacity-0 motion-safe:data-starting-style:opacity-0',
+                FADES,
                 search ? 'top-search-top h-search-height' : 'top-1/2',
                 !search && (fillsPhone ? 'keeps-dialog-top' : '-translate-y-1/2'),
                 !search &&
@@ -520,7 +522,7 @@ export function Layer({
                 finalFocus={returnFocus}
                 aria-label={title}
                 aria-describedby={introId}
-                ref={marksLayerOpen}
+                ref={leavesWhenRemoved}
                 data-layer='popover'
                 className={cn(
                   popoverFrame({asWideAsAnchor: Boolean(field)}),
@@ -550,12 +552,6 @@ export function Layer({
       )}
     </>
   );
-}
-
-// Base UI: a popup whose root first renders open gets no starting style, so it appears without moving.
-function ClosedFirst({onRendered}: {onRendered: () => void}) {
-  useLayoutEffect(onRendered, [onRendered]);
-  return null;
 }
 
 function Panel({

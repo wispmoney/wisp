@@ -4,10 +4,10 @@ import {type ReactNode, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
-import {type FailureInPlace, GivesWay} from '@/components/core/gives-way';
 import {LineBone, WordBone} from '@/components/core/line-bone';
 import {RowLine} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
+import {StepAction} from '@/components/core/step-form';
 import {StepPage} from '@/components/core/step-page';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {
@@ -75,32 +75,13 @@ const STAGE_ICONS: Record<Stage, ReactNode> = {
 
 const STAGE_LINE = 'flex min-h-10.5 items-center gap-3 text-copy';
 
-function StageLine({
-  stage,
-  failure,
-  children,
-}: {
-  stage: Stage;
-  failure?: FailureInPlace;
-  children: ReactNode;
-}) {
-  const line = (
-    <>
+function StageLine({stage, children}: {stage: Stage; children: ReactNode}) {
+  return (
+    <li className={cn(STAGE_LINE, 'text-ink-soft')}>
       <span aria-hidden className='shrink-0 [&_svg]:size-glyph [&_svg]:icon-stroke'>
         {STAGE_ICONS[stage]}
       </span>
       {children}
-    </>
-  );
-  return (
-    <li className={cn(STAGE_LINE, 'text-ink-soft')}>
-      {failure ? (
-        <GivesWay failure={failure} className='w-full'>
-          <span className='flex items-center gap-3'>{line}</span>
-        </GivesWay>
-      ) : (
-        line
-      )}
     </li>
   );
 }
@@ -121,7 +102,7 @@ export function BankConnected({
   onReconnect,
   isStarting,
   failed,
-  failure: startFailure,
+  failure,
 }: StartProps & {
   bank: ConnectingBank | null;
   failed: boolean;
@@ -133,7 +114,7 @@ export function BankConnected({
     isIncomplete: (connections, isLoadedThisPage) =>
       !isLoadedThisPage || newestOf(connections, bank) === undefined,
   });
-  const failure = useHeldFailure({
+  const loadFailure = useHeldFailure({
     ...read,
     data: isLoadedThisPage ? bankConnections : undefined,
   });
@@ -152,6 +133,7 @@ export function BankConnected({
     intro: CONNECTED_INTRO,
   };
   const isReading = state === 'reading';
+  const endedBank = !loadFailure && state === 'expired' ? shownBank : null;
   const outcome = state === 'expired' ? {title: `Reconnect ${name}`} : done;
   const rows = connection ? accountRows(connection) : [];
   const roomLeft = connection && beganUnknown ? LIKELY_ROWS - rows.length : 0;
@@ -163,13 +145,30 @@ export function BankConnected({
       room={[reading, done]}
       holdsFoot
       foot={
-        <Button locked={isStarting} onClick={onDone}>
-          {doneWords(originName)}
-        </Button>
+        <>
+          {endedBank && (
+            <StepAction
+              message={failed ? {kind: 'failure', text: failure.text} : null}
+              room={failure.room}
+            >
+              <Button
+                busy={isStarting}
+                busyLabel='Starting…'
+                failed={failed}
+                onClick={() => onReconnect(endedBank)}
+              >
+                Reconnect
+              </Button>
+            </StepAction>
+          )}
+          <Button variant={endedBank ? 'quiet' : 'primary'} locked={isStarting} onClick={onDone}>
+            {doneWords(originName)}
+          </Button>
+        </>
       }
     >
-      {failure && <FailedLoad title="Couldn't load your accounts" failure={failure} />}
-      {!failure && (
+      {loadFailure && <FailedLoad title="Couldn't load your accounts" failure={loadFailure} />}
+      {!loadFailure && (
         <>
           <div className='divide-y divide-transparent'>
             {rows.length > 0 && (
@@ -196,29 +195,13 @@ export function BankConnected({
           {isLoadedThisPage ? (
             <ul role='status' className='mt-5'>
               {STAGES[state].map(([stage, words]) => (
-                <StageLine
-                  key={words}
-                  stage={stage}
-                  failure={state === 'expired' ? startFailure : undefined}
-                >
+                <StageLine key={words} stage={stage}>
                   {words}
                 </StageLine>
               ))}
             </ul>
           ) : (
             <StageBones />
-          )}
-          {state === 'expired' && shownBank && (
-            <Button
-              variant='soft'
-              className='mt-2 self-start'
-              busy={isStarting}
-              busyLabel='Starting…'
-              failed={failed}
-              onClick={() => onReconnect(shownBank)}
-            >
-              Reconnect
-            </Button>
           )}
         </>
       )}

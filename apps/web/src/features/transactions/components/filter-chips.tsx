@@ -55,7 +55,9 @@ export function FilterChips({
         {chips.map((chip, index) => {
           const facet = facetOf(chip.key);
           const edit = editOf(chip.key);
-          const name = facet ? FACETS[facet].title.toLowerCase() : (NAMES[chip.key] ?? 'filter');
+          const name = facet
+            ? FACETS[facet].title.toLowerCase()
+            : (chip.name ?? NAMES[chip.key] ?? 'filter');
           return (
             <FilterChip
               key={chip.key}
@@ -63,6 +65,7 @@ export function FilterChips({
               label={chip.label}
               spoken={chip.full}
               name={name}
+              isWaiting={chip.isWaiting}
               onEdit={edit && ((event) => edit(event.currentTarget))}
               isWhole={!NAMED.includes(chip.key)}
               onRemove={() => void onRemove(chip.key).then(() => focusAfterRemoving(index))}

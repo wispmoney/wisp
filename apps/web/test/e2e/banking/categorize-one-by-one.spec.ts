@@ -607,7 +607,7 @@ test('a save past 500 payments that is refused halfway says how many it left, an
   const shopping = walk.categories.getByRole('option', {name: /^Shopping/});
   await shopping.click();
   await expect(shopping).toContainText(
-    "Couldn't categorize 200 of 700 transactions. Try again in about 30 seconds.",
+    "Couldn't categorize 200 of 700 transactions. Try again in 30 seconds.",
   );
   await pressUntil(walk.next, allDone);
   await walk.whereItWent.getByRole('button').click();

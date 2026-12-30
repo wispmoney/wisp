@@ -67,8 +67,7 @@ const LAYER_OPENERS = [
   ],
   ...['select-field', 'select-field-long', ...DIALOG_OPENERS],
 ];
-const comes = (opener: string, width: string) =>
-  width === 'phone' && !DIALOG_OPENERS.includes(opener) ? 'from below' : 'unseen';
+const comes = (width: string) => (width === 'phone' ? 'from below' : 'unseen');
 
 const widest: Record<string, number> = {phone: PHONE.width, wide: 1440};
 
@@ -221,7 +220,7 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
           const frames = await pressAndWatch(page, opener);
           const last = frames[frames.length - 1];
           const what = `${time} time`;
-          expect(entryOf(frames[0], viewport.height), what).toBe(comes(opener, name));
+          expect(entryOf(frames[0], viewport.height), what).toBe(comes(name));
           expect(last.opacity, what).toBe(1);
           expect(last.top, what).toBeLessThan(viewport.height);
           expect(

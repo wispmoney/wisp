@@ -1138,11 +1138,19 @@ export function Catalogue() {
 
         <h3 className='pt-8 pb-3 font-text text-row'>Inside a sentence</h3>
         <Specimens>
-          <Specimen state='Button that reads as text'>
+          <Specimen state='Button that reads as a link'>
             <p className='font-text text-copy text-ink'>
               Wrong address?{' '}
-              <Button data-sample='button-inline' variant='inline'>
+              <Button data-sample='button-sentence' variant='sentence'>
                 Sign up again
+              </Button>
+            </p>
+          </Specimen>
+          <Specimen state='Button after a sentence'>
+            <p className='font-text text-copy text-ink'>
+              Not everything is up to date.{' '}
+              <Button data-sample='button-inline' variant='inline'>
+                Try again
               </Button>
             </p>
           </Specimen>
@@ -2134,6 +2142,13 @@ export function Catalogue() {
                 onRemove={() => undefined}
               />
               <FilterChip label='Uncategorized' name='filter' onRemove={() => undefined} />
+              <FilterChip
+                isWaiting
+                data-sample='chip-waiting'
+                label='Recurring'
+                name='filter'
+                onRemove={() => undefined}
+              />
               <FilterChip
                 isWhole
                 data-sample='chip-whole'

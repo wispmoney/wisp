@@ -2199,6 +2199,11 @@
   backdrop-filter: blur(var(--blur-shade));
 }
 
+[data-leaving] [data-layer] * {
+  animation: none !important;
+  transition: none !important;
+}
+
 @utility keeps-dialog-top {
   --tw-translate-y: min(-50%, calc(var(--spacing-roomy-dialog) / -2));
 }

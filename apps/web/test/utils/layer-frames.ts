@@ -7,6 +7,7 @@ type LayerFrame = {
   opacity: number;
   focused: boolean;
   animated: boolean;
+  words: string;
   step: number;
 };
 type Recording = {layerFrames: LayerFrame[]};
@@ -28,6 +29,7 @@ function record() {
         opacity: Number(getComputedStyle(layer).opacity),
         focused: layer.contains(document.activeElement),
         animated: layer.getAnimations().length > 0,
+        words: layer.textContent,
         step: steps.indexOf(step),
       });
     }
@@ -54,6 +56,14 @@ export async function settledLayerFrames(page: Page, {inNextStep = false} = {}) 
     inNextStep ? 0 : -1,
   );
   return page.evaluate(() => (window as unknown as Recording).layerFrames);
+}
+
+export const recordedLayerFrames = (page: Page) =>
+  page.evaluate(() => (window as unknown as Recording).layerFrames);
+
+export async function topsAfterRelease(page: Page, held: number) {
+  const tops = (await recordedLayerFrames(page)).map(({top}) => top);
+  return tops.slice(tops.findIndex((top) => top >= held));
 }
 
 type Slide = {tops: number[]; feet: number[]};

@@ -203,10 +203,10 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     ]);
   });
 
-  for (const [rowCount, lastShown, separators] of [
-    [6, 1, []],
-    [7, 2, []],
-    [8, 2, ['1 more']],
+  for (const [rowCount, lastShown, separators, which] of [
+    [6, 1, [], 'All 6'],
+    [7, 2, [], 'All 7'],
+    [8, 2, ['1 more'], 'The first 5 and last 2'],
   ] as const) {
     test(`a preview of ${rowCount} rows shows ${separators.length > 0 ? `"${separators[0]}"` : 'no separator'} between the first and last rows`, async ({
       page,
@@ -229,9 +229,12 @@ test.describe('working out the columns of an unknown file, against a mocked colu
       await dialog.getByRole('button', {name: 'Work out the columns'}).click();
 
       const check = columnCheck(page);
-      await expect(dialog.getByText(`${rowCount} transactions`)).toBeVisible();
+      await expect(dialog.getByText(`${rowCount} transactions ·`)).toBeVisible();
       await expect(check.rows).toHaveCount(sample.firstRows.length + lastShown);
       await expect(check.leftOut).toHaveText([...separators]);
+      await expect(
+        dialog.getByText(`${which} transactions in your file, as they would be imported.`),
+      ).toBeVisible();
     });
   }
 
@@ -694,7 +697,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     const check = columnCheck(page);
     await expect(check.dateQuestion.group).toBeVisible();
     await expect(check.endCheck).toHaveText(
-      'This file may stop partway through its last amount. Check that amount below, or download the file again.',
+      'This file may stop partway through its last amount. Check that amount in the list, or download the file again.',
     );
     await check.howRead.click();
     await expectLoaded(dialog);

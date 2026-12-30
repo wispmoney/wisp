@@ -8,6 +8,7 @@ import {
   dayGap,
   decidedWords,
   questionAfter,
+  savedWords,
 } from '../../src/features/file-import/utils/duplicate-answers';
 import {
   firstRowsOf,
@@ -50,11 +51,15 @@ describe('answers about possible duplicates', () => {
     expect(answerTo(doubtful('two', {candidates: []}), answers)).toEqual(kept);
   });
 
-  test('an answer says whether the row is added, already there or kept beside the other', () => {
+  test('an answer says what saving will do, and once saved what was done', () => {
+    const alreadyIn = doubtful('one', {importedTransactionId: 'mine'});
     expect(answerWords(rows[0], undefined)).toBe('Not answered');
     expect(answerWords(rows[0], same)).toBe('Already in Wisp');
-    expect(answerWords(rows[0], kept)).toBe('Added separately');
-    expect(answerWords(doubtful('one', {importedTransactionId: 'mine'}), kept)).toBe('Kept both');
+    expect(answerWords(rows[0], kept)).toBe('Add separately');
+    expect(answerWords(alreadyIn, kept)).toBe('Keep both');
+    expect(savedWords(rows[0], same)).toBe('Matched');
+    expect(savedWords(rows[0], kept)).toBe('Added separately');
+    expect(savedWords(alreadyIn, kept)).toBe('Kept both');
   });
 
   test('the days between two payments are counted from the one in the file', () => {

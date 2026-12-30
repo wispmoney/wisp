@@ -8,7 +8,7 @@ import type {
 import {formatBankTransactionCompactDate} from '../../../src/features/banking/utils/formatters';
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
 import {expect, test, transactionDetails, transactionList} from '../../fixtures';
-import {failLaterPages, holdRequests} from '../../utils/api-mocks';
+import {failLaterPages, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {
   allOf,
   animationsSettled,
@@ -531,6 +531,69 @@ test('opens a series as a removable filter on the transactions list', async ({pa
   await expect(list.rows).toHaveCount(3 + otherActivity.length);
 });
 
+test('recurring income is a filter by that name, also after a reload', async ({page, bankData}) => {
+  const name = 'Example Employer';
+  await addSeries(
+    bankData,
+    payments(name, 'INCOME', [
+      ['2026-07-25', '2100.00'],
+      ['2026-08-25', '2100.00'],
+      ['2026-09-25', '2100.00'],
+    ]),
+  );
+  await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
+  await page.goto('/upcoming?kind=income');
+  await openSeries(page, name);
+  await detail(page).getByRole('link', {name: 'All 3', exact: true}).click();
+  const chip = page.getByRole('button', {name: 'Remove recurring income, One recurring income'});
+  await expect(chip).toBeVisible();
+  await page.reload();
+  await expect(chip).toBeVisible();
+  await expect(transactionList(page).rows).toHaveCount(3);
+});
+
+test('while the recurring lists fail, the filter takes its name from its payments, keeps it in a search that finds none, and names neither kind when none were read', async ({
+  page,
+  bankData,
+}) => {
+  await addSeries(
+    bankData,
+    payments('Example Employer', 'INCOME', [
+      ['2026-07-25', '2100.00'],
+      ['2026-08-25', '2100.00'],
+      ['2026-09-25', '2100.00'],
+    ]),
+  );
+  await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
+  await page.goto('/upcoming?kind=income');
+  await openSeries(page, 'Example Employer');
+  await detail(page).getByRole('link', {name: 'All 3', exact: true}).click();
+  await expect(filterChip(page, 'One recurring income')).toBeVisible();
+  const lists = '**/recurring-series?**';
+  await rateLimited(page, lists);
+  const release = await holdRequests(page, /\/bank-transactions\?/);
+  const filters = page.getByRole('group', {name: 'Filters in force'});
+  try {
+    const refused = page.waitForResponse(lists);
+    await page.reload();
+    await refused;
+    await expect.poll(() => release.held.length).toBeGreaterThan(0);
+    await expect(filters).toHaveText('');
+  } finally {
+    release();
+  }
+  await expect(filters).toHaveText('One recurring income');
+
+  await transactionList(page).search.fill('Nothing by this name');
+  await expect(page).toHaveURL(/search=Nothing/);
+  await expect(transactionList(page).rows).toHaveCount(0);
+  await expect(filters).toHaveText('One recurring income');
+
+  await page.reload();
+  await expect(filterChip(page, 'Recurring')).toBeVisible();
+  await expect(filters).not.toContainText('One recurring');
+});
+
 test('a series that no longer exists fails at once, keeping the search line and its filter, which can be cleared', async ({
   page,
   bankData,
@@ -544,7 +607,7 @@ test('a series that no longer exists fails at once, keeping the search line and 
   expect(await countAfterToasts(page, failure)).toBe(1);
   expect(lists.all, 'a missing series is asked for once').toHaveLength(1);
   await expect(transactionList(page).search).toBeVisible();
-  await expect(filterChip(page, 'One recurring payment')).toBeVisible();
+  await expect(filterChip(page, 'Recurring')).toBeVisible();
 
   await page.getByRole('button', {name: 'Clear filters'}).click();
   await expect(page).not.toHaveURL(/recurringSeriesKey/);

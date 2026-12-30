@@ -23,6 +23,7 @@ import {QUIET_LOOK, TEXT_ROOM} from '@/components/core/text-look';
 import {TitleLine} from '@/components/core/title-line';
 import {TotalBone} from '@/components/core/total';
 import {WordmarkPicture} from '@/components/core/wordmark';
+import {FieldBones} from '@/components/shared/field-bones';
 import {GroupBones} from '@/components/shared/group-bones';
 import {BalanceChangeRoom} from '@/features/accounts/components/balance-change';
 import {BankBones} from '@/features/accounts/components/bank-bones';
@@ -69,7 +70,6 @@ import {
   ChartBones,
   DayLineBones,
   Delta,
-  FieldBones,
   type OpeningPage,
   ReportDeltaBones,
   ReportTotal,

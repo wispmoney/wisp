@@ -71,7 +71,7 @@ describe('Bank requests and coverage', () => {
 		expect(refused.body).toEqual({
 			statusCode: 429,
 			code: TOO_MANY_REQUESTS_CODE,
-			message: 'Too many requests. Try again in about 24 hours.',
+			message: 'Too many requests. Try again in 24 hours.',
 			retryAfterSeconds: Number(refused.headers['retry-after']),
 		} satisfies TooManyRequestsError);
 		expect(refused.body.retryAfterSeconds).toBeGreaterThan(24 * 60 * 60 - 60);

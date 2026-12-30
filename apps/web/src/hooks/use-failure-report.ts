@@ -4,7 +4,7 @@ import {notice} from '@/components/core/notice';
 import {withoutAccountNumbers} from '@/utils/account-numbers';
 import {isReportedElsewhere, reportedAsOfflineOrRateLimit, wasToasted} from '@/utils/api';
 import {useAmountsHidden} from '@/utils/hidden-amounts';
-import {saveFailureText, saveFailureTexts} from '@/utils/save-failure';
+import {type SaveFailureOptions, saveFailureText, saveFailureTexts} from '@/utils/save-failure';
 
 const SHOWN = {};
 
@@ -19,7 +19,8 @@ export function useFailureReport(
     toastId,
     toast: toastText,
     isLive = isAlwaysLive,
-  }: {toastId?: string; toast?: Away; isLive?: () => boolean} = {},
+    canSendAgain,
+  }: {toastId?: string; toast?: Away; isLive?: () => boolean} & SaveFailureOptions = {},
 ) {
   const [message, ...others] = typeof messages === 'string' ? [messages] : messages;
   const openingRef = useRef<object | null>(null);
@@ -52,20 +53,22 @@ export function useFailureReport(
         if (wasToasted(error)) return;
         const isShown = () => opening !== null && openingRef.current === opening && isLive();
         const showInPlace = () =>
-          show ? show(words) : setFailure({error, said: saveFailureText(error, words)});
+          show
+            ? show(words)
+            : setFailure({error, said: saveFailureText(error, words, {canSendAgain})});
         if (isShown()) showInPlace();
         else if (show || !reportedAsOfflineOrRateLimit(error))
           notice.failure(away?.title ?? words, {id: toastId, description: away?.description});
       };
     },
-    [isLive, message, toastId, toastText],
+    [canSendAgain, isLive, message, toastId, toastText],
   );
 
   const longer = others.join('\n');
   const inPlace = useMemo(() => {
-    const [first, ...rest] = saveFailureTexts(message);
+    const [first, ...rest] = saveFailureTexts(message, {canSendAgain});
     return {text, room: [first, ...longer.split('\n').filter(Boolean), ...rest] as const};
-  }, [message, longer, text]);
+  }, [message, longer, text, canSendAgain]);
 
   return {
     failed: failure !== undefined,

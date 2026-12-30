@@ -110,7 +110,7 @@ test.describe('refreshing a bank on opening', () => {
       },
     });
     await page.goto('/accounts');
-    await expectOneToast(page, 'Try again in about 2 minutes.');
+    await expectOneToast(page, 'Try again in 2 minutes.');
   });
 
   for (const {name, body, headers, guidance} of [
@@ -118,13 +118,13 @@ test.describe('refreshing a bank on opening', () => {
       name: 'uses a readable Retry-After header before JSON retry timing',
       body: '{"retryAfterSeconds":90}',
       headers: {'Retry-After': '30', 'Access-Control-Expose-Headers': 'Retry-After'},
-      guidance: 'Try again in about 30 seconds.',
+      guidance: 'Try again in 30 seconds.',
     },
     {
       name: 'uses zero JSON retry timing',
       body: '{"retryAfterSeconds":0}',
       headers: undefined,
-      guidance: 'Try again in about 1 second.',
+      guidance: 'Try again in 1 second.',
     },
     ...[
       {

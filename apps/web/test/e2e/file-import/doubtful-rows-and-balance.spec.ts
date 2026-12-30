@@ -248,13 +248,13 @@ test.describe('possible duplicates and balances', () => {
     await expect(review.saving).toHaveAccessibleDescription(
       'Check your answers before you save them.',
     );
-    await expect(review.answers).toHaveText([/Added separately$/, /Added separately$/]);
+    await expect(review.answers).toHaveText([/Add separately$/, /Add separately$/]);
 
     await review.answers.first().getByRole('button').click();
     await expect(review.place).toHaveText('1 of 2');
     await review.match('Example Grocer Outlet').click();
     await review.same.click();
-    await expect(review.answers).toHaveText([/Already in Wisp$/, /Added separately$/]);
+    await expect(review.answers).toHaveText([/Already in Wisp$/, /Add separately$/]);
     await expect(review.save).toHaveAccessibleName('Save 2 answers');
     expect(resolves).toEqual([]);
 
@@ -321,8 +321,8 @@ test.describe('possible duplicates and balances', () => {
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await expect(review.answers).toHaveText([
       /^Example Refund.*Not saved$/,
-      /Added separately$/,
-      /Added separately$/,
+      /Add separately$/,
+      /Add separately$/,
     ]);
 
     await review.save.click();
@@ -626,7 +626,7 @@ test.describe('a row a later bank sync sent too, against a mocked API', () => {
     await expect(page.getByRole('heading', {name: 'Your bank also sent'})).toBeVisible();
     await expect(review.separate).toHaveText("No, it's another one");
     await review.separate.click();
-    await expect(review.answers).toHaveText([/Kept both$/]);
+    await expect(review.answers).toHaveText([/Keep both$/]);
     await page.goBack();
     await review.same.click();
     await review.save.click();

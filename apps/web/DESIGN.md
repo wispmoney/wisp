@@ -38,7 +38,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - A phone title's controls share its line or drop together.
 - Shadow belongs to what floats: dock, sheets, menus, notices.
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes, except for own dates across two years. Every other state takes its room.
-- Every page's content starts at the same height. The page frame (`src/components/core/page-columns.tsx`) owns that room, below 1000 px with the state line's place, and a page adds none. Back stands 12 px before its title.
+- Every page's content starts at the same height. The page frame (`src/components/core/page-columns.tsx`) owns that room, below 1000 px with the state line's place. Back stands 12 px before its title.
 - Layout changes once, at 1000 px. Only rows change more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as do a too long amount and a whole detail without room beside the amount; from 1211 px (`roomy`) a transaction's account gets a column. Beside a date (`dated-columns`) amount and category stay whole, the account joins from 1000 px if it fits, the name takes the rest. Two controls side by side may wrap or stack.
 - A column beside the page stays exactly where it starts. Too tall for the window, a title scrolls along, a list by itself, search lines and day headings first.
 - From 320 px up, also at 150% text, everything looks right. From 250 px at usual text, everything works and reads; small flaws are fine.
@@ -128,7 +128,7 @@ Every component and screen handles these, and long content.
 - **A page before its data.** _Nothing yet_, no main currency, a failed or day-late first fetch, every account hidden: title, one message close under it, nothing else but Accounts' list (such a fetch: its bank's line). _On its way_: under the message real headings and dates, dimmed choosers and grey shapes, one slow sweep, unread, outside the Tab order, without made-up amounts. _Recalculating_: only waiting amounts grey. With data the message folds away.
 - **Empty** says what will be here and offers one next step. No matches names the search or filters and how to clear them. A period without data says why, once per page; its step names one with data; known amounts show, missing days noted. Without the page's main figure: display type, the chart's place kept (unless never known), sections below give way. An empty section or side column: text size, no room, a step only where useful. Zero is not empty.
 - **A message in a page** has an icon, title, what to do. One that can be pressed or closed has a thin frame, one distance inside on every side and its X in the top right corner; a failure or warning there a faint ground. Words in place of content and a form's failures have none (a drop area keeps its own). A failure or warning about someone's money, bank or action colours icon and title; a section that couldn't load stays quiet.
-- **Failed** says what failed and what to do, where it happened; typed text stays. A retry appears on the failed control, in the same place and size. A line in a row of fixed height only names what failed.
+- **Failed** says what failed and what to do, where it happened; typed text stays. A full-page one isn't repeated beside it. A retry appears on the failed control, in the same place and size. A line in a row of fixed height only names what failed.
 - **The answer to a press** appears where the press was. A button that sends again keeps its size: "Sending…", what was sent, the wait, ready.
 - **Failed in a page's form:** a field's problem takes its label's place, and one about the form stands in the gap above the button. One line moves nothing, a longer one what is below, once: its room stays until the next page. What doesn't fit beside a label goes below the field.
 - **Failed in an open sheet**, panel, popover or confirmation: the failure replaces text already there, so nothing moves. A row saving at once gives its label. A switch goes back and gives the line under its name; among others, long ones may add one. While saving, it says "Saving…", keeps focus, and no switch there works. A field gives the line under it, else its label. Beside an action or another field, keep an empty line under both. For a button it is the line above, in the buttons' own space (8 px both sides), and the button becomes "Try again". One known on opening takes the introduction's place. Else the longer text's room is kept. It has the negative colour and an icon, until the next try, a change to what failed, or reopening. Once the sheet is closed, it is a message.
@@ -147,7 +147,7 @@ Tone and which sentences stay: `docs/wording.md` at the repository root.
 
 ## Logo and icons
 
-- Never redraw, recolour or decorate the logo files; keep a quarter of the mark's height clear around it. The full name and symbol never stand together.
+- Never alter the logo files; keep a quarter of the mark's height clear around it. The full name and symbol never stand together.
 - Icons are Lucide at one stroke width, heavier for the open page and smallest marks. Meaningful icons have text. A crossed eye means not shown (on a password: hide it), a crossed circle shown but not counted. Beside words they stand level with capitals.
 
 ## Enforcement

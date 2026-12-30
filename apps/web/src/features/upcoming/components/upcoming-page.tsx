@@ -4,6 +4,7 @@ import {type ReactNode, useCallback, useEffect, useMemo, useState} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {StateBlock} from '@/components/core/state-block';
+import {useWide} from '@/components/core/use-wide';
 import {LoneMessage} from '@/components/shared/lone-message';
 import {usePageContent} from '@/components/shared/page-status';
 import {WaitingPage} from '@/components/shared/waiting-message';
@@ -105,6 +106,7 @@ function Recurring({
 }) {
   const {change, openSeries, showPayment, closePanel, pressAll, show} = address;
   const {view} = search;
+  const wide = useWide();
   const today = useLocalDate();
   const [host, setHost] = useState<HTMLElement | null>(null);
   const read = useGetRecurringSeries(today, {enabled: isReady});
@@ -214,7 +216,8 @@ function Recurring({
   const baseCurrency = lists?.expenses.baseCurrency ?? null;
   const rows = {openKey: opened?.series.key ?? null, onOpen: openSeries};
   const isSeriesUnread = opened === null && failure !== undefined;
-  const side = {ref: setHost, isOpen: opened !== null || view !== undefined};
+  const isSaidByPage = wide && failure !== undefined;
+  const side = {ref: setHost, isOpen: !isSaidByPage && (opened !== null || view !== undefined)};
   const panel = (
     <SeriesPanel
       shown={opened}
@@ -260,7 +263,7 @@ function Recurring({
       awaited={awaited.of}
       rows={rows}
       side={side}
-      panel={panel}
+      panel={!isSaidByPage && panel}
     />
   );
 }

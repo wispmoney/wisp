@@ -3,6 +3,8 @@ import {
   type BankAccount,
   type BankConnection,
   bankNameKey,
+  bankNameSpelling,
+  shownBankNames,
 } from '@wisp/contracts';
 import {Plus} from 'lucide-react';
 import {useState} from 'react';
@@ -17,6 +19,7 @@ import {BankMark} from '@/features/banking/components/bank-mark';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {offlineReason} from '@/utils/offline-reason';
+import {matchesSearch} from '@/utils/text-search';
 
 const SAME_BANK = 'Files you import into this account later need to come from this bank.';
 const OFFLINE = offlineReason('save');
@@ -39,7 +42,9 @@ export function BankStep({
   const failure = useFailureInPlace("Couldn't change the bank. Try again.");
   const {updateBankAccount, isPending} = useUpdateBankAccount({failsInPlace: true});
   const typed = query.trim();
-  const found = banks.filter((bank) => bankNameKey(bank).includes(bankNameKey(typed)));
+  const found = banks.filter((bank) =>
+    matchesSearch(shownBankNames(bank).join(' '), bankNameSpelling(typed)),
+  );
   const isListed = banks.some((bank) => bankNameKey(bank) === bankNameKey(typed));
   const isAccounts = (bank: string) =>
     !!account.bankName && bankNameKey(bank) === bankNameKey(account.bankName);

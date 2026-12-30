@@ -779,6 +779,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
   'Button inside a sentence': [
     {
+      sample: 'button-sentence',
+      both: {paddingLeft: 0, fontSize: 14.4, textDecorationLine: 'underline'},
+      ...paint('color', ACTION),
+    },
+    {
       sample: 'button-inline',
       both: {height: 22, paddingLeft: 6, fontSize: 14.4},
       ...paint('color', ACTION),
@@ -3653,7 +3658,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 51, fontSize: 15.36, fontWeight: '490', columnGap: 12},
       wide: {height: 44, fontSize: 14.4},
     },
-    {sample: 'checkbox-pair', both: {height: 52.31}, wide: {height: 50.88}},
     {
       sample: 'checkbox-busy',
       both: {opacity: '0.5'},
@@ -4070,6 +4074,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paints(paint('backgroundColor', COLOURS.tint), paint('color', ACTION)),
     },
     {sample: 'chip-whole', both: {height: 40, borderRadius: '22px'}},
+    {sample: 'chip-waiting', both: {height: 40, borderRadius: '22px'}},
     {sample: 'chip', part: 'button', both: {paddingLeft: 14, paddingTop: 6}},
     {sample: 'chip-line', part: '.chip-line', both: {height: 48}, wide: {height: 136}},
     {
@@ -4143,6 +4148,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'drop-area-long', part: 'button', both: {height: 190}},
     {sample: 'drop-area-focus', part: 'button', ...FOCUS},
     {sample: 'drop-area-busy', part: 'button', both: {height: 190}},
+    {sample: 'added-types', part: 'ul', both: {height: 223.69}, wide: {height: 171.89}},
     {
       sample: 'step-panel',
       part: ':scope > div',

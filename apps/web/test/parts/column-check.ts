@@ -4,7 +4,9 @@ import {addDataPage} from './add-data-page';
 
 export function columnCheck(page: Page) {
   const {root} = addDataPage(page);
-  const list = root.getByRole('list', {name: /^These are the first and last transactions/});
+  const list = root.getByRole('list', {
+    name: /transactions? in your file, as (it|they) would be imported\.$/,
+  });
   const lines = list.getByRole('listitem');
   return {
     heading: root.getByRole('heading', {name: 'Check the columns'}),

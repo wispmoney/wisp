@@ -61,17 +61,23 @@ export function questionAfter(
 export function answerWords(row: BankImportDoubtfulRow, answer: DuplicateAnswer | undefined) {
   if (!answer) return 'Not answered';
   if (answer.decision === 'duplicate') return 'Already in Wisp';
+  return row.importedTransactionId ? 'Keep both' : 'Add separately';
+}
+
+export function savedWords(row: BankImportDoubtfulRow, {decision}: DuplicateAnswer) {
+  if (decision === 'duplicate') return 'Matched';
   return row.importedTransactionId ? 'Kept both' : 'Added separately';
 }
 
-const ANSWERS: readonly (DuplicateAnswer | undefined)[] = [
-  undefined,
+const ANSWERS: readonly DuplicateAnswer[] = [
   {decision: 'new'},
   {decision: 'duplicate', transactionId: ''},
 ];
 
-export const answerRoom = (row: BankImportDoubtfulRow) =>
-  ANSWERS.map((answer) => answerWords(row, answer));
+export const answerRoom = (row: BankImportDoubtfulRow) => [
+  answerWords(row, undefined),
+  ...ANSWERS.flatMap((answer) => [answerWords(row, answer), savedWords(row, answer)]),
+];
 
 export function decidedWords({decision, transaction}: BankImportDecidedRow) {
   if (decision === 'new')

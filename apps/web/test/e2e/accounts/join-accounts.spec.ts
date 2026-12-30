@@ -115,8 +115,7 @@ for (const width of [1440, 390]) {
     await page.goto('/accounts?result=connected');
     const {dialog, entries, into} = joinDialog(page);
     await expect(dialog).toContainText(
-      `Joining turns the two into one account. Your imported transactions stay, and new ones come from ${BANK}. ` +
-        `For days in both, the bank's transactions are kept, with your categories, notes and tags.`,
+      "Joining turns the two into one account. For days in both, the bank's transactions are kept, with your categories, notes and tags.",
     );
     await expect(addDataPage(page).root).toHaveCount(0);
     await expect(entries).toHaveCount(3);
@@ -124,14 +123,16 @@ for (const width of [1440, 390]) {
     await expect(entries.nth(0)).toContainText(
       'Example CurrentImported · 21 transactions, 3 Jan – 31 Oct 2025',
     );
-    await expect(entries.nth(0)).toContainText('K. Example · CardSynced · ••9012');
-    await expect(entries.nth(0)).toContainText('Same IBAN');
+    await expect(entries.nth(0)).toContainText(
+      /Joins into.*K\. Example\s· CardSynced\s· ••9012\s· Same IBAN/,
+    );
     await expect(entries.nth(0).getByRole('checkbox')).toBeChecked();
     await expect(entries.nth(1)).toContainText(
       'Example WalletImported · 1 transaction, 1 Jun 2025',
     );
-    await expect(entries.nth(1)).toContainText('K. Example · SavingsSynced · ••5678');
-    await expect(entries.nth(1)).toContainText('Same bank and currency');
+    await expect(entries.nth(1)).toContainText(
+      /Stays apart from.*K\. Example\s· SavingsSynced\s· ••5678\s· Same bank and currency/,
+    );
     await expect(entries.nth(1).getByRole('checkbox')).not.toBeChecked();
     await expect(into.getByRole('radio')).toHaveCount(3);
     await expect(into.getByRole('radio', {name: 'Keep apart'})).toBeChecked();
@@ -322,7 +323,7 @@ for (const width of [1440, 390]) {
     await expect(page).toHaveURL(new RegExp(`accountId=${importedCurrent}`));
   });
 
-  test(`keeping all apart that fails says so, and a second try closes the question, at ${width}px`, async ({
+  test(`the question about one account says which way it joins and what is left, and keeping the two apart that fails is tried again, at ${width}px`, async ({
     page,
     bankData,
   }) => {
@@ -330,11 +331,29 @@ for (const width of [1440, 390]) {
     await sameAccountTwice(page, bankData);
     await errorReply(page, JOIN_URL, {times: 1});
     await page.goto('/accounts');
-    const review = accountsPage(page).bank(BANK).getByRole('button', {name: 'Review'});
+    const bank = accountsPage(page).bank(BANK);
+    await expect(bank).toContainText('1 account may be a duplicate');
+    const review = bank.getByRole('button', {name: 'Review'});
     await review.click();
     const {dialog, entries} = joinDialog(page);
-    await entries.first().getByRole('checkbox').click();
-    await dialog.getByRole('button', {name: 'Keep all apart'}).click();
+    const pair = entries.first();
+    const join = pair.getByRole('checkbox', {name: 'Join these two'});
+    const result = pair.getByRole('status');
+    const confirm = dialog.getByRole('button', {name: /^Join into|^Keep apart/});
+    const places = () => Promise.all([confirm, pair, join, result].map(boxOf));
+    await expect(pair).toContainText(/Joins into.*Example Checking/);
+    await expect(result).toHaveText(
+      'Example Checking keeps its name and balance, and gets the transactions from your files.',
+    );
+    await expect(confirm).toHaveAccessibleName('Join into Example Checking');
+    await animationsSettled(dialog);
+    const joined = await places();
+    await join.click();
+    await expect(pair).toContainText(/Stays apart from.*Example Checking/);
+    await expect(result).toHaveText('Both accounts stay as they are.');
+    await expect(confirm).toHaveAccessibleName('Keep apart');
+    expect(await places()).toEqual(joined);
+    await confirm.click();
     await expect(dialog.getByRole('alert')).toHaveText(
       "Couldn't keep the accounts apart. Try again.",
     );
@@ -385,7 +404,28 @@ for (const width of [1440, 390]) {
   });
 }
 
-test('with large text on a small phone, both answers have one text size and each tick stands beside the imported name', async ({
+test('an account with several matches shows that it stays apart until one is chosen, and choosing moves nothing', async ({
+  page,
+  bankData,
+}) => {
+  await bankWithImportedAccounts(page, bankData);
+  await page.goto('/accounts?result=connected');
+  const {dialog, entries, option} = joinDialog(page);
+  const pot = entries.nth(2);
+  await expect(pot).toContainText('Stays apart from');
+  await expect(pot).not.toContainText('Joins into');
+  await option('••1234').hover();
+  await animationsSettled(dialog);
+  const places = () =>
+    Promise.all([pot, option('••1234'), option('Keep apart'), pot.getByRole('status')].map(boxOf));
+  const apart = await places();
+  await option('••1234').click();
+  await expect(pot).toContainText('Joins into');
+  await expect(pot).not.toContainText('Stays apart from');
+  expect(await places()).toEqual(apart);
+});
+
+test('with large text on a small phone, both answers have one text size and each tick stands beside what it means', async ({
   page,
   bankData,
 }) => {
@@ -400,7 +440,7 @@ test('with large text on a small phone, both answers have one text size and each
     dialog.getByRole('button', {name}).evaluate((button) => getComputedStyle(button).fontSize);
   expect(await sizeOf('Not now')).toBe(await sizeOf('Join 1 account'));
   const tick = await boxOf(entries.first().locator('[data-tick]'));
-  const name = await boxOf(entries.first().getByText('Example Current', {exact: true}));
+  const name = await boxOf(entries.first().getByText('Join these two', {exact: true}));
   expect(Math.abs(tick.y + tick.height / 2 - (name.y + name.height / 2))).toBeLessThanOrEqual(1);
 });
 
@@ -517,11 +557,11 @@ test('a review of another bank, opened while a join is sent, has its own answer 
     await expect(accounts.bank(second).getByText('1 account may be a duplicate')).toBeVisible();
     await accounts.bank(second).getByRole('button', {name: 'Review'}).click();
     await expect(entries).toHaveCount(1);
-    await expect(dialog.getByRole('button', {name: 'Keep all apart'})).toBeEnabled();
+    await expect(dialog.getByRole('button', {name: 'Keep apart'})).toBeEnabled();
   } finally {
     release();
   }
   await expect(toasts(page)).toContainText("Couldn't join the accounts. Try again.");
   await expect(dialog.getByRole('alert').filter({hasText: /./})).toHaveCount(0);
-  await expect(dialog.getByRole('button', {name: 'Keep all apart'})).toBeEnabled();
+  await expect(dialog.getByRole('button', {name: 'Keep apart'})).toBeEnabled();
 });

@@ -15,7 +15,7 @@ const fieldTypedIn = (layer: HTMLElement) => {
 };
 
 const moveSinceRest = (layer: HTMLElement) =>
-  layer.dataset.layer === 'sheet' ? layer.getBoundingClientRect().top - layer.offsetTop : 0;
+  layer.matches('[data-from-below]') ? layer.getBoundingClientRect().top - layer.offsetTop : 0;
 
 function boxAtRest(part: HTMLElement, move: number): Box {
   const {left, right, top, bottom} = part.getBoundingClientRect();

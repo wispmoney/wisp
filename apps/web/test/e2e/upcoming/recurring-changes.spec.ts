@@ -182,11 +182,12 @@ for (const width of [390, 1280])
     }) => {
       await rateLimited(page, '**/recurring-series?**');
       await page.goto('/upcoming?view=changes&month=2026-09');
-      const all = allRecurring(page);
-      await expect(all.getByText("Couldn't load your bills and income")).toBeVisible();
+      await expect(
+        page.getByRole('alert').filter({hasText: "Couldn't load your bills and income"}),
+      ).toBeVisible();
       await expect(changes(page)).toHaveCount(0);
       await page.unroute('**/recurring-series?**');
-      await all.getByRole('button', {name: 'Try again'}).click();
+      await page.getByRole('button', {name: 'Try again'}).click();
       await openListedSeries(page, 'Example Phone');
       await backToAll(page);
       await step(page, 'Previous month').click();

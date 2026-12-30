@@ -478,7 +478,7 @@ describe('Refreshing a bank connection', () => {
 		expect(cooldown.body).toEqual({
 			statusCode: 429,
 			code: TOO_MANY_REQUESTS_CODE,
-			message: 'Too many requests. Try again in about 30 minutes.',
+			message: 'Too many requests. Try again in 30 minutes.',
 			rateLimitSource: 'enable-banking',
 			retryAfterSeconds: Number(cooldown.headers['retry-after']),
 		} satisfies TooManyRequestsError);

@@ -283,7 +283,7 @@ for (const [name, viewport, standsAt] of [
       await reconnect.click();
       await expect(reconnect).toHaveAccessibleName('Try again');
       await expect(sample(page, 'fails-line').getByRole('alert')).toHaveText(
-        'Too many requests. Wait 45 seconds.',
+        'Too many requests. Try again in 45 seconds.',
       );
       await expect(reconnect).toBeFocused();
       await still();
@@ -294,7 +294,7 @@ for (const [name, viewport, standsAt] of [
       expect(await alerts(page)).toEqual([
         "Can't reach Wisp. Try again in a moment.",
         "Couldn't save the place. Try again.",
-        'Too many requests. Wait 45 seconds.',
+        'Too many requests. Try again in 45 seconds.',
       ]);
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
     });
@@ -315,7 +315,7 @@ for (const [name, viewport, standsAt] of [
       await sample(page, 'fails-button').click();
       await page.keyboard.press('Escape');
       await expect(layer(page)).toHaveCount(0);
-      await expect(toasts(page)).toHaveText('Too many requestsTry again in about 45 seconds.');
+      await expect(toasts(page)).toHaveText('Too many requestsTry again in 45 seconds.');
       await sample(page, 'fails-open').click();
       await expect(layer(page).getByRole('button', {name: 'Try again'})).toHaveCount(0);
     });
@@ -618,7 +618,7 @@ for (const width of [320, 330])
       await sample(page, 'fails-name-save').click();
       await layer(page).getByLabel('Place').press('Enter');
       await sample(page, 'fails-button').click();
-      const wait = 'Too many requests. Wait 59 minutes.';
+      const wait = 'Too many requests. Try again in 59 minutes.';
       await expect(reminder).toHaveAccessibleDescription(wait);
       await expect(layer(page).getByLabel('Name')).toHaveAccessibleDescription(wait);
       await expect(layer(page).getByLabel('Place')).toHaveAccessibleDescription(wait);
