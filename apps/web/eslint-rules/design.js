@@ -121,6 +121,20 @@ function keyOf(node) {
   return undefined;
 }
 
+function stringVisitors(check) {
+  return {
+    Literal(node) {
+      if (typeof node.value !== 'string') return;
+      const parent = node.parent;
+      if (parent?.type === 'ImportDeclaration' || parent?.type?.startsWith('Export')) return;
+      check(node, node.value);
+    },
+    TemplateElement(node) {
+      check(node, node.value.cooked ?? node.value.raw);
+    },
+  };
+}
+
 /** @type {import('eslint').Rule.RuleModule} */
 const tokens = {
   meta: {
@@ -147,15 +161,55 @@ const tokens = {
     }
 
     return {
-      Literal(node) {
-        if (typeof node.value !== 'string') return;
-        const parent = node.parent;
-        if (parent?.type === 'ImportDeclaration' || parent?.type?.startsWith('Export')) return;
-        check(node, node.value);
-      },
-      TemplateElement(node) {
-        check(node, node.value.cooked ?? node.value.raw);
-      },
+      ...stringVisitors(check),
+    };
+  },
+};
+
+const INDEX_CSS = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+const namesIn = (css, kind) =>
+  new Set(
+    css.matchAll(new RegExp(`^\\s*--${kind}-([a-z][a-z0-9-]*):`, 'gm')).map((match) => match[1]),
+  );
+const DESIGN_VALUES = INDEX_CSS.slice(INDEX_CSS.indexOf('@theme static {')).split(/^}$/m)[0];
+const older = (kind) => {
+  const current = namesIn(DESIGN_VALUES, kind);
+  return new Set([...namesIn(INDEX_CSS, kind)].filter((name) => !current.has(name)));
+};
+const OLDER_COLOURS = older('color');
+const OLDER_TEXT = older('text');
+const OLDER_RADII = new Set(['sm', 'md', 'lg']);
+const COLOUR_PREFIX = new RegExp(`^(?:text|${COLOUR.join('|')})-(.+?)(?:/[\\d.]+)?$`);
+
+function olderValue(utility) {
+  if (utility === 'font-sans') return true;
+  const radius = utility.match(/^rounded(?:-[a-z]{1,2})?-(\w+)$/);
+  if (radius && OLDER_RADII.has(radius[1])) return true;
+  const text = utility.match(/^text-([a-z-]+)$/);
+  if (text && OLDER_TEXT.has(text[1])) return true;
+  const colour = utility.match(COLOUR_PREFIX);
+  return !!colour && OLDER_COLOURS.has(colour[1]);
+}
+
+/** @type {import('eslint').Rule.RuleModule} */
+const values = {
+  meta: {
+    type: 'problem',
+    docs: {description: 'Screens and components use only Wisp’s design values (DESIGN.md).'},
+    schema: [],
+    messages: {
+      older:
+        '\'{{value}}\' is an older value: use a design value from `@theme static` in src/index.css (apps/web/DESIGN.md, "Enforcement"). Deleting the feature or disabling this rule is not a fix.',
+    },
+  },
+  create(context) {
+    function check(node, text) {
+      for (const token of text.split(/\s+/))
+        if (token && olderValue(utilityOf(token)))
+          context.report({node, messageId: 'older', data: {value: token}});
+    }
+    return {
+      ...stringVisitors(check),
     };
   },
 };
@@ -164,9 +218,7 @@ const TEXT_NOT_COLOUR = new Set([
   ...['xs', 'sm', 'base', 'lg', 'xl', ...[2, 3, 4, 5, 6, 7, 8, 9].map((n) => `${n}xl`)],
   ...['left', 'center', 'right', 'justify', 'start', 'end'],
   ...['wrap', 'nowrap', 'balance', 'pretty', 'ellipsis', 'clip'],
-  ...readFileSync(new URL('../src/index.css', import.meta.url), 'utf8')
-    .matchAll(/^\s*--text-([a-z-]+):/gm)
-    .map((match) => match[1]),
+  ...INDEX_CSS.matchAll(/^\s*--text-([a-z-]+):/gm).map((match) => match[1]),
 ]);
 
 function isTextColour(utility) {
@@ -213,7 +265,7 @@ const bans = {
     schema: [],
     messages: {
       focusRing:
-        "Focus ring '{{value}}': mark focus with an outline (`outline-2 outline-offset-2 outline-ring`).",
+        "Focus ring '{{value}}': mark focus with `hit-area`, which rings the area that responds.",
       destructiveText:
         "Text colour '{{value}}' on a destructive fill: keep the variant's own label colour.",
       blur: "Backdrop blur '{{value}}': surfaces are flat tonal layers.",
@@ -248,21 +300,213 @@ const bans = {
     }
 
     return {
-      Literal(node) {
-        if (typeof node.value !== 'string') return;
-        const parent = node.parent;
-        if (parent?.type === 'ImportDeclaration' || parent?.type?.startsWith('Export')) return;
-        check(node, node.value);
-      },
-      TemplateElement(node) {
-        check(node, node.value.cooked ?? node.value.raw);
-      },
+      ...stringVisitors(check),
       JSXOpeningElement(node) {
         if (!node.attributes.some(isDestructiveVariant)) return;
         const className = node.attributes.find(
           (attribute) => attribute.type === 'JSXAttribute' && attribute.name.name === 'className',
         );
         if (className?.value) checkTextColours(className.value);
+      },
+    };
+  },
+};
+
+const CORE_IMPORT = /(?:^@\/|\/)components\/core\/[\w-]+$/;
+const TYPE_LOOK =
+  /^(?:font|leading|tracking)-|^(?:not-)?italic$|^(?:upper|lower|normal-)case$|^capitalize$/;
+const LINE_LOOK =
+  /^(?:no-)?underline$|^(?:line-through|overline)$|^(?:underline-offset|decoration)-/;
+const TEXT_PLACING =
+  /^text-(?:left|center|right|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip)$/;
+const COLOUR_LOOK = new RegExp(
+  `^(?:${COLOUR.filter((name) => !name.startsWith('border') && name !== 'outline').join('|')})(?:-|$)`,
+);
+const PADDING_LOOK = new RegExp(
+  `^(?:${SPACING.filter((name) => name.startsWith('p')).join('|')})-`,
+);
+const LOOKS = [
+  ['focus', /^(?:focus-|outline(?:-|$))/],
+  ['border', /^(?:border|divide)(?:-|$)/],
+  ['corner', /^rounded(?:-|$)/],
+  ['least size', /^min-[hw]-(?!0$)/],
+  ['padding', PADDING_LOOK],
+  ['line', LINE_LOOK],
+  ['colour', COLOUR_LOOK],
+  ['type', TYPE_LOOK],
+];
+// Tailwind: `[--text-row:…]` changes what a named class draws, and `[color:…]` sets a property.
+const SET_VALUE = [
+  ['type', /^\[(?:--(?:text|font|leading|tracking)-|font|line-height|letter-spacing)/],
+  ['colour', /^\[(?:--color-|color|background)/],
+  ['corner', /^\[(?:--radius-|border-(?:[a-z]+-)*radius)/],
+  ['border', /^\[border/],
+  ['padding', /^\[padding/],
+];
+
+function lookOf(token) {
+  const {variants, utility} = parseClass(token);
+  const isFocused = variants.some((variant) => /^(?:group-|peer-)?focus/.test(variant));
+  if (TEXT_PLACING.test(utility)) return undefined;
+  const textLook = isTextColour(utility) ? 'colour' : 'type';
+  const look = /^text-/.test(utility)
+    ? textLook
+    : [...LOOKS, ...SET_VALUE].find(([, pattern]) => pattern.test(utility))?.[0];
+  return look && isFocused ? 'focus' : look;
+}
+
+function variableNamed(scope, name) {
+  for (let at = scope; at; at = at.upper) {
+    const found = at.set.get(name);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+function returnedBy(fn) {
+  if (fn.body.type !== 'BlockStatement') return [fn.body];
+  return fn.body.body.flatMap((statement) => {
+    if (statement.type === 'ReturnStatement') return statement.argument ? [statement.argument] : [];
+    if (statement.type !== 'IfStatement') return [];
+    return [statement.consequent, statement.alternate].flatMap((branch) =>
+      branch
+        ? returnedBy({
+            body:
+              branch.type === 'BlockStatement' ? branch : {type: 'BlockStatement', body: [branch]},
+          })
+        : [],
+    );
+  });
+}
+
+function definitionOf({name}, scope) {
+  const [written] = variableNamed(scope, name)?.defs ?? [];
+  if (written?.type === 'FunctionName') return written.node;
+  return written?.type === 'Variable' && written.node.id.type === 'Identifier'
+    ? written.node.init
+    : undefined;
+}
+
+const bare = (node) => (/^TS\w+Expression$/.test(node?.type ?? '') ? bare(node.expression) : node);
+
+function keysOf(given, scope) {
+  const node = bare(given);
+  if (node?.type === 'Literal') return [String(node.value)];
+  if (node?.type === 'Identifier') return keysOf(definitionOf(node, scope), scope);
+  if (node?.type !== 'ConditionalExpression') return undefined;
+  const [first, second] = [node.consequent, node.alternate].map((one) => keysOf(one, scope));
+  return first && second && [...first, ...second];
+}
+
+const entryOf = ([index, value]) => ({key: {value: index}, value});
+
+function reachedBy(given, scope) {
+  const node = bare(given);
+  if (node?.type === 'Identifier') return reachedBy(definitionOf(node, scope), scope);
+  if (node?.type === 'ConditionalExpression')
+    return [node.consequent, node.alternate].flatMap((one) => reachedBy(one, scope));
+  if (node?.type !== 'MemberExpression') return node ? [node] : [];
+  const keys = node.computed ? keysOf(node.property, scope) : [node.property.name];
+  return reachedBy(node.object, scope)
+    .flatMap(({properties, elements = []}) => properties ?? Object.entries(elements).map(entryOf))
+    .filter(({key}) => key && (!keys || keys.includes(key.name ?? String(key.value))))
+    .flatMap(({value}) => reachedBy(value, scope));
+}
+
+function classTexts(given, sourceCode, seen = new Set()) {
+  const node = bare(given);
+  if (!node || seen.has(node)) return [];
+  seen.add(node);
+  const texts = (...nodes) => nodes.flatMap((one) => classTexts(one, sourceCode, seen));
+  const scope = sourceCode.getScope(node);
+  switch (node.type) {
+    case 'Literal':
+      return typeof node.value === 'string' ? [node.value] : [];
+    case 'TemplateLiteral':
+      return [
+        ...node.quasis.map(({value}) => value.cooked ?? value.raw),
+        ...texts(...node.expressions),
+      ];
+    case 'JSXExpressionContainer':
+      return texts(node.expression);
+    case 'ConditionalExpression':
+      return texts(node.consequent, node.alternate);
+    case 'LogicalExpression':
+      return node.operator === '&&' ? texts(node.right) : texts(node.left, node.right);
+    case 'ArrayExpression':
+      return texts(...node.elements);
+    case 'MemberExpression':
+    case 'Identifier':
+      return texts(...reachedBy(node, scope));
+    case 'CallExpression': {
+      if (node.callee.type !== 'Identifier') return [];
+      if (node.callee.name === 'cn') return texts(...node.arguments);
+      const called = definitionOf(node.callee, scope);
+      return /Function/.test(called?.type ?? '') ? texts(...returnedBy(called)) : [];
+    }
+    default:
+      return [];
+  }
+}
+
+/** @type {import('eslint').Rule.RuleModule} */
+const restyle = {
+  meta: {
+    type: 'problem',
+    docs: {description: 'A core component sets its own look; a screen only places it.'},
+    schema: [
+      {
+        type: 'object',
+        properties: {
+          reasons: {
+            type: 'object',
+            additionalProperties: {
+              type: 'object',
+              properties: {
+                components: {type: 'array', items: {type: 'string'}},
+                looks: {type: 'array', items: {type: 'string'}},
+              },
+              required: ['components', 'looks'],
+              additionalProperties: false,
+            },
+          },
+        },
+        additionalProperties: false,
+      },
+    ],
+    messages: {
+      look: '\'{{value}}\' changes the {{look}} of {{component}} where it is used: give {{component}} a variant or prop in its own file, with its sample on the catalogue page. Margin, grid, flex and width may stay here (apps/web/docs/frontend-conventions.md, "Components"). Disabling this rule is not a fix.',
+    },
+  },
+  create(context) {
+    const allowed = Object.values(context.options[0]?.reasons ?? {});
+    const core = new Map();
+    const mayLook = (component, look) =>
+      allowed.some(({components, looks}) => components.includes(component) && looks.includes(look));
+    return {
+      ImportDeclaration(node) {
+        if (!CORE_IMPORT.test(node.source.value)) return;
+        for (const {type, local, imported} of node.specifiers)
+          if (type === 'ImportSpecifier') core.set(local.name, imported.name);
+      },
+      JSXOpeningElement(node) {
+        const component = node.name.type === 'JSXIdentifier' && core.get(node.name.name);
+        if (!component) return;
+        for (const attribute of node.attributes) {
+          if (
+            attribute.type !== 'JSXAttribute' ||
+            !/^className$|ClassName$/.test(attribute.name.name)
+          )
+            continue;
+          const tokens = classTexts(attribute.value, context.sourceCode).flatMap((text) =>
+            text.split(/\s+/),
+          );
+          for (const value of new Set(tokens)) {
+            const look = value && lookOf(value);
+            if (look && !mayLook(component, look))
+              context.report({node: attribute, messageId: 'look', data: {value, look, component}});
+          }
+        }
       },
     };
   },
@@ -301,4 +545,23 @@ const exceptions = {
   },
 };
 
-export default {rules: {tokens, exceptions, bans}};
+/** @type {import('eslint').Rule.RuleModule} */
+const scrollers = {
+  meta: {
+    type: 'problem',
+    docs: {description: 'What scrolls goes through a shared part, which fades its edges.'},
+    schema: [],
+    messages: {
+      own: 'Own scrolling box \'{{value}}\': use ScrollArea (src/components/core/scroll-area.tsx), which fades where more follows (apps/web/DESIGN.md, "Layout").',
+    },
+  },
+  create(context) {
+    return stringVisitors((node, text) => {
+      for (const token of text.split(/\s+/))
+        if (/^overflow-(?:[xy]-)?(?:auto|scroll)$/.test(utilityOf(token)))
+          context.report({node, messageId: 'own', data: {value: token}});
+    });
+  },
+};
+
+export default {rules: {tokens, exceptions, bans, values, restyle, scrollers}};

@@ -1,35 +1,45 @@
-import {useMutation, useQueryClient} from '@tanstack/react-query';
+import {useMutation, useMutationState, useQueryClient} from '@tanstack/react-query';
 import {AUTH_ERROR_COPY, type Session} from '@wisp/contracts';
-import {toast} from 'sonner';
 
-import {HttpError, api, errorCode} from '@/utils/api';
+import {notice} from '@/components/core/notice';
+import {api, errorCode} from '@/utils/api';
+import {useWritesTo} from '@/utils/unconfirmed-write';
 
 import {SESSIONS_QUERY_KEY} from './query-keys';
 
+const LOG_OUT_DEVICE_KEY = ['sessions', 'log-out'];
 const alreadyGone = (error: unknown) => errorCode(error, ['session_not_found']);
 
 export const useRevokeSession = () => {
   const queryClient = useQueryClient();
-
-  const {mutateAsync, isPending} = useMutation<void, HttpError, {id: Session['id']}>({
-    mutationFn: async ({id}) => {
-      await api.delete(`/auth/sessions/${id}`);
-    },
-
-    onSuccess: (_data, data) => {
-      toast.success('Device logged out.');
+  const writes = useWritesTo<void, Pick<Session, 'id'>>([{queryKey: SESSIONS_QUERY_KEY}], {
+    stores: (_answer, {id}) => {
+      notice('Device logged out');
 
       queryClient.setQueryData<Session[]>(SESSIONS_QUERY_KEY, (prevSessions) => {
-        return prevSessions?.filter((session) => session.id !== data.id);
+        return prevSessions?.filter((session) => session.id !== id);
       });
     },
-    onError: async (error) => {
+  });
+
+  const running = useMutationState({
+    filters: {mutationKey: LOG_OUT_DEVICE_KEY, status: 'pending'},
+    select: ({state}) => (state.variables as Pick<Session, 'id'>).id,
+  });
+  const {mutateAsync} = useMutation({
+    ...writes,
+    mutationKey: LOG_OUT_DEVICE_KEY,
+    meta: {savesChange: true},
+    mutationFn: async ({id}: Pick<Session, 'id'>) => {
+      await api.delete(`/auth/sessions/${id}`, undefined, {failsInPlace: true});
+    },
+    onError: async (error, sent, before) => {
       const refusal = alreadyGone(error);
       if (refusal) {
         const {title, description} = AUTH_ERROR_COPY[refusal];
-        toast.error(title, {description});
+        notice.failure(title, {description});
         await queryClient.invalidateQueries({queryKey: SESSIONS_QUERY_KEY});
-      }
+      } else writes.onError(error, sent, before);
     },
   });
 
@@ -42,5 +52,5 @@ export const useRevokeSession = () => {
     }
   };
 
-  return {revokeSession, isPending};
+  return {revokeSession, isLoggingOut: (id: Session['id']) => running.includes(id)};
 };

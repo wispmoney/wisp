@@ -113,6 +113,8 @@ describe('Bank transactions', () => {
 			},
 			{
 				name: 'Savings account',
+				details: 'Joint savings',
+				cashAccountType: 'SVGS',
 				sent: [
 					sentRow('transfer', {
 						bookingDate: '2026-08-10',
@@ -160,6 +162,9 @@ describe('Bank transactions', () => {
 		expect(response.transactions[3]).toMatchObject({
 			bankAccountId: savings.id,
 			bankAccountName: 'Savings account',
+			bankAccountAlias: null,
+			bankAccountDetails: 'Joint savings',
+			bankAccountType: 'SVGS',
 		});
 		expect(response.transactions[4]).toMatchObject({
 			bankAccountId: imported.bankAccounts[0].id,

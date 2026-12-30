@@ -222,7 +222,9 @@ describe('Bank connection email alerts', () => {
 		const emails = await alertsTo(owner);
 		expect(emails.map(({Subject}) => Subject)).toEqual([CANNOT_SYNC]);
 		expect(emails[0].Text).toContain(`The access you gave Wisp to ${BANK_NAME} has ended.`);
-		expect(oneLine(emails[0].Text)).toContain(`The last successful sync was on ${ownerTime(syncedAt)}.`);
+		expect(oneLine(emails[0].Text)).toContain(
+			`The last successful sync was on ${ownerTime(syncedAt)}. Reconnect the bank to sync again.`,
+		);
 	});
 
 	it('gives a never-synced connection a day from creation before alerting', async () => {
@@ -235,7 +237,9 @@ describe('Bank connection email alerts', () => {
 
 		const emails = await alertsTo(owner);
 		expect(emails.map(({Subject}) => Subject)).toEqual([CANNOT_SYNC]);
-		expect(emails[0].Text).toContain("It hasn't completed a sync since you connected it.");
+		expect(oneLine(emails[0].Text)).toContain(
+			"It hasn't synced since you connected it. Open your bank connections to see if you need to reconnect.",
+		);
 	});
 
 	it('alerts about a new broken-sync episode only after a successful sync', async () => {

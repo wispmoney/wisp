@@ -1,27 +1,34 @@
 import {addDays, earlierDate, laterDate} from '@core/time/days';
-import {matchDay, matchText, matchTransactions} from '@modules/banking/transactions/bank-transaction-matcher';
+import {
+	type MatchStep,
+	matchDay,
+	matchText,
+	matchTransactions,
+} from '@modules/banking/transactions/bank-transaction-matcher';
 
 import {NormalizedRow, NormalizedStatement, StatementBalance, StatementFormat} from '../parsers/parse-result';
 import {amountScale, formatUnits, parseDecimal} from '../parsers/values/decimal';
 
 export type StatementGap = {from: string; to: string; amount: string};
 
-export type RepeatedRows = {reference: number; balance: number; date: number};
+export type ClosingBalance = StatementBalance & {from: string; firstPayment: string | null; opening: string | null};
+
+export type RepeatedRow = {row: NormalizedRow; step: MatchStep};
 
 export type JoinedStatements = {
 	rows: NormalizedRow[];
 	newestFirst: NormalizedRow[];
-	repeated: RepeatedRows;
+	repeated: RepeatedRow[];
 	gaps: StatementGap[];
-	closingBalance: StatementBalance | null;
+	closingBalances: ClosingBalance[];
 };
 
 export function joinStatements(statements: readonly NormalizedStatement[]): JoinedStatements {
 	const rows: NormalizedRow[] = [];
 	const newestFirstByStatement: NormalizedRow[][] = [];
-	const repeated: RepeatedRows = {reference: 0, balance: 0, date: 0};
+	const repeated: RepeatedRow[] = [];
 	const gaps: StatementGap[] = [];
-	let closingBalance: StatementBalance | null = null;
+	const closingBalances: ClosingBalance[] = [];
 	let previous: NormalizedStatement | null = null;
 
 	for (const statement of statements) {
@@ -44,17 +51,32 @@ export function joinStatements(statements: readonly NormalizedStatement[]): Join
 				amount: difference(statement.openingBalance.amount, previous.closingBalance.amount),
 			});
 		}
-
-		if (statement.closingBalance) {
-			const last = lastDay(statement.rows);
-			const date = last && last > statement.closingBalance.date ? last : statement.closingBalance.date;
-			if (!closingBalance || date >= closingBalance.date) {
-				closingBalance = {date, amount: statement.closingBalance.amount};
-			}
-		}
+		addClosingBalance(closingBalances, statement);
 		previous = statement;
 	}
-	return {rows, newestFirst: newestFirstByStatement.flat(), repeated, gaps, closingBalance};
+	return {rows, newestFirst: newestFirstByStatement.flat(), repeated, gaps, closingBalances};
+}
+
+function addClosingBalance(
+	stated: ClosingBalance[],
+	{rows, openingBalance, closingBalance}: NormalizedStatement,
+): void {
+	if (!closingBalance) return;
+	const days = rows.flatMap((row) => matchDay(row) ?? []).sort();
+	const firstPayment = days[0] ?? null;
+	const date = laterDate(closingBalance.date, days.at(-1) ?? closingBalance.date);
+	const from = [firstPayment ?? date, openingBalance?.date ?? date].reduce(earlierDate);
+	const {amount} = closingBalance;
+	const last = stated.at(-1);
+	const continuesLast =
+		last &&
+		last.opening !== null &&
+		openingBalance &&
+		sameAmount(last.amount, openingBalance.amount) &&
+		from >= last.date &&
+		from <= addDays(last.date, 1);
+	if (continuesLast) Object.assign(last, {date, amount, firstPayment: last.firstPayment ?? firstPayment});
+	else stated.push({date, amount, from, firstPayment, opening: openingBalance?.amount ?? null});
 }
 
 // apps/api/docs/file-import-formats.md, "Row order and direction": rows of these formats are read oldest first.
@@ -112,7 +134,7 @@ export function gapsOutsideCoverage(
 function withoutRepeated(
 	incoming: readonly NormalizedRow[],
 	earlier: readonly NormalizedRow[],
-	repeated: RepeatedRows,
+	repeated: RepeatedRow[],
 ): NormalizedRow[] {
 	const dropped = new Set<number>();
 	const byDay = groupByDay(incoming.map((row, index) => [row, index] as const));
@@ -132,9 +154,7 @@ function withoutRepeated(
 		for (const [position, outcome] of outcomes.entries()) {
 			if (outcome.kind !== 'matched') continue;
 			dropped.add(indexes[position]);
-			if (outcome.step === 'reference') repeated.reference += 1;
-			else if (outcome.step === 'balance') repeated.balance += 1;
-			else repeated.date += 1;
+			repeated.push({row: incoming[indexes[position]], step: outcome.step});
 		}
 	}
 	return incoming.filter((_row, index) => !dropped.has(index));
@@ -162,13 +182,6 @@ export function toMatchRow(row: NormalizedRow) {
 		balanceAfter: row.balanceAfter,
 		reference: row.bankReference,
 	};
-}
-
-function lastDay(rows: readonly NormalizedRow[]): string | null {
-	return rows.reduce<string | null>((last, row) => {
-		const day = matchDay(row);
-		return day && (!last || day > last) ? day : last;
-	}, null);
 }
 
 function sameAmount(left: string, right: string): boolean {

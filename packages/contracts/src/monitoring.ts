@@ -7,7 +7,7 @@ export const WEB_VITAL_METRICS = ['LCP', 'INP', 'CLS', 'TTFB'] as const;
 export type WebVitalMetric = (typeof WEB_VITAL_METRICS)[number];
 
 /** Longest route template a speed report may name, in characters. */
-export const WEB_VITALS_ROUTE_MAX_LENGTH = 200;
+const WEB_VITALS_ROUTE_MAX_LENGTH = 200;
 
 const KEPT_ROUTE_SEGMENT = /^(\$[A-Za-z]+|[a-z]+(-[a-z]+)*)$/;
 
@@ -18,7 +18,7 @@ const KEPT_ROUTE_SEGMENT = /^(\$[A-Za-z]+|[a-z]+(-[a-z]+)*)$/;
  */
 export function routeTemplate(path: string): string {
 	const segments = path
-		.split(/[?#]/, 1)[0]
+		.replace(/[?#].*$/s, '')
 		.split('/')
 		.filter((segment) => segment !== '')
 		.map((segment) => (KEPT_ROUTE_SEGMENT.test(segment) ? segment : '$id'));
@@ -38,7 +38,7 @@ export function errorEventTitle(error: unknown, place?: string): string | undefi
 }
 
 /** Largest value a speed sample may carry. */
-export const WEB_VITAL_VALUE_MAX = 600_000;
+const WEB_VITAL_VALUE_MAX = 600_000;
 
 const webVitalSampleSchema = z.object({
 	metric: z.enum(WEB_VITAL_METRICS),
@@ -49,7 +49,7 @@ export type WebVitalSample = z.output<typeof webVitalSampleSchema>;
 
 /**
  * `POST /web-vitals` body, from a signed-in session; answered 204. `route` is the page's route template
- * (`/accounts/$accountId`), stored through {@link routeTemplate}.
+ * (`/trends/categories/$category`), stored through {@link routeTemplate}.
  */
 export const webVitalsReportSchema = z.object({
 	route: characterText(0, WEB_VITALS_ROUTE_MAX_LENGTH),

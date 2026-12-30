@@ -33,7 +33,10 @@ for (const template of [
 	'welcome.hbs',
 	'partials/button.hbs',
 	'partials/code-block.hbs',
+	'partials/copy-link.hbs',
 	'partials/layout.hbs',
+	'partials/moment.hbs',
+	'partials/reset-password-advice.hbs',
 ]) {
 	const templatePath = path.join(emailTemplatesDirectory, template);
 	assert.ok(fs.existsSync(templatePath), `Email template missing from runtime image: ${templatePath}`);
@@ -89,7 +92,7 @@ Object.assign(process.env, {
 	PASSWORD_RESET_EXPIRATION: '1d',
 	PASSWORD_RESET_REDIS_KEY: 'synthetic:reset',
 	THROTTLE_TTL: '60s',
-	THROTTLE_LIMIT: '100',
+	THROTTLE_LIMIT: '300',
 });
 
 for (const dependency of [

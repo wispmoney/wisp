@@ -1,12 +1,12 @@
 import {queryOptions, useQuery, useQueryClient} from '@tanstack/react-query';
 import type {ReportingCurrency} from '@wisp/contracts';
-import {useEffect} from 'react';
+import {useEffect, useState} from 'react';
 
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
+import {merchantQueryKeys} from '@/features/banking/api/merchant-query-keys';
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
 import {recurringQueryKeys} from '@/features/banking/api/recurring-query-keys';
-import {merchantQueryKeys} from '@/features/merchants/api/merchant-query-keys';
-import {api} from '@/utils/api';
+import {NetworkError, api} from '@/utils/api';
 
 const MONEY_QUERY_ROOTS = [
   dashboardQueryKeys.root,
@@ -15,6 +15,7 @@ const MONEY_QUERY_ROOTS = [
   recurringQueryKeys.root,
   merchantQueryKeys.root,
   bankQueryKeys.connections,
+  bankQueryKeys.categorizeRoot,
 ];
 
 const RECALCULATING_POLL_INTERVAL_MS = 3_000;
@@ -31,11 +32,23 @@ export function resetMoneyFigures(queryClient: ReturnType<typeof useQueryClient>
   return Promise.all(MONEY_QUERY_ROOTS.map((queryKey) => queryClient.resetQueries({queryKey})));
 }
 
-export function reportingCurrencyKnown({
-  isPending,
-  fetchStatus,
-}: Pick<ReturnType<typeof useReportingCurrency>, 'isPending' | 'fetchStatus'>) {
-  return !isPending || fetchStatus === 'paused';
+type CurrencyRead = Pick<
+  ReturnType<typeof useReportingCurrency>,
+  'isPending' | 'isFetched' | 'failureCount' | 'failureReason' | 'fetchStatus'
+>;
+
+const isSettled = ({isPending, isFetched, fetchStatus}: CurrencyRead) =>
+  !isPending || isFetched || fetchStatus === 'paused';
+
+export const reportingCurrencyKnown = (read: CurrencyRead) =>
+  isSettled(read) || (read.failureCount > 0 && !(read.failureReason instanceof NetworkError));
+
+export function useCurrencyAnswer() {
+  const query = useReportingCurrency();
+  const [wasKnown, setWasKnown] = useState(false);
+  const isCurrencyKnown = wasKnown || reportingCurrencyKnown(query) || query.failureCount > 0;
+  if (isCurrencyKnown && !wasKnown) setWasKnown(true);
+  return {settings: query.data, isCurrencyKnown};
 }
 
 export function moneyFiguresReady(query: ReturnType<typeof useReportingCurrency>) {
@@ -78,7 +91,18 @@ export function useReportingCurrency() {
   return query;
 }
 
-export function figuresCurrencyAccepted(
+export const asksForCurrency = ({
+  setupRequired,
+  currency,
+  currencyUnavailable,
+}: ReportingCurrency) => setupRequired && (currency === null || currencyUnavailable);
+
+export function useKnownCurrency() {
+  const settings = useReportingCurrency();
+  return isSettled(settings) ? settings.data : 'loading';
+}
+
+function figuresCurrencyAccepted(
   settings: ReportingCurrency | undefined,
   currency: string | null | undefined,
 ) {

@@ -1,3 +1,5 @@
+import {OTHER_BANK_ID} from '@wisp/contracts';
+
 import {camt053} from '../../fixtures/statement-file.fixture';
 
 export type SeededOwner = {
@@ -64,6 +66,7 @@ const REPORT_PATHS = {
 	'get /bank-transactions/period-spending': `/bank-transactions/period-spending?interval=month&period=2026-10-01&${AS_OF}`,
 	'get /bank-transactions/stands-out': `/bank-transactions/stands-out?${AS_OF}`,
 	'get /bank-transactions/one-off-purchases': `/bank-transactions/one-off-purchases?interval=year&period=2026-10-01&${AS_OF}`,
+	'get /merchants': `/merchants?${AS_OF}`,
 	'get /merchants/ranking': `/merchants/ranking?interval=month&period=2026-10-01&${AS_OF}`,
 	'get /tags/spending': `/tags/spending?interval=month&period=2026-10-01&${AS_OF}`,
 	'get /recurring-series': `/recurring-series?${AS_OF}`,
@@ -140,6 +143,7 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 	{route: 'get /mcp', request: () => ({path: '/mcp', bearer: true}), status: 405},
 	{route: 'delete /mcp', request: () => ({path: '/mcp', bearer: true}), status: 405},
 
+	{route: 'get /auth/change-email', request: () => ({path: '/auth/change-email'}), status: 200},
 	{
 		route: 'post /auth/change-email/request',
 		request: (a, b) => ({
@@ -148,7 +152,6 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		}),
 		status: 204,
 	},
-	{route: 'get /auth/change-email', request: () => ({path: '/auth/change-email'}), status: 200},
 	{route: 'delete /auth/change-email', request: () => ({path: '/auth/change-email'}), status: 204},
 	{
 		route: 'post /auth/change-email/verify',
@@ -316,6 +319,7 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 			'get /bank-transactions/period-spending',
 			'get /bank-transactions/stands-out',
 			'get /bank-transactions/one-off-purchases',
+			'get /merchants',
 			'get /merchants/ranking',
 			'get /tags/spending',
 			'get /recurring-series',
@@ -494,11 +498,6 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		status: 404,
 	},
 	{route: 'get /merchant-logos/:logoId/:version', request: (a) => ({path: a.logoPath}), status: 404},
-	{
-		route: 'get /merchant-logos/:logoId/:version/:algorithm',
-		request: (a) => ({path: `${a.logoPath}/mask-v3`}),
-		status: 404,
-	},
 	unscopedReport('get /recurring-series'),
 	unscopedReport('get /recurring-series/summary'),
 	unscopedReport('get /recurring-series/expected'),
@@ -510,6 +509,11 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 	{
 		route: 'patch /recurring-series/:key/hidden',
 		request: (a) => ({path: `/recurring-series/${a.seriesKey}/hidden`, body: {hidden: false}}),
+		status: 404,
+	},
+	{
+		route: 'patch /recurring-series/:key/cancelled',
+		request: (a) => ({path: `/recurring-series/${a.seriesKey}/cancelled`, body: {cancelledOn: null}}),
 		status: 404,
 	},
 	{
@@ -646,6 +650,34 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		route: 'delete /notifications/subscriptions',
 		request: (a) => ({path: '/notifications/subscriptions', body: {endpoint: a.pushEndpoint}}),
 		status: 204,
+	},
+	{
+		route: 'put /accounts/me/add-data-reminder',
+		request: () => ({path: '/accounts/me/add-data-reminder'}),
+		status: 200,
+	},
+	{
+		route: 'delete /accounts/me/add-data-reminder',
+		request: () => ({path: '/accounts/me/add-data-reminder'}),
+		status: 200,
+	},
+	{
+		route: 'post /accounts/me/computer-link',
+		request: () => ({path: '/accounts/me/computer-link', body: {bankId: OTHER_BANK_ID}}),
+		status: 204,
+	},
+	{route: 'get /closed-tasks', request: () => ({path: '/closed-tasks'}), status: 200},
+	{
+		route: 'put /closed-tasks',
+		request: (a) => ({
+			path: '/closed-tasks',
+			body: {
+				kind: 'statement',
+				bankAccountId: a.fileBankAccountId,
+				coveredThrough: null,
+			},
+		}),
+		status: 404,
 	},
 	{route: 'get /import-reminders', request: () => ({path: '/import-reminders'}), status: 200},
 	{

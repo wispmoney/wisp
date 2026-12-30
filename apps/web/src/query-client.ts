@@ -7,6 +7,7 @@ import {
   QueryClient,
   type QueryKey,
 } from '@tanstack/react-query';
+import type {RegisteredRouter} from '@tanstack/react-router';
 import type {Account} from '@wisp/contracts';
 
 import {CURRENT_ACCOUNT_KEY, wasSavedSessionShown} from '@/hooks/use-current-account';
@@ -20,47 +21,98 @@ import {
   isAuthError,
   isSignedOut,
   reportRateLimit,
+  reportSessionExpired,
 } from '@/utils/api';
+import {trackRefreshes} from '@/utils/last-refresh';
 import {dropSavedData, isAccountQuery} from '@/utils/offline-storage';
+import {pageLanded} from '@/utils/page-changes';
+import {forgetReturnPage, keepPageForLogin} from '@/utils/return-page';
 import {OFFLINE_LIMIT_MS, loadedThisPage} from '@/utils/saved-data';
+import {forgetTabVisit, noteTabAccount} from '@/utils/tab-account';
+import {confirmSaved} from '@/utils/vibration';
 
-import {router} from './router';
+declare module '@tanstack/react-query' {
+  interface Register {
+    mutationMeta: {savesChange?: boolean};
+  }
+}
+
+type Pages = {router: RegisteredRouter; shownAddress: () => string};
+let connected: Pages | undefined;
+
+export function connectPages(pages: Pages) {
+  connected = pages;
+}
+
+function pages() {
+  if (!connected) throw new Error('connectPages comes before the first request');
+  return connected;
+}
 
 function changeAccount(account: Account | null) {
+  const {router} = pages();
   changeSession(!!account);
   void queryClient.cancelQueries();
-  dropSavedData(queryClient);
+  dropSavedData(queryClient, account);
   if (account) queryClient.setQueryData(CURRENT_ACCOUNT_KEY, account);
   router.update({
-    context: {isAuthenticated: !!account, isEmailVerified: !!account?.isEmailVerified},
+    context: {
+      ...router.options.context,
+      isAuthenticated: !!account,
+      isEmailVerified: !!account?.isEmailVerified,
+    },
   });
 }
 
+function rememberPageShown() {
+  const account = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
+  const isOfAnother = !!account && noteTabAccount(account).isAnother;
+  keepPageForLogin({href: isOfAnother ? '/' : pages().shownAddress()});
+}
+
+export function startAfreshForAnother(account: Account) {
+  if (noteTabAccount(account).isAnother)
+    void pages().router.navigate({to: '/', replace: true, ignoreBlocker: true});
+}
+
 export function signIn(account: Account) {
+  noteTabAccount(account);
+  forgetReturnPage();
   changeAccount(account);
   announceAccountChange(account.id);
 }
 
-export function signOutHere() {
+export function signOutHere({expired = false} = {}) {
+  if (expired) rememberPageShown();
+  else forgetTabVisit();
   changeAccount(null);
-  void router.navigate({to: '/login'});
+  void pages().router.navigate({to: '/login', replace: expired});
 }
 
-export function signOut() {
-  signOutHere();
-  announceAccountChange(null);
+export function signOut({expired = false} = {}) {
+  signOutHere({expired});
+  announceAccountChange(null, {expired});
+}
+
+export function endExpiredSession() {
+  if (isSignedOut()) return;
+  reportSessionExpired();
+  signOut({expired: true});
 }
 
 // TanStack Router: a thrown redirect takes effect only from a route's beforeLoad or loader.
 const handleAuthError = (error: Error) => {
   if (error instanceof SessionExpiredError) {
-    if (!isSignedOut()) signOut();
+    if (!isSignedOut()) signOut({expired: true});
   } else if (error instanceof EmailNotVerifiedError) {
+    const {router} = pages();
     queryClient.setQueryData<Account | null>(
       CURRENT_ACCOUNT_KEY,
       (account) => account && {...account, isEmailVerified: false},
     );
-    router.update({context: {isAuthenticated: true, isEmailVerified: false}});
+    router.update({
+      context: {...router.options.context, isAuthenticated: true, isEmailVerified: false},
+    });
     void router.navigate({to: '/verify-email'});
   }
 };
@@ -68,7 +120,7 @@ const handleAuthError = (error: Error) => {
 const isFinalError = (error: Error) =>
   isAuthError(error) ||
   error instanceof SessionChangedError ||
-  (error instanceof HttpError && [404, 429].includes(error.status));
+  (error instanceof HttpError && [400, 404, 429].includes(error.status));
 
 const handleQueryError = (error: Error, query: Query<unknown, unknown, unknown, QueryKey>) => {
   if (
@@ -78,12 +130,33 @@ const handleQueryError = (error: Error, query: Query<unknown, unknown, unknown, 
     query.state.data
   ) {
     if (!loadedThisPage(query.state.dataUpdatedAt) && !wasSavedSessionShown()) {
+      rememberPageShown();
       dropSavedData(queryClient);
-      announceAccountChange(null);
-    } else signOut();
+      announceAccountChange(null, {expired: true});
+    } else {
+      if (loadedThisPage(query.state.dataUpdatedAt)) reportSessionExpired();
+      signOut({expired: true});
+    }
     return;
   }
   handleAuthError(error);
+};
+
+const handleQuerySuccess = (data: unknown, query: Query<unknown, unknown, unknown, QueryKey>) => {
+  if (!isAccountQuery(query)) return;
+  const account = data as Account;
+  const {router} = pages();
+  if (router.options.context.isAuthenticated === false) {
+    router.update({
+      context: {
+        ...router.options.context,
+        isAuthenticated: true,
+        isEmailVerified: account.isEmailVerified,
+      },
+    });
+    void router.invalidate();
+  }
+  startAfreshForAnother(account);
 };
 
 // apps/web/docs/frontend-conventions.md, "Feedback: one message per event": an awaited rate-limited read gets the
@@ -113,14 +186,26 @@ class WispQueryClient extends QueryClient {
   }
 }
 
+// apps/web/docs/frontend-conventions.md, "Query caches": a finished request is forgotten after one second.
+const REQUEST_KEPT_MS = 1000;
+
+const queryCache = new QueryCache({onError: handleQueryError, onSuccess: handleQuerySuccess});
+trackRefreshes(queryCache);
+
 export const queryClient = new WispQueryClient({
-  queryCache: new QueryCache({onError: handleQueryError}),
-  mutationCache: new MutationCache({onError: handleAuthError}),
+  queryCache,
+  mutationCache: new MutationCache({
+    onError: handleAuthError,
+    onSettled: pageLanded,
+    onSuccess: (_answer, _sent, _before, {meta}) => {
+      if (meta?.savesChange) confirmSaved();
+    },
+  }),
   defaultOptions: {
     queries: {
       gcTime: OFFLINE_LIMIT_MS,
       retry: (failureCount, error) => !isFinalError(error) && failureCount < 3,
     },
-    mutations: {networkMode: 'always', retry: false},
+    mutations: {networkMode: 'always', retry: false, gcTime: REQUEST_KEPT_MS},
   },
 });

@@ -1,89 +1,92 @@
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {
+  queryOptions,
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import {
   type AddBankImportNeverSentRowsRequest,
   BANK_IMPORT_MAX_ROWS_PER_ADD,
+  type BankImportNeverSentKind,
   type BankImportNeverSentRow,
   type BankImportSummary,
 } from '@wisp/contracts';
 
-import {api} from '@/utils/api';
+import {invalidateAfterImportChange} from '@/features/banking/api/invalidate-after-import-change';
+import {api, isReportedElsewhere} from '@/utils/api';
+import {isUnconfirmed} from '@/utils/unconfirmed-write';
 
-import {
-  bankImportQueryKeys,
-  invalidateAfterImportChange,
-  storeImportSummary,
-} from './use-bank-imports';
+import {neverSentCount, rowsOfKind} from '../utils/never-sent-rows';
+import {bankImportQueryKeys, storeImportSummary} from './use-bank-imports';
 
 const readNeverSentRows = (importId: string) =>
   api.get<BankImportNeverSentRow[]>(`/bank-imports/${importId}/never-sent-rows`);
 
-export function useBankImportNeverSentRows(importId: string, enabled: boolean) {
-  return useQuery({
+const neverSentRowsQueryOptions = (importId: string) =>
+  queryOptions({
     queryKey: bankImportQueryKeys.neverSentRows(importId),
     queryFn: () => readNeverSentRows(importId),
-    enabled,
     staleTime: Infinity,
     gcTime: 0,
   });
-}
 
-export function useFindAddedNeverSentRows(importId: string) {
-  const queryClient = useQueryClient();
-  return async (): Promise<string[]> => {
-    const listedBeforeRead = (
-      queryClient.getQueryData<BankImportNeverSentRow[]>(
-        bankImportQueryKeys.neverSentRows(importId),
-      ) ?? []
-    ).map(({id}) => id);
-    let fresh: BankImportNeverSentRow[];
-    try {
-      fresh = await queryClient.fetchQuery({
-        queryKey: [...bankImportQueryKeys.neverSentRows(importId), 'reread'],
-        queryFn: () => readNeverSentRows(importId),
-        staleTime: 0,
-        gcTime: 0,
-        retry: false,
-      });
-    } catch {
-      return [];
-    }
-    const listed = new Set(fresh.map(({id}) => id));
-    queryClient.setQueryData<BankImportNeverSentRow[]>(
-      bankImportQueryKeys.neverSentRows(importId),
-      (previous = []) => {
-        const known = new Set(previous.map(({id}) => id));
-        return [...previous, ...fresh.filter(({id}) => !known.has(id))];
-      },
-    );
-    return listedBeforeRead.filter((id) => !listed.has(id));
-  };
-}
+export const useBankImportNeverSentRows = (importId: string) =>
+  useQuery(neverSentRowsQueryOptions(importId));
 
-export function useAddNeverSentRows() {
+const addKey = (importId: string) => [...bankImportQueryKeys.neverSentRows(importId), 'add'];
+
+export const useIsAddingNeverSentRows = (importId: string) =>
+  useIsMutating({mutationKey: addKey(importId)}) > 0;
+
+export function useAddNeverSentRows(importId: string, kind: BankImportNeverSentKind) {
   const queryClient = useQueryClient();
+  const {queryKey} = neverSentRowsQueryOptions(importId);
+  const keep = (isLeft: (id: string) => boolean) =>
+    queryClient.setQueryData(queryKey, (rows) => rows?.filter(({id}) => isLeft(id)));
   const {mutateAsync} = useMutation({
+    mutationKey: addKey(importId),
+    onMutate: () => queryClient.cancelQueries({queryKey}),
     mutationFn: async ({
-      importId,
       rowIds,
-      onAdded,
+      onMissed,
     }: {
-      importId: string;
       rowIds: string[];
-      onAdded: (rowIds: string[]) => void;
+      onMissed: (count: number) => void;
     }) => {
-      let summary: BankImportSummary | null = null;
+      let leftOnServer = 0;
       for (let start = 0; start < rowIds.length; start += BANK_IMPORT_MAX_ROWS_PER_ADD) {
-        const chunk = rowIds.slice(start, start + BANK_IMPORT_MAX_ROWS_PER_ADD);
-        summary = await api.post<BankImportSummary>(
-          `/bank-imports/${importId}/never-sent-rows/add`,
-          {rowIds: chunk} satisfies AddBankImportNeverSentRowsRequest,
-        );
-        storeImportSummary(queryClient, summary);
-        onAdded(chunk);
+        const sent = new Set(rowIds.slice(start, start + BANK_IMPORT_MAX_ROWS_PER_ADD));
+        try {
+          const summary = await api.post<BankImportSummary>(
+            `/bank-imports/${importId}/never-sent-rows/add`,
+            {rowIds: [...sent]} satisfies AddBankImportNeverSentRowsRequest,
+            {failsInPlace: true},
+          );
+          storeImportSummary(queryClient, summary);
+          keep((id) => !sent.has(id));
+          leftOnServer = neverSentCount(summary, kind);
+        } catch (error) {
+          const rows = await readNeverSentRows(importId).catch((readError: unknown) => {
+            throw isReportedElsewhere(readError) ? readError : error;
+          });
+          const left = new Set(rows.map(({id}) => id));
+          keep((id) => left.has(id));
+          const missed = rowIds.filter((id) => left.has(id));
+          if (missed.some((id) => sent.has(id))) {
+            onMissed(missed.length);
+            throw isUnconfirmed(error) ? new Error('The rows were not added.') : error;
+          }
+          leftOnServer = rowsOfKind(rows, kind).length;
+        }
       }
-      return summary!;
+      return leftOnServer;
     },
-    onSettled: () => void invalidateAfterImportChange(queryClient),
+    onSettled: async () => {
+      void invalidateAfterImportChange(queryClient);
+      await queryClient.cancelQueries({queryKey});
+      void queryClient.invalidateQueries({queryKey});
+    },
   });
   return {addNeverSentRows: mutateAsync};
 }

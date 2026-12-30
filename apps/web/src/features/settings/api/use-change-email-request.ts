@@ -1,19 +1,21 @@
 import {useMutation} from '@tanstack/react-query';
 import {type EmailChangeRequest, INVALID_PASSWORD_CODE} from '@wisp/contracts';
 
-import {HttpError, api} from '@/utils/api';
+import {api} from '@/utils/api';
+import {useWritesTo} from '@/utils/unconfirmed-write';
 
-export const EMAIL_CHANGE_FAILED = "Couldn't send a verification link. Try again.";
+import {PENDING_EMAIL_QUERY_KEY} from './query-keys';
+
+export const EMAIL_CHANGE_FAILED = "Couldn't send the link. Try again.";
 
 export const useChangeEmailRequest = () => {
-  const {mutateAsync: changeEmailRequest, isPending} = useMutation<
-    void,
-    HttpError,
-    EmailChangeRequest
-  >({
-    mutationFn: async (dto) => {
+  const writes = useWritesTo([{queryKey: PENDING_EMAIL_QUERY_KEY}]);
+  const {mutateAsync: changeEmailRequest, isPending} = useMutation({
+    ...writes,
+    mutationFn: async (dto: EmailChangeRequest) => {
       await api.post('/auth/change-email/request', dto, {
         expectUnauthorized: INVALID_PASSWORD_CODE,
+        failsInPlace: true,
       });
     },
   });

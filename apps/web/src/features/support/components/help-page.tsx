@@ -1,0 +1,174 @@
+import type {LinkProps} from '@tanstack/react-router';
+
+import {InlineAnchor, TextLink} from '@/components/core/button';
+import {SUPPORT_EMAIL} from '@/utils/support-email';
+
+import {OFFICIAL_ADDRESSES_ID, SUPPORTED_BROWSERS} from '../constants';
+import {DocumentLayout, type DocumentSection} from './document-layout';
+import {OfficialAddresses} from './official-addresses';
+import {SupportBanner} from './support-banner';
+
+type Answer = {
+  question: string;
+  answer: React.ReactNode;
+  link: {label: string} & Pick<LinkProps, 'to' | 'search'>;
+};
+
+function Name({children}: {children: string}) {
+  return <strong className='font-medium text-ink'>{children}</strong>;
+}
+
+const ANSWERS: Answer[] = [
+  {
+    question: 'How do I get my transactions in?',
+    answer: (
+      <>
+        Download a statement from your bank&apos;s website, then press the plus on{' '}
+        <Name>Accounts</Name> and choose <Name>Add a statement</Name>. Choose your bank first to see
+        where its website keeps the export.
+      </>
+    ),
+    link: {label: 'Open Accounts', to: '/accounts'},
+  },
+  {
+    question: "My file couldn't be read",
+    answer: (
+      <>
+        Most banking apps can&apos;t export a statement, so download it from your bank&apos;s
+        website. If that file can&apos;t be read either, choose <Name>Tell us your bank</Name> in
+        the import. Your request helps decide which banks come next. It doesn&apos;t include your
+        file.
+      </>
+    ),
+    link: {label: 'Open Accounts', to: '/accounts'},
+  },
+  {
+    question: 'A transaction has the wrong category',
+    answer:
+      'Open the transaction and choose the right category. Your choice is used for later payments to the same merchant.',
+    link: {label: 'Open Transactions', to: '/transactions'},
+  },
+  {
+    question: 'What are uncategorized transactions?',
+    answer: (
+      <>
+        A transaction is uncategorized when the AI couldn&apos;t place it in a category, or when you
+        import it with AI categorization off. <Name>Transactions</Name> shows how many there are,
+        and each one leaves the list when you choose its category.
+      </>
+    ),
+    link: {label: 'Show uncategorized', to: '/transactions', search: {uncategorized: true}},
+  },
+  {
+    question: 'I forgot my password',
+    answer: "Ask for a reset link. It goes to your account's email address.",
+    link: {label: 'Reset your password', to: '/reset-password'},
+  },
+  {
+    question: 'Someone else may have logged in',
+    answer: (
+      <>
+        Change your password in <Name>Login and security</Name>. That logs out your other devices,
+        and your access tokens stop working. Then turn on two-factor authentication (2FA).
+      </>
+    ),
+    link: {label: 'Open Login and security', to: '/settings/login'},
+  },
+  {
+    question: "I can't get to my authenticator app",
+    answer: (
+      <>
+        Log in with one of the backup codes you saved when you turned on two-factor authentication.
+        Each code works once. Then, in <Name>Login and security</Name>, turn two-factor
+        authentication off and on again to set it up in an app you can use. Without a backup code,
+        email {SUPPORT_EMAIL} from your account&apos;s address.
+      </>
+    ),
+    link: {label: 'Open Login and security', to: '/settings/login'},
+  },
+  {
+    question: 'How do I change my email address?',
+    answer: (
+      <>
+        Change it in <Name>Login and security</Name>. A link goes to the new address, and the change
+        takes effect when you open it.
+      </>
+    ),
+    link: {label: 'Open Login and security', to: '/settings/login'},
+  },
+  {
+    question: 'How do I stop the AI from categorizing my transactions?',
+    answer: (
+      <>
+        In <Name>Preferences</Name>, turn off <Name>Categorize with AI</Name>. Transactions you
+        import afterwards stay uncategorized until you choose their category, and the categories you
+        already have stay.
+      </>
+    ),
+    link: {label: 'Open Preferences', to: '/settings/preferences'},
+  },
+  {
+    question: 'How do I get a copy of my data?',
+    answer: (
+      <>
+        Choose <Name>Export all data</Name> in <Name>Your data</Name>. You get your transactions as
+        a file you can import again, and everything else your account holds.
+      </>
+    ),
+    link: {label: 'Open Your data', to: '/settings/data'},
+  },
+  {
+    question: 'How do I delete my Wisp account?',
+    answer: (
+      <>
+        Choose <Name>Delete Wisp account</Name> in <Name>Your data</Name>. This ends your bank
+        connections and deletes your data. The backups that still hold it are deleted within 45
+        days.
+      </>
+    ),
+    link: {label: 'Open Your data', to: '/settings/data'},
+  },
+];
+
+const SECTIONS: DocumentSection[] = [
+  ...ANSWERS.map(({question, answer, link: {label, ...to}}) => ({
+    title: question,
+    body: (
+      <>
+        <p>{answer}</p>
+        <p>
+          <TextLink {...to}>{label}</TextLink>
+        </p>
+      </>
+    ),
+  })),
+  {
+    title: 'Contact support',
+    body: (
+      <>
+        <p>
+          Email <InlineAnchor href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</InlineAnchor>. You
+          get a reply within 3 working days.
+        </p>
+        <p>Wisp works in {SUPPORTED_BROWSERS}.</p>
+      </>
+    ),
+  },
+  {
+    id: OFFICIAL_ADDRESSES_ID,
+    title: 'Is this email or link really from Wisp?',
+    body: <OfficialAddresses />,
+  },
+];
+
+export function HelpPage() {
+  return (
+    <DocumentLayout
+      current='/help'
+      title='Help'
+      intro={<p>Each answer links to the screen where you do it.</p>}
+      notice={<SupportBanner className='mt-6' />}
+      sections={SECTIONS}
+    />
+  );
+}

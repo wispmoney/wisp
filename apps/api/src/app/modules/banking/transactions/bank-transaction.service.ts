@@ -27,20 +27,24 @@ import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
 import {DEFAULT_PAGE_INDEX, DEFAULT_PAGE_SIZE} from '@core/pagination/pagination.constants';
 import {Account} from '@modules/account/account.entity';
 
+import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
 import {transactionBank} from '../bank-identity';
 import {toBankTransactionDirection} from '../bank-transaction-direction';
-import {getBankTransactionCashFlowTreatment} from '../bank-transaction-row-rules';
+import {getBankTransactionCashFlowTreatment, sqlHiddenAccount} from '../bank-transaction-row-rules';
 import {BANK_TRANSACTION_TYPES} from '../bank-transaction-type';
 import {BankTransaction} from '../bank-transaction.entity';
 import {ManualCategoryService} from '../categorization/manual-category.service';
 import {findOwnedConnection} from '../connections/find-owned-connection';
 import {
 	type Correction,
+	type CorrectionSave,
+	type SavedCorrection,
 	leaveEditedRowsOutOfUndo,
 	lockOwnerCorrections,
 	recordCorrection,
 } from '../corrections/correction-records';
+import {CorrectionSaveService} from '../corrections/correction-save.service';
 import {transactionNotFound} from '../errors/banking.error';
 import {findExportedTransactions, toTransactionsCsv} from '../export/transactions-csv';
 import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';
@@ -49,7 +53,7 @@ import {OwnTransferService} from '../own-transfer/own-transfer.service';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {RecurringSeriesService} from '../recurring/recurring-series.service';
 import type {Report} from '../reports/report-scope';
-import {type ReportOwner, ReportScopeService, reportPeriod, scopePeriod} from '../reports/report-scope.service';
+import {type ReportOwner, ReportScopeService, listedDays} from '../reports/report-scope.service';
 import {TagService} from '../tags/tag.service';
 import {AccountHistoryWriterService} from './account-history-writer.service';
 import {
@@ -83,6 +87,7 @@ export class BankTransactionService {
 		private readonly tagService: TagService,
 		private readonly accountHistoryWriter: AccountHistoryWriterService,
 		private readonly reportScopeService: ReportScopeService,
+		private readonly correctionSaves: CorrectionSaveService,
 	) {}
 
 	async findScoped(
@@ -93,22 +98,11 @@ export class BankTransactionService {
 	): Promise<ScopedBankTransactionsResponse> {
 		const {id: accountId} = owner;
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
-		const date = filterDates(filter);
-		const period = scopePeriod(scope)
-			? reportPeriod(scope, report.calendar, asOf, asOf)
-			: {start: date?.from ?? null, end: date?.to ?? asOf};
-		const listed = {start: later(date?.from, period.start), end: earlier(date?.to, period.end)};
-		const {through} = report.count(listed);
-		return {
-			...(through
-				? await this.findAll(
-						accountId,
-						{...query, filter: {...filter, date: {from: listed.start ?? undefined, to: through}}},
-						report.bankAccountIds,
-					)
-				: {transactions: [], total: 0}),
-			scope: report.describe(listed),
-		};
+		const {dates, scope: described} = listedDays(report, scope, filterDates(filter) ?? {}, asOf);
+		const page = dates
+			? await this.findAll(accountId, {...query, filter: {...filter, date: dates}}, report.bankAccountIds)
+			: {transactions: [], total: 0};
+		return {...page, scope: described};
 	}
 
 	async findAll(
@@ -222,7 +216,11 @@ export class BankTransactionService {
 		return {
 			action: followUp?.action ?? null,
 			category: followUp?.action === 'APPLY' ? followUp.category : null,
-			transactions: transactions.map(toCategoryImpactTransaction),
+			transactions: await toCategoryImpactTransactions(
+				this.bankTransactionRepository.manager,
+				accountId,
+				transactions,
+			),
 			total,
 		};
 	}
@@ -232,17 +230,20 @@ export class BankTransactionService {
 		id: BankTransaction['id'],
 		category: BankTransactionCategory,
 		applyToTransactionIds: readonly string[] = [],
+		save?: CorrectionSave,
 	): Promise<BankTransactionCategoryUpdateResult> {
 		const transaction = await this.findOwnedTransaction(accountId, id);
-		const saved = await this.manualCategoryService.setManualCategory(
+		const written = await this.manualCategoryService.setManualCategory(
 			accountId,
 			transaction,
 			category,
 			applyToTransactionIds,
+			save,
 		);
-		if (!saved) throw transactionNotFound();
-		const [response] = await this.toResponses(accountId, [transaction]);
-		return {...response, undoId: saved.undoId};
+		if (!written) throw transactionNotFound();
+		const row = written.repeated ? await this.findOwnedTransaction(accountId, id) : transaction;
+		const [response] = await this.toResponses(accountId, [row]);
+		return {...response, ...written.saved};
 	}
 
 	async updateOwnTransferOverride(
@@ -273,12 +274,14 @@ export class BankTransactionService {
 		accountId: Account['id'],
 		selection: BulkSelection,
 		leftOutOfTotals: boolean,
+		save?: CorrectionSave,
 	): Promise<BankTransactionBulkLeftOutOfTotalsResult> {
 		return this.correctSelection(
 			accountId,
 			selection,
 			{kind: 'LEFT_OUT_OF_TOTALS', leftOutOfTotals},
 			(manager, ids) => writeLeftOutOfTotals(manager, accountId, ids, leftOutOfTotals),
+			{save},
 		);
 	}
 
@@ -313,10 +316,14 @@ export class BankTransactionService {
 		accountId: Account['id'],
 		selection: BulkSelection,
 		tagId: string,
+		save?: CorrectionSave,
 	): Promise<BankTransactionBulkTagResult> {
-		await this.tagService.assertOwned(accountId, [tagId]);
-		return this.correctSelection(accountId, selection, {kind: 'TAG', tagId}, (manager, ids) =>
-			this.tagService.tagTransactions(manager, accountId, ids, tagId),
+		return this.correctSelection(
+			accountId,
+			selection,
+			{kind: 'TAG', tagId},
+			(manager, ids) => this.tagService.tagTransactions(manager, accountId, ids, tagId),
+			{save, assertAllowed: () => this.tagService.assertOwned(accountId, [tagId])},
 		);
 	}
 
@@ -326,25 +333,33 @@ export class BankTransactionService {
 		selection: BulkSelection,
 		correction: Correction,
 		write: (manager: EntityManager, transactionIds: readonly string[]) => Promise<string[]>,
-	): Promise<{updated: number; undoId?: string}> {
-		const resolved = await resolveBulkSelection(this.recurringSeriesService, accountId, selection);
-		await findSelectedTransactions(this.bankTransactionRepository.manager, accountId, resolved);
+		{save, assertAllowed}: {save?: CorrectionSave; assertAllowed?: () => Promise<void>},
+	): Promise<SavedCorrection> {
+		const reads = this.bankTransactionRepository.manager;
+		const planned = await this.correctionSaves.chooseUnlessSaved(reads, accountId, save, async () => {
+			await assertAllowed?.();
+			const resolved = await resolveBulkSelection(this.recurringSeriesService, accountId, selection);
+			await findSelectedTransactions(reads, accountId, resolved);
+			return resolved;
+		});
+		if (planned.saved) return planned.saved;
+		const resolved = planned.chosen;
 		return this.accountHistoryWriter.write(accountId, {}, async ({manager}) => {
 			await lockOwnerCorrections(manager, accountId);
+			const savedBefore = await this.correctionSaves.findSaved(manager, accountId, save);
+			if (savedBefore) return savedBefore;
 			const selected = await findSelectedTransactions(manager, accountId, resolved);
 			const changedIds = await write(
 				manager,
 				selected.map(({id}) => id),
 			);
-			return {
-				updated: changedIds.length,
-				undoId: await recordCorrection(
-					manager,
-					accountId,
-					correction,
-					changedIds.map((transactionId) => ({transactionId})),
-				),
-			};
+			return recordCorrection(
+				manager,
+				accountId,
+				correction,
+				changedIds.map((transactionId) => ({transactionId})),
+				{save},
+			);
 		});
 	}
 
@@ -375,17 +390,17 @@ export class BankTransactionService {
 		accountId: Account['id'],
 		transactions: BankTransaction[],
 	): Promise<BankTransactionResponse[]> {
-		const [logos, groups, tags] = await Promise.all([
+		const ids = transactions.map(({id}) => id);
+		const [logos, groups, tags, recurring] = await Promise.all([
 			this.merchantLogoService.getLogoUrls(accountId, transactions),
 			this.findMerchantGroupIds(accountId, transactions),
-			this.tagService.findForTransactions(
-				accountId,
-				transactions.map(({id}) => id),
-			),
+			this.tagService.findForTransactions(accountId, ids),
+			this.recurringSeriesService.findRecurringAmong(accountId, ids),
 		]);
 		return transactions.map((transaction) => ({
 			...this.toResponse(transaction, logos.get(transaction.id) ?? null, groups.get(transaction.id) ?? null),
 			tags: tags.get(transaction.id) ?? [],
+			recurring: recurring.has(transaction.id),
 		}));
 	}
 
@@ -407,7 +422,7 @@ export class BankTransactionService {
 		transaction: BankTransaction,
 		merchantLogoUrl: string | null,
 		merchantGroupId: string | null,
-	): Omit<BankTransactionResponse, 'tags'> {
+	): Omit<BankTransactionResponse, 'tags' | 'recurring'> {
 		return {
 			...this.toSharedResponseFields(transaction, merchantLogoUrl),
 			categoryWaitingUntil: transaction.category === null ? transaction.categoryWaitingUntil : null,
@@ -432,8 +447,7 @@ export class BankTransactionService {
 			bankAccountId: transaction.bankAccount.id,
 			bankName: transactionBank(transaction) ?? UNKNOWN_BANK,
 			bankCountry: transaction.bankAccount.bankConnection.aspspCountry,
-			bankAccountName: transaction.bankAccount.name,
-			bankAccountAlias: transaction.bankAccount.alias,
+			...toAccountNameFields(transaction.bankAccount),
 			bankAccountHidden: transaction.bankAccount.isHidden,
 			ownTransfer: this.toOwnTransferResponse(transaction),
 			ownTransferOverride: transaction.ownTransferOverride ?? null,
@@ -455,9 +469,9 @@ export class BankTransactionService {
 		if (!counterpart) return null;
 		return {
 			id: counterpart.id,
+			bankAccountId: counterpart.bankAccount.id,
 			bankName: transactionBank(counterpart) ?? UNKNOWN_BANK,
-			bankAccountName: counterpart.bankAccount.name,
-			bankAccountAlias: counterpart.bankAccount.alias,
+			...toAccountNameFields(counterpart.bankAccount),
 			amount: counterpart.amount,
 			currency: counterpart.currency,
 			bookingDate: datesFromBank(counterpart).bookingDate,
@@ -488,6 +502,15 @@ export class BankTransactionService {
 			remittanceInformation: transaction.remittanceInformation,
 		};
 	}
+}
+
+function toAccountNameFields(bankAccount: BankAccount) {
+	return {
+		bankAccountName: bankAccount.name,
+		bankAccountAlias: bankAccount.alias,
+		bankAccountDetails: bankAccount.details,
+		bankAccountType: bankAccount.cashAccountType,
+	};
 }
 
 function datesFromBank(
@@ -527,16 +550,32 @@ async function writeChangedColumn<Column extends 'note' | 'leftOutOfTotals'>(
 	return (result.raw as Array<{id: string}>).map(({id}) => id);
 }
 
-export function toCategoryImpactTransaction(row: BankTransaction): BankTransactionCategoryImpactTransaction {
-	return {
+export async function toCategoryImpactTransactions(
+	manager: EntityManager,
+	accountId: Account['id'],
+	rows: readonly BankTransaction[],
+): Promise<BankTransactionCategoryImpactTransaction[]> {
+	const hiddenAccounts = await manager
+		.getRepository(BankAccount)
+		.createQueryBuilder('bankAccount')
+		.select('bankAccount.id')
+		.where(ownedBankAccountSql(':accountId', '"bankAccount"."id"'), {accountId})
+		.andWhere(sqlHiddenAccount('"bankAccount"'))
+		.getMany();
+	const hiddenIds = new Set(hiddenAccounts.map(({id}) => id));
+	return rows.map((row) => ({
 		id: row.id,
+		date: row.date,
 		transactionDate: row.transactionDate,
 		bookingDate: row.bookingDate,
 		displayDescription: row.displayDescription,
 		amount: row.amount,
 		currency: row.currency,
+		amountInBaseCurrency: row.amountInBaseCurrency,
+		leftOutOfTotals: row.leftOutOfTotals,
+		bankAccountHidden: hiddenIds.has(row.bankAccountId),
 		...toCategorizationFields(row),
-	};
+	}));
 }
 
 function toCategorizationFields(
@@ -547,12 +586,4 @@ function toCategorizationFields(
 		categoryStatus: (transaction.categoryStatus ?? 'PENDING') as BankTransactionCategorizationStatus,
 		categorySource: (transaction.categorySource as BankTransactionCategorizationSource | null) ?? null,
 	};
-}
-
-function later(day: string | undefined, other: string | null): string | null {
-	return day !== undefined && (other === null || day > other) ? day : other;
-}
-
-function earlier(day: string | undefined, other: string): string {
-	return day !== undefined && day < other ? day : other;
 }

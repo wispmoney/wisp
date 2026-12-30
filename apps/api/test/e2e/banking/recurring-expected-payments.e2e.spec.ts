@@ -13,7 +13,7 @@ const weekly = (start: string, count: number) => Array.from({length: count}, (_,
 describe('Recurring series amounts and expected payments', () => {
 	jest.setTimeout(30_000);
 
-	it('compares a varying bill with its usual amount, and counts what was paid this month', async () => {
+	it('costs a varying bill its usual amount a month, and says what was paid this month', async () => {
 		const amounts = ['61.00', '95.00', '48.00', '80.00', '77.00', '160.00'];
 		const owner = await createRecurringOwner(
 			MONTHS.map((month, index) => bill(`${month}-05`, `-${amounts[index]}`, 'Example Energy')),
@@ -30,14 +30,15 @@ describe('Recurring series amounts and expected payments', () => {
 				amountRange: {low: '48.00', high: '160.00'},
 				recentPayments: MONTHS.map((month, index) => ({date: `${month}-05`, amount: amounts[index]})),
 				priceHistory: null,
-				monthlyEquivalent: '160.00',
+				monthlyEquivalent: '78.50',
+				yearlyEquivalent: '942.00',
 				flags: ['HIGHER_THAN_USUAL'],
 			}),
 		]);
-		expect(paid.monthlyTotal).toBe('160.00');
+		expect(paid).toMatchObject({monthlyTotal: '78.50', yearlyTotal: '942.00'});
 		expect(paid.thisMonth).toEqual({month: '2026-10', paid: '160.00', remaining: '0.00'});
 		expect(await owner.summary()).toMatchObject({
-			expenseMonthlyTotal: '160.00',
+			expenseMonthlyTotal: '78.50',
 			upcoming: [expect.objectContaining({typicalAmount: '78.50', amountKind: 'VARIABLE'})],
 			flagged: [expect.objectContaining({name: 'Example Energy', flags: ['HIGHER_THAN_USUAL']})],
 		});
@@ -126,6 +127,7 @@ describe('Recurring series amounts and expected payments', () => {
 		expect(only('Example Club')).toMatchObject({
 			status: 'ACTIVE',
 			monthlyEquivalent: null,
+			yearlyEquivalent: null,
 			thisMonth: {paid: [{date: '2026-11-01', amount: '20.00'}], due: []},
 			nextMonth: {paid: [], due: [{date: '2026-12-01', amount: null, late: false}]},
 		});
@@ -195,6 +197,44 @@ describe('Recurring series amounts and expected payments', () => {
 		});
 		expect(only('Example Garden')).toMatchObject({cadence: 'QUARTERLY', nextMonth: {paid: [], due: []}});
 		expect(december.nextMonth).toEqual({month: '2027-01', remaining: '155.00'});
+	});
+
+	it('gives what is due after next month only while the 30 days reach it', async () => {
+		const months = ['2026-08', '2026-09', '2026-10', '2026-11', '2026-12', '2027-01'];
+		const range = {asOf: '2027-01-31', from: '2027-03-01', to: '2027-03-01'};
+		const owner = await createRecurringOwner({
+			transactionsFetchedThrough: range.asOf,
+			transactions: [
+				...bills(months.map(firstOf), '-650.00', 'Example Rentals'),
+				...bills(
+					months.map((month) => `${month}-02`),
+					'-20.00',
+					'Example Internet',
+				),
+			],
+		});
+		const dueLater = async (asOf: string) =>
+			(await owner.expenses(asOf)).series.map(({name, dueAfterNextMonth}) => [name, dueAfterNextMonth]);
+		const firstOfMarch = {date: '2027-03-01', amount: '650.00', late: false};
+
+		expect(await dueLater('2027-01-30')).toEqual([
+			['Example Rentals', []],
+			['Example Internet', []],
+		]);
+		expect(await dueLater(range.asOf)).toEqual([
+			['Example Rentals', [firstOfMarch]],
+			['Example Internet', []],
+		]);
+		const {payments} = await owner.expected(range);
+		expect(payments.map(({date, amount}) => ({date, amount, late: false}))).toEqual([firstOfMarch]);
+		const {series, nextMonth} = await owner.expenses(range.asOf);
+		expect(nextMonth).toEqual({month: '2027-02', remaining: '670.00'});
+
+		await owner.cancel(series[0].key, range.asOf).expect(204);
+		expect(await dueLater(range.asOf)).toEqual(expect.arrayContaining([['Example Rentals', []]]));
+		await owner.cancel(series[0].key, null).expect(204);
+		await owner.hide(series[0].key).expect(204);
+		expect(await dueLater(range.asOf)).toEqual(expect.arrayContaining([['Example Rentals', []]]));
 	});
 
 	describe('at the day the data counts through', () => {
@@ -381,6 +421,53 @@ describe('Recurring series amounts and expected payments', () => {
 		expect(body).toMatchObject({code: 'invalid_request', fields: [{field: 'to', rule}]});
 	});
 
+	it('names the account each recurring payment is paid from in the list, summary and expected payments, a moved one’s from its first counted payment there', async () => {
+		const stream = monthly('08', '-12.00', 'Example Stream');
+		const owner = await createRecurringOwner(
+			[
+				...stream.slice(0, 3),
+				...monthly('03', '-29.99', 'Example Gym'),
+				...bills(['2026-04-02', '2026-05-02', '2026-06-02'], '-15.00', 'Example Magazine'),
+				...monthly('25', '2500.00', 'Example Employer', {category: 'INCOME'}).slice(0, 5),
+			],
+			[...stream.slice(3), ...monthly('14', '-45.00', 'Example Phone').slice(0, 5)],
+		);
+		const [first, second] = owner.bankAccounts.map(({id}) => id);
+		const [gym] = await owner.named('Example Gym');
+		await owner.hide(gym.key).expect(204);
+		const paidFrom = (series: readonly {name: string; bankAccountId: string}[]) =>
+			Object.fromEntries(series.map(({name, bankAccountId}) => [name, bankAccountId]));
+
+		const {expenses, income} = await owner.lists();
+
+		expect(paidFrom([...expenses.series, ...income.series])).toEqual({
+			'Example Stream': second,
+			'Example Phone': second,
+			'Example Gym': first,
+			'Example Magazine': first,
+			'Example Employer': first,
+		});
+		expect(byName(expenses.series, 'Example Gym')).toEqual([expect.objectContaining({hidden: true})]);
+		expect(byName(expenses.series, 'Example Magazine')).toEqual([expect.objectContaining({status: 'ENDED'})]);
+		const summary = await owner.summary();
+		const active = {'Example Stream': second, 'Example Phone': second, 'Example Employer': first};
+		expect(paidFrom(summary.upcoming)).toEqual(active);
+		expect(paidFrom(summary.flagged)).toEqual({'Example Phone': second});
+		const range = {from: AS_OF, to: '2026-11-30'};
+		const expected = await owner.expected({asOf: AS_OF, ...range});
+		expect(paidFrom(expected.payments.map(({series}) => series))).toEqual(active);
+
+		for (const [asOf, bankAccountId] of [
+			['2026-08-07', first],
+			['2026-08-08', second],
+		]) {
+			expect(await owner.named('Example Stream', asOf)).toEqual([expect.objectContaining({bankAccountId})]);
+			expect(paidFrom((await owner.summary(asOf)).upcoming)).toMatchObject({'Example Stream': bankAccountId});
+			const {payments} = await owner.expected({asOf, ...range});
+			expect(paidFrom(payments.map(({series}) => series))).toMatchObject({'Example Stream': bankAccountId});
+		}
+	});
+
 	it('summarizes counted bills and income with the next payments due', async () => {
 		const owner = await createRecurringOwner({
 			transactionsFetchedThrough: AS_OF,
@@ -426,6 +513,7 @@ describe('Recurring series amounts and expected payments', () => {
 			amountKind: 'FIXED',
 			currency: 'EUR',
 			category: 'SERVICES',
+			bankAccountId: owner.bankAccounts[0].id,
 			merchantLogoUrl: null,
 			flags: ['LATE'],
 		});

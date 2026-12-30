@@ -1,178 +1,250 @@
-import {
-  IMPORT_REMINDER_FIRST_DAY,
-  IMPORT_REMINDER_LAST_DAY,
-  type ImportReminder,
-} from '@wisp/contracts';
+import {IMPORT_REMINDER_FIRST_DAY, type ImportReminder} from '@wisp/contracts';
 import {differenceInCalendarDays, parseISO} from 'date-fns';
 import type {ReactNode} from 'react';
 
-import {ResponsiveSelect} from '@/components/shared/responsive-select';
-import {LoadErrorState} from '@/components/shared/state-message';
-import {SwitchRow} from '@/components/shared/switch-row';
-import {useBankArtwork} from '@/features/accounts/api/use-bank-artwork';
-import {BankMark} from '@/features/accounts/components/bank-mark';
+import {FailedLoad} from '@/components/core/failed-load';
+import {FailingLine} from '@/components/core/gives-way';
+import {HoldRoom} from '@/components/core/hold-room';
+import {LineBone, WordBone} from '@/components/core/line-bone';
+import {PropertyGroup} from '@/components/core/property-row';
+import {Switch} from '@/components/core/switch';
+import {
+  type ReminderSave,
+  useImportReminders,
+  useReminderSave,
+  useUpdateImportReminders,
+} from '@/features/banking/api/import-reminders';
+import {useAccountName} from '@/features/banking/api/use-account-names';
+import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
-import {accountName} from '@/features/banking/utils/bank-account-name';
-import {Bone, TextBone} from '@/features/dashboard/components/loading';
-import {ActionBone, ListBones} from '@/features/settings/components/list-bones';
-import {ScrollingGroup} from '@/features/settings/components/pinned-settings';
+import {BankMark} from '@/features/banking/components/bank-mark';
+import {ReminderDay} from '@/features/banking/components/reminder-day';
+import {useIsOnline} from '@/hooks/use-connection';
+import {useFailureInPlace} from '@/hooks/use-failure-report';
+import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
 import {useKnownSize} from '@/hooks/use-known-size';
+import {longDayLabel} from '@/utils/day-labels';
+import {knowledgeOf} from '@/utils/knowledge';
+import {offlineReason} from '@/utils/offline-reason';
+import {withoutText} from '@/utils/save-failure';
 
-import {useImportReminders, useUpdateImportReminders} from '../api/use-import-reminders';
 import {
   type ImportReminderAccount,
   importReminderAccounts,
+  remindersDiffer,
 } from '../utils/import-reminder-accounts';
 
-const NO_ACCOUNTS =
-  'After you import a statement, you can turn on a reminder for its account here.';
-const DESCRIPTION = 'A monthly reminder to import your latest statement.';
+const TITLE = 'Emails';
+const DETAIL = 'A monthly reminder to add your latest statement.';
+const NO_ACCOUNTS = 'After you add a statement, you can turn on a reminder for its account here.';
+const SAVE_FAILED = "Couldn't save. Try again.";
+const OFFLINE = offlineReason('save');
+const LONGEST_DATE = '2026-09-28';
+const USUAL_STATUS = 'Last imported 30 days ago';
 
-const ORDINALS = new Intl.PluralRules('en', {type: 'ordinal'});
-const SUFFIXES: Partial<Record<Intl.LDMLPluralRule, string>> = {one: 'st', two: 'nd', few: 'rd'};
-
-const ordinal = (day: number) => `${day}${SUFFIXES[ORDINALS.select(day)] ?? 'th'}`;
-
-const DAYS = Array.from(
-  {length: IMPORT_REMINDER_LAST_DAY - IMPORT_REMINDER_FIRST_DAY + 1},
-  (_, index) => {
-    const day = IMPORT_REMINDER_FIRST_DAY + index;
-    return {value: String(day), label: ordinal(day)};
-  },
-);
+const nextEmail = (date: string, status: string) =>
+  `Next email on ${longDayLabel(date)}\u00a0· ${status}`;
 
 export function ImportReminders() {
-  const reminders = useImportReminders();
-  const {bankConnections, isError, error, refetch} = useGetAllBankConnections();
-  const accounts =
-    reminders.data && bankConnections && importReminderAccounts(reminders.data, bankConnections);
+  const {
+    data: listed,
+    isPlaceholderData,
+    isError,
+    error,
+    fetchStatus,
+    refetch,
+  } = useImportReminders();
+  const {bankConnections, ...connections} = useGetAllBankConnections();
+  const accounts = listed && bankConnections && importReminderAccounts(listed, bankConnections);
+  const differ = remindersDiffer(listed, bankConnections);
+  const reminders = {
+    data: differ ? undefined : listed,
+    isPlaceholderData,
+    isError,
+    error,
+    fetchStatus,
+    refetch,
+  };
+  const failure = useHeldFailure(reminders, {
+    countsFailedRefresh: true,
+    section: {missing: !bankConnections || differ, reads: [connections]},
+  });
+  const knowledge = [
+    knowledgeOf(reminders),
+    knowledgeOf({...connections, data: bankConnections}, {isOlder: differ}),
+  ];
+  const isReading = connections.fetchStatus !== 'idle' || fetchStatus !== 'idle';
   const size = useKnownSize('import-reminders', accounts?.length);
 
-  if (reminders.isError || (isError && !bankConnections))
+  if (accounts && accounts.length > 0)
     return (
-      <ScrollingGroup title='Emails' description={DESCRIPTION}>
-        <LoadErrorState
-          size='section'
-          title="Couldn't load import reminders"
-          error={reminders.error ?? error}
-          onRetry={() => {
-            void reminders.refetch();
-            void refetch();
-          }}
-        />
-      </ScrollingGroup>
+      <ReminderGroup
+        accounts={accounts}
+        awaitsList={differ && (isReading || failure !== undefined)}
+        refreshFailure={failure}
+      />
     );
-  if (!accounts)
+  const content = () => {
+    if (knowledge.every((is) => is === 'known'))
+      return <p className='text-copy text-pretty text-ink-quiet'>{NO_ACCOUNTS}</p>;
+    if (failure) return <FailedLoad title="Couldn't load import reminders" failure={failure} />;
+    if (!knowledge.includes('awaited')) return null;
     return (
-      <ScrollingGroup
-        title='Emails'
-        description={DESCRIPTION}
-        action={!!size && <ActionBone>Send on the 5th</ActionBone>}
-      >
-        <ListBones
-          label='Loading import reminders'
-          size={size}
-          empty={NO_ACCOUNTS}
-          row={
-            <SwitchRow
-              flush
+      <div role='status'>
+        <span className='sr-only'>Loading import reminders</span>
+        {size === 0 && !differ ? (
+          <p className='text-copy text-pretty'>
+            <WordBone words={NO_ACCOUNTS} />
+          </p>
+        ) : (
+          Array.from({length: size || 1}, (_, index) => (
+            <Switch
+              key={index}
               loading
-              mark={<Bone className='size-9 shrink-0 rounded-md' />}
-              label={<TextBone className='w-[9em]' />}
-              status={<TextBone className='w-[12em]' />}
+              mark={<LineBone className='size-bank-mark' />}
+              label={<WordBone words='Example account' />}
+              waitsFor='Loading the reminder'
+              lineRoom={nextEmail(LONGEST_DATE, USUAL_STATUS)}
             />
-          }
-        />
-      </ScrollingGroup>
+          ))
+        )}
+      </div>
     );
-  if (accounts.length === 0)
-    return (
-      <ScrollingGroup title='Emails' description={DESCRIPTION}>
-        <p className='py-3 text-body-small text-muted-foreground'>{NO_ACCOUNTS}</p>
-      </ScrollingGroup>
-    );
-  return <ReminderGroup accounts={accounts} />;
+  };
+  return (
+    <PropertyGroup title={TITLE} detail={DETAIL}>
+      {content()}
+    </PropertyGroup>
+  );
 }
 
-function ReminderGroup({accounts}: {accounts: ImportReminderAccount[]}) {
+function ReminderGroup({
+  accounts,
+  awaitsList,
+  refreshFailure,
+}: {
+  accounts: ImportReminderAccount[];
+  awaitsList: boolean;
+  refreshFailure: Failure | undefined;
+}) {
+  const online = useIsOnline();
   const update = useUpdateImportReminders();
+  const asked = useReminderSave();
+  const dayFailure = useFailureInPlace(SAVE_FAILED);
+  const accountName = useAccountName();
   const artwork = useBankArtwork(accounts.map(({account}) => account.bankName));
   const on = accounts.flatMap(({reminder: {bankAccountId, day}}) =>
     day === null ? [] : [{bankAccountId, day}],
   );
   const day = on[0]?.day ?? IMPORT_REMINDER_FIRST_DAY;
   const sameDay = on.every((reminder) => reminder.day === day);
+
+  const save = async (next: ReminderSave, report: (error: unknown) => void) => {
+    try {
+      await update.mutateAsync(next);
+    } catch (error) {
+      report(error);
+    }
+  };
   return (
-    <ScrollingGroup
-      title='Emails'
-      description={DESCRIPTION}
+    <PropertyGroup
+      title={TITLE}
+      detail={
+        <FailingLine failure={online ? dayFailure.inPlace : withoutText(dayFailure.inPlace)}>
+          <HoldRoom as='text' room={[DETAIL, OFFLINE]}>
+            {online ? DETAIL : OFFLINE}
+          </HoldRoom>
+        </FailingLine>
+      }
       action={
-        <ResponsiveSelect
-          title='Day of the month'
-          description='Choose the day your reminders are sent'
-          aria-label='Send on'
-          value={sameDay ? String(day) : ''}
-          shown={sameDay ? `Send on the ${ordinal(day)}` : 'Send on different days'}
-          disabled={on.length === 0}
-          options={DAYS}
-          onValueChange={(value) =>
-            update.mutate({
-              bankAccountIds: on.map(({bankAccountId}) => bankAccountId),
-              day: Number(value),
-            })
+        <ReminderDay
+          day={sameDay ? day : null}
+          saving={asked?.isNewDay === true}
+          locked={
+            on.length === 0 || awaitsList || !online || (asked !== undefined && !asked.isNewDay)
           }
-          variant='text'
-          saving={update.isPending}
+          onChange={(next) =>
+            void save(
+              {
+                bankAccountIds: on.map(({bankAccountId}) => bankAccountId),
+                day: next,
+                isNewDay: true,
+              },
+              dayFailure.attempt(),
+            )
+          }
         />
       }
     >
-      {accounts.map(({reminder, account}) => (
-        <ReminderRow
-          key={reminder.bankAccountId}
-          reminder={reminder}
-          name={accountName(account)}
-          day={day}
-          mark={<BankMark large name={account.bankName} artwork={artwork(account.bankName)} />}
+      {accounts.map(({reminder, account}) => {
+        const {bankAccountId} = reminder;
+        const isOwn =
+          asked !== undefined && !asked.isNewDay && asked.bankAccountIds.includes(bankAccountId);
+        return (
+          <ReminderSwitch
+            key={bankAccountId}
+            reminder={reminder}
+            name={accountName(account)}
+            mark={<BankMark name={account.bankName} artwork={artwork(account.bankName)} />}
+            saving={isOwn}
+            locked={!online || (asked !== undefined && !isOwn)}
+            onChange={(checked, report) =>
+              void save({bankAccountIds: [bankAccountId], day: checked ? day : null}, report)
+            }
+          />
+        );
+      })}
+      {refreshFailure && (
+        <FailedLoad
+          size='line'
+          title="Couldn't refresh import reminders"
+          failure={refreshFailure}
         />
-      ))}
-    </ScrollingGroup>
+      )}
+    </PropertyGroup>
   );
 }
 
-function reminderStatus({lastImportedAt, paused}: ImportReminder) {
+function lastImport({lastImportedAt, paused}: ImportReminder) {
   if (paused) return 'Stopped until your next import';
   if (!lastImportedAt) return 'No statement imported yet';
   const days = differenceInCalendarDays(new Date(), parseISO(lastImportedAt));
   if (days <= 0) return 'Last imported today';
   if (days === 1) return 'Last imported yesterday';
-  return `Last imported ${days.toLocaleString()} days ago`;
+  return `Last imported ${days.toLocaleString()}\u00a0days ago`;
 }
 
-function ReminderRow({
+function ReminderSwitch({
   reminder,
   name,
-  day,
   mark,
+  saving,
+  locked,
+  onChange,
 }: {
   reminder: ImportReminder;
   name: string;
-  day: number;
   mark: ReactNode;
+  saving: boolean;
+  locked: boolean;
+  onChange: (checked: boolean, report: (error: unknown) => void) => void;
 }) {
-  const update = useUpdateImportReminders();
+  const online = useIsOnline();
+  const failure = useFailureInPlace(SAVE_FAILED);
+  const {day, nextEmailDate} = reminder;
+  const status = lastImport(reminder);
+  const isDated = day !== null && nextEmailDate !== null;
   return (
-    <SwitchRow
-      flush
+    <Switch
       mark={mark}
       label={name}
-      status={reminderStatus(reminder)}
-      checked={reminder.day !== null}
-      disabled={update.isPending}
-      onCheckedChange={(checked) =>
-        update.mutate({bankAccountIds: [reminder.bankAccountId], day: checked ? day : null})
-      }
-      data-testid='import-reminder-row'
-      switchTestId='import-reminder-switch'
+      detail={isDated ? nextEmail(nextEmailDate, status) : status}
+      lineRoom={nextEmail(LONGEST_DATE, status)}
+      checked={day !== null}
+      saving={saving}
+      disabled={locked}
+      failure={online ? failure.inPlace : withoutText(failure.inPlace)}
+      onCheckedChange={(checked) => onChange(checked, failure.attempt())}
     />
   );
 }

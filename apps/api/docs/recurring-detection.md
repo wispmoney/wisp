@@ -101,17 +101,23 @@ Two prices that each keep a rhythm at the same time are two series: a phone plan
 
 **Varying** (`variableAmounts`). The median and range of the last `RECENT_PAYMENTS`. A bill is higher than usual when its latest payment is more than `HIGHER_THAN_USUAL` above every other recent one, with at least `MIN_USUAL_PAYMENTS` to compare with.
 
-**Per month.** The shown amount spread over the rhythm. In a month with a payment, a varying monthly series costs what that payment was. There is no monthly cost until every payment is converted to the reporting currency.
+**Per year.** The shown amount times the payments in a year.
+
+**Per month.** A twelfth of that, whatever was paid this month.
+
+Neither is known until every payment is converted.
 
 ## When the next payment is due
 
-Weekly and four-weekly payments are due a cycle after the last one. The others are due on the series' usual day of the month, the median of its payment days (`addCycles`, `calendarAnchorDay`):
+Weekly and four-weekly payments are due a cycle after the last one, others on the median of their payment days in the month (`addCycles`, `calendarAnchorDay`):
 
 - A short month moves the day only for that month: the 31st gives 28 February, then 31 March.
-- A payment a few days early still belongs to the month it was due in. Paid on 30 June, a bill of the 1st is July's (`paymentMonth`).
-- When the payment days split into two equal halves more than `SAME_BILLING_DAY_MAX_SPREAD_DAYS` apart, with at least two payments each, the billing day has moved to the latest payment's half. Until then the old day holds.
+- An early payment belongs to the month it was due: paid on 30 June, a bill of the 1st is July's (`paymentMonth`).
+- When the payment days split into two equal halves more than `SAME_BILLING_DAY_MAX_SPREAD_DAYS` apart, with at least two payments each, the billing day has moved to the latest payment's half.
 
-After its due date a series is late, and after `GRACE_DAYS` more it has ended (`atDate`). A later payment makes it active again and is stored as a restart, which also brings back a series the owner had hidden.
+After its due date a series is late, and `GRACE_DAYS` later, chosen from measured late payments, it has ended (`atDate`). A later payment is a restart: active again, also when hidden.
+
+None is due in the account's missing days; one not ended before them moves past them (`outsideMissingDays`): it may be paid. A stopped bill stays listed one cycle longer at most.
 
 ## When two names are one merchant
 
@@ -120,7 +126,7 @@ Banks write one merchant in several ways. Two names are linked when their paymen
 - the bank gives both the same name. On a card payment only the printed merchant counts, so shops that share a payment processor stay apart, and "Transfer to …" gives a name only on a transfer;
 - both have the same company in a structured SEPA record with an IBAN, ignoring case, accents, spaces and punctuation, and one of them ends in a legal form such as "Ltd".
 
-Someone identified as a person is linked only to names already known as a person's, by identification or by the bank's transfer text. The brand and company that group merchants in Insights are not read.
+Someone identified as a person is linked only to names already known as a person's, by identification or by the bank's transfer text. The brand and company that group merchants on Trends are not read.
 
 ## When a series goes on under a new name
 
@@ -137,13 +143,29 @@ Once names or accounts are linked, the price and due date come from the payments
 
 ## What is found but not listed
 
-Spending whose every payment is ordinary retail, such as weekly groceries, is found but not listed (`isOrdinaryRetailExpense`), unless the owner had hidden it: then it stays among the hidden ones. Hiding a series takes it out of Recurring's totals, the expected payments, the recurring changes and Stands out; its transactions still count in every other total. How a hidden series keeps its payments is in `docs/derived-data-writes.md`.
+Spending whose every payment is ordinary retail, such as weekly groceries, is found but not listed (`isOrdinaryRetailExpense`), unless the owner had decided on it. Hiding a series takes it out of Upcoming's totals, the expected payments, the recurring changes and Stands out; its transactions still count in every other total. How a decided series keeps its payments is in `docs/derived-data-writes.md`.
 
 ## When the stored result is reused
 
-- Recurring detection is stored per user (`recurring_snapshots`) and reused while the user's history version is unchanged. Statement triggers on `bank_transactions` (`src/app/core/database/migration-support/bank-history-change-function.ts`) add a change note per user and writing transaction; the version is the sum of the notes plus the user's bank account ids, which covers rows deleted with their account. Writers insert only their own note key, so they never wait for each other; reads and the daily recompute fold notes without changing the version. A column detection starts reading must not be on that file's untracked list. Detection reads no `bank_accounts` or `bank_connections` column besides the ownership join and `isHidden`, marked per account in the version; another such filter needs a note. Of `merchants` it reads only `kind`; merchant identification adds a note in the same transaction when it changes a merchant's kind. `TRUNCATE` writes no note.
-- Any change to detection output or `toPayload` raises `RECURRING_DETECTION_RULES_VERSION`. Overlapping reads share one detection per history version until the last finishes; its leader reserves it while loading but computes and stores only after releasing its read connection.
+- Recurring detection is stored per user (`recurring_snapshots`) and reused while the user's history version is unchanged. Statement triggers on `bank_transactions` (`src/app/core/database/migration-support/bank-history-change-function.ts`) add a change note per user and writing transaction; the version is the sum of the notes plus the user's bank account ids, which covers rows deleted with their account. Writers insert only their own note key, so they never wait for each other; folding notes keeps the version. A column detection starts reading must not be on that file's untracked list. Detection reads no `bank_accounts` or `bank_connections` column besides the ownership join and `isHidden`, marked per account in the version; another such filter needs a note. Of `merchants` it reads only `kind`; merchant identification notes a changed kind in the same transaction. `TRUNCATE` writes no note.
+- Any change to detection output or `toPayload` raises `RECURRING_DETECTION_RULES_VERSION`. Overlapping reads share one detection per history version until the last finishes; its leader computes and stores only after releasing its read connection.
+- Lists mark recurring rows (`findRecurringAmong`) from the stored result, even outdated: detecting would delay the page.
+
+## When the owner cancelled a bill
+
+"I cancelled this" is for bills only: the payments stop, where hidden ones go on but don't count. A cancelled bill has ended whatever its dates say (`atDate`); what it paid this month stays counted.
+
+A later payment is told in `cancellation.paidSince` until the owner says the bill goes on or this was the last one. That answer names the payments seen (`answered`), so one the bank sends afterwards is told too. Later goes by `date`, not arrival, also past the common covered day.
+
+"It goes on after all" is stored too (`cancelledOn` null). A bill with either answer stays listed, on the rhythm stored with it, whatever detection finds later (`keptSeries`).
+
+A cancellation belongs to the series that holds the latest payment it was made on (`cancelledSeries`), else to the one a hide would find.
 
 ## When the owner decides on a series
 
-Two decisions on a series must not race: lock the owner's account row (`SELECT id FROM accounts WHERE id = $1 FOR UPDATE`) inside the write transaction, re-read the decision state and return 409 when it changed. Test with two simultaneous requests (`Promise.all`) asserting exactly one success and one stored row.
+Two decisions on a series must not race: lock the owner's account row (`SELECT id FROM accounts WHERE id = $1 FOR UPDATE`) in the write transaction, then re-read the decisions.
+
+- **Hide and cancel** set a state (`decideOnSeries`): two equal ones both succeed and leave one row.
+- **Link and unlink** depend on the state that was read: return 409 when it changed.
+
+Test both with two simultaneous requests (`Promise.all`).

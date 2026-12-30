@@ -55,16 +55,18 @@ const testMerchantInputSchema = z.object({
 /** A payee identified as a business. Rows naming the same brand share its logo. */
 export type TestMerchantInput = z.output<typeof testMerchantInputSchema>;
 
-export const testBankTransactionInputSchema = z
+const testBankTransactionInputSchema = z
 	.object({
 		amount: z.string().regex(AMOUNT),
 		/**
-		 * `YYYY-MM-DD`; null for a pending row the bank has not booked, which then needs a `transactionDate`. As in a bank
-		 * fetch, the stored row takes the transaction date as its booking date.
+		 * `YYYY-MM-DD`; null for a row the bank has not booked, which then needs a `transactionDate` or a `valueDate`. As in
+		 * a bank fetch, the stored row takes the transaction date as its booking date.
 		 */
 		bookingDate: z.string().regex(DATE).nullable(),
 		/** `YYYY-MM-DD`, the day the payment happened when the bank reports one apart from the booking date. */
 		transactionDate: pattern(DATE),
+		/** `YYYY-MM-DD`, the day the bank counts the amount from; the booking date when left out. */
+		valueDate: pattern(DATE),
 		/** A pending row; booked when left out. Statement files hold booked rows only. */
 		pending: nullAsMissing(z.boolean()),
 		/** The row's currency; the account's when left out. */
@@ -107,8 +109,8 @@ export const testBankTransactionInputSchema = z
 		/** The payee as merchant identification would name it. */
 		merchant: nullAsMissing(testMerchantInputSchema),
 	})
-	.refine(({bookingDate, transactionDate}) => bookingDate !== null || !!transactionDate, {
-		message: 'A row without a booking date needs a transactionDate.',
+	.refine(({bookingDate, transactionDate, valueDate}) => bookingDate !== null || !!transactionDate || !!valueDate, {
+		message: 'A row without a booking date needs a transactionDate or a valueDate.',
 		path: ['bookingDate'],
 	});
 /**
@@ -117,8 +119,10 @@ export const testBankTransactionInputSchema = z
  */
 export type TestBankTransactionInput = z.output<typeof testBankTransactionInputSchema>;
 
-export const testBankAccountInputSchema = z.object({
+const testBankAccountInputSchema = z.object({
 	name: optionalText(255),
+	/** The bank's own description of the account, such as `Joint savings`. */
+	details: optionalText(255),
 	currency: pattern(CURRENCY),
 	/** The ISO 20022 account type the bank reports, such as `CACC` or `SVGS`. */
 	cashAccountType: pattern(/^[A-Z]{4}$/),

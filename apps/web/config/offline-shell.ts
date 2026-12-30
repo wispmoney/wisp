@@ -9,10 +9,12 @@ const NOT_OFFLINE = [
   '.well-known/security.txt',
   'bimi-logo.svg',
   'email-header.png',
+  'mark-dark.svg',
+  'mark-light.svg',
   'social-preview.png',
 ];
 
-const PAGE_SCRIPTS = ['browser-check.js'];
+const PAGE_SCRIPTS = ['browser-check.js', 'first-theme.js'];
 
 export function unlistedPublicFiles(publicDir: string, cached: readonly string[]) {
   return readdirSync(publicDir, {recursive: true, withFileTypes: true})
@@ -51,16 +53,16 @@ export function offlineShellPlugin(base: string): Plugin {
     generateBundle(_options, bundle) {
       if (!bundle['index.html']) throw new Error('Offline shell is missing index.html.');
       const hash = createHash('sha256');
-      const files = Object.keys(bundle)
+      const shell = Object.entries(bundle)
         .filter(
-          (name) =>
+          ([name, output]) =>
             name === 'index.html' ||
             name === 'manifest.webmanifest' ||
-            (/^assets\/.+\.(?:js|css|woff2?|png|svg)$/.test(name) && !isCountryFlag(bundle[name])),
+            (/^assets\/.+\.(?:js|css|woff2?|png|svg)$/.test(name) && !isCountryFlag(output)),
         )
-        .sort();
-      for (const name of files) {
-        const output = bundle[name];
+        .sort(([a], [b]) => (a < b ? -1 : 1));
+      const files = shell.map(([name]) => name);
+      for (const [name, output] of shell) {
         hash.update(name).update(output.type === 'chunk' ? output.code : output.source);
       }
       for (const name of [...PAGE_ICONS, ...PWA_ICONS.map((icon) => icon.file), ...PAGE_SCRIPTS]) {

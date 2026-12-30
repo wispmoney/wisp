@@ -1,0 +1,74 @@
+import type {ReportPeriodQuery} from '@wisp/contracts';
+import type {Ref} from 'react';
+
+import {PageSwitch} from '@/components/core/page-switch';
+import {PageTitle} from '@/components/core/page-title';
+import {TitleLine} from '@/components/core/title-line';
+import {OutlineControls} from '@/components/shared/outline';
+import {PeriodStepper} from '@/features/banking/components/period-stepper';
+import type {ShownPeriod} from '@/features/banking/utils/shown-period';
+
+import {TRENDS_TABS} from '../trends-tabs';
+import type {TrendsSearch, TrendsView} from '../types/trends-search';
+import {ACCOUNTS_BUTTON} from '../utils/accounts-opener';
+import {AccountsButton} from './accounts-button';
+
+export const TrendsTitle = () => <PageTitle>Trends</PageTitle>;
+
+type TrendsHeaderProps = {
+  hasFigures: boolean;
+  ref: Ref<HTMLDivElement>;
+  period: ShownPeriod;
+  today: string;
+  startDay: number;
+  firstDate: string | undefined;
+  view: TrendsView;
+  onPeriod: (period: ReportPeriodQuery) => void;
+  onView: (view: TrendsSearch['view']) => void;
+  onAboutToOpen: (period: ShownPeriod) => void;
+};
+
+export function TrendsHeader({
+  ref,
+  hasFigures,
+  period,
+  today,
+  startDay,
+  firstDate,
+  view,
+  onPeriod,
+  onView,
+  onAboutToOpen,
+}: TrendsHeaderProps) {
+  return (
+    <div
+      ref={ref}
+      data-opener-part={ACCOUNTS_BUTTON.part}
+      className='pinned-paper pinned-first z-20 pb-2 short:top-auto'
+    >
+      <header className='flex max-md:pb-px wide:pb-2'>
+        <TitleLine
+          tools={
+            <OutlineControls
+              isOff={!hasFigures}
+              className='-mr-1.5 flex grow items-center justify-between'
+            >
+              <PeriodStepper {...{period, today, startDay, firstDate, onPeriod, onAboutToOpen}} />
+              <AccountsButton />
+            </OutlineControls>
+          }
+        >
+          <TrendsTitle />
+        </TitleLine>
+      </header>
+      <PageSwitch
+        label='Show'
+        value={view}
+        onValueChange={(next) =>
+          onView(next === 'spending' ? undefined : (next as TrendsSearch['view']))
+        }
+        items={TRENDS_TABS}
+      />
+    </div>
+  );
+}

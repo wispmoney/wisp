@@ -10,8 +10,10 @@ import type {
 import {createHash} from 'node:crypto';
 import {DataSource} from 'typeorm';
 
+import {transactionWithDeadlockRetry} from '@core/database/transaction-with-deadlock-retry';
 import {invalidRequest} from '@core/errors/wisp.error';
 import {Account} from '@modules/account/account.entity';
+import {endSetupWithData} from '@modules/account/first-setup';
 import {BankTransactionAmountConversionService} from '@modules/banking/amount-conversion/bank-transaction-amount-conversion.service';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
@@ -73,6 +75,7 @@ export class TestDataService {
 			await this.restoreUnfinishedCategorization(ownerId, transactionIds, input.transactions ?? []);
 		for (const created of accounts) await this.applyOwnerActions(ownerId, connection, created);
 		await this.amountConversion.convertOwner(ownerId);
+		await endSetupWithData(this.dataSource.manager, ownerId, new Date());
 
 		return {
 			connectionId: connection.id,
@@ -128,6 +131,8 @@ export class TestDataService {
 						input,
 						transactionIds: await listedOrder(write, ownerId, recorded.change.writtenIds, rows.length),
 					});
+					if (input.syncCoveredFrom)
+						await storeByEarlierSync(write, ownerId, recorded.change.writtenIds, input.syncCoveredFrom);
 				}
 				const change: DerivedDataChange = {kind: 'sync-write', writtenIds, formerCounterpartIds};
 				return {accounts: created, change};
@@ -207,18 +212,20 @@ export class TestDataService {
 						}),
 		}));
 		for (const {values, ids} of groupedByValues(results.filter(({values}) => Object.keys(values).length > 0))) {
-			await this.dataSource
-				.createQueryBuilder()
-				.update(BankTransaction)
-				.set({
-					...values,
-					...(values.categoryStatus === 'COMPLETED'
-						? {categoryAppliedInputHash: () => '"categoryInputHash"'}
-						: {}),
-				})
-				.whereInIds(ids)
-				.andWhere(ownedBankAccountSql(':ownerId'), {ownerId})
-				.execute();
+			await transactionWithDeadlockRetry(this.dataSource, (manager) =>
+				manager
+					.createQueryBuilder()
+					.update(BankTransaction)
+					.set({
+						...values,
+						...(values.categoryStatus === 'COMPLETED'
+							? {categoryAppliedInputHash: () => '"categoryInputHash"'}
+							: {}),
+					})
+					.whereInIds(ids)
+					.andWhere(ownedBankAccountSql(':ownerId'), {ownerId})
+					.execute(),
+			);
 		}
 	}
 
@@ -233,14 +240,16 @@ export class TestDataService {
 			values: {categoryStatus, categoryWaitingUntil},
 		}));
 		for (const {values, ids} of groupedByValues(requested))
-			await this.dataSource
-				.createQueryBuilder()
-				.update(BankTransaction)
-				.set(values)
-				.whereInIds(ids)
-				.andWhere('"categoryStatus" = :skippedStatus', {skippedStatus: 'SKIPPED'})
-				.andWhere(ownedBankAccountSql(':ownerId'), {ownerId})
-				.execute();
+			await transactionWithDeadlockRetry(this.dataSource, (manager) =>
+				manager
+					.createQueryBuilder()
+					.update(BankTransaction)
+					.set(values)
+					.whereInIds(ids)
+					.andWhere('"categoryStatus" = :skippedStatus', {skippedStatus: 'SKIPPED'})
+					.andWhere(ownedBankAccountSql(':ownerId'), {ownerId})
+					.execute(),
+			);
 	}
 
 	private async storeMerchantIdentification(
@@ -362,11 +371,11 @@ async function createProviderAccounts(
 	accounts: readonly TestBankAccountInput[],
 ): Promise<BankAccount[]> {
 	const created: BankAccount[] = [];
-	for (const {name, currency, cashAccountType, iban, maskedIdentifier, isActive} of accounts)
+	for (const {name, details, currency, cashAccountType, iban, maskedIdentifier, isActive} of accounts)
 		created.push(
 			await fixtures.createBankAccount(
 				connection,
-				definedValues({name, currency, cashAccountType, iban, maskedIdentifier, isActive}),
+				definedValues({name, details, currency, cashAccountType, iban, maskedIdentifier, isActive}),
 			),
 		);
 	return created;
@@ -437,7 +446,7 @@ function fetchedTransaction(row: TestBankTransactionInput, accountCurrency: stri
 		...fillMissingDates({
 			transactionDate,
 			bookingDate: bookingDate ?? undefined,
-			valueDate: bookingDate ?? undefined,
+			valueDate: row.valueDate ?? bookingDate ?? undefined,
 		}),
 		...(transactionType === undefined || transactionType === BANK_TRANSACTION_TYPES.OTHER
 			? {}
@@ -529,6 +538,23 @@ async function listedOrder(
 		.orderBy('row.createdAt', 'DESC')
 		.getMany();
 	return rows.map(({id}) => id);
+}
+
+// apps/api/docs/e2e-and-seeding.md, "Web E2E against this API": rows booked before the covered days came with an earlier sync, on the day they were booked.
+async function storeByEarlierSync(
+	{manager}: AccountHistoryWrite,
+	ownerId: Account['id'],
+	writtenIds: readonly string[],
+	syncCoveredFrom: string,
+): Promise<void> {
+	await manager
+		.createQueryBuilder()
+		.update(BankTransaction)
+		.set({createdAt: () => `"createdAt" - (now()::date - "bookingDate") * interval '1 day'`})
+		.whereInIds([...writtenIds])
+		.andWhere('"bookingDate" < :syncCoveredFrom', {syncCoveredFrom})
+		.andWhere(ownedBankAccountSql(':ownerId'), {ownerId})
+		.execute();
 }
 
 function definedValues<T extends Record<string, unknown>>(values: T): {[K in keyof T]?: Exclude<T[K], undefined>} {

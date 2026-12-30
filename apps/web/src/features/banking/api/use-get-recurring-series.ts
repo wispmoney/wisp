@@ -1,25 +1,48 @@
-import {useQuery} from '@tanstack/react-query';
-import type {RecurringSeriesLists, RecurringSeriesQuery} from '@wisp/contracts';
+import {queryOptions, useQuery} from '@tanstack/react-query';
+import type {RecurringSeriesQuery, ScopedRecurringSeriesLists} from '@wisp/contracts';
 
-import {HOME_REFRESH_INTERVAL_MS} from '@/features/dashboard/api/refresh-interval';
 import {api} from '@/utils/api';
 
 import {recurringQueryKeys} from './recurring-query-keys';
+import {HOME_REFRESH_INTERVAL_MS} from './refresh-interval';
 
-export const useGetRecurringSeries = (asOf: string, {refresh = false} = {}) => {
-  const {data, isPending, isError, error, fetchStatus, isFetchedAfterMount, refetch} =
-    useQuery<RecurringSeriesLists>({
-      queryKey: recurringQueryKeys.lists(asOf),
-      queryFn: () =>
-        api.get<RecurringSeriesLists>(
-          `/recurring-series?${new URLSearchParams({asOf} satisfies RecurringSeriesQuery)}`,
-        ),
-      ...(refresh && {
-        refetchInterval: HOME_REFRESH_INTERVAL_MS,
-        staleTime: HOME_REFRESH_INTERVAL_MS,
-      }),
-      refetchOnReconnect: 'always',
-    });
+const recurringSeriesQueryOptions = (asOf: string) =>
+  queryOptions({
+    queryKey: recurringQueryKeys.lists(asOf),
+    queryFn: () =>
+      api.get<ScopedRecurringSeriesLists>(
+        `/recurring-series?${new URLSearchParams({asOf} satisfies RecurringSeriesQuery)}`,
+      ),
+    refetchOnReconnect: 'always',
+  });
 
-  return {data, isPending, isError, error, fetchStatus, isFetchedAfterMount, refetch};
+export const useGetRecurringSeries = (asOf: string, {refresh = false, enabled = true} = {}) => {
+  const {
+    data,
+    isPlaceholderData,
+    isPending,
+    isError,
+    error,
+    fetchStatus,
+    isFetchedAfterMount,
+    refetch,
+  } = useQuery({
+    ...recurringSeriesQueryOptions(asOf),
+    enabled,
+    ...(refresh && {
+      refetchInterval: HOME_REFRESH_INTERVAL_MS,
+      staleTime: HOME_REFRESH_INTERVAL_MS,
+    }),
+  });
+
+  return {
+    data,
+    isPlaceholderData,
+    isPending,
+    isError,
+    error,
+    fetchStatus,
+    isFetchedAfterMount,
+    refetch,
+  };
 };

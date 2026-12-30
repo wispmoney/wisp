@@ -1,6 +1,16 @@
-import type {BankTransactionsResponse, TestBankTransactionInput} from '@wisp/contracts';
+import {
+	BANK_IMPORT_MAX_IMPORTED_ACCOUNTS,
+	BANK_TRANSACTION_CATEGORIES,
+	BANK_TRANSACTION_CATEGORY_FILTER_VALUES,
+	BANK_TRANSACTION_SEARCH_MAX_LENGTH,
+	type BankTransactionsResponse,
+	INVALID_REQUEST_CODE,
+	type TestBankTransactionInput,
+} from '@wisp/contracts';
+import {randomUUID} from 'node:crypto';
 import TestAgent from 'supertest/lib/agent';
 
+import {MAX_QUERY_VALUES} from '@core/validation/long-addresses';
 import {
 	BANK_TRANSACTION_CASH_FLOW_TREATMENTS,
 	BANK_TRANSACTION_FINANCIAL_EVENT_RULE_VERSION,
@@ -42,7 +52,7 @@ const sorted = (...ids: string[]) => [...ids].sort();
 describe('Bank transaction filters', () => {
 	afterEach(() => jest.restoreAllMocks());
 
-	it('applies date, account, and search filters', async () => {
+	it('applies date, account, and search filters, where search matches text, an exact amount or the day shown', async () => {
 		const {agent, bankData} = await createOwner({
 			bankData: [{accounts: [{transactions: [COFFEE, GROCERIES, SALARY]}, {transactions: [COFFEE, TRANSFER]}]}],
 		});
@@ -61,6 +71,60 @@ describe('Bank transaction filters', () => {
 			sort: {by: 'bookingDate', order: 'DESC'},
 		});
 		expect(descriptions(fromOlderClient)).toEqual(['Coffee shop']);
+
+		const abroad = bankRow('2026-08-25', '-12.50', {
+			description: 'Example foreign shop',
+			currency: 'USD',
+			instructedAmount: '11.48',
+			instructedCurrency: 'EUR',
+		});
+		const {agent: traveller} = await ownerWith(COFFEE, GROCERIES, SALARY, abroad);
+		for (const [search, description] of [
+			['4,50', 'Coffee shop'],
+			['-30', 'Groceries'],
+			['€100.00', 'Salary'],
+			['12.50', 'Example foreign shop'],
+			['$12.50', 'Example foreign shop'],
+			['11.48', 'Example foreign shop'],
+		])
+			expect(descriptions(await list(traveller, {filter: {search}}))).toEqual([description]);
+
+		const named = (description: string) => bankRow('2026-08-20', '-1.00', {description});
+		const {agent: reader} = await ownerWith(
+			COFFEE,
+			bankRow('2025-08-24', '-12.50', {description: 'Example Bakery'}),
+			bankRow('2026-08-19', '2500.00', {description: 'Example Employer'}),
+			bankRow('2026-08-19', '-1234.00', {description: 'Example Garage'}),
+			named('Example 24 Aug club'),
+			named('Example 12.50 menu'),
+			named('Example 24-08 sale'),
+			named('Example 2026-08-24 ticket'),
+		);
+		for (const [search, found] of [
+			['24-08-2026', ['Coffee shop']],
+			['24/8/2026', ['Coffee shop']],
+			['24.08.2026', ['Coffee shop']],
+			['2026-08-24', ['Coffee shop', 'Example 2026-08-24 ticket']],
+			['August 24, 2026', ['Coffee shop']],
+			['24 Aug', ['Coffee shop', 'Example 24 Aug club', 'Example Bakery']],
+			['26-08-2026', []],
+			['31-02-2026', []],
+			['12.50', ['Example 12.50 menu', 'Example Bakery']],
+			['24-08', ['Example 24-08 sale']],
+			['2,500.00', ['Example Employer']],
+			['+€2.500,00', ['Example Employer']],
+			['1.234', ['Example Garage']],
+			['\u22121\u00a0234,00\u00a0kr', ['Example Garage']],
+			['12 50', []],
+			['1,23', []],
+			['2,50', []],
+		] as const) {
+			const {transactions} = await list(reader, {filter: {search}});
+			expect([search, transactions.map(({description}) => description).sort()]).toEqual([
+				search,
+				[...found].sort(),
+			]);
+		}
 	});
 
 	it('filters by the day each transaction shows and names only the dates the bank sent', async () => {
@@ -173,6 +237,47 @@ describe('Bank transaction filters', () => {
 		const multiple = await list(agent, {'filter[categories][]': ['GROCERIES', 'SHOPPING']});
 		expect(multiple.total).toBe(2);
 		expect(descriptions(multiple)).toEqual(['Groceries', 'Coffee shop']);
+	});
+
+	it('applies as many values as a person can choose, beside the longest texts, and refuses more than it reads', async () => {
+		const {agent, bankData} = await ownerWith(
+			...BANK_TRANSACTION_CATEGORIES.map((category) =>
+				bankRow('2026-08-20', '-1.00', {description: category, category}),
+			),
+		);
+		const [{id: bankAccountId}] = bankData[0].bankAccounts;
+		const params = (key: string, values: readonly string[]) => values.map((value) => [key, value]);
+		const read = (path: string, ...entries: string[][]) => agent.get(`${path}?${new URLSearchParams(entries)}`);
+
+		const chosen = BANK_TRANSACTION_CATEGORIES.slice(0, 21);
+		for (const key of ['filter[categories][]', 'filter[categories]']) {
+			const {body} = await read(LIST, ...params(key, chosen), ['pagination[pageSize]', '50']).expect(200);
+			expect(new Set(descriptions(body))).toEqual(new Set(chosen));
+		}
+
+		const others = (count: number) => Array.from({length: count}, () => randomUUID());
+		const largest = [
+			...params('filter[categories][]', BANK_TRANSACTION_CATEGORY_FILTER_VALUES),
+			...params('filter[bankAccountIds][]', [...others(BANK_IMPORT_MAX_IMPORTED_ACCOUNTS - 1), bankAccountId]),
+		];
+		const {body: all} = await read(TOTALS, ...largest).expect(200);
+		expect(all.count).toBe(BANK_TRANSACTION_CATEGORIES.length);
+
+		const longest = '🏳️'.repeat(BANK_TRANSACTION_SEARCH_MAX_LENGTH);
+		const full = [
+			...largest,
+			...params('filter[tagIds][]', others(MAX_QUERY_VALUES - largest.length - 2)),
+			['filter[search]', longest],
+			['filter[incomeSource]', longest],
+		];
+		for (const path of [LIST, TOTALS]) {
+			await read(path, ...full).expect(200);
+			const {body} = await read(path, ...full, ['filter[uncategorized]', 'true']).expect(400);
+			expect(body).toMatchObject({
+				code: INVALID_REQUEST_CODE,
+				fields: [{field: 'query', rule: `Takes at most ${MAX_QUERY_VALUES} values.`}],
+			});
+		}
 	});
 
 	it('filters uncategorized transactions and categorization sources', async () => {
@@ -374,8 +479,8 @@ describe('Bank transaction filters', () => {
 			.query({filter: {date: {from: may(1), to: may(31)}, amount: {min: '100'}}})
 			.expect(200);
 		expect(days.body.days).toEqual([
-			{date: may(5), spending: '200.00', income: '0.00', net: '-200.00'},
-			{date: may(4), spending: '0.00', income: '100.00', net: '100.00'},
+			{date: may(5), spending: '200.00', income: '0.00', net: '-200.00', count: 1},
+			{date: may(4), spending: '0.00', income: '100.00', net: '100.00', count: 1},
 		]);
 	});
 

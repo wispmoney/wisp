@@ -37,12 +37,14 @@ export type Report = {
 	calendar: Calendar;
 	lastCoveredDay: string | null;
 	coveredDays: readonly DateRange[];
+	missingDays: ReadonlyArray<DateRange & {bankAccountId: string}>;
 	count(period: ReportPeriod): CountedPeriod;
 };
 
 export type ScopedReport = Report & {
 	bankAccountIds: readonly string[];
 	allOutOfDate: boolean;
+	covered: readonly {bankAccountId: string; coveredThrough: string}[];
 	completeDays: readonly DateRange[];
 	describe(period: ReportPeriod, oldestStart?: string): ReportScope;
 };
@@ -221,7 +223,7 @@ export function commonDayReport(
 	const inDate = covered.filter(({coveredThrough}) => coveredThrough >= oldestInDate);
 	const inDateIds = new Set(inDate.map(({bankAccountId}) => bankAccountId));
 	const days = (inDate.length > 0 ? inDate : covered).map(({coveredThrough}) => coveredThrough).sort();
-	const lastCoveredDay = (inDate.length > 0 ? days.at(0) : days.at(-1)) ?? null;
+	const lastCoveredDay = (inDate.length > 0 ? days[0] : days.at(-1)) ?? null;
 
 	const gaps = accounts.flatMap(({bankAccountId, ranges}) =>
 		ranges.slice(1).map((range, index) => ({
@@ -262,14 +264,18 @@ export function commonDayReport(
 		bankAccountIds,
 		calendar,
 		lastCoveredDay,
+		covered,
 		allOutOfDate: inDate.length === 0,
 		coveredDays,
 		completeDays,
+		missingDays: gaps,
 		count,
 		describe(period, oldestStart) {
 			const {through, missingDays} = count(period);
 			const elapsed = period.end < asOf ? period.end : asOf;
 			const oldest = oldestStart ?? period.start;
+			const lastDay = through ?? lastCoveredDay ?? BEFORE_EVERY_DATE;
+			const starts = covered.map(({bankAccountId, coveredFrom}) => ({bankAccountId, coveredFrom}));
 			return {
 				bankAccountIds,
 				from: period.start,
@@ -282,9 +288,10 @@ export function commonDayReport(
 				outOfDate: accounts
 					.filter(({bankAccountId}) => !inDateIds.has(bankAccountId))
 					.map(({bankAccountId, ranges}) => ({bankAccountId, coveredThrough: ranges.at(-1)?.to ?? null})),
-				newAccounts: covered.flatMap(({bankAccountId, coveredFrom}) =>
-					oldest && coveredFrom > oldest && coveredFrom <= period.end ? [{bankAccountId, coveredFrom}] : [],
+				newAccounts: starts.filter(
+					({coveredFrom}) => oldest !== null && coveredFrom > oldest && coveredFrom <= lastDay,
 				),
+				laterAccounts: starts.filter(({coveredFrom}) => coveredFrom > lastDay),
 				missingDays,
 			};
 		},

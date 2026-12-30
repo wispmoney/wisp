@@ -1,29 +1,86 @@
-import {type ReactNode, useState} from 'react';
+import {EmptyText} from '@/components/core/empty-text';
+import {HoldRoom} from '@/components/core/hold-room';
+import {ResetButton} from '@/features/banking/components/figure-beside-reset';
+import {useHasLine} from '@/features/banking/hooks/use-has-line';
+import {type AccountEntry, accountBalance} from '@/features/banking/utils/account-groups';
+import type {BalanceRange} from '@/features/banking/utils/balance-range';
+import {useLocalDate} from '@/hooks/use-local-date';
+import {usePickedDay} from '@/hooks/use-picked-day';
+import {useKeepInEntry, useShownEntry} from '@/hooks/use-shown-entry';
+import {longestOf} from '@/utils/figure-text';
+import {centsMoney, toCents} from '@/utils/money';
 
-import {cn} from '@/utils/cn';
+import {hasLineOf, isKnownFromToday} from '../utils/balance-readings';
+import {useBalanceOverTime} from './use-balance-over-time';
 
-import {type BalanceRange, NOTE, longest} from '../utils/balance-range';
-import {type ChartAccount, useBalanceView} from './use-balance-view';
+declare module '@tanstack/react-router' {
+  interface HistoryState {
+    accountLine?: {accountId: string; range: BalanceRange; day?: string};
+  }
+}
 
-export function useAccountChart({
-  account,
-  coveredThrough,
-}: {
-  account: ChartAccount;
-  coveredThrough?: string | null;
-}) {
-  const [range, setRange] = useState<BalanceRange>('1y');
-  const view = useBalanceView({range, onRange: setRange, account, coveredThrough});
-  const chart: ReactNode = (
-    <div>
-      <div className='flex items-start justify-between gap-3'>
-        <p className={cn(NOTE, 'min-w-0 flex-1 self-center')} data-testid='balance-change'>
-          {view.note}
+const PART = 'account-balance';
+
+export function useAccountChart(entry: AccountEntry, coveredFrom: string | null | undefined) {
+  const {account} = entry;
+  const today = useLocalDate();
+  const keep = useKeepInEntry();
+  const {accountLine} = useShownEntry();
+  const saved = accountLine?.accountId === account.id ? accountLine : undefined;
+  const range = saved?.range ?? '1y';
+  const keptWith = (range: BalanceRange, day?: string) => ({
+    state: {accountLine: {accountId: account.id, range, day}},
+  });
+  const pickedDay = usePickedDay(saved?.day, (day) => keptWith(range, day));
+  const balance = accountBalance(account);
+  const counted = [
+    {id: account.id, currency: account.currency, amountNow: balance?.amount ?? null},
+  ];
+  const hasLine = useHasLine({
+    isAsked: !balance,
+    onlyAccount: account.id,
+    hasLineIn: (all) => hasLineOf(all, counted),
+  });
+  const {day, days, reading, label, isPicked, delta, line} = useBalanceOverTime({
+    part: PART,
+    subject: 'Balance',
+    range,
+    onRange: (next) => void keep(keptWith(next)),
+    pickedDay,
+    now: balance ? {cents: toCents(balance.amount), currency: balance.currency} : undefined,
+    counted,
+    onlyAccount: account.id,
+    isWaiting: !hasLine,
+    isKnownFromToday: isKnownFromToday(entry, coveredFrom, today),
+  });
+  const figureOf = (cents: number | null) =>
+    cents === null ? '—' : centsMoney(cents, account.currency);
+  const chart = (
+    <section aria-label='Balance' data-opener-part={PART} className='@container'>
+      <div className='flex items-baseline justify-between gap-x-4 font-text text-delta text-ink-quiet'>
+        <p>
+          <HoldRoom as='text' room={['Balance on 28 Sep 2025']}>
+            {label}
+          </HoldRoom>
         </p>
-        {view.picker}
+        <ResetButton isPicked={isPicked} onReset={pickedDay.reset} />
       </div>
-      {view.line}
-    </div>
+      {hasLine === false ? (
+        <EmptyText
+          title='No balance known yet'
+          detail='It appears once your bank or a file gives one.'
+        />
+      ) : (
+        <>
+          {delta}
+          {line}
+        </>
+      )}
+    </section>
   );
-  return {figure: view.shownFigure, longest: longest(view.figures), chart};
+  return {
+    figure: day && figureOf(reading.cents),
+    longest: day && longestOf(days.map(({through}) => ({text: figureOf(through)}))),
+    chart,
+  };
 }

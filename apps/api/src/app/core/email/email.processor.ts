@@ -1,19 +1,18 @@
-import {MailerService} from '@nestjs-modules/mailer';
 import {Processor, WorkerHost} from '@nestjs/bullmq';
 import {Job} from 'bullmq';
 
 import {EMAIL_QUEUE} from '@core/queue/queue.constants';
 
-import type {EmailJobData} from './email.service';
+import {type EmailJobData, EmailService} from './email.service';
 
 @Processor(EMAIL_QUEUE)
 export class EmailProcessor extends WorkerHost {
-	constructor(private readonly mailerService: MailerService) {
+	constructor(private readonly emailService: EmailService) {
 		super();
 	}
 
 	async process(job: Job<EmailJobData>) {
 		const {accountId, ...mailOptions} = job.data;
-		await this.mailerService.sendMail(mailOptions);
+		await this.emailService.deliverNow(mailOptions);
 	}
 }

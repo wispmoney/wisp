@@ -1,26 +1,13 @@
 import {zodResolver} from '@hookform/resolvers/zod';
-import {useEffect, useState} from 'react';
-import {useForm} from 'react-hook-form';
+import {useState} from 'react';
+import {Controller, useForm, useWatch} from 'react-hook-form';
 
-import {FailureAlert} from '@/components/shared/failure-alert';
-import {PendingLabel} from '@/components/shared/pending-label';
-import {ResponsiveSelect} from '@/components/shared/responsive-select';
-import {TwoFactorCodeField} from '@/components/shared/two-factor-code-field';
-import {Button} from '@/components/ui/button';
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form';
-import {Input} from '@/components/ui/input';
-import {PasswordInputField} from '@/components/ui/password-input-field';
-import {useTwoFactorEnabled} from '@/hooks/use-current-account';
-import {wasToasted} from '@/utils/api';
-import {reauthFailure, showReauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
+import {Button} from '@/components/core/button';
+import {CopyField, TextField} from '@/components/core/field';
+import {LayerIntro} from '@/components/core/layer-intro';
+import {SelectField} from '@/components/core/select-field';
+import {StepMovement} from '@/components/core/step-movement';
+import {twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {useCreatePersonalAccessToken} from '../../api/use-personal-access-tokens';
 import {
@@ -29,9 +16,13 @@ import {
   TokenLifetime,
   createPersonalAccessTokenDtoSchema,
 } from '../../types/create-personal-access-token.dto';
-import {SettingsFormActions} from '../settings-form';
-import {useSettingsForm} from '../use-settings-form';
-import {CopyField} from './copy-field';
+import {FormButtons} from '../form-buttons';
+import {CurrentPasswordField, LoginCodeField} from '../reauth-fields';
+import {SettingsForm} from '../settings-form';
+import {SettingsFormActions} from '../settings-form-actions';
+import {useFormFailure} from '../use-form-failure';
+import {useReauth} from '../use-reauth';
+import {useSettingsForm, useShowsOnce} from '../use-settings-form';
 
 export function CreateTokenForm({
   defaultExpiresInDays = 90,
@@ -40,125 +31,93 @@ export function CreateTokenForm({
 }) {
   const {close, hold} = useSettingsForm();
   const [secret, setSecret] = useState<string>();
+  useShowsOnce(secret !== undefined);
   const create = useCreatePersonalAccessToken(setSecret);
-  useEffect(() => () => hold(false), [hold]);
   const form = useForm<CreatePersonalAccessTokenDto>({
     resolver: zodResolver(createPersonalAccessTokenDtoSchema),
     defaultValues: {name: '', expiresInDays: defaultExpiresInDays, password: ''},
   });
-  const twoFactorEnabled = useTwoFactorEnabled();
+  const {asksForCode, showFailure} = useReauth(form);
+  const failure = useFormFailure(
+    "Couldn't create your token. Try again.",
+    useWatch({control: form.control}),
+  );
+  const busy = create.isPending;
 
   const submit = async ({twoFactorCode, ...dto}: CreatePersonalAccessTokenDto) => {
+    const reportFailure = failure.attempt();
     hold(true);
     try {
       await create.mutateAsync({...dto, ...twoFactorCodeOrNothing(twoFactorCode)});
     } catch (error) {
-      showReauthFailure(form, error);
+      if (!showFailure(error)) reportFailure(error);
     } finally {
       hold(false);
     }
   };
-  const reauthRefused = create.error ? reauthFailure(create.error) !== null : false;
 
   if (secret)
     return (
-      <div className='grid gap-4'>
-        <p className='text-body-small text-muted-foreground'>
-          Copy your access token now. You won&apos;t see it again.
-        </p>
-        <CopyField
-          id='created-access-token'
-          label='Access token'
-          value={secret}
-          copyLabel='Copy token'
-          errorMessage="Couldn't copy. Select the token and copy it."
-        />
-        <SettingsFormActions>
-          <Button onClick={close}>Done</Button>
-        </SettingsFormActions>
-      </div>
+      <StepMovement step='token' place={1}>
+        <div className='grid grid-cols-1 gap-4 font-text'>
+          <LayerIntro>Copy your access token now. You won&apos;t see it again.</LayerIntro>
+          <CopyField label='Access token' value={secret} copyLabel='Copy token' />
+          <SettingsFormActions>
+            <Button onClick={close}>Done</Button>
+          </SettingsFormActions>
+        </div>
+      </StepMovement>
     );
 
   return (
-    <Form {...form}>
-      <form onSubmit={form.handleSubmit(submit)} className='grid gap-4' noValidate>
-        <p className='text-body-small text-muted-foreground'>
-          Create a read-only token for an AI tool.
-        </p>
-        <FormField
+    <StepMovement step='form' place={0}>
+      <SettingsForm onSubmit={form.handleSubmit(submit)}>
+        <LayerIntro>Create a read-only token for an AI tool.</LayerIntro>
+        <Controller
           control={form.control}
           name='name'
-          render={({field}) => (
-            <FormItem>
-              <FormLabel>Name</FormLabel>
-              <FormControl>
-                <Input {...field} autoComplete='off' autoFocus disabled={create.isPending} />
-              </FormControl>
-              <FormDescription>
-                Name it after the tool that uses it, so you can tell your tokens apart.
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <FormField
-          control={form.control}
-          name='expiresInDays'
-          render={({field}) => (
-            <FormItem>
-              <FormLabel>Expiration</FormLabel>
-              <FormControl>
-                <ResponsiveSelect
-                  title='Expiration'
-                  description='Choose how long the token works'
-                  disabled={create.isPending}
-                  value={String(field.value ?? 'never')}
-                  options={TOKEN_LIFETIMES}
-                  onValueChange={(value) =>
-                    field.onChange(
-                      TOKEN_LIFETIMES.find((lifetime) => lifetime.value === value)?.days ?? null,
-                    )
-                  }
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <FormField
-          control={form.control}
-          name='password'
-          render={({field, fieldState}) => (
-            <PasswordInputField<CreatePersonalAccessTokenDto, 'password'>
-              field={field}
-              fieldState={fieldState}
-              label='Current password'
-              id='create-token-password'
-              autoComplete='current-password'
-              disabled={create.isPending}
+          render={({field, fieldState: {error}}) => (
+            <TextField
+              {...field}
+              label='Name'
+              hint='Name it after the tool that uses it, so you can tell your tokens apart.'
+              autoComplete='off'
+              autoFocus
+              busy={busy}
+              failure={{
+                text: error?.message,
+                room: ['Enter a token name.', 'Use 100 characters or fewer.'],
+              }}
             />
           )}
         />
-        {twoFactorEnabled && (
-          <TwoFactorCodeField<CreatePersonalAccessTokenDto>
-            control={form.control}
-            name='twoFactorCode'
-            id='create-token-two-factor-code'
-            disabled={create.isPending}
-          />
-        )}
-        {create.isError && !wasToasted(create.error) && !reauthRefused && (
-          <FailureAlert>Couldn&apos;t create your token. Try again.</FailureAlert>
-        )}
-        <SettingsFormActions>
-          <Button type='submit' disabled={create.isPending}>
-            {create.isPending ? <PendingLabel>Creating…</PendingLabel> : 'Create token'}
-          </Button>
-          <Button type='button' variant='outline' disabled={create.isPending} onClick={close}>
-            Cancel
-          </Button>
-        </SettingsFormActions>
-      </form>
-    </Form>
+        <Controller
+          control={form.control}
+          name='expiresInDays'
+          render={({field}) => (
+            <SelectField
+              label='Expiration'
+              busy={busy}
+              value={String(field.value ?? 'never')}
+              options={TOKEN_LIFETIMES}
+              onValueChange={(value) =>
+                field.onChange(
+                  TOKEN_LIFETIMES.find((lifetime) => lifetime.value === value)?.days ?? null,
+                )
+              }
+            />
+          )}
+        />
+        <CurrentPasswordField control={form.control} name='password' busy={busy} />
+        {asksForCode && <LoginCodeField control={form.control} name='twoFactorCode' busy={busy} />}
+        <FormButtons
+          failure={failure.inPlace}
+          action='create'
+          busy={busy}
+          busyLabel='Creating…'
+          submit='Create token'
+        />
+      </SettingsForm>
+    </StepMovement>
   );
 }

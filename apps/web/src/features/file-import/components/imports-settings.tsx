@@ -1,24 +1,42 @@
-import {TextAction} from '@/components/shared/text-action';
-import {useAddData} from '@/features/add-data/use-add-data';
-import {ScrollingGroup} from '@/features/settings/components/pinned-settings';
+import type {ComponentProps} from 'react';
+
+import {Button} from '@/components/core/button';
+import {FailedLoadRoom} from '@/components/core/failed-load';
+import {HoldRoom} from '@/components/core/hold-room';
+import {PropertyGroup} from '@/components/core/property-row';
+import {RowBones} from '@/components/core/row-bones';
 
 import {useBankImports} from '../api/use-bank-imports';
-import {ImportsList} from './imports-list';
+import {IMPORTS_FAILED, ImportsList, NoImports} from './imports-list';
 
-export function ImportsSettings() {
+const ROOM = [
+  <NoImports key='none' />,
+  <RowBones key='one' count={1} />,
+  <FailedLoadRoom key='failed' title={IMPORTS_FAILED} />,
+];
+
+export function ImportsSettings({
+  onImport,
+  onOpen,
+}: {
+  onImport: ComponentProps<typeof Button>['onClick'];
+  onOpen: ComponentProps<typeof ImportsList>['onOpen'];
+}) {
   const imports = useBankImports();
-  const addData = useAddData();
   if (imports.state === 'off') return null;
-  if (imports.state === 'unknown' && !imports.isFetching) return null;
   return (
-    <ScrollingGroup
+    <PropertyGroup
+      pinned
       title='Imports'
-      action={<TextAction onClick={(event) => addData.openImport(event)}>Import a file</TextAction>}
+      action={
+        <Button variant='text' onClick={onImport}>
+          Add a statement
+        </Button>
+      }
     >
-      <ImportsList
-        query={imports}
-        onOpen={(summary, event) => addData.showImport({kind: 'summary', summary}, event)}
-      />
-    </ScrollingGroup>
+      <HoldRoom room={ROOM}>
+        <ImportsList query={imports} onOpen={onOpen} />
+      </HoldRoom>
+    </PropertyGroup>
   );
 }

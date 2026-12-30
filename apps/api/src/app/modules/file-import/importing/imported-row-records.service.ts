@@ -18,12 +18,14 @@ import {
 	ImportedRowRecordsRegistry,
 	RemovedImportedRow,
 	StatementClosingBalance,
+	StatementCoverage,
 } from '@modules/banking/transactions/imported-row-records';
 
 import {importRequestError} from '../bank-import-request.error';
 import {BankImportDoubtfulRow} from './bank-import-doubtful-row.entity';
 import {BankImport} from './bank-import.entity';
 import {ownedImportSql} from './owned-import-sql';
+import {joinLastDays} from './recorded-accounts';
 import {toImportedRowSnapshot} from './row-conversion';
 
 @Injectable()
@@ -196,42 +198,116 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 			manager,
 			`SELECT closing->>'date' AS "date", closing->>'amount' AS "amount"
 			FROM "bank_imports" bank_import
-			CROSS JOIN LATERAL jsonb_array_elements(bank_import."closingBalances") closing
+			CROSS JOIN LATERAL jsonb_array_elements(bank_import."closingBalances") WITH ORDINALITY stored(closing, position)
 			WHERE bank_import."accountId" = $2 AND ${ownedBankAccountSql('$2', '$1::uuid')}
-				AND closing->>'bankAccountId' = $1::text
-			ORDER BY closing->>'date' DESC, bank_import."createdAt" DESC
+				AND closing->>'bankAccountId' = $1::text AND closing->'onlyPastDays' IS NULL
+			ORDER BY closing->>'date' DESC, bank_import."createdAt" DESC, position DESC
 			LIMIT 1`,
 			[bankAccountId, ownerId],
 		);
 		return statement ?? null;
 	}
 
-	// apps/api/docs/file-import.md, "Final days and writing": an import covers each account through its day in
-	// `accountLastDays`.
+	// apps/api/docs/file-import.md, "Final days and writing": the days each import covers, per account.
 	async findImportCoverage(manager: EntityManager, ownerId: Account['id']): Promise<AccountImportCoverage[]> {
 		const {rows} = await rawQuery<AccountImportCoverage>(
 			manager,
 			`SELECT bank_account."id" AS "bankAccountId",
-				to_char(
-					MAX(CASE WHEN bank_import."accountLastDays" = '[]'::jsonb THEN bank_import."dateTo" ELSE last_day."date"::date END),
-					'YYYY-MM-DD'
-				) AS "through",
-				COALESCE(
-					jsonb_agg(jsonb_build_object('from', gap->>'from', 'to', gap->>'to')) FILTER (WHERE gap IS NOT NULL),
-					'[]'::jsonb
-				) AS "gaps"
+				to_char(covered."through", 'YYYY-MM-DD') AS "through",
+				COALESCE((
+					SELECT jsonb_agg(jsonb_build_object('from', gap->>'from', 'to', gap->>'to'))
+					FROM jsonb_array_elements(bank_import."statementGaps") gap
+					WHERE gap->>'bankAccountId' = written."id"::text
+				), '[]'::jsonb) AS "gaps",
+				COALESCE(last_day."files", (
+					SELECT jsonb_agg(jsonb_build_object('from', closing->>'from', 'to', closing->>'date'))
+					FROM jsonb_array_elements(bank_import."closingBalances") closing
+					WHERE closing->>'bankAccountId' = written."id"::text AND closing->>'opening' IS NOT NULL
+				), '[]'::jsonb) AS "files",
+				CASE WHEN last_day."files" IS NULL THEN to_char(
+					CASE WHEN cardinality(bank_import."bankAccountIds") = 1 THEN bank_import."dateFrom" ELSE (
+						SELECT MIN(t."bookingDate") FROM "bank_transactions" t
+						WHERE t."importId" = bank_import."id" AND t."bankAccountId" = written."id"
+					) END, 'YYYY-MM-DD'
+				) END AS "olderFrom"
 			FROM "bank_imports" bank_import
 			CROSS JOIN LATERAL unnest(bank_import."bankAccountIds") written("id")
 			JOIN "bank_accounts" bank_account ON bank_account."id" = written."id"
 				AND ${ownedBankAccountSql('$1', 'bank_account."id"')}
-			LEFT JOIN LATERAL jsonb_array_elements(bank_import."statementGaps") gap
-				ON gap->>'bankAccountId' = written."id"::text
 			LEFT JOIN LATERAL (
-				SELECT day->>'date' AS "date" FROM jsonb_array_elements(bank_import."accountLastDays") day
+				SELECT day->>'date' AS "date", day->'files' AS "files"
+				FROM jsonb_array_elements(bank_import."accountLastDays") day
 				WHERE day->>'bankAccountId' = written."id"::text
 			) last_day ON TRUE
-			WHERE bank_import."accountId" = $1
-			GROUP BY bank_account."id"`,
+			CROSS JOIN LATERAL (
+				SELECT CASE WHEN bank_import."accountLastDays" = '[]'::jsonb THEN bank_import."dateTo"
+					ELSE last_day."date"::date END AS "through"
+			) covered
+			WHERE bank_import."accountId" = $1`,
+			[ownerId],
+		);
+		return rows;
+	}
+
+	// apps/api/docs/file-import.md, "Balances": what an older import covers comes from its days and its recorded gaps.
+	async findStatementCoverage(manager: EntityManager, ownerId: Account['id']): Promise<StatementCoverage[]> {
+		const {rows} = await rawQuery<StatementCoverage>(
+			manager,
+			`WITH imported AS (
+				SELECT bank_import.*, bank_account."id" AS "bankAccountId", closing,
+					COALESCE(closing ? 'from', FALSE) AS "holdsDays"
+				FROM "bank_imports" bank_import
+				CROSS JOIN LATERAL unnest(bank_import."bankAccountIds") written("id")
+				JOIN "bank_accounts" bank_account ON bank_account."id" = written."id"
+					AND ${ownedBankAccountSql('$1', 'bank_account."id"')}
+				LEFT JOIN LATERAL jsonb_array_elements(bank_import."closingBalances") closing
+					ON closing->>'bankAccountId' = written."id"::text
+				WHERE bank_import."accountId" = $1
+			), gaps AS (
+				SELECT imported."id", imported."bankAccountId", (gap->>'from')::date AS "from",
+					GREATEST((gap->>'to')::date, (gap->>'from')::date + 1) AS "to"
+				FROM imported
+				CROSS JOIN LATERAL jsonb_array_elements(imported."statementGaps") gap
+				WHERE NOT imported."holdsDays" AND gap->>'bankAccountId' = imported."bankAccountId"::text
+			), older AS (
+				SELECT imported."bankAccountId", last_gap."to" AS "afterGap",
+					COALESCE(
+						CASE WHEN cardinality(imported."bankAccountIds") = 1 THEN imported."dateFrom" END,
+						(
+							SELECT MIN(t."bookingDate") FROM "bank_transactions" t
+							WHERE t."importId" = imported."id" AND t."bankAccountId" = imported."bankAccountId"
+						)
+					) AS "firstPayment",
+					COALESCE(closing->>'date', (
+						SELECT last_day->>'date' FROM jsonb_array_elements(imported."accountLastDays") last_day
+						WHERE last_day->>'bankAccountId' = imported."bankAccountId"::text
+					))::date AS "last",
+					closing->>'amount' AS "amount"
+				FROM imported
+				LEFT JOIN LATERAL (
+					SELECT MAX(gaps."to") AS "to" FROM gaps
+					WHERE gaps."id" = imported."id" AND gaps."bankAccountId" = imported."bankAccountId"
+				) last_gap ON TRUE
+				WHERE NOT imported."holdsDays" AND (closing IS NOT NULL OR last_gap."to" IS NOT NULL)
+			), covered AS (
+				SELECT "bankAccountId", (closing->>'from')::date AS "from", (closing->>'date')::date AS "through",
+					(closing->>'firstPayment')::date AS "firstPayment", closing->>'opening' AS "opening",
+					closing->>'amount' AS "amount"
+				FROM imported WHERE "holdsDays"
+				UNION ALL
+				SELECT "bankAccountId", COALESCE("afterGap", "firstPayment", "last"),
+					GREATEST("last", COALESCE("afterGap", "firstPayment", "last")),
+					CASE WHEN "afterGap" IS NULL THEN "firstPayment" END, NULL, "amount"
+				FROM older
+				UNION ALL
+				SELECT "bankAccountId", day, day, day, NULL, NULL
+				FROM gaps CROSS JOIN LATERAL (SELECT LEAST("from", "to" - 2)) before_gap(day)
+			)
+			SELECT "bankAccountId", to_char("from", 'YYYY-MM-DD') AS "from", to_char("through", 'YYYY-MM-DD') AS "through",
+				to_char("firstPayment", 'YYYY-MM-DD') AS "firstPayment", "opening",
+				CASE WHEN "amount" IS NOT NULL
+					THEN jsonb_build_object('day', to_char("through", 'YYYY-MM-DD'), 'amount', "amount") END AS "stated"
+			FROM covered`,
 			[ownerId],
 		);
 		return rows;
@@ -247,7 +323,8 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 			`SELECT DISTINCT closing->>'bankAccountId' AS "bankAccountId"
 			FROM "bank_imports" bank_import
 			CROSS JOIN LATERAL jsonb_array_elements(bank_import."closingBalances") closing
-			WHERE bank_import."bankConnectionId" = $1 AND bank_import."accountId" = $2`,
+			WHERE bank_import."bankConnectionId" = $1 AND bank_import."accountId" = $2
+				AND closing->'onlyPastDays' IS NULL`,
 			[connectionId, ownerId],
 		);
 		return rows.map(({bankAccountId}) => bankAccountId);
@@ -350,22 +427,23 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 			from,
 		);
 		for (const record of records) {
-			const lastDays = new Map<string, string>();
-			for (const {bankAccountId, date} of record.accountLastDays) {
-				const id = renamed(bankAccountId);
-				if (!lastDays.has(id) || date > lastDays.get(id)!) lastDays.set(id, date);
-			}
 			await manager.getRepository(BankImport).update(
 				{id: record.id, accountId: ownerId},
 				{
 					bankAccountIds: [...new Set(record.bankAccountIds.map(renamed))],
 					createdBankAccountIds: record.createdBankAccountIds.filter((id) => id !== from),
-					closingBalances: record.closingBalances.filter(({bankAccountId}) => bankAccountId !== from),
+					closingBalances: record.closingBalances.map((closing) =>
+						closing.bankAccountId === from
+							? {...closing, bankAccountId: to.bankAccountId, onlyPastDays: true}
+							: closing,
+					),
 					statementGaps: record.statementGaps.map((gap) => ({
 						...gap,
 						bankAccountId: renamed(gap.bankAccountId),
 					})),
-					accountLastDays: [...lastDays].map(([bankAccountId, date]) => ({bankAccountId, date})),
+					accountLastDays: joinLastDays(
+						record.accountLastDays.map((day) => ({...day, bankAccountId: renamed(day.bankAccountId)})),
+					),
 					...(record.bankConnection?.provider === BANK_CONNECTION_PROVIDERS.FILE && !stillFiled.has(record.id)
 						? {bankConnectionId: to.connectionId}
 						: {}),

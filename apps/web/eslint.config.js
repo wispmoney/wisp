@@ -10,7 +10,10 @@ import {fileURLToPath} from 'node:url';
 import apiErrorText from './eslint-rules/api-error-text.js';
 import copy from './eslint-rules/copy.js';
 import design from './eslint-rules/design.js';
+import layers from './eslint-rules/layers.js';
+import money from './eslint-rules/money.js';
 import playwright, {SEED_IMPORTS, SPEC_LINES} from './eslint-rules/playwright.js';
+import queries from './eslint-rules/queries.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const compat = new FlatCompat({
@@ -18,17 +21,25 @@ const compat = new FlatCompat({
   recommendedConfig: js.configs.recommended,
 });
 
-const NO_TOAST_PROMISE = {
-  object: 'toast',
-  property: 'promise',
-  message:
-    'Use toastRequest (src/utils/toast-request.ts): toast.promise toasts again a failure the api wrapper already toasted.',
+export const PART_IMPORTS = {
+  transactions: ['merchants', 'reporting-currency', 'add-data'],
+  merchants: ['reporting-currency'],
+  'add-data': ['file-import'],
+  notifications: ['file-import', 'install'],
+  'quick-search': ['transactions', 'merchants', 'add-data'],
+  'to-do': ['add-data', 'file-import', 'install', 'notifications'],
 };
+
 const NO_ACTIVE_ELEMENT = {
   object: 'document',
   property: 'activeElement',
   message:
     'Take the focus-return target from event.currentTarget: Safari on iPhone does not focus a tapped button.',
+};
+const NO_CHECK_VISIBILITY = {
+  property: 'checkVisibility',
+  message:
+    'Use isShown (src/utils/is-shown.ts): Safari has checkVisibility only from 17.4 (apps/web/docs/env-boundaries.md, "Supported browsers").',
 };
 const PAGE_LOAD_CLOCK =
   'Only src/utils/saved-data.ts keeps the page-load time; use loadedThisPage or withinOfflineLimit (apps/web/docs/frontend-conventions.md, "Query caches").';
@@ -56,7 +67,16 @@ const NO_STORAGE_GLOBALS = STORAGE_AREAS.map((name) => ({name, message: BROWSER_
 const NO_STORAGE_PROPERTIES = ['window', 'globalThis', 'self'].flatMap((object) =>
   STORAGE_AREAS.map((property) => ({object, property, message: BROWSER_STORAGE})),
 );
+const STEPS_BACK_UNSEEN =
+  'Go back through the router\'s history: a failed save waits for the steps back asked for there (apps/web/docs/frontend-conventions.md, "Feedback: one message per event").';
+const SAMPLES_WITH_STEPS_OF_THEIR_OWN = ['src/catalogue/interactive.tsx'];
+const NO_BROWSER_HISTORY = {name: 'history', message: STEPS_BACK_UNSEEN};
 const SOURCE_SYNTAX = [
+  {
+    selector:
+      "MemberExpression[property.name=/^(back|forward|go)$/][object.property.name='history'][object.object.name=/^(window|globalThis|self)$/]",
+    message: STEPS_BACK_UNSEEN,
+  },
   {
     selector: "JSXAttribute[name.name='shouldScaleBackground']",
     message:
@@ -69,6 +89,20 @@ const SOURCE_SYNTAX = [
       'Mutations never retry or queue for replay: keep the defaults in `src/query-client.ts`.',
   },
 ];
+const MONEY_WRITTEN_ELSEWHERE = {
+  'src/utils/money.ts': 'the formatters',
+  'src/utils/format-currency.ts': 'the formatters',
+  'src/catalogue/**': 'sample data in the shape the API sends',
+};
+const NEVER_HOLDS_IBAN = {
+  Account: "the person's own name",
+  Bank: 'a bank in the list Wisp ships',
+  BankConnectionAspsp: "a bank in the provider's list",
+  ErrorCopy: "Wisp's own words",
+  PersonalAccessToken: 'a name the person gives a token',
+  Session: 'a browser and a device',
+  Tag: 'a name the person gives a tag',
+};
 const TEST_CALL = /^(test|it|describe)$/;
 const NO_STILL_TEST_NAME = {
   selector: `:matches(CallExpression[callee.name=${TEST_CALL}], CallExpression[callee.object.name=${TEST_CALL}], CallExpression[callee.object.object.name=${TEST_CALL}]) > :matches(Literal.arguments:first-child[value=/^still\\s/i], TemplateLiteral.arguments:first-child[quasis.0.value.raw=/^still\\s/i])`,
@@ -95,7 +129,7 @@ const THEME_HELPERS =
 const THEME_MECHANISM_FILES = ['test/utils/layout.ts', 'test/e2e/settings/theme.spec.ts'];
 
 const SHARED_WITH_API_ERRORS = {
-  'the short wait any failure may name (docs/wording.md)': ['Try again in a moment.'],
+  'the short wait, where waiting helps (docs/wording.md)': ['Try again in a moment.'],
 };
 
 export const THEME_SYNTAX = [
@@ -108,30 +142,40 @@ export const THEME_SYNTAX = [
   },
 ];
 
+const LOOK_AT_PLACE_OF_USE = {
+  'a box with no look of its own: what it holds decides': {
+    components: ['ScrollArea', 'FigureRoom'],
+    looks: ['border', 'corner', 'least size', 'padding'],
+  },
+  'an amount takes the ink of the line it stands in, struck through when left out': {
+    components: ['Figure'],
+    looks: ['colour', 'line'],
+  },
+  'a grey bar stands for text and is as high as that text': {
+    components: ['WordBone'],
+    looks: ['type'],
+  },
+};
+
 const TEST_ID_REASONS = {
   'a chart mark, which has no role or name': [
     'balance-line',
     'left-over-bar',
     'money-flow-band',
-    'pace-run',
-    'recurring-bar-segment',
     'usual-line',
   ],
   'a hidden file input, which has no role': ['bank-import-file-input'],
   'a decorative part a layout check measures': [
     'bank-import-account-tile',
-    'bank-logo',
     'bank-step-skeleton',
-    'bank-wordmark',
     'category-icon',
     'account-bank-logo',
     'accounts-header-total',
     'merchant-logo-tile',
-    'wisp-symbol',
-    'wisp-wordmark',
   ],
   'a layout box a layout check measures, which has no role': [
     'app-phone-header',
+    'chart-room',
     'page-content',
     'page-title-row',
   ],
@@ -147,6 +191,15 @@ const SEEDED_EMAILS = [
     'utf8',
   ).matchAll(/_EMAIL = '([^']+)'/g),
 ].map(([, email]) => email);
+
+export const MAY_SCROLL_BY_THEMSELVES = {
+  'draws the fades itself': [
+    ...['scroll-area', 'menu', 'popup-content', 'tabs'].map(
+      (name) => `src/components/core/${name}.tsx`,
+    ),
+  ],
+  'shows a part inside a stand-in for the page': ['src/catalogue/**'],
+};
 
 export default [
   ...compat.config({
@@ -176,7 +229,7 @@ export default [
     parserOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',
-      project: ['./tsconfig.app.json', './tsconfig.node.json'],
+      project: ['./tsconfig.app.json', './tsconfig.test.json', './tsconfig.node.json'],
       tsconfigRootDir: __dirname,
     },
     rules: {
@@ -208,11 +261,12 @@ export default [
     rules: {
       'design/tokens': 'error',
       'design/bans': 'error',
-      'no-restricted-globals': ['error', ...NO_STORAGE_GLOBALS],
+      'design/values': 'error',
+      'no-restricted-globals': ['error', NO_BROWSER_HISTORY, ...NO_STORAGE_GLOBALS],
       'no-restricted-properties': [
         'error',
-        NO_TOAST_PROMISE,
         NO_ACTIVE_ELEMENT,
+        NO_CHECK_VISIBILITY,
         ...NO_PAGE_LOAD_PROPERTIES,
         ...NO_STORAGE_PROPERTIES,
       ],
@@ -220,13 +274,50 @@ export default [
     },
   },
   {
-    files: ['src/utils/toast-request.ts'],
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: Object.values(MAY_SCROLL_BY_THEMSELVES).flat(),
+    plugins: {design},
+    rules: {'design/scrollers': 'error'},
+  },
+  {
+    files: ['src/**/*.tsx'],
+    ignores: ['src/components/core/**'],
+    plugins: {design},
+    rules: {'design/restyle': ['error', {reasons: LOOK_AT_PLACE_OF_USE}]},
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/routeTree.gen.ts'],
+    plugins: {layers, queries},
     rules: {
-      'no-restricted-properties': [
+      'layers/imports': ['error', {partImports: PART_IMPORTS}],
+      'queries/shared-options': 'error',
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: Object.keys(MONEY_WRITTEN_ELSEWHERE),
+    plugins: {money},
+    rules: {
+      'money/formatters': 'error',
+      'money/personal-text': ['error', {neverHoldsIban: NEVER_HOLDS_IBAN}],
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/components/core/**'],
+    rules: {
+      'no-restricted-imports': [
         'error',
-        NO_ACTIVE_ELEMENT,
-        ...NO_PAGE_LOAD_PROPERTIES,
-        ...NO_STORAGE_PROPERTIES,
+        {
+          patterns: [
+            {
+              group: ['@base-ui/*'],
+              message:
+                'Use the components in src/components/core, which give Base UI the design (DESIGN.md).',
+            },
+          ],
+        },
       ],
     },
   },
@@ -235,21 +326,25 @@ export default [
     rules: {
       'no-restricted-properties': [
         'error',
-        NO_TOAST_PROMISE,
         NO_ACTIVE_ELEMENT,
+        NO_CHECK_VISIBILITY,
         ...NO_STORAGE_PROPERTIES,
       ],
       'no-restricted-syntax': ['error', ...SOURCE_SYNTAX],
     },
   },
   {
+    files: SAMPLES_WITH_STEPS_OF_THEIR_OWN,
+    rules: {'no-restricted-globals': ['error', ...NO_STORAGE_GLOBALS]},
+  },
+  {
     files: ['src/utils/storage.ts', 'src/utils/offline-storage.ts'],
     rules: {
-      'no-restricted-globals': 'off',
+      'no-restricted-globals': ['error', NO_BROWSER_HISTORY],
       'no-restricted-properties': [
         'error',
-        NO_TOAST_PROMISE,
         NO_ACTIVE_ELEMENT,
+        NO_CHECK_VISIBILITY,
         ...NO_PAGE_LOAD_PROPERTIES,
       ],
     },
@@ -272,8 +367,8 @@ export default [
     },
   },
   {
-    files: ['src/routes/{terms,privacy}.tsx'],
-    rules: {'copy/text': ['error', {namesWisp: true}]},
+    files: ['src/features/support/components/{terms,privacy}-page.tsx'],
+    rules: {'copy/text': ['error', {namesWisp: true, namesServer: true}]},
   },
   {
     files: ['test/**/*.{ts,tsx}'],
@@ -342,7 +437,7 @@ export default [
     },
   },
   {
-    files: ['public/browser-check.js'],
+    files: ['public/*.js'],
     languageOptions: {
       parser: espree,
       ecmaVersion: 5,
@@ -352,6 +447,8 @@ export default [
     plugins: {copy},
     rules: {'copy/text': 'error'},
   },
+  // apps/web/docs/env-boundaries.md, "The first frame": this script needs to run in supported browsers only.
+  {files: ['public/first-theme.js'], languageOptions: {ecmaVersion: 2019}},
   {
     files: ['src/routes/**/*.{ts,tsx}'],
     rules: {

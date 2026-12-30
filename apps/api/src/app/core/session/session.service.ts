@@ -4,8 +4,8 @@ import {Session} from 'express-session';
 import * as geoip from 'fast-geoip';
 import Redis from 'ioredis';
 import ms from 'ms';
-import {IResult, UAParser} from 'ua-parser-js';
 
+import {settleAll} from '@core/async/settle-all';
 import {ConfigurationService} from '@core/config/config.service';
 import {authError} from '@core/errors/wisp.error';
 import {PersonalAccessTokenService} from '@core/personal-access-token/personal-access-token.service';
@@ -15,6 +15,7 @@ import {Account} from '@modules/account/account.entity';
 import {AuthenticatedSession} from './authenticated-session.interface';
 import {PRIVATE_NETWORK, isNonPublicIp} from './non-public-ip';
 import {SessionResponseDto, UNKNOWN} from './session-response.dto';
+import {describeUserAgent} from './user-agent';
 
 export const LAST_SEEN_UPDATE_INTERVAL_MS = 5 * 60 * 1000;
 
@@ -94,25 +95,21 @@ export class SessionService {
 		await this.redisClient.del(sessionKey);
 	}
 
-	async revokeAllCredentials(accountId: Account['id'], currentSession: StoredSession | null): Promise<void> {
-		await this.tokens.revokeAll(accountId);
-		await this.endAllSessions(accountId, currentSession);
-		await this._deleteEndedSessions(accountId);
+	async revokeAllCredentials(accountId: Account['id'], currentSession: StoredSession | null): Promise<number> {
+		const endingSessions = this.revokeAllOtherSessions(accountId, currentSession);
+		await settleAll([this.tokens.revokeAll(accountId), endingSessions]);
+		return endingSessions;
 	}
 
-	async revokeAllOtherSessions(accountId: Account['id'], currentSession: StoredSession): Promise<void> {
-		await this.endAllSessions(accountId, currentSession);
+	async revokeAllOtherSessions(accountId: Account['id'], currentSession: StoredSession | null): Promise<number> {
+		const generation = await this.endAllSessions(accountId, currentSession);
 		await this._deleteEndedSessions(accountId);
-	}
-
-	async revokeEndedCredentials(accountId: Account['id']): Promise<void> {
-		await this.tokens.revokeAll(accountId);
-		await this._deleteEndedSessions(accountId);
+		return generation;
 	}
 
 	// apps/api/docs/auth-and-sessions.md, "Bearer tokens and sessions": ending all sessions spares only the caller's session and later logins.
-	async endAllSessions(accountId: Account['id'], currentSession: StoredSession | null): Promise<void> {
-		await this.redisClient.eval(
+	async endAllSessions(accountId: Account['id'], currentSession: StoredSession | null): Promise<number> {
+		const generation = await this.redisClient.eval(
 			ADVANCE_GENERATION_SCRIPT,
 			1,
 			this._generationKey(accountId),
@@ -120,6 +117,7 @@ export class SessionService {
 			currentSession?.id ?? '',
 			this.generationLifetimeMs,
 		);
+		return Number(generation);
 	}
 
 	// apps/api/docs/auth-and-sessions.md, "Bearer tokens and sessions": sign-in reads the generation before the credential check.
@@ -157,7 +155,7 @@ export class SessionService {
 		const userAgent = request.headers['user-agent'];
 		const now = new Date().toISOString();
 
-		const {name, deviceType, browserType} = this._parseUserAgent(userAgent);
+		const {name, deviceType, browserType} = describeUserAgent(userAgent);
 		const location = await this._getLocationByIp(request.ip);
 
 		session.metadata = {
@@ -236,45 +234,6 @@ export class SessionService {
 
 	private _generationKey(accountId: Account['id']) {
 		return sessionGenerationKey(this.REDIS_KEY, accountId);
-	}
-
-	private _parseUserAgent(userAgent?: string) {
-		if (!userAgent) {
-			return {
-				name: UNKNOWN,
-				deviceType: UNKNOWN,
-				browserType: UNKNOWN,
-			};
-		}
-
-		const parser = new UAParser(userAgent);
-		const result: IResult = parser.getResult();
-
-		const browserName = result.browser?.name;
-		const osName = result.os?.name;
-		const osVersion = result.os?.version;
-
-		const deviceType = result.device?.type ?? 'desktop';
-		const browserType = browserName ?? UNKNOWN;
-
-		const osPart = osName ? `${osName}${osVersion ? ` ${osVersion}` : ''}` : '';
-		const nameParts = [browserName, osPart].filter(Boolean);
-		let name: string;
-
-		switch (nameParts.length) {
-			case 2:
-				name = `${nameParts[0]} on ${nameParts[1]}`;
-				break;
-			case 1:
-				name = nameParts[0]!;
-				break;
-			default:
-				name = deviceType.charAt(0).toUpperCase() + deviceType.slice(1);
-				if (!name) name = UNKNOWN;
-				break;
-		}
-
-		return {name, deviceType, browserType};
 	}
 
 	private async _getLocationByIp(ip?: string) {

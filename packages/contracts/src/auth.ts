@@ -52,7 +52,7 @@ export const INVALID_PASSWORD_CODE = 'invalid_password';
 export const EMAIL_NOT_VERIFIED_CODE = 'email_not_verified';
 
 /** Sent with the password before a risky action. */
-export const reauthRequestSchema = z.object({
+const reauthRequestSchema = z.object({
 	/** Required when the account has two-factor authentication: the authenticator app's six digits or an unused backup code. */
 	twoFactorCode,
 });
@@ -90,7 +90,7 @@ export type TwoFactorDisableRequest = PasswordReauthRequest;
 
 /** `POST /auth/signup/verify`: confirms the address and signs in, answering with the account. */
 export const emailVerifyRequestSchema = z.object({
-	code: z.string().regex(/^[0-9]{6}$/, 'Verification code must be 6 digits.'),
+	code: z.string().regex(/^[0-9]{6}$/, 'Must be six digits.'),
 	email: emailAddress(),
 	/** The password chosen at sign-up; a wrong one fails like a wrong code. */
 	password: characterText(1, 255),
@@ -146,7 +146,7 @@ export type PasswordResetErrorCode = 'invalid_token' | 'password_unchanged';
  * (`two_factor_setup_code_invalid`, 400), a device that isn't logged in (`session_not_found`, 404), the device the
  * request came from (`current_session`, 409), or an account that no longer exists (`account_not_found`, 404).
  */
-export type AccountAccessErrorCode =
+type AccountAccessErrorCode =
 	| 'invalid_credentials'
 	| 'session_expired'
 	| 'verification_code_invalid'
@@ -179,20 +179,20 @@ export function verificationCodeInvalidMessage({asksPassword}: {asksPassword: bo
 
 export const AUTH_ERROR_COPY = {
 	email_not_verified: {
-		title: "Your email isn't verified yet",
-		description: 'Verify it to continue.',
+		title: "Your email isn't confirmed yet",
+		description: 'Confirm it to continue.',
 	},
 	invalid_token: {
 		title: "This link doesn't work or has expired",
 		description: 'Ask for a new password reset link to choose another password.',
 	},
 	session_expired: {
-		title: 'Your session has expired',
+		title: 'You were logged out',
 		description: 'Log in again to continue.',
 	},
 	email_change_link_invalid: {
-		title: "This verification link doesn't work or has expired",
-		description: 'Change your email again in Settings › Profile to get a new link.',
+		title: "This link doesn't work or has expired",
+		description: 'Change your email again in Settings › Login and security to get a new link.',
 	},
 	session_not_found: {
 		title: "Couldn't find that device",
@@ -202,18 +202,18 @@ export const AUTH_ERROR_COPY = {
 
 export const AUTH_ERROR_MESSAGES: Record<AuthErrorCode, string> = {
 	...errorMessages(AUTH_ERROR_COPY),
-	disposable_email: "This looks like a disposable email address. Sign up with an address you'll keep.",
+	disposable_email: "That's a disposable address. Use one you'll keep.",
 	sign_up_paused: 'Sign-ups are paused for today. Try again tomorrow.',
 	two_factor_required: 'Enter the code from your authenticator app or a backup code.',
-	two_factor_invalid: "That code didn't work. Enter a new code from your authenticator app or an unused backup code.",
+	two_factor_invalid: "That code didn't work. Enter a new one.",
 	invalid_password: 'That password is wrong. Enter your current password.',
 	password_unchanged: 'This is your current password. Choose a new one.',
 	invalid_credentials: 'The email or password is wrong.',
 	verification_code_invalid: verificationCodeInvalidMessage({asksPassword: true}),
-	email_already_verified: 'Your email is already verified.',
+	email_already_verified: 'Your email is already confirmed.',
 	two_factor_already_on: 'Two-factor authentication is already on.',
-	two_factor_setup_expired: 'This setup expired. Start again to get a new QR code.',
-	two_factor_setup_code_invalid: "That code didn't work. Enter a new code from your authenticator app.",
+	two_factor_setup_expired: 'This setup has expired. Start again.',
+	two_factor_setup_code_invalid: "That code didn't work. Enter a new one.",
 	current_session: "This is the device you're using. Use Log out instead.",
 	account_not_found: "Couldn't find your account.",
 };

@@ -7,11 +7,11 @@ Writing a spec under `test/e2e`, and its shared helpers. Running specs, mocks an
 `test/e2e/banking/income-filter.spec.ts` shows the pattern.
 
 - Import `test`, `expect` and the part helpers from `test/fixtures.ts`.
-- Each test creates its own data through the real API. `freshAccount` signs up a new account, names it unless `test.use({named: false})`, and signs the page in; `unverifiedAccount` does the same with an unconfirmed email; `bankData` adds a bank connection with its accounts and transactions. Signed out, call `createVerifiedAccount` or `createUnverifiedAccount`. Other addresses: `EmailUtils.uniqueAddress()`.
-- A part helper (`test/parts/`) takes a page or locator and returns locators and actions for one part of a screen, such as `transactionRow`. It never asserts. A helper only one spec uses stays in that spec.
+- Each test creates its own data through the real API. `freshAccount` signs up a new account, names it unless `test.use({named: false})`, ends its first setup unless `test.use({inSetup: true})`, and signs the page in; `unverifiedAccount` does the same with an unconfirmed email; `bankData` adds a bank connection with its accounts and transactions. Signed out, call `createVerifiedAccount` or `createUnverifiedAccount`. Other addresses: `EmailUtils.uniqueAddress()`.
+- A part helper (`test/parts/`) takes a page or locator and returns locators and actions for one part of a screen, such as `transactionRow`. It never asserts. A helper one spec uses stays there.
 - Find elements by role, label or text. A test id is allowed only for a reason `TEST_ID_REASONS` in `eslint.config.js` lists, such as a chart mark or a hidden file input.
-- Mock only what a test can't make on its own account, through the helper in `test/utils/api-mocks.ts` named for that state: `errorReply`, `rateLimited`, `holdRequests`, `slowReplies`, `loseConnection`, `failChunkLoad`, `bankProvider`, `bankSync`, `removedByLaterSync`, `aiReply`, `worstCaseReply`, `stackSetting`, `outsideService`. A body goes through `mockApi<Type>(page, url, body)` or, in a handler, `fulfillJson<Type>(route, body)`, typed from `@wisp/contracts` (errors: `ErrorResponse<Code>`, or `fulfillError(route, status)`); `fulfillJson<Type>(route, body, response)` keeps a fetched reply's headers. Watch requests with `page.on('request')`, `recordQueries` (`test/utils/requests.ts`) or, for an upload's form, `watchImportPosts`: Chromium hides unrouted upload bodies.
-- Find toasts with `toasts(page)` (`test/utils/toasts.ts`).
+- Mock only what a test can't make on its own account, through the helper in `test/utils/api-mocks.ts` named for that state: `errorReply`, `rateLimited`, `holdRequests`, `slowReplies`, `loseConnection`, `loseReplies`, `failChunkLoad`, `pageCodeThrows`, `bankProvider`, `bankSync`, `removedByLaterSync`, `aiReply`, `worstCaseReply`, `stackSetting`, `outsideService`. A body goes through `mockApi<Type>(page, url, body)` or, in a handler, `fulfillJson<Type>(route, body)`, typed from `@wisp/contracts` (errors: `ErrorResponse<Code>`, or `fulfillError(route, status)`); `fulfillJson<Type>(route, body, response)` keeps a fetched reply's headers. Watch requests with `page.on('request')`, `recordQueries` (`test/utils/requests.ts`) or, for an upload's form, `watchImportPosts`: Chromium hides unrouted upload bodies.
+- Find the notice on screen with `toasts(page)` (`test/utils/toasts.ts`), its buttons with `notice(page)` (`test/parts/bulk-editing.ts`). One shows at a time: the newest shows at once and hides the earlier one until it leaves.
 - Split a spec over 800 lines along its flows.
 
 ESLint checks these rules, with Playwright's recommended set. Its `mock-helper` rule refuses a route in a spec; its `seeded-account` rule and the seed-import ban refuse an account the API seeds, which belongs to the API tests and Lighthouse.
@@ -33,6 +33,7 @@ Look in `test/fixtures.ts`, `test/parts/`, `test/data/` (typed responses, one mo
 - Compare positions with `layoutShifts` (`test/utils/layout.ts`): WebKit and drawer transforms shift boxes by fractions of a pixel.
 - Jump the clock 15 seconds or more with `runClock` or `skipClock` (`test/utils/clock.ts`): a bare jump times out open requests.
 - To assert a message appears once, use `countAfterToasts` (`test/utils/toasts.ts`), not a retrying `toHaveCount`.
+- Categorize ignores a press in the first quarter second of a step, so a double press counts once: step with `pressUntil` (`test/utils/transaction-category.ts`). Every other part ignores only the second press of a double click or tap that opened it, on the same spot: a test that taps on at once taps another spot, or steps past the double press with `runClock`.
 
 ## Reusing fixtures
 
@@ -43,4 +44,4 @@ Look in `test/fixtures.ts`, `test/parts/`, `test/data/` (typed responses, one mo
 
 ## Hook harness
 
-`createHookHarness` is for cache behaviour the UI cannot set up. A named import missing from a stub is `undefined` in the harness, so the failure-path test throws `TypeError` instead of the expected error. Add every named import a hook uses from a stubbed module to the stubs; for `@/utils/api` or `sonner` add it to every stub of that module (for example `isAuthError: () => false`).
+`createHookHarness` is for cache behaviour the UI cannot set up. A named import missing from a stub is `undefined` in the harness, so the failure-path test throws `TypeError` instead of the expected error. Add every named import a hook uses from a stubbed module to the stubs; for `@/utils/api` add it to every stub of that module (for example `isAuthError: () => false`).

@@ -27,7 +27,7 @@ test('Home refreshes its figures and the review badge when a polled sync complet
   });
   await page.clock.install({time: HOME_NOW});
   await page.goto('/');
-  await expect(home(page).pace.getByText('€1,200', {exact: true})).toBeVisible();
+  await expect(home(page).figure).toHaveText('€1,200.00');
   await expect(
     page.getByRole('link', {name: 'Transactions, 3 uncategorized'}).first(),
   ).toBeVisible();
@@ -50,7 +50,7 @@ test('Home refreshes its figures and the review badge when a polled sync complet
   });
   sync = {syncStatus: 'SUCCEEDED', lastSyncedAt: '2026-11-05T12:00:30.000Z'};
   await expect.poll(() => connectionReads, {timeout: 15_000}).toBe(3);
-  await expect(home(page).pace.getByText('€1,606', {exact: true})).toBeVisible();
+  await expect(home(page).figure).toHaveText('€1,606.00');
   await expect(
     page.getByRole('link', {name: 'Transactions, 4 uncategorized'}).first(),
   ).toBeVisible();

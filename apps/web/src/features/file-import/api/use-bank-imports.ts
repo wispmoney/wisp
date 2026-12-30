@@ -1,58 +1,76 @@
 import {type QueryClient, queryOptions, useQuery} from '@tanstack/react-query';
 import type {BankImportList, BankImportSummary} from '@wisp/contracts';
 
-import {invalidateBankDerivedData} from '@/features/banking/api/invalidate-bank-derived-data';
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
-import {IMPORT_REMINDERS_KEY} from '@/features/notifications/api/use-import-reminders';
 import {HttpError, NetworkError, SessionChangedError, api, isAuthError} from '@/utils/api';
+import {isRateLimited} from '@/utils/save-failure';
 
 import {isApiServerError} from '../utils/import-availability';
 
 export const bankImportQueryKeys = {
   root: ['bank-imports'] as const,
-  list: ['bank-imports', 'list'] as const,
   doubtfulRows: (importId: string) => ['bank-imports', 'doubtful-rows', importId] as const,
   neverSentRows: (importId: string) => ['bank-imports', 'never-sent-rows', importId] as const,
   layouts: ['bank-imports', 'layouts'] as const,
-  banks: ['bank-imports', 'banks'] as const,
 };
 
 const isImportSwitchedOff = (error: unknown) =>
   error instanceof HttpError && !(error instanceof NetworkError) && error.status === 404;
 
+export const readBankImports = () => api.get<BankImportList>('/bank-imports');
+
+type KnownImports = BankImportList & {isOff?: true};
+const SWITCHED_OFF: KnownImports = {imports: [], mapper: false, isOff: true};
+
+async function readImports(): Promise<KnownImports> {
+  try {
+    return await readBankImports();
+  } catch (error) {
+    if (isImportSwitchedOff(error)) return SWITCHED_OFF;
+    throw error;
+  }
+}
+
 export const bankImportsQueryOptions = queryOptions({
-  queryKey: bankImportQueryKeys.list,
-  queryFn: () => api.get<BankImportList>('/bank-imports'),
+  queryKey: bankQueryKeys.imports,
+  queryFn: readImports,
   retry: (failureCount, error) =>
-    !isImportSwitchedOff(error) &&
     !isAuthError(error) &&
     !(error instanceof SessionChangedError) &&
-    !(error instanceof HttpError && error.status === 429) &&
+    !isRateLimited(error) &&
     failureCount < 3,
 });
 
 export function useBankImports() {
-  const {data: list, error, isError, isFetching, refetch} = useQuery(bankImportsQueryOptions);
-  const data = list?.imports;
-  const state = importState(data !== undefined, error);
+  const {
+    data: list,
+    isPlaceholderData,
+    error,
+    isError,
+    isFetching,
+    fetchStatus,
+    refetch,
+  } = useQuery(bankImportsQueryOptions);
+  const data = list?.isOff ? undefined : list?.imports;
+  const state = importState(list, error);
   const mapper = list?.mapper ?? false;
-  return {data, error, isError, isFetching, refetch, state, mapper};
+  return {
+    data,
+    isPlaceholderData,
+    error,
+    isError,
+    isFetching,
+    fetchStatus,
+    refetch,
+    state,
+    mapper,
+  };
 }
 
-function importState(loaded: boolean, error: unknown): 'on' | 'off' | 'unknown' {
-  if (loaded) return 'on';
-  if (isImportSwitchedOff(error)) return 'off';
+function importState(list: KnownImports | undefined, error: unknown): 'on' | 'off' | 'unknown' {
   if (error instanceof HttpError && isApiServerError(error.status, error.body)) return 'on';
+  if (list) return list.isOff ? 'off' : 'on';
   return 'unknown';
-}
-
-export function invalidateAfterImportChange(queryClient: QueryClient) {
-  return Promise.all([
-    queryClient.invalidateQueries({queryKey: bankQueryKeys.connections}),
-    queryClient.invalidateQueries({queryKey: bankImportQueryKeys.list}),
-    queryClient.invalidateQueries({queryKey: IMPORT_REMINDERS_KEY}),
-    invalidateBankDerivedData(queryClient),
-  ]);
 }
 
 export function storeImportSummary(queryClient: QueryClient, summary: BankImportSummary) {
@@ -67,7 +85,8 @@ export function updateImports(
   queryClient: QueryClient,
   update: (imports: BankImportSummary[]) => BankImportSummary[],
 ) {
-  queryClient.setQueryData<BankImportList>(bankImportQueryKeys.list, (list) =>
-    list ? {...list, imports: update(list.imports)} : list,
+  queryClient.setQueryData<BankImportList>(
+    bankQueryKeys.imports,
+    (list) => list && {imports: update(list.imports), mapper: list.mapper},
   );
 }

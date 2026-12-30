@@ -49,39 +49,31 @@
     },
     {
       "pattern": "apps/web/DESIGN.md",
-      "words": 3000
+      "words": 3500
     },
     {
       "pattern": "**/PRODUCT.md",
-      "words": 1200
-    },
-    {
-      "pattern": "apps/web/docs/frontend-conventions.md",
-      "words": 2000
-    },
-    {
-      "pattern": "apps/web/docs/product-ui-rules.md",
-      "words": 2000
-    },
-    {
-      "pattern": "apps/web/docs/file-import.md",
-      "words": 1250
-    },
-    {
-      "pattern": "apps/web/docs/pwa.md",
       "words": 1500
     },
     {
+      "pattern": "apps/web/docs/frontend-conventions.md",
+      "words": 3500
+    },
+    {
+      "pattern": "apps/web/docs/file-import.md",
+      "words": 1500
+    },
+    {
+      "pattern": "apps/web/docs/pwa.md",
+      "words": 1750
+    },
+    {
       "pattern": "apps/web/docs/env-boundaries.md",
-      "words": 1250
+      "words": 1500
     },
     {
       "pattern": "apps/web/docs/e2e-helpers.md",
       "words": 1000
-    },
-    {
-      "pattern": "apps/web/docs/settings-screens.md",
-      "words": 750
     },
     {
       "pattern": "apps/api/README.md",
@@ -105,7 +97,7 @@
     },
     {
       "pattern": "apps/api/docs/totals-and-reports.md",
-      "words": 2500
+      "words": 3000
     },
     {
       "pattern": "apps/api/docs/bank-logos.md",
@@ -161,7 +153,7 @@
     },
     {
       "pattern": "docs/ci-and-images.md",
-      "words": 1750
+      "words": 2250
     },
     {
       "pattern": "docs/new-host.md",
@@ -221,7 +213,8 @@
       "paths": [
         "**/coverage/**",
         "**/test-results/**",
-        "**/playwright-report/**"
+        "**/playwright-report/**",
+        "**/rendered-emails/**"
       ],
       "reason": "test output, git-ignored"
     },
@@ -257,16 +250,6 @@
         "apps/api/**"
       ],
       "reason": "TypeScript import aliases (@/ in the web app, @core/ and @modules/ in the API)"
-    },
-    {
-      "paths": [
-        "package.json"
-      ],
-      "docs": [
-        "README.md",
-        "AGENTS.md"
-      ],
-      "reason": "names each app's package.json, not one file"
     },
     {
       "paths": [

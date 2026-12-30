@@ -26,6 +26,8 @@ async function createTransferOwner(...more: TestBankTransactionInput[]) {
 					{
 						name: HOLDER,
 						alias: 'Travel',
+						details: 'Travel account',
+						cashAccountType: 'CACC',
 						transactions: [
 							{
 								amount: '75.00',
@@ -116,9 +118,12 @@ describe('Own transfers in the transaction list', () => {
 			evidence: 'NAME',
 			counterpart: {
 				id: incoming,
+				bankAccountId: revolut.bankAccountId,
 				bankName: 'Revolut',
 				bankAccountName: HOLDER,
 				bankAccountAlias: 'Travel',
+				bankAccountDetails: 'Travel account',
+				bankAccountType: 'CACC',
 				amount: '75.00000000',
 				currency: 'EUR',
 				bookingDate: null,

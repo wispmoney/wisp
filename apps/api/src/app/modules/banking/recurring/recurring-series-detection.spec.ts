@@ -500,6 +500,20 @@ describe('detectRecurringSeries', () => {
 		]);
 	});
 
+	it.each([
+		['WEEKLY', ['2026-09-25', '2026-10-02', '2026-10-09', '2026-10-16'], 43333n, 520000n],
+		['FOUR_WEEKLY', ['2026-07-24', '2026-08-21', '2026-09-18', '2026-10-16'], 10833n, 130000n],
+		['MONTHLY', ['2026-07-10', '2026-08-10', '2026-09-10', '2026-10-10'], 10000n, 120000n],
+		['QUARTERLY', ['2026-01-10', '2026-04-10', '2026-07-10', '2026-10-10'], 3333n, 40000n],
+		['YEARLY', ['2023-10-10', '2024-10-10', '2025-10-10', '2026-10-10'], 833n, 10000n],
+	] as const)('gives a %s bill of 100.00 its exact cost per year', (cadence, dates, month, year) => {
+		const rows = dates.map((date) => payment(date, '100.00', {category: 'INSURANCE'}));
+
+		expect(detectRecurringSeries(rows, TODAY)).toEqual([
+			expect.objectContaining({cadence, monthlyEquivalent: month, yearlyEquivalent: year}),
+		]);
+	});
+
 	it.each([2, 3])('excludes people and busy payees from annual detection with %i occurrences', (count) => {
 		const dates = ['2024-03-10', '2025-03-11', '2026-03-12'].slice(-count);
 		const people = dates.map((date) =>
@@ -642,10 +656,16 @@ describe('detectRecurringSeries', () => {
 
 		const series = detectRecurringSeries(rows, TODAY);
 
-		expect(series.map(({currency, monthlyEquivalent}) => ({currency, monthlyEquivalent}))).toEqual(
+		expect(
+			series.map(({currency, monthlyEquivalent, yearlyEquivalent}) => ({
+				currency,
+				monthlyEquivalent,
+				yearlyEquivalent,
+			})),
+		).toEqual(
 			expect.arrayContaining([
-				{currency: 'EUR', monthlyEquivalent: 1000n},
-				{currency: 'GBP', monthlyEquivalent: null},
+				{currency: 'EUR', monthlyEquivalent: 1000n, yearlyEquivalent: 12000n},
+				{currency: 'GBP', monthlyEquivalent: null, yearlyEquivalent: null},
 			]),
 		);
 	});

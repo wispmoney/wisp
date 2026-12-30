@@ -1,12 +1,13 @@
 import {z} from 'zod';
 
 import type {PasswordReauthRequest} from './auth.js';
-import {characterText} from './request-fields.js';
+import {isPickableBankId} from './banks.js';
 
 /** `GET /accounts/me`, also returned by signup, login and `PATCH /accounts/me`. */
 export type Account = {
 	id: string;
-	name: string;
+	/** Always empty: an app opened before names were removed fails without it. */
+	name?: '';
 	email: string;
 	isEmailVerified: boolean;
 	/** The reporting currency (`GET /reporting-currency`); null until one is set. */
@@ -30,6 +31,15 @@ export type Account = {
 	 * short for it, and ends the day before the next one starts. Reports with a report scope follow it.
 	 */
 	monthStartDay: number;
+	/** When the first setup ended: it was skipped, or the first data was added. Null while it may still go on. */
+	setupDoneAt: string | null;
+	/**
+	 * The bank picked for a file that isn't imported yet: a `BANK_LIST` id or `OTHER_BANK_ID`. Any import and a newly
+	 * connected bank clear it.
+	 */
+	statementBankId: string | null;
+	/** When the one reminder to add data goes out, or went out; null for an owner who asked for none. */
+	addDataReminderAt: string | null;
 	createdAt: string;
 	updatedAt: string;
 };
@@ -81,7 +91,7 @@ export function supportedTimeZone(value: unknown): string | null {
 }
 
 /** A time zone {@link supportedTimeZone} knows, read as its current name. */
-export const timeZoneName = () =>
+const timeZoneName = () =>
 	z.string().transform((value, context) => {
 		const zone = supportedTimeZone(value);
 		if (zone !== null && supportedTimeZone(zone) === zone) return zone;
@@ -89,19 +99,34 @@ export const timeZoneName = () =>
 		return z.NEVER;
 	});
 
-export const ACCOUNT_NAME_MAX_LENGTH = 100;
-export const MONTH_START_DAY_MIN = 1;
-export const MONTH_START_DAY_MAX = 31;
+const MONTH_START_DAY_MIN = 1;
+const MONTH_START_DAY_MAX = 31;
+
+const pickableBankId = () => z.string().refine(isPickableBankId, 'Must be a bank from the list.');
 
 /** `PATCH /accounts/me`: the fields to change. */
 export const accountUpdateRequestSchema = z.object({
-	name: characterText(1, ACCOUNT_NAME_MAX_LENGTH).optional(),
 	/** An IANA name the API supports, or `UTC`, stored as its current name; anything else is a 400. */
 	timeZone: timeZoneName().optional(),
 	aiCategorizationEnabled: z.boolean().optional(),
 	monthStartDay: z.int().min(MONTH_START_DAY_MIN).max(MONTH_START_DAY_MAX).optional(),
+	/** Ends the first setup without data; one that ended keeps its time. */
+	setupDone: z.literal(true).optional(),
+	statementBankId: pickableBankId().nullable().optional(),
+	/** Closes Home's step that asks for an import reminder, for good. */
+	importReminderStep: z.literal(false).optional(),
 });
 export type AccountUpdateRequest = z.output<typeof accountUpdateRequestSchema>;
+
+/** `POST /accounts/me/computer-link` emails the owner a link to the file step of this bank, at their own address only. */
+export const computerLinkRequestSchema = z.object({bankId: pickableBankId()});
+export type ComputerLinkRequest = z.output<typeof computerLinkRequestSchema>;
+
+/**
+ * `PUT /accounts/me/add-data-reminder` asks for the one reminder, `DELETE` takes it back; both answer the
+ * {@link Account}. It goes out this many days later, unless there is data by then.
+ */
+export const ADD_DATA_REMINDER_DAYS = 3;
 
 /** `GET /accounts/me/ai-allowance`: how many transactions the AI may still categorize for the account. */
 export type AiAllowance = {

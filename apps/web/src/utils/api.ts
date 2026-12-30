@@ -5,7 +5,8 @@ import {
   TWO_FACTOR_ERROR_CODES,
   tooManyRequestsCopy,
 } from '@wisp/contracts';
-import {toast} from 'sonner';
+
+import {notice} from '@/components/core/notice';
 
 import {anySignal} from './any-signal';
 import {parseRetryAfter} from './retry-after';
@@ -28,8 +29,11 @@ export class HttpError extends Error {
 }
 
 export class NetworkError extends HttpError {
-  constructor(public wispAnswers = false) {
-    super(0, "Can't reach Wisp. Try again when the connection returns.");
+  constructor(
+    public wispAnswers = false,
+    public sent = false,
+  ) {
+    super(0, "Can't reach Wisp. Try again in a moment.");
   }
 }
 
@@ -48,10 +52,37 @@ export function errorCode<C extends string>(error: unknown, codes: readonly C[])
 
 export const wasToasted = (error: unknown) => error instanceof HttpError && error.toasted;
 
+export const isReportedElsewhere = (error: unknown) =>
+  wasToasted(error) || isAuthError(error) || error instanceof SessionChangedError;
+
+export function reportSessionExpired() {
+  const {title, description} = AUTH_ERROR_COPY.session_expired;
+  notice.failure(title, {description, id: 'session-expired', outlivesSession: true});
+}
+
 export function reportRateLimit<E extends HttpError>(error: E): E {
   const {title, description} = tooManyRequestsCopy(error.retryAfterSeconds);
-  toast.error(title, {description, id: 'rate-limit-exceeded'});
+  notice.failure(title, {description, id: 'rate-limit-exceeded'});
   return toasted(error);
+}
+
+export function reportedAsOfflineOrRateLimit(error: unknown) {
+  if (error instanceof NetworkError && error.sent)
+    notice.failure(
+      "Can't reach Wisp, so the change may not be saved. Check it before you try again.",
+      {id: 'change-unconfirmed'},
+    );
+  else if (error instanceof NetworkError)
+    notice.failure("Can't reach Wisp, so changes can't be saved.", {id: 'wisp-unreachable'});
+  else if (error instanceof HttpError && error.status === 429) reportRateLimit(error);
+  else return false;
+  toasted(error);
+  return true;
+}
+
+function reportUnreachable(error: NetworkError) {
+  notice.failure("Can't reach Wisp", {id: 'wisp-unreachable'});
+  toasted(error);
 }
 
 function toasted<E extends HttpError>(error: E): E {
@@ -77,10 +108,21 @@ export async function checkWispAnswers(signal?: AbortSignal): Promise<boolean> {
   }
 }
 
+async function checkOnThisConnection(): Promise<boolean> {
+  const connectionReturned = new AbortController();
+  window.addEventListener('online', () => connectionReturned.abort(), {
+    signal: connectionReturned.signal,
+  });
+  const answers = await checkWispAnswers();
+  if (!answers && connectionReturned.signal.aborted) return checkOnThisConnection();
+  connectionReturned.abort();
+  return answers;
+}
+
 let checkAfterFailure: Promise<boolean> | undefined;
 
 function wispStillAnswers() {
-  checkAfterFailure ??= checkWispAnswers().finally(() => {
+  checkAfterFailure ??= checkOnThisConnection().finally(() => {
     checkAfterFailure = undefined;
   });
   return checkAfterFailure;
@@ -105,9 +147,14 @@ export const getSessionSignal = () => sessionController.signal;
 
 const PENDING_LOGOUT_KEY = 'wisp-pending-logout';
 const ACCOUNT_SIGNAL_KEY = 'wisp-logout-signal';
+const ANSWER_HANDOVER_MS = 250;
 
 let logoutRequest: Promise<void> | undefined;
+let logoutTry: AbortController | undefined;
+let giveUpFirstTry = () => {};
 let unpersistedLogout = false;
+let dropSavedCopies: (() => void) | undefined;
+let sentAfterRestore = false;
 
 let pageLeft = false;
 
@@ -118,31 +165,70 @@ export function leavePage() {
 
 export const hasLeftPage = () => pageLeft;
 
-export function announceAccountChange(signedInAccountId: string | null) {
+const EXPIRED = 'expired';
+
+export function announceAccountChange(signedInAccountId: string | null, {expired = false} = {}) {
   if (pageLeft) return;
+  const change = expired ? EXPIRED : signedInAccountId;
   const signal = crypto.randomUUID();
-  writeStorage(
-    'local',
-    ACCOUNT_SIGNAL_KEY,
-    signedInAccountId ? `${signal} ${signedInAccountId}` : signal,
-  );
+  writeStorage('local', ACCOUNT_SIGNAL_KEY, change ? `${signal} ${change}` : signal);
 }
 
-export function onAccountChangeElsewhere(listener: (signedInAccountId: string | null) => void) {
+export function hasSomeoneElseSignedIn(accountId: string | undefined) {
+  const change = readStorage('local', ACCOUNT_SIGNAL_KEY)?.split(' ')[1];
+  return !!change && change !== EXPIRED && change !== accountId;
+}
+
+export function onAccountChangeElsewhere(
+  listener: (signedInAccountId: string | null, options: {expired: boolean}) => void,
+) {
   window.addEventListener('storage', (event) => {
-    if (event.key === ACCOUNT_SIGNAL_KEY && event.newValue !== null)
-      listener(event.newValue.split(' ')[1] ?? null);
+    if (event.key !== ACCOUNT_SIGNAL_KEY || event.newValue === null) return;
+    const change = event.newValue.split(' ')[1] ?? null;
+    const expired = change === EXPIRED;
+    listener(expired ? null : change, {expired});
   });
 }
 
-export function keepRestoredPageForLogout() {
+export const firstLogoutTryGivenUp = () =>
+  new Promise<void>((resolve) => (giveUpFirstTry = resolve));
+
+export function finishLogoutOnRestoredPage(dropCopies: () => void) {
   if (!unpersistedLogout) return false;
   pageLeft = false;
+  dropSavedCopies = dropCopies;
+  const staleTry = logoutTry;
+  logoutTry = undefined;
+  // Chrome: hands over an answer that came while the page was frozen just after its pageshow.
+  window.setTimeout(() => {
+    giveUpFirstTry();
+    if (navigator.onLine) staleTry?.abort();
+  }, ANSWER_HANDOVER_MS);
+  void completePendingLogout().catch(() => {});
   return true;
 }
 
 function hasPendingLogout() {
   return unpersistedLogout || readStorage('local', PENDING_LOGOUT_KEY) === 'true';
+}
+
+async function sendLogout(): Promise<void> {
+  const thisTry = new AbortController();
+  logoutTry = thisTry;
+  if (dropSavedCopies) sentAfterRestore = true;
+  const response = await fetch(`${API_BASE_URL}/auth/logout`, {
+    method: 'POST',
+    credentials: 'include',
+    signal: anySignal([thisTry.signal, AbortSignal.timeout(15000)]),
+  }).catch(() => undefined);
+  if (response?.ok || response?.status === 401) return;
+  if (logoutTry !== thisTry) {
+    giveUpFirstTry();
+    return sendLogout();
+  }
+  if (response) throw new HttpError(response.status, "Couldn't finish logging out.");
+  onlineManager.setOnline(false);
+  throw new NetworkError();
 }
 
 export async function completePendingLogout() {
@@ -152,19 +238,15 @@ export async function completePendingLogout() {
     await navigator.locks.request('wisp-logout', async () => {
       if (pageLeft || !hasPendingLogout()) return;
       if (!onlineManager.isOnline()) throw new NetworkError();
-      const response = await fetch(`${API_BASE_URL}/auth/logout`, {
-        method: 'POST',
-        credentials: 'include',
-        signal: AbortSignal.timeout(15000),
-      }).catch(() => {
-        onlineManager.setOnline(false);
-        throw new NetworkError();
-      });
-      if (!response.ok && response.status !== 401) {
-        throw new HttpError(response.status, "Couldn't confirm the logout.");
-      }
+      await sendLogout();
       writeStorage('local', PENDING_LOGOUT_KEY, null);
       unpersistedLogout = false;
+      if (sentAfterRestore) {
+        dropSavedCopies?.();
+        announceAccountChange(null);
+      }
+      dropSavedCopies = undefined;
+      sentAfterRestore = false;
     });
   })();
   try {
@@ -179,8 +261,9 @@ export function beginLogout() {
   sessionController.abort();
   if (!writeStorage('local', PENDING_LOGOUT_KEY, 'true')) {
     unpersistedLogout = true;
-    toast.warning('Keep Wisp open until logout is confirmed', {
-      description: "This browser didn't let Wisp save the unfinished logout.",
+    notice.warning("Keep Wisp open until you're logged out", {
+      description: "Logging out isn't finished yet.",
+      outlivesSession: true,
     });
   }
 }
@@ -196,6 +279,8 @@ function assertSameSession(epoch: number) {
   if (epoch !== sessionEpoch) throw new SessionChangedError('Session changed');
 }
 
+const READ_TIMEOUT_MS = 15_000;
+
 const isCancelled = (signal?: AbortSignal | null) =>
   !!signal?.aborted &&
   !(signal.reason instanceof DOMException && signal.reason.name === 'TimeoutError');
@@ -204,9 +289,15 @@ type RequestOptions = RequestInit & {
   parseJson?: boolean;
   expectUnauthorized?: boolean | string;
   quiet?: boolean;
+  quietIfUnanswered?: boolean;
+  failsInPlace?: boolean;
+  startsByItself?: boolean;
   neededByWholeApp?: boolean;
 };
 type WriteOptions = Omit<RequestOptions, 'body'>;
+type WriteBody = (object | Record<string, unknown>) & {
+  [Option in 'quiet' | 'quietIfUnanswered' | 'failsInPlace' | 'startsByItself']?: never;
+};
 
 function request(resource: string, init?: RequestOptions & {parseJson: false}): Promise<Response>;
 function request<T = unknown>(resource: string, init?: RequestOptions): Promise<T>;
@@ -230,27 +321,26 @@ async function request<T = unknown>(
   const epoch = sessionEpoch;
   const isWrite = !['GET', 'HEAD'].includes(init?.method ?? 'GET');
   if (isWrite && !onlineManager.isOnline()) {
-    if (init?.quiet) throw new NetworkError();
-    toast.error("Can't save changes while Wisp is unreachable.");
-    throw toasted(new NetworkError());
+    const unsent = new NetworkError();
+    if (!init?.quiet && !init?.failsInPlace) reportedAsOfflineOrRateLimit(unsent);
+    throw unsent;
   }
   const lossesWhenSent = connectionLosses;
   const response = await fetch(url, {
     headers,
     credentials: 'include',
     ...init,
-    signal: init?.signal ?? (!isWrite ? AbortSignal.timeout(15000) : undefined),
+    signal: init?.signal ?? (!isWrite ? AbortSignal.timeout(READ_TIMEOUT_MS) : undefined),
   }).catch(async (error: unknown) => {
     if (isCancelled(init?.signal)) throw error;
     const wispAnswers = !init?.neededByWholeApp && (await wispStillAnswers());
     if (isCancelled(init?.signal)) init?.signal?.throwIfAborted();
     if (!wispAnswers) onlineManager.setOnline(false);
-    const unanswered = new NetworkError(wispAnswers);
-    if (!isWrite || init?.quiet) throw unanswered;
-    toast.error(
-      "Can't reach Wisp, so your change wasn't confirmed. Check whether it saved before you try again.",
-    );
-    throw toasted(unanswered);
+    const unanswered = new NetworkError(wispAnswers, true);
+    if (init?.startsByItself) reportUnreachable(unanswered);
+    else if (isWrite && !init?.quiet && !init?.quietIfUnanswered && !init?.failsInPlace)
+      reportedAsOfflineOrRateLimit(unanswered);
+    throw unanswered;
   });
   init?.signal?.throwIfAborted();
   if (lossesWhenSent === connectionLosses) onlineManager.setOnline(true);
@@ -278,8 +368,7 @@ async function request<T = unknown>(
         );
       if (init?.quiet || signedOut)
         throw new SessionExpiredError(response.status, response.statusText);
-      const {title, description} = AUTH_ERROR_COPY.session_expired;
-      toast.error(title, {description, id: 'session-expired'});
+      reportSessionExpired();
       throw toasted(new SessionExpiredError(response.status, response.statusText));
     }
     if (response.status === 429) {
@@ -296,13 +385,13 @@ async function request<T = unknown>(
         }
       }
       const limited = new HttpError(response.status, response.statusText, retryAfterSeconds, code);
-      if (!isWrite || init?.quiet) throw limited;
+      if (!isWrite || init?.quiet || init?.failsInPlace) throw limited;
       throw reportRateLimit(limited);
     }
     if (response.status >= 500) {
       const unavailable = new HttpError(
         response.status,
-        'Wisp is temporarily unavailable. Try again.',
+        'Something went wrong on our side. Try again in a moment.',
         undefined,
         code,
       );
@@ -316,7 +405,7 @@ async function request<T = unknown>(
     const error = (body ?? {message: response.statusText}) as {message: string};
     if (response.status === 403 && code === EMAIL_NOT_VERIFIED_CODE) {
       const {title, description} = AUTH_ERROR_COPY.email_not_verified;
-      toast.error(title, {description, id: 'email-not-verified'});
+      notice.failure(title, {description, id: 'email-not-verified'});
       throw toasted(new EmailNotVerifiedError(response.status, error.message, undefined, code));
     }
     const httpError = new HttpError(response.status, error.message, undefined, code);
@@ -343,7 +432,8 @@ function head(resource: string, init: RequestOptions = {}): Promise<Response> {
 }
 
 function get<T = unknown>(resource: string, init?: RequestOptions): Promise<T> {
-  return request<T>(resource, {...init, method: 'GET'});
+  const signal = init?.signal && anySignal([init.signal, AbortSignal.timeout(READ_TIMEOUT_MS)]);
+  return request<T>(resource, {...init, method: 'GET', signal});
 }
 
 const json = (body: unknown) => {
@@ -352,19 +442,19 @@ const json = (body: unknown) => {
   return JSON.stringify(body);
 };
 
-function post<T = unknown>(resource: string, body?: unknown, init?: WriteOptions): Promise<T> {
+function post<T = unknown>(resource: string, body?: WriteBody, init?: WriteOptions): Promise<T> {
   return request<T>(resource, {...init, method: 'POST', body: json(body)});
 }
 
-function put<T = unknown>(resource: string, body?: unknown, init?: WriteOptions): Promise<T> {
+function put<T = unknown>(resource: string, body?: WriteBody, init?: WriteOptions): Promise<T> {
   return request<T>(resource, {...init, method: 'PUT', body: json(body)});
 }
 
-function patch<T = unknown>(resource: string, body?: unknown, init?: WriteOptions): Promise<T> {
+function patch<T = unknown>(resource: string, body?: WriteBody, init?: WriteOptions): Promise<T> {
   return request<T>(resource, {...init, method: 'PATCH', body: json(body)});
 }
 
-function _delete<T = unknown>(resource: string, body?: unknown, init?: WriteOptions): Promise<T> {
+function _delete<T = unknown>(resource: string, body?: WriteBody, init?: WriteOptions): Promise<T> {
   return request<T>(resource, {...init, method: 'DELETE', body: json(body)});
 }
 

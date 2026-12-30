@@ -7,12 +7,22 @@ import {
   expect,
   home,
   loginForm,
-  profileSettings,
+  preferencesSettings,
   sidebar,
   test,
 } from '../../fixtures';
+import {
+  RESEND,
+  expectResent,
+  expectSaidOnce,
+  expectUnrecognizedFailures,
+  failureAtButton,
+  resetLinkFor,
+} from '../../utils/access-pages';
+import {fulfillError, holdRequests, loseConnection, rateLimited} from '../../utils/api-mocks';
+import {skipClock} from '../../utils/clock';
 import {EmailUtils} from '../../utils/email-utils';
-import {recordAuthPageEntrances} from '../../utils/layout';
+import {animationsSettled, recordAuthPageEntrances, watchPlaces} from '../../utils/layout';
 import {withSearchParams} from '../../utils/url';
 
 function resetPassword(page: Page) {
@@ -24,7 +34,7 @@ function resetPassword(page: Page) {
     email,
     send,
     logIn: page.getByRole('link', {name: 'Log in', exact: true}),
-    resend: page.getByRole('button', {name: 'Resend email'}),
+    resend: page.getByRole('button', {name: RESEND}),
     useDifferentEmail: page.getByRole('button', {name: 'Use a different email'}),
     newPassword,
     reset,
@@ -51,10 +61,7 @@ async function requestReset(page: Page, address: string) {
 
 async function openResetLink(page: Page, address: string) {
   await requestReset(page, address);
-  const resetLink = async () =>
-    EmailUtils.extractResetPasswordLink((await EmailUtils.findEmailByRecipient(address))?.Text);
-  await expect.poll(resetLink).not.toBe('');
-  await page.goto(await resetLink());
+  await page.goto(await resetLinkFor(address));
 }
 
 async function expectVerifyForm(page: Page) {
@@ -81,16 +88,19 @@ test.describe('Password Reset', () => {
       await expectVerifyForm(page);
 
       await resetPassword(page).setNewPassword(OTHER_PASSWORD);
-      await expect(page.getByText('Password reset successful')).toBeVisible();
+      await expect(page.getByRole('heading', {name: 'Your password was changed'})).toBeFocused();
+      await expect(
+        page.getByText('Every device was logged out, and your access tokens stopped working.'),
+      ).toBeVisible();
 
-      await page.getByRole('link', {name: 'Go to log in'}).click();
+      await page.getByRole('link', {name: 'Log in'}).click();
       await expect(page).toHaveURL('/login');
       await expect(loginForm(page).email).toBeVisible();
       await loginForm(page).logIn(account.email, OTHER_PASSWORD);
       await home(page).arrived();
       await sidebar(page).settings.click();
-      await expect(page).toHaveURL(/\/settings\/profile$/);
-      await expect(profileSettings(page).email).toBeVisible();
+      await expect(page).toHaveURL(/\/settings\/preferences$/);
+      await expect(preferencesSettings(page).timeZone).toBeVisible();
     });
   });
 
@@ -103,8 +113,8 @@ test.describe('Password Reset', () => {
       await home(page).arrived();
       expect(page.url()).not.toContain('/reset-password');
       await sidebar(page).settings.click();
-      await expect(page).toHaveURL(/\/settings\/profile$/);
-      await expect(profileSettings(page).email).toBeVisible();
+      await expect(page).toHaveURL(/\/settings\/preferences$/);
+      await expect(preferencesSettings(page).timeZone).toBeVisible();
     });
   });
 
@@ -115,30 +125,82 @@ test.describe('Password Reset', () => {
       const email = EmailUtils.uniqueAddress();
       const entrances = await recordAuthPageEntrances(page);
       await requestReset(page, email);
-      await expect(page.getByRole('heading', {level: 1, name: 'Check your email'})).toHaveCSS(
-        'opacity',
-        '1',
-      );
+      await expect(page.getByRole('heading', {level: 1, name: 'Check your email'})).toBeFocused();
       expect(await entrances()).toEqual([
         {element: 'Reset your password', shownAtOnce: true},
-        {element: 'form card', shownAtOnce: true},
+        {element: 'form', shownAtOnce: true},
         {element: 'Check your email', shownAtOnce: false},
+        {element: 'form', shownAtOnce: false},
       ]);
       const message = await EmailUtils.findEmailByRecipient(email);
       expect(message).toBeUndefined();
     });
 
-    test('sends the link again on Resend', async ({page, request}) => {
+    test('sends the link again where Resend was pressed, by keyboard, says why when it cannot, and offers it again after a minute', async ({
+      page,
+      request,
+    }) => {
       const {email} = await createVerifiedAccount(request);
       const signUpCode = await EmailUtils.countEmailsByRecipient(email, 1);
       expect(signUpCode).toBe(1);
       await requestReset(page, email);
       expect(await EmailUtils.countEmailsByRecipient(email, 2)).toBe(2);
 
-      await resetPassword(page).resend.click();
-      await expect(resetPassword(page).resend).toBeHidden();
+      const {resend} = resetPassword(page);
+      const sent = page.getByRole('heading', {level: 1, name: 'Check your email'});
+      await expect(sent).toBeFocused();
+      await animationsSettled(page.locator('main'));
+      const places = await watchPlaces(page.locator('h1'), page.locator('main button, main a'));
+      const answer = await holdRequests(page, '**/auth/reset-password/request', {
+        method: 'POST',
+        times: 1,
+        then: (route) => fulfillError(route, 500),
+      });
+      try {
+        await resend.press('Enter');
+        await expect(resend).toHaveAccessibleName('Sending…');
+        await expect(sent).toBeVisible();
+        await expect(resetPassword(page).email).toHaveCount(0);
+      } finally {
+        answer();
+      }
+      await expectSaidOnce(page, failureAtButton(page, "Couldn't send the link. Try again."));
 
+      const url = '**/auth/reset-password/request';
+      await rateLimited(page, url, {times: 1});
+      await resend.press('Enter');
+      await expectSaidOnce(
+        page,
+        failureAtButton(page, 'Too many requests. Try again in 30 seconds.'),
+      );
+      await loseConnection(page, url, {times: 1});
+      await resend.press('Enter');
+      await expectSaidOnce(page, failureAtButton(page, "Couldn't send the link. Try again."));
+
+      await page.clock.install();
+      await resend.press('Enter');
+      await expectResent(resend);
+      await skipClock(page, 60_000);
+      await expect(resend).toHaveAccessibleName('Resend email');
+      await expect(resend).toBeEnabled();
+      expect(await places()).toHaveLength(1);
       expect(await EmailUtils.countEmailsByRecipient(email, 3)).toBe(3);
+    });
+
+    test('a failure the form does not recognize shows one line at the button and keeps the address', async ({
+      page,
+    }) => {
+      const {email, send} = resetPassword(page);
+      await page.goto('/reset-password');
+      await email.fill('user@example.com');
+      const places = await expectUnrecognizedFailures(page, {
+        url: '**/auth/reset-password/request',
+        send: () => send.click(),
+        button: send,
+        message: "Couldn't send the link. Try again.",
+        fields: [email],
+      });
+      expect(places).toHaveLength(1);
     });
 
     test('should return to email input form when "use a different email" is clicked', async ({
@@ -158,10 +220,12 @@ test.describe('Password Reset', () => {
       await expectVerifyForm(page);
 
       await resetPassword(page).setNewPassword('');
-      await expect(page.getByText('Required')).toBeVisible();
+      await expect(page.getByText('Enter your new password.')).toBeVisible();
 
       await resetPassword(page).setNewPassword('123');
-      await expect(page.getByText('Too short. Must be at least 8 characters.')).toBeVisible();
+      await expect(
+        page.getByRole('alert').filter({hasText: 'Use at least 8 characters.'}),
+      ).toBeVisible();
     });
   });
 
@@ -180,9 +244,6 @@ test.describe('Password Reset', () => {
       await resetPassword(page).setNewPassword(OTHER_PASSWORD);
       await expect(
         page.getByRole('heading', {name: "This link doesn't work or has expired"}),
-      ).toBeVisible();
-      await expect(
-        page.getByText('Ask for a new password reset link to choose another password.'),
       ).toBeVisible();
       await page.getByRole('link', {name: 'Request a new link'}).click();
       await expectRequestForm(page);

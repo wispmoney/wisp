@@ -1,5 +1,5 @@
-import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
-import type {MouseEvent, PointerEvent, RefObject, TouchEvent} from 'react';
+import {useCallback, useEffect, useLayoutEffect, useRef} from 'react';
+import type {DragEvent, MouseEvent, PointerEvent, TouchEvent} from 'react';
 
 const HOLD_MS = 250;
 const MOVE_PX = 8;
@@ -12,53 +12,24 @@ type Gesture = {
   timer: ReturnType<typeof setTimeout>;
 };
 
-function inspectChartAt(area: Element | null, x: number) {
-  const chart = area?.querySelector('.recharts-wrapper');
-  if (!chart) return;
-  const box = chart.getBoundingClientRect();
-  chart.dispatchEvent(
-    new window.MouseEvent('mousemove', {
-      bubbles: true,
-      clientX: x,
-      clientY: box.top + box.height / 2,
-    }),
-  );
-}
+export const CHART_TOUCH_AREA =
+  'touch-pan-y touch-pinch-zoom select-none [-webkit-touch-callout:none]';
 
-function endChartInspection(area: Element | null) {
-  area
-    ?.querySelector('.recharts-wrapper')
-    ?.dispatchEvent(new window.MouseEvent('mouseout', {bubbles: true}));
-}
-
-type Inspection = {
-  show: (area: HTMLDivElement | null, x: number) => void;
-  hide: (area: HTMLDivElement | null) => void;
-};
-
-const RECHARTS: Inspection = {show: inspectChartAt, hide: endChartInspection};
-
-export function useChartTouch(inspection = RECHARTS) {
-  const latest = useRef(inspection);
+export function useChartTouch(show: (area: HTMLDivElement | null, x: number) => void) {
+  const latest = useRef(show);
   useLayoutEffect(() => {
-    latest.current = inspection;
+    latest.current = show;
   });
   const ref = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const suppressClick = useRef(false);
-  const tapped = useRef(false);
-  const [touch, setTouch] = useState(false);
-  const [inspecting, setInspecting] = useState(false);
+  const mousePress = useRef({x: 0, y: 0});
 
-  // Recharts: handles mouse/touch-move, but not pointer events or stationary touch-down.
-  const point = (x: number) => latest.current.show(ref.current, x);
-  const leave = () => latest.current.hide(ref.current);
+  const point = (x: number) => latest.current(ref.current, x);
 
   const finish = useCallback(() => {
     if (gesture.current) clearTimeout(gesture.current.timer);
     gesture.current = null;
-    setInspecting(false);
-    leave();
   }, []);
 
   useEffect(() => {
@@ -79,36 +50,40 @@ export function useChartTouch(inspection = RECHARTS) {
     current.inspecting = true;
     suppressClick.current = true;
     ref.current?.setPointerCapture(current.id);
-    setInspecting(true);
   };
 
   const onPointerDownCapture = (event: PointerEvent<HTMLDivElement>) => {
     suppressClick.current = false;
-    tapped.current = false;
     if (event.pointerType === 'mouse') {
-      setTouch(false);
+      mousePress.current = {x: event.clientX, y: event.clientY};
       return;
     }
-    setTouch(true);
     if (!event.isPrimary) {
       suppressClick.current = true;
       finish();
       return;
     }
-    point(event.clientX);
     const current: Gesture = {
       id: event.pointerId,
       x: event.clientX,
       y: event.clientY,
       inspecting: false,
-      timer: setTimeout(() => activate(current), HOLD_MS),
+      timer: setTimeout(() => {
+        activate(current);
+        point(current.x);
+      }, HOLD_MS),
     };
     gesture.current = current;
   };
 
   const onPointerMoveCapture = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType === 'mouse') {
-      setTouch(false);
+      const {x, y} = mousePress.current;
+      if (
+        event.buttons &&
+        Math.max(Math.abs(event.clientX - x), Math.abs(event.clientY - y)) >= MOVE_PX
+      )
+        suppressClick.current = true;
       return;
     }
     const current = gesture.current;
@@ -133,13 +108,11 @@ export function useChartTouch(inspection = RECHARTS) {
     if (current.inspecting || event.type !== 'pointerup') return finish();
     clearTimeout(current.timer);
     gesture.current = null;
-    tapped.current = true;
+    point(event.clientX);
   };
 
   return {
     ref,
-    touch,
-    inspecting,
     handlers: {
       onPointerDownCapture,
       onPointerMoveCapture,
@@ -148,15 +121,11 @@ export function useChartTouch(inspection = RECHARTS) {
       onLostPointerCapture: (event: PointerEvent<HTMLDivElement>) => {
         if (event.target === event.currentTarget) end(event);
       },
+      // apps/web/docs/frontend-conventions.md, "Charts": a chart library never sees a finger's moves.
       onTouchMoveCapture: (event: TouchEvent<HTMLDivElement>) => event.stopPropagation(),
-      onKeyDownCapture: () => setTouch(false),
+      onDragStart: (event: DragEvent<HTMLDivElement>) => event.preventDefault(),
       onContextMenu: (event: MouseEvent<HTMLDivElement>) => {
         if (gesture.current) event.preventDefault();
-      },
-      onClick: () => {
-        if (!tapped.current) return;
-        tapped.current = false;
-        leave();
       },
       onClickCapture: (event: MouseEvent<HTMLDivElement>) => {
         if (suppressClick.current && event.detail > 0) {
@@ -170,19 +139,19 @@ export function useChartTouch(inspection = RECHARTS) {
 
 export function usePinRelease(
   pinned: boolean,
-  area: RefObject<HTMLElement | null>,
+  isPart: (target: Node) => boolean,
   release: () => void,
 ) {
-  const latest = useRef(release);
+  const latest = useRef({isPart, release});
   useLayoutEffect(() => {
-    latest.current = release;
+    latest.current = {isPart, release};
   });
   useEffect(() => {
     if (!pinned) return;
     const close = (event: Event) => {
       if (event instanceof KeyboardEvent && event.key !== 'Escape') return;
-      if (event.target instanceof Node && area.current?.contains(event.target)) return;
-      latest.current();
+      if (event.target instanceof Node && latest.current.isPart(event.target)) return;
+      latest.current.release();
     };
     document.addEventListener('click', close);
     document.addEventListener('keydown', close);
@@ -190,5 +159,5 @@ export function usePinRelease(
       document.removeEventListener('click', close);
       document.removeEventListener('keydown', close);
     };
-  }, [pinned, area]);
+  }, [pinned]);
 }

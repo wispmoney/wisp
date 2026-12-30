@@ -99,10 +99,12 @@ function camtEntry(entry: CamtEntry, accountCurrency: string, laterStatus: boole
 	);
 }
 
+type WorkbookValue = string | number | null | {number: string};
+
 /**
  * XLSX: dates are day serials, counted from 1904 when the workbook's date1904 flag is set.
  */
-export function createWorkbook(rows: Array<Array<string | number | null>>, {date1904 = false} = {}): Buffer {
+export function createWorkbook(rows: WorkbookValue[][], {date1904 = false} = {}): Buffer {
 	const column = (index: number) => String.fromCharCode(65 + index);
 	const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 	const sheetRows = rows.map(
@@ -111,8 +113,8 @@ export function createWorkbook(rows: Array<Array<string | number | null>>, {date
 				.map((cell, index) => {
 					const reference = `${column(index)}${rowIndex + 1}`;
 					if (cell === null) return '';
-					return typeof cell === 'number'
-						? `<c r="${reference}"><v>${cell}</v></c>`
+					return typeof cell !== 'string'
+						? `<c r="${reference}"><v>${typeof cell === 'number' ? cell : cell.number}</v></c>`
 						: `<c r="${reference}" t="inlineStr"><is><t>${escape(cell)}</t></is></c>`;
 				})
 				.join('')}</row>`,
@@ -192,3 +194,50 @@ export function createZip(entries: ZipEntry[]): Buffer {
 	end.writeUInt32LE(offset, 16);
 	return Buffer.concat([...locals, directory, end]);
 }
+
+// OFX: the period (`DTEND`) and the day of the ledger balance (`DTASOF`) are stated apart.
+export function ofx(
+	iban: string,
+	{payments, through, balanceOn}: {payments: readonly string[]; through?: string; balanceOn: string},
+): Buffer {
+	const day = (date: string) => date.replaceAll('-', '');
+	const rows = payments.map(
+		(date, index) =>
+			`<STMTTRN><TRNTYPE>POS</TRNTYPE><DTPOSTED>${day(date)}</DTPOSTED><TRNAMT>-7.00</TRNAMT><FITID>EX-${index}</FITID><NAME>Example Shop</NAME></STMTTRN>`,
+	);
+	const period = through ? `<DTEND>${day(through)}</DTEND>` : '';
+	return Buffer.from(
+		`<?xml version="1.0" encoding="UTF-8"?><?OFX OFXHEADER="200" VERSION="220"?><OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS>
+<CURDEF>EUR</CURDEF><BANKACCTFROM><BANKID>000000000</BANKID><ACCTID>${iban}</ACCTID></BANKACCTFROM>
+<BANKTRANLIST>${period}${rows.join('')}</BANKTRANLIST>
+<LEDGERBAL><BALAMT>520.00</BALAMT><DTASOF>${day(balanceOn)}</DTASOF></LEDGERBAL>
+</STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>`,
+	);
+}
+
+export type Stated = {
+	opens?: [day: string, amount: string];
+	closes?: [day: string, amount: string];
+	rows: Array<[day: string, amount: string]>;
+};
+
+export const statementOf = ({opens, closes, rows}: Stated, account: Partial<CamtStatement> = {}): CamtStatement => ({
+	openingDate: opens?.[0],
+	opening: opens?.[1],
+	closingDate: closes?.[0],
+	closing: closes?.[1],
+	entries: rows.toReversed().map(([bookingDate, amount]) => ({
+		bookingDate,
+		amount: amount.replace('-', ''),
+		indicator: amount.startsWith('-') ? 'DBIT' : 'CRDT',
+		reference: `${account.iban ?? EXAMPLE_IBAN}-${bookingDate}`,
+		info: 'Example Shop',
+	})),
+	...account,
+});
+
+export const THREE_MONTHS: readonly Stated[] = [
+	{opens: ['2025-01-01', '1000.00'], closes: ['2025-01-31', '900.00'], rows: [['2025-01-20', '-100.00']]},
+	{opens: ['2025-02-01', '900.00'], closes: ['2025-02-28', '1000.00'], rows: [['2025-02-10', '100.00']]},
+	{opens: ['2025-03-01', '1050.00'], closes: ['2025-03-31', '1060.00'], rows: [['2025-03-10', '10.00']]},
+];

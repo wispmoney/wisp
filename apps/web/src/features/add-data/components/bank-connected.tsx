@@ -1,0 +1,246 @@
+import type {BankConnection, BankSyncStatus} from '@wisp/contracts';
+import {Check, CircleAlert, Clock3, LoaderCircle} from 'lucide-react';
+import {type ReactNode, useState} from 'react';
+
+import {Button} from '@/components/core/button';
+import {FailedLoad} from '@/components/core/failed-load';
+import {LineBone, WordBone} from '@/components/core/line-bone';
+import {RowLine} from '@/components/core/row';
+import {RowBones} from '@/components/core/row-bones';
+import {StepAction} from '@/components/core/step-form';
+import {StepPage} from '@/components/core/step-page';
+import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
+import {
+  accountNames,
+  besideName,
+  lastDigits,
+  realAccountNames,
+} from '@/features/banking/utils/bank-account-name';
+import {newestSyncedConnection} from '@/features/banking/utils/bank-sync-status';
+import {useHeldFailure} from '@/hooks/use-held-failure';
+import {cn} from '@/utils/cn';
+import type {ConnectingBank} from '@/utils/connecting-bank';
+import {areAmountsHidden} from '@/utils/hidden-amounts';
+import {formatMoney} from '@/utils/money';
+import {doneWords} from '@/utils/place-name';
+
+import {CONNECTED_INTRO} from '../utils/returned-words';
+import {BankMarkOf, Joined, type StartProps} from './connect-steps';
+
+type Stage = 'done' | 'now' | 'next' | 'failed';
+
+type SyncState = 'reading' | 'received' | 'partly' | 'failed' | 'expired';
+
+const SYNC_STATES: Record<BankSyncStatus, SyncState> = {
+  IDLE: 'reading',
+  QUEUED: 'reading',
+  RUNNING: 'reading',
+  SUCCEEDED: 'received',
+  PARTIAL: 'partly',
+  RATE_LIMITED: 'partly',
+  FAILED: 'failed',
+  EXPIRED: 'expired',
+};
+
+const STAGES: Record<SyncState, readonly (readonly [Stage, string])[]> = {
+  reading: [
+    ['done', 'Access approved'],
+    ['now', 'Getting your balances'],
+    ['next', 'Your transactions come next'],
+  ],
+  received: [
+    ['done', 'Access approved'],
+    ['done', 'Balances received'],
+    ['done', 'Transactions received'],
+  ],
+  partly: [
+    ['done', 'Access approved'],
+    ['failed', "Couldn't get everything yet. Wisp keeps trying."],
+  ],
+  failed: [
+    ['done', 'Access approved'],
+    ['failed', "Couldn't get your transactions yet. Wisp keeps trying."],
+  ],
+  expired: [['failed', 'Its access has ended, so it no longer syncs']],
+};
+
+const LIKELY_ROWS = 2;
+
+const STAGE_ICONS: Record<Stage, ReactNode> = {
+  done: <Check className='text-action' />,
+  now: <LoaderCircle className='text-action motion-safe:animate-spin' />,
+  next: <Clock3 className='text-ink-quiet' />,
+  failed: <CircleAlert className='text-negative' />,
+};
+
+const STAGE_LINE = 'flex min-h-10.5 items-center gap-3 text-copy';
+
+function StageLine({stage, children}: {stage: Stage; children: ReactNode}) {
+  return (
+    <li className={cn(STAGE_LINE, 'text-ink-soft')}>
+      <span aria-hidden className='shrink-0 [&_svg]:size-glyph [&_svg]:icon-stroke'>
+        {STAGE_ICONS[stage]}
+      </span>
+      {children}
+    </li>
+  );
+}
+
+function newestOf(connections: readonly BankConnection[], bank: ConnectingBank | null) {
+  return newestSyncedConnection(
+    connections.filter(
+      ({aspspName, aspspCountry}) =>
+        !bank || (aspspName === bank.name && aspspCountry === bank.country),
+    ),
+  );
+}
+
+export function BankConnected({
+  bank,
+  originName,
+  onDone,
+  onReconnect,
+  isStarting,
+  failed,
+  failure,
+}: StartProps & {
+  bank: ConnectingBank | null;
+  failed: boolean;
+  originName: string;
+  onDone: () => void;
+  onReconnect: (bank: ConnectingBank) => void;
+}) {
+  const {bankConnections, isLoadedThisPage, ...read} = useGetAllBankConnections({
+    isIncomplete: (connections, isLoadedThisPage) =>
+      !isLoadedThisPage || newestOf(connections, bank) === undefined,
+  });
+  const loadFailure = useHeldFailure({
+    ...read,
+    data: isLoadedThisPage ? bankConnections : undefined,
+  });
+  const connection = isLoadedThisPage ? newestOf(bankConnections ?? [], bank) : undefined;
+  const state = connection ? SYNC_STATES[connection.syncStatus] : 'reading';
+  const name = bank?.name ?? connection?.aspspName ?? 'Your bank';
+  const shownBank =
+    bank ?? (connection ? {name: connection.aspspName, country: connection.aspspCountry} : null);
+  const [beganUnknown] = useState(!connection);
+  const reading = {
+    title: 'Reading your accounts',
+    intro: 'This can take a few minutes. Home fills in as transactions arrive.',
+  };
+  const done = {
+    title: `${name} connected`,
+    intro: CONNECTED_INTRO,
+  };
+  const isReading = state === 'reading';
+  const endedBank = !loadFailure && state === 'expired' ? shownBank : null;
+  const outcome = state === 'expired' ? {title: `Reconnect ${name}`} : done;
+  const rows = connection ? accountRows(connection) : [];
+  const roomLeft = connection && beganUnknown ? LIKELY_ROWS - rows.length : 0;
+  return (
+    <StepPage
+      kicker='Bank sync'
+      art={<Joined bank={shownBank} />}
+      {...(isReading ? reading : outcome)}
+      room={[reading, done]}
+      holdsFoot
+      foot={
+        <>
+          {endedBank && (
+            <StepAction
+              message={failed ? {kind: 'failure', text: failure.text} : null}
+              room={failure.room}
+            >
+              <Button
+                busy={isStarting}
+                busyLabel='Starting…'
+                failed={failed}
+                onClick={() => onReconnect(endedBank)}
+              >
+                Reconnect
+              </Button>
+            </StepAction>
+          )}
+          <Button variant={endedBank ? 'quiet' : 'primary'} locked={isStarting} onClick={onDone}>
+            {doneWords(originName)}
+          </Button>
+        </>
+      }
+    >
+      {loadFailure && <FailedLoad title="Couldn't load your accounts" failure={loadFailure} />}
+      {!loadFailure && (
+        <>
+          <div className='divide-y divide-transparent'>
+            {rows.length > 0 && (
+              <ul aria-label='Accounts' className='divide-y divide-rule'>
+                {rows.map(({id, title, digits, balance}) => (
+                  <li key={id}>
+                    <RowLine
+                      leading={<BankMarkOf bank={shownBank} />}
+                      title={title}
+                      detail={digits}
+                      value={balance ?? (isReading ? <WordBone className='w-18' /> : '')}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {!connection && <RowRoom count={LIKELY_ROWS} />}
+            {roomLeft > 0 && (
+              <div className='invisible'>
+                <RowRoom count={roomLeft} />
+              </div>
+            )}
+          </div>
+          {isLoadedThisPage ? (
+            <ul role='status' className='mt-5'>
+              {STAGES[state].map(([stage, words]) => (
+                <StageLine key={words} stage={stage}>
+                  {words}
+                </StageLine>
+              ))}
+            </ul>
+          ) : (
+            <StageBones />
+          )}
+        </>
+      )}
+    </StepPage>
+  );
+}
+
+function RowRoom({count}: {count: number}) {
+  return (
+    <div className='divide-y divide-transparent'>
+      {Array.from({length: count}, (_, index) => (
+        <RowBones key={index} count={1} largeMark />
+      ))}
+    </div>
+  );
+}
+
+function StageBones() {
+  return (
+    <div aria-hidden className='mt-5'>
+      {['w-28', 'w-36', 'w-44'].map((width) => (
+        <div key={width} className={STAGE_LINE}>
+          <LineBone className='size-glyph' />
+          <WordBone className={width} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function accountRows({bankAccounts}: BankConnection) {
+  const names = accountNames(realAccountNames(bankAccounts), areAmountsHidden());
+  return bankAccounts.map((account) => ({
+    id: account.id,
+    title: names.get(account.id),
+    digits: besideName(names.get(account.id) ?? '', [lastDigits(account)]),
+    balance:
+      account.currentBalanceAmount === null
+        ? null
+        : formatMoney(account.currentBalanceAmount, account.currency),
+  }));
+}

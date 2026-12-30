@@ -5,6 +5,7 @@ import ms from 'ms';
 import type {EmailJobData} from '@core/email/email.service';
 import {EMAIL_QUEUE} from '@core/queue/queue.constants';
 import {Account} from '@modules/account/account.entity';
+import {AfterAnswerService} from '@modules/auth/services/after-answer.service';
 
 import {getApp} from '../setup/e2e.setup';
 import {MailpitMessageSummaryResponse, MailpitResponse} from '../types/mailpit';
@@ -17,14 +18,23 @@ const PENDING_EMAIL_STATES = ['waiting', 'active', 'delayed', 'prioritized', 'wa
 
 const SLOW_EMAIL_QUEUE_MS = 1_000;
 
+export const FIREFOX_ON_LINUX = 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0';
+export const CHROME_ON_WINDOWS =
+	'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
+export const UNKNOWN_BROWSER = 'ExampleClient/1.0 (X11; Linux x86_64)';
+export const SECURITY_EMAIL_TIME_ZONE = 'Asia/Kathmandu';
+
 const isEmpty = (counts: Record<string, number>) => Object.values(counts).every((count) => count === 0);
 
 /** Mailpit: derives the plain-text part from the HTML. */
 const emailFooterText = (webUrl: string) =>
-	`Wisp sent this email about your account. Questions? Email support@wispmoney.com.
+	`Wisp sent this email about your account. Questions? Write to support@wispmoney.com.
 Wisp's official addresses ( ${webUrl}/help#official-addresses )`;
 
 const expiresIn = (expiration: string) => ms(ms(expiration as ms.StringValue), {long: true});
+
+const RESET_PASSWORD_ADVICE =
+	"If this wasn't you, reset your password from the login page. That logs out all your devices, and your access tokens stop working.";
 
 export class EmailUtils {
 	static async clearEmails(apiUrl: string) {
@@ -45,6 +55,21 @@ export class EmailUtils {
 		return (await this.messagesTo(recipientEmail, apiUrl)).reverse();
 	}
 
+	static async expectSeparateConversationsWithoutAutoReplies(messages: {ID: string}[], apiUrl: string) {
+		const headers = await Promise.all(messages.map((message) => this.headersOf(message, apiUrl)));
+		for (const header of headers) {
+			expect(header['References']).toEqual([expect.stringMatching(/^<[^<>\s]+@[^<>\s]+>$/)]);
+			expect(header['Auto-Submitted']).toEqual(['auto-generated']);
+			expect(header['X-Auto-Response-Suppress']).toEqual(['OOF, AutoReply']);
+		}
+		expect(new Set(headers.map((header) => header['References'][0])).size).toBe(messages.length);
+	}
+
+	private static async headersOf(message: {ID: string}, apiUrl: string) {
+		const res = await fetch(`${apiUrl}/api/v1/message/${message.ID}/headers`);
+		return (await res.json()) as Record<string, string[]>;
+	}
+
 	private static async messagesTo(recipientEmail: string, apiUrl: string) {
 		await this.waitForEmailQueue();
 		const res = await fetch(`${apiUrl}/api/v1/messages`);
@@ -55,6 +80,7 @@ export class EmailUtils {
 	}
 
 	private static async waitForEmailQueue() {
+		await getApp().get(AfterAnswerService).settled();
 		const queue = getApp().get<Queue<EmailJobData>>(getQueueToken(EMAIL_QUEUE));
 		const startedAt = Date.now();
 		let reported = false;
@@ -103,7 +129,7 @@ export class EmailUtils {
 
 	static extractCode(body?: string) {
 		if (!body) return '';
-		const pattern = new RegExp(`You can also enter the code below.?\\s*(${SIX_DIGIT_REGEX.source})`, 'i');
+		const pattern = new RegExp(`^(${SIX_DIGIT_REGEX.source})\\s*$`, 'm');
 		const match = body.match(pattern);
 		return match ? match[1] : '';
 	}
@@ -126,18 +152,22 @@ export class EmailUtils {
 		return cleaned.trim();
 	}
 
-	static getWelcomeEmailBody(
-		email: Account['email'],
-		name: Account['name'],
-		webUrl: string,
-		code: string,
-		expiration: string,
-	) {
-		return `Welcome to Wisp${name ? `, ${name}` : ''}
-Confirm your email address to finish signing up.
+	static expectMomentLineSince(text: string | undefined, since: number, browser: string | null) {
+		const moment = /^This happened on (.+) GMT\+5:45\b/m;
+		expect(this.normalizeEmailText(text)).toMatch(moment);
+		const time = moment.exec(this.normalizeEmailText(text))![1];
+		const at = Date.parse(`${time.replace(' at ', ' ')} GMT+0545`);
+		expect(at).toBeGreaterThan(since - 60_000);
+		expect(at).toBeLessThanOrEqual(Date.now());
+		return `This happened on ${time} GMT+5:45${browser ? ` in ${browser}` : ''}.`;
+	}
+
+	static getWelcomeEmailBody(email: Account['email'], webUrl: string, code: string, expiration: string) {
+		return `Confirm your email
+Use the button, or enter the code below it, to finish signing up.
 Confirm email ( ${webUrl}/verify-email?email=${encodeURIComponent(email)}&code=${code} )
-The link and code expire in ${expiresIn(expiration)}. You can also enter the code below.
 ${code}
+The link and code expire in ${expiresIn(expiration)}.
 If you didn't sign up for Wisp, you can ignore this email.
 ${emailFooterText(webUrl)}`;
 	}
@@ -160,29 +190,44 @@ If you didn't ask for this, you can ignore this email.
 ${emailFooterText(webUrl)}`;
 	}
 
-	static getPasswordChangedBody(email: Account['email'], webUrl: string) {
+	static getPasswordChangedBody(email: Account['email'], webUrl: string, moment: string) {
 		return `Your Wisp password was changed
 The password for ${email} was changed, and your other devices were logged out.
-If you didn't make this change, reset your password and email support@wispmoney.com right away.
+${moment}
+${RESET_PASSWORD_ADVICE}
 ${emailFooterText(webUrl)}`;
 	}
 
-	static getTwoFactorTurnedOffBody(email: Account['email'], webUrl: string) {
+	static getTwoFactorTurnedOffBody(email: Account['email'], webUrl: string, moment: string) {
 		return `Two-factor authentication was turned off
 Logging in to ${email} now asks only for the password.
-If you didn't make this change, reset your password and email support@wispmoney.com right away.
+${moment}
+${RESET_PASSWORD_ADVICE}
 ${emailFooterText(webUrl)}`;
 	}
 
-	static getEmailChangedBody(
-		name: Account['name'],
-		oldEmail: Account['email'],
-		newEmail: Account['email'],
-		webUrl: string,
-	) {
-		return `Your Wisp email was changed, ${name}
+	static getTwoFactorTurnedOnBody(email: Account['email'], webUrl: string, moment: string) {
+		return `Two-factor authentication was turned on
+Logging in to ${email} now asks for a code as well as the password.
+${moment}
+If this wasn't you, reset your password from the login page, then email support@wispmoney.com to turn it off.
+${emailFooterText(webUrl)}`;
+	}
+
+	static getAccessTokenCreatedBody(name: string, expiry: string, webUrl: string, moment: string) {
+		return `An access token was created
+The access token ${name} can read your accounts, transactions and tags, but can't change anything. ${expiry}
+${moment}
+View access tokens ( ${webUrl}/settings/integrations )
+${RESET_PASSWORD_ADVICE}
+${emailFooterText(webUrl)}`;
+	}
+
+	static getEmailChangedBody(oldEmail: Account['email'], newEmail: Account['email'], webUrl: string, moment: string) {
+		return `Your Wisp email was changed
 You now log in with ${newEmail} instead of ${oldEmail}.
-If you didn't make this change, reset your password and email support@wispmoney.com right away.
+${moment}
+If this wasn't you, email support@wispmoney.com.
 ${emailFooterText(webUrl)}`;
 	}
 
@@ -197,9 +242,9 @@ ${emailFooterText(webUrl)}`;
 	}
 
 	static getEmailChangeAttemptBody(email: Account['email'], webUrl: string) {
-		return `Someone tried to use your email
-Someone tried to change the email on another Wisp account to ${email}. That email belongs to your account. Nothing changed.
-You don't need to do anything.
+		return `This email already has a Wisp account
+Someone tried to change another Wisp account's email to ${email}. It already belongs to your account, so nothing changed.
+If it was you, use a different email for the other account. If it wasn't, you can ignore this email.
 ${emailFooterText(webUrl)}`;
 	}
 }

@@ -1,44 +1,21 @@
-import {
-  type ReactNode,
-  useContext,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import {type ReactNode, useContext, useLayoutEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 
 import {useHasPhoneFrame} from '@/hooks/use-has-phone-frame';
 
-import {
-  BottomSlotContext,
-  SetBottomSlotContext,
-  SetTopSlotContext,
-  type Slot,
-  TopSlotContext,
-} from './phone-frame-slots';
+import {PHONE_HEADER} from './phone-frame-look';
+import {SetTopSlotContext, type Slot, TopSlotContext} from './phone-frame-slots';
 
 export function PhoneFrameProvider({children}: {children: ReactNode}) {
   const [top, setTop] = useState<HTMLElement | null>(null);
-  const [bottom, setBottom] = useState<HTMLElement | null>(null);
   return (
     <SetTopSlotContext.Provider value={setTop}>
-      <SetBottomSlotContext.Provider value={setBottom}>
-        <TopSlotContext.Provider value={top}>
-          <BottomSlotContext.Provider value={bottom}>{children}</BottomSlotContext.Provider>
-        </TopSlotContext.Provider>
-      </SetBottomSlotContext.Provider>
+      <TopSlotContext.Provider value={top}>{children}</TopSlotContext.Provider>
     </SetTopSlotContext.Provider>
   );
 }
 
-const SHORT = window.matchMedia('(max-height: 30rem)');
-const subscribeToShort = (onChange: () => void) => {
-  SHORT.addEventListener('change', onChange);
-  return () => SHORT.removeEventListener('change', onChange);
-};
-
-function Held({framed, slot, children}: {framed: boolean; slot: Slot; children: ReactNode}) {
+export function Held({framed, slot, children}: {framed: boolean; slot: Slot; children: ReactNode}) {
   const place = useRef<HTMLDivElement>(null);
   const [host] = useState(() => {
     const element = document.createElement('div');
@@ -73,18 +50,10 @@ export function PhoneFrameTop({children}: {children: ReactNode}) {
   );
 }
 
-export function PhoneFrameBottom({
-  inFlow = false,
-  children,
-}: {
-  inFlow?: boolean;
-  children: ReactNode;
-}) {
-  const short = useSyncExternalStore(subscribeToShort, () => SHORT.matches);
-  const framed = useHasPhoneFrame() && !short && !inFlow;
+export function AppPhoneHeader() {
   return (
-    <Held framed={framed} slot={useContext(BottomSlotContext)}>
-      {children}
-    </Held>
+    <header data-testid='app-phone-header' className={PHONE_HEADER}>
+      <div ref={useContext(SetTopSlotContext)} data-frame-slot='' className='contents' />
+    </header>
   );
 }

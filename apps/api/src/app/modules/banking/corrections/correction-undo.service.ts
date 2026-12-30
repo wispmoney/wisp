@@ -1,6 +1,6 @@
 import {InjectQueue} from '@nestjs/bullmq';
 import {Injectable, Logger, OnModuleInit} from '@nestjs/common';
-import type {BankTransactionUndoResult} from '@wisp/contracts';
+import {BANK_TRANSACTION_UNDO_WINDOW_MS, type BankTransactionUndoResult} from '@wisp/contracts';
 import {Queue} from 'bullmq';
 import {DataSource, EntityManager, IsNull, LessThanOrEqual, Not} from 'typeorm';
 
@@ -25,7 +25,6 @@ import {createOwnerScopedQuery} from '../transactions/bank-transaction-filters';
 import {
 	type Correction,
 	REFERENCE_KEPT_MS,
-	UNDO_WINDOW_MS,
 	findCorrection,
 	lockOwnedTransactions,
 	lockOwnerCorrections,
@@ -148,7 +147,7 @@ export class CorrectionUndoService implements OnModuleInit {
 	}
 
 	async deleteOld(): Promise<void> {
-		const pastHour = new Date(this.clock.now().getTime() - UNDO_WINDOW_MS);
+		const pastHour = new Date(this.clock.now().getTime() - BANK_TRANSACTION_UNDO_WINDOW_MS);
 		await this.dataSource
 			.createQueryBuilder()
 			.delete()

@@ -4,10 +4,9 @@ import {passwordReauthRequestSchema} from './auth.js';
 import {trimmedText} from './request-fields.js';
 
 /** Days a new personal access token lives; null keeps it until revoked. */
-export const PERSONAL_ACCESS_TOKEN_LIFETIMES = [30, 90, 365] as const;
+const PERSONAL_ACCESS_TOKEN_LIFETIMES = [30, 90, 365] as const;
 
-export const PERSONAL_ACCESS_TOKEN_SCOPES = ['read'] as const;
-export type PersonalAccessTokenScope = (typeof PERSONAL_ACCESS_TOKEN_SCOPES)[number];
+export type PersonalAccessTokenScope = 'read';
 
 /** One entry of `GET /personal-access-tokens`. */
 export type PersonalAccessToken = {
@@ -44,7 +43,8 @@ export type PersonalAccessTokenErrorCode =
 	'access_token_not_found' | 'access_token_refused' | 'access_token_not_allowed';
 
 export const PERSONAL_ACCESS_TOKEN_ERROR_MESSAGES: Record<PersonalAccessTokenErrorCode, string> = {
-	access_token_not_found: "Couldn't find this access token. It may already be revoked.",
-	access_token_refused: 'This needs a working Wisp access token. Create one in Settings › Integrations.',
-	access_token_not_allowed: "Access tokens can't do this. They can only read some of your data.",
+	access_token_not_found: "Couldn't find this access token. It may already be deleted.",
+	access_token_refused: 'This needs a working Wisp access token. Create one in Settings › Connected apps.',
+	access_token_not_allowed:
+		"Access tokens can't do this. They can read your accounts, transactions and tags, but can't change anything.",
 };

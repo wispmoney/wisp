@@ -5,10 +5,9 @@ import {
   API_URL,
   expect,
   filterPanel,
-  securitySettings,
+  loginSettings,
   sidebar,
   test,
-  transactionDetails,
   transactionRow,
 } from '../../fixtures';
 import {
@@ -25,12 +24,15 @@ import {
   type SavedData,
   flushPersistence,
   offlineStatus,
+  outdatedStatus,
   readSavedData,
   refocus,
   unreachableHeading,
   waitForOfflineShell,
 } from '../../utils/saved-data';
 import {countAfterToasts, toasts} from '../../utils/toasts';
+import {saveNote} from '../../utils/transaction-details';
+import {LOGIN_PAGE} from '../../utils/url';
 
 const COFFEE: TestBankDataRequest = {
   accounts: [
@@ -173,7 +175,7 @@ test.describe('saved app', () => {
     await expect(page.getByText('Coffee shop')).toBeVisible();
   });
 
-  test('opened offline, bank accounts that never loaded keep their error until they load on reconnect', async ({
+  test('opened offline, bank accounts that never loaded show as loading once Wisp answers again', async ({
     page,
     bankData,
   }) => {
@@ -189,7 +191,7 @@ test.describe('saved app', () => {
     }
     await page.reload();
     await expect(offlineStatus(page)).toBeVisible();
-    const filters = await filterPanel(page).open('Bank accounts');
+    const filters = await filterPanel(page).open('Account');
     const failure = filters.getByRole('alert').getByRole('heading');
     await expect(failure).toBeVisible();
 
@@ -197,11 +199,39 @@ test.describe('saved app', () => {
     try {
       unavailable = false;
       await expect.poll(() => releaseRead.held.length, {timeout: 15000}).toBeGreaterThan(0);
-      await expect(failure).toHaveText("Couldn't load bank accounts");
+      await expect(filters.getByText('Loading accounts…')).toBeVisible();
+      await expect(filters.getByRole('alert')).toHaveCount(0);
     } finally {
       releaseRead();
     }
-    await expect(filters.getByRole('option', {name: /Secondary spending/})).toBeVisible();
+    await expect(filters.getByRole('button', {name: /Secondary spending/})).toBeVisible();
+  });
+
+  test('transactions opened offline with nothing saved show their loading rows as soon as the device is back online', async ({
+    page,
+    context,
+    bankData,
+  }) => {
+    test.setTimeout(25000);
+    await bankData(COFFEE);
+    await page.goto('/');
+    await waitForOfflineShell(page);
+    await context.setOffline(true);
+    await sidebar(page)
+      .navigation.getByRole('link', {name: /^Transactions/})
+      .click();
+    const main = page.getByRole('main');
+    await expect(main.getByRole('alert')).toContainText("You're offline");
+    const releaseList = await holdRequests(page, `${API_URL}/bank-transactions?**`);
+    try {
+      await context.setOffline(false);
+      await expect.poll(() => releaseList.held.length, {timeout: 15000}).toBeGreaterThan(0);
+      await expect(main.getByText('Loading transactions')).toBeAttached();
+      await expect(main.getByRole('alert')).toHaveCount(0);
+    } finally {
+      releaseList();
+    }
+    await expect(page.getByText('Coffee shop')).toBeVisible();
   });
 
   test('keeps loaded bank connections visible when a refresh fails and Wisp stops answering', async ({
@@ -222,17 +252,46 @@ test.describe('saved app', () => {
     await expect(page.getByText("Couldn't load accounts")).toBeHidden();
   });
 
-  test('reports a failed refresh when Wisp answers with an error', async ({page, bankData}) => {
+  test('stays online when the connection comes back before the check whether Wisp answers has failed', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(COFFEE);
+    const requests = await syncingThenFailing(page, (route) => route.abort('failed'));
+    const check = await holdRequests(page, `${API_URL}/health`, {
+      times: 1,
+      then: (route) => route.abort('failed'),
+    });
+    await page.clock.install();
+    await page.goto('/accounts');
+    await expect(page.getByRole('region', {name: 'ABN AMRO'})).toBeVisible();
+    await page.clock.runFor(5_000);
+    await expect.poll(requests).toBeGreaterThan(1);
+    await expect.poll(() => check.held.length).toBe(1);
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    const answered = page.waitForResponse(`${API_URL}/health`);
+    check();
+    await answered;
+    await expect(outdatedStatus(page)).toBeVisible();
+    await expect(offlineStatus(page)).toBeHidden();
+  });
+
+  test('keeps loaded accounts and says they are older when Wisp answers a refresh with an error', async ({
+    page,
+    bankData,
+  }) => {
     await bankData(COFFEE);
     const requests = await syncingThenFailing(page, (route) =>
       fulfillError(route, 503, 'Unavailable'),
     );
     await page.clock.install();
     await page.goto('/accounts');
-    await expect(page.getByRole('region', {name: 'ABN AMRO'})).toBeVisible();
+    const bank = page.getByRole('region', {name: 'ABN AMRO'});
+    await expect(bank).toBeVisible();
     await page.clock.runFor(5_000);
     await expect.poll(requests).toBeGreaterThan(1);
-    await expect(page.getByRole('heading', {name: "Couldn't load accounts"})).toBeVisible();
+    await expect(outdatedStatus(page)).toBeVisible();
+    await expect(bank).toBeVisible();
     await expect(offlineStatus(page)).toBeHidden();
   });
 
@@ -250,7 +309,7 @@ test.describe('saved app', () => {
       expect(requestsTo('/bank-connections')).toBeLessThanOrEqual(8);
 
       await page.goto('/transactions');
-      const filters = await filterPanel(page).open('Bank accounts');
+      const filters = await filterPanel(page).open('Account');
       await expect
         .poll(async () => {
           await page.clock.runFor(1000);
@@ -258,24 +317,27 @@ test.describe('saved app', () => {
         })
         .toEqual(["Couldn't load bank accounts"]);
       await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
       await expect(filters).toBeHidden();
       await transactionRow(page, 'Coffee shop').open.click();
-      const {root: details, note} = transactionDetails(page);
-      await note.fill('With a friend');
-      await note.blur();
-      await expect(details.getByRole('status').filter({hasText: 'Saved'})).toBeVisible();
+      await saveNote(page, 'With a friend');
       await expect(offlineStatus(page)).toBeHidden();
     });
 
-    test('a refresh of loaded accounts that fails says so', async ({page, bankData}) => {
+    test('a refresh of loaded accounts that fails keeps them and says they are older', async ({
+      page,
+      bankData,
+    }) => {
       await bankData(COFFEE);
       const requests = await syncingThenFailing(page, (route) => route.abort('failed'));
       await page.clock.install();
       await page.goto('/accounts');
-      await expect(page.getByRole('region', {name: 'ABN AMRO'})).toBeVisible();
+      const bank = page.getByRole('region', {name: 'ABN AMRO'});
+      await expect(bank).toBeVisible();
       await page.clock.runFor(5_000);
       await expect.poll(requests).toBeGreaterThan(1);
-      await expect(page.getByRole('heading', {name: "Couldn't load accounts"})).toBeVisible();
+      await expect(outdatedStatus(page)).toBeVisible();
+      await expect(bank).toBeVisible();
       await expect(offlineStatus(page)).toBeHidden();
     });
 
@@ -321,30 +383,33 @@ test.describe('saved app', () => {
         if (request.url() === `${API_URL}/bank-connections`) connectionRequests++;
       });
       await page.goto('/transactions');
-      const filters = await filterPanel(page).open('Bank accounts');
-      const chip = page.getByRole('button', {name: /^Remove filter: .*Daily spending/});
-      await filters.getByRole('option', {name: /Daily spending/}).click();
+      const filters = await filterPanel(page).open('Account');
+      const chip = page.getByRole('button', {name: /^Remove account, .*Daily spending/});
+      const accountChoice = (name: RegExp, pressed: boolean) =>
+        filters.getByRole('button', {name, pressed});
+      await accountChoice(/Daily spending/, false).click();
+      await filterPanel(page).close();
       await expect(page).toHaveURL(/bankAccountIds/);
       await expect(chip).toBeVisible();
-      await page.keyboard.press('Escape');
-      await expect(filters).toBeHidden();
       const loadedRequests = connectionRequests;
 
       await stopAnswering(page);
       await expect.poll(() => failedRequests).toContain('/bank-connections');
       await expect(offlineStatus(page)).toBeVisible();
-      await filterPanel(page).open('Bank accounts');
-      await expect(chip).toBeVisible();
-      await expect(filters.getByRole('option', {name: /Secondary spending/})).toBeVisible();
+      await filterPanel(page).open('Account');
+      await expect(accountChoice(/Daily spending/, true)).toBeVisible();
+      await expect(accountChoice(/Secondary spending/, false)).toBeVisible();
+      await page.keyboard.press('Escape');
       await page.keyboard.press('Escape');
       await expect(filters).toBeHidden();
+      await expect(chip).toBeVisible();
 
       await restoreConnection(page);
       await expect(offlineStatus(page)).toBeHidden({timeout: 15000});
       await expect.poll(() => connectionRequests).toBeGreaterThan(loadedRequests);
-      await filterPanel(page).open('Bank accounts');
-      await expect(chip).toBeVisible();
-      await expect(filters.getByRole('option', {name: /Secondary spending/})).toBeVisible();
+      await filterPanel(page).open('Account');
+      await expect(accountChoice(/Daily spending/, true)).toBeVisible();
+      await expect(accountChoice(/Secondary spending/, false)).toBeVisible();
     });
 
     test('says the bank accounts could not load, with no options, when they never loaded', async ({
@@ -357,11 +422,11 @@ test.describe('saved app', () => {
       await expect(page.getByText('Coffee shop')).toBeVisible();
       await stopAnswering(page);
       await expect(offlineStatus(page)).toBeVisible();
-      const filters = await filterPanel(page).open('Bank accounts');
+      const filters = await filterPanel(page).open('Account');
       await expect(filters.getByRole('alert').getByRole('heading')).toHaveText(
         "Couldn't load bank accounts",
       );
-      await expect(filters.getByRole('option')).toHaveCount(0);
+      await expect(filters.locator('[aria-pressed]')).toHaveCount(0);
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
     });
 
@@ -373,17 +438,18 @@ test.describe('saved app', () => {
       let failing = false;
       await bankConnectionsFailWhen(page, () => failing);
       await page.goto('/transactions');
-      const filters = await filterPanel(page).open('Bank accounts');
-      await expect(filters.getByRole('option', {name: /Secondary spending/})).toBeVisible();
+      const filters = await filterPanel(page).open('Account');
+      await expect(filters.getByRole('button', {name: /Secondary spending/})).toBeVisible();
 
       failing = true;
       await refocus(page);
       await expect(filters.getByRole('alert').getByRole('heading')).toHaveText(
         "Couldn't load bank accounts",
       );
-      await expect(filters.getByRole('alert')).toContainText(/503 · \d{2}:\d{2}/);
       await expect(offlineStatus(page)).toBeHidden();
-      expect(await countAfterToasts(page, page.getByText('The server had an error.'))).toBe(1);
+      expect(
+        await countAfterToasts(page, page.getByText('Something went wrong on our side.')),
+      ).toBe(1);
     });
   });
 
@@ -412,7 +478,7 @@ test.describe('saved app', () => {
     expect(
       saved?.clientState.queries.filter((query) => query.state.dataUpdatedAt <= savedAt) ?? [],
     ).toEqual([]);
-    await expect(online).not.toHaveURL(/\/login$/);
+    await expect(online).not.toHaveURL(LOGIN_PAGE);
     await expect(sidebar(online).navigation).toBeVisible();
     await expect(offlineStatus(online)).toBeHidden();
   });
@@ -424,7 +490,7 @@ test.describe('saved app', () => {
   }) => {
     await bankData(COFFEE);
     await saveTransactions(page);
-    await page.evaluate((key) => {
+    await page.addInitScript((key) => {
       const cache = JSON.parse(localStorage.getItem(key)!) as SavedData;
       for (const query of cache.clientState.queries)
         query.state.dataUpdatedAt = Date.now() - 25 * 60 * 60 * 1000;
@@ -434,6 +500,20 @@ test.describe('saved app', () => {
     await page.reload();
     await expect(unreachableHeading(page)).toBeVisible();
     await expect(page.getByText('Coffee shop')).toBeHidden();
+  });
+
+  test('data saved by another version of Wisp is not opened', async ({page, context, bankData}) => {
+    await bankData(COFFEE);
+    await saveTransactions(page);
+    await page.addInitScript((key) => {
+      const cache = JSON.parse(localStorage.getItem(key)!) as SavedData;
+      localStorage.setItem(key, JSON.stringify({...cache, buster: 'another-version'}));
+    }, SAVED_DATA_KEY);
+    await context.setOffline(true);
+    await page.reload();
+    await expect(unreachableHeading(page)).toBeVisible();
+    await expect(page.getByText('Coffee shop')).toBeHidden();
+    expect(await readSavedData(page)).toBe(null);
   });
 
   test('does not cache API responses, session identifiers or arbitrary resources in the shell', async ({
@@ -447,8 +527,8 @@ test.describe('saved app', () => {
     page.on('response', (response) => {
       if (response.url().endsWith('/auth/sessions')) sessionsLoadedAt = Date.now();
     });
-    await page.goto('/settings/security');
-    await expect(securitySettings(page).thisDevice).toBeVisible();
+    await page.goto('/settings/login');
+    await expect(loginSettings(page).thisDevice).toBeVisible();
     await expect
       .poll(async () => ((await readSavedData(page))?.timestamp ?? 0) > sessionsLoadedAt)
       .toBe(true);
@@ -468,6 +548,7 @@ test.describe('saved app', () => {
           path !== '/index.html' &&
           path !== '/manifest.webmanifest' &&
           path !== '/browser-check.js' &&
+          path !== '/first-theme.js' &&
           !path.startsWith('/assets/') &&
           !/\.(png|svg|ico)$/.test(path),
       ),

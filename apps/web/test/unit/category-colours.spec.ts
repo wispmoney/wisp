@@ -12,14 +12,15 @@ import {
 import {expect, test} from 'vitest';
 
 import {BANK_TRANSACTION_CATEGORY_META} from '../../src/features/banking/utils/bank-transaction-category-meta';
-import {oklab, resolve} from '../utils/theme-css';
+import {type Theme, designColour, oklab} from '../utils/theme-css';
 
 const CATEGORIES = BANK_TRANSACTION_CATEGORIES.filter((category) => category !== 'NEEDS_REVIEW');
 
-function colourOf(category: (typeof CATEGORIES)[number], theme: 'light' | 'dark') {
-  const reference = BANK_TRANSACTION_CATEGORY_META[category].color.match(/^var\((--[\w-]+)\)$/);
+function colourOf(category: (typeof CATEGORIES)[number], theme: Theme) {
+  const reference =
+    BANK_TRANSACTION_CATEGORY_META[category].color?.match(/^var\(--color-([\w-]+)\)$/);
   if (!reference) throw new Error(`${category} names no colour variable`);
-  return resolve(reference[1], theme);
+  return designColour(reference[1], {theme, wide: false});
 }
 
 const difference = (a: string, b: string) => Math.hypot(...oklab(a).map((v, i) => v - oklab(b)[i]));

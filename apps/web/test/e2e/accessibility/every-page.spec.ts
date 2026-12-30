@@ -5,9 +5,8 @@ import type {
   TestBankDataRequest,
   TestBankDataResponse,
 } from '@wisp/contracts';
-import {readFileSync} from 'node:fs';
 
-import {HOME_NOW, homeBankData, paid} from '../../data/home-bank-data.data';
+import {HOME_NOW, homeBankData, paid, withIbans} from '../../data/home-bank-data.data';
 import {createOperatorStats} from '../../data/operator.data';
 import {withRows} from '../../data/spending-bank-data.data';
 import {
@@ -22,13 +21,17 @@ import {
 } from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {mockApi} from '../../utils/api-mocks';
+import {expectNoAmounts, hideAmountsElsewhere} from '../../utils/hidden-amounts';
 import {expectLoaded} from '../../utils/layout';
+import {expectPointers} from '../../utils/mouse-pointer';
 import {signInAsOperator} from '../../utils/operator';
+import {routerPaths} from '../../utils/router-paths';
 
 type Visit = {url: string; ready: Locator[]};
 
 type PageScan = {
   route: string;
+  showing?: string;
   width?: number;
   visit: (page: Page) => Promise<Visit>;
 };
@@ -43,10 +46,12 @@ async function signUpWithHistory(page: Page) {
   const account = await signUp(page);
   await page.clock.setFixedTime(HOME_NOW);
   const response = await page.request.post(`${API_URL}/test-data/bank-connections`, {
-    data: withRows(homeBankData(), {
-      ...paid('2026-10-30', '-35.00', 'Example Bookshop', 'SHOPPING'),
-      tags: [{name: 'Example trip', color: 'blue'}],
-    }) satisfies TestBankDataRequest,
+    data: withIbans(
+      withRows(homeBankData(), {
+        ...paid('2026-10-30', '-35.00', 'Example Bookshop', 'SHOPPING'),
+        tags: [{name: 'Example trip', color: 'blue'}],
+      }),
+    ) satisfies TestBankDataRequest,
     headers: APP_ORIGIN_HEADERS,
   });
   expect(response.status()).toBe(201);
@@ -82,32 +87,39 @@ const PAGES: PageScan[] = [
     ]),
   },
   {
-    route: '/insights/',
-    visit: withHistory('/insights?period=2026-10', (page) => [
+    route: '/trends/',
+    visit: withHistory('/trends?period=2026-10-01', (page) => [
       page.getByRole('region', {name: 'By category'}).getByRole('link').first(),
     ]),
   },
   {
-    route: '/insights/categories/$category',
-    visit: withHistory('/insights/categories/SHOPPING?period=all', (page) => [
-      page.getByRole('link', {name: /^Example Bookshop/}),
+    route: '/trends/categories/$category',
+    visit: withHistory('/trends/categories/SHOPPING?span=all', (page) => [
+      page
+        .getByRole('region', {name: 'Top merchants'})
+        .getByRole('link', {name: /^Example Bookshop/}),
+      page
+        .getByRole('region', {name: 'Transactions'})
+        .getByRole('link', {name: /^Example Bookshop/}),
     ]),
   },
   {
-    route: '/recurring/',
-    visit: withHistory('/recurring', (page) => [page.getByRole('radiogroup', {name: 'Show'})]),
+    route: '/upcoming/',
+    visit: withHistory('/upcoming', (page) => [page.getByRole('group', {name: 'Payment days'})]),
   },
   {
     route: '/accounts/',
     visit: withHistory('/accounts', (page) => [accountsPage(page).accounts.first()]),
   },
   {
-    route: '/accounts/$accountId',
+    route: '/accounts/',
+    showing: ' with an account open',
     visit: async (page) => {
       const {bankAccountId} = await signUpWithHistory(page);
+      const accounts = accountsPage(page);
       return {
-        url: `/accounts/${bankAccountId}`,
-        ready: [accountsPage(page).panel.getByRole('radiogroup', {name: 'Balance range'})],
+        url: `/accounts?accountId=${bankAccountId}`,
+        ready: [accounts.balanceRange(accounts.panel)],
       };
     },
   },
@@ -115,44 +127,33 @@ const PAGES: PageScan[] = [
   {
     route: '/settings/',
     width: 390,
-    visit: withHistory('/settings', (page) => [page.getByRole('link', {name: 'Profile'})]),
+    visit: withHistory('/settings', (page) => [page.getByRole('link', {name: 'Preferences'})]),
   },
   {
-    route: '/settings/profile/',
+    route: '/settings/preferences/',
+    visit: withHistory('/settings/preferences', (page) => [
+      page.getByRole('switch', {name: 'Categorize with AI'}),
+    ]),
+  },
+  {
+    route: '/settings/login/',
     visit: async (page) => {
       const account = await signUp(page);
       return {
-        url: '/settings/profile',
-        ready: [page.getByText(account.email, {exact: true})],
+        url: '/settings/login',
+        ready: [
+          page.getByText(account.email, {exact: true}),
+          page.getByText('This device', {exact: true}),
+        ],
       };
     },
   },
   {
-    route: '/settings/security/',
-    visit: withHistory('/settings/security', (page) => [
-      page.getByText('This device', {exact: true}),
-    ]),
-  },
-  {route: '/settings/appearance/', visit: withHistory('/settings/appearance')},
-  {
     route: '/settings/notifications/',
     visit: withHistory('/settings/notifications', (page) => [
-      page.getByText("This server isn't set up to send notifications."),
+      page.getByText("Notifications aren't available yet."),
       page.getByRole('heading', {name: 'Emails'}),
     ]),
-  },
-  {
-    route: '/settings/categories/',
-    visit: withHistory('/settings/categories', (page) => [
-      page
-        .getByRole('region', {name: 'Transactions per category'})
-        .getByRole('listitem')
-        .filter({hasText: /^Shopping\s*\d+$/}),
-    ]),
-  },
-  {
-    route: '/settings/tags/',
-    visit: withHistory('/settings/tags', (page) => [page.getByText('Example trip')]),
   },
   {
     route: '/settings/data/',
@@ -176,6 +177,12 @@ const PAGES: PageScan[] = [
     },
   },
   {
+    route: '/add-data',
+    visit: withHistory('/add-data', (page) => [
+      page.getByRole('button', {name: /^Connect a bank/}),
+    ]),
+  },
+  {
     route: '/stats/',
     visit: async (page) => {
       await signUp(page);
@@ -197,39 +204,27 @@ const PAGES: PageScan[] = [
   {route: '/reset-password', visit: signedOut('/reset-password')},
   {
     route: '/reminder-off',
-    visit: async (page) => {
-      // eslint-disable-next-line wisp-playwright/mock-helper -- the code arrives only in a reminder email
-      await page.route(`${API_URL}/import-reminders/unsubscribe`, (route) =>
-        route.fulfill({status: 204}),
-      );
-      return {
+    visit: (page) =>
+      Promise.resolve({
         url: '/reminder-off#example-code',
-        ready: [page.getByText(/^The reminder is off/)],
-      };
-    },
+        ready: [page.getByRole('button', {name: 'Turn off reminder'})],
+      }),
   },
   {route: '/privacy', visit: signedOut('/privacy')},
   {route: '/terms', visit: signedOut('/terms')},
 ];
 
 const NOT_SCANNED: Record<string, string> = {
-  '/settings':
-    'the parent of every Settings address, which opens Settings over a page; scanned with each section',
-  '/settings/account/': 'moves to Settings › Profile',
-  '/bank-connections/': 'moves to Accounts',
-  '/insights/months/$month': 'moves to Insights',
-  '/bank-transactions/': 'moves to Transactions',
-  '/verify-email-change': "sends the link's code and moves to Settings › Profile",
+  '/settings': 'the parent of every Settings address; scanned with each section',
+  '/settings/profile/': 'moves to the tab that holds what the address named',
+  '/settings/appearance/': 'moves to Preferences',
+  '/settings/categorization/': 'moves to Preferences',
+  '/settings/security/': 'moves to Login and security',
+  '/import': 'moves to Add data, at the bank picker',
+  '/verify-email-change': "sends the link's code and moves to Settings › Login and security",
 };
 
 const withoutTrailingSlash = (path: string) => path.replace(/(.)\/$/, '$1');
-
-function routerPaths() {
-  const tree = readFileSync(`${import.meta.dirname}/../../../src/routeTree.gen.ts`, 'utf8');
-  const block = /export interface FileRoutesByFullPath \{([^}]*)\}/.exec(tree);
-  expect(block, 'FileRoutesByFullPath in src/routeTree.gen.ts').not.toBeNull();
-  return [...block![1].matchAll(/^\s*'([^']+)':/gm)].map(([, path]) => path);
-}
 
 test('every route is scanned or has a reason not to be', () => {
   const listed = new Set([...PAGES.map(({route}) => route), ...Object.keys(NOT_SCANNED)]);
@@ -244,11 +239,13 @@ test('every route is scanned or has a reason not to be', () => {
   ).toEqual([]);
 });
 
-for (const {route, width = 1280, visit} of PAGES) {
-  test.describe(`${route}`, () => {
+for (const {route, showing = '', width = 1280, visit} of PAGES) {
+  test.describe(`${route}${showing}`, () => {
     test.use({timezoneId: 'Europe/Amsterdam', viewport: {width, height: 900}});
 
-    test('has no serious or critical accessibility findings', async ({page}) => {
+    test('has no serious or critical accessibility findings, a hand on every working control, and no amount once another tab hides amounts', async ({
+      page,
+    }) => {
       const {url, ready} = await visit(page);
       await page.goto(url);
 
@@ -261,6 +258,31 @@ for (const {route, width = 1280, visit} of PAGES) {
       for (const content of ready) await expect(content).toBeVisible();
       await expectLoaded(page);
       await expectAccessible(page);
+      await expectPointers(page);
+      await hideAmountsElsewhere(page);
+      await expectNoAmounts(page);
     });
   });
 }
+
+test.describe('quick search open', () => {
+  test.use({timezoneId: 'Europe/Amsterdam', viewport: {width: 1280, height: 900}});
+
+  test('has no serious or critical accessibility findings, and a hand on every working control', async ({
+    page,
+  }) => {
+    await signUpWithHistory(page);
+    await page.goto('/');
+    await expect(page.getByRole('heading', {level: 1})).toBeVisible();
+    await expectLoaded(page);
+    await page.keyboard.press('/');
+    const search = page.getByRole('dialog', {name: 'Search', exact: true});
+    await expect(search.getByRole('group', {name: 'Recent transactions'})).toBeVisible();
+    await expectAccessible(page);
+    await page.keyboard.type('s');
+    for (const name of ['Pages', 'Merchants', 'Transactions'])
+      await expect(search.getByRole('group', {name})).toBeVisible();
+    await expectAccessible(page);
+    await expectPointers(page);
+  });
+});

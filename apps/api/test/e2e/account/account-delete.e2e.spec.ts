@@ -18,6 +18,7 @@ import {ACCOUNT_DELETED_EMAIL_SUBJECT} from '@modules/account/account-deletion.s
 import {accountRedisKeys} from '@modules/account/account-redis-keys';
 import {Account} from '@modules/account/account.entity';
 import {signupCodeKey} from '@modules/account/auth-secret-keys';
+import {AfterAnswerService} from '@modules/auth/services/after-answer.service';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
@@ -36,12 +37,14 @@ import {EnableBankingClientError} from '@modules/banking/sync/enable-banking.cli
 import {OPERATOR_ALERT_E2E_EMAIL, enableOperatorAlertsE2e, getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
 import {expectValidationMessage, stopListening} from '../../utils/auth-utils';
 import {BankProvider, authorizeBank, connectBank, mockBankProvider} from '../../utils/bank-provider';
+import {bankRow} from '../../utils/bank-rows';
 import {fetchedTransactions, pendingProviderDeletes, sweepPendingProviderDeletes} from '../../utils/banking-utils';
+import {deadlockOnce} from '../../utils/deadlock';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 import {listenOnLoopback} from '../../utils/http-server';
 import {ORIGIN} from '../../utils/origin';
 import {createOwner} from '../../utils/owner';
-import {holdRow, waitFor, waitForLocks} from '../../utils/wait-utils';
+import {holdRow, rowLock, waitFor, waitForLocks} from '../../utils/wait-utils';
 
 enableOperatorAlertsE2e();
 
@@ -160,7 +163,15 @@ async function insertAccountRows(
 		],
 		[`INSERT INTO "recurring_series_hides" ("accountId", "seriesKey") VALUES ($1, 'example-series')`, [accountId]],
 		[
+			`INSERT INTO "recurring_series_cancellations" ("accountId", "seriesKey", "cancelledOn", "cadence", "amountKind") VALUES ($1, 'example-series', '2026-10-17', 'MONTHLY', 'FIXED')`,
+			[accountId],
+		],
+		[
 			`INSERT INTO "recurring_snapshots" ("accountId", "inputVersion", "rulesVersion", "payload") VALUES ($1, '1', '1', '{}')`,
+			[accountId],
+		],
+		[
+			`INSERT INTO "closed_tasks" ("accountId", "kind", "subjectId", "state", "closedAt") VALUES ($1, 'homeScreen', $1, '{}', now())`,
 			[accountId],
 		],
 		[`INSERT INTO "tags" ("accountId", "name") VALUES ($1, 'Example tag')`, [accountId]],
@@ -389,6 +400,7 @@ describe('AccountController - DELETE /accounts/me', () => {
 				.set('Origin', webOrigin())
 				.send({email})
 				.expect(204);
+			await app.get(AfterAnswerService).settled();
 			expect((await emailQueue.getWaiting()).map(({data}) => data.to)).toEqual([email]);
 
 			await agent.delete('/accounts/me').send({password}).expect(204);
@@ -516,6 +528,23 @@ describe('AccountController - DELETE /accounts/me', () => {
 		expect(await pendingProviderDeletes(app, 'account-delete-closed-first')).toEqual([
 			expect.objectContaining({tries: 0, givenUpAt: null}),
 		]);
+	});
+
+	it('deletes the account after Postgres cancelled the deletion once for a deadlock, closing its bank session once', async () => {
+		const {owner, agent, transactionIds} = await connectBank(provider, {
+			sessionId: 'account-delete-deadlock',
+			accounts: [{transactions: [bankRow('2026-08-11', '-12.00')]}],
+		});
+		deleteSession.mockRejectedValue(new EnableBankingClientError('ASPSP_ERROR', 503));
+
+		await deadlockOnce(
+			{held: rowLock('bank_transactions', transactionIds[0][0]), wanted: rowLock('accounts', owner.id)},
+			() => agent.delete('/accounts/me').send({password: owner.credentials.password}).expect(204),
+		);
+
+		expect(await dataSource.getRepository(Account).countBy({id: owner.id})).toBe(0);
+		expect(deleteSession).toHaveBeenCalledTimes(1);
+		expect(await pendingProviderDeletes(app, 'account-delete-deadlock')).toHaveLength(1);
 	});
 
 	it('gives up a row whose last retry never stored its outcome, without trying it again', async () => {

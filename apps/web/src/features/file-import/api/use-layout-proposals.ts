@@ -1,33 +1,53 @@
 import {queryOptions, useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import type {
+  BankImportCorrectedLayoutProposal,
   BankImportLayout,
   BankImportLayoutProposal,
   ConfirmBankImportLayoutProposalRequest,
+  CorrectBankImportLayoutProposalRequest,
 } from '@wisp/contracts';
 
-import {api} from '@/utils/api';
+import {api, errorCode} from '@/utils/api';
+import {sendOrFind} from '@/utils/unconfirmed-write';
 
 import type {PickedBankId} from '../utils/picked-bank';
 import {bankImportQueryKeys} from './use-bank-imports';
+import {dropForm} from './use-import-files';
 
 export function useProposeLayout() {
   const {mutateAsync} = useMutation({
+    mutationFn: ({file, bankId, signal}: {file: File; bankId: PickedBankId; signal: AbortSignal}) =>
+      api.post<BankImportLayoutProposal>(
+        '/bank-imports/layout-proposals',
+        dropForm({files: [file], bankId}),
+        {signal},
+      ),
+  });
+  return {proposeLayout: mutateAsync};
+}
+
+export function useCorrectLayout() {
+  const {mutateAsync} = useMutation({
     mutationFn: ({
+      proposalId,
       file,
-      bankId,
-      signal,
+      mapping,
     }: {
+      proposalId: string;
       file: File;
-      bankId: PickedBankId;
-      signal: AbortSignal;
+      mapping: CorrectBankImportLayoutProposalRequest;
     }) => {
       const form = new FormData();
       form.append('files', file);
-      if (bankId) form.append('bankId', bankId);
-      return api.post<BankImportLayoutProposal>('/bank-imports/layout-proposals', form, {signal});
+      form.append('mapping', JSON.stringify(mapping));
+      return api.post<BankImportCorrectedLayoutProposal>(
+        `/bank-imports/layout-proposals/${proposalId}/correct`,
+        form,
+        {failsInPlace: true},
+      );
     },
   });
-  return {proposeLayout: mutateAsync};
+  return {correctLayout: mutateAsync};
 }
 
 export function useConfirmLayout() {
@@ -37,27 +57,19 @@ export function useConfirmLayout() {
       proposalId,
       ...request
     }: ConfirmBankImportLayoutProposalRequest & {proposalId: string}) =>
-      api.post<BankImportLayout>(`/bank-imports/layout-proposals/${proposalId}/confirm`, request),
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({queryKey: bankImportQueryKeys.layouts}),
-        queryClient.invalidateQueries({queryKey: bankImportQueryKeys.banks, refetchType: 'none'}),
-      ]),
+      api.post<BankImportLayout>(`/bank-imports/layout-proposals/${proposalId}/confirm`, request, {
+        failsInPlace: true,
+      }),
+    onSuccess: () => queryClient.invalidateQueries({queryKey: bankImportQueryKeys.layouts}),
   });
   return {confirmLayout: mutateAsync};
 }
 
-export function useRejectLayout() {
-  const {mutateAsync} = useMutation({
-    mutationFn: (proposalId: string) =>
-      api.post<null>(`/bank-imports/layout-proposals/${proposalId}/reject`),
-  });
-  return {rejectLayout: mutateAsync};
-}
+const readLayouts = () => api.get<BankImportLayout[]>('/bank-imports/layouts');
 
-export const bankImportLayoutsQueryOptions = queryOptions({
+const bankImportLayoutsQueryOptions = queryOptions({
   queryKey: bankImportQueryKeys.layouts,
-  queryFn: () => api.get<BankImportLayout[]>('/bank-imports/layouts'),
+  queryFn: readLayouts,
 });
 
 export function useBankImportLayouts(enabled: boolean) {
@@ -67,16 +79,23 @@ export function useBankImportLayouts(enabled: boolean) {
 export function useRemoveLayout() {
   const queryClient = useQueryClient();
   const {mutateAsync} = useMutation({
-    mutationFn: (layoutId: string) => api.delete<null>(`/bank-imports/layouts/${layoutId}`),
+    mutationFn: (layoutId: string) =>
+      sendOrFind(
+        queryClient,
+        () =>
+          api
+            .delete<null>(`/bank-imports/layouts/${layoutId}`, undefined, {failsInPlace: true})
+            .catch((error: unknown) => {
+              if (errorCode(error, ['layout_not_found'])) return null;
+              throw error;
+            }),
+        async () => ((await readLayouts()).some(({id}) => id === layoutId) ? undefined : null),
+      ),
     onSuccess: (_, layoutId) =>
       queryClient.setQueryData<BankImportLayout[]>(bankImportQueryKeys.layouts, (layouts) =>
         layouts?.filter(({id}) => id !== layoutId),
       ),
-    onSettled: () =>
-      Promise.all([
-        queryClient.invalidateQueries({queryKey: bankImportQueryKeys.layouts}),
-        queryClient.invalidateQueries({queryKey: bankImportQueryKeys.banks}),
-      ]),
+    onSettled: () => queryClient.invalidateQueries({queryKey: bankImportQueryKeys.layouts}),
   });
   return {removeLayout: mutateAsync};
 }

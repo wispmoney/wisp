@@ -15,6 +15,7 @@ import {
 	SQL_RECURRING_BILL,
 	applyBankTransactionFilters,
 	createOwnerScopedQuery,
+	findCategoriesSpentBefore,
 	recurringBillParameters,
 } from '../transactions/bank-transaction-filters';
 import {type PeriodGrid, comparedDay} from './calendar';
@@ -33,6 +34,7 @@ import {
 
 type Counted = Pick<CategoryComparison, 'grid' | 'start' | 'through' | 'usualStarts' | 'accounts'> & {
 	bankAccountIds: Report['bankAccountIds'];
+	missingDays: Report['missingDays'];
 };
 
 @Injectable()
@@ -63,17 +65,18 @@ export class StandsOutService {
 			usualStarts,
 			accounts: new Map(report.bankAccountIds.map((id) => [id, covered.accounts.get(id) ?? []])),
 			bankAccountIds: report.bankAccountIds,
+			missingDays: report.missingDays,
 		});
 		return {...items, interval: grid.interval, ...period, scope: report.describe(period, usualStarts[0] ?? start)};
 	}
 
 	private async pick(owner: ReportingOwner, covered: CoveredDays, counted: Counted): Promise<StandsOut> {
-		const {start, bankAccountIds, through} = counted;
+		const {start, bankAccountIds, through, missingDays} = counted;
 		const month = start.slice(0, 7);
 		const baseCurrency = totalsCurrency(owner);
 		if (baseCurrency === null || through === null) return {baseCurrency, month, items: []};
-		const bills = await this.recurringSeriesService.findBills(owner.id, through, bankAccountIds);
-		const active = bills.activeInAccounts;
+		const bills = await this.recurringSeriesService.findBills(owner.id, {through, missingDays, bankAccountIds});
+		const active = bills.shownInAccounts.filter(({status}) => status === 'ACTIVE');
 
 		const priceRises = active.flatMap((entry) => {
 			const rise = recentPriceRise(entry.priceHistory ?? [], through);
@@ -121,13 +124,18 @@ export class StandsOutService {
 	) {
 		if (usualStarts.length === 0 || !through) return [];
 		const days = {from: usualStarts[0], to: through};
+		const [spending, spentBefore] = await Promise.all([
+			this.findSpending(accountId, days, {grid, start}, bills, bankAccountIds),
+			findCategoriesSpentBefore(this.bankTransactionRepository, accountId, start, bankAccountIds),
+		]);
 		return findCategoriesStandingOut({
 			grid,
 			start,
 			through,
 			usualStarts,
 			accounts,
-			spending: await this.findSpending(accountId, days, {grid, start}, bills, bankAccountIds),
+			spending,
+			spentBefore,
 		});
 	}
 

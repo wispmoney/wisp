@@ -6,6 +6,7 @@ import {
 	type ScopedBankTransactionCashFlow,
 	type ScopedBankTransactionSummary,
 	type ScopedMerchantGroupPeriods,
+	type ScopedMerchantGroupsResponse,
 	type ScopedMerchantRanking,
 	type ScopedPeriodSpending,
 	type ScopedSpendingPace,
@@ -15,6 +16,7 @@ import {
 import {
 	AS_OF,
 	LIST,
+	MERCHANTS,
 	type ReportReader,
 	COMMON_COVERED_DAY as SCOPE,
 	cents,
@@ -143,7 +145,14 @@ describe('Reports with the period in the scope', () => {
 		expect(pace.comparisons.previous!.daily).toHaveLength(7);
 		expect(pace.comparisons.previous!.byThrough).toBe(await spentInList('2026-10-05', '2026-10-07'));
 		expect(standsOut.items).toMatchObject([
-			{kind: 'CATEGORY_ABOVE', category: 'EATING_OUT', spending: '7.00', usual: '0.00', through: AS_OF},
+			{
+				kind: 'CATEGORY_ABOVE',
+				category: 'EATING_OUT',
+				spending: '7.00',
+				usual: '0.00',
+				through: AS_OF,
+				isNew: true,
+			},
 			{kind: 'ONE_OFF', transaction: {date: '2026-10-14'}},
 		]);
 		expect((await listed(week)).spent).toBe('7.00');
@@ -253,6 +262,9 @@ describe('Reports with the period in the scope', () => {
 		const merchantGroup = ranking.merchants[0].id;
 		expect((await listed({...QUARTER, filter: {merchantGroup}})).spent).toBe(ranking.merchants[0].spending);
 		expect((await listed({...RANGE, filter: {merchantGroup}})).spent).toBe('90.00');
+		const list = await get<ScopedMerchantGroupsResponse>(MERCHANTS, QUARTER);
+		expect(list.merchants.find(({id}) => id === merchantGroup)?.spent).toBe(ranking.merchants[0].spending);
+		expect(list.scope).toMatchObject(QUARTER_SCOPE);
 
 		const week = inScope('week', '2026-09-25');
 		const inWeek = (await get<ScopedMerchantRanking>('/merchants/ranking', week)).merchants.find(

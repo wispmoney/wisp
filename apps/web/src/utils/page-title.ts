@@ -1,14 +1,7 @@
-export const APP_TITLE = 'Wisp';
+const APP_TITLE = 'Wisp';
 
-type HeadContext = {match: {search: {settings?: unknown}}};
+const titleOf = (title: string) => ({meta: [{title}]});
 
-function titleOf(page: string | undefined, {match}: HeadContext) {
-  const shown = match.search.settings ? 'Settings' : page;
-  return {meta: [{title: shown ? `${shown} · ${APP_TITLE}` : APP_TITLE}]};
-}
+export const appHead = () => titleOf(APP_TITLE);
 
-export const appHead = (context: HeadContext) => titleOf(undefined, context);
-
-export function pageHead(page: string) {
-  return (context: HeadContext) => titleOf(page, context);
-}
+export const pageHead = (page: string) => () => titleOf(`${page} · ${APP_TITLE}`);

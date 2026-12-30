@@ -1,4 +1,4 @@
-import {Body, Controller, Delete, Get, HttpCode, Param, Post} from '@nestjs/common';
+import {Body, Controller, Delete, Get, Headers, HttpCode, Param, Post} from '@nestjs/common';
 import {Throttle, minutes} from '@nestjs/throttler';
 import {
 	type CreatedPersonalAccessToken,
@@ -11,6 +11,7 @@ import {PersonalAccessTokenService} from '@core/personal-access-token/personal-a
 import {UuidPipe} from '@core/validation/uuid.pipe';
 import {ZodValidationPipe} from '@core/validation/zod-validation.pipe';
 import {Account} from '@modules/account/account.entity';
+import {SecurityEmailService} from '@modules/account/security-email.service';
 import {TwoFactorService} from '@modules/account/two-factor.service';
 
 import {CurrentAccount} from '../decorators/current-user.decorator';
@@ -20,6 +21,7 @@ export class PersonalAccessTokenController {
 	constructor(
 		private readonly tokens: PersonalAccessTokenService,
 		private readonly twoFactorService: TwoFactorService,
+		private readonly securityEmailService: SecurityEmailService,
 	) {}
 
 	@Get()
@@ -33,9 +35,12 @@ export class PersonalAccessTokenController {
 		@CurrentAccount() account: Account,
 		@Body(new ZodValidationPipe(personalAccessTokenCreateRequestSchema))
 		dto: z.output<typeof personalAccessTokenCreateRequestSchema>,
+		@Headers('user-agent') userAgent: string | undefined,
 	): Promise<CreatedPersonalAccessToken> {
 		await this.twoFactorService.confirmIdentity(account, dto.password, dto.twoFactorCode);
-		return this.tokens.create(account.id, dto.name, dto.expiresInDays);
+		const created = await this.tokens.create(account.id, dto.name, dto.expiresInDays);
+		await this.securityEmailService.accessTokenCreated(account, created, userAgent);
+		return created;
 	}
 
 	@Delete(':id')

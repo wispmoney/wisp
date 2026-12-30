@@ -62,7 +62,7 @@ check() {
 		exit $rc
 	) || status=1
 }
-check web '^((src|test)/.*\.tsx?|public/browser-check\.js)$' '^(src|test)/.*\.(js|jsx|ts|tsx)$'
+check web '^((src|test)/.*\.tsx?|public/[^/]+\.js)$' '^(src|test)/.*\.(js|jsx|ts|tsx)$'
 check api '^((src|test|eslint-rules)|\.\./\.\./packages/contracts/src)/.*\.ts$' '^((src|test)/.*\.ts|eslint-rules/.*\.(js|ts)|\.\./\.\./packages/contracts/(src/.*\.ts|[^/]*\.json))$'
 check_repository() {
 	local bin=$root/apps/web/node_modules/.bin file
@@ -76,6 +76,11 @@ check_repository() {
 		node .github/scripts/check-docs.mjs || rc=1
 		node .github/scripts/check-repo.mjs || rc=1
 		node .github/scripts/copy-lint.mjs apps/api/src/app/core/email/templates/*.hbs apps/api/src/app/core/email/templates/partials/*.hbs || rc=1
+		if [[ -d $root/apps/web/node_modules ]]; then
+			node .github/scripts/check-email-colours.mjs || rc=1
+		else
+			echo "check-changed: apps/web has no node_modules, so the email colours are left to CI" >&2
+		fi
 		if [[ -d $bin ]]; then
 			node .github/scripts/check-comments.mjs || rc=1
 			git diff --quiet "$base" HEAD -- .github/scripts || node --test .github/scripts/*.test.mjs || rc=1

@@ -1,42 +1,57 @@
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {queryOptions, useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import type {
   NotificationPreferencesUpdate,
   NotificationSettings,
   PushSubscriptionRegistration,
   PushSubscriptionRemoval,
 } from '@wisp/contracts';
-import {toast} from 'sonner';
 
+import {api} from '@/utils/api';
 import {
-  NotificationPermissionError,
   getDeviceSubscription,
   setDeviceTurnedOff,
   subscribeDevice,
   toRegistration,
   unsubscribeDevice,
-} from '@/features/notifications/utils/push-device';
-import {api, wasToasted} from '@/utils/api';
+} from '@/utils/push-device';
+import {useWritesTo} from '@/utils/unconfirmed-write';
 
 const SETTINGS_KEY = ['notifications'] as const;
 export const DEVICE_KEY = ['notifications', 'device'] as const;
 export const SUBSCRIPTIONS = '/notifications/subscriptions';
 
+const notificationSettingsQueryOptions = queryOptions({
+  queryKey: SETTINGS_KEY,
+  queryFn: () => api.get<NotificationSettings>('/notifications', {quiet: true}),
+});
+
+const deviceSubscriptionQueryOptions = queryOptions({
+  queryKey: DEVICE_KEY,
+  queryFn: async () => (await getDeviceSubscription())?.endpoint ?? null,
+  networkMode: 'always',
+  gcTime: 0,
+});
+
 export function useNotificationSettings({enabled = true, background = false} = {}) {
   return useQuery({
-    queryKey: SETTINGS_KEY,
-    queryFn: () => api.get<NotificationSettings>('/notifications', {quiet: true}),
+    ...notificationSettingsQueryOptions,
     enabled,
     staleTime: background ? Infinity : undefined,
   });
 }
 
-export function useUpdateNotificationPreferences() {
+function useUpdateNotificationPreferences({savesChange = true} = {}) {
   const queryClient = useQueryClient();
+  const writes = useWritesTo<NotificationSettings>([{queryKey: SETTINGS_KEY, exact: true}], {
+    stores: (settings) => queryClient.setQueryData(SETTINGS_KEY, settings),
+  });
   return useMutation({
+    ...writes,
+    meta: {savesChange},
     mutationFn: (update: NotificationPreferencesUpdate) =>
-      api.patch<NotificationSettings>('/notifications/preferences', update),
+      api.patch<NotificationSettings>('/notifications/preferences', update, {failsInPlace: true}),
     onMutate: async (update) => {
-      await queryClient.cancelQueries({queryKey: SETTINGS_KEY, exact: true});
+      const stopped = await writes.onMutate();
       const previous = queryClient.getQueryData<NotificationSettings>(SETTINGS_KEY);
       if (previous) {
         queryClient.setQueryData<NotificationSettings>(SETTINGS_KEY, {
@@ -44,43 +59,33 @@ export function useUpdateNotificationPreferences() {
           preferences: {...previous.preferences, ...update},
         });
       }
-      return {previous};
+      return {...stopped, previous};
     },
-    onSuccess: (settings) => queryClient.setQueryData(SETTINGS_KEY, settings),
-    onError: (error, _update, context) => {
+    onError: (error, update, context) => {
       if (context?.previous) queryClient.setQueryData(SETTINGS_KEY, context.previous);
-      if (!wasToasted(error))
-        toast.error("Couldn't turn on notifications for this device. Try again.");
+      writes.onError(error, update, context);
     },
   });
 }
 
 export function useDeviceSubscription() {
-  return useQuery({
-    queryKey: DEVICE_KEY,
-    queryFn: async () => (await getDeviceSubscription())?.endpoint ?? null,
-    networkMode: 'always',
-    gcTime: 0,
-  });
+  return useQuery(deviceSubscriptionQueryOptions);
 }
 
 export function useAllowNotifications() {
   const queryClient = useQueryClient();
-  const update = useUpdateNotificationPreferences();
+  const update = useUpdateNotificationPreferences({savesChange: false});
   return useMutation({
+    meta: {savesChange: true},
     mutationFn: async ({publicKey}: {publicKey: string; bankAlertsOff: boolean}) => {
       const registration = await subscribeDevice(publicKey);
-      await api.put(SUBSCRIPTIONS, registration);
+      await api.put(SUBSCRIPTIONS, registration, {failsInPlace: true});
       setDeviceTurnedOff(false);
       return registration.endpoint;
     },
     onSuccess: async (endpoint, {bankAlertsOff}) => {
       queryClient.setQueryData(DEVICE_KEY, endpoint);
-      if (bankAlertsOff) await update.mutateAsync({bankConnections: true}).catch(() => null);
-    },
-    onError: (error) => {
-      if (error instanceof NotificationPermissionError || wasToasted(error)) return;
-      toast.error("Couldn't turn on notifications for this device. Try again.");
+      if (bankAlertsOff) await update.mutateAsync({bankConnections: true});
     },
   });
 }
@@ -88,18 +93,17 @@ export function useAllowNotifications() {
 export function useTurnOffNotifications() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: {savesChange: true},
     mutationFn: async () => {
       setDeviceTurnedOff(true);
       const endpoint = await unsubscribeDevice();
       if (endpoint) {
-        await api.delete(SUBSCRIPTIONS, {endpoint} satisfies PushSubscriptionRemoval);
+        await api.delete(SUBSCRIPTIONS, {endpoint} satisfies PushSubscriptionRemoval, {
+          failsInPlace: true,
+        });
       }
     },
     onSettled: () => queryClient.invalidateQueries({queryKey: DEVICE_KEY}),
-    onError: (error) => {
-      if (!wasToasted(error))
-        toast.error("Couldn't turn off notifications for this device. Try again.");
-    },
   });
 }
 

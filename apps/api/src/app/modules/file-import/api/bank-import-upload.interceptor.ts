@@ -6,6 +6,7 @@ import {Writable} from 'node:stream';
 import {Observable, finalize} from 'rxjs';
 
 import {invalidRequest} from '@core/errors/wisp.error';
+import {Account} from '@modules/account/account.entity';
 
 import {BankImportRefusalError} from '../bank-import-refusal.error';
 import {importRequestError} from '../bank-import-request.error';
@@ -18,11 +19,13 @@ const UNEXPECTED_FIELD = 'Unexpected field.';
 export const BANK_IMPORT_ACCOUNT_FIELD = 'bankAccountId';
 export const BANK_IMPORT_ACCOUNT_CHOICES_FIELD = 'accountChoices';
 export const BANK_IMPORT_BANK_FIELD = 'bankId';
+export const BANK_IMPORT_ID_FIELD = 'importId';
 
 const TEXT_FIELDS: readonly string[] = [
 	BANK_IMPORT_ACCOUNT_FIELD,
 	BANK_IMPORT_ACCOUNT_CHOICES_FIELD,
 	BANK_IMPORT_BANK_FIELD,
+	BANK_IMPORT_ID_FIELD,
 ];
 const MAX_TEXT_FIELD_BYTES = 16 * 1024;
 const MAX_UPLOAD_BYTES = MAX_DROP_BYTES + MULTIPART_ALLOWANCE_BYTES;
@@ -130,7 +133,7 @@ export class BankImportUploadInterceptor implements NestInterceptor {
 		response.once('close', onClose);
 		try {
 			if (request.destroyed || response.destroyed) left.abort();
-			return await this.queue.acquire(left.signal);
+			return await this.queue.acquire((request.user as Account).id, left.signal);
 		} catch (error) {
 			if (error instanceof UploadWaitEnded && error.reason === 'timeout') {
 				response.setHeader('Retry-After', String(BUSY_RETRY_AFTER_SECONDS));

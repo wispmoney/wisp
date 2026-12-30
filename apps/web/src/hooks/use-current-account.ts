@@ -1,8 +1,10 @@
 import {type QueryClient, useQuery} from '@tanstack/react-query';
 import type {Account} from '@wisp/contracts';
 
+import {notice} from '@/components/core/notice';
 import {HttpError, api} from '@/utils/api';
 import {loadedThisPage} from '@/utils/saved-data';
+import {reportSessionEnd} from '@/utils/session-end';
 
 export const CURRENT_ACCOUNT_KEY = ['currentAccount'];
 
@@ -12,6 +14,16 @@ export const markSavedSessionShown = () => {
 };
 export const wasSavedSessionShown = () => savedSessionShown;
 
+export function endPreviousSession(client: QueryClient, next: Account | null) {
+  const previous = client.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
+  const hasEnded = !!previous && previous.id !== next?.id;
+  if (hasEnded) {
+    notice.endSession();
+    reportSessionEnd();
+  }
+  return hasEnded;
+}
+
 export const currentAccountQuery = {
   queryKey: CURRENT_ACCOUNT_KEY,
   queryFn: async ({client, signal}: {client: QueryClient; signal: AbortSignal}) => {
@@ -19,9 +31,8 @@ export const currentAccountQuery = {
       expectUnauthorized: true,
       neededByWholeApp: true,
     });
-    const previous = client.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
     signal.throwIfAborted();
-    if (previous && previous.id !== account.id)
+    if (endPreviousSession(client, account))
       client.removeQueries({predicate: ({queryKey}) => queryKey[0] !== CURRENT_ACCOUNT_KEY[0]});
     return account;
   },
@@ -36,11 +47,21 @@ export const useBankSync = () =>
 export const useImportReminderStep = () =>
   useCurrentAccount({skipFetch: true}).currentAccount?.importReminderStep === true;
 
+export const isInSetup = (account: Account | null | undefined) => account?.setupDoneAt === null;
+
+export const useIsInSetup = () => isInSetup(useCurrentAccount({skipFetch: true}).currentAccount);
+
+export const useStatementBankId = () =>
+  useCurrentAccount({skipFetch: true}).currentAccount?.statementBankId ?? null;
+
 export const useTwoFactorEnabled = () =>
   useCurrentAccount({skipFetch: true}).currentAccount?.twoFactorEnabled === true;
 
 export const useIsOperator = () =>
   useCurrentAccount({skipFetch: true}).currentAccount?.isOperator === true;
+
+export const useAccountCurrency = () =>
+  useCurrentAccount({skipFetch: true}).currentAccount?.baseCurrency;
 
 export const useCurrentAccountId = () => useCurrentAccount({skipFetch: true}).currentAccount?.id;
 
@@ -49,7 +70,9 @@ export const useCurrentAccount = ({skipFetch = false} = {}) => {
   const {data, isPending, error, refetch, dataUpdatedAt} = useQuery<Account, HttpError>({
     ...currentAccountQuery,
     enabled: !skipFetch,
-    refetchOnWindowFocus: false,
+    refetchOnMount: ({state}) => !loadedThisPage(state.dataUpdatedAt),
+    retryOnMount: false,
+    refetchOnWindowFocus: 'always',
   });
 
   const isAuthenticated = !!data && error?.status !== 401;

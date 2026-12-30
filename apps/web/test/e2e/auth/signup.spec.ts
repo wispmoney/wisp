@@ -2,19 +2,51 @@ import type {ErrorResponse, SignUpErrorCode} from '@wisp/contracts';
 
 import {OTHER_PASSWORD, PASSWORD} from '../../data/auth.data';
 import {
+  addDataPage,
   createVerifiedAccount,
   expect,
   home,
   loginForm,
-  profileSettings,
+  preferencesSettings,
   sidebar,
   signupForm,
   test,
   verifyEmailForm,
 } from '../../fixtures';
+import {expectSaidOnce, expectUnrecognizedFailures} from '../../utils/access-pages';
 import {expectAccessible} from '../../utils/accessibility';
 import {errorReply} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
+import {LOGIN_PAGE} from '../../utils/url';
+
+test.describe('Signup on a touch screen', () => {
+  test.use({hasTouch: true, isMobile: true});
+
+  test('every corner of a link opens that link, from 320 to 412px', async ({page}) => {
+    await page.goto('/signup');
+    await expect(signupForm(page).logIn).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 340, 360, 375, 390, 412]) {
+      await page.setViewportSize({width, height: 844});
+      const wrong = await page.locator('main p a').evaluateAll((links) =>
+        links.flatMap((link) => {
+          link.scrollIntoView({block: 'center'});
+          const words = document.createRange();
+          words.selectNodeContents(link);
+          return [...words.getClientRects()].flatMap(({left, right, top, bottom}) =>
+            [left + 1, right - 1].flatMap((x) =>
+              [top + 1, bottom - 1].flatMap((y) => {
+                const pressed = document.elementFromPoint(x, y)?.closest('a');
+                return pressed === link ? [] : `${link.textContent} → ${pressed?.textContent}`;
+              }),
+            ),
+          );
+        }),
+      );
+      expect(wrong, `${width}px`).toEqual([]);
+    }
+  });
+});
 
 test.describe('Signup', () => {
   test.beforeEach(async ({page}) => {
@@ -63,15 +95,17 @@ test.describe('Signup', () => {
       const corrected = await signupForm(page).signUp({password: OTHER_PASSWORD});
       await expect(verifyEmailForm(page).sentTo(corrected.toLowerCase())).toBeVisible();
 
-      await verifyEmailForm(page).enterCode(await EmailUtils.getVerificationCode(corrected));
+      const code = await EmailUtils.getVerificationCode(corrected);
+      await expect(verifyEmailForm(page).verify).toBeDisabled();
+      await verifyEmailForm(page).enterCode(` ${code.slice(0, 3)} ${code.slice(3)} `);
 
-      await home(page).arrived();
-      await expect(page.getByText('Welcome to Wisp!')).toBeVisible();
-      await expect(page.getByText('Your email has been verified.')).toBeVisible();
+      await addDataPage(page).setupArrived();
       await expectAccessible(page);
+      await addDataPage(page).skip.click();
+      await home(page).arrived();
       await sidebar(page).settings.click();
-      await expect(page).toHaveURL(/\/settings\/profile$/);
-      await expect(profileSettings(page).email).toBeVisible();
+      await expect(page).toHaveURL(/\/settings\/preferences$/);
+      await expect(preferencesSettings(page).timeZone).toBeVisible();
     });
 
     test('confirms from the emailed link with the sign-up password and lands on home', async ({
@@ -90,24 +124,24 @@ test.describe('Signup', () => {
       await expectAccessible(page);
       await verifyEmailForm(page).enterPassword(PASSWORD);
 
+      await addDataPage(page).setupArrived();
+      await addDataPage(page).skip.click();
       await home(page).arrived();
-      await expect(page.getByText('Welcome to Wisp!')).toBeVisible();
-      await expect(page.getByText('Your email has been verified.')).toBeVisible();
       await sidebar(page).settings.click();
-      await expect(page).toHaveURL(/\/settings\/profile$/);
-      await expect(profileSettings(page).email).toBeVisible();
+      await expect(page).toHaveURL(/\/settings\/preferences$/);
+      await expect(preferencesSettings(page).timeZone).toBeVisible();
 
       await page.goto(verificationLink);
       await home(page).arrived();
       await sidebar(page).settings.click();
-      await expect(page).toHaveURL(/\/settings\/profile$/);
-      await expect(profileSettings(page).email).toBeVisible();
-      await expect(page.getByText('Your email has already been verified.')).toBeVisible();
+      await expect(page).toHaveURL(/\/settings\/preferences$/);
+      await expect(preferencesSettings(page).timeZone).toBeVisible();
+      await expect(page.getByText('Your email is already confirmed.')).toBeVisible();
     });
 
     test('should redirect to login on link click', async ({page}) => {
       await signupForm(page).logIn.click();
-      expect(page.url()).toContain('/login');
+      await expect(page).toHaveURL(LOGIN_PAGE);
     });
   });
 
@@ -124,12 +158,35 @@ test.describe('Signup', () => {
 
     const email = await signupForm(page).signUp();
 
-    await expect(
-      page.getByText('Sign-ups are paused for today. Try again tomorrow.'),
-    ).toBeVisible();
+    await expectSaidOnce(
+      page,
+      page.getByRole('status').filter({
+        hasText: 'Sign-ups are paused for today. Try again tomorrow.',
+      }),
+    );
     await expectAccessible(page);
     await expect(signupForm(page).email).toHaveValue(email);
     await expect(page).toHaveURL(/\/signup/);
+  });
+
+  test('a failure the form does not recognize shows one line at the button, and a closed door says sign-up is not open yet', async ({
+    page,
+  }) => {
+    const form = signupForm(page);
+    await form.email.fill('user@example.com');
+    await form.password.fill('example-password');
+    const places = await expectUnrecognizedFailures(
+      page,
+      {
+        url: '**/auth/signup',
+        send: () => form.submit.click(),
+        button: form.submit,
+        message: "Couldn't create your account. Try again.",
+        fields: [form.email, form.password],
+      },
+      "Sign-up isn't open yet.",
+    );
+    expect(places).toHaveLength(1);
   });
 
   test.describe('Signup (Authenticated)', () => {
@@ -140,8 +197,8 @@ test.describe('Signup', () => {
       await page.goto('/signup');
       await home(page).arrived();
       await sidebar(page).settings.click();
-      await expect(page).toHaveURL(/\/settings\/profile$/);
-      await expect(profileSettings(page).email).toBeVisible();
+      await expect(page).toHaveURL(/\/settings\/preferences$/);
+      await expect(preferencesSettings(page).timeZone).toBeVisible();
 
       expect(page.url()).not.toContain('/signup');
     });
@@ -165,17 +222,17 @@ test.describe('Signup', () => {
     test('refuses a disposable address at the email field', async ({page}) => {
       await signupForm(page).signUp({email: 'someone@yopmail.com'});
 
-      await expect(
-        page.getByText(
-          "This looks like a disposable email address. Sign up with an address you'll keep.",
-        ),
-      ).toBeVisible();
+      await expect(signupForm(page).email).toBeFocused();
+      await expect(signupForm(page).email).toHaveAccessibleDescription(
+        "That's a disposable address. Use one you'll keep.",
+      );
       await expect(page).toHaveURL(/\/signup/);
     });
 
     test('should show a required error for each empty field', async ({page}) => {
       await signupForm(page).submit.click();
-      await expect(page.getByText('Required')).toHaveCount(2);
+      await expect(page.getByText('Enter your email address.')).toBeVisible();
+      await expect(page.getByText('Enter your password.')).toBeVisible();
     });
 
     for (const {name, field, value, error} of [
@@ -183,7 +240,7 @@ test.describe('Signup', () => {
         name: 'password too short',
         field: 'password',
         value: '123',
-        error: 'Too short. Must be at least 8 characters.',
+        error: 'Use at least 8 characters.',
       },
       {
         name: 'password too long',
@@ -195,7 +252,7 @@ test.describe('Signup', () => {
         name: 'invalid email format',
         field: 'email',
         value: 'invalid-email',
-        error: 'Please enter a valid email address.',
+        error: 'Enter an email address, such as user@example.com.',
       },
     ] as const) {
       test(`should show error for ${name}`, async ({page}) => {

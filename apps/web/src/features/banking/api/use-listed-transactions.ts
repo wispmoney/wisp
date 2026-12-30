@@ -12,14 +12,16 @@ const unique = (data: InfiniteData<BankTransactionsResponse> | undefined) => [
 
 export function useListedTransactions(
   query: UseInfiniteQueryResult<InfiniteData<BankTransactionsResponse>>,
+  listedFirst = STEP,
 ) {
   const loaded = unique(query.data);
-  const [count, setCount] = useState(STEP);
+  const [count, setCount] = useState(listedFirst);
   return {
     loaded,
     listed: loaded.slice(0, count),
     more: {
       hasNextPage: count < loaded.length || query.hasNextPage,
+      fetchStatus: count < loaded.length ? 'idle' : query.fetchStatus,
       isFetchingNextPage: query.isFetchingNextPage,
       isFetchNextPageError: query.isFetchNextPageError,
       error: query.error,

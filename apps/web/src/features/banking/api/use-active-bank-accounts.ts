@@ -1,77 +1,69 @@
-import {useMemo, useState} from 'react';
+import type {BankTransaction} from '@wisp/contracts';
+import {useMemo} from 'react';
 
-import {accountBankName} from '@/features/accounts/utils/account-labels';
-import {savedDataStatus} from '@/utils/query-status';
+import {useKnownSize} from '@/hooks/use-known-size';
 
-import {bankAccountLabelKey, findAmbiguousBankAccountKeys} from '../utils/bank-account-label';
-import {accountName} from '../utils/bank-account-name';
-import {resolveBankAccountLabel} from '../utils/formatters';
-import {useGetAllBankConnections} from './use-get-all-bank-connections';
+import {transactionAccountName} from '../utils/bank-account-name';
+import {useAccountNames, useRealAccountNames} from './use-account-names';
+import {useHeldBankConnections} from './use-held-bank-connections';
 
 export type ActiveBankAccount = {
   id: string;
-  label: string;
   name: string;
-  bankName: string;
+  realName: string;
+  bankName: string | null;
   currency: string;
 };
 
-export const useActiveBankAccounts = () => {
-  const {bankConnections, ...query} = useGetAllBankConnections();
-  const status = savedDataStatus({...query, data: bankConnections});
-  // TanStack Query: refetching a query that holds no data resets its error until the fetch settles.
-  const [held, setHeld] = useState<{error: Error | null} | null>(null);
-  const error = query.error ?? held?.error ?? null;
-  if (bankConnections && held) setHeld(null);
-  if (!bankConnections && status.isError && held?.error !== error) setHeld({error});
-  const isError = status.isError || (!bankConnections && held !== null);
-  const isPending = status.isPending && !isError;
+type NamedByAccount = Pick<BankTransaction, 'bankAccountId'> &
+  Parameters<typeof transactionAccountName>[0];
 
-  const accountsById = useMemo(
-    () =>
-      new Map(
-        bankConnections?.flatMap((connection) =>
-          connection.bankAccounts.map((account) => [
-            account.id,
-            {
-              id: account.id,
-              label: resolveBankAccountLabel(account),
-              name: accountName(account),
-              bankName: accountBankName(account),
-              currency: account.currency,
-              isActive: account.isActive,
-            },
-          ]),
-        ),
-      ),
-    [bankConnections],
-  );
+const countAccounts = (rows: NamedByAccount[]) =>
+  new Set(rows.map(({bankAccountId}) => bankAccountId)).size;
+
+export const useActiveBankAccounts = () => {
+  const {bankConnections, failure, isPending} = useHeldBankConnections();
+
+  const names = useAccountNames();
+  const realNames = useRealAccountNames();
   const accounts = useMemo<ActiveBankAccount[]>(
     () =>
-      [...accountsById.values()]
-        .filter((account) => account.isActive)
-        .map(({id, label, name, bankName, currency}) => ({id, label, name, bankName, currency})),
-    [accountsById],
+      (bankConnections ?? [])
+        .flatMap(({bankAccounts}) => bankAccounts)
+        .filter(({isActive}) => isActive)
+        .map(({id, bankName, currency}) => ({
+          id,
+          name: names.get(id)!,
+          realName: realNames.get(id)!,
+          bankName,
+          currency,
+        })),
+    [bankConnections, names, realNames],
   );
-  const ambiguousKeys = useMemo(() => findAmbiguousBankAccountKeys(accounts), [accounts]);
-  const activeKeys = useMemo(() => new Set(accounts.map(bankAccountLabelKey)), [accounts]);
 
-  const needsAccountName = (accountId: string) => {
-    const account = accountsById.get(accountId);
-    if (!account) return false;
-    const key = bankAccountLabelKey(account);
-    return account.isActive ? ambiguousKeys.has(key) : activeKeys.has(key);
-  };
+  const accountNameOf = (transaction: NamedByAccount) =>
+    names.get(transaction.bankAccountId) ?? transactionAccountName(transaction);
+  const count = useKnownSize('active-accounts', bankConnections && accounts.length);
+  const isCountLost = failure !== undefined && count === undefined;
+  const countWith = (rows: NamedByAccount[]) =>
+    bankConnections ? accounts.length : Math.max(count ?? 0, countAccounts(rows));
+  const areAccountsNamed = (rows: NamedByAccount[]) => countWith(rows) > 1 || isCountLost;
+  const rowAccount = (transaction: NamedByAccount, rows: NamedByAccount[] = []) =>
+    areAccountsNamed(rows) ? accountNameOf(transaction) : null;
+  const awaitsAccounts = (rows: NamedByAccount[]) =>
+    isPending && count === undefined && countWith(rows) < 2;
 
-  const showsAccountFilter = isPending || isError || accounts.length > 1;
+  const showsAccounts = areAccountsNamed([]) || awaitsAccounts([]);
+  const showsAccountFilter = isPending || failure !== undefined || accounts.length > 1;
 
   return {
     accounts,
-    needsAccountName,
+    accountNameOf,
+    rowAccount,
+    awaitsAccounts,
+    showsAccounts,
     showsAccountFilter,
     isPending,
-    isError,
-    error,
-    refetch: query.refetch,
+    failure,
   };
 };

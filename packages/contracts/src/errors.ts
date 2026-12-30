@@ -52,18 +52,16 @@ export function tooManyRequestsMessage(retryAfterSeconds: number | null | undefi
 }
 
 export function formatRetryAfter(seconds: number | null | undefined): string {
-	if (seconds === null || seconds === undefined) return 'Try again later.';
+	if (seconds === null || seconds === undefined) return 'Try again in a moment.';
 
+	const {count, unit} = roundedWait(seconds);
+	return `Try again in ${count} ${unit}${count === 1 ? '' : 's'}.`;
+}
+
+function roundedWait(seconds: number): {count: number; unit: 'second' | 'minute' | 'hour'} {
 	const roundedSeconds = Math.max(1, Math.ceil(seconds));
-	if (roundedSeconds < 60) {
-		return `Try again in about ${roundedSeconds} second${roundedSeconds === 1 ? '' : 's'}.`;
-	}
-
+	if (roundedSeconds < 60) return {count: roundedSeconds, unit: 'second'};
 	const roundedMinutes = Math.ceil(roundedSeconds / 60);
-	if (roundedMinutes < 60) {
-		return `Try again in about ${roundedMinutes} minute${roundedMinutes === 1 ? '' : 's'}.`;
-	}
-
-	const roundedHours = Math.ceil(roundedMinutes / 60);
-	return `Try again in about ${roundedHours} hour${roundedHours === 1 ? '' : 's'}.`;
+	if (roundedMinutes < 60) return {count: roundedMinutes, unit: 'minute'};
+	return {count: Math.ceil(roundedMinutes / 60), unit: 'hour'};
 }

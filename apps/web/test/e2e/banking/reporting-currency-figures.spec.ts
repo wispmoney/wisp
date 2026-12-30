@@ -1,8 +1,8 @@
 import type {Request as ApiRequest, Page, Route} from '@playwright/test';
 import type {
+  BankTransactionsResponse,
   MerchantGroupsResponse,
   ReportingCurrency,
-  ReportingCurrencyUpdateRequest,
   ScopedMerchantRanking,
   ScopedRecurringSeriesLists,
   TestBankDataRequest,
@@ -12,22 +12,47 @@ import {
   HOME_NOW,
   cashFlowBankData,
   cashFlowRows,
+  paid,
   standingOutHome,
 } from '../../data/home-bank-data.data';
-import {API_URL, APP_ORIGIN_HEADERS, expect, home, test} from '../../fixtures';
-import {fulfillJson, holdRequests, worstCaseReply} from '../../utils/api-mocks';
+import {TODAY, shopRow} from '../../data/test-bank-data.data';
+import {
+  accountsPage,
+  expect,
+  home,
+  test,
+  toDo,
+  transactionList,
+  transactionRow,
+} from '../../fixtures';
+import {errorReply, fulfillJson, holdRequests, worstCaseReply} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {skipClock} from '../../utils/clock';
-import {leftOverFigure, spentFigure} from '../../utils/insights';
+import {boxOf, layoutShifts, visibleText} from '../../utils/layout';
+import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
+import {breakdownRows, spentFigure, viewed} from '../../utils/trends';
 
 const QUESTION = 'Which currency should totals use?';
 
 const stall = () => new Promise<void>(() => {});
 
-const currencyPicker = (setup: ReturnType<Page['getByRole']>) =>
-  setup.getByRole('button', {name: /^(Choose a currency|[A-Z]{3} · )/});
-
 type BankData = (data: TestBankDataRequest) => Promise<unknown>;
+
+async function chooseInSettings(page: Page) {
+  await page
+    .getByRole('region', {name: 'Main currency'})
+    .getByRole('link', {name: 'Settings', exact: true})
+    .click();
+  const row = page.getByRole('button', {name: /^Main currency /});
+  await expect(row).toBeFocused();
+  await expect(row).toBeInViewport();
+  await row.click();
+  await page
+    .getByRole('dialog', {name: 'Main currency'})
+    .getByRole('option', {name: /^GBP/})
+    .click();
+  await expect(row).toContainText('GBP');
+}
 
 const FIRST_MONTH = '2026-06';
 
@@ -61,13 +86,6 @@ async function rowsInOneCurrency(bankData: BankData, currency: string) {
 const laterSync = (bankData: BankData) =>
   bankData({accounts: [{name: 'Example Later Account', balance: '1.00'}]});
 
-function chooseElsewhere(page: Page, currency: string) {
-  return page.request.put(`${API_URL}/reporting-currency`, {
-    data: {currency} satisfies ReportingCurrencyUpdateRequest,
-    headers: APP_ORIGIN_HEADERS,
-  });
-}
-
 function recordSaves(page: Page) {
   const saved: string[] = [];
   const reads: ApiRequest[] = [];
@@ -83,42 +101,42 @@ function recordSaves(page: Page) {
 const monthOnly = (request: ApiRequest) =>
   new URL(request.url()).searchParams.get('interval') === 'month';
 
-test.describe('Home and Insights figures while the main currency changes', () => {
+test.describe('Home and Trends figures while the main currency changes', () => {
   // Playwright: page.route misses requests a service worker answers.
   test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam'});
 
-  test('Insights asks for a currency before it adds anything up, and a saved one shows totals being recalculated', async ({
+  test('Trends asks for a currency before it adds anything up, and a saved one shows totals being recalculated', async ({
     page,
     bankData,
   }) => {
     await page.clock.setFixedTime(HOME_NOW);
     await inEuroAndPound(bankData, '2026-10');
     const api = recordSaves(page);
-    await page.goto('/insights?period=2026-10');
+    await page.goto('/trends?period=2026-10-01');
 
     const setup = page.getByRole('region', {name: QUESTION});
     const month = spentFigure(page);
     await expect(setup.getByText('Choose a currency before saving.')).toBeVisible();
-    await expect(home(page).monthBand).toBeHidden();
+    await expect(home(page).spending).toBeHidden();
     await expect(month).toBeHidden();
     await setup.getByRole('button', {name: 'Save'}).click();
-    await page.getByRole('dialog').getByRole('button', {name: 'GBP British Pound'}).click();
+    await page.getByRole('dialog').getByRole('option', {name: 'GBP British Pound'}).click();
     await setup.getByRole('button', {name: 'Use GBP'}).click();
 
     await expect(page.getByRole('heading', {name: 'Recalculating totals in GBP'})).toBeVisible();
     expect(api.saved).toEqual(['GBP']);
-    await expect(home(page).monthBand).toBeHidden();
+    await expect(home(page).spending).toBeHidden();
     await expect(month).toBeHidden();
   });
 
-  test('Insights and Home show totals in the new currency once they are recalculated', async ({
+  test('Trends and Home show totals in the new currency once they are recalculated', async ({
     page,
     bankData,
   }) => {
     await page.clock.setFixedTime(HOME_NOW);
     await inEuroAndPound(bankData, '2026-10');
-    expect((await chooseElsewhere(page, 'GBP')).status()).toBe(200);
-    await page.goto('/insights?period=2026-10');
+    expect((await chooseCurrencyElsewhere(page, 'GBP')).status()).toBe(200);
+    await page.goto('/trends?period=2026-10-01');
     const month = spentFigure(page);
     const recalculating = page.getByRole('heading', {name: 'Recalculating totals in GBP'});
     await expect(recalculating).toBeVisible();
@@ -132,10 +150,10 @@ test.describe('Home and Insights figures while the main currency changes', () =>
       .getByRole('navigation', {name: 'Primary'})
       .getByRole('link', {name: 'Home', exact: true})
       .click();
-    await expect(home(page).pace).toContainText('£');
+    await expect(home(page).figure).toContainText('£');
   });
 
-  test('Home and Insights show no figures before the reporting currency is known', async ({
+  test('Home and Trends show no figures before the reporting currency is known', async ({
     page,
     bankData,
   }) => {
@@ -143,22 +161,22 @@ test.describe('Home and Insights figures while the main currency changes', () =>
     await inEuroAndPound(bankData);
     const release = await holdRequests(page, '**/reporting-currency');
     try {
-      await page.goto('/insights?period=2026-10');
+      await page.goto('/trends?period=2026-10-01');
       const main = page.getByRole('main');
       await expect.poll(() => release.held.length > 0).toBe(true);
       await expect(main.getByRole('region', {name: 'By category'})).toBeVisible();
       await nextFrames(page);
-      await expect(home(page).monthBand).toHaveCount(0);
-      await expect(main).not.toContainText(/[€£]\d/);
+      await expect(home(page).spending).toHaveCount(0);
+      expect(await visibleText(main)).not.toMatch(/[€£]\d/);
     } finally {
       release();
     }
     await expect(page.getByRole('region', {name: QUESTION})).toBeVisible();
-    await expect(home(page).monthBand).toBeHidden();
+    await expect(home(page).spending).toBeHidden();
     await expect(spentFigure(page)).toBeHidden();
   });
 
-  test('Home drops figures in the old currency as soon as another is chosen', async ({
+  test('Home drops figures in the old currency as soon as another is chosen from its line about the main currency', async ({
     page,
     bankData,
   }) => {
@@ -166,16 +184,15 @@ test.describe('Home and Insights figures while the main currency changes', () =>
     await rowsInOneCurrency(bankData, 'GBP');
     const api = recordSaves(page);
     await page.goto('/');
-    await expect(home(page).pace).toContainText('€');
+    await expect(home(page).figure).toContainText('€');
 
     const release = await holdRequests(page, '**/bank-transactions/spending-pace?**');
-    const setup = page.getByRole('region', {name: QUESTION});
-    await currencyPicker(setup).click();
-    await page.getByRole('dialog').getByRole('button', {name: 'GBP British Pound'}).click();
-    await setup.getByRole('button', {name: 'Use GBP'}).click();
+    await chooseInSettings(page);
     await expect.poll(() => api.saved).toEqual(['GBP']);
+    await page.goBack();
     try {
-      await expect(home(page).pace).not.toContainText('€');
+      await expect(home(page).spending).toBeVisible();
+      await expect(home(page).spending).not.toContainText('€');
     } finally {
       release();
     }
@@ -227,16 +244,14 @@ test.describe('Home and Insights figures while the main currency changes', () =>
     });
     try {
       await page.goto('/');
-      await expect(home(page).pace).toContainText('€');
+      await expect(home(page).figure).toContainText('€');
 
       racing = true;
-      const setup = page.getByRole('region', {name: QUESTION});
-      await currencyPicker(setup).click();
-      await page.getByRole('dialog').getByRole('button', {name: 'GBP British Pound'}).click();
-      await setup.getByRole('button', {name: 'Use GBP'}).click();
+      await chooseInSettings(page);
       await expect.poll(() => api.saved).toEqual(['GBP']);
+      await page.goBack();
 
-      await expect(home(page).pace).toContainText('£', {timeout: 5_000});
+      await expect(home(page).figure).toContainText('£', {timeout: 5_000});
     } finally {
       releaseTrend();
       releasePace();
@@ -249,12 +264,12 @@ test.describe('Home and Insights figures while the main currency changes', () =>
   }) => {
     await page.clock.setFixedTime(HOME_NOW);
     await rowsInOneCurrency(bankData, 'USD');
-    expect((await chooseElsewhere(page, 'EUR')).status()).toBe(200);
+    expect((await chooseCurrencyElsewhere(page, 'EUR')).status()).toBe(200);
     const api = recordSaves(page);
     await page.goto('/');
-    await expect(home(page).pace).toContainText('€');
+    await expect(home(page).figure).toContainText('€');
 
-    expect((await chooseElsewhere(page, 'USD')).status()).toBe(200);
+    expect((await chooseCurrencyElsewhere(page, 'USD')).status()).toBe(200);
     const releaseTrend = await holdRequests(page, '**/bank-transactions/balance-trend?**', {
       when: monthOnly,
     });
@@ -269,19 +284,18 @@ test.describe('Home and Insights figures while the main currency changes', () =>
       await expect.poll(() => api.reads.length).toBeGreaterThan(reads);
       await page.goBack();
 
-      await expect(home(page).monthBand.getByText("Loading this month's spending")).toBeAttached();
-      await expect(home(page).monthBand).not.toContainText(/^Spent in \w+€/);
+      await expect(home(page).spending).toBeVisible();
+      await nextFrames(page);
+      expect(await home(page).spending.innerText()).not.toContain('€');
     } finally {
       releaseTrend();
       releasePace();
     }
-    await expect(home(page).pace).toContainText('$');
+    await expect(home(page).figure).toContainText('$');
 
-    await page.goto('/insights?tab=cash&period=2026-10');
-    await expect(leftOverFigure(page)).toContainText('$');
-    const went = page.getByRole('region', {name: /^Where your money went/});
-    await expect(went).toBeVisible();
-    expect(await went.innerText()).not.toContain('$');
+    await page.goto('/trends?view=left-over&period=2026-10-01');
+    await expect(viewed(page, 'left-over').amount).toContainText('$');
+    await expect(breakdownRows(page, 'In and out').first()).toContainText('$');
   });
 
   test('Home stops adding up figures when a change elsewhere is still being converted', async ({
@@ -291,20 +305,69 @@ test.describe('Home and Insights figures while the main currency changes', () =>
     await page.clock.install({time: HOME_NOW});
     await bankData(standingOutHome());
     await page.goto('/');
-    await expect(home(page).pace).toContainText('€');
+    await expect(home(page).figure).toContainText('€');
     const standsOut = home(page).section('Stands out this month');
-    await expect(standsOut).toContainText('Example Furniture');
+    await expect(standsOut).toContainText('Example Gym');
 
-    const changed = await chooseElsewhere(page, 'USD');
+    const changed = await chooseCurrencyElsewhere(page, 'USD');
     expect(((await changed.json()) as ReportingCurrency).recalculating).toBe(true);
     await skipClock(page, 5 * 60_000 + 1_000);
 
     await expect(page.getByRole('heading', {name: 'Recalculating totals in USD'})).toBeVisible();
-    await expect(home(page).monthBand).toBeHidden();
-    await expect(standsOut).toHaveCount(0);
-    await expect(home(page).section('Needs you')).toContainText('3 uncategorized');
-    await expect(home(page).section('Coming up')).toContainText('Example Mobile');
+    await expect(home(page).spending).toBeVisible();
+    expect(await visibleText(home(page).spending)).not.toMatch(/[€$]/);
+    await expect(standsOut).toBeVisible();
+    await expect(standsOut).not.toContainText('Example Gym');
+    await expect(page.getByText(/^Couldn't load/)).toHaveCount(0);
+    await expect(toDo(page).button).toHaveAccessibleName('To do, 1 open');
+    await expect(home(page).section('Upcoming')).toContainText('Example Mobile');
     await expect(home(page).section('Latest transactions')).toContainText('Example Gym');
+  });
+
+  test('while totals are recalculated, Transactions, Upcoming and Accounts keep what is known under one line that says why', async ({
+    page,
+    bankData,
+  }) => {
+    await page.clock.setFixedTime(HOME_NOW);
+    await page.setViewportSize({width: 1440, height: 900});
+    const data = standingOutHome();
+    data.accounts.push({
+      name: 'Example Pound Account',
+      currency: 'GBP',
+      balance: '45.00',
+      transactions: ['05', '06', '07', '08', '09', '10'].map((month) => ({
+        ...paid(`2026-${month}-16`, '-9.50', 'Example Club', 'ENTERTAINMENT'),
+        currency: 'GBP',
+      })),
+    });
+    await bankData(data);
+    expect((await chooseCurrencyElsewhere(page, 'GBP')).status()).toBe(200);
+    const line = page.getByRole('heading', {name: 'Recalculating totals in GBP'});
+    const main = page.getByRole('main');
+
+    await page.goto('/transactions');
+    await expect(line).toHaveCount(1);
+    await expect(transactionList(page).rows.first()).toBeVisible();
+    await expect
+      .poll(() => visibleText(transactionList(page).totals))
+      .toMatch(/^In this view Spending Income Left over \d+ transactions$/);
+
+    await page.goto('/upcoming');
+    await expect(line).toHaveCount(1);
+    await expect(
+      main.getByRole('listitem').filter({hasText: 'Example Club'}).first(),
+    ).toContainText('£9.50');
+    await expect(
+      main.getByRole('listitem').filter({hasText: 'Example Mobile'}).first(),
+    ).toContainText('€');
+    expect(await visibleText(main)).not.toContain('Not counted yet');
+
+    await page.goto('/accounts');
+    await expect(line).toHaveCount(1);
+    await expect(accountsPage(page).account('Example Pound Account')).toContainText('£45.00');
+    expect(await visibleText(main.getByRole('region', {name: 'Total balance'}))).not.toMatch(
+      /\d[.,]\d/,
+    );
   });
 
   test('dialogs wait for figures read while a change elsewhere is converted instead of showing plain numbers', async ({
@@ -344,18 +407,98 @@ test.describe('Home and Insights figures while the main currency changes', () =>
       await answered;
     };
 
-    await open('/insights/categories/GROCERIES', '/merchants?');
+    await open('/trends/categories/GROCERIES', '/merchants?');
     const top = page.getByRole('region', {name: 'Top merchants'});
     await expect(top.getByText('Loading merchants')).toBeVisible();
     await expect(top.getByRole('listitem')).toHaveCount(0);
 
-    await open('/recurring', '/recurring-series?');
-    await expect(page.getByLabel('Loading recurring payments')).toBeVisible();
-    await expect(page.getByRole('region', {name: /^Left to pay in /})).toBeHidden();
+    await open('/upcoming', '/recurring-series?');
+    await expect(page.getByLabel('Loading your bills and income')).toBeVisible();
+    await expect(page.getByText(/^Paid in /)).toBeHidden();
 
-    await open('/insights?period=2026-10&by=merchant', '/merchants/ranking?');
+    await open('/trends?period=2026-10-01&by=merchant', '/merchants/ranking?');
     const ranked = page.getByRole('region', {name: 'By merchant'});
     await expect(ranked.getByText('Loading spending by merchant')).toBeVisible();
     await expect(ranked.getByRole('listitem')).toHaveCount(0);
+  });
+});
+
+test.describe('second amounts in the transactions list while the main currency changes', () => {
+  // Playwright: page.route misses requests a service worker answers.
+  test.use({
+    serviceWorkers: 'block',
+    timezoneId: 'Europe/Amsterdam',
+    viewport: {width: 1440, height: 900},
+  });
+
+  const abroadAndPounds = async (page: Page, bankData: BankData) => {
+    await page.clock.setFixedTime(TODAY);
+    const paid = (index: number, amount: string, currency: string, original: [string, string]) =>
+      bankData({
+        accounts: [
+          {
+            currency,
+            name: `Example ${currency} Account`,
+            transactions: [
+              shopRow(index, '2026-11-09', {
+                amount,
+                instructedAmount: original[0],
+                instructedCurrency: original[1],
+              }),
+            ],
+          },
+        ],
+      });
+    await paid(0, '-23.10', 'EUR', ['25.00', 'USD']);
+    await paid(1, '-20.00', 'GBP', ['23.40', 'EUR']);
+    return {
+      abroad: transactionRow(page, 'Example Shop 1').amounts,
+      pounds: transactionRow(page, 'Example Shop 2').amounts,
+    };
+  };
+
+  test('their place is held while the main currency is read again after a failure', async ({
+    page,
+    bankData,
+  }) => {
+    const {abroad, pounds} = await abroadAndPounds(page, bankData);
+    const places = () => Promise.all([abroad.first(), pounds.first()].map(boxOf));
+    const release = await holdRequests(page, '**/reporting-currency');
+    await errorReply(page, '**/reporting-currency', {times: 1});
+    let held: Awaited<ReturnType<typeof places>>;
+    try {
+      await page.goto('/transactions');
+      await expect(abroad.first()).toHaveText('-€23.10');
+      await expect(abroad.nth(1)).toBeHidden();
+      await expect(pounds.nth(1)).toBeHidden();
+      held = await places();
+    } finally {
+      release();
+    }
+    await expect(abroad.nth(1)).toBeVisible();
+    await expect(abroad).toHaveText(['-€23.10', '-$25.00']);
+    await expect(pounds).toHaveText(['-£20.00', '-€23.40']);
+    expect(layoutShifts(held, await places())).toEqual([]);
+  });
+
+  test('converted ones stay away while they are recalculated, original ones show', async ({
+    page,
+    bankData,
+  }) => {
+    const {abroad, pounds} = await abroadAndPounds(page, bankData);
+    expect((await chooseCurrencyElsewhere(page, 'GBP')).status()).toBe(200);
+    await worstCaseReply(page, '**/bank-transactions?**', async (route) => {
+      const list = (await (await route.fetch()).json()) as BankTransactionsResponse;
+      return fulfillJson<BankTransactionsResponse>(route, {
+        ...list,
+        transactions: list.transactions.map((row) => ({
+          ...row,
+          amountInBaseCurrency: row.amountInBaseCurrency ?? '-19.80',
+        })),
+      });
+    });
+    await page.goto('/transactions');
+    await expect(pounds).toHaveText(['-£20.00', '-€23.40']);
+    await expect(abroad).toHaveText(['-€23.10']);
   });
 });

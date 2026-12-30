@@ -1,16 +1,17 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
 import {cashFlowBankData} from '../../data/home-bank-data.data';
-import {expect, filterPanel, settingsDialog, test, verifyEmailForm} from '../../fixtures';
+import {expect, filterPanel, test, verifyEmailForm} from '../../fixtures';
 import {fulfillError, holdRequests} from '../../utils/api-mocks';
-import {openInsights, shownPeriod} from '../../utils/insights';
 import {
+  allOf,
   animationsSettled,
   boxOf,
-  dragFingerDown,
   expectNoHorizontalOverflow,
+  expectPressableAcross44px,
 } from '../../utils/layout';
+import {openTrends, shownPeriod} from '../../utils/trends';
 
 test.use({
   viewport: {width: 320, height: 850},
@@ -20,17 +21,6 @@ test.use({
 });
 
 test.beforeEach(async ({page}) => {
-  await page.addInitScript(() => {
-    const pulses: number[] = [];
-    Object.assign(window, {selectionHaptics: pulses});
-    Object.defineProperty(navigator, 'vibrate', {
-      configurable: true,
-      value: (duration: number) => {
-        pulses.push(duration);
-        return true;
-      },
-    });
-  });
   await page.clock.setFixedTime(new Date('2026-10-15T12:00:00Z'));
 });
 
@@ -53,74 +43,70 @@ function addPurchase(bankData: (data: TestBankDataRequest) => Promise<TestBankDa
   });
 }
 
+const tokenForm = (page: Page) => page.getByRole('dialog', {name: 'New access token', exact: true});
+
 async function openExpirationSelect(page: Page) {
   await page.goto('/settings/integrations');
   await page.getByRole('button', {name: 'New token', exact: true}).click();
-  const select = settingsDialog(page).root.getByRole('combobox', {name: 'Expiration'});
+  const select = tokenForm(page).getByRole('button', {name: /^Expiration/});
   await expect(select).toHaveText('90 days');
   return select;
 }
 
 const expirationOption = (page: Page, name: string) =>
-  page.viewportSize()!.width < 768
-    ? page.getByRole('dialog', {name: 'Expiration'}).getByRole('radio', {name, exact: true})
-    : page.getByRole('option', {name, exact: true});
+  page
+    .getByRole('menuitemradio', {name, exact: true})
+    .or(page.getByRole('dialog', {name: 'Expiration'}).getByRole('button', {name, exact: true}));
 
-test('touch date selection offers finger-sized ranges and, under Custom, a full seven-column calendar on a narrow phone', async ({
+const roomToSpare = (date: Locator) =>
+  date.evaluate((input: HTMLInputElement) => {
+    const probe = input.cloneNode() as HTMLInputElement;
+    probe.style.cssText = 'position: absolute; width: max-content; min-width: 0; flex: none';
+    input.parentElement!.append(probe);
+    const needed = probe.offsetWidth;
+    probe.remove();
+    return input.offsetWidth - needed;
+  });
+
+test('touch date selection offers finger-sized ranges, and From and To under each other with whole dates on a narrow phone, side by side at 390px', async ({
   page,
   bankData,
 }) => {
   await addPurchase(bankData);
   await page.goto('/transactions');
-  const drawer = await filterPanel(page).open('Date');
-  const ranges = drawer.getByRole('radiogroup', {name: 'Date range'});
-  await expect(ranges.getByRole('radio')).toHaveCount(9);
-  for (const range of await ranges.getByRole('radio').all()) {
+  const filters = filterPanel(page);
+  const sheet = await filters.open('Dates');
+  const ranges = sheet.locator('[aria-pressed]').filter({hasText: /\S/});
+  await expect(ranges).toHaveCount(9);
+  await animationsSettled(sheet);
+  for (const range of await allOf(ranges))
     expect((await boxOf(range)).height).toBeGreaterThanOrEqual(44);
-  }
-  const calendar = drawer.getByRole('grid');
-  await expect(calendar).toHaveCount(0);
-  await ranges.getByRole('radio', {name: 'Custom', exact: true}).tap();
-  await expect(calendar).toBeInViewport();
-  await expect(drawer).toHaveCSS('overflow-y', 'hidden');
-  await animationsSettled(drawer);
-  const sheet = await boxOf(drawer);
-  expect(sheet.y).toBeGreaterThanOrEqual(0);
-  expect(sheet.y + sheet.height).toBeLessThanOrEqual(page.viewportSize()!.height);
-  const month = drawer.getByRole('combobox', {name: 'Month:'});
-  await expect(month).toBeVisible();
-  expect((await boxOf(month)).height).toBeGreaterThanOrEqual(44);
-  const previous = await boxOf(drawer.getByRole('button', {name: 'Go to previous month'}));
-  const next = await boxOf(drawer.getByRole('button', {name: 'Go to next month'}));
-  const monthBox = await boxOf(month);
-  const yearBox = await boxOf(drawer.getByRole('combobox', {name: 'Year:'}));
-  expect(previous.height).toBeGreaterThanOrEqual(44);
-  expect(yearBox.height).toBeGreaterThanOrEqual(44);
-  expect(previous.x + previous.width).toBeLessThanOrEqual(monthBox.x);
-  expect(yearBox.x + yearBox.width).toBeLessThanOrEqual(next.x);
-  const week = calendar.getByRole('row').nth(2);
-  const cells = await week.getByRole('gridcell').evaluateAll((items) =>
-    items.map((item) => ({
-      cell: item.parentElement!.getBoundingClientRect().width,
-      hit: item.getBoundingClientRect().width,
-      height: item.getBoundingClientRect().height,
-    })),
-  );
-  expect(cells).toHaveLength(7);
-  for (const cell of cells) {
-    expect(cell.hit).toBeCloseTo(cell.cell, 0);
-    expect(cell.height).toBeGreaterThanOrEqual(44);
-  }
-  await expectNoHorizontalOverflow(page);
-  const bounds = await boxOf(drawer);
-  const lastDay = await boxOf(week.getByRole('gridcell').last());
-  expect(lastDay.x + lastDay.width).toBeLessThanOrEqual(bounds.x + bounds.width);
-  await calendar.getByRole('gridcell', {name: '5', exact: true}).tap();
-  await expect(page).toHaveURL(/[?&]date=/);
-  const thisMonth = ranges.getByRole('radio', {name: 'This month', exact: true});
+  const box = await boxOf(sheet);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+  const dates = ['From', 'To'].map((name) => sheet.getByLabel(name, {exact: true}));
+  const dateBoxes = async () => {
+    for (const date of dates) expect(await roomToSpare(date)).toBeGreaterThanOrEqual(0);
+    const [from, to] = await Promise.all(dates.map((date) => boxOf(date)));
+    const layer = await boxOf(sheet);
+    expect(from.height).toBeGreaterThanOrEqual(44);
+    expect(to.x + to.width).toBeLessThanOrEqual(layer.x + layer.width);
+    await expectNoHorizontalOverflow(page);
+    return {from, to};
+  };
+  const narrow = await dateBoxes();
+  expect(narrow.to.y).toBeGreaterThan(narrow.from.y + narrow.from.height);
+  expect(narrow.to.x).toBe(narrow.from.x);
+  await page.setViewportSize({width: 390, height: 850});
+  const usual = await dateBoxes();
+  expect(Math.abs(usual.from.y - usual.to.y)).toBeLessThan(1);
+  expect(usual.from.x + usual.from.width).toBeLessThanOrEqual(usual.to.x);
+  await page.setViewportSize({width: 320, height: 850});
+  const thisMonth = filters.choice('This month');
   await thisMonth.tap();
-  await expect(thisMonth).toBeChecked();
-  await expect(calendar).toHaveCount(0);
+  await expect(thisMonth).toHaveAttribute('aria-pressed', 'true');
+  await filters.close();
+  await expect(page).toHaveURL(/[?&]date=/);
 });
 
 for (const {width, triggerHeight} of [
@@ -134,7 +120,7 @@ for (const {width, triggerHeight} of [
     await page.setViewportSize({width, height: 850});
     const trigger = await openExpirationSelect(page);
     // Browsers: mid-animation, a dialog's boxes carry rounding from its moving transform.
-    await animationsSettled(page.getByRole('dialog'));
+    await animationsSettled(tokenForm(page));
     expect((await boxOf(trigger)).height).toBeGreaterThanOrEqual(triggerHeight);
     await trigger.tap();
     const option = expirationOption(page, '1 year');
@@ -145,9 +131,6 @@ for (const {width, triggerHeight} of [
     await trigger.tap();
     await option.tap();
     await expect(option).toBeHidden();
-    expect(await page.evaluate(() => Reflect.get(window, 'selectionHaptics') as number[])).toEqual([
-      8,
-    ]);
   });
 }
 
@@ -156,16 +139,12 @@ async function swipeFilterUp(page: Page) {
     page.context().browser()?.browserType().name() !== 'chromium',
     'Touches are sent through Chromium CDP.',
   );
-  const viewport = filterPanel(page).root.locator('[data-radix-scroll-area-viewport]').last();
-  await expect
-    .poll(() =>
-      filterPanel(page).root.evaluate((element) => element.getBoundingClientRect().bottom),
-    )
-    .toBeLessThanOrEqual(850);
-  const box = await boxOf(viewport);
+  const layer = filterPanel(page).root;
+  await animationsSettled(layer);
+  const box = await boxOf(layer);
   const touch = await page.context().newCDPSession(page);
   const x = box.x + box.width / 2;
-  const y = box.y + box.height - 40;
+  const y = box.y + box.height / 2 + 120;
   await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y}]});
   for (let step = 1; step <= 10; step++) {
     await touch.send('Input.dispatchTouchEvent', {
@@ -176,7 +155,13 @@ async function swipeFilterUp(page: Page) {
   }
   await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
   await touch.detach();
-  await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await expect
+    .poll(() =>
+      layer.evaluate((element) =>
+        [...element.querySelectorAll('*')].some((child) => child.scrollTop > 0),
+      ),
+    )
+    .toBe(true);
 }
 
 test('touch category filtering uses readable search text and finger-sized choices', async ({
@@ -185,36 +170,32 @@ test('touch category filtering uses readable search text and finger-sized choice
 }) => {
   await addPurchase(bankData);
   await page.goto('/transactions');
-  const drawer = await filterPanel(page).open('Categories');
-  const search = drawer.getByPlaceholder('Search categories…');
+  const filters = filterPanel(page);
+  const sheet = await filters.open('Category');
+  const search = sheet.getByRole('combobox', {name: 'Find category'});
   await swipeFilterUp(page);
-  expect(await page.evaluate(() => Reflect.get(window, 'selectionHaptics') as number[])).toEqual(
-    [],
-  );
   await expect(search).toBeVisible();
   await expect(search).toHaveCSS('font-size', '16px');
   await search.tap();
   await search.fill('Groc');
-  const option = drawer.getByRole('option', {name: 'Groceries', exact: true});
+  const option = filters.option('Groceries');
   expect((await boxOf(option)).height).toBeGreaterThanOrEqual(44);
   await option.tap();
+  await expect(option).toHaveAttribute('aria-selected', 'true');
+  await filters.close();
   await expect(page).toHaveURL(/GROCERIES/);
-  expect(await page.evaluate(() => Reflect.get(window, 'selectionHaptics') as number[])).toEqual([
-    8,
-  ]);
 });
 
-test('on a wide touch screen the filter menu opens with its search box unfocused, and a tap focuses it', async ({
+test('on a wide touch screen the Filters pop-up opens a filter with its search box unfocused, and a tap focuses it', async ({
   page,
   bankData,
 }) => {
   await addPurchase(bankData);
   await page.setViewportSize({width: 1024, height: 850});
   await page.goto('/transactions');
-  const filters = filterPanel(page);
-  await filters.trigger.tap();
-  const search = filters.root.getByRole('searchbox', {name: 'Search filters'});
-  await expect(filters.list).toBeVisible();
+  const layer = await filterPanel(page).open('Category');
+  const search = layer.getByRole('combobox', {name: 'Find category'});
+  await expect(layer.getByRole('option').first()).toBeVisible();
   await expect(search).not.toBeFocused();
   await search.tap();
   await expect(search).toBeFocused();
@@ -230,10 +211,8 @@ test('touch verification-code entry uses readable digits across the phone field'
   await expect(input).toBeVisible();
   await input.tap();
   await input.fill('123456');
-  const digit = page.getByText('1', {exact: true});
-  await expect(digit).toHaveCSS('font-size', '16px');
   // WebKit: can measure a box mid-transition.
-  await expect.poll(async () => (await boxOf(digit)).height).toBeGreaterThanOrEqual(44);
+  await expect.poll(async () => (await boxOf(input)).height).toBeGreaterThanOrEqual(44);
   expect(
     await input.evaluate((element) => parseFloat(getComputedStyle(element).fontSize)),
   ).toBeGreaterThanOrEqual(16);
@@ -242,32 +221,32 @@ test('touch verification-code entry uses readable digits across the phone field'
   await expectNoHorizontalOverflow(page);
 });
 
-test('Insights period and comparison choices are finger-sized and select quietly', async ({
+test('Trends period and comparison choices are finger-sized and select on a tap', async ({
   page,
   bankData,
 }) => {
-  await openInsights(page, bankData, cashFlowBankData(), '/insights');
+  await openTrends(page, bankData, cashFlowBankData(), '/trends');
   for (const name of ['Previous month', 'Next month']) {
     const step = await boxOf(page.getByRole('button', {name}));
     expect(Math.min(step.width, step.height)).toBeGreaterThanOrEqual(44);
   }
   await shownPeriod(page, 'Nov 2026').tap();
-  const periods = page.getByRole('dialog', {name: 'Choose a month or year'});
-  const year = periods.getByRole('radio', {name: 'All of 2026'});
-  await expect(periods.getByRole('radio', {name: 'November 2026'})).toBeFocused();
-  await expect(year).toBeVisible();
+  const periods = page.getByRole('dialog', {name: 'Period'});
   await animationsSettled(periods);
-  for (const button of await periods.getByRole('radio').all())
-    expect((await boxOf(button)).height).toBeGreaterThanOrEqual(44);
-  await year.tap();
+  await expectPressableAcross44px(periods);
+  await periods.getByRole('tab', {name: 'Year'}).tap();
+  await periods.getByRole('button', {name: /^Show /}).tap();
   await expect(shownPeriod(page, '2026')).toBeVisible();
   await page.getByRole('button', {name: /^Compared with/}).tap();
   const comparisons = page.getByRole('dialog', {name: 'Compare with'});
   await animationsSettled(comparisons);
-  for (const choice of await comparisons.getByRole('radio').all())
+  const [usual, previous] = ['Usual year', 'Previous year'].map((name) =>
+    comparisons.getByRole('button', {name, exact: true}),
+  );
+  for (const choice of [usual, previous])
     expect((await boxOf(choice)).height).toBeGreaterThanOrEqual(44);
-  await expect(comparisons.getByRole('radio', {name: 'Usual year'})).toBeFocused();
-  await comparisons.getByRole('radio', {name: 'Previous year'}).tap();
+  await expect(usual).toHaveAttribute('aria-pressed', 'true');
+  await previous.tap();
   await expect(page).toHaveURL(/compare=previous/);
   await expect(comparisons).toHaveCount(0);
 
@@ -275,38 +254,13 @@ test('Insights period and comparison choices are finger-sized and select quietly
   await page.getByRole('button', {name: /^Compared with/}).tap();
   await expect(comparisons).toBeVisible();
   await page.setViewportSize({width: 844, height: 390});
-  await expect(page.getByRole('menuitemradio', {name: 'Previous year'})).toBeVisible();
+  await expect(previous).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(comparisons).toHaveCount(0);
   await page.setViewportSize(phone);
   await expect(page.getByRole('button', {name: /^Compared with/})).toBeVisible();
   await expect(comparisons).toHaveCount(0);
-  expect(await page.evaluate(() => Reflect.get(window, 'selectionHaptics') as number[])).toEqual(
-    [],
-  );
   await expectNoHorizontalOverflow(page);
-});
-
-test('on a short phone a swipe scrolls the period choices to the whole year', async ({
-  page,
-  bankData,
-}) => {
-  test.skip(
-    page.context().browser()?.browserType().name() !== 'chromium',
-    'Touches are sent through Chromium CDP.',
-  );
-  await page.setViewportSize({width: 320, height: 400});
-  await openInsights(page, bankData, cashFlowBankData(), '/insights');
-  await shownPeriod(page, 'Nov 2026').tap();
-  const periods = page.getByRole('dialog', {name: 'Choose a month or year'});
-  const year = periods.getByRole('radio', {name: 'All of 2026'});
-  await expect(year).not.toBeInViewport({ratio: 1});
-  await animationsSettled(periods);
-  const box = await boxOf(periods);
-  await dragFingerDown(page, {x: box.x + box.width / 2, y: box.y + box.height - 20}, -200);
-  await expect(year).toBeInViewport({ratio: 1});
-  await year.tap();
-  await expect(shownPeriod(page, '2026')).toBeVisible();
 });
 
 test('a choice opened upright and dismissed sideways is closed when the phone turns back', async ({
@@ -326,7 +280,7 @@ test('a choice opened upright and dismissed sideways is closed when the phone tu
   await expect(expirationOption(page, '1 year')).toHaveCount(0);
 });
 
-test('reduced-motion touch selections commit quietly', async ({page, bankData}) => {
+test('touch selections commit with reduced motion', async ({page, bankData}) => {
   await addPurchase(bankData);
   await page.emulateMedia({reducedMotion: 'reduce'});
   const size = await openExpirationSelect(page);
@@ -335,46 +289,16 @@ test('reduced-motion touch selections commit quietly', async ({page, bankData}) 
   await expirationOption(page, '1 year').tap();
   await expect(size).toHaveText('1 year');
   await page.goto('/transactions');
-  const drawer = await filterPanel(page).open('Categories');
+  const filters = filterPanel(page);
+  const sheet = await filters.open('Category');
   await swipeFilterUp(page);
-  await drawer.getByPlaceholder('Search categories…').fill('Groc');
-  await drawer.getByRole('option', {name: 'Groceries', exact: true}).tap();
+  await sheet.getByRole('combobox', {name: 'Find category'}).fill('Groc');
+  await filters.option('Groceries').tap();
+  await filters.close();
   await expect(page).toHaveURL(/GROCERIES/);
-  expect(await page.evaluate(() => Reflect.get(window, 'selectionHaptics') as number[])).toEqual(
-    [],
-  );
 });
 
-for (const support of ['unavailable', 'restricted']) {
-  test(`touch selections work when haptics are ${support}`, async ({page, bankData}) => {
-    await addPurchase(bankData);
-    const size = await openExpirationSelect(page);
-    await page.evaluate((mode) => {
-      Object.defineProperty(navigator, 'vibrate', {
-        configurable: true,
-        value:
-          mode === 'unavailable'
-            ? undefined
-            : () => {
-                throw new Error('Feedback restricted');
-              },
-      });
-    }, support);
-    await size.tap();
-    await expirationOption(page, '1 year').tap();
-    await expect(size).toHaveText('1 year');
-    await settingsDialog(page).root.getByRole('button', {name: 'Cancel', exact: true}).tap();
-    await settingsDialog(page).root.getByRole('button', {name: 'Close Settings'}).tap();
-    await page.getByRole('link', {name: 'Transactions'}).tap();
-    const drawer = await filterPanel(page).open('Categories');
-    await swipeFilterUp(page);
-    await drawer.getByPlaceholder('Search categories…').fill('Groc');
-    await drawer.getByRole('option', {name: 'Groceries', exact: true}).tap();
-    await expect(page).toHaveURL(/GROCERIES/);
-  });
-}
-
-test('cancelled touch selection leaves the value unchanged and keyboard selection stays quiet', async ({
+test('cancelled touch selection leaves the value unchanged and the keyboard selects it', async ({
   page,
   browserName,
   freshAccount: _account,
@@ -392,51 +316,42 @@ test('cancelled touch selection leaves the value unchanged and keyboard selectio
   });
   await touch.send('Input.dispatchTouchEvent', {type: 'touchCancel', touchPoints: []});
   await touch.detach();
-  await expect(option).toHaveAttribute('aria-checked', 'false');
-  await expect(expirationOption(page, '90 days')).toBeChecked();
-  expect(await page.evaluate(() => Reflect.get(window, 'selectionHaptics') as number[])).toEqual(
-    [],
-  );
+  await expect(option).toHaveAttribute('aria-pressed', 'false');
+  await expect(expirationOption(page, '90 days')).toHaveAttribute('aria-pressed', 'true');
   await option.focus();
   await option.press('Enter');
   await expect(size).toHaveText('1 year');
-  expect(await page.evaluate(() => Reflect.get(window, 'selectionHaptics') as number[])).toEqual(
-    [],
-  );
 });
 
 test.describe('precise-pointer controls', () => {
   test.use({isMobile: false, hasTouch: false, viewport: {width: 1440, height: 900}});
 
-  test('mouse and keyboard selections commit without haptics', async ({page, bankData}) => {
+  test('mouse and keyboard selections commit', async ({page, bankData}) => {
     await addPurchase(bankData);
     const size = await openExpirationSelect(page);
     await size.click();
-    await page.getByRole('option', {name: '30 days', exact: true}).click();
+    await expirationOption(page, '30 days').click();
     await expect(size).toHaveText('30 days');
     await size.focus();
     await size.press('ArrowDown');
-    await page.getByRole('option', {name: '1 year', exact: true}).focus();
+    await expirationOption(page, '1 year').focus();
     await page.keyboard.press('Enter');
     await expect(size).toHaveText('1 year');
     await page.goto('/transactions');
-    await filterPanel(page).open('Categories');
-    const search = page.getByPlaceholder('Search categories…');
-    await expect(search).toHaveCSS('font-size', '14px');
+    const filters = filterPanel(page);
+    const layer = await filters.open('Category');
+    const search = layer.getByRole('combobox', {name: 'Find category'});
     await search.fill('Groc');
-    await page.getByRole('option', {name: 'Groceries', exact: true}).click();
-    await expect(page).toHaveURL(/GROCERIES/);
+    await filters.option('Groceries').click();
     await search.fill('Shopping');
     await search.press('ArrowDown');
     await search.press('Enter');
-    await expect(page).toHaveURL(/SHOPPING/);
-    expect(await page.evaluate(() => Reflect.get(window, 'selectionHaptics') as number[])).toEqual(
-      [],
-    );
+    await filters.close();
+    await expect(page).toHaveURL(/GROCERIES.*SHOPPING|SHOPPING.*GROCERIES/);
   });
 });
 
-test('pending touch token creation keeps its expiration locked and quiet', async ({
+test('pending touch token creation keeps its expiration locked', async ({
   page,
   freshAccount: _account,
 }) => {
@@ -446,24 +361,23 @@ test('pending touch token creation keeps its expiration locked and quiet', async
   });
   await page.goto('/settings/integrations');
   await page.getByRole('button', {name: 'New token', exact: true}).tap();
-  const dialog = settingsDialog(page).root;
+  const dialog = tokenForm(page);
   await dialog.getByRole('textbox', {name: 'Name', exact: true}).fill('Example client');
   await dialog.getByLabel('Current password', {exact: true}).fill('example-password');
-  const expiration = dialog.getByRole('combobox', {name: 'Expiration'});
+  const expiration = dialog.getByRole('button', {name: /^Expiration/});
   const selectedExpiration = await expiration.innerText();
   await dialog.getByRole('button', {name: 'Create token', exact: true}).tap();
   try {
     await expect(expiration).toBeDisabled();
     const box = await boxOf(expiration);
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-    await expect(page.getByRole('listbox')).toBeHidden();
+    await expect(page.getByRole('dialog', {name: 'Expiration'})).toHaveCount(0);
     await expect(expiration).toHaveText(selectedExpiration);
-    expect(await page.evaluate(() => Reflect.get(window, 'selectionHaptics') as number[])).toEqual(
-      [],
-    );
   } finally {
     release();
   }
-  await expect(dialog.getByRole('alert')).toContainText("Couldn't create your token");
+  await expect(dialog.getByRole('alert').filter({hasText: /\S/})).toContainText(
+    "Couldn't create your token",
+  );
   await expect(expiration).toBeEnabled();
 });

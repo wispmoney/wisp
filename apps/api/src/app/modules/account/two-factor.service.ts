@@ -59,7 +59,7 @@ export class TwoFactorService {
 		return {secret: secret.base32, otpauthUrl: this.totp(secret.base32, account.email).toString()};
 	}
 
-	async enable(account: Account, code: string): Promise<TwoFactorEnabled> {
+	async enable(account: Account, code: string, userAgent: string | undefined): Promise<TwoFactorEnabled> {
 		if (this.isEnabled(account)) throw authError(409, 'two_factor_already_on');
 		const key = twoFactorSetupKey(this.redisPrefix, account.id);
 		const pending = await this.redis.get(key);
@@ -79,16 +79,22 @@ export class TwoFactorService {
 		);
 		if (result.affected !== 1) throw authError(409, 'two_factor_already_on');
 		await this.redis.del(key);
+		await this.securityEmailService.twoFactorTurnedOn(account, userAgent);
 		return {backupCodes};
 	}
 
-	async disable(account: Account, password: string, code: string | undefined): Promise<void> {
+	async disable(
+		account: Account,
+		password: string,
+		code: string | undefined,
+		userAgent: string | undefined,
+	): Promise<void> {
 		await this.confirmIdentity(account, password, code);
 		const result = await this.accountRepository.update(
 			{id: account.id, twoFactorSecret: Not(IsNull())},
 			{twoFactorSecret: null, twoFactorBackupCodeHashes: [], twoFactorLastStep: null},
 		);
-		if (result.affected === 1) await this.securityEmailService.twoFactorTurnedOff(account);
+		if (result.affected === 1) await this.securityEmailService.twoFactorTurnedOff(account, userAgent);
 	}
 
 	async confirmIdentity(account: Account, password: string, code: string | undefined): Promise<void> {

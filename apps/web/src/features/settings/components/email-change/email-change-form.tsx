@@ -1,41 +1,59 @@
 import {zodResolver} from '@hookform/resolvers/zod';
-import type {Account} from '@wisp/contracts';
-import {useEffect, useState} from 'react';
-import {useForm} from 'react-hook-form';
+import {type Account, tooManyRequestsMessage} from '@wisp/contracts';
+import {useEffect, useRef, useState} from 'react';
+import {useForm, useWatch} from 'react-hook-form';
 
-import {FailureAlert} from '@/components/shared/failure-alert';
-import {PendingLabel} from '@/components/shared/pending-label';
-import {TwoFactorCodeField} from '@/components/shared/two-factor-code-field';
-import {Button} from '@/components/ui/button';
-import {Form, FormControl, FormField, FormItem, FormLabel, FormMessage} from '@/components/ui/form';
-import {Input} from '@/components/ui/input';
-import {PasswordInputField} from '@/components/ui/password-input-field';
-import {useTwoFactorEnabled} from '@/hooks/use-current-account';
-import {useFailureReport} from '@/hooks/use-failure-report';
-import {showReauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
+import {Button} from '@/components/core/button';
+import {FailedLineRoom, FailedLoad} from '@/components/core/failed-load';
+import {TextField} from '@/components/core/field';
+import {LayerIntro} from '@/components/core/layer-intro';
+import {StepMovement} from '@/components/core/step-movement';
+import {EmailAddress} from '@/components/shared/email-address';
+import type {Failure} from '@/hooks/use-held-failure';
+import {normalizeEmail} from '@/utils/normalize-email';
+import {twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {EMAIL_CHANGE_FAILED, useChangeEmailRequest} from '../../api/use-change-email-request';
 import {EmailChangeDto, emailChangeDtoSchema} from '../../types/email-change.dto';
-import {SettingsFormActions} from '../settings-form';
-import {useSettingsForm} from '../use-settings-form';
+import {FormButtons} from '../form-buttons';
+import {CurrentPasswordField, LoginCodeField} from '../reauth-fields';
+import {SettingsForm} from '../settings-form';
+import {SettingsFormActions} from '../settings-form-actions';
+import {useFormFailure} from '../use-form-failure';
+import {useReauth} from '../use-reauth';
+import {useSettingsForm, useStepBack} from '../use-settings-form';
 
-const normalizeEmail = (email: string) => email.trim().toLowerCase();
+const CHECK_FAILED = "Couldn't check if an email change is already waiting";
+const LONGEST_CHECK_FAILED = `${CHECK_FAILED}. ${tooManyRequestsMessage(60)}`;
 
-export function EmailChangeForm({currentEmail}: {currentEmail: Account['email']}) {
+const EMPTY = {newEmail: '', currentPassword: '', twoFactorCode: ''};
+
+export function EmailChangeForm({
+  currentEmail,
+  waitingEmail = '',
+  checkFailure,
+}: {
+  currentEmail: Account['email'];
+  waitingEmail?: string;
+  checkFailure?: Failure;
+}) {
   const {close, hold} = useSettingsForm();
-  useEffect(() => () => hold(false), [hold]);
+  const [asksForAnother, setAsksForAnother] = useState(false);
+  const isFilledIn = waitingEmail !== '' && !asksForAnother;
   const [sentTo, setSentTo] = useState<string | null>(null);
   const {changeEmailRequest, isPending} = useChangeEmailRequest();
-  const twoFactorEnabled = useTwoFactorEnabled();
-  const failure = useFailureReport(EMAIL_CHANGE_FAILED);
-  const {trackOpen} = failure;
-  useEffect(() => trackOpen(true), [trackOpen]);
 
   const form = useForm<EmailChangeDto>({
     resolver: zodResolver(emailChangeDtoSchema),
     mode: 'onSubmit',
-    defaultValues: {newEmail: '', currentPassword: ''},
+    defaultValues: {...EMPTY, newEmail: waitingEmail},
   });
+  const hasTyped = useRef(false);
+  useEffect(() => {
+    if (!asksForAnother && !hasTyped.current) form.setValue('newEmail', waitingEmail);
+  }, [form, asksForAnother, waitingEmail]);
+  const {asksForCode, showFailure} = useReauth(form, {passwordField: 'currentPassword'});
+  const failure = useFormFailure(EMAIL_CHANGE_FAILED, useWatch({control: form.control}));
 
   const onSubmit = async ({newEmail, currentPassword, twoFactorCode}: EmailChangeDto) => {
     const email = normalizeEmail(newEmail);
@@ -53,109 +71,85 @@ export function EmailChangeForm({currentEmail}: {currentEmail: Account['email']}
       });
       setSentTo(email);
     } catch (error) {
-      if (!showReauthFailure(form, error, {passwordField: 'currentPassword'})) reportFailure(error);
+      if (!showFailure(error)) reportFailure(error);
     } finally {
       hold(false);
     }
   };
 
-  const useDifferentEmail = () => {
+  const askAnotherEmail = () => {
     setSentTo(null);
-    form.reset();
+    setAsksForAnother(true);
+    form.reset(EMPTY);
   };
+  useStepBack(sentTo ? askAnotherEmail : undefined);
 
   if (sentTo)
     return (
-      <div className='grid gap-4'>
-        <div className='grid gap-1 text-body-small text-muted-foreground'>
-          <p>We sent a verification link to</p>
-          <p
-            className='text-body font-medium break-all text-foreground'
-            data-testid='email-change-sent-to'
-          >
-            {sentTo}
+      <StepMovement step='sent' place={1} className='grid grid-cols-1 gap-4'>
+        <div className='grid grid-cols-1 gap-1 font-text text-copy text-ink-soft'>
+          <p>Confirmation link sent to</p>
+          <p className='text-target text-ink'>
+            <EmailAddress>{sentTo}</EmailAddress>
           </p>
           <p>Your email changes when you open the link.</p>
         </div>
         <SettingsFormActions>
-          <Button type='button' autoFocus onClick={close} data-testid='email-change-done-button'>
+          <Button autoFocus className='wide:flex-1' onClick={close}>
             Done
           </Button>
-          <Button
-            variant='outline'
-            type='button'
-            onClick={useDifferentEmail}
-            data-testid='use-different-email-button'
-          >
-            Use a different email
-          </Button>
         </SettingsFormActions>
-      </div>
+      </StepMovement>
     );
 
+  const {errors} = form.formState;
   return (
-    <Form {...form}>
-      <form className='grid gap-4' onSubmit={form.handleSubmit(onSubmit)} noValidate>
-        <p className='text-body-small text-muted-foreground'>
-          We&apos;ll send a verification link to your new address. Your current email,{' '}
-          <span className='break-all text-foreground'>{currentEmail}</span>, stays active until you
-          confirm.
-        </p>
-        {failure.failed && <FailureAlert>{EMAIL_CHANGE_FAILED}</FailureAlert>}
-        <FormField
-          control={form.control}
-          name='newEmail'
-          render={({field}) => (
-            <FormItem>
-              <FormLabel>New email</FormLabel>
-              <FormControl>
-                <Input
-                  {...field}
-                  type='email'
-                  autoCapitalize='none'
-                  autoComplete='email'
-                  autoCorrect='off'
-                  spellCheck={false}
-                  autoFocus
-                  disabled={isPending}
-                  data-testid='new-email-input'
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
+    <StepMovement step='form' place={0}>
+      <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
+        <LayerIntro
+          failure={
+            checkFailure && (
+              <FailedLoad size='line' isInForm title={CHECK_FAILED} failure={checkFailure} />
+            )
+          }
+          room={<FailedLineRoom title={LONGEST_CHECK_FAILED} />}
+        >
+          You get a link at your new address.{' '}
+          <span className='text-ink'>
+            <EmailAddress>{currentEmail}</EmailAddress>
+          </span>{' '}
+          keeps working until you open it.
+        </LayerIntro>
+        <TextField
+          {...form.register('newEmail')}
+          onInput={() => (hasTyped.current = true)}
+          label='New email'
+          type='email'
+          autoCapitalize='none'
+          autoComplete='email'
+          autoCorrect='off'
+          spellCheck={false}
+          autoFocus={!isFilledIn}
+          busy={isPending}
+          failure={{text: errors.newEmail?.message}}
         />
-        <FormField
+        <CurrentPasswordField
           control={form.control}
           name='currentPassword'
-          render={({field, fieldState}) => (
-            <PasswordInputField<EmailChangeDto, 'currentPassword'>
-              field={field}
-              fieldState={fieldState}
-              label='Current password'
-              id='email-change-current-password'
-              autoComplete='current-password'
-              disabled={isPending}
-            />
-          )}
+          busy={isPending}
+          autoFocus={isFilledIn}
         />
-        {twoFactorEnabled && (
-          <TwoFactorCodeField<EmailChangeDto>
-            control={form.control}
-            name='twoFactorCode'
-            id='email-change-two-factor-code'
-            disabled={isPending}
-          />
+        {asksForCode && (
+          <LoginCodeField control={form.control} name='twoFactorCode' busy={isPending} />
         )}
-        <SettingsFormActions>
-          <Button type='submit' disabled={isPending} data-testid='send-verification-link-button'>
-            {isPending ? <PendingLabel>Sending…</PendingLabel> : 'Send verification link'}
-          </Button>
-          <Button variant='outline' type='button' disabled={isPending} onClick={close}>
-            Cancel
-          </Button>
-        </SettingsFormActions>
-      </form>
-    </Form>
+        <FormButtons
+          failure={failure.inPlace}
+          busy={isPending}
+          busyLabel='Sending…'
+          submit='Send confirmation link'
+          action='send'
+        />
+      </SettingsForm>
+    </StepMovement>
   );
 }

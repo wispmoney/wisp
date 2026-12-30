@@ -6,6 +6,7 @@ import type {
 	ScopedBankTransactionCashFlow,
 	ScopedBankTransactionSummary,
 	ScopedBankTransactionsResponse,
+	ScopedMerchantGroupsResponse,
 	ScopedMerchantRanking,
 	ScopedOneOffPurchases,
 	ScopedPeriodSpending,
@@ -27,6 +28,7 @@ import {
 	BREAKDOWN,
 	CASH_FLOW,
 	LIST,
+	MERCHANTS,
 	NO_TOTALS,
 	ONE_OFFS,
 	PACE,
@@ -76,7 +78,7 @@ async function createHousehold(): Promise<{agent: TestAgent; ids: Record<Account
 							bankRow('2026-10-02', '-30.00', {...at('Example Market'), ...TRIP}),
 							bankRow('2026-10-15', '-20.00', at('Example Cafe')),
 							bankRow('2026-01-01', '-1.00'),
-							bankRow('2026-10-01', '2000.00', {category: 'INCOME'}),
+							bankRow('2026-10-01', '2000.00', {...at('Example Employer'), category: 'INCOME'}),
 							bankRow('2026-10-03', '-7.00', {currency: 'CHF'}),
 							bankRow('2026-10-04', '300.00', {currency: 'CHF', category: 'INCOME'}),
 						],
@@ -262,6 +264,7 @@ describe('Report scope', () => {
 			heldBackBy: [{bankAccountId: ids.late, coveredThrough: '2026-10-14'}],
 			outOfDate: [{bankAccountId: ids.stale, coveredThrough: '2026-08-20'}],
 			newAccounts: [{bankAccountId: ids.new, coveredFrom: '2026-10-06'}],
+			laterAccounts: [],
 			missingDays: [],
 		});
 		expect(summary.baseline).toMatchObject({months: USUAL_MONTHS, spendingByThrough: '110.00'});
@@ -307,6 +310,40 @@ describe('Report scope', () => {
 		const late = await get<ScopedMerchantRanking>(RANKING, october('late'));
 		expect(late).toMatchObject({spending: '12.00', unspentMerchants: []});
 		expect(late.merchants).toEqual([expect.objectContaining({name: 'Example Market', isNew: true})]);
+	});
+
+	it('lists the chosen accounts’ merchants through the late bank’s day, in one category and by name', async () => {
+		const merchants = (query: object, ...names: AccountName[]) =>
+			get<ScopedMerchantGroupsResponse>(MERCHANTS, {asOf: AS_OF, ...scopeOf(...names), ...query});
+		const month = {from: '2026-10-01', to: '2026-10-31'};
+		const summary = await getSummary(RANKED);
+		const list = await listAll(RANKED, month);
+
+		const all = await merchants(month, ...RANKED);
+		expect(all).toEqual({
+			baseCurrency: 'EUR',
+			total: 3,
+			totalWithSpending: 2,
+			merchants: [
+				expect.objectContaining({name: 'Example Market', spent: '42.00', count: 2, lastDate: '2026-10-10'}),
+				expect.objectContaining({name: 'Example Shop', spent: '40.00', count: 1}),
+				expect.objectContaining({name: 'Example Employer', spent: '0.00', count: 1}),
+			],
+			scope: list.scope,
+		});
+		expect(all.scope.through).toBe(summary.scope.through);
+		const late = [expect.objectContaining({name: 'Example Market', spent: '12.00', count: 1})];
+		expect(await merchants({...month, category: 'GROCERIES'}, ...RANKED)).toMatchObject({
+			total: 1,
+			merchants: late,
+		});
+		expect((await merchants({...month, search: 'market'}, 'late')).merchants).toEqual(late);
+		expect(await merchants({from: '2026-10-15'}, ...RANKED)).toMatchObject({
+			total: 0,
+			totalWithSpending: 0,
+			merchants: [],
+			scope: {from: '2026-10-15', through: null, heldBackBy: summary.scope.heldBackBy},
+		});
 	});
 
 	it('adds up the chosen accounts’ tagged spending through the late bank’s day, with the tags used only before', async () => {
@@ -378,8 +415,8 @@ describe('Report scope', () => {
 				total: '1520.00',
 				unknownBalances: 0,
 				accounts: expect.arrayContaining([
-					{id: ids.current, balance: '1020.00', ownBalance: '1020.00'},
-					{id: ids.late, balance: '500.00', ownBalance: '500.00'},
+					{id: ids.current, balance: '1020.00', ownBalance: '1020.00', unknown: false},
+					{id: ids.late, balance: '500.00', ownBalance: '500.00', unknown: false},
 				]),
 			},
 		]);

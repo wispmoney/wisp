@@ -38,7 +38,7 @@ test.describe('refreshing a bank on opening', () => {
   });
 
   for (const {name, status, message} of [
-    {name: 'a concurrent synchronization', status: 409, message: 'A bank sync is already running.'},
+    {name: 'a concurrent synchronization', status: 409, message: 'This bank is syncing right now.'},
     {
       name: 'an unauthorized bank connection',
       status: 409,
@@ -47,7 +47,7 @@ test.describe('refreshing a bank on opening', () => {
     {
       name: 'an unavailable API',
       status: 503,
-      message: 'Wisp is temporarily unavailable. Try again.',
+      message: 'Something went wrong on our side. Try again in a moment.',
     },
   ]) {
     test(`keeps ${name} quiet without automatically retrying the refresh`, async ({page}) => {
@@ -84,7 +84,7 @@ test.describe('refreshing a bank on opening', () => {
     await loseConnection(page, refreshOf(connection));
     await page.goto('/accounts');
     await expect.poll(() => requests).toBe(1);
-    await expect(page.getByText("Can't reach Wisp")).toBeVisible();
+    await expect(toasts(page)).toHaveText("Can't reach Wisp");
     expect(await countAfterToasts(page, toasts(page))).toBe(1);
     await expect(page.getByRole('status').filter({hasText: /^Offline/})).toBeVisible();
     unreachable = false;
@@ -110,7 +110,7 @@ test.describe('refreshing a bank on opening', () => {
       },
     });
     await page.goto('/accounts');
-    await expectOneToast(page, 'Try again in about 2 minutes.');
+    await expectOneToast(page, 'Try again in 2 minutes.');
   });
 
   for (const {name, body, headers, guidance} of [
@@ -118,18 +118,18 @@ test.describe('refreshing a bank on opening', () => {
       name: 'uses a readable Retry-After header before JSON retry timing',
       body: '{"retryAfterSeconds":90}',
       headers: {'Retry-After': '30', 'Access-Control-Expose-Headers': 'Retry-After'},
-      guidance: 'Try again in about 30 seconds.',
+      guidance: 'Try again in 30 seconds.',
     },
     {
       name: 'uses zero JSON retry timing',
       body: '{"retryAfterSeconds":0}',
       headers: undefined,
-      guidance: 'Try again in about 1 second.',
+      guidance: 'Try again in 1 second.',
     },
     ...[
       {
         name: 'an ordinary request limit',
-        body: '{"statusCode":429,"message":"Too many requests. Try again later.","error":"Too Many Requests"}',
+        body: '{"statusCode":429,"message":"Too many requests. Try again in a moment.","error":"Too Many Requests"}',
       },
       {name: 'malformed JSON', body: '{invalid'},
       {name: 'a null body', body: 'null'},
@@ -141,7 +141,7 @@ test.describe('refreshing a bank on opening', () => {
       name: `uses generic retry guidance for ${name}`,
       body,
       headers: undefined,
-      guidance: 'Try again later.',
+      guidance: 'Try again in a moment.',
     })),
   ]) {
     test(`${name} for a rate-limited refresh`, async ({page}) => {
@@ -178,7 +178,7 @@ test.describe('refreshing a bank on opening', () => {
       });
       await page.goto('/accounts');
       const accounts = accountsPage(page);
-      await expect(accounts.bank(BANK)).toContainText('Access expired');
+      await expect(accounts.bank(BANK)).toContainText('Access has ended');
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
       await accounts.account(ACCOUNT).click();
       await expect(accounts.panel.getByRole('button', {name: 'Reconnect'})).toBeVisible();

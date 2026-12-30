@@ -1,4 +1,4 @@
-import {BANK_LIST, type Bank, bankNameKey} from '@wisp/contracts';
+import {BANK_LIST, type Bank, OTHER_BANK_ID, shownBankNames} from '@wisp/contracts';
 
 import {browserRegion, countryName} from '@/utils/countries';
 import {matchesSearch} from '@/utils/text-search';
@@ -6,22 +6,13 @@ import {matchesSearch} from '@/utils/text-search';
 export type PickedBankId = string | null;
 
 export const UNTESTED_NOTE =
-  "No file from this bank has been read yet. If one can't be read straight away, you'll be asked to check its columns once.";
+  "Files from this bank haven't been tested yet. You may have to check the columns once.";
 
 export function pickedBank(id: PickedBankId): Bank | null {
   return BANK_LIST.find((bank) => bank.id === id) ?? null;
 }
 
-export function bankShortName(bank: Pick<Bank, 'name'>) {
-  return bank.name.replace(/\s*\(.*\)$/, '');
-}
-
-export function listedBankNamed(name: string): Bank | undefined {
-  const key = bankNameKey(name);
-  return BANK_LIST.find(
-    (bank) => bankNameKey(bank.name) === key || bankNameKey(bankShortName(bank)) === key,
-  );
-}
+export const isPickable = (id: string) => id === OTHER_BANK_ID || pickedBank(id) !== null;
 
 export function bankWhere(bank: Pick<Bank, 'country'>) {
   return bank.country ? countryName(bank.country) : 'Several countries';
@@ -65,11 +56,13 @@ export const PICKER_COUNTRIES = [
 export const isPickerCountry = (code: string) =>
   (PICKER_COUNTRIES as readonly string[]).includes(code);
 
-export const PICKER_COUNTRY_OPTIONS = PICKER_COUNTRIES.map((code) => ({
-  code,
-  label: countryName(code),
-  bankCount: BANK_LIST.filter((bank) => bank.country === code).length,
-})).sort((left, right) => left.label.localeCompare(right.label));
+export const PICKER_BANK_COUNTS = PICKER_COUNTRIES.map(
+  (code) => [code, BANK_LIST.filter((bank) => bank.country === code).length] as const,
+);
+
+const FIRST_COUNTRY = PICKER_COUNTRIES.reduce((first, code) =>
+  countryName(code).localeCompare(countryName(first)) < 0 ? code : first,
+);
 
 const TIME_ZONE_COUNTRIES: Record<string, (typeof PICKER_COUNTRIES)[number]> = {
   'Europe/Vienna': 'AT',
@@ -117,27 +110,21 @@ export function likelyPickerCountry(timeZone: string | undefined): string {
   return (
     browserRegion(isPickerCountry) ??
     (timeZone ? TIME_ZONE_COUNTRIES[timeZone] : undefined) ??
-    PICKER_COUNTRY_OPTIONS[0].code
+    FIRST_COUNTRY
   );
 }
 
-export function pickerBanks(country: string, query: string): readonly Bank[] {
-  if (query.trim())
-    return BANK_LIST.filter((bank) => matchesSearch(`${bank.name} ${bankWhere(bank)}`, query));
-  return [
-    ...BANK_LIST.filter((bank) => bank.country === country),
-    ...BANK_LIST.filter((bank) => bank.country === null),
-  ];
-}
-
-type CatalogBank = {name: string; country: string};
-
-export function catalogMatch<T extends CatalogBank>(
-  bank: Pick<Bank, 'name' | 'country' | 'logoCountry'>,
-  catalog: readonly T[],
-): T | undefined {
-  const country = bank.country ?? bank.logoCountry;
-  if (!country) return undefined;
-  const name = bankNameKey(bankShortName(bank));
-  return catalog.find((entry) => entry.country === country && bankNameKey(entry.name) === name);
+export function pickerBanks(country: string | null, query: string): readonly Bank[] {
+  const listed =
+    country === null
+      ? BANK_LIST
+      : [
+          ...BANK_LIST.filter((bank) => bank.country === country),
+          ...BANK_LIST.filter((bank) => bank.country === null),
+        ];
+  return query
+    ? listed.filter((bank) =>
+        matchesSearch(`${shownBankNames(bank.name).join(' ')} ${bankWhere(bank)}`, query),
+      )
+    : listed;
 }

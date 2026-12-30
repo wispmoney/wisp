@@ -1,7 +1,7 @@
 import type {BankAccount, BankConnection} from '@wisp/contracts';
 import {expect, test} from 'vitest';
 
-import {groupAccounts} from '../../src/features/accounts/utils/account-groups';
+import {groupAccounts} from '../../src/features/banking/utils/account-groups';
 import {MOCK_CONNECTION} from '../data/bank-connection.data';
 
 const [current, savings] = MOCK_CONNECTION.bankAccounts;
@@ -80,16 +80,43 @@ test('banks whose connection is in trouble come first; without bank sync none is
   ]);
 });
 
-test('hidden accounts leave the groups and the total until shown, and are listed either way', () => {
+test('a bank stays in the list without an account to show when it has a problem to name', () => {
+  const hidden = {...savings, isHidden: true};
+  const failed: BankConnection = {
+    ...MOCK_CONNECTION,
+    id: 'failed',
+    createdAt: new Date(NOW).toISOString(),
+    lastSyncedAt: null,
+    lastSuccessfulSyncAt: null,
+    syncStatus: 'FAILED',
+    bankAccounts: [],
+  };
+  const unfinished: BankConnection = {
+    ...MOCK_CONNECTION,
+    id: 'unfinished',
+    status: 'PENDING_AUTHORIZATION',
+    bankAccounts: [],
+  };
+  const ended: BankConnection = {
+    ...MOCK_CONNECTION,
+    id: 'ended',
+    status: 'EXPIRED',
+    bankAccounts: [hidden],
+  };
+  const healthy = {...MOCK_CONNECTION, id: 'healthy', bankAccounts: [hidden]};
+  const keys = (bankSync: boolean) =>
+    groupAccounts([healthy, failed, unfinished, ended], NOW, bankSync).groups.map(({key}) => key);
+  expect(keys(true)).toEqual(['failed', 'unfinished', 'ended']);
+  expect(keys(false)).toEqual([]);
+});
+
+test('hidden accounts are listed apart from the groups and count in no total', () => {
   const connection = {...MOCK_CONNECTION, bankAccounts: [current, {...savings, isHidden: true}]};
-  const hiddenOut = groupAccounts([connection], NOW, true);
-  expect(ids(hiddenOut.groups[0].accounts)).toEqual([current.id]);
-  expect(ids(hiddenOut.hidden)).toEqual([savings.id]);
-  expect(hiddenOut.total).toEqual({amount: 1234.56, currency: 'EUR'});
-  const shown = groupAccounts([connection], NOW, true, {showHidden: true});
-  expect(ids(shown.groups[0].accounts)).toEqual([current.id, savings.id]);
-  expect(shown.groups[0].total).toEqual({amount: 1234.56, currency: 'EUR'});
-  expect(shown.total).toEqual({amount: 1234.56, currency: 'EUR'});
+  const {groups, hidden, total} = groupAccounts([connection], NOW, true);
+  expect(ids(groups[0].accounts)).toEqual([current.id]);
+  expect(ids(hidden)).toEqual([savings.id]);
+  expect(groups[0].total).toEqual({amount: 1234.56, currency: 'EUR'});
+  expect(total).toEqual({amount: 1234.56, currency: 'EUR'});
 });
 
 test('balances in one currency add up in it; mixed currencies only in the reporting currency', () => {

@@ -2,10 +2,11 @@ import {useMutation} from '@tanstack/react-query';
 import {useNavigate} from '@tanstack/react-router';
 import type {SignUpRequest} from '@wisp/contracts';
 
-import {browserTimeZone} from '@/features/settings/utils/time-zones';
 import {HttpError, api} from '@/utils/api';
+import {normalizeEmail} from '@/utils/normalize-email';
+import {browserTimeZone} from '@/utils/time-zones';
 
-import {normalizeEmail, rememberSignUpPassword} from '../utils/sign-up-password';
+import {rememberSignUpPassword} from './open-sign-up';
 
 function sourceTag(): Pick<SignUpRequest, 'ref' | 'referrer'> {
   const ref = new URLSearchParams(window.location.search).get('ref') ?? undefined;
@@ -20,14 +21,14 @@ function sourceTag(): Pick<SignUpRequest, 'ref' | 'referrer'> {
 export const useSignUp = () => {
   const navigate = useNavigate();
 
-  const {mutateAsync: signUp, isPending} = useMutation<void, HttpError, SignUpRequest>({
+  const {mutate: signUp, isPending} = useMutation<void, HttpError, SignUpRequest>({
     mutationFn: async (signUpDto: SignUpRequest) => {
       const body = {
         ...signUpDto,
         timeZone: browserTimeZone(),
         ...sourceTag(),
       } satisfies SignUpRequest;
-      await api.post('/auth/signup', body);
+      await api.post('/auth/signup', body, {failsInPlace: true});
     },
     onSuccess: (_data, {email, password}) => {
       rememberSignUpPassword(email, password);

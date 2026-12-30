@@ -1,6 +1,6 @@
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
-import type {BankRequestFileType, OperatorAiSpend, OperatorBanks} from '@wisp/contracts';
+import type {OperatorAiSpend, OperatorBanks, StoredBankRequestFileType} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 import {DataSource, Repository} from 'typeorm';
 
@@ -80,7 +80,7 @@ describe('Operator panels', () => {
 			bankName: string,
 			country: string,
 			createdAt: string,
-			fileTypes: BankRequestFileType[] = ['csv'],
+			fileTypes: StoredBankRequestFileType[] = ['csv'],
 		) =>
 			dataSource.query(
 				`INSERT INTO bank_requests ("accountId", "bankName", "country", "fileTypes", "createdAt")
@@ -90,7 +90,7 @@ describe('Operator panels', () => {
 		await request(first, 'Example  Bank', 'NL', '2026-03-01T09:00:00Z', ['pdf']);
 		await request(second, 'example bank', 'DE', '2026-03-02T09:00:00Z');
 		await request(first, 'Example Bank', 'NL', '2026-03-03T09:00:00Z', ['pdf']);
-		await request(second, 'Other Example Bank', 'BE', '2026-03-04T09:00:00Z', ['csv', 'pdf']);
+		await request(second, 'Other Example Bank', 'BE', '2026-03-04T09:00:00Z', ['pdf', 'other']);
 		await request(notCounted, 'Other Example Bank', 'FR', '2026-03-05T09:00:00Z');
 
 		const layout = (accountId: string, bankId: string | null, bankName: string) =>

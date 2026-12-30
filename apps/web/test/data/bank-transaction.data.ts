@@ -32,6 +32,7 @@ export function createBankTransaction(overrides: Partial<BankTransaction> = {}):
     leftOutOfTotals: false,
     note: null,
     tags: [],
+    recurring: false,
     categoryConfidence: null,
     categorySuggestions: [],
     providerTransactionDescription: null,
@@ -54,6 +55,8 @@ export function createBankTransaction(overrides: Partial<BankTransaction> = {}):
     bankCountry: 'NL',
     bankAccountName: 'Example account',
     bankAccountAlias: null,
+    bankAccountDetails: null,
+    bankAccountType: null,
     bankAccountHidden: false,
     ...overrides,
   };

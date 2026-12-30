@@ -1,106 +1,61 @@
-import {
-  Bell,
-  CreditCard,
-  Database,
-  type LucideIcon,
-  Plug,
-  Shapes,
-  ShieldCheck,
-  SunMoon,
-  Tag,
-  UserRound,
-} from 'lucide-react';
+import {Bell, Blocks, Folder, type LucideIcon, Settings2, ShieldCheck} from 'lucide-react';
+
+export type SettingsSectionKey =
+  'preferences' | 'login' | 'notifications' | 'integrations' | 'data';
 
 export type SettingsSection = {
   key: SettingsSectionKey;
-  to:
-    | '/settings/profile'
-    | '/settings/security'
-    | '/settings/notifications'
-    | '/settings/categories'
-    | '/settings/tags'
-    | '/settings/data'
-    | '/settings/appearance'
-    | '/settings/integrations';
+  to: `/settings/${SettingsSectionKey}`;
   label: string;
   icon: LucideIcon;
+  alsoFoundBy: readonly string[];
 };
 
-export const SETTINGS_SECTION_KEYS = [
-  'profile',
-  'security',
-  'data',
-  'appearance',
-  'notifications',
-  'categories',
-  'tags',
-  'integrations',
-] as const;
-export type SettingsSectionKey = (typeof SETTINGS_SECTION_KEYS)[number];
+const section = (
+  key: SettingsSectionKey,
+  label: string,
+  icon: LucideIcon,
+  alsoFoundBy: readonly string[] = [],
+): SettingsSection => ({
+  key,
+  to: `/settings/${key}`,
+  label,
+  icon,
+  alsoFoundBy,
+});
 
-const profile: SettingsSection = {
-  key: 'profile',
-  to: '/settings/profile',
-  label: 'Profile',
-  icon: UserRound,
-};
-const security: SettingsSection = {
-  key: 'security',
-  to: '/settings/security',
-  label: 'Security',
-  icon: ShieldCheck,
-};
-const appearance: SettingsSection = {
-  key: 'appearance',
-  to: '/settings/appearance',
-  label: 'Appearance',
-  icon: SunMoon,
-};
-const notifications: SettingsSection = {
-  key: 'notifications',
-  to: '/settings/notifications',
-  label: 'Notifications',
-  icon: Bell,
-};
-const categories: SettingsSection = {
-  key: 'categories',
-  to: '/settings/categories',
-  label: 'Categories',
-  icon: Shapes,
-};
-const tags: SettingsSection = {key: 'tags', to: '/settings/tags', label: 'Tags', icon: Tag};
-const integrations: SettingsSection = {
-  key: 'integrations',
-  to: '/settings/integrations',
-  label: 'Integrations',
-  icon: Plug,
-};
-const data: SettingsSection = {
-  key: 'data',
-  to: '/settings/data',
-  label: 'Your data',
-  icon: Database,
-};
+export const IMPORTS_WORD = 'Imports';
 
-export type UpcomingSettingsSection = {label: string; icon: LucideIcon; upcoming: true};
-
-export type SettingsGroup = {
-  label: string;
-  sections: readonly (SettingsSection | UpcomingSettingsSection)[];
-};
-
-export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
-  {
-    label: 'Account',
-    sections: [profile, security, data, {label: 'Billing', icon: CreditCard, upcoming: true}],
-  },
-  {label: 'App', sections: [appearance, notifications, categories, tags, integrations]},
+export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
+  section('preferences', 'Preferences', Settings2, [
+    'Main currency',
+    'Month start',
+    'Time zone',
+    'AI',
+    'Categorize with AI',
+    'Theme',
+    'Dark mode',
+    'Hide amounts',
+  ]),
+  section('login', 'Login and security', ShieldCheck, [
+    'Email',
+    'Password',
+    'Two-factor',
+    'Devices',
+    'Sessions',
+    'Log out other devices',
+  ]),
+  section('notifications', 'Notifications', Bell),
+  section('integrations', 'Connected apps', Blocks, [
+    'Access token',
+    'Claude',
+    'ChatGPT',
+    'AI tool',
+  ]),
+  section('data', 'Your data', Folder, ['Export', 'Delete account', IMPORTS_WORD]),
 ];
 
-export const SETTINGS_SECTIONS: readonly SettingsSection[] = SETTINGS_GROUPS.flatMap((group) =>
-  group.sections.filter((section): section is SettingsSection => !('upcoming' in section)),
-);
+export const FIRST_SECTION = '/settings/preferences';
 
-export function settingsSection(key: SettingsSectionKey) {
-  return SETTINGS_SECTIONS.find((section) => section.key === key)!;
-}
+export const sectionAt = (pathname: string) =>
+  SETTINGS_SECTIONS.find(({to}) => pathname === to || pathname === `${to}/`);

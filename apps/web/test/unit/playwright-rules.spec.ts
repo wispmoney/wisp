@@ -135,7 +135,7 @@ ruleTester.run('release-in-finally', playwright.rules['release-in-finally'], {
   ],
 });
 
-const toasts = `page.locator('[data-sonner-toast]')`;
+const toasts = `page.locator('[data-notice]')`;
 const countErrors = [{messageId: 'count'}];
 
 ruleTester.run('count-after-toasts', playwright.rules['count-after-toasts'], {
@@ -276,20 +276,18 @@ ruleTester.run('toast-helper', playwright.rules['toast-helper'], {
     {name: 'the toast helper', code: inTest(`await expect(toasts(page)).toBeHidden();`)},
     {
       name: 'a toast selector the helper does not cover',
-      code: inTest(
-        `await expect(page.locator('[data-sonner-toast][data-removed="false"]')).toBeVisible();`,
-      ),
+      code: inTest(`await expect(page.locator('[data-notice="failure"]')).toBeVisible();`),
     },
   ],
   invalid: [
     {
       name: 'the raw toast selector',
-      code: inTest(`await expect(page.locator('[data-sonner-toast]')).toBeHidden();`),
+      code: inTest(`await expect(page.locator('[data-notice]')).toBeHidden();`),
       errors: toastErrors,
     },
     {
       name: 'the raw toast selector in a template',
-      code: inTest('const shown = scope.page().locator(`[data-sonner-toast]`);'),
+      code: inTest('const shown = scope.page().locator(`[data-notice]`);'),
       errors: toastErrors,
     },
   ],

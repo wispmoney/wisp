@@ -2,11 +2,11 @@
   "name": "Wisp",
   "short_name": "Wisp",
   "id": "/",
-  "description": "A read-only view of your bank accounts: balances, transactions and where your money goes.",
+  "description": "Your bank accounts in one place: balances, transactions and where your money goes.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#F1F1F3",
+  "background_color": "#FFFDFC",
   "icons": [
     {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
     {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},

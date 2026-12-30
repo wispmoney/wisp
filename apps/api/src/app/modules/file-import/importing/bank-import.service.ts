@@ -9,19 +9,24 @@ import type {
 	BankImportPreview,
 	BankImportPreviewAccount,
 	BankImportPreviewCounts,
+	BankImportPreviewOutcome,
+	BankImportPreviewRow,
 	BankImportSummary,
 } from '@wisp/contracts';
 import {BANK_IMPORT_NEVER_SENT_KINDS} from '@wisp/contracts';
-import {createHash} from 'node:crypto';
-import {DataSource, EntityManager, FindOptionsSelect, In, IsNull, Not} from 'typeorm';
+import {createHash, randomUUID} from 'node:crypto';
+import {DataSource, EntityManager, FindOptionsSelect, In, IsNull, Not, QueryFailedError} from 'typeorm';
 
 import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 import {recordFirstImport} from '@modules/account/account-counts';
 import {Account} from '@modules/account/account.entity';
+import {isUniqueViolation} from '@modules/account/account.service';
+import {endSetupWithData} from '@modules/account/first-setup';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankIdentity, accountBank, strongerBankIdentity} from '@modules/banking/bank-identity';
+import {getBankTransactionDisplayDescription} from '@modules/banking/bank-transaction-display';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/banking-sync.constants';
 import {BATCH_WRITE_CHUNK_SIZE, chunkArray} from '@modules/banking/banking.utils';
@@ -34,6 +39,7 @@ import {MatchExistingRow, matchDay, matchFor} from '@modules/banking/transaction
 import {answerImportReminders} from '@modules/import-reminders/import-reminder.service';
 
 import {BankImportRefusalError} from '../bank-import-refusal.error';
+import {importRequestError} from '../bank-import-request.error';
 import {MAX_ROWS_PER_DROP} from '../parsers/parse-limits';
 import {NormalizedRow, NormalizedStatement, StatementFormat} from '../parsers/parse-result';
 import type {CsvLayout} from '../parsers/tables/csv-layout';
@@ -51,7 +57,7 @@ import {ImportOutcome, decideOnFinalDays} from './never-sent-rows';
 import {findOwnedImport, isFileAccount} from './owned-records';
 import {recordedAccounts} from './recorded-accounts';
 import {toTransactionInput} from './row-conversion';
-import {RepeatedRows, gapsOutsideCoverage, sum, toMatchRow} from './statement-chain';
+import {RepeatedRow, gapsOutsideCoverage, sum, toMatchRow} from './statement-chain';
 import {statementNumbering} from './statement-numbering';
 import {
 	ParsedStatements,
@@ -61,7 +67,7 @@ import {
 	StatementPlacementService,
 } from './statement-placement.service';
 
-export type BankImportRequest = PlacementRequest & {bankId?: string | null};
+export type BankImportRequest = PlacementRequest & {bankId?: string | null; importId?: BankImport['id']};
 
 type FileKind = {format: StatementFormat; layout: string | null};
 
@@ -94,6 +100,33 @@ export class BankImportService {
 		files: readonly Buffer[],
 		request: BankImportRequest = {},
 	): Promise<BankImportSummary> {
+		const {importId} = request;
+		if (importId === undefined) return this.saveImport(ownerId, files, request);
+		const saved = await this.answerRepeat(ownerId, importId);
+		if (saved) return saved;
+		try {
+			return await this.saveImport(ownerId, files, request);
+		} catch (error) {
+			if (!isImportIdTaken(error)) throw error;
+			const savedMeanwhile = await this.answerRepeat(ownerId, importId);
+			if (!savedMeanwhile) throw importRequestError(404, 'import_not_found');
+			return savedMeanwhile;
+		}
+	}
+
+	private async answerRepeat(ownerId: Account['id'], id: BankImport['id']): Promise<BankImportSummary | undefined> {
+		const records = await this.dataSource.getRepository(BankImport).find({where: {id, accountId: ownerId}});
+		if (records.length === 0) return undefined;
+		await this.derivedDataRefresh.refresh(ownerId, {kind: 'file-write', writtenIds: []});
+		const [summary] = await summarizeImports(this.dataSource.manager, ownerId, records);
+		return summary;
+	}
+
+	private async saveImport(
+		ownerId: Account['id'],
+		files: readonly Buffer[],
+		request: BankImportRequest,
+	): Promise<BankImportSummary> {
 		const bankId = request.bankId ?? null;
 		const drop = await this.parseDrop(ownerId, files, bankId);
 		const {statements, kinds, learnedBanks} = drop;
@@ -107,53 +140,55 @@ export class BankImportService {
 			const placed = await this.placement.place(write, plan);
 			const syncedAccount = placed.find(({connection}) => connection.provider !== BANK_CONNECTION_PROVIDERS.FILE);
 			const imports = manager.getRepository(BankImport);
-			const record = await imports.save(
-				imports.create({
-					accountId: ownerId,
-					bankConnectionId: (syncedAccount?.connection ?? fileConnection!).id,
-					fileHash: hashDrop(files),
-					bankId,
-					format: kinds.size === 1 ? [...kinds.values()][0].format : 'mixed',
-					layout: kinds.size === 1 ? [...kinds.values()][0].layout : null,
-					filesCount: files.length,
-					rowsParsed,
-					rowsAdded: 0,
-					rowsAlreadyPresent: 0,
-					rowsMatchedByReference: 0,
-					rowsMatchedByBalance: 0,
-					rowsMatchedByDate: 0,
-					dateFrom: bookingDates[0] ?? null,
-					dateTo: bookingDates.at(-1) ?? null,
-					...recordedAccounts(
-						placed.map(({account, connection, created, rows}) => ({
-							bankAccountId: account.id,
-							created,
-							fromFiles: connection.provider === BANK_CONNECTION_PROVIDERS.FILE,
-							closingBalance: rows.closingBalance,
-							lastDay:
-								rows.byFormat
-									.flatMap((part) => part.rows.flatMap(({bookingDate}) => bookingDate ?? []))
-									.sort()
-									.at(-1) ?? null,
-						})),
-					),
-					statementGaps: placed.flatMap(({rows: {gaps, currency}, account, connection}) => {
-						const covered =
-							connection.provider !== BANK_CONNECTION_PROVIDERS.FILE &&
-							account.syncCoveredFrom &&
-							account.syncCoveredThrough
-								? {from: account.syncCoveredFrom, through: account.syncCoveredThrough}
-								: null;
-						return gapsOutsideCoverage(gaps, covered).map((gap) => ({
-							bankAccountId: account.id,
-							...gap,
-							currency,
-						}));
-					}),
+			const record = imports.create({
+				id: request.importId ?? randomUUID(),
+				accountId: ownerId,
+				bankConnectionId: (syncedAccount?.connection ?? fileConnection!).id,
+				fileHash: hashDrop(files),
+				bankId,
+				format: kinds.size === 1 ? [...kinds.values()][0].format : 'mixed',
+				layout: kinds.size === 1 ? [...kinds.values()][0].layout : null,
+				filesCount: files.length,
+				rowsParsed,
+				rowsAdded: 0,
+				rowsAlreadyPresent: 0,
+				rowsMatchedByReference: 0,
+				rowsMatchedByBalance: 0,
+				rowsMatchedByDate: 0,
+				dateFrom: bookingDates[0] ?? null,
+				dateTo: bookingDates.at(-1) ?? null,
+				...recordedAccounts(
+					placed.map(({account, connection, created, rows}) => ({
+						bankAccountId: account.id,
+						created,
+						isLinked: connection.provider !== BANK_CONNECTION_PROVIDERS.FILE,
+						closingBalances: rows.closingBalances,
+						fileDays: rows.fileDays,
+						lastDay:
+							rows.byFormat
+								.flatMap((part) => part.rows.flatMap(({bookingDate}) => bookingDate ?? []))
+								.sort()
+								.at(-1) ?? null,
+					})),
+				),
+				statementGaps: placed.flatMap(({rows: {gaps, currency}, account, connection}) => {
+					const covered =
+						connection.provider !== BANK_CONNECTION_PROVIDERS.FILE &&
+						account.syncCoveredFrom &&
+						account.syncCoveredThrough
+							? {from: account.syncCoveredFrom, through: account.syncCoveredThrough}
+							: null;
+					return gapsOutsideCoverage(gaps, covered).map((gap) => ({
+						bankAccountId: account.id,
+						...gap,
+						currency,
+					}));
 				}),
-			);
+			});
+			await imports.insert(record);
 
 			await recordFirstImport(manager, ownerId, dateInAppTimeZone(this.clock.now()));
+			await endSetupWithData(manager, ownerId, this.clock.now());
 			await recordBankIdentities(manager, ownerId, placed);
 			await answerImportReminders(
 				manager,
@@ -161,7 +196,7 @@ export class BankImportService {
 			);
 			await recordLayoutMisses(manager, ownerId, bankId, readerMisses(bankId, kinds.values(), learnedBanks));
 
-			const counts = startingCounts(placed.map(({rows}) => rows.repeated));
+			const counts = startingCounts(placed.flatMap(({rows}) => rows.repeated));
 			const persistedTransactionIds: string[] = [];
 			const placedByAccount = new Map<string, PlacedStatement[]>();
 			for (const statement of placed) {
@@ -291,17 +326,17 @@ export class BankImportService {
 			};
 			byAccount.set(key, {account: previewed, found: account, statements: [statement]});
 		}
-		for (const {account, found: stored, statements: reaching} of byAccount.values()) {
-			account.rowCount = (await previewCounts(reaching, null, () => [])).rowsAdded;
+		const rows: BankImportPreviewRow[] = [];
+		for (const [index, {account, found: stored, statements: reaching}] of [...byAccount.values()].entries()) {
+			account.rowCount = (await previewMatches(reaching, null, () => [])).counts.rowsAdded;
 			const finalDays = stored
 				? await this.accountHistoryWriter.findFinalSyncDays(this.dataSource.manager, ownerId, stored)
 				: null;
-			Object.assign(
-				account,
-				await previewCounts(reaching, finalDays, (rows, numbering) =>
-					stored ? findMatchCandidates(this.dataSource.manager, ownerId, stored.id, rows, numbering) : [],
-				),
+			const {counts, matched} = await previewMatches(reaching, finalDays, (incoming, numbering) =>
+				stored ? findMatchCandidates(this.dataSource.manager, ownerId, stored.id, incoming, numbering) : [],
 			);
+			Object.assign(account, counts);
+			for (const {row, outcome} of matched) rows.push(toPreviewRow(row, index, outcome));
 		}
 		const days = drop.statements.flatMap(({rows}) => rows.flatMap((row) => matchDay(row) ?? [])).sort();
 		const accounts = [...byAccount.values()].map(({account}) => account);
@@ -314,6 +349,7 @@ export class BankImportService {
 			dateFrom: days[0] ?? null,
 			dateTo: days.at(-1) ?? null,
 			accounts,
+			rows: rows.sort((left, right) => (right.date ?? '').localeCompare(left.date ?? '')),
 		};
 	}
 
@@ -458,6 +494,10 @@ export class BankImportService {
 	}
 }
 
+const isImportIdTaken = (error: unknown) =>
+	isUniqueViolation(error) &&
+	((error as QueryFailedError).driverError as {constraint?: string}).constraint === 'pk_bank_imports';
+
 function hashDrop(files: readonly Buffer[]): string {
 	const hashes = files.map((file) => createHash('sha256').update(file).digest('hex'));
 	if (hashes.length === 1) return hashes[0];
@@ -529,16 +569,27 @@ async function matchOnAccount(
 const PREVIEWED_IMPORT_ID = 'preview';
 const PREVIEWED_FIRST_RANK = 8.64e15;
 
-async function previewCounts(
+const PREVIEW_OUTCOMES = {
+	new: 'add',
+	matched: 'already_present',
+	doubtful: 'doubtful',
+	notInBank: 'not_in_bank',
+} as const satisfies Record<ImportOutcome['kind'], BankImportPreviewOutcome>;
+
+type PreviewedRow = {row: NormalizedRow; outcome: BankImportPreviewOutcome};
+
+async function previewMatches(
 	statements: ReadonlyArray<Pick<PlacedStatement, 'rows' | 'matching'>>,
 	finalDays: FinalSyncDays | null,
 	findStored: (
 		rows: readonly NormalizedRow[],
 		numbering: string | null,
 	) => Promise<MatchExistingRow[]> | MatchExistingRow[],
-): Promise<BankImportPreviewCounts> {
+): Promise<{counts: BankImportPreviewCounts; matched: PreviewedRow[]}> {
+	const repeated = statements.flatMap(({rows}) => rows.repeated);
+	const matched: PreviewedRow[] = [];
 	const added: Array<StoredMatchRow & Pick<BankTransaction, 'transactionDate'>> = [];
-	const counts = startingCounts(statements.map(({rows}) => rows.repeated));
+	const counts = startingCounts(repeated);
 	await matchOnAccount(
 		statements,
 		finalDays,
@@ -549,8 +600,10 @@ async function previewCounts(
 				...(window ? added.filter(window.contains).map((row) => toMatchCandidate(row, numbering)) : []),
 			];
 		},
-		({numbering}, outcomes, newRows) => {
+		({rows, newestFirst, numbering}, outcomes, newRows) => {
 			addLadderCounts(counts, outcomes);
+			const outcomeOf = new Map(rows.map((row, index) => [row, PREVIEW_OUTCOMES[outcomes[index].kind]]));
+			matched.push(...newestFirst.map((row) => ({row, outcome: outcomeOf.get(row)!})));
 			for (const row of newRows) {
 				const input = toTransactionInput(row, row.currency);
 				added.push({
@@ -571,11 +624,27 @@ async function previewCounts(
 			}
 		},
 	);
+	matched.push(...repeated.map(({row}) => ({row, outcome: PREVIEW_OUTCOMES.matched})));
 	return {
-		rowsAdded: counts.rowsAdded,
-		rowsAlreadyPresent: alreadyPresent(counts),
-		rowsDoubtful: counts.rowsDoubtful,
-		rowsNotInBank: counts.rowsNotInBank,
+		counts: {
+			rowsAdded: counts.rowsAdded,
+			rowsAlreadyPresent: alreadyPresent(counts),
+			rowsDoubtful: counts.rowsDoubtful,
+			rowsNotInBank: counts.rowsNotInBank,
+		},
+		matched,
+	};
+}
+
+function toPreviewRow(row: NormalizedRow, account: number, outcome: BankImportPreviewOutcome): BankImportPreviewRow {
+	const {transactionDate, bookingDate, valueDate, ...input} = toTransactionInput(row, row.currency);
+	return {
+		date: transactionDate ?? bookingDate ?? valueDate ?? null,
+		name: getBankTransactionDisplayDescription(input),
+		amount: row.amount,
+		currency: row.currency,
+		account,
+		outcome,
 	};
 }
 
@@ -635,12 +704,14 @@ function toFileRow(row: NormalizedRow): BankImportFileRow {
 	};
 }
 
-function startingCounts(repeated: readonly RepeatedRows[]): LadderCounts {
+function startingCounts(repeated: readonly RepeatedRow[]): LadderCounts {
+	const byReference = repeated.filter(({step}) => step === 'reference').length;
+	const byBalance = repeated.filter(({step}) => step === 'balance').length;
 	return {
 		rowsAdded: 0,
-		rowsMatchedByReference: sum(repeated.map(({reference}) => reference)),
-		rowsMatchedByBalance: sum(repeated.map(({balance}) => balance)),
-		rowsMatchedByDate: sum(repeated.map(({date}) => date)),
+		rowsMatchedByReference: byReference,
+		rowsMatchedByBalance: byBalance,
+		rowsMatchedByDate: repeated.length - byReference - byBalance,
 		rowsDoubtful: 0,
 		rowsNotInBank: 0,
 	};

@@ -114,6 +114,12 @@ jobs:
             - name: Check email copy
               run: node .github/scripts/copy-lint.mjs apps/api/src/app/core/email/templates/*.hbs apps/api/src/app/core/email/templates/partials/*.hbs
 
+            - name: Test the email colour check
+              run: node --test .github/scripts/check-email-colours.test.mjs
+
+            - name: Check email colours
+              run: node .github/scripts/check-email-colours.mjs
+
             - name: Check repository rules
               run: node .github/scripts/check-repo.mjs
 
@@ -136,6 +142,43 @@ jobs:
                   echo "$ACTIONLINT_SHA256  $archive" | sha256sum -c -
                   tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
                   "$RUNNER_TEMP/actionlint"
+
+    unused-code:
+        name: Unused code
+        runs-on: ubuntu-latest
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  persist-credentials: false
+
+            - name: Setup Node.js 26.x
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+              with:
+                  node-version: 26.x
+                  cache: 'npm'
+                  cache-dependency-path: |
+                      package-lock.json
+                      apps/api/package-lock.json
+                      apps/web/package-lock.json
+
+            - name: Install Knip
+              run: npm ci --ignore-scripts
+
+            - name: Install the API's packages
+              working-directory: apps/api
+              run: npm ci --ignore-scripts
+
+            - name: Install the web app's packages
+              working-directory: apps/web
+              run: npm ci --ignore-scripts
+
+            - name: Generate routes
+              working-directory: apps/web
+              run: npm run generate-routes
+
+            - name: Refuse unused code
+              run: npm run knip
 
     # gitleaks: `--redact` keeps a found key out of the log.
     secret-scan:
@@ -473,6 +516,17 @@ jobs:
             - name: Check entry JavaScript size
               run: node scripts/check-entry-size.mjs dist
 
+            # SIL Open Font License: the licence travels with the fonts.
+            - name: Check what the build ships
+              run: |
+                  if [ -e dist/catalogue.html ] || grep -rl 'data-sample' dist; then
+                      echo "The production build contains the catalogue page."
+                      exit 1
+                  fi
+                  for font in geist newsreader inter-greek; do
+                      test -s "dist/licenses/$font.txt" || { echo "dist/licenses/$font.txt is missing."; exit 1; }
+                  done
+
             - name: Probe Nginx security headers
               run: bash scripts/wisp-web-security-headers-test.sh
 
@@ -541,8 +595,16 @@ jobs:
                   docker run --detach --network "$network" --publish 127.0.0.1:5173:8080 wisp-web:lighthouse
                   curl -fsS --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:5173/
 
+            - name: Test the CPU calibration
+              run: node --test
+
+            - name: Measure the machine
+              run: node measure-machine.mjs
+
             - name: Run Lighthouse
-              run: npx lhci collect
+              run: |
+                  slowdown="$(jq -er .cpuSlowdownMultiplier .lighthouseci/machine.json)"
+                  npx lhci collect --settings.throttling.cpuSlowdownMultiplier="$slowdown"
 
             - name: Summarize
               if: ${{ !cancelled() }}
@@ -569,8 +631,8 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
-                total: [16]
+                shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
+                total: [24]
         defaults:
             run:
                 working-directory: apps/web
@@ -632,25 +694,58 @@ jobs:
                   docker compose -f docker-compose.e2e.yml up -d --wait
                   npm run db:seed:e2e
 
+            - name: Render the emails with the API image
+              env:
+                  IMAGE: ${{ steps.api-image.outputs.image }}
+              run: |
+                  mkdir -p ../api/rendered-emails
+                  docker run --rm --user "$(id -u):$(id -g)" \
+                      -v "$GITHUB_WORKSPACE/apps/api/rendered-emails:/emails" \
+                      "$IMAGE" node dist/scripts/render-emails.js /emails
+
+            # docs/ci-and-images.md, "What each job covers": the catalogue is sharded on its own.
             - name: Run E2E tests
               env:
                   PLAYWRIGHT_IMAGE: ${{ steps.playwright.outputs.image }}
-                  SHARD: ${{ matrix.shard }}/${{ matrix.total }}
+                  SHARD: ${{ matrix.shard }}
+                  SHARD_TOTAL: ${{ matrix.total }}
               run: |
                   set -euo pipefail
-                  if [[ $WEB_CHANGED == true ]]; then set --; else set -- --project=chromium; fi
                   node_home=$(dirname "$(dirname "$(command -v node)")")
-                  docker run --rm --network host --ipc host \
-                      --user "$(id -u):$(id -g)" \
-                      -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" -w "$PWD" \
-                      -v "$node_home:/opt/node:ro" \
-                      -e PATH="/opt/node/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
-                      -e HOME=/tmp -e CI \
-                      -e VITE_API_URL=http://localhost:3000 \
-                      -e VITE_APP_URL=http://localhost:5173 \
-                      -e VITE_EMAIL_UI_URL=http://localhost:8025 \
-                      "$PLAYWRIGHT_IMAGE" \
-                      npx playwright test --shard="$SHARD" --reporter=list,blob "$@"
+                  run_share() {
+                      local report=$1
+                      shift
+                      docker run --rm --network host --ipc host \
+                          --user "$(id -u):$(id -g)" \
+                          -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" -w "$PWD" \
+                          -v "$node_home:/opt/node:ro" \
+                          -e PATH="/opt/node/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+                          -e HOME=/tmp -e CI \
+                          -e VITE_API_URL=http://localhost:3000 \
+                          -e VITE_APP_URL=http://localhost:5173 \
+                          -e VITE_EMAIL_UI_URL=http://localhost:8025 \
+                          -e PLAYWRIGHT_BLOB_OUTPUT_FILE="blob-report/$report-$SHARD.zip" \
+                          "$PLAYWRIGHT_IMAGE" \
+                          npx playwright test --shard="$SHARD/$SHARD_TOTAL" --reporter=list,blob "$@"
+                  }
+                  status=0
+                  if [[ $WEB_CHANGED == true ]]; then
+                      run_share catalogue --project=catalogue || status=$?
+                      run_share others --grep-invert='^ ?catalogue ' || status=$?
+                  else
+                      run_share others --project=chromium --project=emails || status=$?
+                  fi
+                  exit "$status"
+
+            # docs/ci-and-images.md, "What each job covers": this log is public, so no message or value from the API reaches it.
+            - name: Print the API's errors
+              if: ${{ !cancelled() }}
+              run: |
+                  docker compose -f docker-compose.e2e.yml logs --no-color --no-log-prefix api | sed -nE \
+                      -e 's/\x1b\[[0-9;]*m//g' \
+                      -e 's/^\[Nest\] [0-9]+ +- ([0-9/]+, [0-9:]+ [AP]M) +(ERROR|FATAL) \[(\w+)\] (\w*(Error|Exception)\b)?.*$/\1 \2 [\3] \4/p' \
+                      -e "s/^  (code|constraint): '(\w+)',?$/    \1 \2/p" \
+                      -e 's/^    (at [][A-Za-z0-9_$.<> ]+ \(\/usr\/src\/app\/dist\/[A-Za-z0-9_.\/-]+:[0-9]+:[0-9]+\)).*$/    \1/p'
 
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
               if: ${{ !cancelled() }}
@@ -804,7 +899,7 @@ jobs:
         name: CI
         runs-on: ubuntu-latest
         needs:
-            [changes, docs, secret-scan, ops, api-lint-format, api-build, api-unit-test, api-e2e-test, api-image, web-lint-format, web-build, web-e2e-shards, web-e2e-test, lighthouse, web-image]
+            [changes, docs, unused-code, secret-scan, ops, api-lint-format, api-build, api-unit-test, api-e2e-test, api-image, web-lint-format, web-build, web-e2e-shards, web-e2e-test, lighthouse, web-image]
         if: ${{ always() }}
         steps:
             - name: Require every needed job to pass or be skipped

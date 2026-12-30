@@ -1,4 +1,4 @@
-import {Body, Controller, HttpCode, Post, Req} from '@nestjs/common';
+import {Body, Controller, Headers, HttpCode, Post, Req} from '@nestjs/common';
 import {Throttle, minutes} from '@nestjs/throttler';
 import {
 	type TwoFactorDisableRequest,
@@ -40,8 +40,9 @@ export class TwoFactorController {
 		@CurrentAccount() account: Account,
 		@Body(new ZodValidationPipe(twoFactorEnableRequestSchema)) dto: TwoFactorEnableRequest,
 		@Req() request: Request,
+		@Headers('user-agent') userAgent: string | undefined,
 	): Promise<TwoFactorEnabled> {
-		const enabled = await this.twoFactorService.enable(account, dto.code);
+		const enabled = await this.twoFactorService.enable(account, dto.code, userAgent);
 		(request.session as AuthenticatedSession).twoFactorPassed = true;
 		return enabled;
 	}
@@ -52,7 +53,8 @@ export class TwoFactorController {
 	async disable(
 		@CurrentAccount() account: Account,
 		@Body(new ZodValidationPipe(passwordReauthRequestSchema)) dto: TwoFactorDisableRequest,
+		@Headers('user-agent') userAgent: string | undefined,
 	): Promise<void> {
-		await this.twoFactorService.disable(account, dto.password, dto.twoFactorCode);
+		await this.twoFactorService.disable(account, dto.password, dto.twoFactorCode, userAgent);
 	}
 }

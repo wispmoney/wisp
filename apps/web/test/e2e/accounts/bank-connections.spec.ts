@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Page, Route} from '@playwright/test';
 import type {
   Account,
   BankConnection,
@@ -12,35 +12,41 @@ import type {
 } from '@wisp/contracts';
 
 import {REFRESH_RESULT} from '../../data/bank-connection.data';
-import {
-  API_URL,
-  APP_ORIGIN_HEADERS,
-  accountsPage,
-  addDataSheet,
-  expect,
-  test,
-} from '../../fixtures';
+import {API_URL, APP_ORIGIN_HEADERS, accountsPage, addDataPage, expect, test} from '../../fixtures';
 import {
   bankProvider,
   bankSync,
   errorReply,
+  fulfillError,
   fulfillJson,
   fulfillRedirect,
   holdRequests,
   mockApi,
   mockBankRefresh,
   stackSetting,
+  transformBankConnections,
 } from '../../utils/api-mocks';
-import {expectLogoPlate} from '../../utils/bank-connections';
+import {chooseDeleteEverything, expectLogoPlate} from '../../utils/bank-connections';
 import {connectThroughPicker} from '../../utils/bank-picker';
 import {watchConnections} from '../../utils/bank-refresh';
-import {boxOf, expectNoHorizontalOverflow, expectTheme, storeTheme} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectNoHorizontalOverflow,
+  expectTheme,
+  heightsOf,
+  layoutShifts,
+  linesOf,
+  storeTheme,
+} from '../../utils/layout';
+import {themeColour} from '../../utils/panel-chart';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const BANK = 'Example Bank';
 const PROVIDER = 'https://enablebanking.test';
 const SYNC_IN_PROGRESS_REMOVAL =
   'Bank sync is in progress. Wait for it to finish before removing this connection.';
+const NOT_FINISHED = {status: 'PENDING_AUTHORIZATION'} as const;
 const HOUR = 60 * 60_000;
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 
@@ -102,33 +108,37 @@ test.describe('a bank that needs attention', () => {
     await mockBankRefresh(page);
   });
 
-  for (const {syncStatus, label, detail, reconnect} of [
+  for (const {syncStatus, label, detail, inList, reconnect} of [
     {
       syncStatus: 'FAILED',
-      label: 'Sync failed',
-      detail: 'no updates since 1 Jan 2020 · retries on its own',
+      label: "Couldn't sync",
+      detail: 'no updates since 1 Jan 2020 · Wisp keeps trying',
+      inList: "Couldn't sync · Wisp keeps trying",
       reconnect: false,
     },
     {
       syncStatus: 'PARTIAL',
-      label: 'Automatic sync is partial',
-      detail: 'no updates since 1 Jan 2020 · retries on its own',
+      label: "Couldn't get everything yet",
+      detail: 'no updates since 1 Jan 2020 · Wisp keeps trying',
+      inList: "Couldn't get everything yet · Wisp keeps trying",
       reconnect: false,
     },
     {
       syncStatus: 'RATE_LIMITED',
-      label: 'Automatic sync is rate-limited',
-      detail: 'no updates since 1 Jan 2020 · retries on its own',
+      label: 'The bank limits syncing',
+      detail: 'no updates since 1 Jan 2020 · Wisp keeps trying',
+      inList: 'The bank limits syncing · Wisp keeps trying',
       reconnect: false,
     },
     {
       syncStatus: 'EXPIRED',
-      label: 'Access expired',
+      label: 'Access has ended',
       detail: 'no updates since 1 Jan 2020',
+      inList: 'Access has ended',
       reconnect: true,
     },
   ] as const) {
-    test(`shows the ${syncStatus} sync problem with the bank's last successful sync`, async ({
+    test(`names the ${syncStatus} sync problem at the bank, and with its last successful sync in the open account`, async ({
       page,
       bankData,
     }) => {
@@ -136,15 +146,26 @@ test.describe('a bank that needs attention', () => {
       await page.goto('/accounts');
       const accounts = accountsPage(page);
       const region = accounts.bank(BANK);
-      await expect(region.getByText(`${label} · ${detail}`)).toBeVisible();
+      await expect(region.getByText(inList, {exact: true})).toBeVisible();
       await expect(accounts.main.getByText(label, {exact: true})).toHaveCount(1);
       await expect(region.getByRole('button', {name: 'Reconnect'})).toHaveCount(reconnect ? 1 : 0);
       await expect(accounts.attention).toHaveText('1 bank needs attention');
+      const colour = await themeColour(page, reconnect ? 'negative' : 'attention');
+      await expect(accounts.attention.locator('svg')).toHaveCSS('color', colour);
 
+      await page.setViewportSize({width: 1480, height: 900});
       await accounts.account('Example Checking').click();
-      await expect(accounts.panel.getByRole('button', {name: 'Reconnect'})).toHaveCount(
-        reconnect ? 1 : 0,
-      );
+      const {panel} = accounts;
+      await expect(accounts.property('Status')).toHaveText(label);
+      const reason = panel.getByText(`${label} · ${detail}`);
+      await expect(reason).toBeVisible();
+      for (const place of [region, reason, accounts.property('Status')])
+        await expect(place.getByText(label, {exact: true})).toHaveCSS('color', colour);
+      await expect(reason).toHaveCSS('color', await themeColour(page, 'ink-quiet'));
+      await expect(reason.locator('..').locator('svg')).toHaveCSS('color', colour);
+      await expect(panel.getByRole('button', {name: 'Reconnect'})).toHaveCount(reconnect ? 1 : 0);
+      await animationsSettled(panel);
+      expect(new Set(await heightsOf(panel.locator('dl'))).size).toBe(1);
     });
   }
 
@@ -152,12 +173,12 @@ test.describe('a bank that needs attention', () => {
     await bankData(bank({consentValidUntil: '2020-01-01T00:00:00.000Z'}));
     await page.goto('/accounts');
     const accounts = accountsPage(page);
-    await expect(accounts.bank(BANK).getByText('Access expired', {exact: true})).toBeVisible();
+    await expect(accounts.bank(BANK).getByText('Access has ended', {exact: true})).toBeVisible();
     await accounts.account('Example Checking').click();
     await expect(accounts.panel.getByRole('button', {name: 'Reconnect'})).toBeVisible();
   });
 
-  test('asks to reconnect every bank when all their access has ended, even one, and counts and shows each bank that needs attention', async ({
+  test('every bank that needs attention is counted and has its line with Reconnect, also without an account to show', async ({
     page,
     bankData,
   }) => {
@@ -171,22 +192,119 @@ test.describe('a bank that needs attention', () => {
         accounts: [{...savings, hidden: true}],
       }),
     );
+    const unfinished = await bankData(bank({bankName: 'Example New Bank'}));
+    await transformBankConnections(page, (all) =>
+      all.map((one) =>
+        one.id === unfinished.connectionId ? {...one, ...NOT_FINISHED, bankAccounts: []} : one,
+      ),
+    );
     await page.goto('/accounts');
     const accounts = accountsPage(page);
-    await expect(page.getByText('Reconnect your banks to sync them again.')).toBeVisible();
-    await expect(accounts.attention).toHaveAccessibleName('3 banks need attention');
-    await expect(accounts.attention).toHaveText('3 banks need attention');
+    await expect(accounts.attention).toHaveAccessibleName('4 banks need attention');
+    await expect(accounts.attention).toHaveText('4 banks need attention');
     expect((await boxOf(accounts.attention)).width).toBeLessThan(80);
-    await expect(accounts.main.getByText('Access expired', {exact: true})).toHaveCount(3);
-    for (const name of [BANK, 'Example Second Bank', 'Example Savings Bank'])
+    await expect(accounts.main.getByText('Access has ended', {exact: true})).toHaveCount(3);
+    await expect(
+      accounts.bank('Example New Bank').getByText('Connection not finished', {exact: true}),
+    ).toBeVisible();
+    for (const name of [BANK, 'Example Second Bank', 'Example Savings Bank', 'Example New Bank'])
       await expect(accounts.bank(name).getByRole('button', {name: 'Reconnect'})).toBeVisible();
     await expectNoHorizontalOverflow(page);
 
     await removeConnection(page, second.connectionId);
     await removeConnection(page, allHidden.connectionId);
+    await removeConnection(page, unfinished.connectionId);
     await page.reload();
     await expect(accounts.attention).toHaveText('1 bank needs attention');
-    await expect(page.getByText('Reconnect your bank to sync it again.')).toBeVisible();
+    await expect(accounts.bank(BANK).getByRole('button', {name: 'Reconnect'})).toBeVisible();
+  });
+
+  test('a bank that fails to sync and whose access ends soon says both, in the list and in its open account', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(
+      bank({
+        syncStatus: 'FAILED',
+        syncedAt: '2020-01-01T12:00:00.000Z',
+        consentValidUntil: new Date(Date.now() + 5 * 24 * HOUR).toISOString(),
+      }),
+    );
+    await page.goto('/accounts');
+    const accounts = accountsPage(page);
+    await expect(accounts.bank(BANK)).toContainText(
+      /Couldn't sync\s· Wisp keeps tryingAccess ends in 5 daysReconnect/,
+    );
+    await expect(accounts.attention).toHaveText('1 bank needs attention');
+    const inList = accounts.bank(BANK);
+    for (const width of [360, 390, 1480]) {
+      await page.setViewportSize({width, height: 844});
+      const [first, last, reconnect] = await Promise.all(
+        [
+          inList.getByText("Couldn't sync · Wisp keeps trying"),
+          inList.getByText('Access ends in 5 days'),
+          inList.getByRole('button', {name: 'Reconnect'}),
+        ].map(boxOf),
+      );
+      const between = last.y - first.y - first.height;
+      expect(between, `at ${width} px`).toBeGreaterThanOrEqual(5);
+      expect(between, `at ${width} px`).toBeLessThan(last.height);
+      expect(last.x).toBe(first.x);
+      const middle = reconnect.y + reconnect.height / 2;
+      expect(middle, `at ${width} px`).toBeGreaterThan(first.y + first.height / 2);
+      expect(middle, `at ${width} px`).toBeLessThan(last.y);
+    }
+    await accounts.account('Example Checking').click();
+    const failed = accounts.panel.getByText("Couldn't sync · no updates since 1 Jan 2020");
+    const ending = accounts.panel.getByText('Access ends in 5 days · reconnect');
+    await expect(failed).toBeVisible();
+    await expect(ending).toBeVisible();
+    const [above, below] = [await boxOf(failed), await boxOf(ending)];
+    expect(below.y - above.y - above.height).toBeGreaterThanOrEqual(6);
+    await expect(accounts.panel.getByRole('button', {name: 'Reconnect'})).toHaveCount(1);
+  });
+
+  test('on a phone, what is wrong with a bank stands on one line beside its button', async ({
+    page,
+    bankData,
+  }) => {
+    const soon = new Date(Date.now() + 5 * 24 * HOUR).toISOString();
+    const since = {syncedAt: '2020-01-01T12:00:00.000Z'};
+    const lines = [
+      {says: 'Access has ended', request: {status: 'EXPIRED'}},
+      {says: 'Access ends in 5 days', request: {consentValidUntil: soon}},
+      {says: 'Connection not finished', request: {}},
+      {says: "Couldn't sync · Wisp keeps trying", request: {syncStatus: 'FAILED', ...since}},
+      {
+        says: "Couldn't get everything yet · Wisp keeps trying",
+        request: {syncStatus: 'PARTIAL', ...since},
+      },
+      {
+        says: 'The bank limits syncing · Wisp keeps trying',
+        request: {syncStatus: 'RATE_LIMITED', ...since},
+      },
+    ] satisfies {says: string; request: Partial<TestBankDataRequest>}[];
+    for (const [index, {request}] of lines.entries())
+      await bankData(bank({bankName: `Example Bank ${index + 1}`, ...request}));
+    await transformBankConnections(page, (all) =>
+      all.map((one) => (one.aspspName === 'Example Bank 3' ? {...one, ...NOT_FINISHED} : one)),
+    );
+    await page.goto('/accounts');
+    const accounts = accountsPage(page);
+    for (const width of [390, 360]) {
+      await page.setViewportSize({width, height: 844});
+      for (const [index, {says}] of lines.entries()) {
+        const line = accounts.bank(`Example Bank ${index + 1}`).getByText(says);
+        expect(await linesOf(line), `at ${width} px`).toEqual([says]);
+      }
+      for (const index of [1, 2, 3]) {
+        const region = accounts.bank(`Example Bank ${index}`);
+        const reconnect = await boxOf(region.getByRole('button', {name: 'Reconnect'}));
+        const words = await boxOf(region.getByText(lines[index - 1].says));
+        expect(reconnect.x).toBeGreaterThan(words.x + words.width - 1);
+        expect(reconnect.y).toBeLessThan(words.y);
+      }
+    }
   });
 });
 
@@ -196,11 +314,15 @@ test.describe('a bank sync that is fine for now', () => {
   });
 
   for (const syncStatus of ['FAILED', 'PARTIAL', 'RATE_LIMITED'] as const) {
-    for (const {since, syncedAt} of [
-      {since: 'the last successful sync', syncedAt: ago(23 * HOUR)},
-      {since: 'connecting a bank that never fully synced', syncedAt: null},
+    for (const {since, syncedAt, named} of [
+      {since: 'the last successful sync', syncedAt: ago(23 * HOUR), named: 0},
+      {
+        since: 'connecting a bank that never fully synced',
+        syncedAt: null,
+        named: Number(syncStatus === 'FAILED'),
+      },
     ]) {
-      test(`keeps a ${syncStatus} sync quiet within a day of ${since}`, async ({
+      test(`${named ? 'names' : 'keeps quiet'} a ${syncStatus} sync within a day of ${since}, and counts no bank in need`, async ({
         page,
         bankData,
       }) => {
@@ -208,7 +330,9 @@ test.describe('a bank sync that is fine for now', () => {
         await page.goto('/accounts');
         const accounts = accountsPage(page);
         await expect(accounts.totalFigure).toHaveText('€1,335.00');
-        await expect(accounts.main.getByText(/^(Sync failed|Automatic sync is)/)).toHaveCount(0);
+        await expect(
+          accounts.main.getByText(/^(Couldn't sync|Couldn't get everything|The bank limits)/),
+        ).toHaveCount(named);
         await expect(accounts.attention).toHaveCount(0);
         await expect(
           page
@@ -226,7 +350,6 @@ test.describe('a bank sync that is fine for now', () => {
       await page.goto('/accounts');
       const accounts = accountsPage(page);
       await expect(accounts.totalFigure).toHaveText('€1,335.00');
-      await expect(accounts.bank(BANK).getByText('Synced 1h ago')).toBeVisible();
       const renamed = await page.request.patch(
         `${API_URL}/bank-connections/${connectionId}/accounts/${bankAccounts[0].id}`,
         {
@@ -239,13 +362,16 @@ test.describe('a bank sync that is fine for now', () => {
       await page.clock.resume();
       await expect(accounts.account('Example Renamed')).toBeVisible();
       await expect(accounts.attention).toHaveCount(0);
-      await expect(accounts.main.getByText(/^(Sync failed|Automatic sync is)/)).toHaveCount(0);
+      await expect(
+        accounts.main.getByText(/^(Couldn't sync|Couldn't get everything|The bank limits)/),
+      ).toHaveCount(0);
     });
   }
 });
 
-test('reconnects an expired bank from its problem line after a failed start, and from its panel', async ({
+test('reconnects an expired bank from its problem line after a failed start, and from its panel, offline and after a failed start there too', async ({
   page,
+  context,
   bankData,
 }) => {
   await mockBankRefresh(page);
@@ -266,33 +392,48 @@ test('reconnects an expired bank from its problem line after a failed start, and
   // Enable Banking: its callback sends the owner straight back once it has the consent.
   await bankProvider(page, `${PROVIDER}/consent`, async (route) => {
     await removeConnection(page, expired.connectionId);
-    await bankData(bank());
+    await bankData(bank({syncStatus: 'SUCCEEDED'}));
     await fulfillRedirect(route, new URL('/accounts?result=connected', page.url()).toString());
   });
   await page.goto('/accounts');
 
   const accounts = accountsPage(page);
   const region = accounts.bank(BANK);
-  await expect(region.getByText('Access expired', {exact: true})).toBeVisible();
+  await expect(region.getByText('Access has ended', {exact: true})).toBeVisible();
   await region.getByRole('button', {name: 'Reconnect'}).click();
-  const startFailed = toasts(page).filter({hasText: "Couldn't add the bank connection"});
-  await expect(startFailed).toHaveText("Couldn't add the bank connectionTry again in a moment.");
+  const startFailed = toasts(page).filter({hasText: "Couldn't reconnect the bank"});
+  await expect(startFailed).toHaveText("Couldn't reconnect the bankTry again.");
   expect(await countAfterToasts(page, startFailed)).toBe(1);
 
   await accounts.account('Example Checking').click();
-  await accounts.panel.getByRole('button', {name: 'Reconnect'}).click();
-  await expect(page.getByText('Bank connection added')).toBeVisible();
-  await expect(page).toHaveURL(/\/accounts$/);
+  const reconnect = accounts.panel.getByRole('button', {name: 'Reconnect'});
+  await context.setOffline(true);
+  await expect(accounts.panel.getByRole('button', {name: /Connect to reconnect/})).toBeDisabled();
+  await expect(accounts.hideSwitch).toBeDisabled();
+  await context.setOffline(false);
+  await errorReply(page, `${API_URL}/bank-connections/authorize`, {
+    times: 1,
+    body: {statusCode: 500, message: 'Internal server error'},
+  });
+  await reconnect.click();
+  await expect(
+    accounts.panel.getByRole('alert').filter({hasText: "Couldn't reconnect the bank"}),
+  ).toBeVisible();
+  await accounts.panel.getByRole('button', {name: 'Try again'}).click();
+  await expect(addDataPage(page).heading(`${BANK} connected`)).toBeFocused();
+  await addDataPage(page).root.getByRole('button', {name: 'Back to Accounts'}).click();
+  await expect(page).toHaveURL(/\/accounts\?accountId=[\w-]+$/);
   expect(authorizations).toEqual([{aspspName: BANK, aspspCountry: 'NL'}]);
   await expect(accounts.account('Example Checking')).toBeVisible();
   await expect(accounts.attention).toHaveCount(0);
-  await expect(accounts.main.getByText('Access expired', {exact: true})).toHaveCount(0);
+  await expect(accounts.main.getByText('Access has ended', {exact: true})).toHaveCount(0);
 });
 
 test('returns to the installed app after bank authorization', async ({
   page,
   context,
   freshAccount: _account,
+  bankData,
 }) => {
   await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', [
     {name: BANK, country: 'NL', logoUrl: 'https://enablebanking.com/brands/NL/Example-Bank/'},
@@ -306,9 +447,10 @@ test('returns to the installed app after bank authorization', async ({
     {authorizationUrl},
     201,
   );
-  await bankProvider(context, '**/mock-bank-authorization', (route) =>
-    fulfillRedirect(route, callbackUrl),
-  );
+  await bankProvider(context, '**/mock-bank-authorization', async (route) => {
+    await bankData(bank({syncStatus: 'SUCCEEDED'}));
+    await fulfillRedirect(route, callbackUrl);
+  });
   let popupOpened = false;
   page.on('popup', () => {
     popupOpened = true;
@@ -316,7 +458,8 @@ test('returns to the installed app after bank authorization', async ({
 
   await connectThroughPicker(page, {name: BANK, countryLabel: 'Netherlands'});
 
-  await expect(page.getByText('Bank connection added')).toBeVisible();
+  await expect(addDataPage(page).heading(`${BANK} connected`)).toBeFocused();
+  await addDataPage(page).root.getByRole('button', {name: 'Back to Accounts'}).click();
   await expect(page).toHaveURL(/\/accounts$/);
   expect(popupOpened).toBe(false);
 });
@@ -401,7 +544,8 @@ for (const {width, theme} of [
     await page.getByRole('checkbox', {name: 'Example Checking'}).check();
     await page.getByRole('link', {name: 'Authorize', exact: true}).click();
 
-    await expect(page.getByText('Bank connection added', {exact: true})).toBeVisible();
+    await expect(addDataPage(page).heading('Reading your accounts')).toBeFocused();
+    await addDataPage(page).root.getByRole('button', {name: 'Back to Accounts'}).click();
     await expect(page).toHaveURL(/\/accounts$/);
     expect(callbackRequest?.searchParams.get('code')).toBe('example-provider-code');
     expect(callbackRequest?.searchParams.get('state')).toBe('example-authorization-state');
@@ -409,7 +553,7 @@ for (const {width, theme} of [
     const accounts = accountsPage(page);
     const row = accounts.account('Example Checking');
     await expect(row).toContainText('Current account · ••1234');
-    const plate = accounts.bank(BANK).getByTestId('account-bank-logo');
+    const plate = row.getByTestId('account-bank-logo');
     await expectLogoPlate(plate);
     const image = plate.locator('img:visible');
     await expect(image).toHaveAttribute('src', /example-neutral\.svg$/);
@@ -440,13 +584,14 @@ for (const {width, theme} of [
     });
     await bankData(bank({syncedAt: null}));
     await page.goto('/accounts?result=connected');
+    await addDataPage(page).root.getByRole('button', {name: 'Go to Home'}).click();
+    await page.getByRole('link', {name: /^(Accounts|\d+ accounts)/}).click();
     const accounts = accountsPage(page);
     const row = accounts.account('Example Checking');
     await row.click();
     await expect(accounts.property('Access until')).toContainText('1 Jan 2030');
     await accounts.removeBank(BANK).click();
-    await accounts.removal.getByText('Delete everything', {exact: true}).click();
-    await expect(accounts.removalChoice('Delete everything')).toBeChecked();
+    await chooseDeleteEverything(accounts.removal);
     try {
       await expect.poll(() => refreshRequests).toBe(1);
       await expect(accounts.removal.getByRole('status')).toHaveText(SYNC_IN_PROGRESS_REMOVAL);
@@ -459,9 +604,7 @@ for (const {width, theme} of [
     await page.keyboard.press('Escape');
     await expect(accounts.removal).toBeHidden();
     await expect(accounts.panelBalance).toHaveText('€1,000.00');
-    await expect(
-      accounts.panel.locator('header').getByText('Account', {exact: true}),
-    ).toBeVisible();
+    await expect(accounts.property('Type')).toHaveText('Current account');
     await expectNoHorizontalOverflow(page);
     expect(refreshRequests).toBe(1);
   });
@@ -476,10 +619,10 @@ for (const {width, theme} of [
     await page.goto(`/accounts?accountId=${bankAccounts[0].id}`);
     const accounts = accountsPage(page);
     await accounts.removeBank(BANK).click();
-    await accounts.removal.getByText('Delete everything', {exact: true}).click();
+    await chooseDeleteEverything(accounts.removal);
     await accounts.confirmRemoval.click();
 
-    await expect(page.getByText('Bank connection removed', {exact: true})).toBeVisible();
+    await expect(page.getByText('Bank connection deleted', {exact: true})).toBeVisible();
     await expect(page).toHaveURL(/\/accounts$/);
     await expect(page.getByRole('heading', {name: 'No accounts yet'})).toBeVisible();
     const left = (await (
@@ -494,7 +637,7 @@ test.describe('an account without bank sync', () => {
     await withoutBankSync(page);
   });
 
-  test('offers only file import on Accounts and in Add data at 320px, and asks nothing of banks', async ({
+  test("says in Add data that bank sync isn't available at 320px with nothing moving once importing is known to be on, ignores a bank's return, and asks nothing of banks", async ({
     page,
     freshAccount: _account,
   }) => {
@@ -502,31 +645,32 @@ test.describe('an account without bank sync', () => {
     await page.setViewportSize({width: 320, height: 700});
     const release = await holdRequests(page, `${API_URL}/bank-imports`);
 
-    const sheet = addDataSheet(page).root;
-    const whichBank = sheet.getByRole('heading', {name: 'Which bank is the file from?'});
+    const addData = addDataPage(page);
+    const importFile = addData.root.getByRole('button', {name: 'Add a statement'});
     try {
       await page.goto('/accounts');
       await expect(page.getByRole('heading', {name: 'No accounts yet'})).toBeVisible();
-      await expect(
-        page.getByText('Import a statement file from your bank to see its accounts here.'),
-      ).toBeVisible();
-      await expect(page.getByRole('button', {name: 'Import a file'})).toHaveCount(1);
-      await expect(page.getByRole('button', {name: /Connect/})).toHaveCount(0);
+      await expect(page.getByRole('button', {name: 'Connect a bank'})).toHaveCount(1);
       await expectNoHorizontalOverflow(page);
       await page.getByRole('button', {name: 'Add data'}).first().click();
-      await expect(whichBank).toBeVisible();
+      await addData.connect.click();
+      await expect(addData.noBankSync).toBeVisible();
+      await animationsSettled(addData.root);
+      await expect(importFile).toHaveCount(0);
+      const before = await boxOf(addData.noBankSync);
+      release();
+      await expect(importFile).toBeVisible();
+      await expect(addData.root).toContainText('You can add statements until then.');
+      expect(layoutShifts(before, await boxOf(addData.noBankSync))).toEqual([]);
+      await expectNoHorizontalOverflow(page);
     } finally {
       release();
     }
-    await expect(whichBank).toBeVisible();
-    await expect(sheet.getByText(/Connect/)).toHaveCount(0);
-    await page.keyboard.press('Escape');
-    await expect(sheet).toBeHidden();
 
     await page.goto('/accounts?result=error');
     await expect(page).toHaveURL(/\/accounts$/);
     await expect(page.getByRole('heading', {name: 'No accounts yet'})).toBeVisible();
-    await expect(sheet).toBeHidden();
+    await expect(addData.root).toHaveCount(0);
     expect(bankRequests).toEqual([]);
   });
 
@@ -549,9 +693,7 @@ test.describe('an account without bank sync', () => {
     const row = accounts.account('Example Checking');
     await expect(row).toContainText('Current account · ••1234');
     await expect(row).toContainText('€1,234.56');
-    const freshness = accounts.bank(BANK).getByText('Up to 1 May 2025');
-    await expect(freshness).toBeVisible();
-    await expect(freshness).toHaveAttribute('data-tone', 'quiet');
+    await expect(accounts.bank(BANK).getByText('Up to 1 May 2025')).toBeVisible();
     await expect(accounts.attention).toHaveCount(0);
     await expect(page.getByRole('button', {name: /Reconnect/})).toHaveCount(0);
     await expect(page.getByText(/sync|Access/i)).toHaveCount(0);
@@ -568,4 +710,40 @@ test.describe('an account without bank sync', () => {
     await expectNoHorizontalOverflow(page);
     expect(bankRequests).toEqual([]);
   });
+
+  for (const {why, answer} of [
+    {why: 'fails to load', answer: (route: Route) => fulfillError(route, 429)},
+    {
+      why: 'waits for a connection',
+      answer: async (route: Route) => {
+        await route.request().frame().page().context().setOffline(true);
+        await route.abort('internetdisconnected');
+      },
+    },
+  ])
+    test(`when how far an account runs ${why}, its page and its bank say nothing about it`, async ({
+      page,
+      bankData,
+    }) => {
+      const {bankAccounts} = await bankData(
+        bank({
+          accounts: [{...checking, transactions: [{amount: '-5.00', bookingDate: '2026-10-01'}]}],
+        }),
+      );
+      const release = await holdRequests(page, '**/bank-connections/coverage?**', {then: answer});
+      const accounts = accountsPage(page);
+      try {
+        await page.goto(`/accounts?accountId=${bankAccounts[0].id}`);
+        await expect(accounts.property('Bank')).toContainText(BANK);
+        await expect(accounts.property('Status')).toHaveText('');
+        await animationsSettled(accounts.panel);
+        const place = await boxOf(accounts.property('Type'));
+        release();
+        await expect(accounts.property('Status')).toHaveText('—');
+        await expect(page.getByText(/No transactions yet|Up to/)).toHaveCount(0);
+        expect(await boxOf(accounts.property('Type'))).toEqual(place);
+      } finally {
+        release();
+      }
+    });
 });

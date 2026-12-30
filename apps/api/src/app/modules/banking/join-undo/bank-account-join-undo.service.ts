@@ -1,5 +1,8 @@
 import {Injectable, Logger} from '@nestjs/common';
-import type {BankAccountJoinUndo as BankAccountJoinUndoResponse} from '@wisp/contracts';
+import {
+	BANK_TRANSACTION_UNDO_WINDOW_MS,
+	type BankAccountJoinUndo as BankAccountJoinUndoResponse,
+} from '@wisp/contracts';
 import {createHash} from 'node:crypto';
 import {DataSource, EntityManager, IsNull, LessThanOrEqual, Not} from 'typeorm';
 
@@ -10,16 +13,15 @@ import type {Account} from '@modules/account/account.entity';
 
 import type {BankAccount} from '../bank-account.entity';
 import {BankAccountKeptApart} from '../connections/bank-account-kept-apart.entity';
-import {
-	REFERENCE_KEPT_MS,
-	UNDO_WINDOW_MS,
-	lockOwnerCorrections,
-	undoWindowEnded,
-} from '../corrections/correction-records';
+import {REFERENCE_KEPT_MS, lockOwnerCorrections, undoWindowEnded} from '../corrections/correction-records';
 import {DerivedDataRefreshService} from '../derived-data-refresh.service';
 import {connectionError} from '../errors/banking.error';
 import {ownedBankAccountSql, ownedTransactionSql} from '../owned-rows-sql';
-import {changedSeriesHides, copySeriesHides, restoreSeriesHides} from '../recurring/recurring-series-hides';
+import {
+	changedSeriesDecisions,
+	copySeriesDecisions,
+	restoreSeriesDecisions,
+} from '../recurring/recurring-series-decisions';
 import {AccountHistoryWrite, AccountHistoryWriterService} from '../transactions/account-history-writer.service';
 import {AccountRecordsCopy, ImportedRowRecords, ImportedRowRecordsRegistry} from '../transactions/imported-row-records';
 import {BankAccountJoinUndoRow} from './bank-account-join-undo-row.entity';
@@ -81,7 +83,8 @@ export class BankAccountJoinUndoService {
 		await lockOwnerCorrections(manager, ownerId);
 		const records = this.importedRowRecords.records;
 		const importRecords = await records.copyAccountRecords(manager, ownerId, [imported.id, synced.id]);
-		const seriesHides = await copySeriesHides(manager, ownerId);
+		const seriesHides = await copySeriesDecisions(manager, 'hidden', ownerId);
+		const seriesCancellations = await copySeriesDecisions(manager, 'cancelled', ownerId);
 		const {
 			rows: [{id: undoId}],
 		} = await rawQuery<{id: string}>(
@@ -129,6 +132,7 @@ export class BankAccountJoinUndoService {
 			manager,
 			`UPDATE "bank_account_join_undos" SET "fingerprint" = $3, "before" = "before" || jsonb_build_object(
 				'seriesHides', $4::jsonb,
+				'seriesCancellations', $5::jsonb,
 				'correctionRows', COALESCE((
 					SELECT jsonb_agg(to_jsonb(earlier))
 					FROM jsonb_populate_recordset(NULL::"correction_undo_rows", "before"->'correctionRows') earlier
@@ -143,7 +147,8 @@ export class BankAccountJoinUndoService {
 				undoId,
 				ownerId,
 				await joinedAccountFingerprint(manager, records, ownerId, synced.id, importRecords),
-				JSON.stringify(await changedSeriesHides(manager, ownerId, seriesHides)),
+				JSON.stringify(await changedSeriesDecisions(manager, 'hidden', ownerId, seriesHides)),
+				JSON.stringify(await changedSeriesDecisions(manager, 'cancelled', ownerId, seriesCancellations)),
 			],
 		);
 		return undoId;
@@ -222,30 +227,33 @@ export class BankAccountJoinUndoService {
 	}
 
 	async findUndoable(ownerId: Account['id']): Promise<Map<string, BankAccountJoinUndoResponse>> {
+		const now = this.clock.now().getTime();
 		const undos = await this.dataSource
 			.getRepository(BankAccountJoinUndo)
 			.createQueryBuilder('undo')
 			.select(['undo.id', 'undo.importedBankAccountId', 'undo.syncedBankAccountId', 'undo.createdAt'])
 			.where('undo.accountId = :ownerId', {ownerId})
 			.andWhere('undo.fingerprint IS NOT NULL AND undo.createdAt > :since', {
-				since: new Date(this.clock.now().getTime() - UNDO_WINDOW_MS),
+				since: new Date(now - BANK_TRANSACTION_UNDO_WINDOW_MS),
 			})
 			.orderBy('undo.createdAt', 'DESC')
 			.getMany();
 		const newest = new Map<string, BankAccountJoinUndoResponse>();
 		for (const undo of undos) {
 			if (newest.has(undo.syncedBankAccountId)) continue;
+			const undoableUntil = undo.createdAt.getTime() + BANK_TRANSACTION_UNDO_WINDOW_MS;
 			newest.set(undo.syncedBankAccountId, {
 				undoId: undo.id,
 				importedAccountId: undo.importedBankAccountId,
-				undoableUntil: new Date(undo.createdAt.getTime() + UNDO_WINDOW_MS).toISOString(),
+				undoableUntil: new Date(undoableUntil).toISOString(),
+				undoableForMs: undoableUntil - now,
 			});
 		}
 		return newest;
 	}
 
 	async deleteOld(): Promise<void> {
-		const pastHour = new Date(this.clock.now().getTime() - UNDO_WINDOW_MS);
+		const pastHour = new Date(this.clock.now().getTime() - BANK_TRANSACTION_UNDO_WINDOW_MS);
 		await this.dataSource.transaction(async (manager) => {
 			await manager.update(
 				BankAccountJoinUndo,
@@ -348,7 +356,7 @@ async function restore(
 	records: ImportedRowRecords,
 	ownerId: Account['id'],
 	undoId: BankAccountJoinUndo['id'],
-	{account, importRecords, keptApart, seriesHides, correctionRows}: JoinedRowsBefore,
+	{account, importRecords, keptApart, seriesHides, seriesCancellations = [], correctionRows}: JoinedRowsBefore,
 	fileConnectionId: string,
 ): Promise<void> {
 	await restoreRows(manager, {
@@ -402,7 +410,8 @@ async function restore(
 		onConflict: 'keep',
 		params: [JSON.stringify(keptApart), ownerId],
 	});
-	await restoreSeriesHides(manager, ownerId, seriesHides);
+	await restoreSeriesDecisions(manager, 'hidden', ownerId, seriesHides);
+	await restoreSeriesDecisions(manager, 'cancelled', ownerId, seriesCancellations);
 	await restoreRows(manager, {
 		table: 'correction_undo_rows',
 		rowsAsEarlier: `jsonb_populate_recordset(NULL::"correction_undo_rows", $1::jsonb) earlier`,

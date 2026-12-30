@@ -16,6 +16,7 @@ export const useStartBankConnection = () => {
       return await api.post<BankConnectionAuthorizationResponse>(
         '/bank-connections/authorize',
         request,
+        {failsInPlace: true},
       );
     },
   });

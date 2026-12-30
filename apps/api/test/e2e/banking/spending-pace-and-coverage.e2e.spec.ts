@@ -1,6 +1,8 @@
 import type {
+	BankConnection,
 	BankImportSummary,
 	DataCoverage,
+	ScopedPeriodSpending,
 	ScopedSpendingPace,
 	TestBankAccountInput,
 	TestBankTransactionInput,
@@ -25,7 +27,8 @@ import {mockBankProvider, openBankSession, synchronizeDue} from '../../utils/ban
 import {HOLDER, TO_OWN_ACCOUNT, bankRow} from '../../utils/bank-rows';
 import {importFile} from '../../utils/import-utils';
 import {createOwner} from '../../utils/owner';
-import {PACE} from '../../utils/report-utils';
+import {PACE, PERIOD_SPENDING, cents, euros, scopeTo} from '../../utils/report-utils';
+import {createHousehold, listedAmount} from '../../utils/summary-household';
 
 enableFileImportE2e();
 
@@ -85,6 +88,80 @@ describe('Spending pace and data coverage', () => {
 		expect(body.daily[14]).toEqual({day: 15, spending: '20.00', cumulative: '50.00'});
 		expect(body.usual!.daily).toHaveLength(31);
 		expect(body.usual!.daily[19]).toEqual({day: 20, average: '150.00', low: '150.00', high: '150.00'});
+	});
+
+	it('splits each day by category and names the days income came in, adding up to the day, the period spending and the list', async () => {
+		const {agent} = await createHousehold([
+			bankRow('2026-10-06', '-25.00'),
+			bankRow('2026-10-06', '-2.00', {category: 'EATING_OUT'}),
+			bankRow('2026-10-08', '1.50', {category: 'INCOME'}),
+			bankRow('2026-10-12', '-8.00', {category: 'EATING_OUT'}),
+		]);
+		const connections = (await agent.get('/bank-connections').expect(200)).body as BankConnection[];
+		const inEuros = connections
+			.flatMap(({bankAccounts}) => bankAccounts)
+			.filter(({currency, isHidden}) => currency === 'EUR' && !isHidden)
+			.map(({id}) => id);
+		const read = async (path: string, accounts: string[]) =>
+			(
+				await agent
+					.get(path)
+					.query({
+						asOf: AS_OF,
+						...scopeTo(...accounts),
+						'scope[interval]': 'month',
+						'scope[period]': '2026-10-01',
+					})
+					.expect(200)
+			).body as unknown;
+		const totalOf = (amounts: string[]) => euros(amounts.reduce((sum, amount) => sum + cents(amount), 0));
+
+		const chosen = (await read(PACE, inEuros)) as ScopedSpendingPace;
+		expect(chosen.categories).toEqual([
+			{category: 'TRANSFER_OUT', spending: '50.00', days: [{day: 5, spending: '50.00'}]},
+			{category: 'SHOPPING', spending: '25.00', days: [{day: 6, spending: '25.00'}]},
+			{
+				category: 'GROCERIES',
+				spending: '20.00',
+				days: [
+					{day: 1, spending: '12.30'},
+					{day: 3, spending: '7.70'},
+				],
+			},
+			{
+				category: 'EATING_OUT',
+				spending: '10.00',
+				days: [
+					{day: 6, spending: '2.00'},
+					{day: 12, spending: '8.00'},
+				],
+			},
+			{category: 'UNCATEGORIZED', spending: '3.00', days: [{day: 7, spending: '3.00'}]},
+			{category: 'REFUND', spending: '-5.00', days: [{day: 6, spending: '-5.00'}]},
+		]);
+		expect(chosen.incomeDays).toEqual([{day: 8, income: '2001.50'}]);
+
+		for (const accounts of [[], inEuros]) {
+			const pace = (await read(PACE, accounts)) as ScopedSpendingPace;
+			const period = (await read(PERIOD_SPENDING, accounts)) as ScopedPeriodSpending;
+			expect(pace.categories.map(({category, spending}) => ({category, spending}))).toEqual(
+				period.categories.map(({category, spending}) => ({category, spending})),
+			);
+			for (const {day, spending} of pace.daily)
+				expect(
+					totalOf(
+						pace.categories.flatMap(({days}) =>
+							days.filter((one) => one.day === day).map((one) => one.spending),
+						),
+					),
+				).toBe(spending);
+			expect(totalOf(pace.incomeDays.map(({income}) => income))).toBe(pace.income);
+			expect(pace.firstDate).toBe(period.firstDate);
+			expect(pace.firstDate).not.toBeNull();
+		}
+		const all = (await read(PACE, [])) as ScopedSpendingPace;
+		expect(await listedAmount(agent, 'SPENDING', '2026-10-01', AS_OF)).toMatchObject({amount: all.spending});
+		expect(all.categories.find(({category}) => category === 'GROCERIES')!.days).toHaveLength(3);
 	});
 
 	it('shows no usual pace under two complete months, and nothing of this month before any data covers it', async () => {
@@ -193,7 +270,7 @@ describe('Spending pace and data coverage', () => {
 	describe('coverage', () => {
 		const statement = (days: string[]) => Buffer.from(camt053([{entries: days.map(debit)}]));
 
-		it('lists each account’s covered days in the last 30, from its first row through its last fetch or import', async () => {
+		it('lists each account’s covered days in the last 30, and its first and last covered day, the first also from before them', async () => {
 			const {agent, bankData} = await syncedOwner(
 				{syncCoveredFrom: '2026-10-05', syncCoveredThrough: '2026-10-15'},
 				{syncCoveredFrom: '2026-10-01', syncCoveredThrough: '2026-10-10'},
@@ -217,18 +294,21 @@ describe('Spending pace and data coverage', () => {
 					{
 						bankAccountId: synced.id,
 						source: 'sync',
+						coveredFrom: '2026-10-05',
 						coveredThrough: '2026-10-15',
 						ranges: [{from: '2026-10-05', to: '2026-10-15'}],
 					},
 					{
 						bankAccountId: skipped.id,
 						source: 'sync',
+						coveredFrom: '2026-10-01',
 						coveredThrough: '2026-10-10',
 						ranges: [{from: '2026-10-01', to: '2026-10-10'}],
 					},
 					{
 						bankAccountId: file,
 						source: 'file',
+						coveredFrom: '2026-09-25',
 						coveredThrough: '2026-10-09',
 						ranges: [{from: '2026-09-25', to: '2026-10-09'}],
 					},
@@ -249,6 +329,7 @@ describe('Spending pace and data coverage', () => {
 				accounts: [
 					{
 						bankAccountId: other.bankData[0].bankAccounts[0].id,
+						coveredFrom: '2026-09-02',
 						coveredThrough: '2026-10-17',
 						ranges: [{from: '2026-09-19', to: '2026-10-17'}],
 					},
@@ -270,6 +351,7 @@ describe('Spending pace and data coverage', () => {
 			expect(body.accounts.find(({bankAccountId}) => bankAccountId === file)).toEqual({
 				bankAccountId: file,
 				source: 'file',
+				coveredFrom: '2026-09-25',
 				coveredThrough: '2026-09-28',
 				ranges: [{from: '2026-09-25', to: '2026-09-28'}],
 			});
@@ -320,7 +402,11 @@ describe('Spending pace and data coverage', () => {
 			expect(body.accounts.find(({bankAccountId}) => bankAccountId === second)?.coveredThrough).toBe(
 				'2026-10-02',
 			);
-			expect(rangesOf(empty)).toEqual([]);
+			expect(body.accounts.find(({bankAccountId}) => bankAccountId === empty)).toMatchObject({
+				coveredFrom: null,
+				coveredThrough: null,
+				ranges: [],
+			});
 			expect(rangesOf(kept.id)).toEqual([{from: '2026-09-26', to: '2026-10-03'}]);
 		});
 

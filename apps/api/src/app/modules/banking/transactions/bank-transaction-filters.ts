@@ -4,11 +4,17 @@ import {
 	type BankTransactionCashFlowFilterValue,
 	type BankTransactionCategorizationStatus,
 	type BankTransactionCategory,
+	type BankTransactionCategoryFilterValue,
 	type BankTransactionCategoryStatusFilterValue,
 	type BankTransactionFilter,
 	type CashFlowInterval,
+	type SearchedDay,
+	searchedAmount,
+	searchedDay,
 } from '@wisp/contracts';
 import {Brackets, type ObjectLiteral, type Repository, SelectQueryBuilder} from 'typeorm';
+
+import {addDays} from '@core/time/days';
 
 import {BANK_TRANSACTION_FINANCIAL_EVENT_TYPES} from '../bank-transaction-financial-event';
 import {sqlFinancialEvent, sqlHiddenAccount, sqlInternalMovement, sqlPending} from '../bank-transaction-row-rules';
@@ -137,6 +143,21 @@ export async function findFirstTransactionDate(
 	return row?.first ?? null;
 }
 
+export async function findCategoriesSpentBefore(
+	repository: Repository<BankTransaction>,
+	accountId: string,
+	start: string,
+	bankAccountIds?: Report['bankAccountIds'],
+): Promise<ReadonlySet<BankTransactionCategoryFilterValue>> {
+	const query = createOwnerScopedQuery(repository, accountId, bankAccountIds);
+	applyBankTransactionFilters(query, {date: {to: addDays(start, -1)}, cashFlows: ['SPENDING']});
+	const rows = await query
+		.select(SQL_CATEGORY_KEY, 'category')
+		.distinct()
+		.getRawMany<{category: BankTransactionCategoryFilterValue}>();
+	return new Set(rows.map(({category}) => category));
+}
+
 export function filterDates(filter: BankTransactionFilter | undefined) {
 	return filter?.date ?? filter?.bookingDate;
 }
@@ -154,6 +175,9 @@ export function applyBankTransactionFilters(
 		query.andWhere('bankAccount.id IN (:...bankAccountIds)', {
 			bankAccountIds: filter.bankAccountIds,
 		});
+	}
+	if (filter?.bankImportId) {
+		query.andWhere('transaction.importId = :bankImportId', {bankImportId: filter.bankImportId});
 	}
 	const categoryFilters = filter?.categories;
 	if (categoryFilters && categoryFilters.length > 0) {
@@ -227,7 +251,26 @@ export function applyBankTransactionFilters(
 					.orWhere(`transaction.counterpartyName ILIKE :search ESCAPE '\\'`, {search: pattern})
 					.orWhere(`transaction.remittanceInformation ILIKE :search ESCAPE '\\'`, {search: pattern})
 					.orWhere(`transaction.note ILIKE :search ESCAPE '\\'`, {search: pattern});
+				const amount = searchedAmount(search);
+				if (amount !== null) {
+					searchQuery
+						.orWhere(`ABS(transaction.amount) = :searchAmount::numeric`, {searchAmount: amount})
+						.orWhere(`ABS(${SQL_BASE_AMOUNT}) = :searchAmount::numeric`, {searchAmount: amount});
+				}
+				const named = searchedDay(search);
+				if (named) searchQuery.orWhere(...sqlOnDay(named));
 			}),
 		);
 	}
+}
+
+function sqlOnDay({day, month, year}: SearchedDay): [condition: string, parameters: ObjectLiteral] {
+	if (year !== null) {
+		const searchDate = [String(year).padStart(4, '0'), month, day].map((part) => String(part).padStart(2, '0'));
+		return ['transaction.date = :searchDate::date', {searchDate: searchDate.join('-')}];
+	}
+	return [
+		'(EXTRACT(MONTH FROM transaction.date) = :searchMonth AND EXTRACT(DAY FROM transaction.date) = :searchDay)',
+		{searchMonth: month, searchDay: day},
+	];
 }

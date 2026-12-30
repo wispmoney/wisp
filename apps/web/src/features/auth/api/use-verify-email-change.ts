@@ -1,7 +1,7 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 import {AUTH_ERROR_COPY, type Account, type EmailChangeVerifyRequest} from '@wisp/contracts';
-import {toast} from 'sonner';
 
+import {notice} from '@/components/core/notice';
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {HttpError, api, errorCode, wasToasted} from '@/utils/api';
 
@@ -19,28 +19,28 @@ export const useVerifyEmailChange = () => {
       await api.post('/auth/change-email/verify', dto);
     },
     onMutate: () => {
-      toast.loading('Confirming your new email…', {id: TOAST_ID});
+      notice.waiting('Confirming your new email…', {id: TOAST_ID});
     },
     onSuccess: async (_data, {email}) => {
       queryClient.setQueryData(CURRENT_ACCOUNT_KEY, (account?: Account) =>
         account ? {...account, email} : account,
       );
       await queryClient.invalidateQueries({queryKey: CURRENT_ACCOUNT_KEY});
-      toast.success('Email changed', {
+      notice('Email changed', {
         id: TOAST_ID,
         description: `You'll now log in with ${email}.`,
       });
     },
     onError: (error) => {
       if (wasToasted(error)) {
-        toast.dismiss(TOAST_ID);
+        notice.close(TOAST_ID);
         return;
       }
       const refusal = errorCode(error, ['email_change_link_invalid']);
       const {title, description} = refusal
         ? AUTH_ERROR_COPY[refusal]
         : {title: "Couldn't confirm your new email", description: 'Open the link again.'};
-      toast.error(title, {id: TOAST_ID, description});
+      notice.failure(title, {id: TOAST_ID, description});
     },
   });
 

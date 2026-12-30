@@ -196,9 +196,12 @@ describe('Own transfers and currency exchanges in a bank sync', () => {
 		});
 		expect(detailResponse.body.currencyExchangeCounterpart).toEqual({
 			id: storedTarget.id,
+			bankAccountId: storedTarget.bankAccountId,
 			bankName: 'Synthetic Bank',
 			bankAccountName: expect.any(String),
 			bankAccountAlias: null,
+			bankAccountDetails: null,
+			bankAccountType: null,
 			amount: '8.50000000',
 			currency: 'GBP',
 			bookingDate: '2026-08-20',

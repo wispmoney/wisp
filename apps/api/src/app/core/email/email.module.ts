@@ -9,12 +9,16 @@ import {ConfigurationService} from '@core/config/config.service';
 import {createWebUrl} from '@core/config/web-url';
 import {EMAIL_QUEUE} from '@core/queue/queue.constants';
 
+import {EMAIL_COLOURS} from './email-colours';
 import {EmailProcessor} from './email.processor';
 import {EmailService} from './email.service';
 
 const DEFAULT_EMAIL_FROM = '"Wisp" <no-reply@localhost>';
 const EMAIL_HEADER_IMAGE_PATH = '/email-header.png';
 const OFFICIAL_ADDRESSES_PATH = '/help#official-addresses';
+
+// Email clients: a wide inbox list fills the preview with body text unless enough blanks follow the preview line.
+const PREHEADER_PADDING = '\u034f\u200c\u00a0'.repeat(200);
 
 const PLAIN_TEXT_OPTIONS: HtmlToTextOptions = {
 	wordwrap: false,
@@ -27,9 +31,22 @@ const PLAIN_TEXT_OPTIONS: HtmlToTextOptions = {
 		{selector: 'tr', format: 'block'},
 		{selector: 'td', format: 'block'},
 		{selector: '.email-preheader', format: 'skip'},
-		{selector: '.email-fallback', format: 'skip'},
+		{selector: '.email-copy-link', format: 'skip'},
 		{selector: 'img', format: 'skip'},
 	],
+};
+
+const TITLE_LETTER_WIDTH = 15;
+const PAGE_SIDES = 40;
+
+const keepTitleEndTogether = (html: string) => {
+	const [end] = /[^\s<>]+\s+[^\s<>]+(?=<\/h1>)/.exec(html) ?? [];
+	if (!end) return html;
+	const widthItNeeds = end.length * TITLE_LETTER_WIDTH + PAGE_SIDES;
+	const letsGo = `<style>@media (max-width: ${widthItNeeds}px) { .email-title-end { display: inline !important; } }</style>`;
+	return html
+		.replace(`${end}</h1>`, () => `<span class="email-title-end" style="display:inline-block;">${end}</span></h1>`)
+		.replace('</head>', () => `${letsGo}</head>`);
 };
 
 // Handlebars: the mailer's adapter reads `template` and `context`, and fills `html` with the rendered template.
@@ -44,6 +61,7 @@ class EmailTemplateAdapter extends HandlebarsAdapter {
 				if (!failure && mail.data.html) {
 					try {
 						mail.data.text = convert(mail.data.html, PLAIN_TEXT_OPTIONS);
+						mail.data.html = keepTitleEndTogether(mail.data.html);
 					} catch (conversionError) {
 						failure = conversionError as Error;
 					}
@@ -84,6 +102,8 @@ export const createMailerOptions = (config: ConfigurationService) => {
 				options: {strict: true},
 			},
 			data: {
+				...EMAIL_COLOURS,
+				preheaderPadding: PREHEADER_PADDING,
 				headerImageUrl: createWebUrl(EMAIL_HEADER_IMAGE_PATH, webBaseUrl),
 				officialAddressesUrl: createWebUrl(OFFICIAL_ADDRESSES_PATH, webBaseUrl),
 			},

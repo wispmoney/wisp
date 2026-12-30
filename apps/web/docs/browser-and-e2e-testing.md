@@ -10,20 +10,25 @@ Tests create their accounts and data through the real API (`freshAccount`, `bank
 npm run test:e2e:specs -- <spec> --project=chromium
 ```
 
-`test:e2e:specs` runs against the stack already up; it neither resets nor seeds it.
+`test:e2e:specs` neither resets nor seeds the running stack.
 
 A mocked spec is a UI integration test, not full-stack coverage: report it separately from stack runs, and prove backend behaviour in the stack suite or in `apps/api`.
+
+`test/catalogue` (project `catalogue`) and `test/emails` (`emails`, after `npm ci` in `apps/api`) need no stack.
 
 ## Parallel workers
 
 Tests sign up their own accounts and can run in parallel. CI runs one worker per shard, as two slowed tests without saving time. Tests share Mailpit, which `EmailUtils` reads by recipient and never empties. A test must not change stack-wide state (operator settings, the sign-up limit); mock it instead.
 
+Playwright deals tests to the shards by count, in path order, and cuts a file only between tests in parallel mode. Many slow tests in one folder therefore fill one shard: when a shard nears its limit, compare the shards' times and move a slow group to the folder of a quicker one.
+
 ## Choosing what to run locally
 
 - When Home gains a query, add its mock to the worst-case `mockSyntheticHome` (`test/data/home-history.data.ts`), its delay to `STAGGER` in `test/e2e/home/loading.spec.ts` and its empty answer to `mockEmptyHome` (`test/utils/api-mocks.ts`). After a row layout change, run the specs that grep finds for `boxOf(` on it.
+- After a change to the catalogue or a core part, run `npx playwright test test/catalogue/measurements.spec.ts --project=catalogue -g "320px"`, which checks both themes.
 - Test mode never queues currency conversion: after a reporting-currency change, "recalculating" holds until the next `bankData` call converts.
 - The stack has no push keys: Notifications tests use `withPushKey`. A spec mocking reads on a real-data page sets `serviceWorkers: 'block'`, or the offline shell answers some reads before `page.route`.
-- Run the full suite locally only for cross-cutting changes (`src/utils/api.ts`, `src/query-client.ts`, routing, auth, providers, shared layout or `src/components/ui`) or to reproduce a CI failure the logs do not explain.
+- Run the full suite locally only for cross-cutting changes (`src/utils/api.ts`, `src/query-client.ts`, routing, auth, providers or shared layout) or to reproduce a CI failure the logs do not explain.
 
 ## Local runs and shared servers
 
@@ -37,7 +42,7 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 
 - The router changes the address first and keeps the previous page on screen while the next page's code loads. An early `page.goto` can abort the import in WebKit. Wisp suppresses chunk recovery for that departure. Wait for something only the new page renders before navigating away, as `home(page).arrived()` (`test/parts/home.ts`) does.
 - Each attempt's report is its own artifact, so a rerun keeps the failed try's error and page snapshot (`error-context`): `gh run download <run> -n playwright-report-attempt-<n>`, then open the report. A shard's blob report (`playwright-blob-<shard>`) holds it too for one day, until that shard reruns.
-- CPU throttling rarely reproduces a race between a user action and React's next render. Send the action from a `MutationObserver` in the same task the element appears in, then once with `setTimeout(…, 0)`: a race goes red on the first only. `test/e2e/file-import/refusals.spec.ts` ("lists the supported files") presses Escape this way.
+- CPU throttling rarely reproduces a race between a user action and React's next render. Send the action from a `MutationObserver` in the same task the element appears in, then once with `setTimeout(…, 0)`: a race goes red on the first only.
 
 ## Contracts to assert exactly
 
@@ -48,13 +53,13 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 ## Fixtures and RED runs
 
 - Neither runner typechecks: a fixture field the client type lacks (`satisfies <Type>`) fails only `npm run typecheck`. Add the type field first.
-- `test/` is compiled with `tsconfig.app.json` (`lib: ES2020`). Test code must fit that `lib`, not just the installed Node.
+- `test/` is compiled with `tsconfig.test.json` (`lib: ES2020`). Test code must fit that `lib`, not just the installed Node.
 - Prove RED in a separate worktree checked out at origin/main, with only the new or changed spec copied in; a spec that passes there is not testing the change. Order assertions so the one specific to the change fails first.
 
 ## Route mocks
 
 - Mock only the API request, never the document navigation to the same path. `routeBankConnectionsApi` in `test/utils/api-mocks.ts` shows the pattern. A JSON body replacing the SPA is a harness error.
-- The query client retries non-final errors (`src/query-client.ts`), so a mocked 500 can keep a query retrying past the 10 s test timeout. Mock 429 for a generic error state (404 is final too, but some screens show "not found"; 401 signs out), unless the hook sets `retry: false`. A 429 on a write, or on a read an action waits on, shows the shared rate-limit toast, though, so a test of a mutation's own failure toast mocks a 500 (mutations never retry).
+- The query client retries non-final errors (`src/query-client.ts`), so a mocked 500 can keep a query retrying past the 10 s test timeout. Mock 429 for a generic error state (404 is final too, but some screens show "not found"; 401 signs out), unless the hook sets `retry: false`. A 429 on a write, or on a read an action waits on, shows the shared rate-limit notice, though, so a test of a mutation's own failure notice mocks a 500 (mutations never retry). A write with `failsInPlace` is the exception: its form says the 429 itself, without a notice.
 - Later routes run first. To hold a request on top of a stateful mock, call `holdRequests` after the mock; release in `finally` so a failed assertion does not leave the request hanging. For several held writes, queue the resolvers and poll the queue length before each release; a single `let release` races.
 - `route.fetch()` goes straight to the network; other `page.route` handlers do not intercept it.
 - Chromium loads a `route.fulfill` image even when the real response would be blocked by `Cross-Origin-Resource-Policy`. For cross-origin image behaviour (bank logos load with `crossOrigin = 'anonymous'`), serve the image from a test-owned loopback HTTP server with the API's headers instead.
@@ -62,7 +67,7 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 ## Sessions, polling and offline
 
 - A rendered row does not prove every authenticated request has finished: a late rolling-session `Set-Cookie` can restore cookies removed by `context.clearCookies()`. To test that race, hold a real response from `route.fetch()` across the cookie removal before `route.fulfill({response})`, and assert the protected request returns 401. Delaying `route.continue()` sends an unauthenticated request and cannot test it.
-- Test reconnect session rejection on `/help`, which has no data queries: other pages' requests (Home's, behind Settings) redirect on their own 401 and mask a broken `/accounts/me` handler. `onlineManager.setOnline(false)` can render the app before the query reports its network error.
+- Test reconnect session rejection on `/help`, which has no data queries: other pages' requests (Home's, for one) redirect on their own 401 and mask a broken `/accounts/me` handler. `onlineManager.setOnline(false)` can render the app before the query reports its network error.
 - In polling tests, a request count does not prove the response or derived queries have settled. Keep the installed clock running with `page.clock.resume()` while awaiting polls, and assert the refreshed UI too.
 - Offline specs need the service worker, which only a production build registers (see `docs/env-boundaries.md`).
 - Chromium too sends a worker-controlled page's requests past `page.route`: specs mocking after load block service workers.
@@ -76,15 +81,17 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 
 ## Dialogs, drawers and phone layouts
 
-- Dialog open state that should close on Back lives in a search param on the host route. `src/routes/__root.tsx` sends such links on other pages to their host route. Close by stepping back to the entry the dialog opened from, as `useBankTransactionInspector` (`src/hooks/use-bank-transaction-inspector.ts`) does, replacing it only for a deep link. Test: open, Escape, then `page.goBack()` must leave the page.
+- Dialog open state that should close on Back lives in a search param on the host route. Close by stepping back to the entry the dialog opened from, as `useDetailsSteps` (`src/hooks/use-details.ts`) does, replacing it only for a deep link. Test: open, Escape, then `page.goBack()` must leave the page.
+- Back without an address: `src/hooks/use-back-steps.ts`.
 - Constrain a dialog's inner `ScrollArea` with a definite content height or the `min-h-0` grid in `docs/frontend-conventions.md`; an unconstrained viewport grows off screen. Test real mouse-wheel scrolling and Chromium touch swipes (`Input.dispatchTouchEvent`, moves a frame apart); `scrollIntoViewIfNeeded()` is programmatic and passes on a broken dialog.
-- `test/e2e/settings/dialog-focus.spec.ts` dismisses every settings drawer with Escape and Cancel; extend that loop for drawer regressions.
-- On phones, the tab bar and toasts cover controls near the bottom: press Enter or centre the control first. `locator.click()`, `fill()` and `toBeInViewport()` pass even when another layer would take a real tap; prove a tap lands with `page.touchscreen.tap` or `page.mouse.click` on the box centre.
+- `test/e2e/settings/dialog-focus.spec.ts` dismisses every confirmation in Settings with Escape and with Close or Cancel; extend that loop for a new one.
+- A closing sheet keeps its content until it has moved away. Test what a Settings form must forget (a password, a secret) with Back and Forward during that movement, and a save that fails during it, as `test/e2e/settings/forms.spec.ts` does.
+- Notices cover controls near the bottom, above the dock or an open layer below 1000px: press Enter or centre the control first. `locator.click()`, `fill()` and `toBeInViewport()` pass even when another layer would take a real tap; prove a tap lands with `page.touchscreen.tap` or `page.mouse.click` on the box centre.
 - Check stays-in-place at phone width when the measured part, or anything beside or above it, sizes per phone (`max-sm:`, `pointer-coarse:`).
-- Phone screenshots are viewport shots: `fullPage` paints the tab bar mid-list.
-- Wait out open animations with `animationsSettled` (`test/utils/layout.ts`) before screenshots or measuring; a mid-fade dialog looks transparent. Check the computed `backgroundColor`/`opacity` at rest before changing styles.
+- Phone screenshots are viewport shots: `fullPage` paints the dock mid-list.
+- Wait out open animations with `animationsSettled` (`test/utils/layout.ts`) before screenshots or measuring; a mid-fade dialog looks transparent. `boxOf` waits by itself for a page that slides in: Playwright scrolls to an element that still moves when a test taps or clicks it, so a place measured before that press would be wrong. Check the computed `backgroundColor`/`opacity` at rest before changing styles.
 - Theme: set it with `storeTheme` and assert the rendered theme with `expectTheme` (`test/utils/layout.ts`); ESLint rejects an emulated scheme, a hand-written `vite-ui-theme` write or an edit of the page's theme class outside the theme's own specs. Change an open page's theme in Settings.
-- A panel of the Transactions filter menu scrolls only inside its Radix scroll-area viewport (`[data-radix-scroll-area-viewport]`, `FilterPaneScroll` in `src/components/shared/filter-menu.tsx`); the options have no scroll box of their own. `filterPanel` (`test/parts/filter-panel.ts`) works on either layout.
+- The Transactions filters are drafts until **Show N transactions** applies them; Escape leaves without applying. `filterPanel(page).open(...)` and `.close()` in `test/parts/filter-panel.ts` open a filter and apply the drafts on either layout.
 
 ## Merchant logo rendering
 
@@ -92,7 +99,7 @@ Run `test/e2e/banking/merchant-logos.spec.ts` locally with localhost for both th
 
 ## Main flows: axe and Firefox
 
-`mainFlowSpecs` (`playwright.config.ts`) run in `firefox` and under axe (`test/utils/accessibility.ts`). axe fails an `aria-label` lacking its visible text, even aria-hidden (`src/components/shared/layout/app-nav.tsx`).
+`mainFlowSpecs` (`playwright.config.ts`) run in `firefox` and under axe (`test/utils/accessibility.ts`). The specs of the phone dock and a step's buttons run in `firefox` too, which scrolls to focus by its own rules. axe fails an `aria-label` lacking its visible text, even aria-hidden (`src/components/shell/app-nav.tsx`).
 
 ## Back-forward cache
 
@@ -115,17 +122,17 @@ Every iPhone browser is WebKit, so `playwright.config.ts` runs the specs a secon
 ## Visual checks that pass when they should not
 
 - `toBeVisible()` passes for `sr-only` content. Assert geometry and a real Tab/Enter path for anything revealed on focus.
-- Tailwind `outline-hidden` sets `--tw-outline-style: none`. Overriding only outline width or colour (for example on the Recharts surface in `src/components/ui/chart.tsx`) shows nothing; add `outline-solid` locally and check the computed style.
-- Select Recharts 3 axis labels by `.recharts-cartesian-axis-tick-value`; tick-group selectors match nothing.
-- A plain block `Card` ignores `gap-*` unless its caller makes it a grid or flex container.
+- Tailwind `outline-hidden` sets `--tw-outline-style: none`. Overriding only outline width or colour shows nothing; add `outline-solid` locally and check the computed style.
 - For colour contracts, compare the element's computed colour with `themeColour` (`test/utils/panel-chart.ts`), never hard-coded RGB.
 
 ## URL-backed search limits
 
+The API refuses an address with more values than it reads. `qs` alone would drop the ones past its limit, and the list would answer as if those filters weren't there. Keep that maximum out of `bankTransactionFilterSchema`: the web drops an address filter that breaks it.
+
 To change the transaction search cap (`BANK_TRANSACTION_SEARCH_MAX_LENGTH`, see `docs/frontend-conventions.md`):
 
 1. The input and the contract's `bankTransactionFilterSchema`, which the API checks requests and the web reads the address with, enforce the cap from that one constant.
-2. Percent-encoded three-byte characters cost nine request-line bytes each. `nginx/wisp.conf` sizes `large_client_header_buffers` for the current cap, and `scripts/wisp-web-security-headers-test.sh` sends 1000 `€` through both the SPA route and the API proxy. Update both with the cap.
+2. One character takes up to 21 percent-encoded bytes: an emoji of two UTF-16 units with a variation selector (🏳️) counts once. An id in a list filter takes about 70. `nginx/wisp.conf` sizes `large_client_header_buffers`, and the API its headers, for the longest search and income source beside the most values the API reads (`apps/api/src/app/core/validation/long-addresses.ts`); `scripts/wisp-web-security-headers-test.sh` sends them through the SPA route and the API proxy. Update all of them with either cap.
 3. In the existing search journey, type exactly the maximum, check it survives request, URL and reload, and that one more character is refused.
 
 ## Cash flow filters

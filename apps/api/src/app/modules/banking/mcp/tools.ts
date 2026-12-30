@@ -7,7 +7,6 @@ import {
 	BANK_TRANSACTION_PAGE_SIZE_OPTIONS,
 	BANK_TRANSACTION_UNCATEGORIZED_DEFINITION,
 	BREAKDOWN_DIMENSIONS,
-	BREAKDOWN_INTERVALS,
 	type BankConnection,
 	type BankTransaction,
 	type BankTransactionBreakdown,
@@ -129,13 +128,13 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	const merchantId = z.string().regex(new RegExp(MERCHANT_GROUP_ID_PATTERN));
 	dataTool(
 		'list_recurring',
-		`Read recurring bills and income, each list with its monthly total. unconvertedCount is the number of recurring payments left out of monthlyTotal because one of their payments isn't converted into the main currency yet. ${asOfDefault}`,
+		`Read recurring bills and income, each list with its monthly and yearly total. Both count a payment that varies at its usual amount, and thisMonth has what was paid this month. unconvertedCount is the number of recurring payments left out of both totals because one of their payments isn't converted into the main currency yet. cancellation is set for a bill the owner says they cancelled, which counts as ended. Its paidSince lists the payments still taken after that day. ${asOfDefault}`,
 		z.strictObject({asOf: asOfInput}),
 		({asOf}) => reader.listRecurring({asOf: asOf ?? today()}),
 	);
 	dataTool(
 		'recurring_summary',
-		`Read the monthly totals of recurring bills and income. expenseUnconvertedCount and incomeUnconvertedCount are the number of recurring payments left out of those monthly totals because one of their payments isn't converted into the main currency yet. upcoming lists up to three upcoming or overdue payments, soonest first. flagged lists the bills that are late or higher than usual. ${asOfDefault}`,
+		`Read the monthly totals of recurring bills and income, which count a payment that varies at its usual amount. expenseUnconvertedCount and incomeUnconvertedCount are the number of recurring payments left out of those monthly totals because one of their payments isn't converted into the main currency yet. upcoming lists up to three upcoming or late payments, soonest first. flagged lists the bills that are late or higher than usual. ${asOfDefault}`,
 		z.strictObject({asOf: asOfInput}),
 		({asOf}) => reader.recurringSummary({asOf: asOf ?? today()}),
 	);
@@ -154,7 +153,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 		[
 			'balance_trend',
 			'balanceTrend',
-			"Read the combined balance of the shown accounts, and each account's balance, at the end of each week, month, quarter or year. A period ends on its last day, or on the last day the shown accounts all cover when that is earlier, and is marked incomplete until it is counted through its last day. No period starts after that day.",
+			"Read the combined balance of the shown accounts, and each account's balance, at the end of each week, month, quarter or year. A period ends on its last day, or on the last day the shown accounts all cover when that is earlier, and is marked incomplete until it is counted through its last day. No period starts after that day. A null balance or total means it is not known for that day, never that it is zero.",
 		],
 	] as const)
 		dataTool(
@@ -215,9 +214,9 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	);
 	dataTool(
 		'spending_breakdown',
-		`With by: category, read spending per category, net of refunds. With by: source, read income per source. Both work per week, month, quarter or year, and each period's total equals cash_flow's. ${COUNTED_DAYS} With by: allCategories, count every transaction by its category in either direction, as the transaction list's category filter does. That count takes every account, hidden ones too, up to to, and has no scope. ${asOfDefault} ${rangeLimits(BREAKDOWN_INTERVALS)}`,
+		`With by: category, read spending per category, net of refunds. With by: source, read income per source. Both work per week, month, quarter or year, and each period's total equals cash_flow's. ${COUNTED_DAYS} With by: allCategories, count every transaction by its category in either direction, as the transaction list's category filter does. That count takes every account, hidden ones too, up to to, and has no scope. ${asOfDefault} ${rangeLimits(CASH_FLOW_INTERVALS)}`,
 		z.strictObject({
-			interval: z.enum(BREAKDOWN_INTERVALS),
+			interval: z.enum(CASH_FLOW_INTERVALS),
 			by: z.enum(BREAKDOWN_DIMENSIONS),
 			from: z.iso.date(),
 			to: z.iso.date(),
@@ -237,7 +236,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	);
 	dataTool(
 		'merchant_ranking',
-		`Read the top merchants by net spending in the week, month, quarter or year that contains period, counted up to through, which is the period's end or the last day the shown accounts all cover. Each is compared with its usual, which averages up to six complete weeks, six complete months, four complete quarters or three complete years before it. Each is also compared with the period just before and, for a month or quarter, with the same one a year earlier. Until the period has ended and its data is complete, the earlier ones count as many days, or for a year up to the same date. usual is null with fewer than two complete periods, and the others when that period isn't complete. mainCategory is the category most of the merchant's spending in the period went to. isNew means nothing was paid to it before the period. When through is null, no data has come in for the period, so an empty list does not mean nothing was spent. ${COUNTED_DAYS} ${SPENDING_RULES} ${asOfDefault}`,
+		`Read the top merchants by net spending in the week, month, quarter or year that contains period, counted up to through, which is the period's end or the last day the shown accounts all cover. Each is compared with its usual, which averages up to six complete weeks, six complete months, four complete quarters or three complete years before it. Each is also compared with the period just before and, for a month or quarter, with the same one a year earlier. Until the period has ended and its data is complete, the earlier ones count as many days, or for a year up to the same date. usual is null with fewer than two complete periods, and the others when that period isn't complete. mainCategory is the category most of the merchant's spending in the period went to or, without categorized spending, the one most of the money received from it is in. isNew means nothing was paid to it before the period. When through is null, no data has come in for the period, so an empty list does not mean nothing was spent. ${COUNTED_DAYS} ${SPENDING_RULES} ${asOfDefault}`,
 		z.strictObject({
 			interval: z.enum(CASH_FLOW_INTERVALS),
 			period: z.iso.date(),

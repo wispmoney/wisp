@@ -1,6 +1,5 @@
+import {merchantQueryKeys} from '@/features/banking/api/merchant-query-keys';
 import {useTransactionPages} from '@/features/banking/api/use-transaction-pages';
-
-import {merchantQueryKeys} from './merchant-query-keys';
 
 export const useGetMerchantTransactions = (id: string) =>
   useTransactionPages(

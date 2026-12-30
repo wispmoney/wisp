@@ -1,51 +1,77 @@
-import {type ReactNode, Suspense, lazy, useCallback, useMemo, useRef, useState} from 'react';
-import {toast} from 'sonner';
+import {useMatch} from '@tanstack/react-router';
+import {
+  type ReactNode,
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
-import {takeConnectingBank, useConnectBank} from '@/features/accounts/api/use-connect-bank';
-import type {ConnectingBank} from '@/features/banking/components/connect-bank-steps';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {PageFileDrop} from '@/features/file-import/components/page-file-drop';
-import type {ImportStep} from '@/features/file-import/components/use-file-import';
-import {useBankSync} from '@/hooks/use-current-account';
+import type {ImportStep} from '@/features/file-import/utils/import-step';
+import {isInSetup, useBankSync, useCurrentAccount} from '@/hooks/use-current-account';
+import {useKnownSize} from '@/hooks/use-known-size';
+import {type Opener, useReturnFocus} from '@/hooks/use-return-focus';
+import {takeConnectingBank} from '@/utils/connecting-bank';
+import {IN_SETUP} from '@/utils/known-sizes';
 
+import {useConnectBank} from '../api/use-connect-bank';
 import {
   type AddData,
   type AddDataAsk,
   AddDataContext,
   type ConnectResult,
-  type Opener,
-  type SheetState,
+  type StepsState,
   useAddData,
 } from '../use-add-data';
-import type {SheetHandle} from './add-data-sheet';
+import {ADD_DATA_PATH} from '../utils/add-data-address';
+import type {StepsHandle} from './add-data-steps';
 
-const AddDataSheet = lazy(() =>
-  import('./add-data-sheet').then((module) => ({default: module.AddDataSheet})),
-);
+const loadSteps = () => import('./add-data-steps');
+const AddDataSteps = lazy(() => loadSteps().then((module) => ({default: module.AddDataSteps})));
+
+const IMPORT_ANSWER_WAIT_MS = 1800;
 
 export function AddDataProvider({children}: {children: ReactNode}) {
   const imports = useBankImports();
   const importOn = imports.state === 'on';
+  const isImportOff = imports.state === 'off';
+  const importSettled = imports.state !== 'unknown' || imports.isError;
+  const [isWaitOver, setIsWaitOver] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setIsWaitOver(true), IMPORT_ANSWER_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const awaitsImportAnswer = !importSettled && !isWaitOver && imports.fetchStatus !== 'paused';
   const bankSync = useBankSync();
   const {connect, isStarting} = useConnectBank();
   const [wanted, setWanted] = useState(false);
-  const [sheet, setSheet] = useState<SheetState>({open: false, busy: false});
-  const sheetRef = useRef<SheetHandle | null>(null);
+  const [steps, setSteps] = useState<StepsState>({open: false, busy: false});
+  const stepsRef = useRef<StepsHandle | null>(null);
   const pending = useRef<AddDataAsk | null>(null);
-  const openerRef = useRef<HTMLElement | null>(null);
-  // React: StrictMode runs effects twice in development.
-  const returnedBank = useRef<ConnectingBank | null>(null);
+  const isShown = useMatch({from: ADD_DATA_PATH, shouldThrow: false}) !== undefined;
+  if (isShown && !wanted) setWanted(true);
+  const rememberOpener = useReturnFocus('Add data');
+  const {currentAccount} = useCurrentAccount({skipFetch: true});
+  const accountId = currentAccount?.id;
+  useKnownSize(IN_SETUP, currentAccount ? Number(isInSetup(currentAccount)) : undefined);
   const firstRunRef = useRef(false);
 
-  const ask = useCallback((next: AddDataAsk, event?: Opener) => {
-    // Safari: on iOS, tapping a button does not focus it.
-    openerRef.current = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
-    if (sheetRef.current) return sheetRef.current.answer(next);
-    if (pending.current?.kind !== 'drop') pending.current = next;
-    setWanted(true);
-  }, []);
-  const attach = useCallback((handle: SheetHandle | null) => {
-    sheetRef.current = handle;
+  const ask = useCallback(
+    (next: AddDataAsk, event?: Opener) => {
+      rememberOpener(event);
+      if (stepsRef.current) return stepsRef.current.answer(next);
+      if (pending.current?.kind !== 'drop') pending.current = next;
+      setWanted(true);
+    },
+    [rememberOpener],
+  );
+  const attach = useCallback((handle: StepsHandle | null) => {
+    stepsRef.current = handle;
     const waiting = pending.current;
     if (!handle || !waiting) return;
     pending.current = null;
@@ -55,34 +81,31 @@ export function AddDataProvider({children}: {children: ReactNode}) {
   const actions = useMemo(
     () => ({
       openMenu: (event?: Opener) => ask({kind: 'menu'}, event),
+      openHistory: (event?: Opener) => ask({kind: 'history'}, event),
       openImport: (event?: Opener) => ask({kind: 'import'}, event),
+      openBankFile: (bankId: string, event?: Opener) => ask({kind: 'import', bankId}, event),
       openConnect: (event?: Opener) => ask({kind: 'connect'}, event),
       showImport: (step: ImportStep, event?: Opener) => ask({kind: 'show', step}, event),
-      connectReturned: (result: ConnectResult) => {
-        const bank = takeConnectingBank() ?? returnedBank.current;
-        returnedBank.current = bank;
-        if (result === 'connected') {
-          toast.success('Bank connection added', {id: 'bank-connection-success'});
-          return;
-        }
-        ask({kind: 'returned', result, bank});
-      },
+      connectReturned: (result: ConnectResult, entry: string) =>
+        ask({kind: 'returned', result, connecting: takeConnectingBank(accountId), entry}),
       importDropped: (files: File[]) => ask({kind: 'drop', files}),
       setFirstRun: (shown: boolean) => {
         firstRunRef.current = shown;
       },
     }),
-    [ask],
+    [accountId, ask],
   );
   const value = useMemo<AddData>(
     () => ({
       ...actions,
-      dropEnabled: !sheet.open && !sheet.busy,
+      dropEnabled: !steps.open && !steps.busy,
       importOn,
+      isImportOff,
+      awaitsImportAnswer,
       bankSync,
       isStarting,
     }),
-    [actions, bankSync, importOn, isStarting, sheet],
+    [actions, awaitsImportAnswer, bankSync, importOn, isImportOff, isStarting, steps],
   );
 
   return (
@@ -90,15 +113,16 @@ export function AddDataProvider({children}: {children: ReactNode}) {
       {children}
       {wanted && (
         <Suspense fallback={null}>
-          <AddDataSheet
+          <AddDataSteps
             ref={attach}
-            openerRef={openerRef}
             firstRunRef={firstRunRef}
             importOn={importOn}
+            isImportOff={isImportOff}
+            awaitsImportAnswer={awaitsImportAnswer}
             bankSync={bankSync}
             onConnect={connect}
             isStarting={isStarting}
-            onState={setSheet}
+            onState={setSteps}
           />
         </Suspense>
       )}
@@ -108,6 +132,5 @@ export function AddDataProvider({children}: {children: ReactNode}) {
 
 export function AddDataDrop() {
   const {importOn, dropEnabled, importDropped} = useAddData();
-  if (!importOn) return null;
-  return <PageFileDrop enabled={dropEnabled} onFiles={importDropped} />;
+  return <PageFileDrop enabled={importOn && dropEnabled} onFiles={importDropped} />;
 }

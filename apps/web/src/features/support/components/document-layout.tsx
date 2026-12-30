@@ -1,136 +1,163 @@
-import {Link} from '@tanstack/react-router';
-import {ChevronDown} from 'lucide-react';
-import {useEffect, useRef, useState} from 'react';
+import {useNavigate} from '@tanstack/react-router';
+import {type MouseEvent, type ReactNode, useContext} from 'react';
 
-import Logo from '@/assets/logo';
+import {InlineAnchor, ListAnchor, TextLink} from '@/components/core/button';
+import {Fold} from '@/components/core/fold';
+import {PageFrame} from '@/components/core/page-columns';
+import {ScrollArea} from '@/components/core/scroll-area';
+import {SectionHeading} from '@/components/core/section-heading';
+import {Wordmark} from '@/components/core/wordmark';
+import {InAppContext} from '@/components/shared/layout/in-app';
 import {cn} from '@/utils/cn';
+import {opensNewTab} from '@/utils/opens-new-tab';
+import {pinsWhereItStarts} from '@/utils/pins-where-it-starts';
+import {SUPPORT_EMAIL} from '@/utils/support-email';
 
-import {SUPPORT_EMAIL, TEXT_LINK} from '../constants';
+import {
+  DOCUMENTS,
+  DOCUMENT_ALONE,
+  DOCUMENT_COLUMNS,
+  DOCUMENT_HEADER,
+  DOCUMENT_HEADER_ALONE,
+  DOCUMENT_LINKS,
+  DOCUMENT_PAGE,
+  DOCUMENT_TITLE,
+  type DocumentPath,
+} from '../document-look';
+import {useKeptPlace} from '../hooks/use-kept-place';
 
-type DocumentPath = '/help' | '/privacy' | '/terms';
+export type DocumentSection = {title: string; id?: string; body: ReactNode};
 
-const DOCUMENTS: {to: DocumentPath; label: string}[] = [
-  {to: '/help', label: 'Help'},
-  {to: '/privacy', label: 'Privacy notice'},
-  {to: '/terms', label: 'Terms'},
-];
+const CONTENTS = 'On this page';
 
-type Heading = {id: string; title: string};
+const sectionId = ({id, title}: DocumentSection) =>
+  id ??
+  title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
 
 export function DocumentLayout({
   current,
   title,
   intro,
-  children,
+  notice,
+  sections,
 }: {
   current: DocumentPath;
   title: string;
-  intro?: React.ReactNode;
-  children: React.ReactNode;
+  intro: ReactNode;
+  notice?: ReactNode;
+  sections: DocumentSection[];
 }) {
-  const article = useRef<HTMLElement>(null);
-  const [headings, setHeadings] = useState<Heading[]>([]);
-
-  useEffect(() => {
-    const found = [...(article.current?.querySelectorAll<HTMLHeadingElement>('h2[id]') ?? [])].map(
-      (h) => ({id: h.id, title: h.textContent ?? ''}),
-    );
-    setHeadings(found);
-    const hash = decodeURIComponent(window.location.hash.slice(1));
-    if (hash) document.getElementById(hash)?.scrollIntoView();
-  }, []);
+  const isInApp = useContext(InAppContext);
+  const page = useKeptPlace(CONTENTS);
 
   return (
-    <div className='min-h-dvh bg-background text-foreground'>
-      <header className='border-b'>
-        <div className='mx-auto flex h-14 max-w-5xl items-center justify-between px-4 sm:px-6'>
-          <Link to='/' aria-label='Wisp home' className='flex min-h-11 items-center'>
-            <Logo className='size-8 text-foreground' />
-          </Link>
-          <nav aria-label='Wisp pages' className='flex gap-1'>
-            {DOCUMENTS.map(({to, label}) => (
-              <Link
-                key={to}
-                to={to}
-                aria-current={to === current ? 'page' : undefined}
-                className={cn(
-                  'inline-flex min-h-11 items-center rounded-md px-2 text-body-small text-muted-foreground hover:text-foreground',
-                  to === current && 'font-medium text-foreground',
-                )}
+    <div ref={page} className={cn(DOCUMENT_PAGE, !isInApp && DOCUMENT_ALONE)}>
+      <PageFrame className='mb-6'>
+        <header className={cn(DOCUMENT_HEADER, !isInApp && DOCUMENT_HEADER_ALONE)}>
+          {!isInApp && <Wordmark />}
+          <DocumentLinks current={current} />
+        </header>
+
+        <div className={DOCUMENT_COLUMNS}>
+          <div className='max-wide:hidden'>
+            <nav
+              ref={pinsWhereItStarts}
+              aria-label={CONTENTS}
+              className={cn(
+                'flex flex-col [--pinned-end:--spacing(6)] not-short:sticky not-short:top-(--pinned-start) not-short:pinned-height',
+                !isInApp && '[--pinned-window:100dvh]',
+              )}
+            >
+              <p className='text-group text-ink-quiet'>{CONTENTS}</p>
+              <ScrollArea
+                label={CONTENTS}
+                className='-mx-hit-side mt-1 min-h-0'
+                viewportClassName='px-hit-side'
               >
-                {label}
-              </Link>
-            ))}
-          </nav>
-        </div>
-      </header>
-
-      <div className='mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:grid lg:grid-cols-[13rem_minmax(0,42.5rem)] lg:gap-12 lg:py-12'>
-        <aside className='hidden lg:block'>
-          {headings.length > 1 && (
-            <nav aria-label='On this page' className='sticky top-8'>
-              <p className='text-label text-muted-foreground'>On this page</p>
-              <ul className='mt-2 space-y-1 border-l'>
-                {headings.map((h) => (
-                  <li key={h.id}>
-                    <a
-                      href={`#${h.id}`}
-                      className='-ml-px block border-l border-transparent py-1 pl-3 text-body-small text-muted-foreground hover:border-foreground hover:text-foreground'
-                    >
-                      {h.title}
-                    </a>
-                  </li>
-                ))}
-              </ul>
+                <SectionLinks sections={sections} />
+              </ScrollArea>
             </nav>
-          )}
-        </aside>
+          </div>
 
-        <div>
-          <article ref={article} aria-labelledby='document-title'>
-            <h1 id='document-title' className='text-page-title'>
-              {title}
-            </h1>
-            {intro && (
-              <div className='mt-3 text-body text-pretty text-muted-foreground'>{intro}</div>
-            )}
+          <div className='min-w-0'>
+            <article aria-labelledby='document-title'>
+              <h1 id='document-title' className={DOCUMENT_TITLE}>
+                {title}
+              </h1>
+              <div className='mt-3 text-access-intro text-pretty wrap-anywhere text-ink-quiet'>
+                {intro}
+              </div>
+              {notice}
+              <nav aria-label={CONTENTS} className='mt-6 border-b border-rule wide:hidden'>
+                <Fold title={CONTENTS}>
+                  <SectionLinks sections={sections} />
+                </Fold>
+              </nav>
+              <div className='mt-8 space-y-8'>
+                {sections.map((section) => (
+                  <Section key={section.title} {...section} />
+                ))}
+              </div>
+            </article>
 
-            {headings.length > 1 && (
-              <details className='group mt-6 rounded-md border lg:hidden'>
-                <summary className='flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-body font-medium [&::-webkit-details-marker]:hidden'>
-                  On this page
-                  <ChevronDown
-                    aria-hidden='true'
-                    className='size-4 text-muted-foreground transition-transform group-open:rotate-180'
-                  />
-                </summary>
-                <ul className='border-t px-3 py-2'>
-                  {headings.map((h) => (
-                    <li key={h.id}>
-                      <a
-                        href={`#${h.id}`}
-                        className='flex min-h-11 items-center text-body text-muted-foreground hover:text-foreground'
-                      >
-                        {h.title}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
-
-            <div className='mt-8 space-y-10'>{children}</div>
-          </article>
-
-          <footer className='mt-16 border-t pt-4 text-body-small text-muted-foreground'>
-            Questions? Email{' '}
-            <a href={`mailto:${SUPPORT_EMAIL}`} className={TEXT_LINK}>
-              {SUPPORT_EMAIL}
-            </a>
-            .
-          </footer>
+            <footer className='mt-14 border-t border-rule pt-4 text-detail wrap-anywhere text-ink-quiet'>
+              Questions? Write to{' '}
+              <InlineAnchor href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</InlineAnchor>.
+            </footer>
+          </div>
         </div>
-      </div>
+      </PageFrame>
     </div>
+  );
+}
+
+function DocumentLinks({current}: {current: DocumentPath}) {
+  return (
+    <nav aria-label='Wisp pages' className={DOCUMENT_LINKS}>
+      {DOCUMENTS.map(({to, label}) => (
+        <TextLink key={to} look='quiet' to={to} aria-current={to === current ? 'page' : undefined}>
+          {label}
+        </TextLink>
+      ))}
+    </nav>
+  );
+}
+
+function SectionLinks({sections}: {sections: DocumentSection[]}) {
+  const navigate = useNavigate();
+  const open = (id: string) => (event: MouseEvent) => {
+    if (opensNewTab(event)) return;
+    event.preventDefault();
+    void navigate({to: '.', search: true, hash: id});
+  };
+  return (
+    <ul>
+      {sections.map((section) => {
+        const id = sectionId(section);
+        return (
+          <li key={id}>
+            <ListAnchor href={`#${id}`} onClick={open(id)}>
+              {section.title}
+            </ListAnchor>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function Section(section: DocumentSection) {
+  const id = sectionId(section);
+  const headingId = `${id}-heading`;
+  return (
+    <section id={id} aria-labelledby={headingId} tabIndex={-1} className='scroll-mt-6 outline-none'>
+      <SectionHeading id={headingId} title={section.title} />
+      <div className='mt-1 space-y-3 text-copy text-pretty wrap-anywhere text-ink-soft [&_li]:ml-5 [&_ul]:list-disc [&_ul]:space-y-2'>
+        {section.body}
+      </div>
+    </section>
   );
 }

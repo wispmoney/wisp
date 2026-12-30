@@ -1,5 +1,6 @@
 import type {
 	BankTransactionCategory,
+	DateRange,
 	RecurringAmountKind,
 	RecurringAmountRange,
 	RecurringCadence,
@@ -38,6 +39,7 @@ export type RecurringCandidate = {
 export type UndatedRecurringSeries = {
 	key: string;
 	merchantKey: string;
+	bankAccountId: string;
 	name: string;
 	direction: RecurringSeriesDirection;
 	cadence: RecurringCadence;
@@ -45,9 +47,7 @@ export type UndatedRecurringSeries = {
 	currency: string;
 	typicalAmount: string;
 	latestAmount: string;
-	usualMonthlyEquivalent: bigint | null;
 	usualBaseAmount: bigint | null;
-	paidMonthlyEquivalent: bigint | null;
 	amountRange: RecurringAmountRange | null;
 	recentPayments: RecurringPayment[];
 	higherThanUsual: boolean;
@@ -62,6 +62,7 @@ export type UndatedRecurringSeries = {
 	category: BankTransactionCategory | null;
 	calendarTransactionIds?: string[];
 	priceTransactionIds?: string[];
+	missingDays?: readonly DateRange[];
 };
 
 export type PriceRun = RecurringPriceRun & {firstAmount: string};
@@ -70,6 +71,7 @@ export type DetectedRecurringSeries = UndatedRecurringSeries & {
 	status: RecurringSeriesStatus;
 	flags: RecurringSeriesFlag[];
 	monthlyEquivalent: bigint | null;
+	yearlyEquivalent: bigint | null;
 };
 
 type CadenceRule = {
@@ -78,7 +80,7 @@ type CadenceRule = {
 	nominalDays: number;
 	toleranceDays: number;
 	months: number;
-	monthlyRatio: readonly [bigint, bigint];
+	paymentsPerYear: bigint;
 	minCount: number;
 	allowsVariable: boolean;
 };
@@ -90,7 +92,7 @@ const CADENCE_RULES: readonly CadenceRule[] = [
 		nominalDays: 7,
 		toleranceDays: 2,
 		months: 0,
-		monthlyRatio: [52n, 12n],
+		paymentsPerYear: 52n,
 		minCount: 3,
 		allowsVariable: false,
 	},
@@ -100,7 +102,7 @@ const CADENCE_RULES: readonly CadenceRule[] = [
 		nominalDays: 28,
 		toleranceDays: 3,
 		months: 0,
-		monthlyRatio: [13n, 12n],
+		paymentsPerYear: 13n,
 		minCount: 4,
 		allowsVariable: true,
 	},
@@ -110,7 +112,7 @@ const CADENCE_RULES: readonly CadenceRule[] = [
 		nominalDays: 30.44,
 		toleranceDays: 6,
 		months: 1,
-		monthlyRatio: [1n, 1n],
+		paymentsPerYear: 12n,
 		minCount: 3,
 		allowsVariable: true,
 	},
@@ -120,7 +122,7 @@ const CADENCE_RULES: readonly CadenceRule[] = [
 		nominalDays: 91.31,
 		toleranceDays: 12,
 		months: 3,
-		monthlyRatio: [1n, 3n],
+		paymentsPerYear: 4n,
 		minCount: 3,
 		allowsVariable: true,
 	},
@@ -130,7 +132,7 @@ const CADENCE_RULES: readonly CadenceRule[] = [
 		nominalDays: 365.25,
 		toleranceDays: 20,
 		months: 12,
-		monthlyRatio: [1n, 12n],
+		paymentsPerYear: 1n,
 		minCount: 2,
 		allowsVariable: true,
 	},
@@ -170,21 +172,44 @@ const PERSON_TRANSFER_CATEGORIES: ReadonlySet<string> = new Set<BankTransactionC
 	'TRANSFER_IN',
 ]);
 
+function usualCosts({
+	usualBaseAmount,
+	cadence,
+}: UndatedRecurringSeries): Pick<DetectedRecurringSeries, 'monthlyEquivalent' | 'yearlyEquivalent'> {
+	if (usualBaseAmount === null) return {monthlyEquivalent: null, yearlyEquivalent: null};
+	const yearlyEquivalent = usualBaseAmount * cadenceRule(cadence).paymentsPerYear;
+	return {monthlyEquivalent: divideRounded(yearlyEquivalent, 12n), yearlyEquivalent};
+}
+
 // apps/api/docs/recurring-detection.md, "When the next payment is due": a series is late after its due date and ended
 // after GRACE_DAYS more.
-export function atDate(entry: UndatedRecurringSeries, today: string): DetectedRecurringSeries {
-	const status: RecurringSeriesStatus = today > addDays(entry.nextExpectedDate, GRACE_DAYS) ? 'ENDED' : 'ACTIVE';
+export function atDate(entry: UndatedRecurringSeries, today: string, isCancelled = false): DetectedRecurringSeries {
+	const status: RecurringSeriesStatus =
+		isCancelled || today > addDays(entry.nextExpectedDate, GRACE_DAYS) ? 'ENDED' : 'ACTIVE';
 	const flags: RecurringSeriesFlag[] = [];
 	if (status === 'ACTIVE' && today > entry.nextExpectedDate) flags.push('LATE');
 	if (status === 'ACTIVE' && entry.higherThanUsual) flags.push('HIGHER_THAN_USUAL');
-	const paidThisMonth = entry.paidMonthlyEquivalent !== null && entry.lastDate.slice(0, 7) === today.slice(0, 7);
 	return {
 		...entry,
 		status,
 		flags,
 		priceChange: status === 'ACTIVE' ? entry.priceChange : null,
-		monthlyEquivalent: paidThisMonth ? entry.paidMonthlyEquivalent : entry.usualMonthlyEquivalent,
+		...usualCosts(entry),
 	};
+}
+
+// apps/api/docs/recurring-detection.md, "When the next payment is due": no payment is expected in missing days, and one still awaited when they begin moves past them.
+export function outsideMissingDays(
+	entry: UndatedRecurringSeries,
+	missingDays: readonly DateRange[],
+): UndatedRecurringSeries {
+	const cycleDays = Math.ceil(cadenceRule(entry.cadence).nominalDays);
+	const nextExpectedDate = missingDays.reduce((due, {from, to}) => {
+		const endedBefore = addDays(due, GRACE_DAYS) < addDays(from, -1);
+		if (endedBefore || due > to) return due;
+		return expectedDatesBetween(entry, addDays(to, 1), addDays(to, 2 * cycleDays))[0] ?? due;
+	}, entry.nextExpectedDate);
+	return {...entry, nextExpectedDate, missingDays};
 }
 
 export function earlierPaymentDay(entry: Pick<UndatedRecurringSeries, 'cadence' | 'firstDate'>): string {
@@ -199,6 +224,8 @@ export function expectedDatesThrough(entry: UndatedRecurringSeries, until: strin
 export function expectedDatesBetween(entry: UndatedRecurringSeries, from: string, until: string): string[] {
 	const anchorDay = entry.anchorDay ?? Number(entry.nextExpectedDate.slice(8, 10));
 	const rule = cadenceRule(entry.cadence);
+	const isMissing = (date: string) =>
+		(entry.missingDays ?? []).some((missing) => missing.from <= date && date <= missing.to);
 	const dates: string[] = [];
 	const [year, month] = entry.nextExpectedDate.split('-').map(Number);
 	const [fromYear, fromMonth] = from.split('-').map(Number);
@@ -213,7 +240,7 @@ export function expectedDatesBetween(entry: UndatedRecurringSeries, from: string
 				: addDays(entry.nextExpectedDate, rule.nominalDays * cycles);
 		// JavaScript: `toISOString` writes a year past 9999 as `+010000`, which sorts before every four-digit year.
 		if (date > until || date.startsWith('+')) return dates;
-		if (date >= from) dates.push(date);
+		if (date >= from && !isMissing(date)) dates.push(date);
 	}
 }
 
@@ -1060,7 +1087,14 @@ export function seriesFrom(
 }
 
 export function monthlyContinuationPart(rows: readonly RecurringCandidate[]): UndatedRecurringSeries {
-	return buildSeries([...rows].sort(byDateThenId), cadenceRule('MONTHLY'), 'FIXED');
+	return seriesOnRhythm({cadence: 'MONTHLY', amountKind: 'FIXED'}, rows);
+}
+
+export function seriesOnRhythm(
+	{cadence, amountKind}: Pick<UndatedRecurringSeries, 'cadence' | 'amountKind'>,
+	rows: readonly RecurringCandidate[],
+): UndatedRecurringSeries {
+	return buildSeries([...rows].sort(byDateThenId), cadenceRule(cadence), amountKind);
 }
 
 export function hasSettledMonthlyPrice(rows: readonly RecurringCandidate[], amountCents: bigint): boolean {
@@ -1110,18 +1144,13 @@ function buildSeries(
 			? BANK_TRANSACTION_DIRECTIONS.INCOME
 			: BANK_TRANSACTION_DIRECTIONS.EXPENSE;
 	const converted = rows.every((row) => row.baseAmountCents !== null);
-	const perMonth = (perPayment: bigint) => {
-		const [numerator, denominator] = rule.monthlyRatio;
-		return divideRounded(perPayment * numerator, denominator);
-	};
 	const amounts =
-		amountKind === 'FIXED'
-			? fixedAmounts(rows, converted, perMonth)
-			: variableAmounts(priceRows, rule, direction, converted, perMonth);
+		amountKind === 'FIXED' ? fixedAmounts(rows, converted) : variableAmounts(priceRows, direction, converted);
 
 	return {
 		key: seriesKey(first.merchantKey, first.currency, first.id),
 		merchantKey: first.merchantKey,
+		bankAccountId: latest.bankAccountId,
 		name: latest.name,
 		direction,
 		cadence: rule.cadence,
@@ -1146,9 +1175,7 @@ function buildSeries(
 type SeriesAmounts = Pick<
 	UndatedRecurringSeries,
 	| 'typicalAmount'
-	| 'usualMonthlyEquivalent'
 	| 'usualBaseAmount'
-	| 'paidMonthlyEquivalent'
 	| 'amountRange'
 	| 'recentPayments'
 	| 'higherThanUsual'
@@ -1156,17 +1183,11 @@ type SeriesAmounts = Pick<
 	| 'priceHistory'
 >;
 
-function fixedAmounts(
-	rows: readonly RecurringCandidate[],
-	converted: boolean,
-	perMonth: (perPayment: bigint) => bigint,
-): SeriesAmounts {
+function fixedAmounts(rows: readonly RecurringCandidate[], converted: boolean): SeriesAmounts {
 	const shown = shownPayment(rows);
 	return {
 		typicalAmount: formatCents(shown.amountCents),
-		usualMonthlyEquivalent: converted ? perMonth(shown.baseAmountCents!) : null,
 		usualBaseAmount: converted ? shown.baseAmountCents : null,
-		paidMonthlyEquivalent: null,
 		amountRange: null,
 		recentPayments: [],
 		higherThanUsual: false,
@@ -1179,22 +1200,17 @@ function fixedAmounts(
 // payments.
 function variableAmounts(
 	rows: readonly RecurringCandidate[],
-	rule: CadenceRule,
 	direction: BankTransactionDirection,
 	converted: boolean,
-	perMonth: (perPayment: bigint) => bigint,
 ): SeriesAmounts {
 	const recent = rows.slice(-RECENT_PAYMENTS);
 	const amounts = recent.map(({amountCents}) => amountCents);
 	const latest = recent[recent.length - 1];
 	const before = amounts.slice(0, -1);
 	const highestBefore = before.length ? maxCents(before) : 0n;
-	const usualBaseAmount = converted ? medianCents(recent.map(({baseAmountCents}) => baseAmountCents!)) : null;
 	return {
 		typicalAmount: formatCents(medianCents(amounts)),
-		usualMonthlyEquivalent: usualBaseAmount === null ? null : perMonth(usualBaseAmount),
-		usualBaseAmount,
-		paidMonthlyEquivalent: converted && rule.cadence === 'MONTHLY' ? latest.baseAmountCents : null,
+		usualBaseAmount: converted ? medianCents(recent.map(({baseAmountCents}) => baseAmountCents!)) : null,
 		amountRange: {
 			low: formatCents(amounts.reduce((low, amount) => (amount < low ? amount : low))),
 			high: formatCents(maxCents(amounts)),
@@ -1356,7 +1372,7 @@ function byDateThenId(a: RecurringCandidate, b: RecurringCandidate): number {
 	return a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
 }
 
-export function toDayNumber(date: string): number {
+function toDayNumber(date: string): number {
 	return Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) / DAY_MS;
 }
 

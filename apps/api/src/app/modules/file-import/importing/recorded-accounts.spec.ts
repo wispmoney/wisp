@@ -2,47 +2,70 @@ import {GroupAccount, recordedAccounts} from './recorded-accounts';
 
 const group = (fields: Partial<GroupAccount> & Pick<GroupAccount, 'bankAccountId'>): GroupAccount => ({
 	created: false,
-	fromFiles: true,
-	closingBalance: null,
+	isLinked: false,
+	closingBalances: [],
+	fileDays: [],
 	lastDay: null,
 	...fields,
 });
 
+const closing = (date: string, amount: string) => ({
+	date,
+	amount,
+	from: '2026-03-01',
+	firstPayment: null,
+	opening: null,
+});
+
 describe('recordedAccounts', () => {
-	it('records an account two groups of a drop reach once, with the newest closing balance and last day either states', () => {
+	it('records an account two groups of a drop reach once, with every closing balance either states, the days of each file and the last day', () => {
 		expect(
 			recordedAccounts([
 				group({
 					bankAccountId: 'file-a',
 					created: true,
-					closingBalance: {date: '2026-03-04', amount: '10.00'},
+					closingBalances: [closing('2026-03-04', '10.00')],
+					fileDays: [{from: '2026-03-20', to: '2026-03-30'}],
 					lastDay: '2026-03-30',
 				}),
 				group({
 					bankAccountId: 'synced-b',
-					fromFiles: false,
-					closingBalance: {date: '2026-03-09', amount: '7.00'},
+					isLinked: true,
+					closingBalances: [closing('2026-03-09', '7.00')],
+					fileDays: [{from: '2026-03-09', to: '2026-03-09'}],
 					lastDay: '2026-03-09',
 				}),
 				group({
 					bankAccountId: 'file-a',
-					closingBalance: {date: '2026-03-31', amount: '25.50'},
+					closingBalances: [closing('2026-03-31', '25.50')],
+					fileDays: [{from: '2026-03-01', to: '2026-03-12'}],
 					lastDay: '2026-03-12',
 				}),
-				group({bankAccountId: 'file-c', closingBalance: {date: '2026-03-31', amount: '1.00'}}),
-				group({bankAccountId: 'file-c', closingBalance: {date: '2026-03-31', amount: '2.00'}}),
-				group({bankAccountId: 'file-c', closingBalance: {date: '2026-03-02', amount: '3.00'}}),
+				group({bankAccountId: 'file-c', closingBalances: [closing('2026-03-31', '1.00')]}),
+				group({bankAccountId: 'file-c', closingBalances: [closing('2026-03-31', '2.00')]}),
+				group({bankAccountId: 'file-c', closingBalances: [closing('2026-03-02', '3.00')]}),
 			]),
 		).toEqual({
 			bankAccountIds: ['file-a', 'synced-b', 'file-c'],
 			createdBankAccountIds: ['file-a'],
 			closingBalances: [
-				{bankAccountId: 'file-a', date: '2026-03-31', amount: '25.50'},
-				{bankAccountId: 'file-c', date: '2026-03-31', amount: '1.00'},
+				{bankAccountId: 'file-c', ...closing('2026-03-02', '3.00')},
+				{bankAccountId: 'file-c', ...closing('2026-03-31', '2.00')},
+				{bankAccountId: 'file-c', ...closing('2026-03-31', '1.00')},
+				{bankAccountId: 'file-a', ...closing('2026-03-31', '25.50')},
+				{bankAccountId: 'synced-b', ...closing('2026-03-09', '7.00'), onlyPastDays: true},
+				{bankAccountId: 'file-a', ...closing('2026-03-04', '10.00')},
 			],
 			accountLastDays: [
-				{bankAccountId: 'file-a', date: '2026-03-30'},
-				{bankAccountId: 'synced-b', date: '2026-03-09'},
+				{
+					bankAccountId: 'file-a',
+					date: '2026-03-30',
+					files: [
+						{from: '2026-03-20', to: '2026-03-30'},
+						{from: '2026-03-01', to: '2026-03-12'},
+					],
+				},
+				{bankAccountId: 'synced-b', date: '2026-03-09', files: [{from: '2026-03-09', to: '2026-03-09'}]},
 			],
 		});
 	});

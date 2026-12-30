@@ -61,6 +61,18 @@ export class EmailUtils {
     return this.extractCode(message?.Text);
   }
 
+  static async getComputerLink(recipientEmail: string) {
+    for (let tries = 0; tries < 20; tries++) {
+      const message = await this.findEmailByRecipient(recipientEmail);
+      const link = message?.Text.match(
+        /https?:\/\/[^\s"'<>)]*\/add-data\?step=file[^\s"'<>)]*/,
+      )?.[0];
+      if (link) return link;
+      await this._sleep();
+    }
+    return '';
+  }
+
   static extractOnboardingVerifyEmailLink(body?: string) {
     if (!body) return '';
     const linkRegex =
@@ -87,14 +99,14 @@ export class EmailUtils {
     return match ? match[1] : '';
   }
 
+  static async getResetPasswordLink(recipientEmail: string) {
+    const message = await this.findEmailByRecipient(recipientEmail);
+    return this.extractResetPasswordLink(message?.Text);
+  }
+
   static extractCode(body?: string) {
     if (!body) return '';
-    const SIX_DIGIT_REGEX = /(\d{6})/i;
-    const pattern = new RegExp(
-      `You can also enter the code below.?\\s*(${SIX_DIGIT_REGEX.source})`,
-      'i',
-    );
-    const match = body.match(pattern);
+    const match = body.match(/^(\d{6})\s*$/m);
     return match ? match[1] : '';
   }
 

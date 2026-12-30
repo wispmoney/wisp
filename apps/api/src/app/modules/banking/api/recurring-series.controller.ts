@@ -1,18 +1,21 @@
 import {Body, Controller, Get, HttpCode, Param, Patch, Query, UseInterceptors} from '@nestjs/common';
 import {
+	type PeriodScopable,
 	type RecurringChanges,
 	type RecurringChangesQuery,
 	type RecurringContinuationUpdate,
 	type RecurringExpectedQuery,
+	type RecurringSeriesCancelledUpdate,
 	type RecurringSeriesHiddenUpdate,
 	type RecurringSeriesQuery,
 	type Scopable,
 	type ScopedRecurringExpectedPayments,
 	type ScopedRecurringSeriesLists,
 	type ScopedRecurringSummary,
-	recurringChangesQuerySchema,
 	recurringContinuationUpdateSchema,
+	recurringSeriesCancelledUpdateSchema,
 	recurringSeriesHiddenUpdateSchema,
+	scopableRecurringChangesQuerySchema,
 	scopableRecurringExpectedQuerySchema,
 	scopableRecurringSeriesQuerySchema,
 } from '@wisp/contracts';
@@ -67,7 +70,8 @@ export class RecurringSeriesController {
 	@TokenReadable()
 	getChanges(
 		@CurrentAccount() account: Account,
-		@Query(new ZodValidationPipe(recurringChangesQuerySchema)) query: RecurringChangesQuery,
+		@Query(new ZodValidationPipe(scopableRecurringChangesQuerySchema))
+		query: PeriodScopable<RecurringChangesQuery, 'month'>,
 	): Promise<RecurringChanges> {
 		return this.recurringChangesService.getChanges(account, query);
 	}
@@ -80,6 +84,16 @@ export class RecurringSeriesController {
 		@Body(new ZodValidationPipe(recurringSeriesHiddenUpdateSchema)) dto: RecurringSeriesHiddenUpdate,
 	): Promise<void> {
 		await this.recurringSeriesService.updateHidden(account.id, key, dto.hidden);
+	}
+
+	@Patch(':key/cancelled')
+	@HttpCode(204)
+	async updateCancelled(
+		@CurrentAccount() account: Account,
+		@Param('key', SeriesKeyPipe) key: string,
+		@Body(new ZodValidationPipe(recurringSeriesCancelledUpdateSchema)) dto: RecurringSeriesCancelledUpdate,
+	): Promise<void> {
+		await this.recurringSeriesService.updateCancelled(account.id, key, dto);
 	}
 
 	@Patch(':key/continuation')

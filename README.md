@@ -64,4 +64,4 @@ npm --prefix apps/api run docker:dev:stop
 | [`docs`](docs/ci-and-images.md)                      | CI and releases, the wording guide, and decision records in [`docs/adr`](docs/adr) |
 | [`GLOSSARY.md`](GLOSSARY.md)                         | What Wisp's terms mean                                                             |
 
-Each app has its own `package.json` and lockfile. Run npm commands inside its directory.
+Each app has its own `package.json` and lockfile. Run npm commands inside its directory. The root `package.json` holds only Knip, the unused code report ([docs/ci-and-images.md](docs/ci-and-images.md)).

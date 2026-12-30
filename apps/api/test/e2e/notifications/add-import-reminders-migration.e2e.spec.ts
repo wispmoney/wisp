@@ -49,7 +49,7 @@ describe('AddImportReminders migration', () => {
 					)) as {importReminderStep: boolean}[]
 				).map(({importReminderStep}) => importReminderStep);
 			const [later] = (await runner.query(
-				`INSERT INTO "accounts" ("email", "password", "name") VALUES ('later@example.test', 'x', 'Later')
+				`INSERT INTO "accounts" ("email", "password") VALUES ('later@example.test', 'x')
 				RETURNING "id"`,
 			)) as {id: string}[];
 			expect(await steps([owner.id, later.id])).toEqual([false, true]);

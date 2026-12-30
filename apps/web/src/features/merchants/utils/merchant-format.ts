@@ -1,18 +1,17 @@
-import type {MerchantGroup, ScopedMerchantGroupPeriod} from '@wisp/contracts';
+import type {MerchantGroup} from '@wisp/contracts';
 
-import {toCents} from '@/features/dashboard/utils/money';
-import {formatMonth} from '@/features/dashboard/utils/month';
+import {countLabel} from '@/utils/count-label';
+import {toCents} from '@/utils/money';
+import {formatMonth} from '@/utils/month';
 
 const DAY_MS = 86_400_000;
-
-export const countedSoFar = (period: Pick<ScopedMerchantGroupPeriod, 'complete' | 'spent'>) =>
-  !period.complete && period.spent !== null;
+const FEWEST_FOR_RHYTHM = 3;
 
 export function formatFrequency(
   merchant: Pick<MerchantGroup, 'paymentCount' | 'firstCountedDate' | 'lastCountedDate'>,
 ) {
   const {paymentCount, firstCountedDate, lastCountedDate} = merchant;
-  if (paymentCount < 2 || !firstCountedDate || !lastCountedDate) return null;
+  if (paymentCount < FEWEST_FOR_RHYTHM || !firstCountedDate || !lastCountedDate) return null;
   const days = (Date.parse(lastCountedDate) - Date.parse(firstCountedDate)) / DAY_MS;
   const gap = days / (paymentCount - 1);
   if (gap <= 1.5) return 'About daily';
@@ -35,7 +34,7 @@ export function merchantSummary(merchant: MerchantGroup) {
   const since = sinceMonth(merchant.firstCountedDate ?? merchant.firstDate);
   const summary = (kind: 'uncounted' | 'income' | 'refund' | 'spending', payments: number) => ({
     kind,
-    payments: countLabel(payments, 'payment'),
+    payments: countLabel(payments, kind === 'spending' ? 'payment' : 'transaction'),
     since,
     notInTotals: count - counted,
   });
@@ -45,10 +44,6 @@ export function merchantSummary(merchant: MerchantGroup) {
   return summary('spending', paymentCount);
 }
 
-export function sinceMonth(date: string | null) {
+function sinceMonth(date: string | null) {
   return date && `since ${formatMonth(date.slice(0, 7), 'MMM yyyy')}`;
-}
-
-export function countLabel(count: number, singular: string, plural = `${singular}s`) {
-  return `${count.toLocaleString()} ${count === 1 ? singular : plural}`;
 }

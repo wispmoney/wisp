@@ -14,8 +14,9 @@ import webPush from 'web-push';
 import type {Config} from '@core/config/config.schema';
 import {ConfigurationService} from '@core/config/config.service';
 import {mcpOriginMiddleware} from '@core/personal-access-token/mcp-origin.middleware';
-import {throttlerOptions} from '@core/rate-limit/rate-limit.module';
+import {LIMITS_ENABLED, throttlerOptions} from '@core/rate-limit/rate-limit.module';
 import {REDIS} from '@core/redis/redis.constants';
+import {readLongAddresses} from '@core/validation/long-addresses';
 
 import {ErrorTrackingReceiver, startErrorTrackingReceiver} from '../utils/error-tracking-receiver';
 import {waitFor} from '../utils/wait-utils';
@@ -106,7 +107,9 @@ export async function withRequestLimitsE2e(run: () => Promise<void>): Promise<vo
 
 export async function endRequestWindowsE2e(...windows: string[]): Promise<void> {
 	const redis = app.get(REDIS);
-	const patterns = windows.length ? windows.map((window) => `{*:${window}}:*`) : ['{*}:hits', '{*}:blocked'];
+	const patterns = windows.length
+		? windows.map((window) => `{*:${window}}:*`)
+		: ['{*}:hits', '{*}:blocked', '{*}:taken'];
 	const keys = (await Promise.all(patterns.map((pattern) => redis.keys(pattern)))).flat();
 	if (keys.length > 0) await redis.del(...keys);
 }
@@ -220,7 +223,9 @@ beforeAll(async () => {
 				skipIf: () => !requestLimits,
 			}),
 			inject: [ConfigurationService, REDIS],
-		});
+		})
+		.overrideProvider(LIMITS_ENABLED)
+		.useValue(() => requestLimits);
 	if (bankingIntegrationOff) {
 		testingModule.overrideProvider(ConfigurationService).useFactory({
 			factory: (config: ConfigService<Config, true>) => {
@@ -233,7 +238,7 @@ beforeAll(async () => {
 	const moduleFixture = await testingModule.compile();
 	app = moduleFixture.createNestApplication({forceCloseConnections: true, bodyParser: false});
 	(app as NestExpressApplication).useBodyParser('json');
-	(app as NestExpressApplication).set('query parser', 'extended');
+	readLongAddresses(app as NestExpressApplication);
 	const origin = webOrigin();
 	app.use(mcpOriginMiddleware(origin));
 	app.enableCors({origin, credentials: true});

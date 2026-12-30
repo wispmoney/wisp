@@ -39,6 +39,6 @@ To test against an API change that isn't merged, set `WISP_API_E2E_IMAGE` to an 
 CI runs the tests on every pull request that changes an app, and on `main`:
 
 - A change to the web app runs them in every browser `playwright.config.ts` names. If the API didn't change, they run against the API image already on `main`, or against a new build when that image is older than the last API change.
-- A change to the API alone runs them in Chromium only, against an API image built from that change.
+- A change to the API alone runs them in Chromium only, plus the email checks, against an API image built from that change.
 
 [CI and images](../../docs/ci-and-images.md) has the details.

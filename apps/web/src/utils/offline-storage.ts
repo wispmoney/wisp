@@ -1,39 +1,32 @@
 import {createAsyncStoragePersister} from '@tanstack/query-async-storage-persister';
-import {type QueryClient, type QueryKey, onlineManager} from '@tanstack/react-query';
+import {type Query, type QueryClient, type QueryKey, onlineManager} from '@tanstack/react-query';
 import {
   type PersistQueryClientOptions,
   type PersistRetryer,
   type PersistedClient,
 } from '@tanstack/react-query-persist-client';
 import type {Account} from '@wisp/contracts';
-import {toast} from 'sonner';
 
-import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
-import {bankQueryKeys} from '@/features/banking/api/query-keys';
-import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
+import {notice} from '@/components/core/notice';
+import {CURRENT_ACCOUNT_KEY, endPreviousSession} from '@/hooks/use-current-account';
 import {hasLeftPage, onAccountChangeElsewhere} from '@/utils/api';
 import {clearKnownSizes} from '@/utils/known-sizes';
+import {lastRefreshOf} from '@/utils/last-refresh';
 import {OFFLINE_LIMIT_MS, withinOfflineLimit} from '@/utils/saved-data';
+import {reportSessionEnd} from '@/utils/session-end';
 import {readStorage, writeStorage} from '@/utils/storage';
+import {SAVED_DATA_KEY} from '@/utils/storage-keys';
+import {forgetTabVisit} from '@/utils/tab-account';
 
-const CACHE_KEY = 'wisp-offline-cache';
 // apps/web/docs/pwa.md, "Offline shell": query data is saved for offline use.
 const RECENT_DATA_BUDGET = 2 * 1024 * 1024;
-const savedBankDataRoots = new Map<unknown, 'kept' | 'recent'>([
-  [bankQueryKeys.connections[0], 'kept'],
-  [bankQueryKeys.reportingCurrency[0], 'kept'],
-  [bankQueryKeys.transactionsRoot[0], 'recent'],
-  [bankQueryKeys.transactionRoot[0], 'recent'],
-  [dashboardQueryKeys.root[0], 'recent'],
-]);
-const savedQueryRoots = new Map<unknown, 'kept' | 'recent'>([
+export type SavedRoots = ReadonlyMap<unknown, 'kept' | 'recent'>;
+const savedAccountRoots: SavedRoots = new Map([
   [CURRENT_ACCOUNT_KEY[0], 'kept'],
-  [bankQueryKeys.connectedBankLogos[0], 'kept'],
-  ['bank-logo', 'recent'],
-  ...savedBankDataRoots,
+  ['pending-email-change', 'kept'],
 ]);
 const SAVE_FAILED_TOAST = 'offline-save-failed';
-let saveFailed = false;
+let saveFailedFor: string | undefined;
 
 type SavedQuery = PersistedClient['clientState']['queries'][number];
 
@@ -54,33 +47,50 @@ function savedSize(query: SavedQuery) {
 export const isAccountQuery = ({queryKey}: {queryKey: QueryKey}) =>
   queryKey[0] === CURRENT_ACCOUNT_KEY[0];
 
-export const isSavedBankData = ({queryKey}: {queryKey: QueryKey}) =>
-  savedBankDataRoots.has(queryKey[0]);
-
 function clearOfflineCache() {
   if (hasLeftPage()) return;
-  if (saveFailed) toast.dismiss(SAVE_FAILED_TOAST);
-  saveFailed = false;
-  writeStorage('local', CACHE_KEY, null);
+  if (saveFailedFor) notice.close(SAVE_FAILED_TOAST);
+  saveFailedFor = undefined;
+  writeStorage('local', SAVED_DATA_KEY, null);
 }
 
-export function hasSavedAccount() {
-  return readStorage('local', CACHE_KEY) !== null;
-}
-
-export function dropSavedData(queryClient: QueryClient) {
-  queryClient.removeQueries({predicate: (query) => !isAccountQuery(query)});
-  queryClient.setQueryData(CURRENT_ACCOUNT_KEY, null);
+export function clearSavedCopies() {
   clearOfflineCache();
   if (!hasLeftPage()) clearKnownSizes();
 }
 
+export function hasSavedAccount() {
+  return readStorage('local', SAVED_DATA_KEY) !== null;
+}
+
+export function dropSavedData(queryClient: QueryClient, next: Account | null = null) {
+  endPreviousSession(queryClient, next);
+  queryClient.removeQueries({predicate: (query) => !isAccountQuery(query)});
+  queryClient.setQueryData(CURRENT_ACCOUNT_KEY, null);
+  clearSavedCopies();
+}
+
+type OfflinePersistenceOptions = {
+  signOut: (options: {expired: boolean}) => void;
+  savedBankRoots: SavedRoots;
+  isSavedBankData: (query: {queryKey: QueryKey}) => boolean;
+};
+
 export function createOfflinePersistence(
   queryClient: QueryClient,
-  signOut: () => void,
+  {signOut, savedBankRoots, isSavedBankData}: OfflinePersistenceOptions,
 ): Omit<PersistQueryClientOptions, 'queryClient'> {
+  const savedQueryRoots: SavedRoots = new Map([...savedAccountRoots, ...savedBankRoots]);
   const cache = queryClient.getQueryCache();
   const isShown = ({queryHash}: SavedQuery) => !!cache.get(queryHash)?.getObserversCount();
+  const readAt = ({
+    queryHash,
+    queryKey,
+    state,
+  }: Pick<Query, 'queryHash' | 'queryKey' | 'state'>) => {
+    const query = isSavedBankData({queryKey}) && cache.get(queryHash);
+    return query ? lastRefreshOf(query).readAt : state.dataUpdatedAt;
+  };
   const isKept = (query: SavedQuery) =>
     savedQueryRoots.get(query.queryKey[0]) === 'kept' || isShown(query);
 
@@ -102,19 +112,21 @@ export function createOfflinePersistence(
     return queries.filter((query) => !dropped.has(query));
   };
 
+  // TanStack Query: the persister serializes the client, then stores that string.
+  let serializedAccountId: string | undefined;
   const retry: PersistRetryer = ({persistedClient}) => {
     const queries = withinBudget(persistedClient.clientState.queries);
     const oldest = queries
       .filter((query) => !isKept(query))
       .sort((a, b) => a.state.dataUpdatedAt - b.state.dataUpdatedAt)[0];
     if (!oldest) {
-      if (!saveFailed)
-        toast.warning("Can't save data for offline use", {
+      if (saveFailedFor !== serializedAccountId)
+        notice.warning("Can't save data for offline use", {
           id: SAVE_FAILED_TOAST,
-          description: 'The browser refused to store it. What you open now may not work offline.',
-          duration: Infinity,
+          description: "Your browser didn't allow it. What you open now may not work offline.",
+          stays: true,
         });
-      saveFailed = true;
+      saveFailedFor = serializedAccountId;
       return undefined;
     }
     return {
@@ -126,11 +138,15 @@ export function createOfflinePersistence(
     };
   };
 
-  onAccountChangeElsewhere((signedInAccountId) => {
+  onAccountChangeElsewhere((signedInAccountId, {expired}) => {
     const account = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
     if (account) {
-      if (account.id !== signedInAccountId) signOut();
-    } else if (queryClient.isFetching({queryKey: CURRENT_ACCOUNT_KEY}))
+      if (account.id !== signedInAccountId) signOut({expired});
+      return;
+    }
+    if (!signedInAccountId) reportSessionEnd();
+    if (!signedInAccountId && !expired) forgetTabVisit();
+    if (queryClient.isFetching({queryKey: CURRENT_ACCOUNT_KEY}))
       void queryClient
         .cancelQueries({queryKey: CURRENT_ACCOUNT_KEY})
         .then(() => queryClient.refetchQueries({queryKey: CURRENT_ACCOUNT_KEY}));
@@ -143,10 +159,8 @@ export function createOfflinePersistence(
       else dropSavedData(queryClient);
     }
   }, 60_000);
-  // TanStack Query: the persister serializes the client, then stores that string.
-  let serializedAccountId: string | undefined;
   const persister = createAsyncStoragePersister({
-    key: CACHE_KEY,
+    key: SAVED_DATA_KEY,
     throttleTime: 1000,
     retry,
     deserialize: (value) => {
@@ -170,15 +184,21 @@ export function createOfflinePersistence(
         const account = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
         if (hasLeftPage() || !account || account.id !== serializedAccountId) return;
         localStorage.setItem(key, value);
-        if (saveFailed) toast.dismiss(SAVE_FAILED_TOAST);
-        saveFailed = false;
+        if (saveFailedFor) notice.close(SAVE_FAILED_TOAST);
+        saveFailedFor = undefined;
       },
     },
     serialize: (client) => {
       const queries = withinBudget(
         client.clientState.queries.map((query) => ({
           ...query,
-          state: {...query.state, status: 'success', error: null, fetchFailureReason: null},
+          state: {
+            ...query.state,
+            dataUpdatedAt: readAt(query),
+            status: 'success',
+            error: null,
+            fetchFailureReason: null,
+          },
         })),
       );
       serializedAccountId = (queries.find(isAccountQuery)?.state.data as Account | undefined)?.id;
@@ -188,14 +208,14 @@ export function createOfflinePersistence(
   return {
     persister,
     maxAge: OFFLINE_LIMIT_MS,
-    buster: 'wisp-offline-v9',
+    buster: 'wisp-offline-v14',
     dehydrateOptions: {
       shouldDehydrateMutation: () => false,
       shouldDehydrateQuery: (query) =>
         savedQueryRoots.has(query.queryKey[0]) &&
         !(query.meta?.background && savedQueryRoots.get(query.queryKey[0]) === 'recent') &&
         query.state.data != null &&
-        withinOfflineLimit(query.state.dataUpdatedAt),
+        withinOfflineLimit(readAt(query)),
     },
   };
 }

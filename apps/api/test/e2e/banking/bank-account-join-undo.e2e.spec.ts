@@ -13,6 +13,7 @@ import {
 	CORRECTION_UNDO_QUEUE,
 	DELETE_OLD_CORRECTION_UNDOS_JOB,
 } from '@modules/banking/corrections/correction-undo-queue.constants';
+import {RecurringSeriesCancellation} from '@modules/banking/recurring/recurring-series-cancellation.entity';
 import {RecurringSeriesHide} from '@modules/banking/recurring/recurring-series-hide.entity';
 import type {EnableBankingTransaction} from '@modules/banking/sync/enable-banking.types';
 import {AccountHistoryWriterService} from '@modules/banking/transactions/account-history-writer.service';
@@ -34,6 +35,7 @@ import {listedImport, neverSentRowsOf} from '../../utils/bank-import-data';
 import {undoPath as correctionUndoPath, recordedCorrection} from '../../utils/correction-undo-utils';
 import {runJob} from '../../utils/job-utils';
 import {createOwner, storeBankData} from '../../utils/owner';
+import {recurringOf} from '../../utils/recurring-utils';
 import {refusal} from '../../utils/refusal';
 
 enableFileImportE2e();
@@ -49,6 +51,7 @@ const JOINED_ROWS: Record<string, string> = {
 	bank_import_doubtful_rows: 't."importId" IN (SELECT id FROM bank_imports WHERE "accountId" = $1)',
 	bank_account_kept_apart: 't."accountId" = $1',
 	recurring_series_hides: 't."accountId" = $1',
+	recurring_series_cancellations: 't."accountId" = $1',
 	correction_undo_rows: 't."undoId" IN (SELECT id FROM correction_undos WHERE "accountId" = $1)',
 };
 
@@ -103,11 +106,13 @@ describe('Undoing a join of an imported account into a synced one', () => {
 		);
 	}
 
-	function hideUndetectedSeries(ownerId: Account['id'], transactionIds: string[]) {
-		return app
-			.get(DataSource)
-			.getRepository(RecurringSeriesHide)
-			.insert({accountId: ownerId, seriesKey: 'example-series', transactionIds});
+	async function decideOnUndetectedSeries(ownerId: Account['id'], transactionIds: string[]) {
+		const decision = {accountId: ownerId, seriesKey: 'example-series', transactionIds};
+		const dataSource = app.get(DataSource);
+		await dataSource.getRepository(RecurringSeriesHide).insert(decision);
+		await dataSource
+			.getRepository(RecurringSeriesCancellation)
+			.insert({...decision, cancelledOn: '2026-04-20', cadence: 'MONTHLY', amountKind: 'FIXED'});
 	}
 
 	function keepApartPairNotOnOffer(
@@ -149,7 +154,7 @@ describe('Undoing a join of an imported account into a synced one', () => {
 				.put(`/bank-transactions/${id}/tags`)
 				.send({tagIds: [tag.id]})
 				.expect(200);
-		await hideUndetectedSeries(owner.id, [bakery.id, market.id]);
+		await decideOnUndetectedSeries(owner.id, [bakery.id, market.id]);
 		const files = await connections.findOneByOrFail({accountId: owner.id, provider: 'file'});
 		await agent
 			.patch(`/bank-connections/${files.id}/accounts/${importedId}`)
@@ -224,9 +229,12 @@ describe('Undoing a join of an imported account into a synced one', () => {
 			undoId: expect.any(String),
 			importedAccountId: importedId,
 			undoableUntil: expect.any(String),
+			undoableForMs: expect.any(Number),
 		});
 		expect(Date.parse(joinUndo.undoableUntil) - Date.now()).toBeGreaterThan(59 * 60_000);
 		expect(Date.parse(joinUndo.undoableUntil) - Date.now()).toBeLessThanOrEqual(60 * 60_000);
+		expect(joinUndo.undoableForMs).toBeGreaterThan(59 * 60_000);
+		expect(joinUndo.undoableForMs).toBeLessThanOrEqual(60 * 60_000);
 		expect(await bankAccounts.findOneBy({id: importedId})).toBeNull();
 		await syncBank(owner.id, synced.id, []);
 		expect(await listedImport(agent, importId)).toMatchObject({rowsNotInBank: 2, rowsRemovedBySync: 1});
@@ -314,6 +322,32 @@ describe('Undoing a join of an imported account into a synced one', () => {
 			bankAccountIds: [importedId],
 		});
 		expect((await rowsOf(importedId)).map(({importId}) => importId)).toEqual([statementId]);
+	});
+
+	it('names the account that stays as the one a recurring payment is paid from after a join, and the imported account after its undo', async () => {
+		const {agent} = await createOwner();
+		const {
+			accountIds: [importedId],
+		} = await importStatement(agent, [
+			{
+				iban: EXAMPLE_IBAN,
+				entries: ['2026-02-10', '2026-03-10', '2026-04-10'].map((date, index) =>
+					debit('29.99', date, 'Example Gym', `R-${index}`),
+				),
+			},
+		]);
+		const bank = await storeBankData(agent, {accounts: [{iban: EXAMPLE_IBAN}]});
+		const synced = bank.bankAccounts[0];
+		const paidFrom = async () =>
+			(await recurringOf(agent).named('Example Gym', '2026-04-20')).map(({bankAccountId}) => bankAccountId);
+		expect(await paidFrom()).toEqual([importedId]);
+
+		await requestJoin(agent, {join: [{importedAccountId: importedId, syncedAccountId: synced.id}]}).expect(204);
+
+		expect(await paidFrom()).toEqual([synced.id]);
+		const {joinUndo} = await accountOf(agent, synced.id);
+		await agent.post(undoPath(joinUndo!.undoId)).expect(204);
+		expect(await paidFrom()).toEqual([importedId]);
 	});
 
 	const newPayment: EnableBankingTransaction = {

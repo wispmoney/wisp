@@ -1,92 +1,64 @@
-import {hashKey} from '@tanstack/react-query';
-import {type HistoryState, useNavigate, useRouter, useRouterState} from '@tanstack/react-router';
-import {useEffect, useRef} from 'react';
+import {useRouter, useRouterState} from '@tanstack/react-router';
+import {useLayoutEffect, useRef} from 'react';
 
-import {holdPageScroll, keepInPlace, keepRowInView} from '@/utils/page-scroller';
+import {detailsIn} from '@/utils/details-address';
+import {fromOwnList} from '@/utils/details-trail';
+import {canTakeFocusBack} from '@/utils/is-shown';
+import {keepInPlace, keepRowInView} from '@/utils/page-scroller';
+import {returnFocusTo} from '@/utils/return-focus';
 
-declare module '@tanstack/react-router' {
-  interface HistoryState {
-    transactionOpenedAt?: number;
-  }
-}
+import {useChangePage} from './use-change-page';
+import {useDetailsSteps} from './use-details';
+import {useListedRow} from './use-listed-row';
 
-type Shown = {index: number; view: string};
+const ROWS = 'main [data-testid^="bank-transaction-row-"]';
 
-export const besideList = (transactionId: string) => ({
-  search: <Search extends object>(prev: Search) => ({...prev, transactionId}),
-  state: (prev: HistoryState) => ({transactionOpenedAt: prev.transactionOpenedAt}),
-  resetScroll: false,
-});
+const rowOf = (transactionId: string) => `bank-transaction-row-${transactionId}`;
 
-const viewOf = (search: Record<string, unknown>) =>
-  hashKey([{...search, transactionId: undefined}]);
-
-export function useBankTransactionInspector() {
-  const navigate = useNavigate({from: '/transactions/'});
+export function useBankTransactionInspector(shownId: string | undefined) {
+  const changePage = useChangePage<'/transactions/'>();
   const router = useRouter();
-  const pendingCloseRef = useRef<(() => void) | null>(null);
-  const transactionTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const shownRef = useRef<Shown | null>(null);
-  const location = useRouterState({select: (state) => state.location});
-  const isOpen = Boolean((location.search as {transactionId?: string}).transactionId);
-  const index = location.state.__TSR_index;
-  const view = viewOf(location.search);
-  useEffect(() => {
-    if (!isOpen) {
-      shownRef.current = null;
-      return;
-    }
-    shownRef.current ??= {index, view};
-    const {location: current} = router.history;
-    if (current.state.transactionOpenedAt === undefined)
-      router.history.replace(current.href, {
-        ...current.state,
-        transactionOpenedAt: view === shownRef.current.view ? shownRef.current.index : 0,
-      });
-  }, [isOpen, index, view, router]);
+  const {close} = useDetailsSteps();
+  const transactionTriggerRef = useRef<HTMLElement | null>(null);
+  const isOpen = useRouterState({
+    select: ({location: {pathname, search}}) => detailsIn(pathname, search) !== undefined,
+  });
 
-  useEffect(() => () => pendingCloseRef.current?.(), []);
-
-  const openTransaction = (selectedTransactionId: string, trigger: HTMLButtonElement) => {
-    transactionTriggerRef.current = trigger;
-    keepInPlace(trigger);
-    const {state} = router.history.location;
-    const opener = isOpen ? state.transactionOpenedAt : state.__TSR_index + 1;
-    void navigate({
-      resetScroll: false,
-      search: (prev) => ({...prev, transactionId: selectedTransactionId}),
-      state: {transactionOpenedAt: opener},
-    });
-  };
-
-  const closeTransaction = (open: boolean) => {
-    if (open || pendingCloseRef.current) return;
-
+  const shownRow = shownId && rowOf(shownId);
+  const lastRow = useRef(shownRow);
+  useLayoutEffect(() => {
+    if (shownRow) lastRow.current = shownRow;
+  }, [shownRow]);
+  const {remember, rowOrNearest} = useListedRow(ROWS, shownRow);
+  const detailsOpener = () => {
     const trigger = transactionTriggerRef.current;
-    transactionTriggerRef.current = null;
-    const {state} = router.history.location;
-    keepRowInView('main [data-testid^="bank-transaction-row-"]', trigger);
-    const openedAt = state.transactionOpenedAt ?? 0;
-    if (openedAt > 0) {
-      const unsubscribe = router.subscribe('onResolved', () => {
-        unsubscribe();
-        pendingCloseRef.current = null;
-        if (trigger?.isConnected) trigger.focus();
-      });
-      pendingCloseRef.current = unsubscribe;
-      holdPageScroll();
-      router.history.go(openedAt - 1 - state.__TSR_index);
-      return;
-    }
+    return canTakeFocusBack(trigger) ? trigger : rowOrNearest(lastRow.current);
+  };
 
-    void navigate({
-      replace: true,
+  const openTransaction = (transactionId: string, trigger: HTMLElement) => {
+    transactionTriggerRef.current = trigger;
+    remember(rowOf(transactionId));
+    keepInPlace(trigger);
+    void changePage({
+      replace: isOpen,
       resetScroll: false,
-      search: (prev) => ({...prev, transactionId: undefined}),
-    }).then(() => {
-      if (trigger?.isConnected) trigger.focus({preventScroll: true});
+      search: (prev) => ({...prev, transactionId, open: undefined}),
+      details: fromOwnList(router.history.location.state, isOpen, {
+        kind: 'transaction',
+        search: {transactionId},
+      }),
     });
   };
 
-  return {openTransaction, closeTransaction};
+  const closeTransaction = (options?: {staysOnPage: boolean}) => {
+    keepRowInView(ROWS, detailsOpener());
+    close(() => returnFocusTo(detailsOpener, {preventScroll: true}), options);
+  };
+
+  const closeToPick = (from: HTMLElement | undefined) => {
+    if (from) transactionTriggerRef.current = from;
+    closeTransaction({staysOnPage: true});
+  };
+
+  return {openTransaction, closeTransaction, closeToPick, detailsOpener};
 }

@@ -4,6 +4,7 @@ import {
   type BankConnection,
   type BankImportList,
   type BankTransactionsResponse,
+  type DataCoverage,
   type ImportReminderList,
   type ScopedRecurringSeriesLists,
   type ScopedStandsOut,
@@ -28,9 +29,9 @@ import {
   rankedMerchant,
 } from './home-history.data';
 
-export const LONG_SOURCE = 'Example International Holdings Netherlands B.V. Payroll Department';
-export const SCALE = 1000;
-export const FIRST_MONTH = '2007-01';
+const LONG_SOURCE = 'Example International Holdings Netherlands B.V. Payroll Department';
+const SCALE = 1000;
+const FIRST_MONTH = '2007-01';
 
 export function worstCase() {
   const spending = (month: string): Record<string, number> => {
@@ -49,12 +50,24 @@ export function worstCase() {
   };
   const history = homeHistory({spending, income, firstMonth: FIRST_MONTH});
   const paceOf = history.paceOf;
-  history.paceOf = (asOf) => {
-    const pace = paceOf(asOf);
+  history.paceOf = (asOf, period) => {
+    const pace = paceOf(asOf, period);
     const refund = 1_500_000;
+    const ids = worstConnections()[0].bankAccounts.map(({id}) => id);
     return {
       ...pace,
       uncovered: [{from: 2, to: 3}],
+      scope: {
+        ...pace.scope,
+        bankAccountIds: ids,
+        heldBackBy: ids.slice(0, 2).map((bankAccountId) => ({
+          bankAccountId,
+          coveredThrough: pace.scope.through ?? pace.start,
+        })),
+        outOfDate: [{bankAccountId: ids[2], coveredThrough: '2025-09-28'}],
+        newAccounts: [{bankAccountId: ids[3], coveredFrom: pace.start}],
+        missingDays: [{bankAccountId: ids[4], from: pace.start, to: pace.start}],
+      },
       daily: pace.daily.map((day) => ({
         ...day,
         spending: day.day === 1 ? (Number(day.spending) - refund).toFixed(2) : day.spending,
@@ -87,17 +100,24 @@ export const worstConnections = (): BankConnection[] => [
     aspspName: 'Example Cooperative Savings and Loan Association of Luxembourg',
     bankAccounts: [],
   },
+  {
+    ...HOME_CONNECTION,
+    id: '00000000-0000-4000-8000-0000000000c3',
+    aspspName: UNBROKEN_BANK,
+    bankAccounts: [{...HOME_CONNECTION.bankAccounts[0], id: AWAITED_ACCOUNT}],
+  },
 ];
 
-export const LONG_PAYEE =
-  'Example Municipal Water, Waste and Energy Services Cooperative Netherlands';
+export const UNBROKEN_BANK = 'Landessparkassenverbandsgirozentralengesellschaft';
+const AWAITED_ACCOUNT = '00000000-0000-4000-8000-0000000000d1';
+
+const LONG_PAYEE = 'Example Municipal Water, Waste and Energy Services Cooperative Netherlands';
 
 export async function mockWorstHome(page: Page) {
   await mockApi<Account>(
     page,
     '**/accounts/me',
     createAccount({
-      name: 'Maximiliaan-Bartholomeus Wiśniewska-Kowalczyk',
       email: 'owner@example.com',
     }),
   );
@@ -134,6 +154,20 @@ export async function mockWorstHome(page: Page) {
       },
     }),
   );
+  recurring.expenses.series.unshift({
+    ...recurring.expenses.series[1],
+    key: 'e'.repeat(32),
+    bankAccountId: AWAITED_ACCOUNT,
+    thisMonth: {paid: [], due: [{date: '2026-11-03', amount: null, late: false}]},
+  });
+  const coverage = homeHistory().coverageOf('2026-11-05');
+  await mockApi<DataCoverage>(page, '**/bank-connections/coverage?**', {
+    ...coverage,
+    accounts: [
+      ...coverage.accounts,
+      {...coverage.accounts[0], bankAccountId: AWAITED_ACCOUNT, coveredThrough: '2026-11-01'},
+    ],
+  });
   await page.route('**/recurring-series?**', (route) =>
     fulfillJson<ScopedRecurringSeriesLists>(route, recurring),
   );
@@ -193,7 +227,7 @@ export async function mockWorstHome(page: Page) {
   });
 }
 
-export function worstInsights() {
+export function worstTrends() {
   const base = worstCase();
   const extra = [
     'HOME_IMPROVEMENT',

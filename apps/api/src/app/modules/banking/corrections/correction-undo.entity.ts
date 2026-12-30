@@ -7,6 +7,7 @@ import type {Correction} from './correction-records';
 @Entity('correction_undos')
 @Index('idx_correction_undos_account', ['accountId'])
 @Index('idx_correction_undos_created', ['createdAt'])
+@Index('uq_correction_undos_account_save', ['accountId', 'saveId'], {unique: true})
 export class CorrectionUndo {
 	@PrimaryGeneratedColumn('uuid', {primaryKeyConstraintName: 'pk_correction_undos'})
 	id: string;
@@ -29,6 +30,12 @@ export class CorrectionUndo {
 
 	@Column({type: 'timestamptz', nullable: true})
 	replacedAt: Date | null;
+
+	@Column({type: 'uuid', nullable: true})
+	saveId: string | null;
+
+	@Column({type: 'varchar', length: 64, nullable: true})
+	saveHash: string | null;
 
 	@CreateDateColumn({type: 'timestamptz'})
 	createdAt: Date;

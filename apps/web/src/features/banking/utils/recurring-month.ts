@@ -1,6 +1,7 @@
 import type {RecurringDuePayment, RecurringSeries, RecurringSeriesLists} from '@wisp/contracts';
 
-import {formatMoney, toCents} from '@/features/dashboard/utils/money';
+import {realText} from '@/utils/account-numbers';
+import {formatMoney, toCents} from '@/utils/money';
 
 import {formatAmount, formatEstimate, signed} from './recurring-format';
 
@@ -26,8 +27,8 @@ const counted = ({expenses, income}: RecurringSeriesLists) =>
 
 const cents = (amount: string | null) => (amount === null ? null : toCents(amount));
 
-const byDate = (a: MonthItem, b: MonthItem) =>
-  a.date.localeCompare(b.date) || a.series.name.localeCompare(b.series.name);
+export const byDate = (a: MonthItem, b: MonthItem) =>
+  a.date.localeCompare(b.date) || realText(a.series.name).localeCompare(realText(b.series.name));
 
 const dueItems = (series: Counted, due: RecurringDuePayment[], prefix: string) =>
   due.map(({date, amount, late}, index): MonthItem => ({
@@ -53,40 +54,37 @@ export function monthItems(lists: RecurringSeriesLists): MonthItem[] {
     .sort(byDate);
 }
 
-export function nextMonthItems(lists: RecurringSeriesLists): MonthItem[] {
+export function itemsAfterThisMonth(lists: RecurringSeriesLists): MonthItem[] {
   return counted(lists)
-    .flatMap((series) => dueItems(series, series.nextMonth.due, 'next'))
+    .flatMap((series) =>
+      dueItems(series, [...series.nextMonth.due, ...series.dueAfterNextMonth], 'next'),
+    )
     .sort(byDate);
 }
 
 export function laterSeries(lists: RecurringSeriesLists): RecurringSeries[] {
   return counted(lists)
     .filter(
-      ({thisMonth, nextMonth}) =>
+      ({status, thisMonth, nextMonth}) =>
+        status === 'ACTIVE' &&
         thisMonth.paid.length + thisMonth.due.length + nextMonth.due.length === 0,
     )
     .sort(
       (a, b) =>
-        a.nextExpectedDate.localeCompare(b.nextExpectedDate) || a.name.localeCompare(b.name),
+        a.nextExpectedDate.localeCompare(b.nextExpectedDate) ||
+        realText(a.name).localeCompare(realText(b.name)),
     );
 }
 
 export function pastSeries(lists: RecurringSeriesLists) {
   const all = [...lists.expenses.series, ...lists.income.series].sort(
-    (a, b) => b.lastDate.localeCompare(a.lastDate) || a.name.localeCompare(b.name),
+    (a, b) =>
+      b.lastDate.localeCompare(a.lastDate) || realText(a.name).localeCompare(realText(b.name)),
   );
   return {
     ended: all.filter((series) => !series.hidden && series.status === 'ENDED'),
     hidden: all.filter((series) => series.hidden),
   };
-}
-
-export function itemTotals(items: readonly MonthItem[]) {
-  const sum = (direction: RecurringSeries['direction']) =>
-    items
-      .filter(({series}) => series.direction === direction)
-      .reduce((total, item) => total + (item.cents ?? 0), 0);
-  return {out: sum('EXPENSE'), in: sum('INCOME')};
 }
 
 function paidAmount(series: RecurringSeries, date: string) {

@@ -1,52 +1,35 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
-import type {
-  BankTransaction,
-  BankTransactionBulkLeftOutOfTotalsResult,
-  BankTransactionBulkLeftOutOfTotalsUpdate,
-  BankTransactionLeftOutOfTotalsUpdate,
-} from '@wisp/contracts';
-import {toast} from 'sonner';
+import type {BankTransaction, BankTransactionLeftOutOfTotalsUpdate} from '@wisp/contracts';
 
-import {HttpError, api, wasToasted} from '@/utils/api';
+import {HttpError, api} from '@/utils/api';
 
 import {invalidateBankDerivedData} from './invalidate-bank-derived-data';
-import {bankQueryKeys} from './query-keys';
+import {writeTransactions} from './transaction-writes';
 
-export const useUpdateLeftOutOfTotals = () => {
+export const useUpdateLeftOutOfTotals = ({savesChange = true} = {}) => {
   const queryClient = useQueryClient();
-  const {mutate, isPending, variables} = useMutation<
+  const {mutateAsync, isPending, variables} = useMutation<
     BankTransaction,
     HttpError,
-    BankTransactionLeftOutOfTotalsUpdate & {id: BankTransaction['id']}
+    BankTransactionLeftOutOfTotalsUpdate & {
+      id: BankTransaction['id'];
+      quietIfUnanswered?: boolean;
+    }
   >({
-    mutationFn: ({id, leftOutOfTotals}) =>
-      api.patch<BankTransaction>(`/bank-transactions/${id}/left-out-of-totals`, {
-        leftOutOfTotals,
-      } satisfies BankTransactionLeftOutOfTotalsUpdate),
-    onSuccess: async (updated, {id}) => {
-      queryClient.setQueryData(bankQueryKeys.transaction(id), updated);
-      await invalidateBankDerivedData(queryClient, {exceptTransactionId: id});
-    },
-    onError: (error) => {
-      if (!wasToasted(error)) toast.error("Couldn't save whether it counts in totals. Try again.");
-    },
+    meta: {savesChange},
+    mutationFn: ({id, leftOutOfTotals, quietIfUnanswered}) =>
+      writeTransactions(queryClient, {
+        kind: 'totals',
+        ids: [id],
+        send: () =>
+          api.patch<BankTransaction>(
+            `/bank-transactions/${id}/left-out-of-totals`,
+            {leftOutOfTotals} satisfies BankTransactionLeftOutOfTotalsUpdate,
+            {quietIfUnanswered},
+          ),
+        stored: (updated) => updated,
+        refresh: () => invalidateBankDerivedData(queryClient, {exceptTransactionId: id}),
+      }),
   });
-  return {updateLeftOutOfTotals: mutate, isPending, pendingValue: variables?.leftOutOfTotals};
-};
-
-export const useUpdateBulkLeftOutOfTotals = () => {
-  const queryClient = useQueryClient();
-  const {mutateAsync, isPending} = useMutation<
-    BankTransactionBulkLeftOutOfTotalsResult,
-    HttpError,
-    BankTransactionBulkLeftOutOfTotalsUpdate
-  >({
-    mutationFn: (body) =>
-      api.patch<BankTransactionBulkLeftOutOfTotalsResult>(
-        '/bank-transactions/bulk-left-out-of-totals',
-        body,
-      ),
-    onSuccess: () => invalidateBankDerivedData(queryClient),
-  });
-  return {updateBulkLeftOutOfTotals: mutateAsync, isPending};
+  return {updateLeftOutOfTotals: mutateAsync, isPending, pendingValue: variables?.leftOutOfTotals};
 };

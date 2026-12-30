@@ -34,10 +34,16 @@ if (!ownStack) {
 const appUrl = new URL(process.env.VITE_APP_URL!);
 // https://url.spec.whatwg.org/#concept-url-port: the URL parser drops a scheme's default port, so http://localhost:80 has an empty port.
 const previewPort = appUrl.port || (appUrl.protocol === 'https:' ? '443' : '80');
+const catalogueUrl = `http://localhost:${Number(previewPort) + 1000}`;
+const catalogueSpecs = 'catalogue/**/*.spec.ts';
 const backForwardCacheSpec = 'e2e/navigation/back-forward-cache.spec.ts';
+const phoneDockSpec = 'e2e/navigation/phone-dock.spec.ts';
+const readingPlaceSpec = 'e2e/navigation/reading-place.spec.ts';
+const stepButtonsSpec = 'e2e/add-data/step-buttons.spec.ts';
 const everyPageSpec = 'e2e/accessibility/every-page.spec.ts';
 const mainFlowSpecs = [
   'e2e/auth/signup.spec.ts',
+  'e2e/home/first-fetch.spec.ts',
   'e2e/home/first-run.spec.ts',
   'e2e/home/home.spec.ts',
   'e2e/home/import-reminders.spec.ts',
@@ -46,12 +52,19 @@ const mainFlowSpecs = [
 ];
 
 export default defineConfig({
-  webServer: {
-    // docs/ci-and-images.md, "What each job covers": this build skips the typecheck, which CI runs on its own.
-    command: `npx tsr generate && npx vite build && npx vite preview --port ${previewPort} --strictPort`,
-    url: appUrl.href,
-    reuseExistingServer: !process.env.CI,
-  },
+  webServer: [
+    {
+      // docs/ci-and-images.md, "What each job covers": this build skips the typecheck, which CI runs on its own.
+      command: `npx tsr generate && npx vite build && npx vite preview --port ${previewPort} --strictPort`,
+      url: appUrl.href,
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      command: `npx vite --port ${Number(previewPort) + 1000} --strictPort`,
+      url: `${catalogueUrl}/catalogue.html`,
+      reuseExistingServer: !process.env.CI,
+    },
+  ],
   testDir: './test',
   testMatch: 'e2e/**/*.spec.ts',
   tsconfig: './tsconfig.app.json',
@@ -66,6 +79,13 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
   projects: [
+    {
+      name: 'catalogue',
+      testMatch: catalogueSpecs,
+      fullyParallel: true,
+      use: {...devices['Desktop Chrome'], baseURL: catalogueUrl},
+    },
+    {name: 'emails', testMatch: 'emails/**/*.spec.ts', use: {...devices['Desktop Chrome']}},
     {
       name: 'chromium',
       // Chromium: the headless shell never restores pages from the back-forward cache.
@@ -85,7 +105,13 @@ export default defineConfig({
     {
       name: 'firefox',
       // Playwright: its Firefox build keeps every page out of the back-forward cache.
-      testMatch: [backForwardCacheSpec, ...mainFlowSpecs],
+      testMatch: [
+        backForwardCacheSpec,
+        phoneDockSpec,
+        readingPlaceSpec,
+        stepButtonsSpec,
+        ...mainFlowSpecs,
+      ],
       use: {...devices['Desktop Firefox']},
     },
     {

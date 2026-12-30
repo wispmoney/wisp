@@ -17,9 +17,10 @@ import {
   accountsPage,
   createVerifiedAccount,
   expect,
+  home,
   logIn,
   loginForm,
-  profileSettings,
+  loginSettings,
   settingsDialog,
   sidebar,
   test,
@@ -41,6 +42,7 @@ import {
 import {runClock} from '../../utils/clock';
 import {createHookHarness} from '../../utils/hook-harness';
 import {countAfterToasts, toasts} from '../../utils/toasts';
+import {LOGIN_PAGE} from '../../utils/url';
 
 const BANK = 'Example Bank';
 const ACCOUNT = 'Example Checking';
@@ -100,12 +102,12 @@ test.describe('refreshing banks while the app is used', () => {
     await expect.poll(() => requests).toEqual([removing.connectionId]);
 
     const accounts = accountsPage(page);
-    const dialog = page.getByRole('dialog').filter({hasText: 'Delete everything'});
-    const removal = dialog.getByRole('button', {name: 'Removing…'});
+    const dialog = page.getByRole('alertdialog').filter({hasText: 'Delete everything'});
+    const removal = dialog.getByRole('button', {name: 'Deleting…'});
     await accounts.account(ACCOUNT).click();
     await accounts.removeBank(BANK).click();
     await chooseDeleteEverything(dialog);
-    await dialog.getByRole('button', {name: 'Delete permanently', exact: true}).click();
+    await dialog.getByRole('button', {name: 'Delete everything', exact: true}).click();
     try {
       await expect(removal).toBeDisabled();
       await page.keyboard.press('Escape');
@@ -116,6 +118,7 @@ test.describe('refreshing banks while the app is used', () => {
       await accounts.removeBank(BANK).focus();
       await page.keyboard.press('Enter');
       await expect(removal).toBeDisabled();
+      await expect(accounts.removalChoice('Delete everything')).toBeChecked();
       expect(requests).toEqual([removing.connectionId]);
       await page.keyboard.press('Escape');
     } finally {
@@ -155,8 +158,8 @@ test.describe('refreshing banks while the app is used', () => {
     });
 
     const accounts = accountsPage(page);
-    const dialog = page.getByRole('dialog').filter({hasText: 'Delete everything'});
-    const removal = dialog.getByRole('button', {name: 'Removing…'});
+    const dialog = page.getByRole('alertdialog').filter({hasText: 'Delete everything'});
+    const removal = dialog.getByRole('button', {name: 'Deleting…'});
     await page.goto('/accounts');
     let added: TestBankDataResponse;
     try {
@@ -173,7 +176,7 @@ test.describe('refreshing banks while the app is used', () => {
       await accounts.account(ACCOUNT).click();
       await accounts.removeBank(BANK).click();
       await chooseDeleteEverything(dialog);
-      await dialog.getByRole('button', {name: 'Delete permanently', exact: true}).click();
+      await dialog.getByRole('button', {name: 'Delete everything', exact: true}).click();
       await expect(removal).toBeDisabled();
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
@@ -183,7 +186,7 @@ test.describe('refreshing banks while the app is used', () => {
         new RegExp(`/accounts\\?accountId=${added.bankAccounts[0].id}$`),
       );
       releaseRemoval();
-      await expect(page.getByText('Bank connection removed', {exact: true})).toBeVisible();
+      await expect(page.getByText('Bank connection deleted', {exact: true})).toBeVisible();
       await expect.poll(() => removed).toBe(true);
       await nextFrames(page);
       await expect(page).toHaveURL(
@@ -250,7 +253,7 @@ test.describe('refreshing banks while the app is used', () => {
       releaseLogout();
       await page.evaluate(() => window.dispatchEvent(new Event('release-refresh-body')));
     }
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(LOGIN_PAGE);
     await expect(page.locator('html')).toHaveAttribute('data-refresh-body', 'read');
     await nextFrames(page);
     expect(await countAfterToasts(page, page.getByText('Too many requests', {exact: true}))).toBe(
@@ -339,16 +342,15 @@ test.describe('refreshing banks while the app is used', () => {
     await expect.poll(() => requests).toEqual([first.connectionId]);
     try {
       await settingsDialog(page).logOut();
-      await expect(page).toHaveURL(/\/login$/);
+      await expect(page).toHaveURL(LOGIN_PAGE);
       const login = loginForm(page);
       await login.email.fill(nextAccount.email);
       await login.password.fill(nextAccount.password);
       await login.submit.click();
-      await sidebar(page).settings.click();
-      await expect(page).toHaveURL(/\/settings\/profile$/);
-      await expect(profileSettings(page).email).toContainText(nextAccount.email);
+      await loginSettings(page).open();
+      await expect(loginSettings(page).email).toContainText(nextAccount.email);
       await expect.poll(() => requests).toEqual([first.connectionId, next.connectionId]);
-      await settingsDialog(page).root.getByRole('button', {name: 'Close Settings'}).click();
+      await settingsDialog(page).close.click();
       await sidebar(page).link('Accounts').click();
       await expect(accountsPage(page).account('Example Next Checking')).toBeVisible();
     } finally {
@@ -394,9 +396,7 @@ test.describe('refreshing banks while the app is used', () => {
       try {
         await expect.poll(() => requests).toEqual([firstId]);
         await expect.poll(() => reviewCountReads).toBe(1);
-        await expect(
-          page.getByRole('region', {name: 'This month'}).getByRole('link', {name: /^Balance/}),
-        ).not.toHaveAttribute('aria-busy');
+        await expect(home(page).balance).toContainText('Example Savings');
         readsBeforeRun = connections.reads;
         releases.get(firstId)!();
         await expect.poll(() => requests).toEqual([firstId, secondId]);
@@ -501,6 +501,7 @@ test.describe('refreshing banks while the app is used', () => {
       window.dispatchEvent(new Event('visibilitychange'));
     });
     await sidebar(page).settings.click();
+    await settingsDialog(page).close.click();
     await sidebar(page).link('Accounts').click();
     await expect(card).toBeVisible();
     expect(requests).toBe(1);
@@ -517,8 +518,8 @@ test.describe('bank-derived caches', () => {
     const keys = [
       bankQueryKeys.transactions({cashFlows: ['SPENDING']}, undefined),
       bankQueryKeys.transaction('example-transaction'),
-      dashboardQueryKeys.breakdown('year', 'category', '2007-01-01', '2026-10-01', '2026-10-01'),
-      dashboardQueryKeys.balanceTrend('month', '2026-01-01', '2026-10-01', '2026-10-01'),
+      dashboardQueryKeys.scopedCategories('2026-10-01', {accounts: undefined, period: undefined}),
+      dashboardQueryKeys.balanceTrend('month', '2026-01-01', '2026-10-01', '2026-10-01', {}),
       dashboardQueryKeys.cashFlow('month', '2026-01-01', '2026-10-01', '2026-10-01'),
       dashboardQueryKeys.reviewCounts,
       recurringQueryKeys.lists('2026-10-01'),

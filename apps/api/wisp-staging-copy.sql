@@ -18,10 +18,12 @@ BEGIN
     INSERT INTO staging_copy_rules (table_name, kind, keep) VALUES
         ('accounts', 'owned', 't."id" = $1'),
         ('personal_access_tokens', 'owned', 't."accountId" = $1'),
+        ('closed_tasks', 'owned', 't."accountId" = $1'),
         ('push_preferences', 'owned', 't."accountId" = $1'),
         ('push_subscriptions', 'owned', 't."accountId" = $1'),
         ('recurring_continuation_unlinks', 'owned', 't."accountId" = $1'),
         ('recurring_series_hides', 'owned', 't."accountId" = $1'),
+        ('recurring_series_cancellations', 'owned', 't."accountId" = $1'),
         ('recurring_snapshots', 'owned', 't."accountId" = $1'),
         ('bank_import_layouts', 'owned', 't."accountId" = $1'),
         ('bank_import_layout_proposals', 'owned', 't."accountId" = $1'),

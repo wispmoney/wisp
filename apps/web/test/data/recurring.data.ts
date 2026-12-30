@@ -1,21 +1,35 @@
 import type {Page} from '@playwright/test';
 import type {
   Account,
+  BankConnection,
   BankTransactionsResponse,
+  DataCoverage,
+  RecurringChanges,
   RecurringPaidPayment,
   RecurringSeries,
   RecurringSeriesList,
+  ReportingCurrency,
   ScopedRecurringSeriesLists,
 } from '@wisp/contracts';
 
-import {fulfillJson, mockApi, mockBankConnections} from '../utils/api-mocks';
+import {
+  SETTLED_REPORTING_CURRENCY,
+  fulfillJson,
+  mockApi,
+  mockBankConnections,
+} from '../utils/api-mocks';
 import {createAccount} from './account.data';
+import {MOCK_CONNECTION} from './bank-connection.data';
 import {createBankTransaction} from './bank-transaction.data';
 import {reportScope} from './report-scope.data';
+
+export const ofTwelveMonths = (month: string | null) =>
+  month === null ? null : ((Math.round(Number(month) * 100) * 12) / 100).toFixed(2);
 
 export function recurringSeries(
   overrides: Partial<RecurringSeries> & Pick<RecurringSeries, 'key' | 'name'>,
 ) {
+  const {monthlyEquivalent = '30.00'} = overrides;
   return {
     direction: 'EXPENSE',
     cadence: 'MONTHLY',
@@ -23,7 +37,8 @@ export function recurringSeries(
     currency: 'EUR',
     typicalAmount: '30.00',
     latestAmount: '30.00',
-    monthlyEquivalent: '30.00',
+    monthlyEquivalent,
+    yearlyEquivalent: ofTwelveMonths(monthlyEquivalent),
     transactionCount: 6,
     firstDate: '2026-04-03',
     lastDate: '2026-09-03',
@@ -34,13 +49,16 @@ export function recurringSeries(
     priceChange: null,
     priceHistory: null,
     hidden: false,
+    cancellation: null,
     continuation: null,
     amountRange: null,
     recentPayments: [],
     category: 'ENTERTAINMENT',
+    bankAccountId: '00000000-0000-4000-8000-000000000097',
     merchantLogoUrl: null,
     thisMonth: {paid: [], due: []},
     nextMonth: {paid: [], due: []},
+    dueAfterNextMonth: [],
     ...overrides,
   } satisfies RecurringSeries;
 }
@@ -57,21 +75,20 @@ function followingMonth(month: string) {
 
 function recurringList(entries: RecurringSeries[], month: string): RecurringSeriesList {
   const shown = entries.map((entry) =>
-    !entry.hidden && entry.status === 'ACTIVE'
+    !entry.hidden && (entry.status === 'ACTIVE' || entry.cancellation)
       ? entry
       : {...entry, thisMonth: null, nextMonth: null},
   );
   const months = shown.flatMap(({thisMonth}) => (thisMonth ? [thisMonth] : []));
   const nextMonths = shown.flatMap(({nextMonth}) => (nextMonth ? [nextMonth] : []));
-  const total = shown
-    .filter(({thisMonth}) => thisMonth !== null)
-    .reduce((cents, entry) => cents + Math.round(Number(entry.monthlyEquivalent ?? 0) * 100), 0);
+  const counted = shown.filter(({hidden, status}) => !hidden && status === 'ACTIVE');
+  const total = (figure: 'monthlyEquivalent' | 'yearlyEquivalent') =>
+    sum(counted.map((entry) => ({amount: entry[figure]})));
   return {
     series: [...shown].sort((a, b) => Number(a.hidden) - Number(b.hidden)),
-    monthlyTotal: (total / 100).toFixed(2),
-    unconvertedCount: shown.filter(
-      ({thisMonth, monthlyEquivalent}) => thisMonth !== null && monthlyEquivalent === null,
-    ).length,
+    monthlyTotal: total('monthlyEquivalent'),
+    yearlyTotal: total('yearlyEquivalent'),
+    unconvertedCount: counted.filter(({monthlyEquivalent}) => monthlyEquivalent === null).length,
     thisMonth: {
       month,
       paid: sum(months.flatMap(({paid}) => paid)),
@@ -97,7 +114,17 @@ export function recurringLists(
   };
 }
 
+const SLOW_BANK_ACCOUNT = '00000000-0000-4000-8000-000000000303';
+export const SLOW_BANK = 'BeispielgenossenschaftsbankOberallgäuNiederbayern';
+const SLOW_CONNECTION: BankConnection = {
+  ...MOCK_CONNECTION,
+  id: '00000000-0000-4000-8000-000000000304',
+  aspspName: SLOW_BANK,
+  bankAccounts: [{...MOCK_CONNECTION.bankAccounts[0], id: SLOW_BANK_ACCOUNT}],
+};
+
 const key = (index: number) => index.toString(16).padStart(32, 'a');
+const CHANGED = new Set([10, 12, 18, 16, 19, 20, 300].map(key));
 
 export function worstCaseRecurring(): ScopedRecurringSeriesLists {
   const onTheFirst = Array.from({length: 8}, (_, index) =>
@@ -262,10 +289,39 @@ export function worstCaseRecurring(): ScopedRecurringSeriesLists {
         thisMonth: {paid: [], due: [{date: '2026-10-31', amount: '1.00', late: false}]},
       }),
       recurringSeries({
+        key: key(18),
+        name: 'ExampleWasserversorgungsZweckverbandOberallgäuNiederbayern',
+        bankAccountId: SLOW_BANK_ACCOUNT,
+        typicalAmount: '1234.56',
+        latestAmount: '1234.56',
+        monthlyEquivalent: '1234.56',
+        nextExpectedDate: '2026-10-13',
+        anchorDay: 13,
+        thisMonth: {paid: [], due: [{date: '2026-10-13', amount: '1234.56', late: false}]},
+      }),
+      recurringSeries({
         key: key(16),
         name: 'Example Discontinued Magazine Subscription Ltd',
         status: 'ENDED',
         lastDate: '2026-03-03',
+      }),
+      recurringSeries({
+        key: key(19),
+        name: 'Example International Broadcasting Company B.V. Television Department',
+        typicalAmount: '98765.43',
+        latestAmount: '98765.43',
+        monthlyEquivalent: '98765.43',
+        status: 'ENDED',
+        lastDate: '2026-10-10',
+        cancellation: {
+          on: '2025-12-28',
+          paidSince: ['2026-08-10', '2026-09-10', '2026-10-10'].map((date, index) => ({
+            id: `00000000-0000-4000-8000-0000000004${index}0`,
+            date,
+            amount: '98765.43',
+          })),
+          answered: [],
+        },
       }),
       recurringSeries({
         key: key(17),
@@ -290,26 +346,79 @@ export function worstCaseRecurring(): ScopedRecurringSeriesLists {
           {amount: '123456.78', from: '2026-07-03', to: '2026-09-03', count: 3},
         ],
         category: 'INCOME',
-        nextExpectedDate: '2026-10-25',
-        anchorDay: 25,
-        thisMonth: {paid: [], due: [{date: '2026-10-25', amount: '123456.78', late: false}]},
+        nextExpectedDate: '2026-10-28',
+        anchorDay: 28,
+        thisMonth: {paid: [], due: [{date: '2026-10-28', amount: '123456.78', late: false}]},
       }),
     ],
   );
 }
 
-export async function mockRecurringPage(page: Page, lists: ScopedRecurringSeriesLists) {
+export async function mockRecurringPage(
+  page: Page,
+  lists: ScopedRecurringSeriesLists,
+  slowBank = SLOW_BANK,
+) {
   await mockApi<Account>(
     page,
     '**/accounts/me',
     createAccount({
       id: '00000000-0000-4000-8000-000000000302',
-      name: 'Alex Example',
       email: 'user@example.com',
     }),
   );
-  await mockBankConnections(page, () => []);
+  await mockApi<ReportingCurrency>(page, '**/reporting-currency', {
+    ...SETTLED_REPORTING_CURRENCY,
+    currency: lists.expenses.baseCurrency,
+  });
+  await page.route('**/bank-connections/*/refresh', (route) => route.fulfill({status: 204}));
+  await mockBankConnections(page, [MOCK_CONNECTION, {...SLOW_CONNECTION, aspspName: slowBank}]);
+  await mockApi<DataCoverage>(page, '**/bank-connections/coverage?**', {
+    from: '2026-01-01',
+    to: '2026-10-14',
+    lastCoveredDay: '2026-10-14',
+    accounts: [
+      {
+        bankAccountId: SLOW_BANK_ACCOUNT,
+        source: 'sync',
+        coveredFrom: '2026-01-01',
+        coveredThrough: '2026-10-12',
+        ranges: [{from: '2026-01-01', to: '2026-10-12'}],
+      },
+    ],
+  });
   const all = [...lists.expenses.series, ...lists.income.series];
+  await page.route('**/recurring-series/changes?**', (route) =>
+    fulfillJson<RecurringChanges>(route, {
+      month: new URL(route.request().url()).searchParams.get('month')!,
+      changes: all
+        .filter((one) => !one.hidden && CHANGED.has(one.key))
+        .flatMap((series): RecurringChanges['changes'] => {
+          const {key, typicalAmount: amount} = series;
+          const fifth = (Number(amount) / 5).toFixed(2);
+          return [
+            {
+              kind: 'PRICE_CHANGE',
+              series,
+              priceChange: {amount: fifth, since: '2026-10-07'},
+              amount,
+            },
+            {
+              kind: 'PRICE_CHANGE',
+              series: {...series, key: `${key}-less`},
+              priceChange: {amount: `-${fifth}`, since: '2025-12-28'},
+              amount,
+            },
+            {
+              kind: 'NEW_SERIES',
+              series: {...series, key: `${key}-new`},
+              firstDate: '2025-12-28',
+              amount,
+            },
+          ];
+        }),
+    }),
+  );
   const amountOf = (series: RecurringSeries, back: number) => {
     const range = series.amountKind === 'VARIABLE' ? series.amountRange : null;
     if (!range) return series.typicalAmount;

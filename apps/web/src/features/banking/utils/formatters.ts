@@ -1,14 +1,14 @@
 import {
   BANK_TRANSACTION_CATEGORIES,
   BankTransaction,
-  BankTransactionCashFlowTreatment,
   BankTransactionCategorizationSource,
-  BankTransactionCategorizationStatus,
   BankTransactionCategory,
   BankTransactionFinancialEventType,
   OwnTransferEvidence,
 } from '@wisp/contracts';
 import {format, isThisYear, parseISO} from 'date-fns';
+
+import {withoutIbans} from '@/utils/account-numbers';
 
 import {
   BANK_TRANSACTION_ACTIVITY_LABELS,
@@ -64,7 +64,7 @@ function formatBankTransactionDateValue(
   return format(date, typeof pattern === 'string' ? pattern : pattern(date));
 }
 
-export function formatBankTransactionFinancialEvent(
+function formatBankTransactionFinancialEvent(
   value: BankTransactionFinancialEventType | null | undefined,
 ) {
   return value ? BANK_TRANSACTION_FINANCIAL_EVENT_LABELS[value] : null;
@@ -93,16 +93,6 @@ export function formatOwnTransferEvidence(value: OwnTransferEvidence): string {
   }
 }
 
-const CASH_FLOW_TREATMENT_LABELS: Record<BankTransactionCashFlowTreatment, string> = {
-  INCOME: 'Income',
-  EXPENSE: 'Expense',
-  INTERNAL: 'Internal movement',
-};
-
-export function formatBankTransactionCashFlowTreatment(value: BankTransactionCashFlowTreatment) {
-  return CASH_FLOW_TREATMENT_LABELS[value];
-}
-
 export function formatBankTransactionType(value: string | null) {
   if (!value) return 'Other';
   return value
@@ -116,21 +106,7 @@ export function resolveBankTransactionDisplayTitle(transaction: {
   displayDescription?: string | null;
   description: string | null;
 }) {
-  return transaction.displayDescription || transaction.description || 'Transaction';
-}
-
-export function resolveBankAccountLabel(account: {alias: string | null; name: string | null}) {
-  return account.alias || account.name || 'Bank account';
-}
-
-export function resolveBankTransactionAccountLabel(transaction: {
-  bankAccountAlias: string | null;
-  bankAccountName: string | null;
-}) {
-  return resolveBankAccountLabel({
-    alias: transaction.bankAccountAlias,
-    name: transaction.bankAccountName,
-  });
+  return withoutIbans(transaction.displayDescription || transaction.description || 'Transaction');
 }
 
 export function formatBankingWords(value: string) {
@@ -142,7 +118,7 @@ export function formatBankingWords(value: string) {
     .join(' ');
 }
 
-export function isBankTransactionCategory(value: string): value is BankTransactionCategory {
+function isBankTransactionCategory(value: string): value is BankTransactionCategory {
   return (BANK_TRANSACTION_CATEGORIES as readonly string[]).includes(value);
 }
 
@@ -165,35 +141,22 @@ export function isUncategorized(transaction: Pick<BankTransaction, 'category' | 
   );
 }
 
-export function formatWaitingTransactions(count: number, until: string) {
-  const rows = count === 1 ? 'transaction' : 'transactions';
-  return `${count.toLocaleString()} ${rows} will be categorized from ${formatBankTransactionCompactDate(until).replace(/ /g, '\u00a0')}`;
-}
+export const unbrokenDate = (day: string) =>
+  formatBankTransactionCompactDate(day).replace(/ /g, '\u00a0');
 
-export function formatWaitingNote(count: number, until: string) {
-  const rows = count === 1 ? 'transaction is' : 'transactions are';
-  return `${count.toLocaleString()} ${rows} over the AI limit and will be categorized from ${formatBankTransactionCompactDate(until).replace(/ /g, '\u00a0')}`;
-}
+export const formatWaitingTransactions = (count: number, until: string) =>
+  `${count.toLocaleString()} ${count === 1 ? 'transaction' : 'transactions'} will be categorized from ${unbrokenDate(until)}`;
+
+export const formatWaitingTransaction = (until: string) =>
+  `Will be categorized from ${unbrokenDate(until)}.`;
 
 export const formatWaitingMeanwhile = (count: number) =>
   `You can choose ${count === 1 ? 'its category' : 'their categories'} yourself now`;
 
-export function formatBankTransactionCategoryStatus(
-  value: BankTransactionCategorizationStatus | null | undefined,
-) {
-  const normalized = value?.toUpperCase();
-  if (normalized === 'PENDING' || normalized === 'PROCESSING') return 'Categorizing…';
-  if (normalized === 'FAILED') return 'Categorization failed. Choose a category.';
-  if (normalized === 'SKIPPED') return 'AI categorization is off. Choose a category.';
-  if (normalized === 'COMPLETED') return 'Categorized';
-  if (normalized === 'NOT_APPLICABLE') return 'Category not applicable';
-  return BANK_TRANSACTION_UNCATEGORIZED_LABEL;
-}
-
 const CATEGORY_SOURCE_LABELS: Record<BankTransactionCategorizationSource, string> = {
   AI: 'Suggested by AI',
-  HISTORY: 'From your history',
-  MANUAL: 'Manual',
+  HISTORY: 'Based on your choices',
+  MANUAL: 'Chosen by you',
 };
 
 export function formatBankTransactionCategorySource(

@@ -1,17 +1,18 @@
-import type {RecurringPriceChange, RecurringSeries} from '@wisp/contracts';
+import type {
+  RecurringPriceChange,
+  RecurringSeries,
+  RecurringSeriesDirection,
+} from '@wisp/contracts';
 import {differenceInCalendarDays, format} from 'date-fns';
 
-import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
-import {formatMoney, formatWholeMoney} from '@/features/dashboard/utils/money';
+import {withoutIbans} from '@/utils/account-numbers';
+import {countLabel} from '@/utils/count-label';
+import {unlessHidden} from '@/utils/hidden-amounts';
+import {formatMoney, formatWholeMoney} from '@/utils/money';
+import {parseCalendarDate} from '@/utils/month';
 
 export const isCounted = (series: Pick<RecurringSeries, 'hidden' | 'status'>) =>
   !series.hidden && series.status === 'ACTIVE';
-
-export function formatMonthlyEquivalent(series: RecurringSeries, baseCurrency: string | null) {
-  if (series.monthlyEquivalent === null) return null;
-  if (series.cadence === 'MONTHLY' && series.currency === baseCurrency) return null;
-  return `${formatMoney(series.monthlyEquivalent, baseCurrency)} a month`;
-}
 
 function daysUntil(date: string, asOf: string) {
   return differenceInCalendarDays(parseCalendarDate(date), parseCalendarDate(asOf));
@@ -19,10 +20,10 @@ function daysUntil(date: string, asOf: string) {
 
 export function formatRelativeDays(date: string, asOf: string) {
   const days = daysUntil(date, asOf);
-  if (days < 0) return `${-days} ${days === -1 ? 'day' : 'days'} late`;
+  if (days < 0) return `${countLabel(-days, 'day')} late`;
   if (days === 0) return 'today';
   if (days === 1) return 'tomorrow';
-  return `in ${days} days`;
+  return `in ${countLabel(days, 'day')}`;
 }
 
 function dayInMonth(year: number, monthIndex: number, day: number) {
@@ -48,7 +49,7 @@ export function chartMonth(date: string, {anchorDay}: Pick<RecurringSeries, 'anc
 }
 
 export const formatEstimate = (value: string | number, currency: string | null) =>
-  `about ${formatWholeMoney(value, currency)}`;
+  unlessHidden('about ', '') + formatWholeMoney(value, currency);
 
 export function formatAmount(
   series: Pick<RecurringSeries, 'amountKind' | 'typicalAmount' | 'currency'>,
@@ -62,16 +63,26 @@ export const signed = ({direction}: Pick<RecurringSeries, 'direction'>, text: st
   direction === 'INCOME' ? text.replace(/^(about )?/, '$1+') : text;
 
 export const riseTone = ({direction}: Pick<RecurringSeries, 'direction'>) =>
-  direction === 'INCOME' ? ('success' as const) : ('warning' as const);
+  direction === 'INCOME' ? ('positive' as const) : ('negative' as const);
 
-export const newSeriesTitle = (name: string) => `New recurring payment: ${name}`;
+export const recurringName = (direction: RecurringSeriesDirection) =>
+  direction === 'INCOME' ? 'Recurring income' : 'Recurring payment';
 
-export function priceChangeTitle(
-  {name, currency}: Pick<RecurringSeries, 'name' | 'currency'>,
+export const newSeriesTitle = (name: string, direction: RecurringSeriesDirection) =>
+  `New ${recurringName(direction).toLowerCase()}: ${name}`;
+
+export type PriceChangeWords = {name: string; change: string};
+
+export function priceChangeWords(
+  series: Pick<RecurringSeries, 'name' | 'currency'>,
   {amount}: RecurringPriceChange,
-) {
+): PriceChangeWords {
   const value = Number(amount);
-  return `${name} went ${value < 0 ? 'down' : 'up'} ${formatMoney(Math.abs(value), currency)}`;
+  const went = value < 0 ? 'went down' : 'went up';
+  return {
+    name: withoutIbans(series.name),
+    change: unlessHidden(`${went} ${formatMoney(Math.abs(value), series.currency)}`, went),
+  };
 }
 
 export function formatPriceChange(
@@ -79,5 +90,9 @@ export function formatPriceChange(
   currency: string,
 ) {
   const value = Number(amount);
-  return `${value < 0 ? '−' : '+'}${formatMoney(Math.abs(value), currency)} since ${format(parseCalendarDate(since), 'MMM')}`;
+  const month = format(parseCalendarDate(since), 'MMM');
+  return unlessHidden(
+    `${value < 0 ? '−' : '+'}${formatMoney(Math.abs(value), currency)} since ${month}`,
+    `Went ${value < 0 ? 'down' : 'up'} in ${month}`,
+  );
 }

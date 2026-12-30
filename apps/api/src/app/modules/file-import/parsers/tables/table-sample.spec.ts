@@ -98,13 +98,13 @@ describe('maskTable', () => {
 		expect(masked.rows.map(([value]) => value)).toEqual(sent);
 	});
 
-	it('masks a header cell with any numeral, digits or not, which a header never needs', () => {
+	it('masks a header cell with any numeral, digits or not, an @ within text or a web address, and sends the others as written', () => {
 		const sample = sampleTable(
 			Buffer.from(
 				[
-					'Datum;Betrag;Rekening NL91ABNA0417164300;Saldo ²;Rate ½;Teil Ⅻ',
-					'2026-03-02;-12.50;x;x;x;x',
-					'2026-03-03;-4.20;x;x;x;x',
+					'Datum;Betrag;Rekening NL91ABNA0417164300;Saldo ²;Rate ½;Teil Ⅻ;Saldo testé@intern;Von www.example.com;Aus https://example.com/a',
+					'2026-03-02;-12.50;x;x;x;x;x;x;x',
+					'2026-03-03;-4.20;x;x;x;x;x;x;x',
 					'',
 				].join('\n'),
 			),
@@ -118,8 +118,11 @@ describe('maskTable', () => {
 			'Aaaaa 9',
 			'Aaaa 9',
 			'Aaaa 9',
+			'Aaaaa aaaaa@aaaaaa',
+			'Aaa aaa.aaaaaaa.aaa',
+			'Aaa aaaaa://aaaaaaa.aaa/a',
 		]);
-		expect(sent).not.toMatch(/NL91|0417|²|½|Ⅻ/);
+		expect(sent).not.toMatch(/NL91|0417|²|½|Ⅻ|example|intern/);
 	});
 
 	it('lists the distinct shapes each column takes over the whole table, most frequent first, and whether it repeats one value', () => {
@@ -644,6 +647,7 @@ describe('sampleTable', () => {
 			header: null,
 			rowCount: 4,
 			skipBefore: 0,
+			examples: [{text: '2026-03-02'}, {text: '-12.50'}, {text: 'EUR'}, {text: 'Example Shop'}],
 		});
 		const workbook = createWorkbook([
 			['Example statement'],
@@ -657,6 +661,7 @@ describe('sampleTable', () => {
 			skipBefore: 1,
 			header: ['Date', 'Details', 'Amount'],
 			rowCount: 2,
+			examples: [{text: '46083'}, {text: 'Example Shop'}, {text: '-12.5'}],
 			masked: {
 				rows: [
 					['99999', 'Aaaaaaa Aaaa', '-99.9'],

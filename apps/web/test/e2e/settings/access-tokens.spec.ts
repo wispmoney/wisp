@@ -16,7 +16,12 @@ import {
 } from '../../utils/api-mocks';
 import {recordCopies} from '../../utils/clipboard';
 import {createHookHarness} from '../../utils/hook-harness';
-import {expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  animationsSettled,
+  atTextSize,
+  expectLoaded,
+  expectNoHorizontalOverflow,
+} from '../../utils/layout';
 import {expectAskedAgain, tokenRequests} from '../../utils/settings';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
@@ -33,18 +38,19 @@ const secret = 'wisp_pat_example_synthetic_secret_not_a_real_token';
 
 const tokensSection = (page: Page) =>
   page.getByRole('region', {name: 'Access tokens', exact: true});
-// Radix: a dialog over Settings hides these rows from assistive tech.
+// Base UI: a dialog over Settings hides these rows from assistive tech.
 const tokenRows = (page: Page) =>
   page
     .getByRole('region', {name: 'Access tokens', exact: true, includeHidden: true})
     .getByRole('listitem', {includeHidden: true});
-const revokeDialog = (page: Page) => page.getByRole('dialog', {name: /^Revoke .*\?$/});
+const revokeDialog = (page: Page) => page.getByRole('alertdialog', {name: /^Delete .*\?$/});
+const failureIn = (dialog: Locator) => dialog.getByRole('alert').filter({hasText: /\S/});
 
 function shownDay(value: string) {
   const [day, month] = new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 'short'})
     .format(new Date(value))
     .split(' ');
-  return `${day} ${month}(?: \\d{4})?`;
+  return `${day}\\s${month}(?:\\s\\d{4})?`;
 }
 
 async function createToken(page: Page, name: string, password: string) {
@@ -56,18 +62,19 @@ async function createToken(page: Page, name: string, password: string) {
   return (await response.json()) as CreatedPersonalAccessToken;
 }
 
+const lifetimesOf = (page: Page) =>
+  page
+    .getByRole('menuitemradio')
+    .or(page.getByRole('dialog', {name: 'Expiration'}).locator('[aria-pressed]'));
+
 async function createInDialog(page: Page, password: string) {
   await page.goto('/settings/integrations');
-  const dialog = settingsDialog(page).root.getByRole('region', {name: 'New access token'});
+  const dialog = page.getByRole('dialog', {name: 'New access token', exact: true});
   await tokensSection(page).getByRole('button', {name: 'New token', exact: true}).click();
   await dialog.getByLabel('Name', {exact: true}).fill(tokenMetadata.name);
   await dialog.getByLabel('Current password', {exact: true}).fill(password);
-  await dialog.getByRole('combobox', {name: 'Expiration'}).click();
-  await page
-    .getByRole('listbox')
-    .or(page.getByRole('dialog', {name: 'Expiration'}))
-    .getByText('1 year', {exact: true})
-    .click();
+  await dialog.getByRole('button', {name: /^Expiration/}).click();
+  await lifetimesOf(page).filter({hasText: '1 year'}).click();
   const createdResponse = page.waitForResponse(
     (response) =>
       response.request().method() === 'POST' && response.url().endsWith('/personal-access-tokens'),
@@ -76,17 +83,49 @@ async function createInDialog(page: Page, password: string) {
   return {dialog, created: (await (await createdResponse).json()) as CreatedPersonalAccessToken};
 }
 
+const cutOff = (dialog: Locator) =>
+  dialog.evaluate((element) => {
+    const {paddingLeft, paddingRight} = getComputedStyle(element);
+    const {left, right} = element.getBoundingClientRect();
+    return [...element.querySelectorAll<HTMLElement>('p, label, button')]
+      .filter((part) => {
+        const box = part.getBoundingClientRect();
+        const isOutside =
+          box.left < left + parseFloat(paddingLeft) - 1 ||
+          box.right > right - parseFloat(paddingRight) + 1;
+        return isOutside || part.scrollWidth > part.clientWidth + 1;
+      })
+      .map((part) => part.textContent);
+  });
+
 async function minimumButtonHeight(root: Locator) {
   const heights = await root
-    .getByRole('button')
+    .locator('button:not([aria-label="Close"])')
     .evaluateAll((buttons) => buttons.map((button) => parseFloat(getComputedStyle(button).height)));
   return Math.min(...heights);
 }
 
+test('the step with the new token fits its form from 320 to 1000px, also at 150% text', async ({
+  page,
+  freshAccount,
+}) => {
+  const {dialog, created} = await createInDialog(page, freshAccount.password);
+  await expect(dialog.getByLabel('Access token', {exact: true})).toHaveValue(created.token);
+  for (const width of [320, 390, 1000]) {
+    await page.setViewportSize({width, height: 900});
+    for (const text of [100, 150])
+      await atTextSize(page, text, async () => {
+        await expectLoaded(dialog);
+        await animationsSettled(dialog);
+        expect(await cutOff(dialog), `${width}px at ${text}%`).toEqual([]);
+        await expectNoHorizontalOverflow(page);
+      });
+  }
+});
+
 test('delivers the created secret only to the dialog, keeping query and mutation caches secret-free', async () => {
   const {client, renderHook} = createHookHarness({
     '@/utils/api': {api: {post: () => Promise.resolve({...tokenMetadata, token: secret})}},
-    sonner: {toast: {}},
   });
   let shown: string | undefined;
   client.setQueryData(['personal-access-tokens'], []);
@@ -122,24 +161,18 @@ test('delivers the created secret only to the dialog, keeping query and mutation
   }
 });
 
-for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of [
+for (const {device, width, minTouchHeight, drawer} of [
   {
     device: 'a computer',
     width: 1440,
     minTouchHeight: 0,
     drawer: false,
-    picker: (page: Page) => page.getByRole('listbox'),
-    choice: 'option',
-    selected: 'aria-selected',
   },
   {
     device: 'a phone',
     width: 320,
     minTouchHeight: 44,
     drawer: true,
-    picker: (page: Page) => page.getByRole('dialog', {name: 'Expiration'}),
-    choice: 'radio',
-    selected: 'aria-checked',
   },
 ] as const) {
   test(`on ${device}, creates a token with a picked expiration, and its dialog shows the secret once`, async ({
@@ -149,27 +182,28 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     await page.setViewportSize({width, height: 900});
     await page.goto('/settings/integrations');
     const section = tokensSection(page);
-    const dialog = settingsDialog(page).root.getByRole('region', {name: 'New access token'});
-    await expect(section.getByText('No access tokens yet.')).toBeVisible();
+    const dialog = page.getByRole('dialog', {name: 'New access token', exact: true});
+    await expect(section.getByText('No access tokens yet')).toBeVisible();
     await expect(section).toContainText(
-      "Connect an AI tool to ask about your spending. It can read everything in your account, but can't change anything.",
+      "An AI tool can read your accounts, transactions and tags, but can't change anything.",
     );
+    await expect(section.getByText(/AI tool/)).toHaveCount(1);
     const createInSection = section.getByRole('button', {name: 'New token', exact: true});
     await createInSection.click();
-    await expect(section).toBeHidden();
     expect(await minimumButtonHeight(dialog)).toBeGreaterThanOrEqual(minTouchHeight);
     await dialog.getByLabel('Name', {exact: true}).fill(`  ${tokenMetadata.name}  `);
     await dialog.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
-    const expiration = dialog.getByRole('combobox', {name: 'Expiration'});
+    const expiration = dialog.getByRole('button', {name: /^Expiration/});
     await expect(expiration).toHaveText('90 days');
     await expiration.click();
-    const list = picker(page);
-    const lifetimes = list.getByRole(choice);
+    const lifetimes = lifetimesOf(page);
     await expect(lifetimes).toHaveText(['30 days', '90 days', '1 year', 'No expiration']);
-    await expect(lifetimes.nth(1)).toHaveAttribute(selected, 'true');
+    await expect(
+      lifetimes.and(page.locator('[aria-checked="true"], [aria-pressed="true"]')),
+    ).toHaveText('90 days');
     await expect(lifetimes.nth(1)).toBeFocused();
     await lifetimes.nth(2).click();
-    await expect(list).toBeHidden();
+    await expect(lifetimes).toHaveCount(0);
     await expect(expiration).toHaveText('1 year');
     await expect(expiration).toBeFocused();
     const creating = page.waitForRequest(
@@ -191,6 +225,7 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     await expect(field).toHaveValue(created.token);
     expect(await minimumButtonHeight(dialog)).toBeGreaterThanOrEqual(minTouchHeight);
     await expect(dialog).toContainText("You won't see it again.");
+    await expect(field).toBeFocused();
   });
 
   test(`on ${device}, a created token's secret is a monospace field with Copy inside it, selected on focus, copied without a focus ring, and stored nowhere`, async ({
@@ -204,9 +239,13 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     await expect(field).toHaveValue(created.token);
     const copyButton = dialog.getByRole('button', {name: 'Copy token', exact: true});
     expect(await field.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/mono/i);
-    const [fieldBox, copyBox] = await Promise.all([field.boundingBox(), copyButton.boundingBox()]);
+    await animationsSettled(dialog);
+    const [fieldBox, copyBox] = await Promise.all([
+      field.boundingBox(),
+      copyButton.locator('svg:visible').boundingBox(),
+    ]);
     expect(fieldBox!.height).toBeLessThanOrEqual(48);
-    expect(copyBox!.x).toBeGreaterThan(fieldBox!.x + fieldBox!.width - 1);
+    expect(copyBox!.x).toBeGreaterThanOrEqual(fieldBox!.x + fieldBox!.width);
     expect(copyBox!.y).toBeGreaterThanOrEqual(fieldBox!.y - 1);
     expect(copyBox!.y + copyBox!.height).toBeLessThanOrEqual(fieldBox!.y + fieldBox!.height + 1);
     await field.focus();
@@ -214,12 +253,9 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
       await field.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd]),
     ).toEqual([0, created.token.length]);
     const fieldFrame = field.locator('xpath=..');
-    const ringless = async () =>
-      expect(await fieldFrame.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none');
-    await ringless();
     await page.clock.install();
     await copyButton.click();
-    await ringless();
+    expect(await fieldFrame.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none');
     await expect(dialog.getByRole('button', {name: 'Copied', exact: true})).toBeVisible();
     expect(await copies()).toEqual([created.token]);
     await page.clock.runFor(2000);
@@ -252,21 +288,23 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     const row = tokenRows(page);
     const expires = shownDay(created.expiresAt!);
     await expect(row).toHaveText(
-      new RegExp(`^Example integration\\s*Never used\\s*·\\s*Expires ${expires}\\s*Revoke$`),
+      new RegExp(`^Delete Example integration\\s*Never used\\s*·\\s*Expires ${expires}$`),
     );
     await expect(row.locator('svg.lucide-key-round')).toBeVisible();
     const usage = row.getByText('Never used', {exact: true});
     await expect(usage).toBeVisible();
-    const nameBox = await row.getByText(tokenMetadata.name, {exact: true}).boundingBox();
+    const nameBox = await row
+      .getByText(`Delete ${tokenMetadata.name}`, {exact: true})
+      .boundingBox();
     const usageBox = await usage.boundingBox();
     expect(usageBox!.y).toBeGreaterThanOrEqual(nameBox!.y + nameBox!.height);
     expect((await createInSection.boundingBox())!.y).toBeLessThan((await row.boundingBox())!.y);
     await expect(createInSection).toBeFocused();
     await createInSection.click();
     await expect(dialog.getByLabel('Name', {exact: true})).toHaveValue('');
-    await expect(dialog.getByRole('combobox', {name: 'Expiration'})).toHaveText('90 days');
+    await expect(dialog.getByRole('button', {name: /^Expiration/})).toHaveText('90 days');
     await expect(page.getByLabel('Access token', {exact: true})).toHaveCount(0);
-    await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
+    await dialog.getByRole('button', {name: 'Close', exact: true}).click();
     await expect(dialog).toBeHidden();
     await expect(createInSection).toBeFocused();
     expect(requests.filter((method) => method === 'POST')).toHaveLength(1);
@@ -281,7 +319,7 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     const requests = tokenRequests(page);
     await page.goto('/settings/integrations');
     const section = tokensSection(page);
-    const dialog = settingsDialog(page).root.getByRole('region', {name: 'New access token'});
+    const dialog = page.getByRole('dialog', {name: 'New access token', exact: true});
     const createInSection = section.getByRole('button', {name: 'New token', exact: true});
     await createInSection.click();
     await dialog.getByLabel('Name', {exact: true}).fill(tokenMetadata.name);
@@ -300,8 +338,8 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     await expect(row).toContainText(tokenMetadata.name);
     await expect(page.locator('body')).not.toContainText(created.token);
     const confirmation = revokeDialog(page);
-    await row.getByRole('button', {name: `Revoke ${tokenMetadata.name}`}).click();
-    await expect(confirmation).toContainText(`Revoke ${tokenMetadata.name}?`);
+    await row.getByRole('button', {name: `Delete ${tokenMetadata.name}`}).click();
+    await expect(confirmation).toContainText(`Delete ${tokenMetadata.name}?`);
     await expect(confirmation).not.toContainText(created.token);
     await page.keyboard.press('Escape');
     await expect(confirmation).toBeHidden();
@@ -323,19 +361,18 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     const settings = settingsDialog(page).root;
     const row = tokenRows(page);
     const expires = shownDay(created.expiresAt!);
-    const revoke = row.getByRole('button', {name: `Revoke ${tokenMetadata.name}`});
+    const revoke = row.getByRole('button', {name: `Delete ${tokenMetadata.name}`});
     await revoke.focus();
     await page.keyboard.press('Enter');
     const confirmation = revokeDialog(page);
     await expect(confirmation).toBeVisible();
-    await expect(confirmation.and(page.locator('[data-vaul-drawer]'))).toHaveCount(drawer ? 1 : 0);
     await expect
       .poll(async () => {
         const box = await confirmation.boundingBox();
         return box !== null && Math.abs(box.y + box.height - 900) <= 1;
       })
       .toBe(drawer);
-    await expect(confirmation).toContainText(`Revoke ${tokenMetadata.name}?`);
+    await expect(confirmation).toContainText(`Delete ${tokenMetadata.name}?`);
     await expect(confirmation.getByRole('term')).toHaveText([
       'Starts with',
       'Created',
@@ -371,33 +408,18 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     await page.goto('/settings/integrations');
     const row = tokenRows(page);
     const confirmation = revokeDialog(page);
-    await row.getByRole('button', {name: `Revoke ${tokenMetadata.name}`}).click();
-    await confirmation.getByRole('button', {name: 'Cancel', exact: true}).click();
+    await row.getByRole('button', {name: `Delete ${tokenMetadata.name}`}).click();
+    const cancel = confirmation.getByRole('button', {name: 'Cancel', exact: true});
+    const answer = confirmation.getByRole('button', {name: 'Delete token', exact: true});
+    const widthOf = (button: Locator) =>
+      button.evaluate((element: HTMLElement) => element.offsetWidth);
+    expect(await widthOf(answer)).toBe(await widthOf(cancel));
+    await cancel.click();
     await expect(confirmation).toBeHidden();
     await page.reload();
     await expect(row).toContainText(tokenMetadata.name);
     expect(requests).not.toContain('DELETE');
     expect(requests).not.toContain('POST');
-  });
-
-  test(`on ${device}, revokes a token once confirmed`, async ({page, freshAccount}) => {
-    await page.setViewportSize({width, height: 900});
-    await createToken(page, tokenMetadata.name, freshAccount.password);
-    const requests = tokenRequests(page);
-    await page.goto('/settings/integrations');
-    const section = tokensSection(page);
-    const row = tokenRows(page);
-    const confirmation = revokeDialog(page);
-    await row.getByRole('button', {name: `Revoke ${tokenMetadata.name}`}).click();
-    await confirmation.getByRole('button', {name: 'Revoke token', exact: true}).click();
-    await expect(confirmation).toBeHidden();
-    await expect(row).toHaveCount(0);
-    await expect(section.getByText('No access tokens yet.')).toBeVisible();
-    await page.reload();
-    await expect(section.getByText('No access tokens yet.')).toBeVisible();
-    expect(requests.filter((method) => method === 'DELETE')).toHaveLength(1);
-    expect(requests).not.toContain('POST');
-    await expectNoHorizontalOverflow(page);
   });
 }
 
@@ -419,7 +441,7 @@ test('validates names, keeps creation open while pending, and offers manual copy
   await page.goto('/settings/integrations');
   const trigger = tokensSection(page).getByRole('button', {name: 'New token', exact: true});
   await trigger.click();
-  const dialog = settingsDialog(page).root.getByRole('region', {name: 'New access token'});
+  const dialog = page.getByRole('dialog', {name: 'New access token', exact: true});
   const name = dialog.getByLabel('Name', {exact: true});
   const submit = dialog.getByRole('button', {name: 'Create token', exact: true});
   await dialog.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
@@ -440,14 +462,15 @@ test('validates names, keeps creation open while pending, and offers manual copy
     await expect(dialog.getByRole('button', {name: 'Creating…', exact: true})).toBeDisabled();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('button', {name: 'Cancel', exact: true})).toBeDisabled();
+    await expect(dialog.getByRole('button', {name: 'Close', exact: true})).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     release();
     const created = (await (await createdResponse).json()) as CreatedPersonalAccessToken;
     await expect(dialog.getByLabel('Access token', {exact: true})).toHaveValue(created.token);
     await dialog.getByRole('button', {name: 'Copy token', exact: true}).click();
-    await expect(dialog.getByRole('alert')).toHaveText(
-      "Couldn't copy. Select the token and copy it.",
-    );
+    await expect(failureIn(dialog)).toHaveText("Couldn't copy. Select it and copy it yourself.");
     expect(await countAfterToasts(page, page.getByText(/Couldn't copy/))).toBe(1);
     await expect(dialog.getByLabel('Access token', {exact: true})).toHaveValue(created.token);
     await dialog.getByRole('button', {name: 'Done', exact: true}).click();
@@ -459,7 +482,7 @@ test('validates names, keeps creation open while pending, and offers manual copy
   await trigger.click();
   await expect(name).toHaveValue('');
   await expect(dialog.getByLabel('Access token', {exact: true})).toHaveCount(0);
-  await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
+  await dialog.getByRole('button', {name: 'Close', exact: true}).click();
   expect(release.held).toHaveLength(1);
 });
 
@@ -482,32 +505,31 @@ test('a failed creation preserves the name for retry and clears the error when d
   await page.goto('/settings/integrations');
   const trigger = page.getByRole('button', {name: 'New token', exact: true});
   await trigger.click();
-  const dialog = settingsDialog(page).root.getByRole('region', {name: 'New access token'});
+  const dialog = page.getByRole('dialog', {name: 'New access token', exact: true});
   const password = dialog.getByLabel('Current password', {exact: true});
   await dialog.getByLabel('Name', {exact: true}).fill(tokenMetadata.name);
   await password.fill('not-the-password');
   await dialog.getByRole('button', {name: 'Create token', exact: true}).click();
-  await expect(toasts(page)).toHaveText(/^Too many requests/);
-  await expect(dialog.getByRole('button', {name: 'Create token', exact: true})).toBeEnabled();
-  expect(await countAfterToasts(page, page.getByText(/Couldn't create your token/))).toBe(0);
+  await expect(failureIn(dialog)).toHaveText('Too many requests. Try again in a moment.');
+  expect(await countAfterToasts(page, toasts(page))).toBe(0);
   fail = null;
   const refusal = page.waitForResponse(
     (response) =>
       response.request().method() === 'POST' && response.url().endsWith('/personal-access-tokens'),
   );
-  await dialog.getByRole('button', {name: 'Create token', exact: true}).click();
+  await dialog.getByRole('button', {name: 'Try again', exact: true}).click();
   expect(((await (await refusal).json()) as ErrorResponse).code).toBe('invalid_password');
   const wrongPassword = 'That password is wrong. Enter your current password.';
   await expectAskedAgain(password, wrongPassword);
   fail = 'refused';
   await dialog.getByRole('button', {name: 'Create token', exact: true}).click();
-  await expect(dialog.getByRole('alert')).toContainText("Couldn't create your token");
+  await expect(failureIn(dialog)).toHaveText("Couldn't create your token. Try again.");
   expect(await countAfterToasts(page, page.getByText(/Couldn't create your token/))).toBe(1);
   await expect(dialog.getByLabel('Name', {exact: true})).toHaveValue(tokenMetadata.name);
-  await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
+  await dialog.getByRole('button', {name: 'Close', exact: true}).click();
   await expect(dialog).toBeHidden();
   await trigger.click();
-  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  await expect(failureIn(dialog)).toHaveCount(0);
   await expect(dialog.getByLabel('Name', {exact: true})).toHaveValue('');
   fail = null;
   await dialog.getByLabel('Name', {exact: true}).fill(tokenMetadata.name);
@@ -528,7 +550,7 @@ test.describe('tokens used, expired and expiring at a fixed time', () => {
     test.setTimeout(20_000);
     await page.clock.setFixedTime(TODAY);
     let loadFails = true;
-    let revokeFails: 'rate-limit' | 'conflict' | null = 'rate-limit';
+    let revokeFails = true;
     const longName = 'W'.repeat(100);
     let tokens: PersonalAccessToken[] = [
       {
@@ -572,18 +594,16 @@ test.describe('tokens used, expired and expiring at a fixed time', () => {
       tokens = tokens.slice(1);
       return route.fulfill({status: 204});
     });
-    await rateLimited(page, `${API_URL}/personal-access-tokens/*`, {
-      body: {statusCode: 429, message: 'Synthetic rate limit'},
-      when: () => revokeFails === 'rate-limit',
-    });
     await errorReply(page, `${API_URL}/personal-access-tokens/*`, {
       status: 409,
       body: {statusCode: 409, message: 'Synthetic conflict'},
-      when: () => revokeFails === 'conflict',
+      when: () => revokeFails,
     });
     await page.setViewportSize({width: 320, height: 900});
     await page.goto('/settings/integrations');
-    await expect(page.getByRole('heading', {name: "Couldn't load access tokens"})).toBeVisible();
+    await expect(tokensSection(page).getByRole('alert')).toContainText(
+      "Couldn't load access tokens",
+    );
     loadFails = false;
     await page.getByRole('button', {name: 'Try again', exact: true}).click();
     const rows = tokenRows(page);
@@ -600,7 +620,7 @@ test.describe('tokens used, expired and expiring at a fixed time', () => {
     const dialog = revokeDialog(page);
     await rows
       .nth(1)
-      .getByRole('button', {name: /^Revoke /})
+      .getByRole('button', {name: /^Delete /})
       .focus();
     await page.keyboard.press('Enter');
     await expect(dialog.getByRole('definition').last()).toHaveText('Never');
@@ -608,7 +628,7 @@ test.describe('tokens used, expired and expiring at a fixed time', () => {
     await expect(dialog).toBeHidden();
     await rows
       .nth(0)
-      .getByRole('button', {name: /^Revoke /})
+      .getByRole('button', {name: /^Delete /})
       .focus();
     await page.keyboard.press('Enter');
     await expect(dialog.getByRole('definition').last()).toHaveText('Expired 1 Feb');
@@ -621,9 +641,8 @@ test.describe('tokens used, expired and expiring at a fixed time', () => {
       })
       .toBe(true);
     await dialog.hover();
-    await page.mouse.wheel(0, 600);
-    await expect.poll(() => dialog.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
-    await expect(dialog.getByRole('button', {name: 'Revoke token', exact: true})).toBeInViewport({
+    await page.mouse.wheel(0, 2000);
+    await expect(dialog.getByRole('button', {name: 'Delete token', exact: true})).toBeInViewport({
       ratio: 1,
     });
     await expect(dialog.getByRole('button', {name: 'Cancel', exact: true})).toBeInViewport({
@@ -634,21 +653,15 @@ test.describe('tokens used, expired and expiring at a fixed time', () => {
     await page.setViewportSize({width: 320, height: 900});
     const row = rows.filter({hasText: longName});
     await expectNoHorizontalOverflow(page);
-    await row.getByRole('button', {name: /^Revoke /}).focus();
+    await row.getByRole('button', {name: /^Delete /}).focus();
     await page.keyboard.press('Enter');
-    await dialog.getByRole('button', {name: 'Revoke token', exact: true}).click();
-    await expect(toasts(page)).toHaveText(/^Too many requests/);
-    expect(await countAfterToasts(page, page.getByText(/^Too many requests/))).toBe(1);
-    await expect(dialog.getByRole('button', {name: 'Revoke token', exact: true})).toBeEnabled();
-    expect(await countAfterToasts(page, page.getByText(/Couldn't revoke the token/))).toBe(0);
-    revokeFails = 'conflict';
-    await dialog.getByRole('button', {name: 'Revoke token', exact: true}).focus();
+    await dialog.getByRole('button', {name: 'Delete token', exact: true}).focus();
     await page.keyboard.press('Enter');
-    await expect(dialog.getByRole('alert')).toContainText("Couldn't revoke the token");
-    expect(await countAfterToasts(page, page.getByText(/Couldn't revoke the token/))).toBe(1);
+    await expect(failureIn(dialog)).toHaveText("Couldn't delete the token. Try again.");
+    expect(await countAfterToasts(page, page.getByText(/Couldn't delete the token/))).toBe(1);
     await expect(row).toHaveCount(1);
-    revokeFails = null;
-    await dialog.getByRole('button', {name: 'Revoke token', exact: true}).focus();
+    revokeFails = false;
+    await dialog.getByRole('button', {name: 'Try again', exact: true}).focus();
     await page.keyboard.press('Enter');
     await expect(row).toHaveCount(0);
   });
@@ -664,17 +677,17 @@ test('reports a revocation that fails after its confirmation was closed', async 
   });
   await page.goto('/settings/integrations');
   const row = tokenRows(page);
-  await row.getByRole('button', {name: /^Revoke /}).click();
+  await row.getByRole('button', {name: /^Delete /}).click();
   const dialog = revokeDialog(page);
-  await dialog.getByRole('button', {name: 'Revoke token', exact: true}).click();
+  await dialog.getByRole('button', {name: 'Delete token', exact: true}).click();
   try {
-    await expect(dialog.getByRole('button', {name: 'Revoking…', exact: true})).toBeDisabled();
-    await dialog.getByRole('button', {name: 'Close', exact: true}).first().click();
+    await expect(dialog.getByRole('button', {name: 'Deleting…', exact: true})).toBeDisabled();
+    await dialog.getByRole('button', {name: 'Close', exact: true}).click();
     await expect(dialog).toBeHidden();
   } finally {
     release();
   }
-  await expect(toasts(page)).toHaveText("Couldn't revoke the token. Try again.");
-  expect(await countAfterToasts(page, page.getByText(/Couldn't revoke the token/))).toBe(1);
+  await expect(toasts(page)).toHaveText("Couldn't delete the token. Try again.");
+  expect(await countAfterToasts(page, page.getByText(/Couldn't delete the token/))).toBe(1);
   await expect(row).toContainText(tokenMetadata.name);
 });

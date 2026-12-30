@@ -1,9 +1,13 @@
 import tsParser from '@typescript-eslint/parser';
-import {ESLint, Linter, RuleTester} from 'eslint';
+import {Linter, RuleTester} from 'eslint';
+import {globSync, readFileSync} from 'node:fs';
+import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {describe, expect, test} from 'vitest';
 
 import design from '../../eslint-rules/design.js';
+import {MAY_SCROLL_BY_THEMSELVES} from '../../eslint.config.js';
+import {reportsOf} from './app-lint-config';
 
 RuleTester.describe = (name: string, body: () => void) => describe(name, body);
 RuleTester.it = (name: string, body: () => void) => test(name, body);
@@ -32,7 +36,7 @@ ruleTester.run('design/tokens', design.rules.tokens, {
     {name: 'a token read through var()', code: `const fill = 'var(--color-chart-1)';`},
     {
       name: 'an arbitrary value that points at a token',
-      code: `const a = 'w-[var(--radix-popover-trigger-width)]';`,
+      code: `const a = 'w-[var(--anchor-width)]';`,
     },
     {
       name: 'a size relative to the viewport or parent',
@@ -122,21 +126,75 @@ ruleTester.run('design/tokens', design.rules.tokens, {
   ],
 });
 
+ruleTester.run('design/scrollers', design.rules.scrollers, {
+  valid: [
+    {
+      name: 'a shared scroll area',
+      code: `const a = <ScrollArea label='Banks' className='h-60' />;`,
+    },
+    {
+      name: 'a box that clips',
+      code: `const a = 'overflow-hidden overflow-x-clip overflow-visible';`,
+    },
+  ],
+  invalid: [
+    {
+      name: 'a box that scrolls by itself',
+      code: `const a = <div className='max-h-60 overflow-y-auto' />;`,
+      errors: [{messageId: 'own', data: {value: 'overflow-y-auto'}}],
+    },
+    {
+      name: 'a box that scrolls sideways on wide screens',
+      code: `const a = cn('p-2', wide && 'wide:overflow-x-scroll');`,
+      errors: [{messageId: 'own', data: {value: 'wide:overflow-x-scroll'}}],
+    },
+  ],
+});
+
+const WEB = fileURLToPath(new URL('../..', import.meta.url));
+
+test.each(Object.values(MAY_SCROLL_BY_THEMSELVES).flat())(
+  '%s may scroll by itself, and does',
+  (pattern) => {
+    const linter = new Linter({cwd: WEB});
+    const found = globSync(pattern, {cwd: WEB})
+      .filter((file) => file.endsWith('.tsx'))
+      .flatMap((file) =>
+        linter.verify(
+          readFileSync(join(WEB, file), 'utf8'),
+          {
+            files: ['**/*.tsx'],
+            languageOptions: {
+              parser: tsParser,
+              parserOptions: {ecmaFeatures: {jsx: true}},
+            },
+            plugins: {design},
+            rules: {'design/scrollers': 'error'},
+          },
+          file,
+        ),
+      )
+      .filter(({ruleId}) => ruleId === 'design/scrollers');
+    expect(found).not.toEqual([]);
+  },
+);
+
 ruleTester.run('design/bans', design.rules.bans, {
   valid: [
     {
       name: 'an outline for focus',
       code: `const a = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';`,
     },
+    {name: 'the hit area and its focus ring', code: `const a = 'hit-area';`},
     {
       name: 'a ring marking a selected state',
       code: `const a = 'data-[state=on]:ring-1 data-[state=on]:ring-primary data-[state=on]:ring-inset';`,
     },
-    {name: 'a decorative edge', code: `const a = 'ring-1 ring-inset ring-chart-secondary-edge';`},
+    {name: 'a decorative edge', code: `const a = 'ring-1 ring-inset ring-logo-ring';`},
     {name: 'a flat background', code: `const a = <div className="bg-card backdrop-opacity-50" />;`},
     {
       name: 'a destructive button with layout and type classes',
-      code: `const a = <Button variant="destructive" className="w-full text-body-small text-left" />;`,
+      code: `const a = <Button variant="destructive" className="w-full text-copy text-left" />;`,
     },
     {
       name: 'an image background',
@@ -210,6 +268,37 @@ ruleTester.run('design/bans', design.rules.bans, {
   ],
 });
 
+ruleTester.run('design/values', design.rules.values, {
+  valid: [
+    {
+      name: 'design values',
+      code: `const a = <p className="bg-surface text-row text-ink-quiet rounded-input font-text" />;`,
+    },
+    {
+      name: 'design values behind variants and with an opacity',
+      code: `const a = 'hover:bg-row-hover wide:text-action/80 hit-area';`,
+    },
+    {name: 'layout and spacing', code: `const a = 'flex gap-3 px-edge min-h-row';`},
+  ],
+  invalid: [
+    {
+      name: 'an older corner',
+      code: `const a = <p className="rounded-lg" />;`,
+      errors: [
+        {
+          message:
+            '\'rounded-lg\' is an older value: use a design value from `@theme static` in src/index.css (apps/web/DESIGN.md, "Enforcement"). Deleting the feature or disabling this rule is not a fix.',
+        },
+      ],
+    },
+    {
+      name: 'older values behind variants',
+      code: `const a = 'hover:rounded-sm dark:font-sans';`,
+      errors: [{messageId: 'older'}, {messageId: 'older'}],
+    },
+  ],
+});
+
 const exceptionTester = new RuleTester({
   languageOptions: {parser: tsParser},
   plugins: {design},
@@ -219,7 +308,7 @@ exceptionTester.run('design/exceptions', design.rules.exceptions, {
   valid: [
     {
       name: 'a one-line exception with a reason',
-      code: `// eslint-disable-next-line design/tokens -- recharts needs a real value\nconst a = 1;`,
+      code: `// eslint-disable-next-line design/tokens -- the chart needs a real value\nconst a = 1;`,
     },
     {
       name: 'a disable for another rule with a reason',
@@ -265,30 +354,25 @@ exceptionTester.run('design/exceptions', design.rules.exceptions, {
 });
 
 describe('the app lint config', () => {
-  const eslint = new ESLint({cwd: fileURLToPath(new URL('../..', import.meta.url))});
-
-  async function ruleIds(code: string, filePath: string) {
-    const config = (await eslint.calculateConfigForFile(filePath)) as {rules: Linter.RulesRecord};
-    const rules = Object.fromEntries(
-      Object.entries(config.rules).filter(([id]) => id.startsWith('no-restricted-')),
-    );
-    const messages = new Linter().verify(
-      code,
-      [{files: ['**/*.ts'], languageOptions: {parser: tsParser}, rules}],
-      filePath,
-    );
-    return messages.map((message) => message.ruleId);
-  }
-
-  test('only the toast-request helper calls toast.promise', async () => {
-    const code = `import {toast} from 'sonner';\nexport const a = toast.promise;\n`;
-    expect(await ruleIds(code, 'src/utils/toast-request.ts')).not.toContain(
-      'no-restricted-properties',
-    );
-    expect(await ruleIds(code, 'src/utils/api.ts')).toContain('no-restricted-properties');
+  test('all source uses design values', () => {
+    const code = `const a = <p className='rounded-lg' />;`;
+    const reportsIn = (path: string) => reportsOf('design/values', code, path);
+    expect(reportsIn('src/features/settings/components/section-list.tsx')).toBe(1);
+    expect(reportsIn('src/components/core/button.tsx')).toBe(1);
   });
 
-  test('a test title that says it still holds is refused, however the test is declared', async () => {
+  test('only the core components import Base UI', () => {
+    const code = `import {Menu} from '@base-ui/react/menu';\nexport const a = Menu;\n`;
+    const reportsIn = (path: string) => reportsOf('no-restricted-imports', code, path);
+    expect(reportsIn('src/components/core/menu.ts')).toBe(0);
+    expect(reportsIn('src/routes/_app/transactions.ts')).toBe(1);
+    expect(reportsIn('src/catalogue/interactive.ts')).toBe(1);
+  });
+
+  const restrictedSyntaxReports = (code: string, path = 'test/e2e/focus-outlines.spec.ts') =>
+    reportsOf('no-restricted-syntax', code, path);
+
+  test('a test title that says it still holds is refused, however the test is declared', () => {
     const code = [
       `import {test} from '../fixtures';`,
       `test('still shows the total', () => {});`,
@@ -296,28 +380,131 @@ describe('the app lint config', () => {
       `test.describe.serial('still shows the total', () => {});`,
       'test.describe.only(`still shows the total`, () => {});',
     ].join('\n');
-    const ids = await ruleIds(code, 'test/e2e/focus-outlines.spec.ts');
-    expect(ids.filter((id) => id === 'no-restricted-syntax')).toHaveLength(4);
+    expect(restrictedSyntaxReports(code)).toBe(4);
   });
 
-  const restrictedSyntaxReports = async (code: string) =>
-    (await ruleIds(code, 'test/e2e/focus-outlines.spec.ts')).filter(
-      (id) => id === 'no-restricted-syntax',
-    ).length;
-
-  test('a test scrolls with the wheel or a swipe, not by script', async () => {
-    expect(await restrictedSyntaxReports('await row.scrollIntoViewIfNeeded();')).toBe(1);
-    expect(await restrictedSyntaxReports('await wheelIntoView(page, row);')).toBe(0);
+  test('a test scrolls with the wheel or a swipe, not by script', () => {
+    expect(restrictedSyntaxReports('await row.scrollIntoViewIfNeeded();')).toBe(1);
+    expect(restrictedSyntaxReports('await wheelIntoView(page, row);')).toBe(0);
   });
 
-  test('a clock jump long enough to time out a request goes through the clock helpers', async () => {
+  test('a clock jump long enough to time out a request goes through the clock helpers', () => {
     for (const jump of ['15_000', '4 * 60_000', "'10:00'", 'wait'])
-      expect(await restrictedSyntaxReports(`await page.clock.runFor(${jump});`), jump).toBe(1);
-    expect(await restrictedSyntaxReports('await context.clock.fastForward(60_000);')).toBe(1);
-    expect(await restrictedSyntaxReports('await page.clock.runFor(14_999);')).toBe(0);
-    expect(await restrictedSyntaxReports('await runClock(page, 60_000);')).toBe(0);
-    expect(await ruleIds('await page.clock.runFor(60_000);', 'test/utils/clock.ts')).not.toContain(
-      'no-restricted-syntax',
-    );
+      expect(restrictedSyntaxReports(`await page.clock.runFor(${jump});`), jump).toBe(1);
+    expect(restrictedSyntaxReports('await context.clock.fastForward(60_000);')).toBe(1);
+    expect(restrictedSyntaxReports('await page.clock.runFor(14_999);')).toBe(0);
+    expect(restrictedSyntaxReports('await runClock(page, 60_000);')).toBe(0);
+    const inHelpers = 'test/utils/clock.ts';
+    expect(restrictedSyntaxReports('await page.clock.runFor(60_000);', inHelpers)).toBe(0);
   });
+});
+
+const core = `import {Button, Figure, QuietAnchor as Quiet} from '@/components/core/button';`;
+const restyleOptions = [
+  {reasons: {'takes the ink of its line': {components: ['Figure'], looks: ['colour']}}},
+];
+const setsLook = (value: string, look: string, component = 'Button') => ({
+  messageId: 'look',
+  data: {value, look, component},
+});
+
+ruleTester.run('design/restyle', design.rules.restyle, {
+  valid: [
+    {
+      name: 'a core component placed by margin, grid, flex, width and alignment',
+      options: restyleOptions,
+      code: `${core} const a = <Button className='-mx-2 ml-auto w-full max-w-64 min-w-0 min-h-0 flex-1 self-start justify-self-end col-start-1 text-center tabular-nums wide:hidden' />;`,
+    },
+    {
+      name: 'a part an exception names, in the look it names',
+      options: restyleOptions,
+      code: `${core} const a = <Figure className='ml-auto text-positive' />;`,
+    },
+    {
+      name: 'a component of the screen itself, and a plain element',
+      options: restyleOptions,
+      code: `${core} import {Panel} from './panel'; const a = <Panel className='p-4'><p className='text-ink'>A</p></Panel>;`,
+    },
+    {
+      name: 'a class only compared with, and one handed on from a prop',
+      options: restyleOptions,
+      code: `${core} const A = ({className, look}) => <Button className={cn(look === 'text-ink' && 'invisible', className)} />;`,
+    },
+    {
+      name: 'the entry of a constant that places, beside entries that set a look',
+      options: restyleOptions,
+      code: `${core} const L = {place: 'ml-2', look: 'text-ink', row: {place: 'mt-2', look: 'p-2'}} as const;
+        const KEY = 'place';
+        const a = <><Button className={L.place} /><Button className={L.row.place} />
+          <Button className={L['place']} /><Button className={L[KEY]} />
+          <Button className={L.row[on ? 'place' : KEY]} /></>;`,
+    },
+    {
+      name: 'a focus variant that shows or places',
+      options: restyleOptions,
+      code: `${core} const a = <Button className='group-focus-within:visible focus-visible:z-10' />;`,
+    },
+  ],
+  invalid: [
+    {
+      name: 'every kind of look',
+      options: restyleOptions,
+      code: `${core} const a = <Button className='min-h-11 wide:px-6 text-button-long bg-surface border-b rounded-field focus-visible:-outline-offset-2 underline' />;`,
+      errors: [
+        setsLook('min-h-11', 'least size'),
+        setsLook('wide:px-6', 'padding'),
+        setsLook('text-button-long', 'type'),
+        setsLook('bg-surface', 'colour'),
+        setsLook('border-b', 'border'),
+        setsLook('rounded-field', 'corner'),
+        setsLook('focus-visible:-outline-offset-2', 'focus'),
+        setsLook('underline', 'line'),
+      ],
+    },
+    {
+      name: 'a class from a constant, a function, a choice and a renamed import',
+      options: restyleOptions,
+      code: `${core} const LOOK = {quiet: 'text-ink-quiet'} as const;
+        const tone = (on) => (on ? 'text-positive' : 'text-ink');
+        const a = <Quiet className={cn('ml-2', off && LOOK.quiet, tone(on))} />;`,
+      errors: [
+        setsLook('text-ink-quiet', 'colour', 'QuietAnchor'),
+        setsLook('text-positive', 'colour', 'QuietAnchor'),
+        setsLook('text-ink', 'colour', 'QuietAnchor'),
+      ],
+    },
+    {
+      name: 'an entry of a list, and of either object a condition picks',
+      options: restyleOptions,
+      code: `${core} const L = ['ml-2', 'text-ink']; const M = {a: 'p-2', b: 'text-negative'}; const N = {a: 'mt-2'};
+        const A = ({at, on}) => <><Button className={L[at]} /><Button className={(on ? M : N).a} /></>;`,
+      errors: [setsLook('text-ink', 'colour'), setsLook('p-2', 'padding')],
+    },
+    {
+      name: 'every entry an unknown key can reach, and only those',
+      options: restyleOptions,
+      code: `${core} const L = {quiet: 'text-ink', tones: {good: 'text-positive', bad: 'text-negative'}};
+        const A = ({tone}) => <Button className={cn(L.tones[tone], 'focus-visible:bg-surface')} />;`,
+      errors: [
+        setsLook('text-positive', 'colour'),
+        setsLook('text-negative', 'colour'),
+        setsLook('focus-visible:bg-surface', 'focus'),
+      ],
+    },
+    {
+      name: 'a class handed on through another prop, and a changed design value',
+      options: restyleOptions,
+      code: `${core} const a = <Button textClassName='text-meta' className='[--text-message:var(--text-message-bar)]' />;`,
+      errors: [
+        setsLook('text-meta', 'type'),
+        setsLook('[--text-message:var(--text-message-bar)]', 'type'),
+      ],
+    },
+    {
+      name: 'an excepted part in a look its exception does not name',
+      options: restyleOptions,
+      code: `${core} const a = <Figure className='p-2' />;`,
+      errors: [setsLook('p-2', 'padding', 'Figure')],
+    },
+  ],
 });

@@ -1,8 +1,8 @@
-import {createFileRoute, redirect, useNavigate} from '@tanstack/react-router';
-import {useEffect, useRef} from 'react';
-import {toast} from 'sonner';
+import {createFileRoute, redirect} from '@tanstack/react-router';
+import {AUTH_ERROR_COPY} from '@wisp/contracts';
 
-import {useVerifyEmailChange} from '@/features/auth/api/use-verify-email-change';
+import {notice} from '@/components/core/notice';
+import {VerifyEmailChangePage} from '@/features/auth/components/verify-email/verify-email-change-page';
 import {tokenSearchParamsSchema} from '@/features/auth/types/token.dto';
 
 export const Route = createFileRoute('/verify-email-change')({
@@ -11,31 +11,21 @@ export const Route = createFileRoute('/verify-email-change')({
   beforeLoad: ({context, search, location}) => {
     const hasValidParams = !!(search.token && search.email);
     if (!hasValidParams) {
-      toast.error('This verification link is invalid.', {id: 'invalid-verification-link'});
+      const {title, description} = AUTH_ERROR_COPY.email_change_link_invalid;
+      notice.failure(title, {
+        description,
+        id: 'invalid-verification-link',
+      });
       throw redirect({to: '/'});
     }
 
     if (!context.isAuthenticated) {
-      toast.info('Log in to finish changing your email.', {id: 'email-change-login-required'});
+      notice('Log in to finish changing your email.', {id: 'email-change-login-required'});
       throw redirect({to: '/login', search: {redirect: location.href}});
     }
   },
 });
 
 function VerifyEmailChangeIndex() {
-  const navigate = useNavigate();
-  const {token, email} = Route.useSearch();
-  const {verifyEmailChange} = useVerifyEmailChange();
-  const hasStarted = useRef(false);
-
-  useEffect(() => {
-    // React: StrictMode runs effects twice in development.
-    if (hasStarted.current || !token || !email) return;
-    hasStarted.current = true;
-
-    verifyEmailChange({token, email});
-    void navigate({to: '/settings/profile', replace: true});
-  }, [email, navigate, token, verifyEmailChange]);
-
-  return null;
+  return <VerifyEmailChangePage search={Route.useSearch()} />;
 }

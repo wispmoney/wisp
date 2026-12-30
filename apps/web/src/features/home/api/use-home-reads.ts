@@ -1,69 +1,73 @@
-import {queryOptions, useQuery} from '@tanstack/react-query';
-import type {DataCoverage, HomeReadQuery, ScopedSpendingPace, StandsOut} from '@wisp/contracts';
+import {queryOptions, useQuery, useQueryClient} from '@tanstack/react-query';
+import type {ScopedStandsOut} from '@wisp/contracts';
+import {useMemo} from 'react';
 
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
+import {appendBankTransactionFilterParams} from '@/features/banking/api/bank-transaction-filter-params';
+import {FRESHNESS, HOME_REFRESH_INTERVAL_MS} from '@/features/banking/api/refresh-interval';
+import {type ReportChoice, readScoped} from '@/features/banking/api/report-scope';
+import {spendingQueryOptions} from '@/features/banking/api/use-spending-reading';
 import {useTransactionPages} from '@/features/banking/api/use-transaction-pages';
-import {HOME_REFRESH_INTERVAL_MS} from '@/features/dashboard/api/refresh-interval';
-import {api} from '@/utils/api';
+import type {DayRange} from '@/features/banking/utils/report-period';
 
-const POLLING = {
-  refetchInterval: HOME_REFRESH_INTERVAL_MS,
-  staleTime: HOME_REFRESH_INTERVAL_MS,
-  refetchOnReconnect: 'always',
-} as const;
+const WHOLE_MONTH: ReportChoice = {accounts: undefined, period: undefined};
 
-export function useSpendingPace(asOf: string) {
-  const {data, isPending, isError, error, fetchStatus, refetch} = useQuery<ScopedSpendingPace>({
-    queryKey: dashboardQueryKeys.spendingPace(asOf),
-    queryFn: () =>
-      api.get<ScopedSpendingPace>(
-        `/bank-transactions/spending-pace?${new URLSearchParams({asOf} satisfies HomeReadQuery)}`,
-      ),
-    ...POLLING,
+const standsOutQueryOptions = (asOf: string) =>
+  queryOptions({
+    queryKey: dashboardQueryKeys.standsOut(asOf),
+    queryFn: ({client}) =>
+      readScoped<ScopedStandsOut>(client, '/bank-transactions/stands-out', asOf, WHOLE_MONTH),
   });
-  return {data, isPending, isError, error, fetchStatus, refetch};
-}
 
 export function useStandsOut(asOf: string, {enabled}: {enabled: boolean}) {
-  const {data, isError, error, refetch} = useQuery<StandsOut>({
-    queryKey: dashboardQueryKeys.standsOut(asOf),
-    queryFn: () =>
-      api.get<StandsOut>(
-        `/bank-transactions/stands-out?${new URLSearchParams({asOf} satisfies HomeReadQuery)}`,
-      ),
-    enabled,
-    ...POLLING,
-  });
-  return {data, isError, error, refetch};
+  return useQuery({...standsOutQueryOptions(asOf), enabled, ...FRESHNESS});
 }
-
-export const dataCoverageQueryOptions = (asOf: string) =>
-  queryOptions({
-    queryKey: dashboardQueryKeys.coverage(asOf),
-    queryFn: () =>
-      api.get<DataCoverage>(
-        `/bank-connections/coverage?${new URLSearchParams({asOf} satisfies HomeReadQuery)}`,
-      ),
-  });
 
 const LATEST_TRANSACTIONS = 20;
 
-export function useLatestTransactions() {
+type LatestChoice = {days: DayRange; accounts: string[] | undefined};
+
+export function useLatestTransactions({days, accounts}: Partial<LatestChoice> = {}) {
   const query = useTransactionPages(
-    dashboardQueryKeys.recentTransactions,
-    {},
+    [
+      ...dashboardQueryKeys.recentTransactions,
+      days?.from ?? null,
+      days?.to ?? null,
+      accounts ?? null,
+    ],
+    appendBankTransactionFilterParams(new URLSearchParams(), {
+      date: days,
+      bankAccountIds: accounts,
+    }),
     {
       pageSize: LATEST_TRANSACTIONS,
       refetchInterval: HOME_REFRESH_INTERVAL_MS,
       staleTime: HOME_REFRESH_INTERVAL_MS,
     },
   );
+  const page = query.data?.pages[0];
+  const to = days?.to;
   return {
-    data: query.data?.pages[0],
+    data: page,
+    answer: useMemo(() => page && {...page, to}, [page, to]),
+    isPlaceholderData: query.isPlaceholderData,
     isPending: query.isPending,
     isError: query.isError,
     error: query.error,
     fetchStatus: query.fetchStatus,
     refetch: query.refetch,
+  };
+}
+
+export function usePrefetchSpending(today: string) {
+  const queryClient = useQueryClient();
+  return (choice: ReportChoice) => {
+    const readAhead = (accounts: string[] | undefined) => {
+      const options = spendingQueryOptions(today, {accounts, period: choice.period});
+      if (queryClient.getQueryState(options.queryKey)?.data === undefined)
+        void queryClient.prefetchQuery({...options, meta: {background: true}});
+    };
+    readAhead(choice.accounts);
+    if (choice.accounts) readAhead(undefined);
   };
 }

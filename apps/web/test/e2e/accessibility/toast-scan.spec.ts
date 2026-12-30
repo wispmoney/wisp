@@ -1,6 +1,6 @@
 import type {Page} from '@playwright/test';
 
-import {expect, test} from '../../fixtures';
+import {expect, test, transactionsMenu} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {errorReply} from '../../utils/api-mocks';
 import {toasts} from '../../utils/toasts';
@@ -8,8 +8,9 @@ import {toasts} from '../../utils/toasts';
 async function failExport(page: Page) {
   await errorReply(page, '**/bank-transactions/export?**');
   await page.goto('/transactions');
-  await page.getByRole('button', {name: 'More', exact: true}).click();
-  await page.getByRole('menuitem', {name: 'Export this view'}).click();
+  const {open, exportView} = transactionsMenu(page);
+  await open();
+  await exportView.click();
   await expect(toasts(page)).toHaveText("Couldn't export these transactions. Try again.");
 }
 
@@ -41,7 +42,7 @@ test('a toast whose time runs out during a scan stays until the scan ends', asyn
 
 test('a toast with too little contrast fails a scan', async ({page}) => {
   await failExport(page);
-  await page.addStyleTag({content: '[data-sonner-toast] [data-title] {color: #ccc !important}'});
+  await page.addStyleTag({content: '[data-notice] p {color: #444 !important}'});
 
   await expect(expectAccessible(page)).rejects.toThrow('color-contrast');
 });

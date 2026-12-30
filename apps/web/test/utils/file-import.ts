@@ -1,28 +1,29 @@
 import {type Locator, type Page, type Request, type Route, expect} from '@playwright/test';
 import type {
   AddBankImportNeverSentRowsRequest,
-  BankAccount,
   BankConnection,
-  BankImportBanks,
+  BankImportDecidedRow,
+  BankImportDoubtfulCandidate,
   BankImportDoubtfulRow,
   BankImportError,
   BankImportLayout,
   BankImportLayoutError,
+  BankImportLayoutProposal,
   BankImportList,
   BankImportNeverSentRow,
   BankImportPreview,
+  BankImportPreviewRow,
   BankImportSummary,
   ConfirmBankImportLayoutProposalRequest,
   ErrorResponse,
   ResolveBankImportDoubtfulRowRequest,
-  SetBankAccountBalanceRequest,
 } from '@wisp/contracts';
+import {BANK_IMPORT_DROP_LIMITS} from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../data/bank-connection.data';
 import {API_URL} from '../fixtures';
-import {addDataSheet} from '../parts/add-data-sheet';
-import {sidebar} from '../parts/sidebar';
-import {fulfillError, fulfillJson} from './api-mocks';
+import {addDataPage, openStatementStep, reopenStatementStep} from '../parts/add-data-page';
+import {fulfillJson, holdRequests} from './api-mocks';
 import {boxOf} from './layout';
 
 export const TODAY = new Date('2026-11-12T10:00:00+01:00');
@@ -30,7 +31,6 @@ export const CHECKING = MOCK_CONNECTION.bankAccounts[0];
 export const FILE_ACCOUNT_ID = '00000000-0000-4000-8000-000000000401';
 
 export const LAYOUT_ID = '00000000-0000-4000-8000-000000000601';
-export const KNOWN_BANKS = ['ABN AMRO', 'Example Bank', 'ING'];
 export const RESERVED_BANK_NAME =
   "Revolut's own exports already import into your Revolut accounts. Name this bank differently.";
 
@@ -111,9 +111,8 @@ export type ImportApi = {
   added: Set<string>;
   removals: string[];
   proposals: Request[];
+  corrections: Request[];
   confirms: ConfirmBankImportLayoutProposalRequest[];
-  banksReads: number;
-  rejects: string[];
   layouts: BankImportLayout[];
   removed: string[];
 };
@@ -123,12 +122,37 @@ export type UploadAnswer = ((route: Route, api: ImportApi) => Promise<void>) & {
   summary?: BankImportSummary;
 };
 
-export function previewOf(summary: BankImportSummary = importSummary()): BankImportPreview {
+const FEW = 50;
+
+function previewOf(summary: BankImportSummary = importSummary()): BankImportPreview {
   const count = summary.accounts.length;
   const share = (total: number, index: number) =>
     Math.floor(total / count) + (index === 0 ? total % count : 0);
   const {rowsAdded, rowsAlreadyPresent, rowsDoubtful, rowsNotInBank} = summary;
+  const isPossible =
+    rowsAdded + rowsAlreadyPresent + rowsDoubtful + rowsNotInBank <=
+    BANK_IMPORT_DROP_LIMITS.MAX_ROWS_PER_DROP;
+  const rowsOf = (outcome: BankImportPreviewRow['outcome'], total: number) =>
+    summary.accounts.flatMap(({currency}, account) =>
+      Array.from(
+        {length: Math.min(share(total, account), isPossible ? Infinity : FEW)},
+        (_, index): BankImportPreviewRow => ({
+          date: summary.dateTo,
+          name: `Example payment ${index + 1}`,
+          amount: `-${index + 1}.50`,
+          currency,
+          account,
+          outcome,
+        }),
+      ),
+    );
   return {
+    rows: [
+      ...rowsOf('add', rowsAdded),
+      ...rowsOf('already_present', rowsAlreadyPresent),
+      ...rowsOf('doubtful', rowsDoubtful),
+      ...rowsOf('not_in_bank', rowsNotInBank),
+    ],
     rowCount: summary.rowsParsed,
     rowsAdded,
     rowsAlreadyPresent,
@@ -170,27 +194,31 @@ export async function mockFileImport(
   {
     imports = [],
     uploads = [],
+    previewRows,
     doubtfulRows = [],
+    decidedRows = [],
     neverSentRows = [],
     holdAdd,
     failAdds = {},
     mapper = false,
     proposals = [],
+    corrections = [],
     layouts = [],
-    banks = KNOWN_BANKS,
-    banksFailures = 0,
+    confirmRefusals = [],
   }: {
     imports?: BankImportSummary[];
     uploads?: UploadAnswer[];
+    previewRows?: BankImportPreviewRow[];
     doubtfulRows?: BankImportDoubtfulRow[];
+    decidedRows?: readonly BankImportDecidedRow[];
     neverSentRows?: BankImportNeverSentRow[];
     holdAdd?: () => Promise<void>;
     failAdds?: Record<number, number>;
     mapper?: boolean;
     proposals?: ((route: Route) => Promise<void>)[];
+    corrections?: ((route: Route) => Promise<void>)[];
     layouts?: BankImportLayout[];
-    banks?: string[];
-    banksFailures?: number;
+    confirmRefusals?: ((route: Route) => Promise<void>)[];
   } = {},
 ) {
   const api: ImportApi = {
@@ -203,9 +231,8 @@ export async function mockFileImport(
     neverSentReads: 0,
     removals: [],
     proposals: [],
+    corrections: [],
     confirms: [],
-    banksReads: 0,
-    rejects: [],
     layouts: [...layouts],
     removed: [],
   };
@@ -222,16 +249,38 @@ export async function mockFileImport(
     api.previews.push(route.request());
     const answer = uploads[0];
     if (!answer) throw new Error('Unexpected preview');
-    if (!answer.refusal) return fulfillJson<BankImportPreview>(route, previewOf(answer.summary));
+    if (!answer.refusal) {
+      const preview = previewOf(answer.summary);
+      return fulfillJson<BankImportPreview>(route, {...preview, rows: previewRows ?? preview.rows});
+    }
     uploads.shift();
     await answer(route, api);
   });
+  const decided = [...decidedRows];
   await page.route(`${API_URL}/bank-imports/*/doubtful-rows`, (route) =>
-    fulfillJson<BankImportDoubtfulRow[]>(route, doubtfulRows),
+    fulfillJson<BankImportDoubtfulRow[]>(
+      route,
+      doubtfulRows.filter(({id}) => !decided.some((row) => row.id === id)),
+    ),
   );
   await page.route(`${API_URL}/bank-imports/*/doubtful-rows/*/resolve`, (route) => {
     const request = route.request().postDataJSON() as ResolveBankImportDoubtfulRowRequest;
     api.resolves.push(request);
+    const rowId = new URL(route.request().url()).pathname.split('/').slice(-2)[0];
+    const {id, bankAccountId, row, candidates} = doubtfulRows.find((one) => one.id === rowId)!;
+    const kept: BankImportDoubtfulCandidate = {
+      id: crypto.randomUUID(),
+      transactionDate: null,
+      bookingDate: row.bookingDate,
+      valueDate: row.valueDate,
+      amount: row.amount,
+      currency: row.currency,
+      displayDescription: row.description ?? '',
+      counterpartyName: row.counterpartyName,
+    };
+    const matched = candidates.find((one) => one.id === request.transactionId) ?? null;
+    const transaction = request.decision === 'new' ? kept : matched;
+    decided.push({id, bankAccountId, row, decision: request.decision, transaction});
     const [current] = api.imports;
     const next = {
       ...current,
@@ -242,6 +291,9 @@ export async function mockFileImport(
     api.imports = [next, ...api.imports.slice(1)];
     return fulfillJson<BankImportSummary>(route, next);
   });
+  await page.route(`${API_URL}/bank-imports/*/decided-rows`, (route) =>
+    fulfillJson<BankImportDecidedRow[]>(route, decided),
+  );
   await page.route(`${API_URL}/bank-imports/*/never-sent-rows`, (route) => {
     api.neverSentReads += 1;
     return fulfillJson<BankImportNeverSentRow[]>(
@@ -276,12 +328,17 @@ export async function mockFileImport(
     if (!answer) throw new Error('Unexpected proposal');
     await answer(route);
   });
-  const confirmed = new Set<string>();
-  const proposalOf = (route: Route) =>
-    new URL(route.request().url()).pathname.split('/').slice(-2)[0];
-  await page.route(`${API_URL}/bank-imports/layout-proposals/*/confirm`, (route) => {
+  await page.route(`${API_URL}/bank-imports/layout-proposals/*/correct`, async (route) => {
+    api.corrections.push(route.request());
+    const answer = corrections.shift();
+    if (!answer) throw new Error('Unexpected correction');
+    await answer(route);
+  });
+  await page.route(`${API_URL}/bank-imports/layout-proposals/*/confirm`, async (route) => {
     const request = route.request().postDataJSON() as ConfirmBankImportLayoutProposalRequest;
     api.confirms.push(request);
+    const refusal = confirmRefusals.shift();
+    if (refusal) return refusal(route);
     if (request.bankName.trim().toLowerCase() === 'revolut')
       return fulfillJson<BankImportLayoutError>(
         route,
@@ -290,28 +347,11 @@ export async function mockFileImport(
       );
     const layout = {id: LAYOUT_ID, bankName: request.bankName, createdAt: TODAY.toISOString()};
     api.layouts = [layout, ...api.layouts];
-    confirmed.add(proposalOf(route));
     return fulfillJson<BankImportLayout>(route, layout, 201);
-  });
-  await page.route(`${API_URL}/bank-imports/layout-proposals/*/reject`, (route) => {
-    const segments = new URL(route.request().url()).pathname.split('/');
-    api.rejects.push(segments[segments.length - 2]);
-    return route.fulfill({status: 204});
   });
   await page.route(`${API_URL}/bank-imports/layouts`, (route) =>
     fulfillJson<BankImportLayout[]>(route, api.layouts),
   );
-  let banksFailed = 0;
-  await page.route(`${API_URL}/bank-imports/layout-proposals/*/banks`, (route) => {
-    if (route.request().resourceType() === 'document') return route.continue();
-    api.banksReads += 1;
-    if (confirmed.has(proposalOf(route))) return fulfillError(route, 409, 'Conflict');
-    if (banksFailed < banksFailures) {
-      banksFailed += 1;
-      return fulfillError(route, 429, 'Too Many Requests');
-    }
-    return fulfillJson<BankImportBanks>(route, {banks});
-  });
   await page.route(`${API_URL}/bank-imports/layouts/*`, (route) => {
     const id = new URL(route.request().url()).pathname.split('/').pop()!;
     api.removed.push(id);
@@ -326,35 +366,6 @@ export async function mockFileImport(
     return route.fulfill({status: 204});
   });
   return api;
-}
-
-export async function mockSetBalance(
-  page: Page,
-  onSaved: (account: BankConnection['bankAccounts'][number]) => void,
-  hold?: Promise<void>,
-) {
-  const amounts: string[] = [];
-  await page.route(`${API_URL}/bank-connections/*/accounts/*/balance`, async (route) => {
-    const {amount} = route.request().postDataJSON() as SetBankAccountBalanceRequest;
-    amounts.push(amount);
-    const [accountId] = new URL(route.request().url()).pathname.split('/').slice(-2);
-    expect(route.request().method()).toBe('PUT');
-    expect(new URL(route.request().url()).pathname).toBe(
-      `/bank-connections/${IMPORTED_FILES.id}/accounts/${accountId}/balance`,
-    );
-    await hold;
-    const account = {
-      ...IMPORTED_FILES.bankAccounts[0],
-      id: accountId,
-      currentBalanceAmount: `${amount}000000`,
-      balanceUpdatedAt: '2026-11-12T00:00:00.000Z',
-      balanceSource: 'stated' as const,
-      balanceSourceDate: '2026-11-12',
-    };
-    onSaved(account);
-    await fulfillJson<BankAccount>(route, account);
-  });
-  return amounts;
 }
 
 export const created = (summary: BankImportSummary): UploadAnswer =>
@@ -380,20 +391,36 @@ export const refused = (
 
 export async function importFound(dialog: Locator) {
   await expect(dialog.getByRole('heading', {name: 'Check before you import'})).toBeVisible();
-  await dialog.getByRole('button', {name: /^Import [\d,]+ transactions?$/}).click();
+  await dialog
+    .getByRole('button', {name: /^Import ([\d,]+ transactions?|this file|these files)$/})
+    .click();
 }
 
 export async function expectCurrencyInside(field: Locator, currency: string) {
   const suffix = field.locator('xpath=..').getByText(currency, {exact: true});
   await expect(suffix).toBeVisible();
-  await expect(field).toHaveAccessibleDescription(new RegExp(`^${currency} `));
-  const [box, suffixBox, paddingRight] = await Promise.all([
+  await expect(field).toHaveAccessibleName(new RegExp(` ${currency}$`));
+  const [frame, input, unit] = await Promise.all([
+    boxOf(field.locator('xpath=..')),
     boxOf(field),
     boxOf(suffix),
-    field.evaluate((element) => parseFloat(getComputedStyle(element).paddingRight)),
   ]);
-  expect(suffixBox.x + suffixBox.width).toBeLessThanOrEqual(box.x + box.width);
-  expect(box.x + box.width - paddingRight).toBeLessThanOrEqual(suffixBox.x);
+  expect(input.x + input.width).toBeLessThanOrEqual(unit.x);
+  expect(unit.x + unit.width).toBeLessThanOrEqual(frame.x + frame.width);
+}
+
+export async function holdUploads(page: Page, then?: (route: Route) => Promise<void>) {
+  const uploads: Request[] = [];
+  page.on('request', (request) => {
+    if (request.url() === `${API_URL}/bank-imports` && request.method() === 'POST')
+      uploads.push(request);
+  });
+  const release = await holdRequests(page, `${API_URL}/bank-imports`, {
+    method: 'POST',
+    times: 1,
+    then,
+  });
+  return {release, uploads};
 }
 
 export function sentForm(request: Request) {
@@ -406,30 +433,27 @@ export function sentForm(request: Request) {
 }
 
 export async function pickAnotherBank(sheet: Locator) {
-  await expect(sheet.getByRole('heading', {name: 'Which bank is the file from?'})).toBeVisible();
-  await sheet.getByRole('button', {name: /^Another bank/}).click();
-  await expect(sheet.getByRole('heading', {name: 'Import a file'})).toBeVisible();
+  await expect(sheet.getByRole('heading', {name: 'Find your bank'})).toBeVisible();
+  await sheet.getByRole('option', {name: 'Another bank'}).click();
+  await expect(sheet.getByRole('heading', {name: 'Get your file from your bank'})).toBeVisible();
 }
 
-export async function openImportFromAddData(page: Page) {
-  await sidebar(page).addData.click();
-  const sheet = addDataSheet(page).root;
-  await sheet.getByRole('button', {name: /^Import a statement file/}).click();
-  await pickAnotherBank(sheet);
-  return sheet;
-}
+export const proposed =
+  (proposal: BankImportLayoutProposal, hold?: Promise<void>) => async (route: Route) => {
+    await hold;
+    await fulfillJson<BankImportLayoutProposal>(route, proposal, 201);
+  };
 
 export async function openImport(page: Page) {
-  await sidebar(page).addData.click();
-  const sheet = addDataSheet(page).root;
-  await sheet.getByRole('button', {name: /^Import a statement file/}).click();
+  await openStatementStep(page);
+  const {root: sheet} = addDataPage(page);
   await pickAnotherBank(sheet);
   return sheet;
 }
 
 export async function reopenImport(page: Page) {
-  await sidebar(page).addData.click();
-  return addDataSheet(page).root;
+  await reopenStatementStep(page);
+  return addDataPage(page).root;
 }
 
 export async function expectInsideViewport(page: Page, locator: ReturnType<Page['locator']>) {

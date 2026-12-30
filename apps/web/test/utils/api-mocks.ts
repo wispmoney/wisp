@@ -1,19 +1,12 @@
+import {type APIResponse, type BrowserContext, Page, type Request, Route} from '@playwright/test';
 import {
-  type APIResponse,
-  type BrowserContext,
-  Locator,
-  Page,
-  type Request,
-  Route,
-  expect,
-} from '@playwright/test';
-import {
+  type BankAccount,
   type BankAccountJoinCandidate,
   type BankAccountJoinUndoError,
   type BankConnection,
+  type BankConnectionAspsp,
   type BankImportError,
   type BankSyncRun,
-  type BankTransactionBreakdown,
   type BankTransactionDayTotals,
   type BankTransactionReviewCounts,
   type BankTransactionTotals,
@@ -25,13 +18,11 @@ import {
   INVALID_REQUEST_MESSAGE,
   type InvalidRequestError,
   REPORTING_CURRENCIES,
-  type RecurringChanges,
   type ReportingCurrency,
   type ScopedBankBalanceTrend,
   type ScopedBankTransactionBreakdown,
   type ScopedBankTransactionCashFlow,
   type ScopedMerchantRanking,
-  type ScopedOneOffPurchases,
   type ScopedPeriodSpending,
   type ScopedRecurringSeriesLists,
   type ScopedSpendingPace,
@@ -41,8 +32,7 @@ import {
 } from '@wisp/contracts';
 
 import {successfulBankRefresh} from '../data/bank-sync-run.data';
-import {reportScope} from '../data/report-scope.data';
-import {countAfterToasts, toasts} from './toasts';
+import {askedPeriod, reportScope} from '../data/report-scope.data';
 
 export type MockScope = Page | BrowserContext;
 type ErrorBody =
@@ -117,12 +107,42 @@ export function loseConnection(
   return routeMatching(scope, url, match, (route) => route.abort(error));
 }
 
+export async function loseReplies(
+  scope: MockScope,
+  url: MockUrl,
+  {arrives = true, ...match}: MockMatch & {arrives?: boolean} = {},
+) {
+  const lost: Request[] = [];
+  await routeMatching(scope, url, match, async (route) => {
+    if (arrives) await route.fetch();
+    lost.push(route.request());
+    await route.abort('internetdisconnected');
+  });
+  return lost;
+}
+
 export function failChunkLoad(
   scope: MockScope,
   url: MockUrl,
   {status = 404, ...match}: MockMatch & {status?: number} = {},
 ) {
   return routeMatching(scope, url, match, (route) => route.fulfill({status, body: ''}));
+}
+
+export async function pageCodeThrows(
+  page: Page,
+  url: MockUrl,
+  error = "new Error('Example page error')",
+) {
+  const mended = 'test-page-code-mended';
+  await routeMatching(page, url, {}, async (route) => {
+    const response = await route.fetch();
+    const code = await response.text();
+    // Safari: a reload may run its stored copy of a module without asking for the file again.
+    const body = `if (!sessionStorage.getItem('${mended}')) throw ${error};\n${code}`;
+    await route.fulfill({response, body});
+  });
+  return () => page.evaluate((key) => sessionStorage.setItem(key, 'yes'), mended);
 }
 
 export function slowReplies(scope: MockScope, url: MockUrl, ms: number, match: MockMatch = {}) {
@@ -155,6 +175,23 @@ export async function holdRequests(
   return Object.assign(() => release(), {held});
 }
 
+export async function staggerHome(page: Page, answers: [string, number][]) {
+  const state = {pending: 0};
+  const releases: (() => void)[] = [];
+  for (const [url, delay] of answers)
+    releases.push(
+      await holdRequests(page, url, {
+        then: async (route) => {
+          state.pending++;
+          await new Promise((resolve) => setTimeout(resolve, delay));
+          await route.fallback();
+          state.pending--;
+        },
+      }),
+    );
+  return {state, release: () => releases.forEach((release) => release())};
+}
+
 type StateRoute = (
   scope: MockScope,
   url: MockUrl,
@@ -167,7 +204,6 @@ const stateRoute: StateRoute = (scope, url, handler, match = {}) =>
 
 export const bankProvider: StateRoute = stateRoute;
 export const bankSync: StateRoute = stateRoute;
-export const removedByLaterSync: StateRoute = stateRoute;
 export const aiReply: StateRoute = stateRoute;
 export const worstCaseReply: StateRoute = stateRoute;
 export const stackSetting: StateRoute = stateRoute;
@@ -209,40 +245,19 @@ export async function failLaterPages(
   url: string,
   isLater: (params: URLSearchParams) => string | null,
 ) {
-  const state = {failing: true, pages: [] as string[]};
-  await page.route(url, (route) => {
+  const state = {failing: true, pages: [] as string[], answer: Promise.resolve()};
+  await page.route(url, async (route) => {
     const request = route.request();
     const later = ['fetch', 'xhr'].includes(request.resourceType())
       ? isLater(new URL(request.url()).searchParams)
       : null;
     if (later === null) return route.fallback();
     state.pages.push(later);
+    await state.answer;
     if (state.failing) return fulfillJson<ErrorResponse>(route, TOO_MANY_REQUESTS, 429);
     return route.fallback();
   });
   return state;
-}
-
-export async function expectFailedPageRetried(
-  scope: Locator,
-  rows: Locator,
-  later: Awaited<ReturnType<typeof failLaterPages>>,
-  {loaded, after}: {loaded: number; after: number},
-) {
-  await expect(rows).toHaveCount(loaded);
-  await scope.getByRole('button', {name: 'Load more'}).click();
-  const toast = toasts(scope.page()).filter({hasText: "Couldn't load more."});
-  await expect(toast).toContainText('Too many requests. Try again in about 30 seconds.');
-  expect(await countAfterToasts(scope.page(), scope.page().getByText(/Too many requests/))).toBe(1);
-  await expect(rows).toHaveCount(loaded);
-  await expect(scope.getByRole('button', {name: 'Load more'})).toBeVisible();
-  expect(new Set(later.pages).size).toBe(1);
-
-  later.failing = false;
-  await toast.getByRole('button', {name: 'Try again'}).click();
-  await expect(rows).toHaveCount(after);
-  await expect(toast).toBeHidden();
-  expect(new Set(later.pages).size).toBe(1);
 }
 
 export const FILE_IMPORT_OFF: ErrorResponse = {statusCode: 404, message: 'Not Found'};
@@ -297,8 +312,21 @@ export function transformBankConnections(
 ) {
   return routeBankConnectionsApi(page, async (route) => {
     const response = await route.fetch();
+    if (!response.ok()) return route.fulfill({response});
     const connections = (await response.json()) as BankConnection[];
     await fulfillJson<BankConnection[]>(route, transform(connections), response);
+  });
+}
+
+export function transformSavedAccount(
+  page: Page,
+  transform: (account: BankAccount) => BankAccount,
+) {
+  const url = /\/bank-connections\/[^/]+\/accounts\/[^/]+$/;
+  return routeMatching(page, url, {method: 'PATCH'}, async (route) => {
+    const response = await route.fetch();
+    const account = (await response.json()) as BankAccount;
+    await fulfillJson<BankAccount>(route, transform(account), response);
   });
 }
 
@@ -311,6 +339,7 @@ export const EMPTY_REVIEW_COUNTS: BankTransactionReviewCounts = {
   waiting: 0,
   waitingUntil: null,
   waitingLast: null,
+  uncategorizedNewestAt: null,
 };
 
 export const SETTLED_REPORTING_CURRENCY: ReportingCurrency = {
@@ -327,6 +356,7 @@ export const SETTLED_REPORTING_CURRENCY: ReportingCurrency = {
 export async function mockEmptyHome(page: Page) {
   await mockApi<ReportingCurrency>(page, '**/reporting-currency', SETTLED_REPORTING_CURRENCY);
   await mockApi<null>(page, '**/bank-transactions/*/recurring?**', null);
+  await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', []);
   const chart = (route: Route) => {
     const params = new URL(route.request().url()).searchParams;
     return {
@@ -340,16 +370,12 @@ export async function mockEmptyHome(page: Page) {
     fulfillJson<ScopedBankTransactionCashFlow>(route, chart(route)),
   );
   await page.route('**/bank-transactions/balance-trend?**', (route) =>
-    fulfillJson<ScopedBankBalanceTrend>(route, chart(route)),
+    fulfillJson<ScopedBankBalanceTrend>(route, {...chart(route), knownDays: null}),
   );
   await page.route('**/bank-transactions/breakdown?**', (route) => {
     const params = new URL(route.request().url()).searchParams;
-    const by = params.get('by') as BankTransactionBreakdown['by'];
-    const {scope, ...breakdown} = {...chart(route), by};
-    return fulfillJson<BankTransactionBreakdown | ScopedBankTransactionBreakdown>(
-      route,
-      by === 'allCategories' ? breakdown : {...breakdown, scope},
-    );
+    const by = params.get('by') as ScopedBankTransactionBreakdown['by'];
+    return fulfillJson<ScopedBankTransactionBreakdown>(route, {...chart(route), by});
   });
   await mockApi<BankTransactionReviewCounts>(
     page,
@@ -358,10 +384,10 @@ export async function mockEmptyHome(page: Page) {
   );
   await page.route('**/tags/spending?**', (route) => {
     const params = new URL(route.request().url()).searchParams;
-    const start = params.get('period') ?? '';
+    const {interval, period: start} = askedPeriod(params);
     return fulfillJson<ScopedTagSpending>(route, {
       baseCurrency: 'EUR',
-      interval: params.get('interval') as ScopedTagSpending['interval'],
+      interval,
       start,
       end: start,
       through: null,
@@ -385,10 +411,10 @@ export async function mockEmptyHome(page: Page) {
   });
   await page.route('**/bank-transactions/period-spending?**', (route) => {
     const params = new URL(route.request().url()).searchParams;
-    const start = params.get('period') ?? '';
+    const {interval, period: start} = askedPeriod(params);
     return fulfillJson<ScopedPeriodSpending>(route, {
       baseCurrency: null,
-      interval: params.get('interval') as ScopedPeriodSpending['interval'],
+      interval,
       start,
       end: start,
       through: null,
@@ -402,25 +428,6 @@ export async function mockEmptyHome(page: Page) {
       scope: reportScope(start, null),
     });
   });
-  await page.route('**/bank-transactions/one-off-purchases?**', (route) => {
-    const params = new URL(route.request().url()).searchParams;
-    const start = params.get('period') ?? '';
-    return fulfillJson<ScopedOneOffPurchases>(route, {
-      baseCurrency: 'EUR',
-      interval: params.get('interval') as ScopedOneOffPurchases['interval'],
-      start,
-      end: start,
-      through: start,
-      purchases: [],
-      scope: reportScope(start, start),
-    });
-  });
-  await page.route('**/recurring-series/changes?**', (route) =>
-    fulfillJson<RecurringChanges>(route, {
-      month: new URL(route.request().url()).searchParams.get('month') ?? '',
-      changes: [],
-    }),
-  );
   const monthOf = (route: Route) => {
     const month = (new URL(route.request().url()).searchParams.get('asOf') ?? '').slice(0, 7);
     const days = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0));
@@ -439,9 +446,12 @@ export async function mockEmptyHome(page: Page) {
       lastCoveredDay: null,
       daily: [],
       uncovered: [],
-      spending: '0.00',
-      income: '0.00',
+      spending: null,
+      income: null,
       excluded: {missingBaseAmount: 0},
+      firstDate: null,
+      categories: [],
+      incomeDays: [],
       usual: null,
       comparisons: {previous: null, lastYear: null},
       scope: reportScope(start, null),
@@ -477,10 +487,11 @@ export async function mockEmptyHome(page: Page) {
   await mockMerchantRanking(page);
 }
 
-export function mockEmptyRecurringLists(page: Page) {
+function mockEmptyRecurringLists(page: Page) {
   const empty = {
     series: [],
     monthlyTotal: '0.00',
+    yearlyTotal: '0.00',
     unconvertedCount: 0,
     thisMonth: {month: '', paid: '0.00', remaining: '0.00'},
     nextMonth: {month: '', remaining: '0.00'},
@@ -493,13 +504,13 @@ export function mockEmptyRecurringLists(page: Page) {
   });
 }
 
-export function mockMerchantRanking(page: Page) {
+function mockMerchantRanking(page: Page) {
   return page.route('**/merchants/ranking?**', (route) => {
     const params = new URL(route.request().url()).searchParams;
-    const period = params.get('period') ?? '';
+    const {interval, period} = askedPeriod(params);
     return fulfillJson<ScopedMerchantRanking>(route, {
       baseCurrency: null,
-      interval: params.get('interval') as ScopedMerchantRanking['interval'],
+      interval,
       start: period,
       end: period,
       through: period,

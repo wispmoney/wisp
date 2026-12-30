@@ -25,7 +25,21 @@ export type AccountImportCoverage = {
 	bankAccountId: BankAccount['id'];
 	through: string | null;
 	gaps: Array<{from: string; to: string}>;
+	files: Array<{from: string; to: string}>;
+	olderFrom: string | null;
 };
+
+export type BankBalanceUse = 'restarts' | 'confirms';
+
+export type CoveredPeriod = {
+	from: string;
+	through: string;
+	firstPayment: string | null;
+	opening: string | null;
+	stated: {day: string; amount: string; byBank?: BankBalanceUse} | null;
+};
+
+export type StatementCoverage = CoveredPeriod & {bankAccountId: BankAccount['id']};
 
 export interface ImportedRowRecords {
 	findKeptByOwner(
@@ -58,6 +72,7 @@ export interface ImportedRowRecords {
 		bankAccountId: BankAccount['id'],
 	): Promise<StatementClosingBalance | null>;
 	findImportCoverage(manager: EntityManager, ownerId: Account['id']): Promise<AccountImportCoverage[]>;
+	findStatementCoverage(manager: EntityManager, ownerId: Account['id']): Promise<StatementCoverage[]>;
 	findAccountsWithClosingBalances(
 		manager: EntityManager,
 		ownerId: Account['id'],

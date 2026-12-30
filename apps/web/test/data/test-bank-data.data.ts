@@ -16,6 +16,9 @@ export const shopRow = (
   ...overrides,
 });
 
+export const paying = (description: string, amount: string) =>
+  shopRow(0, '2026-11-01', {description, amount});
+
 const historyDate = (index: number) => {
   if (index < 2) return '2026-11-10';
   if (index < 4) return '2026-11-09';
@@ -35,7 +38,3 @@ const historyState = (index: number): Partial<TestBankTransactionInput> => {
 
 export const history = () =>
   Array.from({length: 120}, (_, index) => shopRow(index, historyDate(index), historyState(index)));
-
-export const HISTORY_TOTALS =
-  'All dates 120 transactions Spent €1,190.00 Income +€25.00 Net -€1,165.00';
-export const SHOPPING_TOTALS = 'All dates 40 transactions Spent €400.00 Income €0.00 Net -€400.00';

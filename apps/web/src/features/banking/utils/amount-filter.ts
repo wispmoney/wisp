@@ -1,4 +1,4 @@
-import {formatMoney, formatWholeMoney} from '@/features/dashboard/utils/money';
+import {formatTypedAmount} from '@/utils/money';
 
 import {type BankTransactionFilterParams, isAmountBound} from '../types/bank-transaction';
 
@@ -6,12 +6,8 @@ export type AmountRange = NonNullable<BankTransactionFilterParams['amount']>;
 
 type Money = (bound: string) => string;
 
-export function formatAmountBound(bound: string, currency: string | null | undefined) {
-  const value = Number(bound);
-  return Number.isInteger(value)
-    ? formatWholeMoney(value, currency ?? null)
-    : formatMoney(value, currency ?? null);
-}
+const formatAmountBound = (bound: string, currency: string | null | undefined) =>
+  formatTypedAmount(Number(bound), currency ?? null);
 
 export function toAmountBound(text: string) {
   const typed = text.trim().replace(',', '.');
@@ -37,10 +33,12 @@ export const AMOUNT_FILTER_PRESETS: readonly {
 const sameBound = (a: string | undefined, b: string | undefined) =>
   a === undefined || b === undefined ? a === b : Number(a) === Number(b);
 
-export const sameAmountRange = (a: AmountRange, b: AmountRange) =>
+const sameAmountRange = (a: AmountRange, b: AmountRange) =>
   sameBound(a.min, b.min) && sameBound(a.max, b.max);
 
-export const amountPresetOf = (range: AmountRange) =>
+export const isExactAmount = ({min, max}: AmountRange) => min !== undefined && sameBound(min, max);
+
+const amountPresetOf = (range: AmountRange) =>
   AMOUNT_FILTER_PRESETS.find((preset) => sameAmountRange(preset.range, range));
 
 export function amountFilterLabel(range: AmountRange, currency: string | null | undefined) {
@@ -48,6 +46,7 @@ export function amountFilterLabel(range: AmountRange, currency: string | null | 
   const preset = amountPresetOf(range);
   if (preset) return preset.label(money);
   const {min, max} = range;
+  if (min !== undefined && isExactAmount(range)) return money(min);
   if (min !== undefined && max !== undefined) return `${money(min)} – ${money(max)}`;
   if (min !== undefined) return `At least ${money(min)}`;
   return max === undefined ? '' : `At most ${money(max)}`;

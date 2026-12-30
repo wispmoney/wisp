@@ -15,7 +15,7 @@ import {bankingRepositories} from '../../utils/banking-repositories';
 import {listenOnLoopback} from '../../utils/http-server';
 import {runJob} from '../../utils/job-utils';
 import {deleteStoredRow} from '../../utils/named-rows';
-import {aroundQuery} from '../../utils/query-utils';
+import {aroundQuery, queriesWith} from '../../utils/query-utils';
 import {
 	AS_OF,
 	bill,
@@ -133,6 +133,9 @@ describe('Recurring detection snapshot', () => {
 		};
 		expect(payload.series.length).toBeGreaterThan(0);
 		expect(payload.pairs).toHaveLength(1);
+		const [{id: bankAccountId}] = owner.bankAccounts;
+		for (const {series} of [before.expenses, before.income])
+			for (const entry of series) expect(entry).toMatchObject({bankAccountId});
 		for (const entry of [...payload.series, ...payload.pairs.map(({joined}) => joined)]) {
 			expect(entry).not.toHaveProperty('monthlyEquivalent');
 			expect(entry).not.toHaveProperty('status');
@@ -142,8 +145,18 @@ describe('Recurring detection snapshot', () => {
 		expect(JSON.parse(JSON.stringify(await restarted.list(account, AS_OF)))).toEqual(before);
 		expect(await storedDetection(owner.id)).toBe(stored);
 
-		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": an earlier release stored this snapshot, and no writer stores its rules version now.
-		await snapshots().update({accountId: owner.id}, {rulesVersion: 'older-rules', payload: {series: []}});
+		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": an earlier release stored this snapshot, without the account, and no writer stores its rules version now.
+		const withoutAccount = ({bankAccountId: _, ...entry}: Record<string, unknown>) => entry;
+		await snapshots().update(
+			{accountId: owner.id},
+			{
+				rulesVersion: '19',
+				payload: {
+					series: payload.series.map(withoutAccount),
+					pairs: payload.pairs.map((pair) => ({...pair, joined: withoutAccount(pair.joined)})),
+				},
+			},
+		);
 		expect(await owner.lists()).toEqual(before);
 		expect(await snapshots().findOneByOrFail({accountId: owner.id})).toMatchObject({
 			rulesVersion: RECURRING_DETECTION_RULES_VERSION,
@@ -196,6 +209,49 @@ describe('Recurring detection snapshot', () => {
 			releaseFollowers();
 			await Promise.allSettled(pending);
 		}
+	});
+
+	it("says which rows of a page belong to a recurring payment with one read of the stored detection, whatever the page size, leaves out what a detection wouldn't count, and never detects for it", async () => {
+		const owner = await createRecurringOwner([
+			...monthly('16', '-7.00', 'Example Cache Bill'),
+			...monthly('17', '-9.00', 'Example Storage Bill'),
+		]);
+		const [{key}] = await owner.named('Example Cache Bill');
+		await owner.hide(key).expect(204);
+		const reads = queriesWith('recurring_');
+
+		for (const [pageSize, shown] of [
+			[5, 3],
+			[50, 6],
+		]) {
+			reads.length = 0;
+			expect(await owner.recurringRows(pageSize)).toHaveLength(shown);
+			expect(reads).toHaveLength(1);
+		}
+		const stored = await snapshots().findOneByOrFail({accountId: owner.id});
+		await bankingRepositories().transactionRows.update({id: owner.ids[0]}, {amount: '-8.00'});
+		const shown = await owner.recurringRows();
+		expect(shown).toHaveLength(6);
+		await bankingRepositories().transactionRows.update({id: shown[0]}, {ownTransferEvidence: 'IBAN'});
+		await bankingRepositories().transactionRows.update({id: shown[1]}, {leftOutOfTotals: true});
+		expect(await owner.recurringRows()).toEqual(shown.slice(2));
+		expect(await snapshots().findOneByOrFail({accountId: owner.id})).toEqual(stored);
+	});
+
+	it('says no row belongs to a recurring payment before a detection is stored or when other rules made it, and says so for a row in the answer that takes it out of the totals', async () => {
+		const owner = await createRecurringOwner(monthly('16', '-7.00', 'Example Cache Bill'));
+		expect(await owner.recurringRows()).toEqual([]);
+		await owner.expenses();
+		expect(await owner.recurringRows()).toEqual([...owner.ids].sort());
+
+		const correct = async (change: string, body: object) =>
+			(await owner.agent.patch(`/bank-transactions/${owner.ids[0]}/${change}`).send(body).expect(200)).body;
+		expect(await correct('left-out-of-totals', {leftOutOfTotals: true})).toMatchObject({recurring: false});
+		expect(await correct('left-out-of-totals', {leftOutOfTotals: false})).toMatchObject({recurring: true});
+		expect(await correct('own-transfer', {override: 'MARKED'})).toMatchObject({recurring: false});
+
+		await snapshots().update({accountId: owner.id}, {rulesVersion: 'other rules'});
+		expect(await owner.recurringRows()).toEqual([]);
 	});
 
 	it('detects again when a payment arrives or changes category, not when a series is read, opened or hidden', async () => {

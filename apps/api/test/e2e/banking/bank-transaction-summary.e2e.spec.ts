@@ -1,7 +1,8 @@
-import type {BankTransactionReviewCounts, BankTransactionsResponse} from '@wisp/contracts';
+import type {BankTransactionDayTotals, BankTransactionReviewCounts, BankTransactionsResponse} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 
 import {bankRow, createOwnerWithoutMainCurrency} from '../../utils/bank-rows';
+import {bankingRepositories} from '../../utils/banking-repositories';
 import {createOwner} from '../../utils/owner';
 import {LIST, SUMMARY, TOTALS, cents, createReportOwner, euros} from '../../utils/report-utils';
 import {
@@ -186,30 +187,42 @@ describe('Bank transaction summary', () => {
 		expect(body).toEqual({
 			baseCurrency: 'EUR',
 			days: [
-				{date: '2026-10-09', spending: '0.00', income: '0.00', net: '0.00'},
-				{date: '2026-10-08', spending: '0.00', income: '2000.00', net: '2000.00'},
-				{date: '2026-10-07', spending: '3.00', income: '0.00', net: '-3.00'},
-				{date: '2026-10-06', spending: '-5.00', income: '0.00', net: '5.00'},
-				{date: '2026-10-05', spending: '50.00', income: '0.00', net: '-50.00'},
-				{date: '2026-10-03', spending: '7.70', income: '0.00', net: '-7.70'},
-				{date: '2026-10-02', spending: '11.60', income: '0.00', net: '-11.60'},
-				{date: '2026-10-01', spending: '12.30', income: '0.00', net: '-12.30'},
+				{date: '2026-10-09', spending: '0.00', income: '0.00', net: '0.00', count: 3},
+				{date: '2026-10-08', spending: '0.00', income: '2000.00', net: '2000.00', count: 2},
+				{date: '2026-10-07', spending: '3.00', income: '0.00', net: '-3.00', count: 1},
+				{date: '2026-10-06', spending: '-5.00', income: '0.00', net: '5.00', count: 1},
+				{date: '2026-10-05', spending: '50.00', income: '0.00', net: '-50.00', count: 1},
+				{date: '2026-10-03', spending: '7.70', income: '0.00', net: '-7.70', count: 2},
+				{date: '2026-10-02', spending: '11.60', income: '0.00', net: '-11.60', count: 1},
+				{date: '2026-10-01', spending: '12.30', income: '0.00', net: '-12.30', count: 1},
 			],
 		});
 
-		for (const filter of [{'filter[categories][]': 'GROCERIES'}, {'filter[search]': 'Example filter'}, {}]) {
+		for (const filter of [
+			{'filter[categories][]': 'GROCERIES'},
+			{'filter[search]': 'Example filter'},
+			{'filter[categories][]': 'UNCATEGORIZED'},
+			{},
+		]) {
 			const query = {...filter, 'filter[date][from]': '2026-07-01', 'filter[date][to]': '2026-10-31'};
-			const [{body: days}, {body: totals}] = await Promise.all([
+			const [{body: days}, {body: totals}, {body: listed}] = await Promise.all([
 				agent.get(DAY_TOTALS).query(query).expect(200),
 				agent.get(TOTALS).query(query).expect(200),
+				agent
+					.get(LIST)
+					.query({...query, 'pagination[pageSize]': 100})
+					.expect(200),
 			]);
+			const {transactions} = listed as BankTransactionsResponse;
+			expect(transactions.length).toBeGreaterThan(0);
+			expect((days as BankTransactionDayTotals).days.map(({date, count}) => ({date, count}))).toEqual(
+				[...new Set(transactions.map(({date}) => date))].map((date) => ({
+					date,
+					count: transactions.filter((row) => row.date === date).length,
+				})),
+			);
 			const sum = (field: 'spending' | 'income') =>
-				euros(
-					(days.days as Array<Record<typeof field, string>>).reduce(
-						(total, day) => total + cents(day[field]),
-						0,
-					),
-				);
+				euros((days as BankTransactionDayTotals).days.reduce((total, day) => total + cents(day[field]), 0));
 			expect({spending: sum('spending'), income: sum('income')}).toEqual({
 				spending: totals.spending,
 				income: totals.income,
@@ -228,7 +241,7 @@ describe('Bank transaction summary', () => {
 
 		expect(body).toEqual({
 			baseCurrency: 'EUR',
-			days: [{date: '2026-10-02', spending: '999.00', income: '0.00', net: '-999.00'}],
+			days: [{date: '2026-10-02', spending: '999.00', income: '0.00', net: '-999.00', count: 1}],
 		});
 	});
 
@@ -242,7 +255,7 @@ describe('Bank transaction summary', () => {
 
 		expect(body).toEqual({
 			baseCurrency: null,
-			days: [{date: '2026-10-02', spending: '0.00', income: '0.00', net: '0.00'}],
+			days: [{date: '2026-10-02', spending: '0.00', income: '0.00', net: '0.00', count: 1}],
 		});
 	});
 
@@ -395,6 +408,7 @@ describe('Bank transaction summary', () => {
 				heldBackBy: [{bankAccountId, coveredThrough: '2026-09-30'}],
 				outOfDate: [],
 				newAccounts: [],
+				laterAccounts: [],
 				missingDays: [],
 			},
 		});
@@ -499,6 +513,10 @@ describe('Bank transaction summary', () => {
 			bankRow('2026-08-03', '-7.00', {category: null, categoryStatus: 'PROCESSING'}),
 		]);
 		await removeDates(moreIds[0]);
+		const newestUncategorizedAt = new Date('2099-01-02T08:00:00Z');
+		const rows = bankingRepositories().transactionRows;
+		await rows.update({id: moreIds.at(-2)}, {createdAt: newestUncategorizedAt});
+		await rows.update({id: moreIds.at(-1)}, {createdAt: new Date('2099-01-03T08:00:00Z')});
 		const {agent: other} = await createSeptemberOwner([bankRow('2026-08-03', '-8.00', {category: 'NEEDS_REVIEW'})]);
 
 		const {body} = await agent.get(REVIEW_COUNTS).expect(200);
@@ -511,9 +529,10 @@ describe('Bank transaction summary', () => {
 			waiting: 0,
 			waitingUntil: null,
 			waitingLast: null,
+			uncategorizedNewestAt: newestUncategorizedAt.toISOString(),
 		});
 
-		const {waitingUntil, waitingLast, ...listedCounts} = body as BankTransactionReviewCounts;
+		const {waitingUntil, waitingLast, uncategorizedNewestAt, ...listedCounts} = body as BankTransactionReviewCounts;
 		const listTotal = async (filter: Record<string, string | string[]>, reader = agent) =>
 			(await reader.get(LIST).query(filter).expect(200)).body.total;
 		expect({
@@ -526,7 +545,10 @@ describe('Bank transaction summary', () => {
 				'filter[baseAmount]': 'MISSING',
 				'filter[cashFlows][]': ['SPENDING', 'INCOME'],
 			}),
-		} satisfies Omit<BankTransactionReviewCounts, 'waitingUntil' | 'waitingLast'>).toEqual(listedCounts);
+		} satisfies Omit<
+			BankTransactionReviewCounts,
+			'waitingUntil' | 'waitingLast' | 'uncategorizedNewestAt'
+		>).toEqual(listedCounts);
 		const {body: totals} = await agent.get(TOTALS).query({'filter[uncategorized]': 'true'}).expect(200);
 		expect(totals.count).toBe(body.uncategorized);
 		expect(await listTotal({'filter[needsAttention]': 'true'})).toBe(2);

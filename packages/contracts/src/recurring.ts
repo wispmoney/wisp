@@ -1,26 +1,21 @@
 import type {BankTransactionCategory} from './categories.js';
 import {z} from 'zod';
 
-import {type ReportScope, type Scopable, scopable} from './dashboard.js';
+import {type PeriodScopable, type ReportScope, type Scopable, periodScopable, scopable} from './dashboard.js';
 import {calendarDate, yearMonth} from './request-fields.js';
 
 /** A recurring series' `key`: 32 lowercase hex digits. */
 export const RECURRING_SERIES_KEY_PATTERN = '^[0-9a-f]{32}$';
 
-export const RECURRING_CADENCES = ['WEEKLY', 'FOUR_WEEKLY', 'MONTHLY', 'QUARTERLY', 'YEARLY'] as const;
-export type RecurringCadence = (typeof RECURRING_CADENCES)[number];
+export type RecurringCadence = 'WEEKLY' | 'FOUR_WEEKLY' | 'MONTHLY' | 'QUARTERLY' | 'YEARLY';
 
-export const RECURRING_AMOUNT_KINDS = ['FIXED', 'VARIABLE'] as const;
-export type RecurringAmountKind = (typeof RECURRING_AMOUNT_KINDS)[number];
+export type RecurringAmountKind = 'FIXED' | 'VARIABLE';
 
-export const RECURRING_SERIES_STATUSES = ['ACTIVE', 'ENDED'] as const;
-export type RecurringSeriesStatus = (typeof RECURRING_SERIES_STATUSES)[number];
+export type RecurringSeriesStatus = 'ACTIVE' | 'ENDED';
 
-export const RECURRING_SERIES_FLAGS = ['LATE', 'HIGHER_THAN_USUAL'] as const;
-export type RecurringSeriesFlag = (typeof RECURRING_SERIES_FLAGS)[number];
+export type RecurringSeriesFlag = 'LATE' | 'HIGHER_THAN_USUAL';
 
-export const RECURRING_SERIES_DIRECTIONS = ['EXPENSE', 'INCOME'] as const;
-export type RecurringSeriesDirection = (typeof RECURRING_SERIES_DIRECTIONS)[number];
+export type RecurringSeriesDirection = 'EXPENSE' | 'INCOME';
 
 /** `GET /recurring-series` and `GET /recurring-series/summary` query. */
 export type RecurringSeriesQuery = {
@@ -35,6 +30,20 @@ export type RecurringSeriesQuery = {
 export type RecurringSeriesHiddenUpdate = {
 	/** `true` marks the series as not recurring; `false` shows it again. */
 	hidden: boolean;
+};
+
+/** `PATCH /recurring-series/:key/cancelled` body. */
+export type RecurringSeriesCancelledUpdate = {
+	/**
+	 * The client's local date on the day the owner cancelled the bill. The bill counts as ended from then on, whatever is
+	 * paid later. `null` takes the cancellation back, and the bill stays listed. Only a bill can be cancelled.
+	 */
+	cancelledOn: string | null;
+	/**
+	 * Every payment dated after `cancelledOn` the owner has answered with "It was the last one": those move from
+	 * `paidSince` to `answered`. The list replaces the stored one; left out, it is empty.
+	 */
+	answered?: string[];
 };
 
 /** `PATCH /recurring-series/:key/continuation` body. */
@@ -75,9 +84,25 @@ export type RecurringAmountRange = {low: string; high: string};
 
 export type RecurringPayment = {date: string; amount: string};
 
+/** A payment dated after the day its bill was cancelled. `date` is when it was made, `amount` positive. */
+export type RecurringPaidSince = {id: string; date: string; amount: string};
+
+/** The owner cancelled the bill. */
+export type RecurringCancellation = {
+	/** The day they said so. */
+	on: string;
+	/**
+	 * The payments since that the owner hasn't answered yet, oldest first, also ones after the day the lists count
+	 * through.
+	 */
+	paidSince: RecurringPaidSince[];
+	/** Ids of the payments since that the owner answered. */
+	answered: string[];
+};
+
 /**
- * A detected series of payments. Amounts are positive decimal strings with two places; `monthlyEquivalent` is in the
- * owner's base currency.
+ * A detected series of payments. Amounts are positive decimal strings with two places; `monthlyEquivalent` and
+ * `yearlyEquivalent` are in the owner's base currency.
  */
 export type RecurringSeries = {
 	key: string;
@@ -90,10 +115,12 @@ export type RecurringSeries = {
 	typicalAmount: string;
 	latestAmount: string;
 	/**
-	 * This month's cost: the usual amount per month, or what a variable monthly bill was paid in the month of its latest
-	 * payment. Null until every payment in the series has a base-currency amount.
+	 * A twelfth of `yearlyEquivalent`: the usual cost, also once this month's payment is in, which `thisMonth.paid` holds.
+	 * Null until every payment in the series has a base-currency amount.
 	 */
 	monthlyEquivalent: string | null;
+	/** The usual amount times the rhythm's payments in a year. Null whenever `monthlyEquivalent` is. */
+	yearlyEquivalent: string | null;
 	/** Set for a variable amount. */
 	amountRange: RecurringAmountRange | null;
 	/** A variable amount's recent payments, oldest first; empty for a fixed price. */
@@ -115,16 +142,32 @@ export type RecurringSeries = {
 	priceHistory: RecurringPriceRun[] | null;
 	/** The owner marked it as not recurring; it is left out of totals. */
 	hidden: boolean;
+	/** Set for a bill the owner cancelled, which is always `ENDED`. */
+	cancellation: RecurringCancellation | null;
 	/** Set while the series continues an earlier history, linked or unlinked. */
 	continuation: RecurringContinuation | null;
 	/** The latest payment's category. */
 	category: BankTransactionCategory | null;
+	/**
+	 * The account the latest counted payment came from. When that is not one of the scope's accounts, the one the latest
+	 * payment came from.
+	 */
+	bankAccountId: string;
 	/** Path of the latest payment's merchant logo on the API; null when no trusted logo exists. */
 	merchantLogoUrl: string | null;
-	/** What a counted series paid and still owes in `asOf`'s calendar month; null for a hidden or ended series. */
+	/**
+	 * What a counted series paid and still owes in `asOf`'s calendar month; null for a hidden or ended series. A cancelled
+	 * one keeps what it paid and owes nothing.
+	 */
 	thisMonth: RecurringSeriesThisMonth | null;
 	/** The calendar month after `asOf`'s: what a counted series paid early for it, and the payments it expects then. */
 	nextMonth: RecurringSeriesThisMonth | null;
+	/**
+	 * The payments a counted series expects after `nextMonth`, oldest first, through the last of the
+	 * `RECURRING_UPCOMING_DAYS` days from `asOf`. Only the end of January reaches a third month, so it is empty on every
+	 * other day.
+	 */
+	dueAfterNextMonth: RecurringDuePayment[];
 };
 
 /**
@@ -139,6 +182,9 @@ export type RecurringPaidPayment = {date: string; amount: string | null};
  * late payment from last month stays due this month.
  */
 export type RecurringDuePayment = {date: string; amount: string | null; late: boolean};
+
+/** The days from `asOf`, itself included, whose expected payments `GET /recurring-series` always holds. */
+export const RECURRING_UPCOMING_DAYS = 30;
 
 /** One series' calendar month: the list's `thisMonth.paid` and `remaining` add these amounts up. */
 export type RecurringSeriesThisMonth = {
@@ -170,8 +216,10 @@ export type RecurringNextMonth = {
 export type RecurringSeriesList = {
 	/** Shown before hidden; active before ended; larger monthly cost first. */
 	series: RecurringSeries[];
-	/** Monthly cost of shown active series that have a base amount. */
+	/** The sum of `monthlyEquivalent` over the shown active series that have a base amount. */
 	monthlyTotal: string;
+	/** The sum of those series' `yearlyEquivalent`. */
+	yearlyTotal: string;
 	/** Shown active series left out of the total because a payment is not converted yet. */
 	unconvertedCount: number;
 	thisMonth: RecurringThisMonth;
@@ -201,7 +249,7 @@ export type RecurringSeriesLine = Pick<
 
 /** `GET /recurring-series/changes` query. */
 export type RecurringChangesQuery = {
-	/** `YYYY-MM`. */
+	/** `YYYY-MM`. With a report scope, the owner's month that starts in it; a period in the scope replaces it. */
 	month: string;
 	/** The client's local date; a running month counts through the same day as `RecurringSeriesQuery`'s `asOf`. */
 	asOf: string;
@@ -216,7 +264,8 @@ export type RecurringChange =
 
 /**
  * `GET /recurring-series/changes`: the bills whose price changed in a month, then the ones first paid in it, each with
- * the larger monthly cost first. Ended bills count, hidden ones don't.
+ * the larger monthly cost first. Ended bills count, hidden ones don't. With a report scope, the bills whose latest payment
+ * came from its accounts, over its period; `month` is then the calendar month the period's first day is in.
  */
 export type RecurringChanges = {month: string; changes: RecurringChange[]};
 
@@ -231,6 +280,7 @@ export type RecurringSeriesBrief = Pick<
 	| 'amountKind'
 	| 'currency'
 	| 'category'
+	| 'bankAccountId'
 	| 'merchantLogoUrl'
 	| 'flags'
 >;
@@ -308,13 +358,21 @@ export const scopableRecurringSeriesQuerySchema = scopable(recurringSeriesQueryS
 export const scopableRecurringExpectedQuerySchema = scopable(
 	recurringSeriesQuerySchema.extend({from: calendarDate(), to: calendarDate()}),
 ) satisfies z.ZodType<Scopable<RecurringExpectedQuery>>;
-export const recurringChangesQuerySchema = z.object({
+const recurringChangesQuerySchema = z.object({
 	month: yearMonth(),
 	asOf: calendarDate(),
 }) satisfies z.ZodType<RecurringChangesQuery>;
+export const scopableRecurringChangesQuerySchema = periodScopable<RecurringChangesQuery, 'month'>(
+	recurringChangesQuerySchema,
+	['month'],
+) satisfies z.ZodType<PeriodScopable<RecurringChangesQuery, 'month'>>;
 export const recurringSeriesHiddenUpdateSchema = z.object({
 	hidden: z.boolean(),
 }) satisfies z.ZodType<RecurringSeriesHiddenUpdate>;
+export const recurringSeriesCancelledUpdateSchema = z.object({
+	cancelledOn: calendarDate().nullable(),
+	answered: z.array(z.uuid()).optional(),
+}) satisfies z.ZodType<RecurringSeriesCancelledUpdate>;
 export const recurringContinuationUpdateSchema = z.object({
 	linked: z.boolean(),
 }) satisfies z.ZodType<RecurringContinuationUpdate>;

@@ -47,8 +47,8 @@ describe('Balance trend', () => {
 			.expect(200);
 		const balances = (euro: string | null, krona: string | null, ownKrona: string | null) =>
 			[
-				{id: euroAccountId, balance: euro, ownBalance: euro},
-				{id: kronaAccountId, balance: krona, ownBalance: ownKrona},
+				{id: euroAccountId, balance: euro, ownBalance: euro, unknown: false},
+				{id: kronaAccountId, balance: krona, ownBalance: ownKrona, unknown: ownKrona === null},
 			].sort((a, b) => a.id.localeCompare(b.id));
 
 		expect(body.baseCurrency).toBe('EUR');
@@ -87,7 +87,7 @@ describe('Balance trend', () => {
 	});
 
 	it('counts the shown accounts that held money before their history starts, until it does', async () => {
-		const {agent} = await createOwner({
+		const {agent, bankData} = await createOwner({
 			bankData: [
 				{
 					accounts: [
@@ -107,20 +107,22 @@ describe('Balance trend', () => {
 			],
 		});
 
+		const [, , late] = bankData[0].bankAccounts;
 		const {body} = await agent
 			.get(TREND)
 			.query({interval: 'month', from: '2018-12-01', to: '2019-03-31', asOf: '2026-10-18'})
 			.expect(200);
 		expect(
-			(body as BankBalanceTrend).periods.map(({end, total, unknownBalances}) => ({
+			(body as BankBalanceTrend).periods.map(({end, total, unknownBalances, accounts}) => ({
 				end,
 				total,
 				unknownBalances,
+				unknown: accounts.filter(({unknown}) => unknown).map(({id}) => id),
 			})),
 		).toEqual([
-			{end: '2019-01-31', total: '1000.00', unknownBalances: 1},
-			{end: '2019-02-28', total: '1500.00', unknownBalances: 1},
-			{end: '2019-03-31', total: '6300.00', unknownBalances: 0},
+			{end: '2019-01-31', total: '1000.00', unknownBalances: 1, unknown: [late.id]},
+			{end: '2019-02-28', total: '1500.00', unknownBalances: 1, unknown: [late.id]},
+			{end: '2019-03-31', total: '6300.00', unknownBalances: 0, unknown: []},
 		]);
 	});
 
@@ -261,6 +263,7 @@ describe('Balance trend', () => {
 			id: kronaAccountId,
 			balance: null,
 			ownBalance: '10000.00',
+			unknown: false,
 		});
 	});
 
@@ -281,6 +284,7 @@ describe('Balance trend', () => {
 			id: bankData[0].bankAccounts[0].id,
 			balance: null,
 			ownBalance: '40.00',
+			unknown: false,
 		});
 	});
 
@@ -308,7 +312,7 @@ describe('Balance trend', () => {
 		expect(body.periods).toEqual([
 			expect.objectContaining({
 				total: '40.00',
-				accounts: [{id: bankData[0].bankAccounts[0].id, balance: '40.00', ownBalance: '40.00'}],
+				accounts: [{id: bankData[0].bankAccounts[0].id, balance: '40.00', ownBalance: '40.00', unknown: false}],
 			}),
 		]);
 	});

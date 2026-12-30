@@ -9,7 +9,7 @@ import {
   verifyEmailForm,
 } from '../../fixtures';
 import {EmailUtils} from '../../utils/email-utils';
-import {withSearchParams} from '../../utils/url';
+import {LOGIN_PAGE, withSearchParams} from '../../utils/url';
 
 const verifyEmailChangeUrl = (params: object) => withSearchParams('/verify-email-change', params);
 
@@ -24,23 +24,23 @@ test.describe('Email Change Verification', () => {
           verifyEmailChangeUrl({email: EmailUtils.uniqueAddress(), token: UNKNOWN_TOKEN}),
         );
 
+        await expect(page.getByText("This link doesn't work or has expired")).toBeVisible();
         await expect(
-          page.getByText("This verification link doesn't work or has expired"),
+          page.getByText(
+            'Change your email again in Settings › Login and security to get a new link.',
+          ),
         ).toBeVisible();
-        await expect(
-          page.getByText('Change your email again in Settings › Profile to get a new link.'),
-        ).toBeVisible();
-        await expect(page).toHaveURL('/settings/profile');
+        await expect(page).toHaveURL('/settings/login');
       });
 
       for (const {name, params} of invalidEmailChangeVerifySearchParams) {
-        test(`should redirect to Home and show "Invalid verification link" with ${name}`, async ({
+        test(`should redirect to Home and show "This link doesn't work" with ${name}`, async ({
           page,
           freshAccount: _account,
         }) => {
           await page.goto(verifyEmailChangeUrl(params));
           await home(page).arrived();
-          await expect(page.getByText('This verification link is invalid.')).toBeVisible();
+          await expect(page.getByText("This link doesn't work or has expired")).toBeVisible();
         });
       }
     });
@@ -67,7 +67,7 @@ test.describe('Email Change Verification', () => {
         await page.goto(verifyEmailChangeUrl(params));
 
         await expect(page.getByText('Log in to finish changing your email.')).toBeVisible();
-        await expect(page).toHaveURL((url) => url.pathname === '/login');
+        await expect(page).toHaveURL(LOGIN_PAGE);
         const redirect = new URL(page.url()).searchParams.get('redirect');
         expect(redirect).toBe(verifyEmailChangeUrl(params));
       });
@@ -85,13 +85,13 @@ test.describe('Email Change Verification', () => {
       });
 
       for (const {name, params} of invalidEmailChangeVerifySearchParams) {
-        test(`should redirect to Login and show "Invalid verification link" with ${name}`, async ({
+        test(`should redirect to Login and show "This link doesn't work" with ${name}`, async ({
           page,
         }) => {
           await page.goto(verifyEmailChangeUrl(params));
           await expect(page).toHaveURL('/login');
           await expect(loginForm(page).email).toBeVisible();
-          await expect(page.getByText('This verification link is invalid.')).toBeVisible();
+          await expect(page.getByText("This link doesn't work or has expired")).toBeVisible();
         });
       }
     });

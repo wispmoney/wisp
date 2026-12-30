@@ -1,128 +1,107 @@
-import {Link} from '@tanstack/react-router';
 import type {StandsOutItem, StandsOut as StandsOutResponse} from '@wisp/contracts';
-import {
-  ArrowUpRight,
-  type LucideIcon,
-  Receipt,
-  Repeat,
-  TrendingDown,
-  TrendingUp,
-} from 'lucide-react';
-import {type ReactNode, useLayoutEffect, useRef} from 'react';
+import {ArrowUpRight, Repeat, ShoppingCart, TrendingDown, TrendingUp} from 'lucide-react';
 
-import {NoteLine} from '@/components/shared/note-line';
-import {PageSection, SectionRows} from '@/components/shared/page-section';
-import {SECTION_ROW_LINK} from '@/components/shared/section-heading';
-import {BankTransactionCategoryIcon} from '@/features/banking/components/bank-transaction-category-icon';
-import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
-import {SeriesTile} from '@/features/banking/components/recurring-series-tile';
-import {categoryLabel} from '@/features/dashboard/utils/format';
+import {MoneyWords} from '@/components/core/figure';
+import {RowLink} from '@/components/core/row';
+import {RowList} from '@/components/core/row-list';
+import {CategoryMark, PaymentMark, SeriesMark} from '@/features/banking/components/merchant-mark';
+import {PriceChange} from '@/features/banking/components/price-change';
+import {categoryLabel, categoryMark} from '@/features/banking/utils/bank-transaction-category-meta';
+import {type PageLink, useOpenerLinks} from '@/hooks/use-opener';
+import {DOT} from '@/utils/dotted';
 
-import {rememberSectionCounts} from '../utils/section-counts';
-import {standsOutWords} from '../utils/stands-out';
+import {useRememberedRoom} from '../hooks/use-remembered-room';
+import {STANDS_OUT_ROWS} from '../utils/section-counts';
+import {type StandsOutWords, standsOutWords} from '../utils/stands-out';
+import {HomeSection} from './home-section';
 
-const MARKS: Record<StandsOutItem['kind'], {icon: LucideIcon; tone: string}> = {
-  CATEGORY_ABOVE: {icon: TrendingUp, tone: 'text-warning'},
-  PRICE_RISE: {icon: ArrowUpRight, tone: 'text-warning'},
-  NEW_SERIES: {icon: Repeat, tone: 'text-muted-foreground'},
-  CATEGORY_BELOW: {icon: TrendingDown, tone: 'text-success'},
-  ONE_OFF: {icon: Receipt, tone: 'text-muted-foreground'},
-};
+const END = {
+  CATEGORY_ABOVE: {icon: <TrendingUp />, iconTone: 'negative'},
+  PRICE_RISE: {icon: <ArrowUpRight />, iconTone: 'negative'},
+  NEW_SERIES: {icon: <Repeat />, iconTone: 'quiet'},
+  CATEGORY_BELOW: {icon: <TrendingDown />, iconTone: 'positive'},
+  ONE_OFF: {icon: <ShoppingCart />, iconTone: 'quiet'},
+} as const;
 
 export function StandsOut({standsOut, now}: {standsOut: StandsOutResponse; now: number}) {
-  const {items, baseCurrency} = standsOut;
-  const list = useRef<HTMLUListElement>(null);
-  useLayoutEffect(() => {
-    rememberSectionCounts({
-      standsOut: items.length,
-      standsOutHeight: Math.round(list.current?.offsetHeight ?? 0),
-    });
-  }, [items]);
+  const {baseCurrency} = standsOut;
+  const items = standsOut.items.slice(0, STANDS_OUT_ROWS);
+  const linkFrom = useOpenerLinks('standsOut');
+  const list = useRememberedRoom<HTMLUListElement>('standsOutRoom', items.length > 0);
   if (items.length === 0) return null;
   return (
-    <PageSection title='Stands out this month'>
-      <SectionRows ref={list}>
+    <HomeSection part='standsOut'>
+      <RowList ref={list}>
         {items.map((item) => {
           const {title, detail} = standsOutWords(item, baseCurrency, now);
           return (
-            <li key={keyOf(item)} className='-mx-3'>
-              <ItemLink item={item}>
-                <NoteLine
-                  tile={<Tile item={item} />}
-                  {...MARKS[item.kind]}
-                  title={title}
-                  detail={
-                    <>
-                      {detail}
-                      <OneOffCategory item={item} />
-                    </>
-                  }
-                  endsInName={item.kind === 'NEW_SERIES' || item.kind === 'ONE_OFF'}
-                />
-              </ItemLink>
+            <li key={keyOf(item)}>
+              <RowLink
+                {...linkFrom(keyOf(item), linkOf(item))}
+                {...END[item.kind]}
+                leading={<ItemMark item={item} />}
+                title={<Title kind={item.kind} words={title} />}
+                detail={
+                  <>
+                    <MoneyWords size='detail'>{detail}</MoneyWords>
+                    <OneOffCategory item={item} />
+                  </>
+                }
+              />
             </li>
           );
         })}
-      </SectionRows>
-    </PageSection>
+      </RowList>
+    </HomeSection>
   );
 }
 
 function keyOf(item: StandsOutItem) {
   if ('category' in item) return `${item.kind}-${item.category}`;
-  return item.kind === 'ONE_OFF' ? item.transaction.id : item.series.key;
+  return item.kind === 'ONE_OFF' ? item.transaction.id : `${item.kind}-${item.series.key}`;
+}
+
+function linkOf(item: StandsOutItem): PageLink {
+  if ('series' in item) return {to: '/upcoming', search: {series: item.series.key}};
+  if ('transaction' in item)
+    return {to: '/transactions', search: {transactionId: item.transaction.id}};
+  return {
+    to: '/trends/categories/$category',
+    params: {category: item.category},
+    search: {span: 'month'},
+  };
+}
+
+function Title({kind, words}: {kind: StandsOutItem['kind']; words: StandsOutWords['title']}) {
+  if (typeof words !== 'string') return <PriceChange {...words} />;
+  if (kind === 'NEW_SERIES' || kind === 'ONE_OFF') return words;
+  return <MoneyWords size='amount'>{words}</MoneyWords>;
 }
 
 function OneOffCategory({item}: {item: StandsOutItem}) {
   const category = item.kind === 'ONE_OFF' ? item.transaction.category : null;
   if (!category) return null;
+  const {icon: Icon} = categoryMark(category);
+  const [first, ...rest] = categoryLabel(category).split(' ');
   return (
     <>
-      {' · '}
-      <BankTransactionCategoryIcon category={category} inline />
-      {categoryLabel(category)}
+      {DOT}
+      <span className='whitespace-nowrap'>
+        <Icon aria-hidden />
+        {first}
+      </span>
+      {rest.map((word) => ` ${word}`)}
     </>
   );
 }
 
-function Tile({item}: {item: StandsOutItem}) {
-  if ('series' in item) return <SeriesTile series={item.series} />;
+function ItemMark({item}: {item: StandsOutItem}) {
+  if ('series' in item) return <SeriesMark series={item.series} />;
+  if ('transaction' in item) return <PaymentMark transaction={item.transaction} />;
   return (
-    <MerchantLogoTile
-      transaction={
-        'transaction' in item
-          ? item.transaction
-          : {merchantLogoUrl: null, category: item.category, cashFlowTreatment: 'EXPENSE'}
-      }
+    <CategoryMark
+      size='row'
+      transaction={{category: item.category, cashFlowTreatment: 'EXPENSE'}}
     />
-  );
-}
-
-function ItemLink({item, children}: {item: StandsOutItem; children: ReactNode}) {
-  if ('series' in item)
-    return (
-      <Link to='/recurring' search={{series: item.series.key}} className={SECTION_ROW_LINK}>
-        {children}
-      </Link>
-    );
-  if ('transaction' in item)
-    return (
-      <Link
-        to='/transactions'
-        search={{transactionId: item.transaction.id}}
-        className={SECTION_ROW_LINK}
-      >
-        {children}
-      </Link>
-    );
-  return (
-    <Link
-      to='/insights/categories/$category'
-      params={{category: item.category}}
-      search={{period: 'month'}}
-      className={SECTION_ROW_LINK}
-    >
-      {children}
-    </Link>
   );
 }

@@ -24,7 +24,7 @@ export const burgerPayment = (
   ...overrides,
 });
 
-export const pendingBurgerPayment = (transactionDate: string, amount: string) =>
+const pendingBurgerPayment = (transactionDate: string, amount: string) =>
   burgerPayment(null, amount, BURGER_NL, {pending: true, transactionDate});
 
 export const burgerYear = (): TestBankTransactionInput[] => [
@@ -44,31 +44,3 @@ export const fetchedToday = (transactions: TestBankTransactionInput[]): TestBank
   syncedAt: '2026-10-18T09:00:00.000Z',
   accounts: [{transactionsFetchedThrough: '2026-10-18', transactions}],
 });
-
-export const UNBROKEN = 'ExampleSuperLongMerchantNameWithoutAnySpacesAtAllBV';
-export const UNBROKEN_STATEMENT_NAME =
-  'EXAMPLEBURGERSTATEMENTNAMEWITHOUTANYSPACES/REF/2026-000123456789/EXAMPLECITY';
-
-const unbrokenPayment = (
-  bookingDate: string | null,
-  amount: string,
-  counterpartyName: string,
-  overrides: Partial<TestBankTransactionInput> = {},
-) =>
-  burgerPayment(bookingDate, amount, counterpartyName, {merchant: {brand: UNBROKEN}, ...overrides});
-
-export const unbrokenYear = (francs = '-5.00'): TestBankTransactionInput[] => [
-  unbrokenPayment('2026-10-15', '85185.93', UNBROKEN_STATEMENT_NAME, {category: 'INCOME'}),
-  unbrokenPayment(null, '-8.00', BURGER_NL, {pending: true, transactionDate: '2026-10-14'}),
-  unbrokenPayment('2026-10-13', francs, BURGER_NL, {currency: 'CHF'}),
-  unbrokenPayment('2026-10-06', '10.00', BURGER_NL),
-  ...Array.from({length: 22}, (_, index) =>
-    unbrokenPayment(
-      `2026-09-${String(28 - index).padStart(2, '0')}`,
-      '-123456.78',
-      UNBROKEN_STATEMENT_NAME,
-    ),
-  ),
-  unbrokenPayment('2026-08-26', '98765.43', UNBROKEN_STATEMENT_NAME, {category: 'INCOME'}),
-  unbrokenPayment('2025-10-20', '-20.00', BURGER_ONLINE),
-];

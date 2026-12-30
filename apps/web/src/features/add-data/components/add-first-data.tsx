@@ -1,48 +1,96 @@
 import {FileUp, Landmark} from 'lucide-react';
-import {useEffect} from 'react';
+import {useEffect, useState} from 'react';
 
-import {Button} from '@/components/ui/button';
+import {Button} from '@/components/core/button';
+import {BandMessage} from '@/components/shared/band-message';
 import {useCanDropFiles} from '@/features/file-import/components/drop-files';
+import {useStatementBankId} from '@/hooks/use-current-account';
 
 import {useAddData} from '../use-add-data';
+import {OTHER_WAYS, addYourFile} from '../utils/first-setup-copy';
+import {AddDataReminder} from './add-data-reminder';
 
-export function AddFirstData() {
-  const {importOn, bankSync, openImport, openMenu, openConnect, setFirstRun} = useAddData();
+const WORDS = {
+  home: {
+    leadsHome: true,
+    title: 'No data yet',
+    rest: 'from your bank to see your spending, bills and balance here.',
+  },
+  transactions: {
+    leadsHome: false,
+    title: 'No transactions yet',
+    rest: 'from your bank to see every transaction here, day by day.',
+  },
+  trends: {
+    leadsHome: true,
+    title: 'No data yet',
+    rest: 'from your bank to see where your money goes, for any period.',
+  },
+  upcoming: {
+    leadsHome: true,
+    title: 'No bills found yet',
+    rest: 'of a few months or more. Bills that repeat then show here before they are due.',
+  },
+  accounts: {
+    leadsHome: false,
+    title: 'No accounts yet',
+    rest: 'from your bank to see its accounts and balances here.',
+  },
+} as const;
+
+export function AddFirstData({page}: {page: keyof typeof WORDS}) {
+  const {importOn, openImport, openBankFile, openMenu, openConnect, setFirstRun} = useAddData();
+  const [offersImport] = useState(importOn);
+  const statementBankId = useStatementBankId();
+  const bankId = offersImport ? statementBankId : null;
   const canDrop = useCanDropFiles();
+  const {title, rest, leadsHome} = WORDS[page];
   useEffect(() => {
-    setFirstRun(true);
+    setFirstRun(leadsHome);
     return () => setFirstRun(false);
-  }, [setFirstRun]);
+  }, [leadsHome, setFirstRun]);
   return (
-    <section aria-labelledby='first-run-title' className='grid justify-items-start gap-1'>
-      <h2 id='first-run-title' className='text-section-title text-balance'>
-        See where your money goes, from one bank statement
-      </h2>
-      <p className='max-w-[62ch] text-body text-pretty text-muted-foreground'>
-        Download a statement file from your bank&apos;s website and add it here. You&apos;ll see the
-        steps for your bank.
-      </p>
-      <div className='mt-4 flex flex-wrap items-center gap-2 max-sm:w-full max-sm:flex-col max-sm:items-stretch'>
-        {importOn ? (
-          <Button onClick={(event) => openImport(event)}>
-            <FileUp aria-hidden='true' />
-            Choose your bank
-          </Button>
-        ) : (
-          <Button onClick={(event) => openMenu(event)}>Add data</Button>
-        )}
-        {importOn && bankSync && (
-          <Button variant='ghost' onClick={(event) => openConnect(event)}>
-            <Landmark aria-hidden='true' />
-            Connect a bank instead
-          </Button>
-        )}
-      </div>
-      {importOn && canDrop && (
-        <p className='mt-2 text-body-small text-muted-foreground'>
-          Already have the file? Drop it anywhere on this page.
-        </p>
-      )}
-    </section>
+    <BandMessage
+      title={title}
+      after={
+        <>
+          <div className='mt-5 flex flex-col gap-x-6 gap-y-1.5 wide:flex-row wide:items-center'>
+            {offersImport ? (
+              <Button
+                width='content'
+                data-return-fallback
+                icon={<FileUp aria-hidden />}
+                onClick={(event) => (bankId ? openBankFile(bankId, event) : openImport(event))}
+              >
+                {bankId ? addYourFile(bankId) : 'Add a statement'}
+              </Button>
+            ) : (
+              <Button width='content' data-return-fallback onClick={openMenu}>
+                Add data
+              </Button>
+            )}
+            <span className='flex justify-center'>
+              {bankId ? (
+                <Button variant='text' onClick={openMenu}>
+                  {OTHER_WAYS}
+                </Button>
+              ) : (
+                <Button variant='text' icon={<Landmark aria-hidden />} onClick={openConnect}>
+                  Connect a bank
+                </Button>
+              )}
+            </span>
+          </div>
+          {offersImport && canDrop && (
+            <p className='mt-2.5 text-detail text-pretty text-ink-quiet'>
+              Already have the file? Drop it anywhere on this page.
+            </p>
+          )}
+          {page === 'home' && <AddDataReminder />}
+        </>
+      }
+    >
+      {`Add ${offersImport ? 'a statement' : 'data'} ${rest}`}
+    </BandMessage>
   );
 }

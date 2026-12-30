@@ -37,7 +37,6 @@ describe('Bank requests and coverage', () => {
 		{field: 'bankName', problem: 'a name over 60 characters', change: {bankName: 'x'.repeat(61)}},
 		{field: 'country', problem: 'an unknown country', change: {country: 'XX'}},
 		{field: 'country', problem: 'a lowercase country', change: {country: 'de'}},
-		{field: 'fileTypes', problem: 'no file type', change: {fileTypes: []}},
 		{field: 'fileTypes', problem: 'a repeated file type', change: {fileTypes: ['csv', 'csv']}},
 		{field: 'fileTypes.0', problem: 'an unknown file type', change: {fileTypes: ['docx']}},
 	])('refuses a "Tell us your bank" request with $problem, naming $field', async ({field, change}) => {
@@ -67,12 +66,12 @@ describe('Bank requests and coverage', () => {
 		expect(stored.createdAt.getTime()).toBeGreaterThan(Date.now() - 60_000);
 
 		for (let sentToday = 1; sentToday < BANK_REQUEST_MAX_PER_DAY; sentToday++)
-			await ask({bankName: 'Example Bank', country: 'NL', fileTypes: ['other']}).expect(204);
-		const refused = await ask({bankName: 'Example Bank', country: 'NL', fileTypes: ['other']}).expect(429);
+			await ask({bankName: 'Example Bank', country: 'NL', fileTypes: []}).expect(204);
+		const refused = await ask({bankName: 'Example Bank', country: 'NL', fileTypes: []}).expect(429);
 		expect(refused.body).toEqual({
 			statusCode: 429,
 			code: TOO_MANY_REQUESTS_CODE,
-			message: 'Too many requests. Try again in about 24 hours.',
+			message: 'Too many requests. Try again in 24 hours.',
 			retryAfterSeconds: Number(refused.headers['retry-after']),
 		} satisfies TooManyRequestsError);
 		expect(refused.body.retryAfterSeconds).toBeGreaterThan(24 * 60 * 60 - 60);
@@ -85,7 +84,7 @@ describe('Bank requests and coverage', () => {
 			.send({bankName: 'Example Bank', country: 'NL', fileTypes: ['csv']})
 			.expect(204);
 		await bankRequests().update({id: stored.id}, {createdAt: new Date(Date.now() - 24 * 60 * 60 * 1000 - 1000)});
-		await ask({bankName: 'Example Bank', country: 'NL', fileTypes: ['other']}).expect(204);
+		await ask({bankName: 'Example Bank', country: 'NL', fileTypes: []}).expect(204);
 	});
 
 	it('emails the operator at most once a day about banks not listed before and verified banks that missed since', async () => {

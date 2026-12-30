@@ -4,7 +4,9 @@ import {type Plugin, defineConfig, loadEnv} from 'vite';
 
 import {PWA_ICONS} from './config/app-icons';
 import {browserTargets} from './config/browser-targets';
+import {fontLicencesPlugin} from './config/font-licences';
 import {offlineShellPlugin} from './config/offline-shell';
+import {openingPlugin} from './config/opening';
 import {SOURCE_ALIASES} from './config/source-aliases';
 
 function pwaManifestPlugin(basePath: string): Plugin {
@@ -17,11 +19,11 @@ function pwaManifestPlugin(basePath: string): Plugin {
         short_name: 'Wisp',
         id: basePath,
         description:
-          'A read-only view of your bank accounts: balances, transactions and where your money goes.',
+          'Your bank accounts in one place: balances, transactions and where your money goes.',
         start_url: basePath,
         scope: basePath,
         display: 'standalone',
-        background_color: '#F1F1F3',
+        background_color: '#FFFDFC',
         // apps/web/docs/pwa.md, "Where the manifest comes from": no theme_color, so Android's navigation bar follows the phone's light or dark setting.
         icons: PWA_ICONS.map(({file, sizes, purpose}) => ({
           src: icon(file),
@@ -40,6 +42,8 @@ function pwaManifestPlugin(basePath: string): Plugin {
   };
 }
 
+const RUNNING_CODE = /assets\/index-[^/]+\.js$/;
+
 export default defineConfig(({mode}) => {
   const env = loadEnv(mode, process.cwd(), '');
   const basePath = env.VITE_BASE_PATH || '/';
@@ -51,10 +55,38 @@ export default defineConfig(({mode}) => {
       tanstackRouter({target: 'react', autoCodeSplitting: true}),
       react(),
       pwaManifestPlugin(basePath),
+      openingPlugin(),
       offlineShellPlugin(basePath),
+      fontLicencesPlugin(),
     ],
     // apps/web/docs/env-boundaries.md, "Production image": source maps stay out of the served files.
-    build: {target: browserTargets(), sourcemap: 'hidden'},
+    build: {
+      target: browserTargets(),
+      sourcemap: 'hidden',
+      modulePreload: {
+        // Safari: fetches the running code again when a lazy chunk lists it.
+        resolveDependencies: (_file, files, {hostType}) =>
+          hostType === 'js' ? files.filter((file) => !RUNNING_CODE.test(file)) : files,
+      },
+      rolldownOptions: {
+        output: {
+          chunkFileNames: ({name}) =>
+            `assets/${name.startsWith('shared') ? 'shared' : '[name]'}-[hash].js`,
+          // apps/web/docs/env-boundaries.md, "Production image": pieces of shared code under 4 KB are merged.
+          codeSplitting: {
+            groups: [
+              {name: 'first', tags: ['$initial'], priority: 1},
+              {
+                name: 'shared',
+                minShareCount: 2,
+                entriesAware: true,
+                entriesAwareMergeThreshold: 4000,
+              },
+            ],
+          },
+        },
+      },
+    },
     resolve: {alias: SOURCE_ALIASES, dedupe: ['zod']},
   };
 });

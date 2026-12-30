@@ -1,61 +1,59 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
-import {BankTransaction, OwnTransferOverride} from '@wisp/contracts';
+import type {
+  BankTransaction,
+  BankTransactionOwnTransferUpdate,
+  OwnTransferOverride,
+} from '@wisp/contracts';
 
 import {HttpError, api} from '@/utils/api';
-import {toastRequest} from '@/utils/toast-request';
 
 import {invalidateBankDerivedData} from './invalidate-bank-derived-data';
-import {bankQueryKeys} from './query-keys';
+import {writeTransactions} from './transaction-writes';
 import {bankTransactionQueryOptions} from './use-get-bank-transaction';
 
 type UpdateBankTransactionOwnTransferInput = {
   id: BankTransaction['id'];
   override: OwnTransferOverride;
   counterpartId?: BankTransaction['id'] | null;
+  quietIfUnanswered?: boolean;
 };
 
-const UNMARKED_ONE_SIDE = 'Unmarked. It counts toward income or spending again.';
+export const OTHER_SIDE_MARKED =
+  "The other side is still an own transfer. If it isn't one, change it there too.";
 
-export const useUpdateBankTransactionOwnTransfer = () => {
+export const useUpdateBankTransactionOwnTransfer = ({savesChange = true} = {}) => {
   const queryClient = useQueryClient();
-  const {mutateAsync, isPending} = useMutation<
+  const {mutateAsync} = useMutation<
     BankTransaction,
     HttpError,
     UpdateBankTransactionOwnTransferInput
   >({
-    mutationFn: async ({id, override}) => {
-      return await api.patch<BankTransaction>(`/bank-transactions/${id}/own-transfer`, {override});
-    },
-    onSuccess: async (updatedTransaction, {id}) => {
-      queryClient.setQueryData(bankQueryKeys.transaction(id), updatedTransaction);
-      await invalidateBankDerivedData(queryClient, {exceptTransactionId: id});
-    },
+    meta: {savesChange},
+    mutationFn: ({id, override, counterpartId, quietIfUnanswered}) =>
+      writeTransactions(queryClient, {
+        kind: 'transfer',
+        ids: counterpartId ? [id, counterpartId] : [id],
+        send: () =>
+          api.patch<BankTransaction>(
+            `/bank-transactions/${id}/own-transfer`,
+            {override} satisfies BankTransactionOwnTransferUpdate,
+            {quietIfUnanswered},
+          ),
+        stored: (updated) => updated,
+        refresh: () => invalidateBankDerivedData(queryClient, {exceptTransactionId: id}),
+      }),
   });
 
-  const describeUnmarked = async (counterpartId: BankTransaction['id'] | null | undefined) => {
-    if (!counterpartId) return UNMARKED_ONE_SIDE;
-    try {
-      const counterpart = await queryClient.fetchQuery({
-        ...bankTransactionQueryOptions(counterpartId),
-        staleTime: 0,
-      });
-      return counterpart.ownTransfer
-        ? 'Unmarked. The other side is still an own transfer. Unmark it too if neither is.'
-        : 'Unmarked. Both sides count toward income or spending again.';
-    } catch {
-      return UNMARKED_ONE_SIDE;
-    }
+  const otherSideIsMarked = async (counterpartId: BankTransaction['id']) => {
+    const counterpart = await queryClient.fetchQuery({
+      ...bankTransactionQueryOptions(counterpartId),
+      staleTime: 0,
+    });
+    return Boolean(counterpart.ownTransfer);
   };
 
-  const updateBankTransactionOwnTransfer = (input: UpdateBankTransactionOwnTransferInput) =>
-    toastRequest(mutateAsync(input), {
-      loading: 'Saving…',
-      success: () =>
-        input.override === 'MARKED'
-          ? 'Marked as own transfer. It no longer counts toward income or spending.'
-          : describeUnmarked(input.counterpartId),
-      error: "Couldn't save the own-transfer setting. Try again.",
-    });
-
-  return {updateBankTransactionOwnTransfer, isPending};
+  return {
+    updateBankTransactionOwnTransfer: mutateAsync,
+    otherSideIsMarked,
+  };
 };

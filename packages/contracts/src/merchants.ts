@@ -33,8 +33,7 @@ export const MERCHANT_GROUP_ID_PATTERN = '^[bk]_[0-9a-f]{32}$';
  * `BRAND` groups every merchant key identified with one company: its own brands and the products it sells under other
  * names. `MERCHANT` is one merchant key, such as a person.
  */
-export const MERCHANT_GROUP_KINDS = ['BRAND', 'MERCHANT'] as const;
-export type MerchantGroupKind = (typeof MERCHANT_GROUP_KINDS)[number];
+export type MerchantGroupKind = 'BRAND' | 'MERCHANT';
 
 export const MERCHANT_LIST_DEFAULT_LIMIT = 50;
 export const MERCHANT_LIST_MAX_LIMIT = 100;
@@ -54,6 +53,11 @@ export type MerchantGroupListItem = {
 	kind: MerchantGroupKind;
 	/** Path of a logo of the group's brands, null when no confirmed logo exists. */
 	logoUrl: string | null;
+	/**
+	 * The category most of its spending is in, over the rows counted here; without categorized spending, the category
+	 * most of the money received is in. Null when neither has a category.
+	 */
+	mainCategory: BankTransactionCategory | null;
 	/** Payments minus refunds; negative when more was refunded than paid. */
 	spent: string;
 	/** Money received that is not a refund, such as pay or a friend paying back. */
@@ -81,6 +85,17 @@ export type MerchantGroupsResponse = {
 	baseCurrency: string | null;
 	merchants: MerchantGroupListItem[];
 	total: number;
+};
+
+/**
+ * `GET /merchants` with a scope: the groups with rows on the scope's accounts, totalled through its last counted day; no
+ * merchants when nothing in the days asked for is counted. When the scope carries a period, the rows are of its days,
+ * and `from` and `to` narrow them further.
+ */
+export type ScopedMerchantGroupsResponse = MerchantGroupsResponse & {
+	/** Groups of `total` with net spending, which come first in the list. */
+	totalWithSpending: number;
+	scope: ReportScope;
 };
 
 /** One merchant key inside a group. */
@@ -130,7 +145,7 @@ export type MerchantGroup = MerchantGroupListItem & {
 /** `GET /merchants/:id/periods` query; the same window rules as cash flow. */
 export type MerchantGroupPeriodsQuery = BankTransactionCashFlowQuery;
 
-export type MerchantGroupPeriod = {
+type MerchantGroupPeriod = {
 	start: string;
 	end: string;
 	complete: boolean;
@@ -172,7 +187,7 @@ export type MerchantRankingItem = Pick<MerchantGroupListItem, 'id' | 'name' | 'k
 	count: number;
 	/** The logo's main colour as `#rrggbb`; null without a logo, or when it has too little colour. */
 	logoColor: string | null;
-	/** The category most of its spending in the period went to; null when none of that has a category. */
+	/** As in the merchant list, over the period. */
 	mainCategory: BankTransactionCategory | null;
 	/** Nothing was paid to it before this period. */
 	isNew: boolean;

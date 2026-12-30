@@ -1,4 +1,5 @@
 import {expect, test} from '../../fixtures';
+import {waitForOfflineShell} from '../../utils/saved-data';
 
 // Chromium: the headless shell denies notifications, which full Chromium in headless mode shows.
 test.use({channel: 'chromium'});
@@ -23,7 +24,7 @@ test.describe('Alerts from the service worker', () => {
     const origin = new URL(baseURL!).origin;
     await context.grantPermissions(['notifications'], {origin});
     await page.goto('/settings/notifications');
-    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    await waitForOfflineShell(page);
     const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
     await worker.evaluate(() => {
       const scope = self as unknown as WorkerScope & {
@@ -106,7 +107,7 @@ test.describe('Alerts from the service worker', () => {
     const origin = new URL(baseURL!).origin;
     await context.grantPermissions(['notifications'], {origin});
     await page.goto('/settings/notifications');
-    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    await waitForOfflineShell(page);
     const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
 
     await worker.evaluate(async () => {

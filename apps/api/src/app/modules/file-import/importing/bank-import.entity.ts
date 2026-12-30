@@ -1,12 +1,22 @@
-import type {BankImportFormat, BankImportStatementGap} from '@wisp/contracts';
+import type {BankImportFormat, BankImportStatementGap, DateRange} from '@wisp/contracts';
 import {Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 
-export type BankImportClosingBalance = {bankAccountId: string; date: string; amount: string};
+// apps/api/docs/file-import.md, "Balances": older imports hold only the date and the amount, and one stored for a linked account never sets the current balance.
+export type BankImportClosingBalance = {
+	bankAccountId: string;
+	date: string;
+	amount: string;
+	from?: string;
+	firstPayment?: string | null;
+	opening?: string | null;
+	onlyPastDays?: true;
+};
 
-export type BankImportAccountLastDay = {bankAccountId: string; date: string};
+// apps/api/docs/file-import.md, "Final days and writing": older imports don't hold the days of each file.
+export type BankImportAccountLastDay = {bankAccountId: string; date: string; files?: DateRange[]};
 
 @Entity('bank_imports')
 @Index('idx_bank_imports_account_created', ['accountId', 'createdAt'])

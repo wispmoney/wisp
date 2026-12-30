@@ -1,21 +1,24 @@
-import {zodResolver} from '@hookform/resolvers/zod';
-import {Link} from '@tanstack/react-router';
 import {AUTH_ERROR_COPY, AUTH_ERROR_MESSAGES, type Account} from '@wisp/contracts';
-import {Loader} from 'lucide-react';
-import {useForm} from 'react-hook-form';
+import {useState} from 'react';
 
-import {Button} from '@/components/ui/button';
-import {Form, FormField} from '@/components/ui/form';
-import {PasswordInputField} from '@/components/ui/password-input-field';
-import {errorCode, wasToasted} from '@/utils/api';
+import {Button, ButtonLink, TextLink} from '@/components/core/button';
+import {PasswordField} from '@/components/core/field';
+import type {FormMessageContent} from '@/components/core/form-message';
+import {StepForm, StepLinks} from '@/components/core/step-form';
+import {errorCode} from '@/utils/api';
+import {REFUSED, refuseField} from '@/utils/reauth';
 
 import {usePasswordResetVerify} from '../../api/use-password-reset-verify';
+import {useAccessForm} from '../../hooks/use-access-form';
 import {
-  PasswordResetVerifyDto,
+  type PasswordResetVerifyDto,
   passwordResetVerifyDtoSchema,
 } from '../../types/password-reset-verify.dto';
-import {AuthLayout} from '../auth-layout';
-import {FadeSwitch} from '../fade-switch';
+import {accessFailure} from '../../utils/access-failure';
+import {AccessPage, Address} from '../access-page';
+import {AccountForPasswordManager} from '../account-for-password-manager';
+
+const RESET_FAILED = "Couldn't reset your password. Try again.";
 
 type ResetPasswordVerifyProps = {
   token: string;
@@ -23,140 +26,95 @@ type ResetPasswordVerifyProps = {
 };
 
 export function ResetPasswordVerify({token, email}: ResetPasswordVerifyProps) {
-  const form = useForm<PasswordResetVerifyDto>({
-    resolver: zodResolver(passwordResetVerifyDtoSchema),
-    mode: 'onSubmit',
+  const {mutate: verifyPasswordReset, isPending, isSuccess, error} = usePasswordResetVerify();
+  const [failure, setFailure] = useState<FormMessageContent | null>(null);
+  const {
+    field,
+    handleSubmit,
+    setError,
+    formState: {errors},
+  } = useAccessForm(passwordResetVerifyDtoSchema, {
     defaultValues: {token},
+    onTyped: () => setFailure(null),
   });
 
-  const {verifyPasswordReset, isPending, isSuccess, error} = usePasswordResetVerify();
-  const isInvalidToken = errorCode(error, ['invalid_token']) !== undefined;
+  const onSubmit = (reset: PasswordResetVerifyDto) => {
+    setFailure(null);
+    verifyPasswordReset(reset, {
+      onError: (refused) => {
+        const refusal = errorCode(refused, ['invalid_token', 'password_unchanged']);
+        if (refusal === 'password_unchanged')
+          refuseField({setError}, 'newPassword', AUTH_ERROR_MESSAGES[refusal]);
+        else if (!refusal) setFailure(accessFailure(refused, RESET_FAILED, {repeatable: false}));
+      },
+    });
+  };
 
-  async function onSubmit(formData: PasswordResetVerifyDto) {
-    form.clearErrors('newPassword');
-
-    try {
-      await verifyPasswordReset(formData);
-    } catch (submitError) {
-      const refusal = errorCode(submitError, ['invalid_token', 'password_unchanged']);
-      if (refusal === 'invalid_token' || wasToasted(submitError)) return;
-      form.setError('newPassword', {
-        type: 'server',
-        message: refusal
-          ? AUTH_ERROR_MESSAGES[refusal]
-          : "Couldn't reset your password. Try again.",
-      });
-    }
-  }
-
-  if (isSuccess) {
+  if (isSuccess)
     return (
-      <AuthLayout title='Password reset successful'>
-        <FadeSwitch
-          viewKey='success-view-fade'
-          role='status'
-          aria-live='polite'
-          className='flex w-full flex-col gap-4 text-body'
-        >
-          <p className='leading-6 text-muted-foreground'>
-            Your new password is ready. You can now log in to your Wisp account.
-          </p>
-          <Button asChild className='w-full'>
-            <Link to='/login' data-testid='return-to-login-link'>
-              Go to log in
-            </Link>
-          </Button>
-        </FadeSwitch>
-      </AuthLayout>
+      <AccessPage
+        title='Your password was changed'
+        intro='Every device was logged out, and your access tokens stopped working.'
+      >
+        <ButtonLink to='/login' data-testid='return-to-login-link'>
+          Log in
+        </ButtonLink>
+      </AccessPage>
     );
-  }
 
-  if (isInvalidToken) {
+  if (errorCode(error, ['invalid_token']))
     return (
-      <AuthLayout title={AUTH_ERROR_COPY.invalid_token.title}>
-        <FadeSwitch
-          viewKey='error-view-fade'
-          role='alert'
-          aria-live='assertive'
-          className='flex w-full flex-col gap-4 text-body'
-        >
-          <p className='leading-6 text-muted-foreground'>
-            {AUTH_ERROR_COPY.invalid_token.description}
-          </p>
-          <Button asChild className='w-full'>
-            <Link to='/reset-password' data-testid='request-new-link'>
-              Request a new link
-            </Link>
-          </Button>
-          <p className='text-center text-body-small text-muted-foreground'>
-            <Link
-              to='/login'
-              className='text-foreground underline-offset-4 hover:underline'
-              data-testid='return-to-login-link'
-            >
-              Log in
-            </Link>
-          </p>
-        </FadeSwitch>
-      </AuthLayout>
+      <AccessPage title={AUTH_ERROR_COPY.invalid_token.title}>
+        <ButtonLink to='/reset-password' data-testid='request-new-link'>
+          Request a new link
+        </ButtonLink>
+        <StepLinks>
+          <TextLink to='/login' data-testid='return-to-login-link'>
+            Log in
+          </TextLink>
+        </StepLinks>
+      </AccessPage>
     );
-  }
 
   return (
-    <AuthLayout title='Choose a new password'>
-      <FadeSwitch viewKey='verify-form-view-fade' className='flex w-full flex-col gap-4'>
-        <p className='text-body-small leading-6 text-muted-foreground'>
-          Choose a new password for{' '}
-          <span className='font-medium wrap-break-word text-foreground'>{email}</span>.
-        </p>
-        <Form {...form}>
-          <form
-            className='grid items-start gap-3'
-            onSubmit={form.handleSubmit(onSubmit)}
-            noValidate
+    <AccessPage
+      title='Choose a new password'
+      intro={
+        <>
+          For <Address>{email}</Address>
+        </>
+      }
+    >
+      <StepForm
+        onSubmit={handleSubmit(onSubmit)}
+        message={failure}
+        action={
+          <Button
+            type='submit'
+            busy={isPending}
+            busyLabel='Resetting password…'
+            data-testid='reset-button'
           >
-            <FormField
-              control={form.control}
-              name='newPassword'
-              render={({field, fieldState}) => (
-                <PasswordInputField<PasswordResetVerifyDto, 'newPassword'>
-                  field={field}
-                  fieldState={fieldState}
-                  label='New password'
-                  id='new-password'
-                  autoComplete='new-password'
-                  description='Use at least 8 characters.'
-                  disabled={isPending}
-                />
-              )}
-            />
-            <Button
-              type='submit'
-              disabled={isPending}
-              className='mt-1 w-full'
-              data-testid='reset-button'
-            >
-              {isPending ? (
-                <>
-                  <span>Resetting password…</span>
-                  <Loader className='h-4 w-4 animate-slow-spin' />
-                </>
-              ) : (
-                <span>Reset password</span>
-              )}
-            </Button>
-          </form>
-        </Form>
-        <p className='pt-0 text-center text-body-small text-muted-foreground'>
-          <Link
-            to='/login'
-            className='text-foreground underline-offset-4 hover:underline'
-            data-testid='return-to-login-link'
-          >
-            Return to log in
-          </Link>
-        </p>
-      </FadeSwitch>
-    </AuthLayout>
+            Reset password
+          </Button>
+        }
+      >
+        <AccountForPasswordManager email={email} />
+        <PasswordField
+          {...field('newPassword')}
+          label='New password'
+          hintBeside='Use at least 8 characters.'
+          autoComplete='new-password'
+          failure={{text: errors.newPassword?.message}}
+          refused={errors.newPassword?.type === REFUSED}
+          busy={isPending}
+        />
+      </StepForm>
+      <StepLinks>
+        <TextLink to='/login' data-testid='return-to-login-link'>
+          Log in
+        </TextLink>
+      </StepLinks>
+    </AccessPage>
   );
 }

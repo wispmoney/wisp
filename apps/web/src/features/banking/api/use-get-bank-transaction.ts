@@ -4,6 +4,7 @@ import {BankTransaction} from '@wisp/contracts';
 import {api} from '@/utils/api';
 import {loadedThisPage} from '@/utils/saved-data';
 
+import {invalidateBankDerivedData} from './invalidate-bank-derived-data';
 import {type CachedTransactionList, listedPages} from './listed-transactions';
 import {bankQueryKeys} from './query-keys';
 import {recurringQueryKeys} from './recurring-query-keys';
@@ -30,8 +31,10 @@ export const useGetBankTransaction = (id: BankTransaction['id'], enabled = true)
   const queryClient = useQueryClient();
   const {
     data: transaction,
+    isPlaceholderData,
     isPending,
     isFetching,
+    fetchStatus,
     isError,
     error,
     refetch,
@@ -43,5 +46,29 @@ export const useGetBankTransaction = (id: BankTransaction['id'], enabled = true)
     retry: false,
   });
 
-  return {transaction, isPending, isFetching, isError, error, refetch};
+  return {
+    transaction,
+    isPlaceholderData,
+    isPending,
+    isFetching,
+    fetchStatus,
+    isError,
+    error,
+    refetch,
+  };
+};
+
+export const useReadStoredTransaction = () => {
+  const queryClient = useQueryClient();
+  return async (id: BankTransaction['id']) => {
+    const read = {...bankTransactionQueryOptions(id), staleTime: 0, retry: false} as const;
+    try {
+      const stored = await queryClient.fetchQuery({...read, networkMode: 'always'});
+      void invalidateBankDerivedData(queryClient, {exceptTransactionId: id});
+      return stored;
+    } catch {
+      void queryClient.invalidateQueries({queryKey: read.queryKey});
+      return null;
+    }
+  };
 };

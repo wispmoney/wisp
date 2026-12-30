@@ -3,21 +3,16 @@ import {
   type Account,
   type AiAllowance,
   type BankImportList,
-  type BankTransactionBreakdown,
-  type BankTransactionBreakdownPart,
   type BankTransactionCategory,
   type BankTransactionReviewCounts,
-  type BankTransactionTotals,
   type ImportReminderList,
   type ImportReminderUpdate,
   type LatestDataExportResponse,
   type NotificationSettings,
+  type PendingEmailChange,
   type PersonalAccessToken,
-  type ReportingCurrency,
+  ReportingCurrency,
   type Session,
-  TAG_COLORS,
-  TAG_NAME_MAX_LENGTH,
-  type TagWithCount,
   type TestBankDataRequest,
 } from '@wisp/contracts';
 import {mkdir} from 'node:fs/promises';
@@ -30,17 +25,11 @@ import {
   API_URL,
   APP_ORIGIN_HEADERS,
   expect,
-  profileSettings,
+  loginSettings,
   settingsDialog,
   test,
 } from '../../fixtures';
-import {
-  fulfillJson,
-  holdRequests,
-  mockApi,
-  mockBankConnections,
-  worstCaseReply,
-} from '../../utils/api-mocks';
+import {holdRequests, mockApi, mockBankConnections} from '../../utils/api-mocks';
 import {IMPORTED_FILES, importSummary} from '../../utils/file-import';
 import {
   animationsSettled,
@@ -102,44 +91,30 @@ function demoBankData(): TestBankDataRequest {
 }
 
 type Shown = {
-  allowance: AiAllowance;
+  allowanceWords: string;
   waitingLinks: number;
-  groceries: RegExp;
-  uncategorized: RegExp;
   card: string;
 };
 
 const demo: Shown = {
-  allowance: {left: 20_000, max: 20_000, dailyRefill: 100},
+  allowanceWords: 'The AI can categorize 20,000 more. Once you use some, 100 are added every day.',
   waitingLinks: 0,
-  groceries: /144$/,
-  uncategorized: /^Uncategorized\s*3$/,
   card: 'Example Card',
 };
 
 const worstCase = {
   account: createAccount({
-    name: 'Aleksandra Wiśniewska-Kowalczyk von Hohenberg-Ostrowska',
     email: 'bartholomew.fitzgerald@northwind-industries-holdings.example.com',
     timeZone: 'America/Argentina/Buenos_Aires',
   }),
-  years: Array.from({length: 20}, (_, year): Counts => ({
-    GROCERIES: 6420 + year,
-    INCOME: 26,
-    TRANSFER_IN: 52,
-    HOUSING_AND_UTILITIES: 480,
-    TAXES_AND_GOVERNMENT: 120,
-    GIFTS_AND_DONATIONS: 75,
-    LOANS_AND_DEBT: 60,
-    CASH_WITHDRAWAL: 40,
-    UNCATEGORIZED: 4999,
-    ...(year === 0 ? {EDUCATION: 1} : {}),
-  })),
   allowance: {left: 0, max: 1_000_000, dailyRefill: 25_000} satisfies AiAllowance,
+  allowanceWords: 'The AI can categorize 0 more. Every day 25,000 are added, up to 1,000,000.',
   waiting: {waiting: 987_654, waitingUntil: '2026-12-05', waitingLast: '2027-03-14'},
   waitingLinks: 1,
-  groceries: /128,590$/,
-  uncategorized: /^Uncategorized\s*99,980$/,
+  waitingEmail: {
+    email: 'bartholomew.fitzgerald.the.second@northwind-industries-holdings.example.com',
+    expiresAt: new Date(Date.now() + DAY_MS).toISOString(),
+  },
   card: 'Gemeinschaftskonto Ferienwohnung Ostseeküste Kreditkartenabrechnung · EUR',
 };
 
@@ -175,34 +150,10 @@ async function expectSettingsFits(settings: Locator) {
     .toEqual([]);
 }
 
-function breakdown(years: Counts[], today: string): BankTransactionBreakdown {
-  const first = Number(today.slice(0, 4)) - years.length + 1;
-  return {
-    baseCurrency: 'EUR',
-    interval: 'year',
-    by: 'allCategories',
-    periods: years.map((counts, index) => {
-      const parts: BankTransactionBreakdownPart[] = Object.entries(counts).map(([key, count]) => ({
-        key,
-        label: key,
-        amount: (count * 10).toFixed(2),
-        count,
-      }));
-      return {
-        start: `${first + index}-01-01`,
-        end: index === years.length - 1 ? today : `${first + index}-12-31`,
-        complete: index < years.length - 1,
-        total: parts.reduce((sum, part) => sum + Number(part.amount), 0).toFixed(2),
-        parts,
-      };
-    }),
-  };
-}
-
 const smallTargets = (root: Locator) =>
   root.evaluate((element) =>
     Array.from(element.querySelectorAll<HTMLElement>('a, button:not([role="switch"])'))
-      .filter((child) => !child.matches('p a'))
+      .filter((child) => !child.matches('p a, .hit-area'))
       .filter((child) => child.offsetParent !== null)
       .filter((child) => {
         const box = child.getBoundingClientRect();
@@ -220,47 +171,23 @@ async function expectPhoneSectionList(page: Page, settings: Locator, view: strin
   const list = settings.getByRole('navigation', {name: 'Settings sections'});
   await expect(list).toBeVisible();
   await animationsSettled(settings);
-  expect(await boxOf(settings)).toEqual({x: 0, y: 0, width, height: 900});
+  expect((await boxOf(settings)).width).toBe(width);
   await expectSettingsFits(settings);
   await capture(page, `list-${view}-${width}`);
   await expectNoHorizontalOverflow(page);
   expect.soft(await smallTargets(list)).toEqual([]);
 }
 
-async function expectDesktopDialogSize(settings: Locator, width: number) {
-  if (width < 768) return;
-  await animationsSettled(settings);
-  const dialog = await boxOf(settings);
-  expect(dialog.width).toBeLessThanOrEqual(896);
-  expect(dialog.height).toBeLessThanOrEqual(704);
-  const nav = await boxOf(settings.getByRole('navigation', {name: 'Settings sections'}));
-  const title = await boxOf(settings.getByRole('heading', {level: 2, name: 'Profile'}));
-  expect(Math.round(nav.x + nav.width - dialog.x)).toBeLessThanOrEqual(208);
-  expect(title.x).toBeGreaterThan(nav.x + nav.width);
+async function expectDesktopColumns(settings: Locator, width: number) {
+  if (width < 1000) return;
+  const list = await boxOf(settings.getByRole('navigation', {name: 'Settings sections'}));
+  const title = await boxOf(settings.getByRole('heading', {level: 1, name: 'Settings'}));
+  const section = await boxOf(settings.getByRole('heading', {level: 2, name: 'Preferences'}));
+  expect(section.x).toBeGreaterThan(list.x + list.width);
+  expect(section.y).toBeCloseTo(title.y, 0);
+  const values = await boxOf(settings.getByRole('button', {name: /^Main currency /}));
+  expect(values.x + values.width - section.x).toBeLessThanOrEqual(620);
 }
-
-const countFits = (list: Locator) =>
-  list.getByRole('listitem').evaluateAll((rows) =>
-    rows
-      .map((row) => {
-        const count = row.lastElementChild as HTMLElement;
-        const name = row.firstElementChild as HTMLElement;
-        const box = row.getBoundingClientRect();
-        const countBox = count.getBoundingClientRect();
-        const nameBox = name.getBoundingClientRect();
-        const lineHeight = parseFloat(getComputedStyle(count).lineHeight);
-        return {
-          text: row.textContent,
-          fits:
-            countBox.height <= lineHeight + 0.5 &&
-            count.scrollWidth <= count.clientWidth + 0.5 &&
-            countBox.right <= box.right + 0.5 &&
-            nameBox.right <= countBox.left,
-        };
-      })
-      .filter((row) => !row.fits)
-      .map((row) => row.text),
-  );
 
 async function capture(page: Page, view: string) {
   if (!process.env.SETTINGS_CAPTURE_DIR) return;
@@ -277,10 +204,8 @@ async function expectSettingsScreensFit(
     name,
     width,
     theme,
-    allowance,
+    allowanceWords,
     waitingLinks,
-    groceries,
-    uncategorized,
     card,
   }: Shown & {
     name: string;
@@ -289,47 +214,38 @@ async function expectSettingsScreensFit(
   },
 ) {
   const settings = settingsDialog(page).root;
-  const profile = profileSettings(page);
+  const login = loginSettings(page);
 
   await expectPhoneSectionList(page, settings, `${name}-${theme}`, width);
 
-  await page.goto('/settings/profile');
+  await page.goto('/settings/preferences');
   await expectTheme(page, theme);
-  await expect(profile.changeName).toBeVisible();
+  await expect(page.getByRole('radio', {name: 'System'})).toBeVisible();
+  await expect(settings.getByRole('switch', {name: 'Categorize with AI'})).toBeVisible();
+  await expect(settings).toContainText(allowanceWords);
+  await expect(settings.getByRole('link', {name: / waiting$/})).toHaveCount(waitingLinks);
   await page.evaluate(() => document.fonts.ready);
   await animationsSettled(settings);
-  await capture(page, `profile-${name}-${theme}-${width}`);
+  await capture(page, `preferences-${name}-${theme}-${width}`);
   await expectNoHorizontalOverflow(page);
   const actions = [];
-  for (const action of [profile.changeName, profile.changeEmail]) {
-    const button = await boxOf(action);
+  for (const name of [/^Main currency /, /^Month start /, /^Time zone /]) {
+    const button = await boxOf(settings.getByRole('button', {name}));
     actions.push({width: Math.round(button.width), right: Math.round(button.x + button.width)});
   }
   expect.soft(new Set(actions.map((action) => JSON.stringify(action))).size).toBe(1);
   await expectSettingsFits(settings);
   expect.soft(await smallTargetsOnPhone(settings, width)).toEqual([]);
-  await expectDesktopDialogSize(settings, width);
+  await expectDesktopColumns(settings, width);
 
   await atLargeText(page, async () => {
     await expectSettingsFits(settings);
-    for (const {button, view, title} of [
-      {button: profile.changeName, view: 'edit-name', title: 'Change name'},
-      {button: profile.changeEmail, view: 'change-email', title: 'Change email'},
-    ]) {
-      await button.click();
-      const form = settings.getByRole('region', {name: title});
-      await expect(form).toBeVisible();
-      await capture(page, `${view}-form-${name}-${theme}-${width}`);
-      await expectSettingsFits(settings);
-      expect.soft(await smallTargetsOnPhone(form, width), title).toEqual([]);
-      await settings.getByRole('button', {name: 'Back to Profile'}).click();
-      await expect(form).toBeHidden();
-    }
     for (const {view, title} of [
       {view: 'edit-time-zone', title: 'Time zone'},
       {view: 'edit-reporting-currency', title: 'Main currency'},
+      {view: 'edit-month-start', title: 'Month start'},
     ]) {
-      await settings.getByRole('combobox', {name: title}).click();
+      await settings.getByRole('button', {name: new RegExp(`^${title} `)}).click();
       const list = page.getByRole('dialog', {name: title});
       await expect(list).toBeVisible();
       await animationsSettled(list);
@@ -337,7 +253,7 @@ async function expectSettingsScreensFit(
       const box = await boxOf(list);
       expect.soft(box.x, title).toBeGreaterThanOrEqual(0);
       expect.soft(box.x + box.width, title).toBeLessThanOrEqual(width);
-      expect.soft(box.y + box.height, title).toBeLessThanOrEqual(900);
+      expect.soft(Math.round(box.y + box.height), title).toBeLessThanOrEqual(900);
       expect.soft(await smallTargetsOnPhone(list, width), title).toEqual([]);
       await page.keyboard.press('Escape');
       await expect(list).toBeHidden();
@@ -345,13 +261,23 @@ async function expectSettingsScreensFit(
     }
   });
 
-  await page.goto('/settings/appearance');
-  await expect(page.getByRole('radio', {name: 'Brand colours'})).toBeVisible();
+  await page.goto('/settings/login');
+  await expect(login.changeEmail).toBeVisible();
   await animationsSettled(settings);
-  await capture(page, `appearance-${name}-${theme}-${width}`);
+  await capture(page, `login-${name}-${theme}-${width}`);
   await expectNoHorizontalOverflow(page);
-  await atLargeText(page, () => expectSettingsFits(settings));
   expect.soft(await smallTargetsOnPhone(settings, width)).toEqual([]);
+  await atLargeText(page, async () => {
+    await expectSettingsFits(settings);
+    await login.changeEmail.click();
+    await expect(login.emailForm).toBeVisible();
+    await animationsSettled(login.emailForm);
+    await capture(page, `change-email-form-${name}-${theme}-${width}`);
+    await expectSettingsFits(login.emailForm);
+    expect.soft(await smallTargetsOnPhone(login.emailForm, width)).toEqual([]);
+    await settingsDialog(page).closeForm.click();
+    await expect(login.emailForm).toBeHidden();
+  });
 
   await page.goto('/settings/notifications');
   await expect(
@@ -362,22 +288,6 @@ async function expectSettingsScreensFit(
   await expectNoHorizontalOverflow(page);
   await atLargeText(page, () => expectSettingsFits(settings));
   expect.soft(await smallTargetsOnPhone(settings, width)).toEqual([]);
-
-  await page.goto('/settings/categories');
-  const list = page.getByRole('region', {name: 'Transactions per category'});
-  await expect(list.getByRole('listitem').first()).toBeVisible();
-  await expect(list.locator('[aria-busy]')).toHaveCount(0);
-  await capture(page, `categories-${name}-${theme}-${width}`);
-  await expectNoHorizontalOverflow(page);
-  expect.soft(await countFits(list)).toEqual([]);
-  const allowanceSwitch = settings.getByRole('switch', {name: /Categorize with AI/});
-  await expect(allowanceSwitch).toHaveAccessibleDescription(
-    `${allowance.left.toLocaleString('en-US')} of ${allowance.max.toLocaleString('en-US')} transactions left. It refills by ${allowance.dailyRefill.toLocaleString('en-US')} a day.`,
-  );
-  await expect(settings.getByRole('link', {name: / waiting$/})).toHaveCount(waitingLinks);
-  expect.soft(await smallTargetsOnPhone(settings, width)).toEqual([]);
-  await expect(list.getByRole('listitem').filter({hasText: 'Groceries'})).toHaveText(groceries);
-  await expect(list.getByRole('listitem').last()).toHaveText(uncategorized);
 }
 
 for (const {width, theme} of LAYOUTS) {
@@ -412,7 +322,11 @@ test.describe('against worst-case replies', () => {
       await page.setViewportSize({width, height: 900});
       await storeTheme(page, theme);
       await mockApi<Account>(page, '**/accounts/me', worstCase.account);
+      await mockApi<PendingEmailChange>(page, '**/auth/change-email', {
+        pending: worstCase.waitingEmail,
+      });
       await mockApi<Session[]>(page, '**/auth/sessions', []);
+      await mockApi<PersonalAccessToken[]>(page, `${API_URL}/personal-access-tokens`, []);
       await mockApi<AiAllowance>(page, '**/accounts/me/ai-allowance', worstCase.allowance);
       await mockApi<ReportingCurrency>(page, '**/reporting-currency', CURRENCY);
       await mockApi<NotificationSettings>(page, `${API_URL}/notifications`, {
@@ -441,10 +355,6 @@ test.describe('against worst-case replies', () => {
       await mockApi<BankTransactionReviewCounts>(page, '**/bank-transactions/review-counts', {
         ...HOME_REVIEW_COUNTS,
         ...worstCase.waiting,
-      });
-      await worstCaseReply(page, '**/bank-transactions/breakdown?**', (route) => {
-        const today = new URL(route.request().url()).searchParams.get('to')!;
-        return fulfillJson<BankTransactionBreakdown>(route, breakdown(worstCase.years, today));
       });
       await expectSettingsScreensFit(page, {...worstCase, name: 'worst-case', width, theme});
       expect(errors).toEqual([]);
@@ -481,7 +391,7 @@ test.describe('against worst-case replies', () => {
     {width: 320, theme: 'light'},
     {width: 320, theme: 'dark'},
   ] as const) {
-    test(`Security, its password form and a device's confirmation fit long devices at ${width}px in ${theme} at 150% text`, async ({
+    test(`Login and security, its password form and a device's confirmation fit long devices at ${width}px in ${theme} at 150% text`, async ({
       page,
     }) => {
       await page.setViewportSize({width, height: 900});
@@ -491,8 +401,10 @@ test.describe('against worst-case replies', () => {
         twoFactorEnabled: true,
       });
       await mockApi<Session[]>(page, '**/auth/sessions', worstSessions);
+      await mockApi<PersonalAccessToken[]>(page, `${API_URL}/personal-access-tokens`, []);
+      await mockApi<PendingEmailChange>(page, '**/auth/change-email', {pending: null});
       const settings = settingsDialog(page).root;
-      await page.goto('/settings/security');
+      await page.goto('/settings/login');
       await expectTheme(page, theme);
       const devices = settings.getByRole('region', {name: 'Logged-in devices'});
       await expect(devices.getByRole('listitem')).toHaveCount(2);
@@ -506,20 +418,21 @@ test.describe('against worst-case replies', () => {
         expect.soft(await overflowing(devices, 'li > span, li > span > span')).toEqual([]);
         expect.soft(await smallTargetsOnPhone(devices, width)).toEqual([]);
         expect
-          .soft(await smallTargetsOnPhone(page.locator('#setting-password'), width))
+          .soft(await smallTargetsOnPhone(settings.locator('[data-setting=password]'), width))
           .toEqual([]);
 
-        await settings.getByRole('button', {name: 'Change password', exact: true}).click();
-        const form = settings.getByRole('region', {name: 'Change password'});
+        await settings.getByRole('button', {name: /^Password/}).click();
+        const form = page.getByRole('dialog', {name: 'Change password', exact: true});
         await expect(form).toBeVisible();
+        await animationsSettled(form);
         await capture(page, `password-form-${theme}-${width}`);
-        await expectSettingsFits(settings);
+        await expectSettingsFits(form);
         expect.soft(await smallTargetsOnPhone(form, width)).toEqual([]);
-        await form.getByRole('button', {name: 'Cancel', exact: true}).click();
+        await form.getByRole('button', {name: 'Close', exact: true}).click();
         await expect(form).toBeHidden();
 
         await devices.getByRole('button', {name: `Log out ${worstSessions[1].name}`}).click();
-        const over = page.getByRole('dialog', {name: /^Log out /});
+        const over = page.getByRole('alertdialog', {name: /^Log out /});
         await expect(over).toContainText(worstSessions[1].ip);
         await animationsSettled(over);
         await capture(page, `device-confirmation-${theme}-${width}`);
@@ -534,25 +447,6 @@ test.describe('against worst-case replies', () => {
     });
   }
 
-  const worstTags: TagWithCount[] = [
-    'W'.repeat(TAG_NAME_MAX_LENGTH),
-    'Renovation of the kitchen and bathroom 2026',
-    'Überweisungen für die Ferienwohnung',
-    '日本旅行と東京での出張費用',
-    'Gifts',
-    'Shared with flatmates, split every month',
-    'Work expenses to claim back',
-    'Lisbon',
-  ].map((name, index) => ({
-    id: `00000000-0000-4000-8000-00000000e0${index}0`,
-    name: name.slice(0, TAG_NAME_MAX_LENGTH),
-    color: TAG_COLORS[index],
-    transactionCount: 99_999 - index,
-  }));
-
-  const shortOnNarrow = (boxes: {height: number}[], width: number) =>
-    width < 640 ? boxes.map((box) => box.height).filter((height) => height < 44) : [];
-
   const overflowing = (root: Locator, selector: string) =>
     root.evaluate((element, selector) => {
       const right = element.getBoundingClientRect().right;
@@ -564,80 +458,6 @@ test.describe('against worst-case replies', () => {
         )
         .map((child) => child.textContent);
     }, selector);
-
-  for (const {width, theme, text} of [
-    {width: 1440, theme: 'light', text: 100},
-    {width: 1440, theme: 'dark', text: 150},
-    {width: 320, theme: 'light', text: 100},
-    {width: 320, theme: 'dark', text: 100},
-    {width: 320, theme: 'light', text: 150},
-  ] as const) {
-    test(`Edit tag and its merge steps fit worst-case tags at ${width}px in ${theme} at ${text}% text`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({width, height: 800});
-      await storeTheme(page, theme);
-      await mockApi<Account>(page, '**/accounts/me', worstCase.account);
-      await mockApi<TagWithCount[]>(page, `${API_URL}/tags`, worstTags);
-      await mockApi<BankTransactionTotals>(page, `${API_URL}/bank-transactions/totals?**`, {
-        baseCurrency: 'EUR',
-        spending: '0.00',
-        income: '0.00',
-        net: '0.00',
-        count: 150_000,
-        excluded: {missingBaseAmount: 0},
-      });
-      await page.goto('/settings/tags');
-      await expectTheme(page, theme);
-      await page.addStyleTag({content: `html { font-size: ${text}%; }`});
-      const [longest, kept] = worstTags;
-      const settings = settingsDialog(page).root;
-      const tags = settings.getByRole('region', {name: 'Your tags'});
-      await expect(tags.getByRole('listitem')).toHaveCount(worstTags.length);
-      await animationsSettled(settings);
-      await page.evaluate(() => document.fonts.ready);
-      await capture(page, `tags-${theme}-${width}-${text}`);
-      await expectSettingsFits(settings);
-      expect.soft(await smallTargetsOnPhone(settings, width)).toEqual([]);
-
-      await settings.getByRole('button', {name: new RegExp(`^${longest.name} `)}).click();
-      const dialog = settings.getByRole('region', {name: 'Edit tag'});
-      await expect(dialog).toBeVisible();
-
-      const colours = dialog.getByRole('radio');
-      await expect(colours).toHaveCount(TAG_COLORS.length);
-      const boxes = await Promise.all((await colours.all()).map(boxOf));
-      expect(new Set(boxes.map((box) => Math.round(box.y))).size).toBe(1);
-      expect.soft(shortOnNarrow(boxes, width)).toEqual([]);
-      expect.soft(await overflowing(dialog, '[role="radiogroup"], form > *')).toEqual([]);
-      await expectSettingsFits(settings);
-      await expectNoHorizontalOverflow(page);
-      await capture(page, `tag-edit-${theme}-${width}-${text}`);
-
-      await dialog.getByRole('button', {name: 'Merge into another tag'}).click();
-      const merge = settings.getByRole('region', {name: 'Merge tag'});
-      await merge.getByRole('combobox', {name: 'Merge into'}).click();
-      const picker = page.getByRole('dialog', {name: 'Merge into'});
-      const keptOption = picker.getByRole('option', {name: kept.name, exact: true});
-      await expect(keptOption).toBeVisible();
-      await animationsSettled(picker);
-      expect.soft(await overflowing(picker, '[role="option"]')).toEqual([]);
-      await expectSettingsFits(picker);
-      await expectNoHorizontalOverflow(page);
-      await capture(page, `tag-merge-${theme}-${width}-${text}`);
-
-      await keptOption.click();
-      await expect(picker).toBeHidden();
-      await expect(merge.getByText(/150,000 transactions/)).toBeVisible();
-      const confirm = merge.getByRole('button', {name: 'Merge tag', exact: true});
-      await expect(confirm).toBeEnabled();
-      expect.soft(await overflowing(merge, 'button, dl > div')).toEqual([]);
-      await expectSettingsFits(settings);
-      await expectNoHorizontalOverflow(page);
-      await capture(page, `tag-merge-confirm-${theme}-${width}-${text}`);
-      expect.soft(await smallTargetsOnPhone(merge, width)).toEqual([]);
-    });
-  }
 
   const worstAccountName = worstCase.card.split(' · ')[0];
   const worstImports = Array.from({length: 7}, (_, index) =>
@@ -674,7 +494,7 @@ test.describe('against worst-case replies', () => {
     {width: 320, theme: 'light'},
     {width: 320, theme: 'dark'},
   ] as const) {
-    test(`Your data and Integrations, the new token form and a token's confirmation fit long names at ${width}px in ${theme} at 150% text`, async ({
+    test(`Your data and Connected apps, the new token form and a token's confirmation fit long names at ${width}px in ${theme} at 150% text`, async ({
       page,
     }) => {
       await page.setViewportSize({width, height: 900});
@@ -699,7 +519,7 @@ test.describe('against worst-case replies', () => {
       await page.goto('/settings/data');
       await expectTheme(page, theme);
       await expect(settings.getByRole('button', {name: /98,765/})).toHaveCount(7);
-      await expect(settings.getByText('Your file is ready')).toBeVisible();
+      await expect(settingsDialog(page).exportState).toHaveText('Your file is ready');
       await page.evaluate(() => document.fonts.ready);
       await atLargeText(page, async () => {
         await animationsSettled(settings);
@@ -719,16 +539,17 @@ test.describe('against worst-case replies', () => {
         expect.soft(await smallTargetsOnPhone(settings, width)).toEqual([]);
 
         await tokens.getByRole('button', {name: 'New token'}).click();
-        const form = settings.getByRole('region', {name: 'New access token'});
+        const form = page.getByRole('dialog', {name: 'New access token', exact: true});
         await expect(form).toBeVisible();
+        await animationsSettled(form);
         await capture(page, `new-token-form-${theme}-${width}`);
-        await expectSettingsFits(settings);
+        await expectSettingsFits(form);
         expect.soft(await smallTargetsOnPhone(form, width)).toEqual([]);
-        await form.getByRole('button', {name: 'Cancel', exact: true}).click();
+        await form.getByRole('button', {name: 'Close', exact: true}).click();
         await expect(form).toBeHidden();
 
-        await tokens.getByRole('button', {name: `Revoke ${worstToken.name}`}).click();
-        const over = page.getByRole('dialog', {name: /^Revoke .*\?$/});
+        await tokens.getByRole('button', {name: `Delete ${worstToken.name}`}).click();
+        const over = page.getByRole('alertdialog', {name: /^Delete .*\?$/});
         await expect(over).toContainText(worstToken.prefix);
         await animationsSettled(over);
         await capture(page, `token-confirmation-${theme}-${width}`);
@@ -739,6 +560,12 @@ test.describe('against worst-case replies', () => {
         expect.soft(await overflowing(over, 'h2, dd, button')).toEqual([]);
         await over.getByRole('button', {name: 'Cancel', exact: true}).click();
         await expect(over).toBeHidden();
+
+        await settings.getByRole('button', {name: 'Connect an AI tool', exact: true}).click();
+        await expect(settings.getByRole('figure', {name: 'Server URL'})).toBeVisible();
+        await capture(page, `connect-steps-${theme}-${width}`);
+        await expectSettingsFits(settings);
+        expect.soft(await smallTargetsOnPhone(settings, width)).toEqual([]);
       });
     });
   }
@@ -761,7 +588,7 @@ test.describe('against worst-case replies', () => {
     });
     const settings = settingsDialog(page).root;
     await page.goto('/settings/data');
-    const line = settings.getByText(/^Available until/);
+    const line = settingsDialog(page).exportWords(/^Available until/);
     await expect(line).toBeVisible();
     const before = (await boxOf(line)).height;
     await settings.getByRole('button', {name: 'Download', exact: true}).click();

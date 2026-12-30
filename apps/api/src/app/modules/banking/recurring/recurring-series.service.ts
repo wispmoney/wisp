@@ -4,13 +4,17 @@ import {
 	type BankTransactionCategory,
 	type BankTransactionRecurring,
 	RECURRING_EXPECTED_MAX_DAYS,
+	RECURRING_UPCOMING_DAYS,
+	type RecurringCancellation,
 	type RecurringContinuation,
+	type RecurringDuePayment,
 	type RecurringExpectedPayment,
 	type RecurringExpectedPayments,
 	type RecurringExpectedQuery,
 	type RecurringNextMonth,
 	type RecurringSeries,
 	type RecurringSeriesBrief,
+	type RecurringSeriesCancelledUpdate,
 	type RecurringSeriesDirection,
 	type RecurringSeriesList,
 	type RecurringSeriesLists,
@@ -22,7 +26,7 @@ import {
 	type ScopedRecurringSeriesLists,
 	type ScopedRecurringSummary,
 } from '@wisp/contracts';
-import {type EntityManager, Repository, type SelectQueryBuilder} from 'typeorm';
+import {type EntityManager, In, Repository, type SelectQueryBuilder} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
 import {safeErrorName} from '@core/errors/safe-error-name';
@@ -50,6 +54,14 @@ import {
 import {type ContinuationPair, findContinuationPairs} from './recurring-continuation';
 import {RecurringContinuationUnlink} from './recurring-continuation-unlink.entity';
 import {inferRecurringIdentities} from './recurring-payee-identity';
+import {RecurringSeriesCancellation} from './recurring-series-cancellation.entity';
+import {
+	assignDecisions,
+	cancelledSeries,
+	decideOnSeries,
+	decidedSeries,
+	keptSeries,
+} from './recurring-series-decisions';
 import {
 	type DetectedRecurringSeries,
 	type RecurringCandidate,
@@ -58,6 +70,7 @@ import {
 	detectUndatedRecurringSeries,
 	expectedDatesBetween,
 	expectedDatesThrough,
+	outsideMissingDays,
 	paymentMonth,
 	seriesFrom,
 } from './recurring-series-detection';
@@ -67,13 +80,15 @@ import {RecurringSnapshot} from './recurring-snapshot.entity';
 
 const REFUND = 'REFUND' satisfies BankTransactionCategory;
 // apps/api/docs/recurring-detection.md, "When the stored result is reused": any change to detection output or `toPayload` raises this version.
-export const RECURRING_DETECTION_RULES_VERSION = '19';
+export const RECURRING_DETECTION_RULES_VERSION = '21';
 const UPCOMING_COUNT = 3;
 const CHANGE_NOTES_FOLDED_AFTER = 32;
 const HISTORY_VERSION_SQL = `md5(concat_ws('|',
 	(SELECT string_agg(bank_account."id"::text || CASE WHEN ${sqlHiddenAccount('bank_account')} THEN ':hidden' ELSE '' END, ',' ORDER BY bank_account."id") FROM "bank_accounts" bank_account
 		WHERE ${ownedBankAccountSql('account."id"', 'bank_account."id"')}),
 	(SELECT COALESCE(SUM(change."weight"), 0) FROM "bank_history_changes" change WHERE change."accountId" = account."id")))`;
+const decisionsSql = (table: string) =>
+	`(SELECT COALESCE(json_agg(decision), '[]'::json) FROM "${table}" decision WHERE decision."accountId" = account."id")`;
 const HISTORY_CHANGE_NOTES_SQL = `(SELECT COUNT(*)::int FROM "bank_history_changes" change WHERE change."accountId" = account."id")`;
 const CANDIDATE_COLUMNS: readonly [sql: string, alias: keyof CandidateRow][] = [
 	['"transaction"."id"', 'id'],
@@ -101,9 +116,12 @@ const COUNTED_COLUMNS = CANDIDATE_COLUMNS.slice(0, 9);
 export type RecurringBills = {
 	transactionIds: string[];
 	due: Array<{latestTransactionId: string; from: string}>;
-	shown: DetectedRecurringSeries[];
-	activeInAccounts: DetectedRecurringSeries[];
+	shownInAccounts: DetectedRecurringSeries[];
 };
+
+type Cancelled = RecurringSeriesCancellation & {cancelledOn: string};
+
+const isCancelled = (answer: RecurringSeriesCancellation): answer is Cancelled => answer.cancelledOn !== null;
 
 type Continuation = {
 	linked: boolean;
@@ -113,7 +131,7 @@ type Continuation = {
 };
 
 // JSON: has no bigint.
-const CENTS_FIELDS = ['usualMonthlyEquivalent', 'usualBaseAmount', 'paidMonthlyEquivalent'] as const;
+const CENTS_FIELDS = ['usualBaseAmount'] as const;
 type CentsField = (typeof CENTS_FIELDS)[number];
 type StoredSeries = Omit<UndatedRecurringSeries, CentsField> & {[field in CentsField]: string | null} & {
 	retail: boolean;
@@ -121,6 +139,14 @@ type StoredSeries = Omit<UndatedRecurringSeries, CentsField> & {[field in CentsF
 type SnapshotPayload = {
 	series: StoredSeries[];
 	pairs: {older: number; newer: number; joined: StoredSeries}[];
+};
+
+type StoredState = {
+	payload: SnapshotPayload;
+	hides: RecurringSeriesHide[];
+	cancellations: RecurringSeriesCancellation[];
+	unlinks: RecurringContinuationUnlink[];
+	countedIds: string[];
 };
 
 type Detection = {
@@ -132,6 +158,7 @@ type Detection = {
 type ReadState = {
 	detected: UndatedRecurringSeries[];
 	hidesBySeries: Map<string, RecurringSeriesHide[]>;
+	cancellationsBySeries: Map<string, Cancelled[]>;
 	continuationBySeries: Map<string, Continuation>;
 	unlinkIds: Set<string>;
 };
@@ -162,6 +189,8 @@ export class RecurringSeriesService {
 		private readonly bankTransactionRepository: Repository<BankTransaction>,
 		@InjectRepository(RecurringSeriesHide)
 		private readonly hideRepository: Repository<RecurringSeriesHide>,
+		@InjectRepository(RecurringSeriesCancellation)
+		private readonly cancellationRepository: Repository<RecurringSeriesCancellation>,
 		@InjectRepository(RecurringContinuationUnlink)
 		private readonly unlinkRepository: Repository<RecurringContinuationUnlink>,
 		@InjectRepository(RecurringSnapshot)
@@ -208,10 +237,10 @@ export class RecurringSeriesService {
 		{from, to}: RecurringExpectedQuery,
 		counted: CountedThrough,
 	): Promise<RecurringExpectedPayments> {
-		const {detected, hidesBySeries, through} = await this.readCounted(owner, counted);
+		const {detected, hidesBySeries, cancellationsBySeries, through} = await this.readCounted(owner, counted);
 		const series = detected
 			.filter((entry) => !isHiddenSeries(entry, hidesBySeries))
-			.map((entry) => atDate(entry, through))
+			.map((entry) => atDate(entry, through, cancellationsBySeries.has(entry.key)))
 			.filter(({status}) => status === 'ACTIVE');
 		const logos = await this.latestPaymentLogos(owner.id, series);
 		const payments = series
@@ -244,15 +273,69 @@ export class RecurringSeriesService {
 
 	private async readCounted(owner: ReportingOwner, counted: CountedThrough) {
 		const read = await this.readState(owner.id);
-		const [chosen, rows] = await Promise.all([
-			this.paidLatestFrom(owner.id, read.detected, counted.bankAccountIds),
-			this.countedRows(owner.id, read.detected, counted.through),
-		]);
-		return {...read, detected: countWithin(chosen, rows), through: counted.through};
+		const chosen = paidLatestFrom(read.detected, counted.bankAccountIds);
+		const detected = await this.countedThrough(owner.id, chosen, counted);
+		const cancellations = await this.findCancellations(owner.id, chosen, read.cancellationsBySeries);
+		const latestAccounts = new Map(chosen.map(({key, bankAccountId}) => [key, bankAccountId]));
+		return {
+			...read,
+			detected: detected.map((entry) =>
+				isPaidFrom(entry, counted.bankAccountIds)
+					? entry
+					: {...entry, bankAccountId: latestAccounts.get(entry.key)!},
+			),
+			cancellations,
+			through: counted.through,
+		};
 	}
 
-	async countedDay(owner: CoverageOwner, asOf: string): Promise<string> {
-		return countedBy(await this.reportScopeService.allShown(owner, asOf), asOf).through;
+	private async findCancellations(
+		accountId: Account['id'],
+		detected: readonly UndatedRecurringSeries[],
+		cancellationsBySeries: ReadState['cancellationsBySeries'],
+	): Promise<Map<string, RecurringCancellation>> {
+		const cancelled = detected.flatMap(({key, transactionIds}) => {
+			const decisions = cancellationsBySeries.get(key) ?? [];
+			const [on] = decisions
+				.map(({cancelledOn}) => cancelledOn)
+				.sort()
+				.reverse();
+			const known = new Set(decisions.flatMap((decision) => decision.transactionIds));
+			return on ? [{key, on, known, transactionIds}] : [];
+		});
+		if (cancelled.length === 0) return new Map();
+		const rows = await this.paymentsAfter(
+			accountId,
+			cancelled.flatMap(({transactionIds}) => transactionIds),
+			cancelled.map(({on}) => on).sort()[0],
+		);
+		return new Map(
+			cancelled.map(({key, on, known, transactionIds}) => {
+				const own = new Set(transactionIds);
+				const since = rows.filter(({id, date}) => own.has(id) && date > on);
+				const paidSince = since
+					.filter(({id}) => !known.has(id))
+					.map(({id, date, amountCents}) => ({id, date, amount: formatCents(BigInt(amountCents))}));
+				return [key, {on, paidSince, answered: since.map(({id}) => id).filter((id) => known.has(id))}];
+			}),
+		);
+	}
+
+	private paymentsAfter(
+		accountId: Account['id'],
+		ids: readonly string[],
+		day: string,
+		manager: EntityManager = this.bankTransactionRepository.manager,
+	): Promise<{id: string; date: string; amountCents: string}[]> {
+		return createOwnerScopedQuery(manager.getRepository(BankTransaction), accountId)
+			.select('transaction.id', 'id')
+			.addSelect('"transaction"."date"::text', 'date')
+			.addSelect('ROUND(ABS("transaction"."amount") * 100)::text', 'amountCents')
+			.andWhere('transaction.id = ANY(:ids)', {ids})
+			.andWhere('transaction.date > :day', {day})
+			.orderBy('transaction.date', 'ASC')
+			.addOrderBy('transaction.id', 'ASC')
+			.getRawMany<{id: string; date: string; amountCents: string}>();
 	}
 
 	private async readLists(
@@ -277,9 +360,14 @@ export class RecurringSeriesService {
 	private async countedThrough(
 		accountId: Account['id'],
 		detected: readonly UndatedRecurringSeries[],
-		through: string,
+		{through, missingDays}: Pick<CountedThrough, 'through' | 'missingDays'>,
 	): Promise<UndatedRecurringSeries[]> {
-		return countWithin(detected, await this.countedRows(accountId, detected, through));
+		return countWithin(detected, await this.countedRows(accountId, detected, through)).map((entry) =>
+			outsideMissingDays(
+				entry,
+				missingDays.filter(({bankAccountId}) => bankAccountId === entry.bankAccountId),
+			),
+		);
 	}
 
 	private async countedRows(
@@ -333,20 +421,13 @@ export class RecurringSeriesService {
 
 	async findBills(
 		accountId: Account['id'],
-		judgedAt: string,
-		bankAccountIds?: Report['bankAccountIds'],
+		judged: Pick<CountedThrough, 'through' | 'missingDays'> & Partial<Pick<CountedThrough, 'bankAccountIds'>>,
 	): Promise<RecurringBills> {
-		const {detected, hidesBySeries} = await this.readState(accountId);
+		const {detected, hidesBySeries, cancellationsBySeries} = await this.readState(accountId);
 		const bills = detected.filter(({direction}) => direction === 'EXPENSE');
-		const [counted, chosen] = await Promise.all([
-			this.countedThrough(accountId, bills, judgedAt),
-			this.paidLatestFrom(accountId, bills, bankAccountIds),
-		]);
-		const dated = counted.map((entry) => atDate(entry, judgedAt));
-		const shown = dated
-			.filter((entry) => !isHiddenSeries(entry, hidesBySeries))
-			.sort((a, b) => compareDescending(a.monthlyEquivalent, b.monthlyEquivalent) || a.key.localeCompare(b.key));
-		const chosenKeys = new Set(chosen.map(({key}) => key));
+		const counted = await this.countedThrough(accountId, bills, judged);
+		const dated = counted.map((entry) => atDate(entry, judged.through, cancellationsBySeries.has(entry.key)));
+		const chosenKeys = new Set(paidLatestFrom(bills, judged.bankAccountIds).map(({key}) => key));
 		return {
 			transactionIds: bills.flatMap(({transactionIds}) => transactionIds),
 			due: dated
@@ -355,24 +436,12 @@ export class RecurringSeriesService {
 					latestTransactionId: transactionIds.at(-1)!,
 					from: addDays(lastDate, Math.ceil(daysBetween(lastDate, nextExpectedDate) / 2)),
 				})),
-			shown,
-			activeInAccounts: shown.filter(({key, status}) => status === 'ACTIVE' && chosenKeys.has(key)),
+			shownInAccounts: dated
+				.filter((entry) => chosenKeys.has(entry.key) && !isHiddenSeries(entry, hidesBySeries))
+				.sort(
+					(a, b) => compareDescending(a.monthlyEquivalent, b.monthlyEquivalent) || a.key.localeCompare(b.key),
+				),
 		};
-	}
-
-	private async paidLatestFrom(
-		accountId: Account['id'],
-		series: readonly UndatedRecurringSeries[],
-		bankAccountIds: Report['bankAccountIds'],
-	): Promise<UndatedRecurringSeries[]> {
-		if (!bankAccountIds || series.length === 0) return [...series];
-		if (bankAccountIds.length === 0) return [];
-		const rows = await createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds)
-			.select('transaction.id', 'id')
-			.andWhere('transaction.id = ANY(:ids)', {ids: series.map(({transactionIds}) => transactionIds.at(-1)!)})
-			.getRawMany<{id: string}>();
-		const latest = new Set(rows.map(({id}) => id));
-		return series.filter(({transactionIds}) => latest.has(transactionIds.at(-1)!));
 	}
 
 	async latestPaymentLogos(
@@ -425,27 +494,45 @@ export class RecurringSeriesService {
 	}
 
 	async updateHidden(accountId: Account['id'], seriesKey: string, hidden: boolean) {
+		const {detected, series} = await this.findSeries(accountId, seriesKey);
+		await this.hideRepository.manager.transaction(async (manager) => {
+			await lockOwner(manager, accountId);
+			const {transactionIds} = series;
+			await decideOnSeries(manager, accountId, 'hidden', detected, seriesKey, hidden ? {transactionIds} : null);
+		});
+	}
+
+	async updateCancelled(
+		accountId: Account['id'],
+		seriesKey: string,
+		{cancelledOn, answered = []}: RecurringSeriesCancelledUpdate,
+	): Promise<void> {
+		const {detected, series} = await this.findSeries(accountId, seriesKey);
+		if (series.direction !== 'EXPENSE')
+			throw invalidRequest([{field: 'cancelledOn', rule: 'Only a bill can be cancelled.'}]);
+		await this.cancellationRepository.manager.transaction(async (manager) => {
+			await lockOwner(manager, accountId);
+			const since =
+				cancelledOn === null
+					? []
+					: await this.paymentsAfter(accountId, series.transactionIds, cancelledOn, manager);
+			const unanswered = new Set(since.map(({id}) => id).filter((id) => !answered.includes(id)));
+			const transactionIds = series.transactionIds.filter((id) => !unanswered.has(id));
+			const {cadence, amountKind} = series;
+			await decideOnSeries(manager, accountId, 'cancelled', detected, seriesKey, {
+				cancelledOn,
+				transactionIds,
+				cadence,
+				amountKind,
+			});
+		});
+	}
+
+	private async findSeries(accountId: Account['id'], seriesKey: string) {
 		const {detected} = await this.readState(accountId);
 		const series = detected.find((entry) => entry.key === seriesKey);
 		if (!series) throw recurringError(404, 'recurring_not_found');
-		await this.hideRepository.manager.transaction(async (manager) => {
-			await lockOwner(manager, accountId);
-			const hides = await manager.find(RecurringSeriesHide, {where: {accountId}});
-			const superseded = assignHides(detected, hides).get(seriesKey) ?? [];
-			if (superseded.length > 0) {
-				await manager.delete(
-					RecurringSeriesHide,
-					superseded.map(({id}) => id),
-				);
-			}
-			if (hidden) {
-				await manager.insert(RecurringSeriesHide, {
-					accountId,
-					seriesKey,
-					transactionIds: series.transactionIds,
-				});
-			}
-		});
+		return {detected, series};
 	}
 
 	async updateContinuation(accountId: Account['id'], seriesKey: string, linked: boolean) {
@@ -461,10 +548,10 @@ export class RecurringSeriesService {
 				throw recurringError(409, 'recurring_changed');
 			}
 			if (continuation.saved.length > 0) {
-				await manager.delete(
-					RecurringContinuationUnlink,
-					continuation.saved.map(({id}) => id),
-				);
+				await manager.delete(RecurringContinuationUnlink, {
+					id: In(continuation.saved.map(({id}) => id)),
+					accountId,
+				});
 			}
 			if (!linked) {
 				await manager.insert(RecurringContinuationUnlink, {
@@ -482,15 +569,20 @@ export class RecurringSeriesService {
 		asOf: string,
 	): Promise<BankTransactionRecurring | null> {
 		const {id: accountId} = owner;
-		const [{detected, hidesBySeries}, judgedAt] = await Promise.all([
+		const [{detected, hidesBySeries, cancellationsBySeries}, report] = await Promise.all([
 			this.readState(accountId),
-			this.countedDay(owner, asOf),
+			this.reportScopeService.allShown(owner, asOf),
 		]);
+		const judged = countedBy(report, asOf);
 		const series = detected.find((entry) => entry.transactionIds.includes(transactionId));
 		if (!series) return null;
-		const [counted] = await this.countedThrough(accountId, [series], judgedAt);
+		const [counted] = await this.countedThrough(accountId, [series], judged);
 		if (!counted || isHiddenSeries(counted, hidesBySeries)) return null;
-		const {key, cadence, status, nextExpectedDate} = atDate(counted, judgedAt);
+		const {key, cadence, status, nextExpectedDate} = atDate(
+			counted,
+			judged.through,
+			cancellationsBySeries.has(counted.key),
+		);
 		const rows = await createOwnerScopedQuery(this.bankTransactionRepository, accountId)
 			.select([
 				'transaction.id',
@@ -520,27 +612,105 @@ export class RecurringSeriesService {
 		};
 	}
 
+	// apps/api/docs/recurring-detection.md, "When the stored result is reused": a list of transactions never waits for a detection.
+	async findRecurringAmong(accountId: Account['id'], transactionIds: readonly string[]): Promise<Set<string>> {
+		if (transactionIds.length === 0) return new Set();
+		const counted = this.candidateRows(accountId, this.bankTransactionRepository)
+			.select('"transaction"."id"')
+			.andWhere('"transaction"."id" IN (:...transactionIds)', {transactionIds});
+		const [stored] = await this.bankTransactionRepository.manager
+			.createQueryBuilder()
+			.select('"snapshot"."payload"', 'payload')
+			.addSelect(decisionsSql('recurring_series_hides'), 'hides')
+			.addSelect(decisionsSql('recurring_series_cancellations'), 'cancellations')
+			.addSelect(decisionsSql('recurring_continuation_unlinks'), 'unlinks')
+			.addSelect(`ARRAY(${counted.getQuery()})`, 'countedIds')
+			.from('accounts', 'account')
+			.innerJoin(
+				RecurringSnapshot,
+				'snapshot',
+				'"snapshot"."accountId" = account.id AND "snapshot"."rulesVersion" = :rulesVersion',
+				{rulesVersion: RECURRING_DETECTION_RULES_VERSION},
+			)
+			.where('account.id = :accountId', {accountId})
+			.setParameters(counted.getParameters())
+			.getRawMany<StoredState>();
+		if (!stored) return new Set();
+		const {hides, cancellations, unlinks, countedIds} = stored;
+		const {series, pairs, retail} = fromPayload(stored.payload);
+		const {detected} = linkContinuations(series, pairs, unlinks);
+		const hidesBySeries = assignDecisions(detected, hides, decidedSeries);
+		const answered = assignDecisions(detected, cancellations, cancelledSeries);
+		const hiddenIds = new Set(hides.flatMap((hide) => hide.transactionIds));
+		const recurring = new Set([
+			...detected
+				.filter(({key}) => answered.has(key) || !retail.has(key))
+				.filter((entry) => !isHiddenSeries(entry, hidesBySeries))
+				.flatMap((entry) => entry.transactionIds),
+			...cancellations
+				.filter((decision) => !cancelledSeries(detected, decision))
+				.flatMap((decision) => decision.transactionIds)
+				.filter((id) => !hiddenIds.has(id)),
+		]);
+		return new Set(countedIds.filter((id) => recurring.has(id)));
+	}
+
 	async findTransactionIds(accountId: Account['id'], seriesKey: string): Promise<string[]> {
-		const {detected} = await this.readState(accountId);
-		const series = detected.find((entry) => entry.key === seriesKey);
-		if (!series) throw recurringError(404, 'recurring_not_found');
+		const {series} = await this.findSeries(accountId, seriesKey);
 		return series.transactionIds;
 	}
 
 	private async readState(accountId: Account['id']): Promise<ReadState> {
-		const [{series, pairs, retail}, hides, unlinks] = await Promise.all([
+		const [{series, pairs, retail}, hides, cancellations, unlinks] = await Promise.all([
 			this.detect(accountId),
 			this.hideRepository.find({where: {accountId}}),
+			this.cancellationRepository.find({where: {accountId}, order: {createdAt: 'ASC', id: 'ASC'}}),
 			this.unlinkRepository.find({where: {accountId}, order: {createdAt: 'ASC', id: 'ASC'}}),
 		]);
-		const {detected, continuations} = linkContinuations(series, pairs, unlinks);
-		const hidesBySeries = assignHides(detected, hides);
+		const {detected: found, continuations} = linkContinuations(series, pairs, unlinks);
+		const lost = cancellations.filter((decision) => !cancelledSeries(found, decision));
+		const detected = [...found, ...(await this.readKept(accountId, lost, cancellations, found))];
+		const hidesBySeries = assignDecisions(detected, hides, decidedSeries);
+		const answered = assignDecisions(detected, cancellations, cancelledSeries);
+		const cancellationsBySeries = new Map(
+			[...answered].flatMap(([key, answers]) => {
+				const cancelled = answers.filter(isCancelled);
+				return cancelled.length > 0 ? [[key, cancelled]] : [];
+			}),
+		);
 		return {
-			detected: detected.filter((entry) => hidesBySeries.has(entry.key) || !retail.has(entry.key)),
+			detected: detected.filter(({key}) => hidesBySeries.has(key) || answered.has(key) || !retail.has(key)),
 			hidesBySeries,
+			cancellationsBySeries,
 			continuationBySeries: continuations,
 			unlinkIds: new Set(unlinks.map(({id}) => id)),
 		};
+	}
+
+	private async readKept(
+		accountId: Account['id'],
+		lost: readonly RecurringSeriesCancellation[],
+		answers: readonly RecurringSeriesCancellation[],
+		detected: readonly UndatedRecurringSeries[],
+	): Promise<UndatedRecurringSeries[]> {
+		if (lost.length === 0) return [];
+		const rows = await selectColumns(
+			this.candidateRows(accountId, this.bankTransactionRepository)
+				.andWhere(
+					`transaction.merchantKey IN (
+						SELECT decided."merchantKey" FROM "bank_transactions" decided
+						WHERE decided."id" = ANY(:decidedIds) AND ${ownedBankAccountSql(':accountId', 'decided."bankAccountId"')}
+					)`,
+					{decidedIds: lost.flatMap(({transactionIds}) => transactionIds), accountId},
+				)
+				.orderBy('transaction.bookingDate', 'ASC')
+				.addOrderBy('transaction.id', 'ASC'),
+			CANDIDATE_COLUMNS,
+		).getRawMany<CandidateRow>();
+		const candidates = inferRecurringIdentities(rows.map(withParsedCents));
+		const kept: UndatedRecurringSeries[] = [];
+		for (const decision of lost) kept.push(...keptSeries(decision, answers, candidates, [...detected, ...kept]));
+		return kept;
 	}
 
 	// apps/api/docs/recurring-detection.md, "When the stored result is reused": the leader computes and stores only after releasing its read connection.
@@ -687,6 +857,20 @@ function withParsedCents<Row extends Pick<CandidateRow, 'amountCents' | 'baseAmo
 	};
 }
 
+function isPaidFrom(
+	{bankAccountId}: Pick<UndatedRecurringSeries, 'bankAccountId'>,
+	bankAccountIds: Report['bankAccountIds'],
+): boolean {
+	return !bankAccountIds || bankAccountIds.includes(bankAccountId);
+}
+
+function paidLatestFrom(
+	series: readonly UndatedRecurringSeries[],
+	bankAccountIds: Report['bankAccountIds'],
+): UndatedRecurringSeries[] {
+	return series.filter((entry) => isPaidFrom(entry, bankAccountIds));
+}
+
 function countWithin(
 	detected: readonly UndatedRecurringSeries[],
 	rows: ReadonlyMap<string, RecurringCandidate>,
@@ -703,7 +887,10 @@ function listFor(
 		detected,
 		hidesBySeries,
 		continuationBySeries,
-	}: Pick<ReadState, 'detected' | 'hidesBySeries' | 'continuationBySeries'>,
+		cancellations,
+	}: Pick<ReadState, 'detected' | 'hidesBySeries' | 'continuationBySeries'> & {
+		cancellations: ReadonlyMap<string, RecurringCancellation>;
+	},
 	direction: RecurringSeriesDirection,
 	baseCurrency: string | null,
 	asOf: string,
@@ -712,7 +899,8 @@ function listFor(
 	const series = detected
 		.filter((entry) => entry.direction === direction)
 		.map((entry) => ({
-			entry: atDate(entry, through),
+			entry: atDate(entry, through, cancellations.has(entry.key)),
+			cancellation: cancellations.get(entry.key) ?? null,
 			hidden: isHiddenSeries(entry, hidesBySeries),
 			continuation: shownContinuation(entry, continuationBySeries.get(entry.key)),
 		}))
@@ -728,21 +916,31 @@ function listFor(
 	const isCounted = ({entry, hidden}: (typeof series)[number]) => !hidden && entry.status === 'ACTIVE';
 	const counted = series.filter(isCounted);
 	const monthlyTotal = sumCents(counted.map(({entry}) => entry.monthlyEquivalent ?? 0n));
+	const yearlyTotal = sumCents(counted.map(({entry}) => entry.yearlyEquivalent ?? 0n));
+	const inMonths = series.filter((one) => isCounted(one) || (one.cancellation && !one.hidden));
 	const months = new Map(
-		counted.map(({entry}) => [entry.key, seriesMonth(entry, paid.thisMonth.get(entry.key) ?? [], asOf, through)]),
+		inMonths.map(({entry, cancellation}) => {
+			const paidNow = paid.thisMonth.get(entry.key) ?? [];
+			return [entry.key, cancellation ? {paid: paidNow, due: []} : seriesMonth(entry, paidNow, asOf, through)];
+		}),
 	);
 	const nextMonths = new Map(
-		counted.map(({entry}) => [entry.key, seriesNextMonth(entry, paid.nextMonth.get(entry.key) ?? [], asOf)]),
+		inMonths.map(({entry, cancellation}) => {
+			const paidEarly = paid.nextMonth.get(entry.key) ?? [];
+			return [entry.key, cancellation ? {paid: paidEarly, due: []} : seriesNextMonth(entry, paidEarly, asOf)];
+		}),
 	);
 
 	return {
-		series: series.map(({entry, hidden, continuation}) =>
-			toResponse(entry, hidden, continuation, logos.get(entry.key) ?? null, {
-				thisMonth: months.get(entry.key) ?? null,
-				nextMonth: nextMonths.get(entry.key) ?? null,
+		series: series.map((one) =>
+			toResponse(one.entry, one, logos.get(one.entry.key) ?? null, {
+				thisMonth: months.get(one.entry.key) ?? null,
+				nextMonth: nextMonths.get(one.entry.key) ?? null,
+				dueAfterNextMonth: isCounted(one) ? expectedAfterNextMonth(one.entry, asOf) : [],
 			}),
 		),
 		monthlyTotal: formatCents(monthlyTotal),
+		yearlyTotal: formatCents(yearlyTotal),
 		unconvertedCount: counted.filter(({entry}) => entry.monthlyEquivalent === null).length,
 		thisMonth: monthTotals(asOf, [...months.values()]),
 		nextMonth: nextMonthTotal(asOf, [...nextMonths.values()]),
@@ -753,10 +951,11 @@ function listFor(
 type MonthPayment = {date: string; cents: bigint | null};
 type SeriesMonth = {paid: MonthPayment[]; due: (MonthPayment & {late: boolean})[]};
 type PaidByMonth = {thisMonth: Map<string, MonthPayment[]>; nextMonth: Map<string, MonthPayment[]>};
-type CountedThrough = {bankAccountIds: Report['bankAccountIds']; through: string};
+type CountedThrough = Pick<Report, 'bankAccountIds' | 'missingDays'> & {through: string};
 
-function countedBy(report: Report, asOf: string): CountedThrough {
-	return {bankAccountIds: report.bankAccountIds, through: report.count({start: null, end: asOf}).through ?? asOf};
+export function countedBy(report: Report, asOf: string): CountedThrough {
+	const {bankAccountIds, missingDays} = report;
+	return {bankAccountIds, missingDays, through: report.count({start: null, end: asOf}).through ?? asOf};
 }
 
 function seriesMonth(entry: DetectedRecurringSeries, paid: MonthPayment[], asOf: string, through: string): SeriesMonth {
@@ -780,6 +979,15 @@ function seriesNextMonth(entry: DetectedRecurringSeries, paid: MonthPayment[], a
 	};
 }
 
+function expectedAfterNextMonth(entry: DetectedRecurringSeries, asOf: string): SeriesMonth['due'] {
+	const from = `${addMonths(asOf.slice(0, 7), 2)}-01`;
+	return expectedDatesBetween(entry, from, addDays(asOf, RECURRING_UPCOMING_DAYS - 1)).map((date) => ({
+		date,
+		cents: entry.usualBaseAmount,
+		late: false,
+	}));
+}
+
 function followingMonth(month: string): string {
 	const [year, index] = month.split('-').map(Number);
 	return index === 12 ? `${year + 1}-01` : `${year}-${String(index + 1).padStart(2, '0')}`;
@@ -800,11 +1008,16 @@ function nextMonthTotal(asOf: string, months: readonly SeriesMonth[]): Recurring
 }
 
 function toSeriesMonth({paid, due}: SeriesMonth): RecurringSeriesThisMonth {
-	const amount = (cents: bigint | null) => (cents === null ? null : formatCents(cents));
 	return {
-		paid: paid.map(({date, cents}) => ({date, amount: amount(cents)})),
-		due: due.map(({date, cents, late}) => ({date, amount: amount(cents), late})),
+		paid: paid.map(({date, cents}) => ({date, amount: knownAmount(cents)})),
+		due: due.map(toDuePayment),
 	};
+}
+
+const knownAmount = (cents: bigint | null) => (cents === null ? null : formatCents(cents));
+
+function toDuePayment({date, cents, late}: SeriesMonth['due'][number]): RecurringDuePayment {
+	return {date, amount: knownAmount(cents), late};
 }
 
 function isHiddenSeries(
@@ -853,10 +1066,13 @@ function answers(
 
 function toResponse(
 	entry: DetectedRecurringSeries,
-	hidden: boolean,
-	continuation: RecurringContinuation | null,
+	{hidden, cancellation, continuation}: Pick<RecurringSeries, 'hidden' | 'cancellation' | 'continuation'>,
 	merchantLogoUrl: string | null,
-	{thisMonth, nextMonth}: {thisMonth: SeriesMonth | null; nextMonth: SeriesMonth | null},
+	{
+		thisMonth,
+		nextMonth,
+		dueAfterNextMonth,
+	}: {thisMonth: SeriesMonth | null; nextMonth: SeriesMonth | null; dueAfterNextMonth: SeriesMonth['due']},
 ): RecurringSeries {
 	return {
 		key: entry.key,
@@ -868,6 +1084,7 @@ function toResponse(
 		typicalAmount: entry.typicalAmount,
 		latestAmount: entry.latestAmount,
 		monthlyEquivalent: entry.monthlyEquivalent === null ? null : formatCents(entry.monthlyEquivalent),
+		yearlyEquivalent: entry.yearlyEquivalent === null ? null : formatCents(entry.yearlyEquivalent),
 		amountRange: entry.amountRange,
 		recentPayments: entry.recentPayments,
 		transactionCount: entry.transactionIds.length,
@@ -880,11 +1097,14 @@ function toResponse(
 		priceChange: entry.priceChange,
 		priceHistory: entry.priceHistory?.map(({amount, from, to, count}) => ({amount, from, to, count})) ?? null,
 		hidden,
+		cancellation,
 		continuation,
 		category: entry.category,
+		bankAccountId: entry.bankAccountId,
 		merchantLogoUrl,
 		thisMonth: thisMonth && toSeriesMonth(thisMonth),
 		nextMonth: nextMonth && toSeriesMonth(nextMonth),
+		dueAfterNextMonth: dueAfterNextMonth.map(toDuePayment),
 	};
 }
 
@@ -897,6 +1117,7 @@ function toBrief({
 	amountKind,
 	currency,
 	category,
+	bankAccountId,
 	merchantLogoUrl,
 	flags,
 }: RecurringSeriesBrief): RecurringSeriesBrief {
@@ -909,6 +1130,7 @@ function toBrief({
 		amountKind,
 		currency,
 		category,
+		bankAccountId,
 		merchantLogoUrl,
 		flags,
 	};
@@ -920,42 +1142,8 @@ function shownContinuation(
 ): RecurringContinuation | null {
 	if (!continuation) return null;
 	const {linked, older, newer} = continuation;
-	if (linked ? entry === older || entry === newer : entry !== newer) return null;
+	if (!linked && entry.key !== newer.key) return null;
 	return {previousName: older.name, previousFirstDate: older.firstDate, previousLastDate: older.lastDate, linked};
-}
-
-function assignHides(
-	detected: readonly UndatedRecurringSeries[],
-	hides: readonly RecurringSeriesHide[],
-): Map<string, RecurringSeriesHide[]> {
-	const result = new Map<string, RecurringSeriesHide[]>();
-	for (const hide of hides) {
-		const hiddenSeries =
-			detected.find(({key}) => key === hide.seriesKey) ?? seriesSharingMostPayments(detected, hide);
-		if (!hiddenSeries) continue;
-		const assigned = result.get(hiddenSeries.key) ?? [];
-		assigned.push(hide);
-		result.set(hiddenSeries.key, assigned);
-	}
-	return result;
-}
-
-function seriesSharingMostPayments(
-	detected: readonly UndatedRecurringSeries[],
-	hide: RecurringSeriesHide,
-): UndatedRecurringSeries | undefined {
-	const decided = new Set(hide.transactionIds);
-	let best: UndatedRecurringSeries | undefined;
-	let bestShared = 0;
-	for (const series of detected) {
-		const shared = series.transactionIds.filter((id) => decided.has(id)).length;
-		const lowerKeyOnTie = shared === bestShared && shared > 0 && best && series.key < best.key;
-		if (shared > bestShared || lowerKeyOnTie) {
-			best = series;
-			bestShared = shared;
-		}
-	}
-	return best;
 }
 
 function compareDescending(a: bigint | null, b: bigint | null): number {

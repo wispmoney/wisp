@@ -1,20 +1,25 @@
 import {type Locator, type Page, expect} from '@playwright/test';
 import type {
   Account,
+  AiAllowance,
   BankAccountJoinCandidate,
   BankConnectionAspsp,
+  BankConnectionAuthorizationResponse,
   BankSyncRun,
   BankTransactionReviewCounts,
+  ClosedTaskList,
   DataCoverage,
   ErrorResponse,
   ErrorTrackingConfig,
   ImportReminderList,
   LatestDataExportResponse,
   NotificationSettings,
+  PendingEmailChange,
   ReportingCurrency,
   ScopedBankBalanceTrend,
   Session,
   SupportBanner,
+  TestBankDataRequest,
 } from '@wisp/contracts';
 
 import {createAccount} from '../data/account.data';
@@ -25,13 +30,48 @@ import {
   EMPTY_REVIEW_COUNTS,
   FILE_IMPORT_OFF,
   SETTLED_REPORTING_CURRENCY,
+  bankProvider,
   fulfillJson,
+  fulfillRedirect,
+  mockApi,
   mockEmptyHome,
 } from './api-mocks';
 import {themeColour} from './panel-chart';
 
-export const BANK_CONNECTION_LINE =
+const BANK_CONNECTION_LINE =
   "Bank connection by Enable Banking Oy, an account information service provider registered with the Finnish Financial Supervisory Authority. Wisp can only read your accounts. It can't move money.";
+
+export const CONNECTING_BANK = {name: 'Example Bank', country: 'NL'};
+export const AUTHORIZATION_URL = 'https://bank.example.test/authorize';
+
+export async function mockConnect(
+  page: Page,
+  baseURL: string | undefined,
+  result: () => string,
+  bankData: (data: TestBankDataRequest) => Promise<unknown>,
+) {
+  await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', [CONNECTING_BANK]);
+  const authorizations: unknown[] = [];
+  await bankProvider(page, `${API_URL}/bank-connections/authorize`, (route) => {
+    authorizations.push(route.request().postDataJSON());
+    return fulfillJson<BankConnectionAuthorizationResponse>(
+      route,
+      {authorizationUrl: AUTHORIZATION_URL},
+      201,
+    );
+  });
+  await bankProvider(page, AUTHORIZATION_URL, async (route) => {
+    const answer = result();
+    if (answer === 'connected')
+      await bankData({
+        bankName: CONNECTING_BANK.name,
+        syncStatus: 'SUCCEEDED',
+        accounts: [{name: 'Example Holder', maskedIdentifier: '****4300'}],
+      });
+    return fulfillRedirect(route, new URL(`/accounts?result=${answer}`, baseURL).toString());
+  });
+  return authorizations;
+}
 
 export async function expectBankConnectionLine(scope: Locator) {
   await expect(scope).toContainText(BANK_CONNECTION_LINE);
@@ -43,37 +83,22 @@ export async function expectBankConnectionLine(scope: Locator) {
 
 export async function expectLogoPlate(plates: Locator) {
   const page = plates.page();
-  const plate = {
-    background: await themeColour(page, 'bank-logo-plate'),
-    borderWidth: '1px',
-    border: await themeColour(page, 'bank-logo-plate-border'),
-  };
+  const plate = await themeColour(page, 'bank-mark-plate');
   const shown = await plates.count();
   expect(shown).toBeGreaterThan(0);
   await expect
     .poll(() =>
       plates.evaluateAll((elements) =>
-        elements.map((element) => {
-          const style = getComputedStyle(element);
-          return {
-            background: style.backgroundColor,
-            borderWidth: style.borderTopWidth,
-            border: style.borderTopColor,
-          };
-        }),
+        elements.map((element) => getComputedStyle(element).backgroundColor),
       ),
     )
     .toEqual(Array.from({length: shown}, () => plate));
 }
 
-export const panelRow = (panel: Locator, label: string) =>
-  panel
-    .locator('dl > div')
-    .filter({has: panel.page().locator('dt', {hasText: new RegExp(`^${label}`)})});
-
 export async function chooseDeleteEverything(dialog: Locator) {
   await dialog.getByText('Delete everything', {exact: true}).click();
   await expect(dialog.getByRole('radio', {name: /^Delete everything/})).toBeChecked();
+  await dialog.getByRole('textbox', {name: 'Type DELETE to confirm'}).fill('DELETE');
 }
 
 export async function routeMockedBankApp(page: Page, baseURL: string | undefined) {
@@ -81,8 +106,10 @@ export async function routeMockedBankApp(page: Page, baseURL: string | undefined
     const url = new URL(route.request().url());
     if (url.origin === new URL(baseURL!).origin) return route.continue();
     if (url.origin === API_URL && url.pathname === '/accounts/me') {
-      return fulfillJson<Account>(route, createAccount({name: 'Example User'}));
+      return fulfillJson<Account>(route, createAccount());
     }
+    if (url.origin === API_URL && url.pathname === '/accounts/me/ai-allowance')
+      return fulfillJson<AiAllowance>(route, {left: 20_000, max: 20_000, dailyRefill: 100});
     if (url.origin === API_URL && url.pathname === '/bank-connections/aspsps')
       return fulfillJson<BankConnectionAspsp[]>(route, []);
     if (url.origin === API_URL && url.pathname === '/bank-connections/join-candidates')
@@ -92,6 +119,7 @@ export async function routeMockedBankApp(page: Page, baseURL: string | undefined
         baseCurrency: 'EUR',
         interval: 'month',
         periods: [],
+        knownDays: null,
         scope: reportScope(url.searchParams.get('from'), null),
       });
     if (url.origin === API_URL && url.pathname === '/bank-connections/coverage')
@@ -108,6 +136,8 @@ export async function routeMockedBankApp(page: Page, baseURL: string | undefined
       return fulfillJson<ReportingCurrency>(route, SETTLED_REPORTING_CURRENCY);
     if (url.origin === API_URL && url.pathname === '/bank-transactions/review-counts')
       return fulfillJson<BankTransactionReviewCounts>(route, EMPTY_REVIEW_COUNTS);
+    if (url.origin === API_URL && url.pathname === '/closed-tasks')
+      return fulfillJson<ClosedTaskList>(route, {tasks: []});
     if (url.origin === API_URL && url.pathname.endsWith('/refresh'))
       return fulfillJson<BankSyncRun>(route, REFRESH_RESULT);
     if (url.origin === API_URL && url.pathname === '/notifications')
@@ -125,10 +155,36 @@ export async function routeMockedBankApp(page: Page, baseURL: string | undefined
       return fulfillJson<LatestDataExportResponse>(route, {export: null});
     if (url.origin === API_URL && url.pathname === '/import-reminders')
       return fulfillJson<ImportReminderList>(route, {reminders: []});
+    if (url.origin === API_URL && url.pathname === '/auth/change-email')
+      return fulfillJson<PendingEmailChange>(route, {pending: null});
     if (url.origin === API_URL && url.pathname === '/auth/sessions')
       return fulfillJson<Session[]>(route, []);
     await route.abort('blockedbyclient');
     throw new Error(`Unmocked request: ${route.request().method()} ${url}`);
   });
   await mockEmptyHome(page);
+}
+
+export async function keepConnectingBank(page: Page, bank: {name: string; country: string}) {
+  const me = await page.request.get(`${API_URL}/accounts/me`);
+  const {id: accountId} = (await me.json()) as Account;
+  await page.evaluate(
+    (saved) => sessionStorage.setItem('wisp-connecting-bank', JSON.stringify(saved)),
+    {...bank, accountId},
+  );
+}
+
+const MONOCHROME_LOGO_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 40"><rect x="8" y="8" width="144" height="24" fill="#000"/></svg>';
+
+export async function mockBankLogos(page: Page, banks: BankConnectionAspsp[]) {
+  await mockApi<BankConnectionAspsp[]>(page, `${API_URL}/bank-connections/aspsps`, banks);
+  await bankProvider(page, 'https://enablebanking.com/brands/NL/**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'image/svg+xml',
+      headers: {'Access-Control-Allow-Origin': '*'},
+      body: MONOCHROME_LOGO_SVG,
+    }),
+  );
 }

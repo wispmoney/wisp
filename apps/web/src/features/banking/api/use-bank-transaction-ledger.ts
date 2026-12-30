@@ -27,6 +27,20 @@ export const listTotalsQueryOptions = (filters: BankTransactionFilterParams) =>
       ),
   });
 
+type Span = {from: string; to: string};
+
+const dayTotalsQueryOptions = (filters: BankTransactionFilterParams, span: Span | null) =>
+  queryOptions({
+    queryKey: dashboardQueryKeys.dayTotals(filters, span),
+    queryFn: () =>
+      api.get<BankTransactionDayTotals>(
+        `/bank-transactions/day-totals?${appendBankTransactionFilterParams(new URLSearchParams(), {
+          ...filters,
+          date: span!,
+        })}`,
+      ),
+  });
+
 export function useBankTransactionLedger(searchParams: BankTransactionSearchParams) {
   // TanStack Query: compares query keys by value.
   const filters = Object.fromEntries(
@@ -51,19 +65,14 @@ export function useBankTransactionLedger(searchParams: BankTransactionSearchPara
   );
 
   const dates = transactions.flatMap(({date}) => (date ? [date] : [])).sort();
-  const span =
-    sort.by === 'date' && dates.length > 0 ? {from: dates[0], to: dates[dates.length - 1]} : null;
+  const from = dates[0];
+  const to = dates[dates.length - 1];
+  const span = sort.by === 'date' && from && to ? {from, to} : null;
   const dayTotals = useQuery({
-    queryKey: dashboardQueryKeys.dayTotals(filters, span),
-    queryFn: () =>
-      api.get<BankTransactionDayTotals>(
-        `/bank-transactions/day-totals?${appendBankTransactionFilterParams(new URLSearchParams(), {
-          ...filters,
-          date: span!,
-        })}`,
-      ),
+    ...dayTotalsQueryOptions(filters, span),
     placeholderData: (previous, previousQuery) =>
-      previousQuery && hashKey([previousQuery.queryKey[2]]) === hashKey([filters])
+      pages.isPlaceholderData ||
+      (previousQuery && hashKey([previousQuery.queryKey[2]]) === hashKey([filters]))
         ? previous
         : undefined,
     enabled: span !== null && !pages.isPlaceholderData,
@@ -87,7 +96,7 @@ export function useBankTransactionLedger(searchParams: BankTransactionSearchPara
     total: pages.data?.pages[0]?.total ?? 0,
     totals: totals.data,
     totalsPlaceholder: totals.isPlaceholderData || totals.isPending,
-    totalsFailed: totals.isError && totals.data === undefined,
+    totalsRead: totals,
     dayTotals: days,
     isFiltered,
     filters,

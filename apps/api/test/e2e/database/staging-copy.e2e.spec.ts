@@ -172,8 +172,8 @@ async function seedAccount(dataSource: DataSource, label: string): Promise<strin
 		((await dataSource.query(sql, params)) as Array<{id: string}>)[0].id;
 
 	const accountId = await one(
-		`INSERT INTO "accounts" ("name", "email", "password") VALUES ($1, $2, 'not-a-real-hash') RETURNING "id"`,
-		[`Example ${label}`, `${label}@example.test`],
+		`INSERT INTO "accounts" ("email", "password") VALUES ($1, 'not-a-real-hash') RETURNING "id"`,
+		[`${label}@example.test`],
 	);
 	await dataSource.query(
 		`INSERT INTO "personal_access_tokens" ("accountId", "name", "tokenHash", "prefix") VALUES ($1, 'Example token', $2, 'tmp_test')`,
@@ -254,6 +254,14 @@ async function seedAccount(dataSource: DataSource, label: string): Promise<strin
 	await dataSource.query(
 		`INSERT INTO "recurring_series_hides" ("accountId", "seriesKey", "transactionIds") VALUES ($1, 'example-series', ARRAY[$2::uuid])`,
 		[accountId, transactionId],
+	);
+	await dataSource.query(
+		`INSERT INTO "recurring_series_cancellations" ("accountId", "seriesKey", "transactionIds", "cancelledOn", "cadence", "amountKind") VALUES ($1, 'example-series', ARRAY[$2::uuid], '2026-10-17', 'MONTHLY', 'FIXED')`,
+		[accountId, transactionId],
+	);
+	await dataSource.query(
+		`INSERT INTO "closed_tasks" ("accountId", "kind", "subjectId", "state", "closedAt") VALUES ($1, 'homeScreen', $1, '{}', now())`,
+		[accountId],
 	);
 	await dataSource.query(
 		`INSERT INTO "recurring_snapshots" ("accountId", "inputVersion", "rulesVersion", "payload") VALUES ($1, 'v1', 'v1', '{}')`,

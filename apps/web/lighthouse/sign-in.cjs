@@ -13,15 +13,16 @@ const seeded = (name) => {
 };
 const HOME = seeded('HOME');
 const RECURRING = seeded('RECURRING');
+const HOME_ACCOUNTS = seeded('HOME_ACCOUNTS');
 // docs/ci-and-images.md, "What each job covers": the seeded data is dated October 2026, so each page's URL and
-// text show data whatever today's date is.
+// main figure show data whatever today's date is.
 const SIGNED_IN_PAGES = {
-  '/': {account: HOME, text: 'Example Bookshop'},
-  '/transactions': {account: HOME, text: 'Example Bookshop'},
-  '/insights': {account: HOME, text: 'Housing and utilities'},
-  '/recurring': {account: RECURRING, text: ' ended'},
-  '/accounts': {account: HOME, text: 'Example Bank'},
-  '/settings': {account: HOME, text: 'Profile'},
+  '/': {account: HOME, figure: 'main section[aria-label="Spending"] .figure'},
+  '/transactions': {account: HOME_ACCOUNTS, figure: '[data-transaction-row]'},
+  '/trends': {account: HOME, figure: 'main section li .figure'},
+  '/upcoming': {account: RECURRING, figure: 'main section .figure'},
+  '/accounts': {account: HOME, figure: '[data-testid="accounts-total"] [role="slider"]'},
+  '/settings': {account: HOME, figure: 'a[href="/settings/preferences"]'},
 };
 
 module.exports = async (browser, {url}) => {
@@ -32,25 +33,32 @@ module.exports = async (browser, {url}) => {
     const {origin, pathname} = new URL(url);
     if (SIGNED_OUT_PATHS.has(pathname)) return;
     const target = SIGNED_IN_PAGES[pathname];
-    if (!target) throw new Error(`No seeded account or text for ${pathname}`);
+    if (!target) throw new Error(`No seeded account or main figure for ${pathname}`);
 
     await page.goto(`${origin}/login`);
-    const status = await page.evaluate(async (account) => {
-      const response = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify(account),
-      });
-      return response.status;
-    }, target.account);
-    if (status !== 200) throw new Error(`Signing in ${target.account.email} returned ${status}`);
+    const {email, password} = target.account;
+    await page.waitForSelector('input[type="email"]', {visible: true});
+    await page.type('input[type="email"]', email);
+    await page.type('input[type="password"]', password);
+    const [answer] = await Promise.all([
+      page.waitForResponse((response) => new URL(response.url()).pathname === '/api/auth/login'),
+      page.keyboard.press('Enter'),
+    ]);
+    if (!answer.ok()) throw new Error(`Signing in ${email} returned ${answer.status()}`);
+    await page.waitForFunction(() => location.pathname !== '/login');
 
     await page.goto(url);
     await page.waitForFunction(
-      (text) => document.body.innerText.includes(text),
+      (figure) =>
+        !document.querySelector('[aria-busy="true"]') &&
+        [...document.querySelectorAll(figure)].some(
+          (shown) => shown.checkVisibility({visibilityProperty: true}) && shown.innerText.trim(),
+        ),
       {timeout: 30_000},
-      target.text,
+      target.figure,
     );
+    const shown = new URL(page.url()).pathname;
+    if (shown !== pathname) throw new Error(`Opening ${pathname} ended on ${shown}`);
   } finally {
     await page.close();
   }

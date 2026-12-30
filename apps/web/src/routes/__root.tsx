@@ -1,89 +1,76 @@
+import {usePrefetchQuery} from '@tanstack/react-query';
 import {
   HeadContent,
   Outlet,
   type ParsedLocation,
   createRootRouteWithContext,
   redirect,
+  useMatch,
 } from '@tanstack/react-router';
 import {TanStackRouterDevtools} from '@tanstack/router-devtools';
 import {Suspense} from 'react';
 
-import {
-  AppPhoneFooter,
-  AppPhoneHeader,
-  AppSidebar,
-  AppTabBar,
-} from '@/components/shared/layout/app-nav';
-import {ContentThemeColor} from '@/components/shared/layout/content-theme-color';
+import {DetailsPlaceProvider} from '@/components/shared/details-place';
+import {BrokenApp} from '@/components/shared/layout/broken-page';
+import {PageMovement} from '@/components/shared/layout/page-movement';
+import {PageStepContext} from '@/components/shared/layout/page-step-context';
 import {PhoneFrameProvider} from '@/components/shared/layout/phone-frame';
-import {OfflineStatus} from '@/components/shared/offline-status';
-import {SidebarInset, SidebarProvider} from '@/components/ui/sidebar';
+import {AppShell} from '@/components/shell/app-shell';
+import {preloadDetails} from '@/components/shell/details/details-code';
+import {DetailsHost} from '@/components/shell/details/details-host';
+import {PageLandings} from '@/components/shell/page-landings';
+import {QuickSearchProvider} from '@/components/shell/quick-search-provider';
+import {SettingsReturnFocus} from '@/components/shell/settings-return-focus';
 import {AddDataDrop, AddDataProvider} from '@/features/add-data/components/add-data-provider';
-import {MONTH_PATTERN} from '@/features/dashboard/utils/month';
 import {DeviceAlerts} from '@/features/notifications/components/device-alerts';
-import {
-  SettingsDialog,
-  preloadSettings,
-  useNoteAppShown,
-  useSettingsView,
-  validateSettingsSearch,
-} from '@/features/settings/utils/settings-address';
+import {reportingCurrencyQueryOptions} from '@/features/reporting-currency/api/use-reporting-currency';
+import {isWide} from '@/hooks/use-is-wide';
+import {usePageStep} from '@/hooks/use-page-step';
+import {detailsIn, detailsSearchSchema, mayMove} from '@/utils/details-address';
 import {appHead} from '@/utils/page-title';
 
 export const Route = createRootRouteWithContext<{
   isAuthenticated: boolean;
   isEmailVerified: boolean;
+  shownLocation: () => ParsedLocation | undefined;
 }>()({
   component: Root,
+  errorComponent: BrokenApp,
   head: appHead,
-  validateSearch: validateSettingsSearch,
-  beforeLoad: ({location}) => {
-    openRetiredDialogLinks(location);
-    void preloadSettings(location);
+  validateSearch: detailsSearchSchema,
+  beforeLoad: async ({location, context}) => {
+    const {pathname, search, state} = location;
+    if (mayMove(search)) {
+      const place = await import('@/utils/place-for-details').then(
+        ({placeForDetails}) => placeForDetails({pathname, search, state}, isWide()),
+        () => undefined,
+      );
+      if (place) throw redirect({...place, replace: true});
+    }
+    const details = context.isAuthenticated && detailsIn(pathname, search);
+    if (details) await preloadDetails(details.kind);
+    return {entry: state};
   },
 });
 
-function openRetiredDialogLinks({pathname, search}: ParsedLocation) {
-  const {recurring, series, merchants, merchant, month} = search as Record<string, unknown>;
-  const page = pathname.replace(/\/$/, '');
-  if (
-    (page === '' || page === '/insights') &&
-    typeof month === 'string' &&
-    MONTH_PATTERN.test(month)
-  )
-    throw redirect({to: '/insights', search: {period: month}, replace: true});
-  if (page !== '/recurring' && (recurring === 'open' || typeof series === 'string'))
-    throw redirect({
-      to: '/recurring',
-      search: typeof series === 'string' ? {series} : {},
-      replace: true,
-    });
-  if (page !== '/insights' && (merchants === 'open' || typeof merchant === 'string'))
-    throw redirect({
-      to: '/insights',
-      search: typeof merchant === 'string' ? {merchant} : {},
-      replace: true,
-    });
-}
-
-function Settings() {
-  const view = useSettingsView();
-  if (!view) return null;
-  return (
-    <Suspense>
-      <SettingsDialog view={view} />
-    </Suspense>
-  );
+function EarlyReads() {
+  usePrefetchQuery({...reportingCurrencyQueryOptions, meta: {background: true}});
+  return null;
 }
 
 function Root() {
   const {isAuthenticated, isEmailVerified} = Route.useRouteContext();
-  useNoteAppShown();
+  const isAddingData = useMatch({from: '/add-data', shouldThrow: false}) !== undefined;
+  const isConfirmingEmail = useMatch({from: '/verify-email', shouldThrow: false}) !== undefined;
 
-  if (!isAuthenticated || !isEmailVerified) {
+  const isInApp = isAuthenticated && isEmailVerified && !isConfirmingEmail;
+  const pageStep = usePageStep(isInApp);
+
+  if (!isInApp) {
     return (
       <>
         <HeadContent />
+        <PageLandings />
         <main>
           <Outlet />
         </main>
@@ -93,27 +80,36 @@ function Root() {
   }
 
   return (
-    <SidebarProvider>
+    <PageStepContext value={pageStep}>
       <HeadContent />
-      <ContentThemeColor />
+      <PageLandings />
+      <EarlyReads />
       <AddDataProvider>
-        <AppSidebar />
-        <PhoneFrameProvider>
-          <SidebarInset top={<AppPhoneHeader />} bottom={<AppPhoneFooter />}>
-            <div className='absolute top-2 right-4 z-10 max-md:hidden'>
-              <OfflineStatus />
-            </div>
-            <div data-testid='page-content' className='relative min-w-0'>
-              <AddDataDrop />
-              <Outlet />
-            </div>
-          </SidebarInset>
-        </PhoneFrameProvider>
-        <AppTabBar />
+        <DetailsPlaceProvider>
+          {isAddingData ? (
+            <AddDataDrop />
+          ) : (
+            <QuickSearchProvider>
+              <PhoneFrameProvider>
+                <AppShell>
+                  <div data-testid='page-content' className='relative min-w-0'>
+                    <AddDataDrop />
+                    <PageMovement>
+                      <Outlet />
+                    </PageMovement>
+                  </div>
+                </AppShell>
+              </PhoneFrameProvider>
+            </QuickSearchProvider>
+          )}
+          <Suspense>
+            <DetailsHost />
+          </Suspense>
+        </DetailsPlaceProvider>
         <DeviceAlerts />
-        <Settings />
+        <SettingsReturnFocus />
         {import.meta.env.DEV && <TanStackRouterDevtools position='bottom-right' />}
       </AddDataProvider>
-    </SidebarProvider>
+    </PageStepContext>
   );
 }

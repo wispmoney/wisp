@@ -16,11 +16,25 @@ How the build, the E2E stack and the API image fit together, and the traps at ea
 
 `npm run dev` and `npm run build` read these from `.env.*` files or the process environment; `.env.*` is ignored by Git, so a fresh clone or worktree has none. For Playwright runs, `playwright.config.ts` sets the three URLs on the process from the E2E stack's configuration as Compose resolves it ("E2E stack" below), unless the process already has a value, so the specs never see a development env file's `VITE_*` values, which may name a development API or inbox the specs would write to. A checkout without its own stack file or `WISP_E2E_*` settings gets the default stack's addresses without Docker.
 
-When the `webServer` build (route generation and `vite build` without the typecheck, then a preview on `VITE_APP_URL`'s port) fails, Playwright reports only "Process from config.webServer was not able to start". Run `npm run build` directly with the same environment to see the real error.
+When the `webServer` build (route generation and `vite build` without the typecheck, then a preview on `VITE_APP_URL`'s port) or catalogue server fails, Playwright reports only "Process from config.webServer was not able to start". Run `npm run build` directly with the same environment to see the real error.
 
 ## Supported browsers
 
 The `browserslist` list in `package.json` names a fixed minimum version per browser, and `config/browser-targets.ts` turns it into Vite's build target. A browser below it gets a message instead of the app from `public/browser-check.js`. When the list changes, change the features that script tests, the versions its message names, and `SUPPORTED_BROWSERS` in `src/features/support/constants.ts`, which Help and Terms show.
+
+## The first frame
+
+`public/first-theme.js` gives the page its theme (chosen in Wisp, else the device's) before the first paint, so a slow start isn't white in dark theme. It blocks the paint, so keep it tiny. It needs to run in supported browsers only: an older one gets its message, in the device's theme, from `public/browser-check.js`. It is a file because the content security policy allows no inline script, and it reads the storage key that `src/providers/theme.provider.tsx` writes.
+
+`config/opening.ts` then draws the page's frame before the app's code has run: the bar or dock, the title's place and still grey shapes. The build renders it from the components and class lists the real pages use (`src/components/shell/opening`). When the top of a page changes, change its frame too; `test/e2e/navigation/opening.spec.ts` compares the two.
+
+- It holds no figure, name, date or other account data, only remembered sizes and counts: it shows before the session is checked. The address and whether a saved account is on the device choose it; without one, an address in the app gets the login page's frame. The person may still be logged in, so that frame loads neither the login page's code nor its title font. An address with a search, or below a main page, gets only the bar or dock. Add data has its own, plus one for first setup, remembered until log-out. Later steps, links from emails and public pages share plain frames.
+- It is hidden from assistive technology, can't be focused, and goes once `#root` has a `main`, or when a script or its own layout breaks.
+- A page's first loading state shows the controls its frame shows: `only-bones` (`src/index.css`) hides all but grey shapes and parts marked `data-stands`.
+- Its script, kept small, asks for the page's code but sends nothing to the API.
+- The frame stands still in a box of its own (`contain-strict`). Moving shapes, or a frame in the page's flow, hold up the figures on a slow phone.
+- No rule in `src/index.css` starts at `body:has(…)` or `:root:has(…)`. Chrome then works out the whole page's styles again when the frame goes. Mark the root instead (`src/components/core/page-marks.ts`).
+- Without counts from an earlier visit, Home's frame drops `data-sized` parts, as Home does.
 
 ## `NODE_ENV` changes the build
 
@@ -40,7 +54,7 @@ Rules:
 
 `docker-compose.e2e.yml` runs the stack with synthetic configuration. The API E2E stack takes Docker-assigned ports and runs alongside it. Check `docker compose ls --all` and `docker ps` before `docker:test:up`/`down`; `docker:test:down` runs `down -v --remove-orphans` and deletes the database volume.
 
-A second checkout runs its own stack beside the first by naming another project and free ports in its `.env.development.local`; check them first (`ss -ltn`, or `lsof -iTCP -sTCP:LISTEN` on macOS), since Playwright reuses any server already on the web port. `scripts/e2e-compose.sh`, which the npm scripts and `playwright.config.ts` run, passes that file to Compose, the only reader of it, and refuses a project that differs from the file's `WISP_E2E_PROJECT`:
+A second checkout runs its own stack beside the first by naming another project and free ports in its `.env.development.local`; check them first (`ss -ltn`, or `lsof -iTCP -sTCP:LISTEN` on macOS), since Playwright reuses any server on the web or catalogue port (`playwright.config.ts`). `scripts/e2e-compose.sh`, which the npm scripts and `playwright.config.ts` run, passes that file to Compose, the only reader of it, and refuses a project that differs from the file's `WISP_E2E_PROJECT`:
 
 ```sh
 WISP_E2E_PROJECT=wisp-web-2
@@ -68,4 +82,4 @@ E2E runs the API image named in `docker-compose.e2e.yml`: `${WISP_API_E2E_IMAGE:
 
 ## Production image
 
-`Dockerfile.production` builds with `VITE_API_URL=/api` and `VITE_BASE_PATH=/`, keeps the hidden source maps out of the served files (CI uploads them from the build stage), then serves `dist` from Nginx on port 8080 with `nginx/wisp.conf`. `nginx/wisp.conf` proxies `/api/` and `/bank-connections/callback` to `api:3000` and applies `nginx/security-headers.conf` to the SPA. Integrations derives the absolute MCP server URL from `VITE_API_URL` and the browser origin. Error reports keep no account, request, user or page-address data, only route templates (`src/utils/error-event-scrub.ts`), since an address can hold an account id or a search. They leave out the error's message too (`apps/api/docs/errors.md`, "Error reports").
+`Dockerfile.production` builds with `VITE_API_URL=/api` and `VITE_BASE_PATH=/`, keeps the source maps out of the served files (CI uploads them), compresses the text files, then serves `dist` from Nginx on port 8080 with `nginx/wisp.conf`. `vite.config.ts` merges small shared files: many are slow on phones. Browsers keep `/assets/` for good (a changed file gets a new name), but not the page and worker. `nginx/wisp.conf` proxies `/api/` and `/bank-connections/callback` to `api:3000` and applies `nginx/security-headers.conf` to the SPA. Integrations derives the absolute MCP server URL from `VITE_API_URL` and the browser origin. Error reports keep no account, request, user or page-address data, only route templates (`src/utils/error-event-scrub.ts`), since an address can hold an account id or a search. They leave out the error's message too (`apps/api/docs/errors.md`, "Error reports").

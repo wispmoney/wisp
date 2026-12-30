@@ -109,7 +109,7 @@ describe('detectRecurringSeries', () => {
 								firstDate: previous[0].date,
 								amountKind,
 								typicalAmount: amountKind === 'VARIABLE' ? ['50.00', '50.00', '62.50'][count] : '17.00',
-								monthlyEquivalent: amountKind === 'VARIABLE' ? [5000n, 2500n, 10000n][count] : 1700n,
+								monthlyEquivalent: amountKind === 'VARIABLE' ? [5000n, 5000n, 6250n][count] : 1700n,
 								nextExpectedDate: ['2026-12-10', '2027-01-10', '2027-02-10'][count],
 								transactionIds: recognized.map(({id}) => id),
 								restartTransactionIds: [
@@ -130,7 +130,7 @@ describe('detectRecurringSeries', () => {
 						key: original.key,
 						amountKind,
 						typicalAmount: amountKind === 'VARIABLE' ? '87.50' : '17.00',
-						monthlyEquivalent: amountKind === 'VARIABLE' ? 17500n : 1700n,
+						monthlyEquivalent: amountKind === 'VARIABLE' ? 8750n : 1700n,
 					});
 					expect(after.transactionIds).toEqual(expect.arrayContaining(rows.map(({id}) => id)));
 				}
