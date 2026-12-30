@@ -296,7 +296,7 @@ test('scrolling loads every transaction once, a failed page keeps the rows, and 
   await row.focus();
   const before = await boxOf(row);
   await row.click();
-  await expect(page).toHaveURL(/\/transactions\?.*transactionId=/);
+  await expect(page).toHaveURL(/\/trends\/categories\/.*open=transaction\./);
   await page.goBack();
   await expect(row).toBeFocused();
   expect((await boxOf(row)).y).toBeCloseTo(before.y, 0);

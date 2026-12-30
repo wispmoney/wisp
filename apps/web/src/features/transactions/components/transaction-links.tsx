@@ -1,4 +1,3 @@
-import type {LinkProps} from '@tanstack/react-router';
 import type {BankTransaction} from '@wisp/contracts';
 import type {Ref} from 'react';
 
@@ -9,6 +8,7 @@ import {useListedAmounts} from '@/features/banking/api/use-listed-amounts';
 import {PaymentMark} from '@/features/banking/components/merchant-mark';
 import {drawTransaction} from '@/features/banking/components/transaction-drawing';
 import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
+import type {OpenerLink} from '@/hooks/use-opener';
 import {dayLabelSeenFrom} from '@/utils/day-labels';
 
 export function TransactionLinks({
@@ -20,7 +20,7 @@ export function TransactionLinks({
   ref?: Ref<HTMLUListElement>;
   transactions: BankTransaction[];
   today: string;
-  linkTo: (id: string) => Pick<LinkProps, 'to' | 'search' | 'state' | 'resetScroll'>;
+  linkTo: (id: string) => OpenerLink;
 }) {
   const {items, longest} = useListedAmounts(transactions, useKnownCurrency());
   return (

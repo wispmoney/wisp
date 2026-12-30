@@ -1,9 +1,11 @@
-import {type LinkProps, type NavigateOptions, useNavigate} from '@tanstack/react-router';
+import {type LinkProps, type NavigateOptions, useNavigate, useRouter} from '@tanstack/react-router';
 import {type MouseEvent, useEffect, useRef} from 'react';
 
 import {isShown} from '@/utils/is-shown';
 import {opensNewTab} from '@/utils/opens-new-tab';
+import {bringIntoView, knowsScrollOf} from '@/utils/page-scroller';
 
+import {openingDetails} from './use-details';
 import {type Kept, useKeepInEntry, useShownEntry} from './use-shown-entry';
 
 export type Opener = {part: string; name: string};
@@ -23,9 +25,12 @@ export type OpenerLink = PageLink & {
 
 export function useLeavePage() {
   const navigate = useNavigate();
+  const router = useRouter();
   const keep = useKeepInEntry();
   return (opener: Opener, next: NavigateOptions, kept?: Kept) =>
-    void keep({...kept, state: {...kept?.state, opener}}).then(() => navigate(next));
+    void keep({...kept, state: {...kept?.state, opener}}).then(() =>
+      navigate(openingDetails(router, next)),
+    );
 }
 
 export function useOpenerLinks(part: string) {
@@ -84,5 +89,6 @@ export function useFocusOpener() {
     if (!target) return;
     isRestored.current = true;
     target.focus({preventScroll: true});
+    if (!knowsScrollOf(key)) bringIntoView(target);
   });
 }

@@ -1,5 +1,16 @@
 import {type HistoryState, useNavigate, useRouteContext, useRouter} from '@tanstack/react-router';
 
+export type LeftDetails = {
+  pressed?: {selector: string; top: number};
+  folds: readonly string[];
+};
+
+declare module '@tanstack/react-router' {
+  interface HistoryState {
+    leftDetails?: LeftDetails;
+  }
+}
+
 export type Kept = {search?: Record<string, string | undefined>; state?: HistoryState};
 
 export const withoutOpener = <State extends HistoryState>(state: State): State => ({

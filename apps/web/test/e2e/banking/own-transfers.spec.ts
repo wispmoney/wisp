@@ -142,7 +142,7 @@ test.describe('own transfers', () => {
 
     await expect(details.otherSide).toContainText('€200.00');
     await details.otherSide.click();
-    await expect(page).toHaveURL(new RegExp(`transactionId=${ids.ibanPairIncoming}`));
+    await expect(page).toHaveURL(new RegExp(`open=transaction.${ids.ibanPairIncoming}`));
     await expect(details.amount).toContainText('200');
     await expectOwnTransferBecause(page, 'Matched by IBAN');
   });

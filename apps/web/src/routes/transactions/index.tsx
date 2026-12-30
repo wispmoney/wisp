@@ -1,5 +1,6 @@
 import {createFileRoute, stripSearchParams} from '@tanstack/react-router';
 
+import {loadDetailsCode} from '@/components/shell/details/details-code';
 import {readBankTransactionSearch} from '@/features/banking/utils/transaction-address';
 import {TransactionsPage} from '@/features/transactions/components/transactions-page';
 import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
@@ -15,6 +16,7 @@ export const Route = createFileRoute('/transactions/')({
   beforeLoad: ({context, location}) => {
     handleAuthenticatedRedirect(context, location);
   },
+  loader: () => loadDetailsCode('transaction'),
 });
 
 function TransactionsRoute() {

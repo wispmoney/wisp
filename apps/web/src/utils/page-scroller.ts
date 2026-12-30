@@ -144,6 +144,8 @@ function openAt(top: number) {
 
 export const entryKey = (location: ParsedLocation) => location.state.__TSR_key ?? location.href;
 
+export const knowsScrollOf = (key: string | undefined) => key !== undefined && scrollTops.has(key);
+
 export function holdScrollOf(location: ParsedLocation) {
   heldTops = scrollTops.get(entryKey(location));
 }

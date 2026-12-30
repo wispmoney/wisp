@@ -273,7 +273,11 @@ export function DetailsStep({
             onOpen={() => onStep('merchant')}
           />
         )}
-        <Fold leading={<RowIcon icon={OPENS.bankDetails} />} title='Bank details'>
+        <Fold
+          name='bank details'
+          leading={<RowIcon icon={OPENS.bankDetails} />}
+          title='Bank details'
+        >
           <BankDetails transaction={transaction} />
         </Fold>
         {!movement && (
@@ -311,6 +315,7 @@ function OtherSide({
     <PropertyRow
       label='Other side'
       data-testid='movement-counterpart'
+      data-opens='other side'
       value={
         <>
           <bdi>{accountNameOf(counterpart)}</bdi>

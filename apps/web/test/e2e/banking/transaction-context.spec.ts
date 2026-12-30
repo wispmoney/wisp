@@ -176,7 +176,7 @@ for (const viewport of [
     await expect(details.allAround).toHaveText('All 5 payments');
     await expect(details.merchant).toContainText('6 transactions');
     await details.aroundRows.first().click();
-    await expect(page).toHaveURL(new RegExp(`transactionId=${ids[1]}`));
+    await expect(page).toHaveURL(new RegExp(`open=transaction.${ids[1]}`));
     await expect(details.amount).toHaveText('-€11.49');
     await expect(details.step).toBeFocused();
     await expect(details.title).toBeInViewport();

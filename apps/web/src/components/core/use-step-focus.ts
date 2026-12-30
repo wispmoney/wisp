@@ -53,7 +53,13 @@ export function useStepFocus(
     const last = shown.current;
     shown.current = {title, stepId};
     if (last === null || (last.title === title && last.stepId === stepId)) return;
-    const earlier = steps.current.findIndex((step) => step.title === title);
+    const sameStep = steps.current.findIndex(
+      (step) => step.title === title && step.stepId === stepId,
+    );
+    const earlier =
+      sameStep < 0 && last.title !== title
+        ? steps.current.findIndex((step) => step.title === title)
+        : sameStep;
     const known = steps.current[earlier];
     let target: HTMLElement | null = null;
     let field: HTMLElement | null = null;
@@ -65,7 +71,7 @@ export function useStepFocus(
         pressedAt = opener?.top;
       }
       steps.current.length = earlier;
-    } else if (last.title !== title) {
+    } else {
       const opener = pressed.current ?? openedFrom.current.get(title);
       if (opener) openedFrom.current.set(title, opener);
       steps.current.push({...last, opener});

@@ -1,6 +1,7 @@
 import {useRouter} from '@tanstack/react-router';
 import {type MouseEvent, useEffect, useLayoutEffect, useRef} from 'react';
 
+import {openingDetails} from '@/hooks/use-details';
 import {useKeepInEntry, useShownEntry} from '@/hooks/use-shown-entry';
 import {onReaderInput} from '@/utils/on-reader-input';
 import {opensNewTab} from '@/utils/opens-new-tab';
@@ -73,7 +74,7 @@ export function useLeaveMerchant(
     event.preventDefault();
     const pressed = {link, top: placeIn(scroller, control), scrollTop: scroller.scrollTop};
     void keep({state: {merchantPlace: {...place, pressed}}}).then(() =>
-      router.navigate({href: link}),
+      router.navigate(openingDetails(router, {href: link})),
     );
   };
   return {root, leave};

@@ -9,6 +9,8 @@ import {
 } from '@tanstack/react-router';
 import {useCallback} from 'react';
 
+import {detailsIn, usedByPerson} from '@/utils/details-address';
+
 type Path = RouteIds<RegisteredRouter['routeTree']>;
 type SearchOf<Page extends Path> = RouteById<
   RegisteredRouter['routeTree'],
@@ -36,11 +38,15 @@ export function useChangePage<Page extends Path>() {
       const shown = isOtherLoading
         ? {search: page.search, state: matches[0]!.context.entry}
         : latest;
+      const next = search(shown.search);
+      const given = typeof state === 'function' ? state(shown.state) : state;
+      const {details} = shown.state;
+      const keepsDetails = details && !given?.details && detailsIn(page.pathname, next);
       return navigate({
         ...options,
         to: page.pathname as NavigateOptions['to'],
-        search: search(shown.search),
-        state: typeof state === 'function' ? state(shown.state) : state,
+        search: next,
+        state: keepsDetails ? {...given, details: usedByPerson(details)} : given,
       } as NavigateOptions);
     },
     [router, navigate],

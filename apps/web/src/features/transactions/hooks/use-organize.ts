@@ -62,8 +62,8 @@ export function useOrganize(shown: Organizing | null) {
   ) => {
     void navigate({
       search: (prev) => ({...prev, ...inAddress(to)}),
-      state: ({transactionOpenedAt, organizeOpenedAt, organizeStepped}) => ({
-        transactionOpenedAt,
+      state: ({details, organizeOpenedAt, organizeStepped}) => ({
+        details,
         organizeOpenedAt,
         organizeStepped,
         ...state,

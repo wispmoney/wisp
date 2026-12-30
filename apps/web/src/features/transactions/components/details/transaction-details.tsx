@@ -1,9 +1,8 @@
-import {useRouter} from '@tanstack/react-router';
 import type {BankTransaction, BankTransactionCategory} from '@wisp/contracts';
 import {type ReactNode, useEffect, useRef, useState} from 'react';
 
 import {PERIODS} from '@/components/charts/period-bar';
-import {Layer, type LayerProps} from '@/components/core/layer';
+import type {LayerProps} from '@/components/core/layer';
 import {notice} from '@/components/core/notice';
 import {StepMovement} from '@/components/core/step-movement';
 import {
@@ -17,7 +16,6 @@ import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/forma
 import {type DraftKind, noticeUnsaved} from '@/features/banking/utils/unsaved-draft';
 import {MerchantDetails} from '@/features/merchants/components/merchant-details';
 import type {MerchantInterval} from '@/features/merchants/utils/merchant-periods';
-import {useCurrentAccount} from '@/hooks/use-current-account';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {isReportedElsewhere} from '@/utils/api';
 import {opensNewTab} from '@/utils/opens-new-tab';
@@ -77,14 +75,6 @@ const onlySent = ({note, tags, sent}: Draft): Draft => ({
   sent,
 });
 
-type TransactionDetailsProps = {
-  transactionId: string | undefined;
-  panel: HTMLElement | null;
-  opener: () => HTMLElement | null;
-  onClose: () => void;
-  onOpenTransaction: (id: string) => void;
-};
-
 export type DetailsLayer = Pick<LayerProps, 'title' | 'onBack' | 'action' | 'footer' | 'children'>;
 
 type TransactionStepsProps = {
@@ -94,38 +84,6 @@ type TransactionStepsProps = {
   onOpenTransaction: (id: string) => void;
   children: (layer: DetailsLayer) => ReactNode;
 };
-
-const isFirstPage = ({state}: ReturnType<typeof useRouter>) => !state.resolvedLocation;
-
-export function TransactionDetails({
-  transactionId,
-  onOpenTransaction,
-  ...layer
-}: TransactionDetailsProps) {
-  const {currentAccount} = useCurrentAccount({skipFetch: true});
-  const router = useRouter();
-  const open = Boolean(transactionId);
-  const [shown, setShown] = useState({
-    id: transactionId,
-    open,
-    alreadyOpen: isFirstPage(router),
-  });
-  const id = transactionId ?? shown.id;
-  if (id !== shown.id || open !== shown.open) setShown({id, open, alreadyOpen: shown.open});
-  if (!shown.id) return null;
-  return (
-    <TransactionSteps
-      key={`${currentAccount?.id}:${shown.id}`}
-      transactionId={shown.id}
-      open={open}
-      onOpenTransaction={onOpenTransaction}
-    >
-      {(steps) => (
-        <Layer {...layer} {...steps} fillsPhone open={open} alreadyOpen={shown.alreadyOpen} />
-      )}
-    </TransactionSteps>
-  );
-}
 
 export function TransactionSteps({
   transactionId,
