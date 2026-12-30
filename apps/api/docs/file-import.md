@@ -92,7 +92,7 @@ Removing an import deletes the rows it inserted (never-sent rows the user added 
 - A reminder day soon after an import into that account (`RECENT_IMPORT_DAYS`) sends nothing and doesn't count as unanswered.
 - Reminders for an account stop after `IMPORT_REMINDERS_UNANSWERED_LIMIT` in a row with no import into it. Its next import starts them again, and so does turning them off and on.
 - The link in each email turns off that account's reminder without a login.
-- Home asks to set one only while `accounts.importReminderStep` is true: never for older accounts or once closed. Whether or not a reminder is on, it lists an imported account whose newest import is older than `STATEMENT_OUT_OF_DATE_DAYS`.
+- To do asks to set one only while `accounts.importReminderStep` is true: never for older accounts or once closed. Whether or not a reminder is on, it lists an imported account whose newest import is older than `STATEMENT_OUT_OF_DATE_DAYS`.
 
 ## Formats
 

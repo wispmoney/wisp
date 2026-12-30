@@ -24,6 +24,7 @@ Wisp says the fact, then what you can do. It is friendly because it is clear, no
 ## Writing it
 
 - Keep a sentence only if it helps someone choose, understand a consequence or recover. Don't repeat a heading, a figure or the control beside it.
+- A small choice gets a small sentence: more words make it look bigger than it is.
 - One idea per sentence. Split a sentence someone has to read twice.
 - Use the plain word: "use", not "utilize". No words that only sound good, such as seamless, powerful, enhance, effortless or smart.
 - Say what happens, not how it feels. Give the number or the date when there is one.
@@ -39,6 +40,7 @@ Wisp says the fact, then what you can do. It is friendly because it is clear, no
 By kind of text:
 
 - **Buttons** name the result: "Show 6 transactions", "Delete account". Not "OK", "Submit" or "Yes".
+- **A button that leaves for another site** names where the person ends up: "Continue to {bank}". The text above it names the provider's page that opens in between, so nobody is surprised by it.
 - **A field left empty** says "Enter your password.", without "Please".
 - **Labels, buttons and table headings** are words, not sentences, and have no full stop.
 - **Titles** of empty and failed states say what is missing or failed, without a full stop. The line under it gives the cause and the next step.
@@ -55,6 +57,7 @@ By kind of text:
 - "Transaction" is any row, "payment" only money going out. "Email" on a label, "email address" in a sentence.
 - Name a feature by its use and an item by convention (tab `Connected apps`, item `Access tokens`). Explain the use once on the page; keep dialogs about the item.
 - Leave Wisp's name out when the sentence is clear without it. Failures start with "Couldn't" or "Can't": "Couldn't find this tag.", "Can't read this file". Name Wisp only as the app or account itself ("Log in to Wisp", "Your Wisp password was changed"), to tell it apart from a bank or another company ("Wisp never asks for your bank password"), or in the terms and privacy pages.
+- Where Wisp says that data is stored in the EU, "partly in the United States" stands beside it for the AI service. Without it, people think everything stays in the EU.
 - Never name Wisp's bank-data, AI or logo providers, except the registered provider in `apps/web/src/components/shared/bank-connection-line.tsx`, the privacy notice, and where someone is about to be sent to its page or asks how connecting works (the Connect step, Help), because they will see that name. The person's own banks, export formats and AI tools may be named.
 
 ## Failures and waiting

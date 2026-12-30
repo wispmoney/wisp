@@ -1,12 +1,12 @@
 # Product
 
-What Wisp is for, what it promises and what its screens show. How it looks and behaves is in `DESIGN.md`, code rules in `docs/frontend-conventions.md`, and terms in the root `GLOSSARY.md`.
+How Wisp looks and behaves is in `DESIGN.md`, code rules in `docs/frontend-conventions.md`, and terms in the root `GLOSSARY.md`.
 
 ## Who it is for
 
-People with bank accounts, in any country Enable Banking covers, who want to know where their money goes. They use a phone for quick answers, a computer for longer work. Each person owns their data. Sign-up is meant to be open.
+People with bank accounts, in any country Enable Banking covers, who want to know where their money goes. A phone is for quick answers, a computer for longer work. Each person owns their data. Sign-up is meant to be open.
 
-The question they come with: am I spending more than usual, and why?
+Their question: am I spending more than usual, and why?
 
 ## What it promises
 
@@ -20,21 +20,20 @@ The question they come with: am I spending more than usual, and why?
 
 ## Where data comes from
 
-Bank sync through Enable Banking stays current by itself. Statement files fill in history that sync doesn't reach and banks without it. An account can use either or both. Enable Banking's UK coverage is weak; don't assume it.
+Bank sync through Enable Banking stays current by itself. Statement files fill in history that sync doesn't reach and banks without it. Enable Banking's UK coverage is weak; don't assume it.
 
-- Opening the signed-in app refreshes the banks that are due while saved data stays on screen. It has no button, progress text or notice, because failed syncs retry by themselves. Expired consent shows at once, and a failing sync after 24 hours, when the person is also emailed.
-- Bank sync is a paid feature, importing files is free (Free and paid, below).
+- Opening the signed-in app refreshes the banks that are due while saved data stays on screen. It has no button, progress text or notice: failed syncs retry by themselves. Expired consent shows at once, and a failing sync after 24 hours, when the person is also emailed.
 - Import is behind `FILE_IMPORT_ENABLED` on the API, its column mapper behind `FILE_IMPORT_MAPPER_ENABLED`. Screens: `docs/file-import.md`; rules: `apps/api/docs/file-import.md`.
 - What a bank sent is never questioned. Questions to the person concern only rows from files.
 - An account's name is the owner's own name for it, else the bank's description of it, else the holder's name, else its type. Accounts of one owner that share a name are told apart by as little as needed, in a fixed order: the bank before the name, then the currency, the type and the last digits after it.
 
 ## Free and paid
 
-Everyone has the same app: the same pages, figures and controls. Bank sync is the only thing that needs a subscription.
+Everyone has the same pages, figures and controls. Bank sync is the only thing that needs a subscription.
 
 - A paid feature is visible where it belongs, such as "Connect a bank" beside importing a file. Someone without a subscription who uses it is told there what it does and what it costs. While it can't be bought, Wisp says it isn't available yet and offers importing.
-- Nothing else asks for money: no banners, no locks or badges on controls, no interruptions, and no price before someone reaches for the feature.
-- Free is complete, not a trial. Importing, every page and every correction work fully without paying.
+- Nothing else asks for money: no banners, locks, badges or interruptions, and no price before someone reaches for the feature.
+- Importing, every page and every correction work fully without paying.
 - When a subscription ends, syncing stops and everything already in Wisp stays.
 
 ## What each page answers
@@ -47,7 +46,9 @@ Everyone has the same app: the same pages, figures and controls. Bank sync is th
 | Upcoming     | What is due next?                              |
 | Accounts     | What do I have, and is it up to date?          |
 
-A figure belongs on the page whose question it answers, and needs a decision it helps someone make.
+A figure belongs on the page whose question it answers, and needs a decision it helps someone make. So Wisp leaves out a money flow diagram, a greeting, "Left over each month", bills by category, arranging Home and a separate Categories screen. One-off purchases and recurring changes aren't on Trends, because Home's Stands out and Upcoming cover them.
+
+A link from a figure takes the chosen period along, so that both agree; the navigation doesn't.
 
 **Home.** Spending by category and against usual through the last common day, the balance with its date, and To do (on a wide screen, on every page). It opens on the last month with data; another period or day changes only what counts it. One line covers accounts without recent data; late ones can be left out. Without data, it only says how to add some.
 
@@ -55,19 +56,19 @@ A figure belongs on the page whose question it answers, and needs a decision it 
 
 **Trends.** Spending, Income, Left over and Balance share one period, accounts, comparison and day. Spending splits by category, merchant or tag. A category's page adds its months, merchants and transactions. A tag's share is of all spending, because a transaction can carry several.
 
-**Upcoming.** Expected bills and income. The calendar shows both kinds, the total one. The total covers the next 30 days, so it means the same on any day of the month; late payments and ones the bank has no data for yet stand in the list with their amounts but don't count in it. It is the page's only total of what is to come; what was paid this month closes the list. Something late in the other kind shows as an icon on its tab. Hiding a recurring payment only takes it off this page and its totals; its transactions still count, and nothing is cancelled at the bank. A bill the person says they cancelled ends at once instead: it is no longer expected or late, and what was paid stays counted. A payment after that is a warning at the top of the list, and the person says whether the bill goes on.
+**Upcoming.** Expected bills and income. The calendar shows both kinds, the total one. The total covers the next 30 days, so it means the same on any day of the month; late payments and ones the bank has no data for yet stand in the list with their amounts but don't count in it. It is the page's only total of what is to come; what was paid this month closes the list. Hiding a recurring payment only takes it off this page and its totals; its transactions still count, and nothing is cancelled at the bank. A bill the person says they cancelled ends at once instead: it is no longer expected or late, and what was paid stays counted. A payment after that is a warning at the top of the list, and the person says whether the bill goes on.
 
-**Accounts.** Accounts by bank. A hidden account leaves lists and totals but keeps its transactions. Deleting an imported account says what goes and offers hiding instead. When a bank is approved, Wisp asks once whether imported accounts are the same. Only the API can undo a join, for an hour, if nothing changed since.
+**Accounts.** Accounts by bank. A hidden account leaves lists and totals but keeps its transactions. Deleting an imported account says what goes and offers hiding instead. When a bank is approved, Wisp asks once whether imported accounts are the same. A join can be undone for an hour, if nothing changed since.
 
 **Quick search.** From 1000 px, not in Add data. Its text is never stored.
 
-**Settings.** Includes hiding amounts per device, and read-only, revocable AI access, which expires unless chosen otherwise. No clean-up controls.
+**Settings.** Includes hiding amounts per device (a fixed mask, never a blur, which can be read back) and read-only, revocable AI access, which expires unless chosen otherwise. No clean-up controls.
 
 ## Rules for figures
 
-- A running period and a picked day are compared with the same days of earlier periods. A finished period is compared with whole periods, also when one is a day longer. Usual is never pro-rated. An incomplete period is marked "so far", and averages use complete periods only.
+- A running period and a picked day are compared with the same days of earlier periods. A finished period is compared with whole periods. Usual is never pro-rated. An incomplete period is marked "so far", and averages use complete periods only.
 - Totals stop at the common covered day, and the screen says which day. Missing days are marked on the chart and named beside the total; the total counts both sides of them, and the comparison is hidden.
-- With too little history, spending shows without a comparison. A new account counts from its first day and is named in the comparison.
+- With too little history, spending has no comparison. A new account counts from its first day and is named in the comparison.
 - Words before percentages: "€40 more than usual"; without room "€40 more", never a bare "+€40".
 - Left over is headlined only for a period that has ended, because late income makes a running one look like a shortfall. There, in and out lead, and what is left is named "so far".
 - Balances are compared only if both know the same accounts and days.
@@ -80,7 +81,7 @@ A figure belongs on the page whose question it answers, and needs a decision it 
 
 ## Corrections
 
-- A change applies to one transaction. Similar ones are offered separately with a count, and none is picked in advance.
+- A change applies to one transaction. Similar ones are offered separately with a count, none picked in advance. Only Categorize starts with a merchant's payments ticked: it sorts them together.
 - Nothing is written before the person confirms. The result says how many changed.
 - The newest category change, or bulk tag or leave-out change, can be undone for an hour while the page stays open. Every other reversible choice, such as hiding, has a lasting way back where it was made.
 

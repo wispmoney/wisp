@@ -58,7 +58,7 @@ No copy calls import a fallback or assumes a bank is connected.
 - **Summary.** Asks for one missing balance; the others are entered on Accounts. **Your matches** and a new account's reminder get a second before the summary shows, then a place with room.
 - **Transactions the bank never sent** (`src/features/file-import/components/never-sent-step.tsx`), on days bank sync is final for. The summary has a row for them, never in the attention tone, that opens their own page; the ones a later sync removed have another. Nothing is ticked at first: Wisp can't tell a bank's gap from a payment that never happened.
 - **Account question.** Back leads to the files, still chosen.
-- **Possible duplicates** (`src/features/file-import/components/duplicates-step.tsx`). One question at a time, each
+- **Possible duplicates** (`src/features/file-import/components/duplicates-step.tsx`). Asked even with a single match, because deciding alone could lose a payment or count it twice. One question at a time, each
   with its own address; answers live in memory until the last page saves them for good, one at a time, so
   the last summary the API returns is the newest. While an answer's match is gone, that page stays
   open until the question is answered again.

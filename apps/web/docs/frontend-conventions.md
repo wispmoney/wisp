@@ -59,7 +59,7 @@ Code imports only from its own folder and from lower layers.
 
 ## Hidden amounts
 
-Only `src/utils/money.ts` and `src/utils/format-currency.ts` hide amounts. Names and bank text use `withoutIbans`, or unseen `realText` (`src/utils/account-numbers.ts`). Changing sentences ask `areAmountsHidden`. `src/utils/redraw-pages.ts` redraws pages: state and `useMemo` keep real values; a `memo` part showing these takes `useAmountsHidden()` as a prop. Name fields mask until edited. Real amounts stay where the person checks a file's columns; `formatAmountInFile` and `signedAmountInFile` are for those rows and their totals only.
+Only `src/utils/money.ts` and `src/utils/format-currency.ts` hide amounts. Names and bank text use `withoutIbans`, or unseen `realText` (`src/utils/account-numbers.ts`). Changing sentences ask `areAmountsHidden`. `src/utils/redraw-pages.ts` redraws pages: state and `useMemo` keep real values; a `memo` part showing these takes `useAmountsHidden()` as a prop. Name fields mask until edited. Real amounts stay only where the person checks a file's columns (`formatAmountInFile`, `signedAmountInFile`), types a balance or filters by amount (`formatTypedAmount`).
 
 ## Merchant logos
 
