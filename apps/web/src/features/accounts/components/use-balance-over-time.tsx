@@ -73,7 +73,14 @@ export function useBalanceOverTime({
   const trend = onlyAccount || accepted(read.data?.baseCurrency) ? read.data : undefined;
   const failure = useHeldFailure(read, {scope: `${range} ${today}`});
   const lastCovered = onlyAccount && trend?.scope.outOfDate[0]?.coveredThrough;
-  const readings = balanceReadings(trend, {counted, now, coveredThrough: lastCovered});
+  const periodStart =
+    interval === 'day' ? undefined : (date: string) => ownerMonthStart(date, startDay);
+  const readings = balanceReadings(trend, {
+    counted,
+    now,
+    coveredThrough: lastCovered,
+    runningSince: periodStart?.(today) ?? today,
+  });
   const {currency, days, since, noRateAfter} = readings;
   const lastWithTotal = noRateAfter && days.find(({date}) => date === noRateAfter.date);
   const readDay = useReadDay(days, lastWithTotal ?? null, pickedDay, {picksRest: true});
@@ -144,7 +151,7 @@ export function useBalanceOverTime({
         return {only: rows, through: rows};
       }}
       isDated={interval !== 'day'}
-      periodStart={interval === 'day' ? undefined : (date) => ownerMonthStart(date, startDay)}
+      periodStart={periodStart}
       isRunning={days[days.length - 1]?.isRunning}
       nameOf={dateLabel}
       zero='when-near'
