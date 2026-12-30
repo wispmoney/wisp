@@ -129,7 +129,7 @@ const THEME_HELPERS =
 const THEME_MECHANISM_FILES = ['test/utils/layout.ts', 'test/e2e/settings/theme.spec.ts'];
 
 const SHARED_WITH_API_ERRORS = {
-  'the short wait any failure may name (docs/wording.md)': ['Try again in a moment.'],
+  'the short wait, where waiting helps (docs/wording.md)': ['Try again in a moment.'],
 };
 
 export const THEME_SYNTAX = [

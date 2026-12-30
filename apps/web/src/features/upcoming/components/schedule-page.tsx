@@ -1,6 +1,7 @@
 import type {RecurringSeriesDirection} from '@wisp/contracts';
 import {type ReactNode, useRef, useState} from 'react';
 
+import {FailedLoad} from '@/components/core/failed-load';
 import {WordBone} from '@/components/core/line-bone';
 import {PageSwitch} from '@/components/core/page-switch';
 import {ScrollArea} from '@/components/core/scroll-area';
@@ -10,6 +11,7 @@ import {useWide} from '@/components/core/use-wide';
 import {MessageAbove} from '@/components/shared/lone-message';
 import {Outline} from '@/components/shared/outline';
 import type {MonthItem} from '@/features/banking/utils/recurring-month';
+import type {Failure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
 import {longestOf, smallCents} from '@/utils/figure-text';
 import {roomToStay} from '@/utils/page-scroller';
@@ -45,6 +47,7 @@ const SUMMARY = {
 } as const;
 
 type SchedulePageProps = {
+  failure: Failure | undefined;
   isOutline?: boolean;
   message?: ReactNode;
   recalculating?: boolean;
@@ -87,6 +90,7 @@ function SummaryNote({
 }
 
 export function SchedulePage({
+  failure,
   isOutline = false,
   message,
   recalculating = false,
@@ -161,10 +165,11 @@ export function SchedulePage({
   return (
     <>
       <UpcomingFrame
-        title={title}
+        title={failure ? undefined : title}
         panel={side}
         side={
           wide &&
+          !failure &&
           drawn(
             <ScrollArea
               key={`${direction} ${day}`}
@@ -178,75 +183,81 @@ export function SchedulePage({
           )
         }
       >
-        <MessageAbove>{message}</MessageAbove>
-        {drawn(
-          <div
-            data-sweeps={recalculating || undefined}
-            className={cn(waitsForMessage && 'only-bones')}
-          >
-            <section aria-label={SUMMARY[direction]}>
-              <div className={SUMMARY_ROW}>
-                <div data-stands className={KIND_PLACE}>
-                  <PageSwitch
-                    label='Kind'
-                    canAlert
-                    value={direction}
-                    onValueChange={(next) => {
-                      if (next !== direction)
-                        show({kind: next === 'INCOME' ? 'income' : undefined, day: undefined});
-                    }}
-                    items={kinds}
+        {failure ? (
+          <FailedLoad size='page' title="Couldn't load your bills and income" failure={failure} />
+        ) : (
+          <>
+            <MessageAbove>{message}</MessageAbove>
+            {drawn(
+              <div
+                data-sweeps={recalculating || undefined}
+                className={cn(waitsForMessage && 'only-bones')}
+              >
+                <section aria-label={SUMMARY[direction]}>
+                  <div className={SUMMARY_ROW}>
+                    <div data-stands className={KIND_PLACE}>
+                      <PageSwitch
+                        label='Kind'
+                        canAlert
+                        value={direction}
+                        onValueChange={(next) => {
+                          if (next !== direction)
+                            show({kind: next === 'INCOME' ? 'income' : undefined, day: undefined});
+                        }}
+                        items={kinds}
+                      />
+                    </div>
+                    <div className={TOTAL_PLACE}>
+                      <div className={TOTAL_ROOM}>
+                        {waitsForTotal ? (
+                          <TotalBone />
+                        ) : (
+                          <Total
+                            amount={own && !own.isUpdating ? own.totalCents / 100 : null}
+                            currency={currency ?? 'EUR'}
+                            longest={longest}
+                          />
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <div className={NOTE_PLACE}>
+                    <SummaryNote schedule={own} direction={direction} />
+                  </div>
+                </section>
+                <div ref={calendar} className='pt-3'>
+                  <PaymentsCalendar
+                    schedule={schedule}
+                    direction={direction}
+                    currency={currency}
+                    rows={calendarRows}
+                    to={to}
+                    today={today}
+                    chosen={schedule ? day : search.day}
+                    onChoose={(next) => show({day: next})}
+                    lit={lit?.date}
+                    onLight={(by, date) => light(by, date ? {date} : undefined)}
+                    waits={!schedule && !isOutline}
                   />
                 </div>
-                <div className={TOTAL_PLACE}>
-                  <div className={TOTAL_ROOM}>
-                    {waitsForTotal ? (
-                      <TotalBone />
-                    ) : (
-                      <Total
-                        amount={own && !own.isUpdating ? own.totalCents / 100 : null}
-                        currency={currency ?? 'EUR'}
-                        longest={longest}
-                      />
-                    )}
+                <p role='status' className='sr-only'>
+                  {schedule &&
+                    day &&
+                    `${dayName(day, today)}: ${spokenPayments(itemsOn(schedule, day), currency)}`}
+                </p>
+                {!wide && (
+                  <div
+                    ref={list}
+                    key={`${direction} ${day}`}
+                    className='pt-4'
+                    style={{minHeight: room || undefined}}
+                  >
+                    {payments}
                   </div>
-                </div>
-              </div>
-              <div className={NOTE_PLACE}>
-                <SummaryNote schedule={own} direction={direction} />
-              </div>
-            </section>
-            <div ref={calendar} className='pt-3'>
-              <PaymentsCalendar
-                schedule={schedule}
-                direction={direction}
-                currency={currency}
-                rows={calendarRows}
-                to={to}
-                today={today}
-                chosen={schedule ? day : search.day}
-                onChoose={(next) => show({day: next})}
-                lit={lit?.date}
-                onLight={(by, date) => light(by, date ? {date} : undefined)}
-                waits={!schedule && !isOutline}
-              />
-            </div>
-            <p role='status' className='sr-only'>
-              {schedule &&
-                day &&
-                `${dayName(day, today)}: ${spokenPayments(itemsOn(schedule, day), currency)}`}
-            </p>
-            {!wide && (
-              <div
-                ref={list}
-                key={`${direction} ${day}`}
-                className='pt-4'
-                style={{minHeight: room || undefined}}
-              >
-                {payments}
-              </div>
+                )}
+              </div>,
             )}
-          </div>,
+          </>
         )}
       </UpcomingFrame>
       {panel}

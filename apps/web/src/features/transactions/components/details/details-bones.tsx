@@ -1,14 +1,17 @@
+import type {RecurringSeriesDirection} from '@wisp/contracts';
+
 import {FoldBones} from '@/components/core/fold';
 import {IdentityBones} from '@/components/core/identity';
 import {WordBone} from '@/components/core/line-bone';
 import {MarkBone} from '@/components/core/mark';
 import {PropertyGroup, PropertyRow} from '@/components/core/property-row';
+import {recurringName} from '@/features/banking/utils/recurring-format';
 
 import {RECURRING_ROOM} from '../../utils/details';
 import {PaymentsAroundBones} from './payments-around';
 import {UnreadRow} from './unread-row';
 
-export function DetailsBones({isRecurring = false}: {isRecurring?: boolean}) {
+export function DetailsBones({recurring}: {recurring?: RecurringSeriesDirection}) {
   return (
     <div role='status' aria-label='Loading transaction'>
       <IdentityBones />
@@ -22,10 +25,13 @@ export function DetailsBones({isRecurring = false}: {isRecurring?: boolean}) {
           <PropertyRow key={width} loading label={<WordBone className={width} />} />
         ))}
       </PropertyGroup>
-      {isRecurring && <UnreadRow {...RECURRING_ROOM} />}
+      {recurring && <UnreadRow title={recurringName(recurring)} {...RECURRING_ROOM} />}
       <UnreadRow title='Merchant' words='Example Department Store · 12 transactions' />
       <FoldBones />
-      <PaymentsAroundBones isRecurring={isRecurring} />
+      <PaymentsAroundBones
+        isRecurring={recurring !== undefined}
+        noun={recurring === 'INCOME' ? 'transaction' : 'payment'}
+      />
     </div>
   );
 }

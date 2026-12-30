@@ -7,6 +7,12 @@ const stepIn = (content: HTMLElement) => [...content.querySelectorAll('[data-ste
 const slidDown = (sheet: HTMLElement) =>
   parseFloat(getComputedStyle(sheet).translate.split(' ')[1] ?? '0');
 
+const isOnItsWay = (sheet: HTMLElement) =>
+  sheet.matches('[data-starting-style], [data-ending-style]') ||
+  sheet
+    .getAnimations()
+    .some((moving) => moving instanceof CSSTransition && moving.transitionProperty === 'translate');
+
 function stopSlide(sheet: HTMLElement) {
   delete sheet.dataset.slides;
   sheet.style.height = '';
@@ -37,7 +43,9 @@ export function useStepSlide(content: HTMLElement, isSheet: boolean) {
       const next = stepIn(content);
       const isOtherStep = step && next && step !== next;
       step = next;
-      if (isOtherStep) slide(sheet, 'slides' in sheet.dataset ? height - slidDown(sheet) : height);
+      if (!isOtherStep) return;
+      if (isOnItsWay(sheet)) stopSlide(sheet);
+      else slide(sheet, 'slides' in sheet.dataset ? height - slidDown(sheet) : height);
     });
     steps.observe(content, {childList: true, subtree: true});
     const end = ({target}: AnimationEvent) => {

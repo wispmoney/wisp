@@ -43,6 +43,7 @@ import {
   paymentChart,
   row,
   section,
+  viewTab,
 } from '../../utils/upcoming';
 
 test.use({
@@ -452,12 +453,24 @@ test('the line beside the calendar runs down the whole calendar, whatever the li
   }
 });
 
-test('a failed read of the lists alone says so in All recurring', async ({page}) => {
-  await mockRecurringPage(page, recurringLists([PHONE]));
-  await errorReply(page, LISTS, {status: 429});
-  await page.goto('/upcoming?view=all');
-  await expect(allRecurring(page).getByText("Couldn't load your bills and income")).toBeVisible();
-});
+for (const width of [390, 1440])
+  test(`at ${width}px, a failed read of the lists alone says so in All recurring, under its marked tab`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await mockRecurringPage(page, recurringLists([PHONE]));
+    await errorReply(page, LISTS, {status: 429});
+    await page.goto('/upcoming?view=all');
+    const all = allRecurring(page);
+    await expect(all.getByText("Couldn't load your bills and income")).toBeVisible();
+    const mark = all.locator('[data-tab-pill]');
+    for (const name of ['All', 'Hidden'] as const) {
+      await viewTab(page, name).click();
+      await expect(viewTab(page, name)).toHaveAttribute('aria-selected', 'true');
+      await animationsSettled(all);
+      expect(layoutShifts(await boxOf(viewTab(page, name)), await boxOf(mark))).toEqual([]);
+    }
+  });
 
 async function amountTop(line: Locator, amount: string) {
   const [figure, whole] = [await boxOf(line.getByText(amount)), await boxOf(line)];

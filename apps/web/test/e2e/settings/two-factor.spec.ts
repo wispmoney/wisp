@@ -3,6 +3,7 @@ import {AUTH_ERROR_MESSAGES, type TwoFactorSetup} from '@wisp/contracts';
 import {readFile} from 'node:fs/promises';
 
 import {
+  API_URL,
   addDataPage,
   expect,
   home,
@@ -15,6 +16,7 @@ import {expectAccessible} from '../../utils/accessibility';
 import {MALFORMED_REQUEST, errorReply, holdRequests} from '../../utils/api-mocks';
 import {recordCopies, refuseCopies} from '../../utils/clipboard';
 import {
+  animationsSettled,
   atLargeText,
   atTextSize,
   boxOf,
@@ -26,7 +28,9 @@ import {expectAskedAgain} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 import {
   authenticatorCode,
+  endOpenSetup,
   enterAuthenticatorCode,
+  expectOnlyDone,
   setupKey,
   turnOnThroughApi,
 } from '../../utils/two-factor';
@@ -232,7 +236,7 @@ test.describe('Settings: two-factor authentication', () => {
     await expect(key).toHaveCount(0);
   });
 
-  test('a wrong code is refused, a failed turn-on is reported once, and turning on holds the setup open until it ends', async ({
+  test('a wrong code is refused, a setup the server no longer knows starts again with a new key, a failed turn-on is reported once, and turning on holds the setup open until it ends', async ({
     page,
     freshAccount,
   }) => {
@@ -245,21 +249,22 @@ test.describe('Settings: two-factor authentication', () => {
     await expectAskedAgain(code, "That code didn't work. Enter a new one.");
     await code.clear();
     await code.fill(authenticatorCode(secret));
-    await errorReply(page, '**/auth/two-factor/enable', {status: 400, body: MALFORMED_REQUEST});
-    await errorReply(page, '**/auth/two-factor/enable', {
-      status: 400,
-      times: 1,
-      body: {
-        statusCode: 400,
-        code: 'two_factor_setup_expired',
-        message: AUTH_ERROR_MESSAGES.two_factor_setup_expired,
-      },
-    });
+    await endOpenSetup(page.request, freshAccount.password);
     await setup.getByRole('button', {name: 'Turn on', exact: true}).click();
     await expect(setup.getByRole('alert').filter({hasText: /./})).toHaveText(
       'This setup has expired. Start again.',
     );
-    await setup.getByRole('button', {name: 'Try again', exact: true}).click();
+    await setup.getByRole('button', {name: 'Start again', exact: true}).click();
+    const password = setup.getByLabel('Current password', {exact: true});
+    await expect(password).toBeFocused();
+    await expect(setup.getByRole('alert').filter({hasText: /./})).toHaveCount(0);
+    await password.fill(freshAccount.password);
+    await password.press('Enter');
+    await expect(code).toHaveValue('');
+    await expect(setupKey(setup)).not.toHaveText(secret);
+    await enterAuthenticatorCode(setup);
+    await errorReply(page, '**/auth/two-factor/enable', {status: 400, body: MALFORMED_REQUEST});
+    await setup.getByRole('button', {name: 'Turn on', exact: true}).click();
     const failure = "Couldn't turn it on. Try again.";
     await expect(setup.getByRole('alert').filter({hasText: /./})).toHaveText(failure);
     expect(await countAfterToasts(page, page.getByText(failure))).toBe(1);
@@ -393,6 +398,40 @@ test.describe('Settings: two-factor authentication', () => {
       await expect(code).toHaveAccessibleDescription(AUTH_ERROR_MESSAGES.two_factor_required);
     });
 
+  for (const {step, reach, submit} of [
+    {step: 'password', reach: () => Promise.resolve(), submit: 'Continue'},
+    {
+      step: 'code',
+      reach: async (form: Locator) => {
+        await form.getByRole('button', {name: 'Continue', exact: true}).click();
+        await enterAuthenticatorCode(form);
+      },
+      submit: 'Turn on',
+    },
+  ])
+    test(`turned on in another window, the ${step} step says so, and Done leads to Settings, which shows it as on even when the account can't be read again`, async ({
+      page,
+      freshAccount,
+    }) => {
+      await page.goto('/settings/login');
+      const {twoFactor} = loginSettings(page);
+      await twoFactor.click();
+      const form = settingsDialog(page).form('Two-factor authentication');
+      await form.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
+      await reach(form);
+      await turnOnThroughApi(page.request, freshAccount.password);
+      await errorReply(page, `${API_URL}/accounts/me`, {method: 'GET'});
+      const readAgain = page.waitForResponse(
+        (reply) => reply.url() === `${API_URL}/accounts/me` && reply.status() === 500,
+      );
+      await form.getByRole('button', {name: submit, exact: true}).click();
+      await expectOnlyDone(form);
+      await readAgain;
+      await form.getByRole('button', {name: 'Done', exact: true}).click();
+      await expect(form).toBeHidden();
+      await expect(twoFactor).toHaveAccessibleName('Two-factor authentication On');
+    });
+
   test('once it is on, login asks for a code from the app, refuses a wrong one and goes on to the page asked for', async ({
     page,
     freshAccount,
@@ -459,7 +498,7 @@ test.describe('Settings: two-factor authentication', () => {
     const turnOff = page.getByRole('dialog', {name: 'Turn off two-factor authentication'});
     await turnOff.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
     const switchKind = turnOff.getByRole('button', {name: 'Use a backup code', exact: true});
-    await switchKind.click({trial: true});
+    await animationsSettled(turnOff);
     const switchBefore = (await switchKind.boundingBox())!;
     await switchKind.click();
     const backupCode = turnOff.getByLabel('Backup code', {exact: true});

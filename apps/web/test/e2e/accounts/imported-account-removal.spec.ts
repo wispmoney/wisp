@@ -94,7 +94,10 @@ test('the question before deleting an imported account names what goes, by the n
   const effect = await boxOf(dialog.getByText("This can't be undone."));
   const facts = await boxOf(dialog.getByRole('term').first());
   expect(effect.y + effect.height).toBeLessThanOrEqual(facts.y);
+  await errorReply(page, `${API_URL}/bank-connections/*/accounts/*`, {method: 'PATCH', times: 1});
   await dialog.getByRole('button', {name: 'Hide it instead'}).click();
+  await expect(dialog.getByRole('alert')).toHaveText("Couldn't hide Example Card. Try again.");
+  await dialog.getByRole('button', {name: 'Try again'}).click();
   await expect(dialog).toHaveCount(0);
   await expect(accounts.hideSwitch).toBeChecked();
   await nameCard(page, 'Example Travel Card');
