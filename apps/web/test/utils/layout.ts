@@ -653,6 +653,7 @@ export async function wheelIntoView(page: Page, locator: Locator) {
       const area = element.closest(scroller)!.getBoundingClientRect();
       return box.top >= area.top - 1 && box.bottom <= area.bottom + 1;
     }, SCROLLER);
+  await animationsSettled(locator);
   await expect(async () => {
     if (!(await inView())) {
       const area = await locator.evaluate((element, scroller) => {
