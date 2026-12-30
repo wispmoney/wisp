@@ -15,6 +15,7 @@ import {useHeldFailure} from '@/hooks/use-held-failure';
 import {withoutIbans} from '@/utils/account-numbers';
 import {formatCount} from '@/utils/count';
 import {countLabel} from '@/utils/count-label';
+import {dotted} from '@/utils/dotted';
 
 import {useImportedTransactions} from '../api/use-imported-transactions';
 import {IMPORTED_ROWS_TITLE} from '../utils/import-format';
@@ -124,12 +125,10 @@ export function ImportedRowsStep({
           <PaymentPreview
             payment={row}
             title={withoutIbans(row.displayDescription)}
-            detail={[
+            detail={dotted([
               formatBankTransactionCompactDate(row.date),
               names.size > 1 && names.get(row.bankAccountId),
-            ]
-              .filter(Boolean)
-              .join(' · ')}
+            ])}
             amount={row.amount}
             currency={row.currency}
           />

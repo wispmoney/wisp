@@ -84,16 +84,15 @@ test.describe('the answers about possible duplicates, against a mocked API', () 
     }
     await expect(review.answers).toHaveText([
       /^Example Payee 2.*Already answered$/,
-      /^Example Payee 3.*Not answered$/,
+      /^Example Payee 3.*Match gone$/,
       /^Example Payee 4.*Not answered$/,
     ]);
-    await expect(addDataPage(page).alert).toContainText(
-      'The match is gone. Answer this one again.',
+    await expect(addDataPage(page).alert).toHaveText(
+      'The match for Example Payee 3 is gone. Answer it again.',
     );
-    await expect(review.save).toBeDisabled();
-    await expect(review.save).toBeFocused();
-
-    await review.answers.nth(1).getByRole('button').click();
+    const again = root.getByRole('button', {name: 'Answer again'});
+    await expect(again).toBeFocused();
+    await again.click();
     await expect(review.place).toHaveText('1 of 2');
     await expect(review.inFile).toContainText('Example Payee 3');
     await expect(review.same).toHaveCount(0);
@@ -124,6 +123,9 @@ test.describe('the answers about possible duplicates, against a mocked API', () 
     await review.save.click();
     const goOn = root.getByRole('button', {name: 'Back to the import'});
     await expect(goOn).toBeFocused();
+    await expect(heading('1 answer saved')).toHaveAccessibleDescription(
+      '1 had an earlier answer, which stays.',
+    );
     await expect(review.answers).toHaveText([/Saved$/, /Already answered$/]);
     await goOn.click();
     await expect(heading('Statements imported')).toBeVisible();

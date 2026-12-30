@@ -9,6 +9,7 @@ import {
 
 import {realText, withoutIbans} from '@/utils/account-numbers';
 import {countLabel} from '@/utils/count-label';
+import {dotted} from '@/utils/dotted';
 
 import {formatDateRange} from './import-format';
 
@@ -92,7 +93,7 @@ export function mappingFacts(mapping: ShownMapping): Fact[] {
   }
   const facts = [...kinds].map(([label, {field, columns}]): Fact => {
     const words = sentenceCase(columns.map(inWords).join(' and '));
-    return [label, [words, noteOn(field, mapping)].filter(Boolean).join(' · ')];
+    return [label, dotted([words, noteOn(field, mapping)])];
   });
   if (mapping.accountLine !== null)
     facts.push(['Account', `Line ${mapping.accountLine} above the table`]);
@@ -101,9 +102,7 @@ export function mappingFacts(mapping: ShownMapping): Fact[] {
 }
 
 export const previewWords = ({rowCount, dateFrom, dateTo}: BankImportLayoutPreview) =>
-  [countLabel(rowCount, 'transaction'), formatDateRange(dateFrom, dateTo)]
-    .filter(Boolean)
-    .join(' · ');
+  dotted([countLabel(rowCount, 'transaction'), formatDateRange(dateFrom, dateTo)]);
 
 export function previewRowTitle(row: BankImportLayoutPreviewRow) {
   return withoutIbans(row.description || row.counterparty || 'Transaction');

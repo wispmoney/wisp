@@ -9,12 +9,12 @@ import {useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
-import {FailingLine} from '@/components/core/gives-way';
 import {LoadedListEnd} from '@/components/core/list-end';
 import {ListRoom} from '@/components/core/list-room';
 import {notice} from '@/components/core/notice';
 import {RowCheckbox, RowCheckboxBones} from '@/components/core/row';
 import {StateBlock} from '@/components/core/state-block';
+import {StepAction} from '@/components/core/step-form';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {useGrownList} from '@/hooks/use-grown-list';
@@ -149,7 +149,10 @@ export function NeverSentStep({
       }
       foot={
         !loadFailure && (
-          <>
+          <StepAction
+            message={hasFailed ? {kind: 'failure', text: failedText} : null}
+            room={failure.inPlace.room}
+          >
             <Button
               locked={ticked.length === 0}
               busy={isAdding}
@@ -159,10 +162,7 @@ export function NeverSentStep({
             >
               {ticked.length === 0 ? 'Tick a transaction first' : copy.add(ticked.length)}
             </Button>
-            <div className='w-full text-center text-detail text-balance text-ink-quiet'>
-              <FailingLine failure={{...failure.inPlace, text: failedText}}>{null}</FailingLine>
-            </div>
-          </>
+          </StepAction>
         )
       }
     />

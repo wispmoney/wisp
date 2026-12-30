@@ -181,7 +181,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     expect(api.confirms).toEqual([{bankName: 'Example Bank', version: 'corrected'}]);
   });
 
-  test("while amounts are hidden, the file's rows show theirs under a line that says so, and the totals stay hidden", async ({
+  test("while amounts are hidden, the file's rows and totals show theirs under a line that says so", async ({
     page,
   }) => {
     await setAmountsHidden(page);
@@ -216,7 +216,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     await expect(check.rows.first()).toContainText('-€12.50');
     await expect(check.rows.first()).toContainText('Balance €1,250.00');
     await expect(check.rows.nth(2)).toContainText('+€2,500.00');
-    await expect(check.totals).toContainText('+€••••');
+    await expect(check.totals).toContainText(/Money in\+€[\d,]+\.\d\dMoney out-€[\d,]+\.\d\d/);
     await expect(check.dates).toContainText('02.03.2026 ••4300');
     await check.howRead.click();
     await expect(dialog.getByText('Column 6 "Haben ••4300"', {exact: true})).toBeVisible();
@@ -330,7 +330,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     const showAt = await boxOf(changes.show);
 
     const release = await holdRequests(page, CORRECTED);
-    const reading = page.getByRole('button', {name: 'Reading your file'});
+    const reading = page.getByRole('button', {name: 'Reading your file…'});
     try {
       await page.keyboard.press('Enter');
       await expect(reading).toBeFocused();
@@ -486,7 +486,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     const release = await holdRequests(page, CORRECTED);
     try {
       await changes.show.click();
-      await expect(page.getByRole('button', {name: 'Reading your file'})).toBeFocused();
+      await expect(page.getByRole('button', {name: 'Reading your file…'})).toBeFocused();
       await addDataPage(page).back.click();
       await expect(check.heading).toBeFocused();
     } finally {

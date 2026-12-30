@@ -7,6 +7,7 @@ import {useNameField} from '@/features/banking/hooks/use-name-field';
 import {accountSubline} from '@/features/banking/utils/bank-account-name';
 import {formatCount} from '@/utils/count';
 import {countLabel} from '@/utils/count-label';
+import {dotted} from '@/utils/dotted';
 
 import {formatDateRange} from '../utils/import-format';
 import {countWords, totalIn} from '../utils/preview-counts';
@@ -58,15 +59,13 @@ export function FoundAccounts({
           <p className='flex items-start gap-2.25 pt-2.25 text-detail text-ink-quiet'>
             <Badge tone='neutral'>{account.id === null ? 'New' : 'Matched'}</Badge>
             <span className='min-w-0 flex-1 pt-0.75 wrap-anywhere tabular-nums'>
-              {[
+              {dotted([
                 account.bankName,
                 accountSubline(account),
                 account.currency,
                 areSeveral ? countWords(account) : countLabel(totalIn(account), 'transaction'),
                 areSeveral && formatDateRange(account.dateFrom, account.dateTo),
-              ]
-                .filter(Boolean)
-                .join(' · ')}
+              ])}
             </span>
           </p>
         </li>
