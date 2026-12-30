@@ -723,7 +723,7 @@ test.describe('a row a later bank sync sent too, against a mocked API', () => {
     await page.goto('/settings/data');
     await page
       .getByRole('region', {name: 'Imports'})
-      .getByRole('button', {name: /files? ·/})
+      .getByRole('button', {name: /files?\s·/})
       .click();
     const {done} = statementImport(page);
     const pageLength = async () => {

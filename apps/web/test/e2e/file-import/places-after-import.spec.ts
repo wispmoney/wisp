@@ -247,7 +247,7 @@ test.describe('what stays in place after an import, against a mocked API', () =>
     await page.goto('/settings/data');
     const imports = page
       .getByRole('region', {name: 'Imports'})
-      .getByRole('button', {name: /files? ·/});
+      .getByRole('button', {name: /files?\s·/});
     await expect(imports).toHaveCount(50);
     await wheelIntoView(page, imports.last());
     await expect(imports).toHaveCount(60);
