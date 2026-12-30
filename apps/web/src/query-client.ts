@@ -7,6 +7,7 @@ import {
   QueryClient,
   type QueryKey,
 } from '@tanstack/react-query';
+import type {RegisteredRouter} from '@tanstack/react-router';
 import type {Account} from '@wisp/contracts';
 
 import {CURRENT_ACCOUNT_KEY, wasSavedSessionShown} from '@/hooks/use-current-account';
@@ -30,15 +31,26 @@ import {OFFLINE_LIMIT_MS, loadedThisPage} from '@/utils/saved-data';
 import {forgetTabVisit, noteTabAccount} from '@/utils/tab-account';
 import {confirmSaved} from '@/utils/vibration';
 
-import {router, shownAddress} from './router';
-
 declare module '@tanstack/react-query' {
   interface Register {
     mutationMeta: {savesChange?: boolean};
   }
 }
 
+type Pages = {router: RegisteredRouter; shownAddress: () => string};
+let connected: Pages | undefined;
+
+export function connectPages(pages: Pages) {
+  connected = pages;
+}
+
+function pages() {
+  if (!connected) throw new Error('connectPages comes before the first request');
+  return connected;
+}
+
 function changeAccount(account: Account | null) {
+  const {router} = pages();
   changeSession(!!account);
   void queryClient.cancelQueries();
   dropSavedData(queryClient, account);
@@ -55,12 +67,12 @@ function changeAccount(account: Account | null) {
 function rememberPageShown() {
   const account = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
   const isOfAnother = !!account && noteTabAccount(account).isAnother;
-  keepPageForLogin({href: isOfAnother ? '/' : shownAddress()});
+  keepPageForLogin({href: isOfAnother ? '/' : pages().shownAddress()});
 }
 
 export function startAfreshForAnother(account: Account) {
   if (noteTabAccount(account).isAnother)
-    void router.navigate({to: '/', replace: true, ignoreBlocker: true});
+    void pages().router.navigate({to: '/', replace: true, ignoreBlocker: true});
 }
 
 export function signIn(account: Account) {
@@ -74,7 +86,7 @@ export function signOutHere({expired = false} = {}) {
   if (expired) rememberPageShown();
   else forgetTabVisit();
   changeAccount(null);
-  void router.navigate({to: '/login', replace: expired});
+  void pages().router.navigate({to: '/login', replace: expired});
 }
 
 export function signOut({expired = false} = {}) {
@@ -93,6 +105,7 @@ const handleAuthError = (error: Error) => {
   if (error instanceof SessionExpiredError) {
     if (!isSignedOut()) signOut({expired: true});
   } else if (error instanceof EmailNotVerifiedError) {
+    const {router} = pages();
     queryClient.setQueryData<Account | null>(
       CURRENT_ACCOUNT_KEY,
       (account) => account && {...account, isEmailVerified: false},
@@ -132,6 +145,7 @@ const handleQueryError = (error: Error, query: Query<unknown, unknown, unknown, 
 const handleQuerySuccess = (data: unknown, query: Query<unknown, unknown, unknown, QueryKey>) => {
   if (!isAccountQuery(query)) return;
   const account = data as Account;
+  const {router} = pages();
   if (router.options.context.isAuthenticated === false) {
     router.update({
       context: {

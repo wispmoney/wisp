@@ -1,5 +1,6 @@
 import {accountDeletion, expect, loginForm, sidebar, test} from '../../fixtures';
 import {fulfillError, holdRequests} from '../../utils/api-mocks';
+import {readSavedData} from '../../utils/saved-data';
 import {expectAskedAgain} from '../../utils/settings';
 import {toasts} from '../../utils/toasts';
 
@@ -31,7 +32,7 @@ test.describe('Account Settings: Delete Wisp account', () => {
     await expect(page.getByText('Enter your password.')).toBeHidden();
   });
 
-  test('says once that a wrong password is wrong, then deletes the account with the right one, which can no longer log in', async ({
+  test('says once that a wrong password is wrong, then deletes the account with the right one, with its saved data, and it can no longer log in', async ({
     page,
     freshAccount: {email, password},
   }) => {
@@ -47,10 +48,12 @@ test.describe('Account Settings: Delete Wisp account', () => {
       'That password is wrong. Enter your current password.',
     );
 
+    await expect.poll(async () => JSON.stringify(await readSavedData(page))).toContain(email);
     await accountDeletion(page).password.fill(password);
     await accountDeletion(page).confirm.click();
 
     await expect(page.getByText('Account deleted.')).toBeVisible();
+    expect(await readSavedData(page)).toBe(null);
     await expect(page).toHaveURL('/login');
     await expect(loginForm(page).email).toBeVisible();
     await expect(sidebar(page).navigation).toBeHidden();
