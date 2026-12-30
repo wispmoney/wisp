@@ -202,7 +202,7 @@ function Accounts({search}: AccountsPageProps) {
   };
   const joinedInto = useJoinedInto(accountId, connections);
   const shownId = joinedInto === null ? undefined : (joinedInto ?? accountId);
-  const panelOpen = !!shownId && !isPending && !isError;
+  const panelOpen = !!accountId && !isPending && !isError;
   const [totalFigure, pastTotal] = useScrolledAbove(48);
   const [detailsHost, setDetailsHost] = useState<HTMLDivElement | null>(null);
   const openAccount = useOpenedAccount(accountId, detailsHost);

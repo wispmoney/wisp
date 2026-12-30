@@ -25,7 +25,7 @@ export function useJoinReview(joinFor: string | undefined) {
   const review = (connectionId: string) => {
     const {__TSR_index: index, joinOpenedAt} = router.history.location.state;
     return changePage({
-      search: (prev) => ({...prev, accountId: undefined, join: connectionId}),
+      search: (prev) => ({...prev, accountId: undefined, open: undefined, join: connectionId}),
       state: {joinOpenedAt: joinFor ? joinOpenedAt : index + 1},
       replace: Boolean(joinFor),
       resetScroll: false,

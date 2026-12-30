@@ -105,6 +105,7 @@ export function AccountSteps({
         <FailedLoad size='page' titleAs='h3' title="Couldn't load accounts" failure={failure} />
       );
     if (!bankConnections) return <AccountBones />;
+    if (!entry && isLeaving) return null;
     if (!entry)
       return (
         <StateBlock
