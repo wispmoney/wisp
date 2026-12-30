@@ -368,7 +368,7 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(importRows(page)).toHaveCount(0);
   });
 
-  test("an import's summary opens the account it went to and closes", async ({
+  test("an import's summary opens the account it went to and closes, and Close returns to its row, also after a reload on a phone", async ({
     page,
     freshAccount: _account,
   }) => {
@@ -385,8 +385,17 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(page).toHaveURL(/\/accounts\?accountId=[\w-]+$/);
     await expect(accountsPage(page).panel.getByRole('heading', {name})).toBeVisible();
     await expect(dialog).toBeHidden();
-    await page.goBack();
+    await accountsPage(page).closePanel.click();
     await expect(addDataPage(page).heading('Statement imported')).toBeVisible();
+    await expect(account).toBeFocused();
+
+    await page.setViewportSize({width: 390, height: 844});
+    await account.click();
+    await expect(accountsPage(page).panel.getByRole('heading', {name})).toBeVisible();
+    await page.reload();
+    await accountsPage(page).closePanel.click();
+    await expect(accountsPage(page).panel).toHaveCount(0);
+    await expect(account).toBeFocused();
   });
 
   test("each import's summary opens with its own lists folded", async ({page, bankData}) => {

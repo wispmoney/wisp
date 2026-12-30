@@ -13,60 +13,14 @@ import {
   type Search,
   detailsIn,
   nameOfDetails,
-  ownDetails,
-  withoutSlash,
 } from '@/utils/details-address';
-import {fromOwnList, renamed, withoutDetails} from '@/utils/details-trail';
+import {renamed, withoutDetails} from '@/utils/details-trail';
 import {holdPageScroll, holdScrollOf} from '@/utils/page-scroller';
 import {shownPage} from '@/utils/shown-page';
 
 import {keptGrownList} from './use-grown-list';
 import {useHistoryStepBack} from './use-history-step-back';
-import {isWide} from './use-is-wide';
 import {type LeftDetails, useKeepInEntry, withoutOpener} from './use-shown-entry';
-
-function targetOf(router: RegisteredRouter, {href, to, search}: NavigateOptions) {
-  if (href) {
-    const {pathname, search: written} = new URL(href, location.origin);
-    return {path: pathname, search: router.options.parseSearch(written) as Search};
-  }
-  return typeof to === 'string' && typeof search === 'object'
-    ? {path: to === '.' ? shownPage(router).pathname : to, search: search as Search}
-    : undefined;
-}
-
-export function openingDetails(router: RegisteredRouter, next: NavigateOptions): NavigateOptions {
-  const target = targetOf(router, next);
-  const details = target && detailsIn(target.path, target.search);
-  if (!details) return next;
-  const {pathname, search: shown, state} = shownPage(router);
-  const over = {...withoutDetails(pathname, shown), ...target.search, open: undefined};
-  const isShownHere =
-    withoutSlash(target.path) === withoutSlash(pathname) &&
-    ownDetails(pathname, over)?.kind === details.kind;
-  if (isShownHere) {
-    const isOpen = detailsIn(pathname, shown) !== undefined;
-    const first = {kind: details.kind, search: target.search};
-    return {
-      ...next,
-      replace: isOpen,
-      search: over,
-      state: {...(next.state as HistoryState), details: fromOwnList(state, isOpen, first)},
-    } as NavigateOptions;
-  }
-  const trail: DetailsTrail = {
-    start: {index: state.__TSR_index, isOwnPage: false},
-    first: {kind: details.kind, search: target.search},
-    below: [],
-  };
-  if (isWide()) return {...next, state: {details: trail}};
-  return {
-    to: pathname,
-    search: {...shown, open: nameOfDetails(details)},
-    state: {...withoutOpener(state), details: trail},
-    resetScroll: false,
-  } as NavigateOptions;
-}
 
 function carryPageBack(router: RegisteredRouter) {
   const {pathname, search, state} = shownPage(router);

@@ -1,15 +1,15 @@
-import {useRouter} from '@tanstack/react-router';
 import {type BankImportSummary, UNKNOWN_BANK} from '@wisp/contracts';
 
 import {RowLine, RowLink} from '@/components/core/row';
 import {useBankArtwork} from '@/features/banking/api/use-bank-artwork';
 import {BankMark} from '@/features/banking/components/bank-mark';
 import {accountSubline, besideName} from '@/features/banking/utils/bank-account-name';
-import {openingDetails} from '@/hooks/use-details';
-import {opensNewTab} from '@/utils/opens-new-tab';
+import {useFocusOpener, useOpenerLinks} from '@/hooks/use-opener';
 
 import {nameEndsWithCurrency} from '../utils/import-format';
 import {type KnownAccount, importAccountName} from './use-known-accounts';
+
+const PART = 'went-to';
 
 const bankOf = ({synced, connection, account}: KnownAccount) =>
   synced ? connection.aspspName : account.bankName?.trim() || null;
@@ -25,10 +25,16 @@ export function ImportAccounts({
     const match = known.get(account.id);
     return {account, match, bank: match ? bankOf(match) : null};
   });
-  const router = useRouter();
+  const linkFrom = useOpenerLinks(PART);
+  useFocusOpener();
   const artwork = useBankArtwork(rows.map(({bank}) => bank));
   return (
-    <ul aria-label='Went to' className='divide-y divide-rule' data-testid='bank-import-accounts'>
+    <ul
+      aria-label='Went to'
+      data-opener-part={PART}
+      className='divide-y divide-rule'
+      data-testid='bank-import-accounts'
+    >
       {rows.map(({account, match, bank}) => {
         const name = importAccountName(account, known);
         const detail = besideName(name, [
@@ -46,15 +52,7 @@ export function ImportAccounts({
                 leading={leading}
                 title={name}
                 detail={detail}
-                to='/accounts'
-                search={{accountId: account.id}}
-                onClick={(event) => {
-                  if (opensNewTab(event)) return;
-                  event.preventDefault();
-                  void router.navigate(
-                    openingDetails(router, {to: '/accounts', search: {accountId: account.id}}),
-                  );
-                }}
+                {...linkFrom(account.id, {to: '/accounts', search: {accountId: account.id}})}
               />
             ) : (
               <RowLine leading={leading} title={name} detail={detail} value='' />
