@@ -1,5 +1,7 @@
 import type {FrameLocator, Locator, Page} from '@playwright/test';
 
+import {boxOf} from './layout';
+
 export const themeColour = (scope: Page | FrameLocator, token: string) =>
   scope.locator('body').evaluate((body, name) => {
     const probe = document.createElement('i');
@@ -10,17 +12,18 @@ export const themeColour = (scope: Page | FrameLocator, token: string) =>
     return color;
   }, token);
 
-export const linesUnderPin = (chart: Locator) =>
-  chart.evaluate((area) => {
-    const pin = area.querySelector('[data-chart-pin]')!.getBoundingClientRect();
-    const lines = area.querySelectorAll<SVGPathElement>(
-      '[data-chart-line], path[stroke-dasharray]',
-    );
-    return [...lines].flatMap((line) => {
-      const toScreen = line.getScreenCTM()!;
-      const length = line.getTotalLength();
-      return Array.from({length: 1001}, (_, i) =>
-        line.getPointAtLength((length * i) / 1000).matrixTransform(toScreen),
-      ).filter(({x, y}) => x > pin.left && x < pin.right && y > pin.top && y < pin.bottom);
-    }).length;
-  });
+export async function linesUnderPin(chart: Locator) {
+  const pin = await boxOf(chart.locator('[data-chart-pin]'));
+  const lines = chart.locator('[data-chart-line]').or(chart.getByTestId('usual-line'));
+  return lines.evaluateAll(
+    (paths, {x: left, y: top, width, height}) =>
+      (paths as SVGPathElement[]).flatMap((line) => {
+        const toScreen = line.getScreenCTM()!;
+        const length = line.getTotalLength();
+        return Array.from({length: 101}, (_, i) =>
+          line.getPointAtLength((length * i) / 100).matrixTransform(toScreen),
+        ).filter(({x, y}) => x > left && x < left + width && y > top && y < top + height);
+      }).length,
+    pin,
+  );
+}
