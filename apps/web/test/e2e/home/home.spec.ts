@@ -24,7 +24,6 @@ import {
   expectOnLineOf,
   layoutShifts,
   outside,
-  textFits,
 } from '../../utils/layout';
 
 test('Home ignores connections that never finished authorizing', async ({page, bankData}) => {
@@ -216,7 +215,7 @@ test.describe('Home on a phone', () => {
         for (const name of ['Add data', /^To do/, 'Settings'])
           await expectOnLineOf(phoneBalance, row.getByLabel(name));
         expect(await brokenAmounts(phoneBalance)).toEqual([]);
-        expect(await textFits(row)).toBe(true);
+        await expectNoHorizontalOverflow(page);
       });
     });
 

@@ -542,6 +542,7 @@
     0.75rem,
     var(--spacing-edge) - var(--focus-width) - var(--spacing-focus-offset)
   );
+  --spacing-heading-pull: min(0.1875rem, var(--focus-width) + var(--spacing-focus-offset));
   --spacing-bleed-to-label: calc(var(--spacing-bleed) - var(--spacing));
   --spacing-control: 44px;
   --spacing-segment: 32px;
