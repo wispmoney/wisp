@@ -58,7 +58,7 @@ for (const {width, over} of [
     expect(errors).toEqual([]);
   });
 
-test('details whose code is gone from the server reload the page once, then say so, and stay once they are there', async ({
+test('details whose code is gone from the server reload the page once, also with Try again pressed meanwhile, then say so, and stay once they are there', async ({
   page,
   bankData,
 }) => {
@@ -69,7 +69,10 @@ test('details whose code is gone from the server reload the page once, then say 
   const firstAnswers = await holdRequests(page, isPage, {method: 'HEAD'});
   const row = await openHome(page);
   await row.click();
-  await expect.poll(() => firstAnswers.held.length).toBeGreaterThanOrEqual(4);
+  await expect(failure(page)).toBeVisible();
+  const refused = page.waitForResponse(TRANSACTION_CODE);
+  await page.getByRole('button', {name: 'Try again'}).click();
+  await refused;
   firstAnswers();
   await expect.poll(() => documents).toEqual(['/', '/']);
   await expect(failure(page)).toBeVisible();
@@ -86,6 +89,33 @@ test('details whose code is gone from the server reload the page once, then say 
   await transactionDetails(page).close.click();
   await expect(page).toHaveURL('/');
   await expect(row).toBeFocused();
+  expect(documents).toEqual(['/', '/']);
+});
+
+test('a sheet whose own code is gone from the server reloads the page once, also when the answer comes after the details closed, and opens once it is there', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 800});
+  const documents = documentRequests(page);
+  await bankData(standingOutHome());
+  await failChunkLoad(page, SHEET_CODE);
+  const serverAnswers = await holdRequests(page, isPage, {method: 'HEAD'});
+  const row = await openHome(page);
+  await row.click();
+  await expect(toasts(page)).toContainText("Couldn't open the details");
+  await expect(page).toHaveURL('/');
+  expect(documents).toEqual(['/']);
+  serverAnswers();
+  await expect.poll(() => documents).toEqual(['/', '/']);
+
+  await expectLoaded(page.getByRole('main'));
+  await row.click();
+  await expect(toasts(page)).toContainText("Couldn't open the details");
+  await expect(page).toHaveURL('/');
+  await page.unroute(SHEET_CODE);
+  await row.click();
+  await expect(transactionDetails(page).facts).toContainText('3 Nov');
   expect(documents).toEqual(['/', '/']);
 });
 

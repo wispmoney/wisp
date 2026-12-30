@@ -62,15 +62,16 @@ export function lazyCode<Code>(importCode: () => Promise<Code>): LazyCode<Code> 
   };
 }
 
-const reloadForDeployedFiles = () => window.location.reload();
+const reloadMark = (error: unknown) => `tanstack_router_reload:${(error as Error).message}`;
 
-async function reloadOnce(error: unknown, isWanted: () => boolean) {
-  if (!isModuleNotFoundError(error)) return;
-  const key = `tanstack_router_reload:${(error as Error).message}`;
-  const wasReloaded = () => readStorage('session', key, '1') !== null;
-  if (wasReloaded() || !(await serverAnswers()) || !isWanted() || wasReloaded()) return;
-  if (writeStorage('session', key, '1')) reloadForDeployedFiles();
-}
+let reloadCheck: Promise<void> | undefined;
+
+const reloadIfServerAnswers = (error: unknown, isWanted: () => boolean) =>
+  (reloadCheck ??= serverAnswers().then((answers) => {
+    if (answers && isWanted() && writeStorage('session', reloadMark(error), '1'))
+      window.location.reload();
+    else reloadCheck = undefined;
+  }));
 
 export function useLazyCode<Code>(
   code: LazyCode<Code>,
@@ -94,12 +95,13 @@ export function useLazyCode<Code>(
     return () => window.removeEventListener('online', start);
   }, [code, isLoaded, isNeeded, waitsUntilNeeded]);
   useEffect(() => {
-    if (reloadsItself && isNeeded && error !== undefined)
-      void reloadOnce(error, () => needed.current && !code.now().content);
+    if (!reloadsItself || !isNeeded || !isModuleNotFoundError(error)) return;
+    if (readStorage('session', reloadMark(error), '1') === null)
+      void reloadIfServerAnswers(error, () => !code.now().content);
   }, [reloadsItself, isNeeded, error, code]);
   const retry = useCallback(async () => {
     if (await code.load()) return;
-    if ((await serverAnswers()) && needed.current && !code.now().content) reloadForDeployedFiles();
+    await reloadIfServerAnswers(code.now().error, () => needed.current && !code.now().content);
   }, [code]);
   if (content !== undefined) return {content};
   return error === undefined ? {} : {failure: {error, retry}};
