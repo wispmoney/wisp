@@ -227,7 +227,7 @@ for (const [way, close, pulled] of [
       await page.goto('/');
       const row = home(page).latest.getByRole('link', {name: /Example Shop/});
       await row.click();
-      await expect(page).toHaveURL(/\/transactions/);
+      await expect(page).toHaveURL(/\/\?open=transaction\./);
       await expect(page.getByRole('dialog')).toContainText('Example Shop');
       await recordLayer(page);
       const open = (await settledLayerFrames(page)).pop()!;

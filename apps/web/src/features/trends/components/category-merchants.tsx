@@ -11,10 +11,9 @@ import {RowBones} from '@/components/core/row-bones';
 import {useRetry} from '@/components/core/use-retry';
 import {LoadingRows} from '@/components/shared/list-section';
 import {MerchantMark} from '@/features/banking/components/merchant-mark';
-import {ROWS_AT_ONCE, keptGrownList, useGrownList} from '@/hooks/use-grown-list';
+import {ROWS_AT_ONCE, useGrownList} from '@/hooks/use-grown-list';
 import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
 import {useLeavePage} from '@/hooks/use-opener';
-import {useShownEntry} from '@/hooks/use-shown-entry';
 import {withoutIbans} from '@/utils/account-numbers';
 import {wasToasted} from '@/utils/api';
 import {countLabel} from '@/utils/count-label';
@@ -109,7 +108,6 @@ export function CategoryMerchants({
   hadMore: boolean;
 }) {
   const leave = useLeavePage();
-  const shown = useShownEntry();
   const {count: opened, showMore: open} = useGrownList('category-merchants', round, TOP_MERCHANTS);
   const totalWithSpending = answer?.totalWithSpending ?? 0;
   const hasMore = totalWithSpending > TOP_MERCHANTS;
@@ -199,15 +197,7 @@ export function CategoryMerchants({
               mark: <MerchantMark merchant={merchant} />,
               link,
               isOpen: search.merchant === id,
-              onOpen: () =>
-                leave(
-                  {part: PART, name: id},
-                  {
-                    ...link,
-                    state: {...keptGrownList(shown), merchantOpened: true},
-                    resetScroll: false,
-                  },
-                ),
+              onOpen: () => leave({part: PART, name: id}, link),
             };
           }}
         />

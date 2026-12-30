@@ -1,5 +1,5 @@
 import {type BankAccount, type BankConnection, type BankImportSummary} from '@wisp/contracts';
-import {type MouseEvent, type ReactNode, useLayoutEffect, useState} from 'react';
+import {type MouseEvent, type ReactNode, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {Figure} from '@/components/core/figure';
@@ -33,7 +33,6 @@ import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {dotted} from '@/utils/dotted';
 import {offlineReason} from '@/utils/offline-reason';
-import {placeSideScroll} from '@/utils/page-scroller';
 
 import {useAccountTransactions} from '../../api/use-account-transactions';
 import {accountDetail} from '../../utils/account-labels';
@@ -49,7 +48,7 @@ import {RemoveConnectionDialog} from './remove-connection-dialog';
 
 export type EditedPart = 'name' | 'bank' | 'balance';
 
-export type AccountContext = {
+type AccountContext = {
   coverage: AccountCoverage | undefined;
   besideSync: boolean;
   imports: ReturnType<typeof useBankImports>;
@@ -57,6 +56,7 @@ export type AccountContext = {
   now: number;
   onImport: (event: MouseEvent<HTMLElement>) => void;
   onOpenImport: (summary: BankImportSummary, event: MouseEvent<HTMLElement>) => void;
+  onOpenTransaction: (id: string) => void;
 };
 
 export function Overview({
@@ -68,12 +68,12 @@ export function Overview({
   now,
   onImport,
   onOpenImport,
+  onOpenTransaction,
   onEdit,
 }: AccountContext & {
   entry: AccountEntry;
   onEdit: (part: EditedPart) => void;
 }) {
-  useLayoutEffect(placeSideScroll, []);
   const {account, connection} = entry;
   const isImported = isFileConnection(connection);
   const freshness = accountFreshness({
@@ -161,7 +161,7 @@ export function Overview({
       </PropertyGroup>
       <HideSwitch account={account} connection={connection} />
       <Removal entry={entry} imports={imports} transactions={transactions} />
-      <RecentTransactions account={account} query={transactions} />
+      <RecentTransactions account={account} query={transactions} onOpen={onOpenTransaction} />
       {importOn && (isImported || !!own?.length) && (
         <AccountImports
           accountId={account.id}
@@ -215,7 +215,7 @@ function Reconnect({connection, children}: {connection: BankConnection; children
   const online = useIsOnline();
   const failure = useFailureInPlace(RECONNECT_START_FAILED);
   return (
-    <div className='flex flex-col gap-1.5 pb-4'>
+    <div className='flex flex-col gap-2 pb-4'>
       <FailingLine failure={failure.inPlace}>{children}</FailingLine>
       <Button
         variant='primary'

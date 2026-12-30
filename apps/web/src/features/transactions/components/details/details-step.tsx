@@ -2,7 +2,6 @@ import {useQuery} from '@tanstack/react-query';
 import {
   BANK_TRANSACTION_ERROR_COPY,
   type BankTransaction,
-  type RecurringSeries,
   type RecurringSeriesDirection,
 } from '@wisp/contracts';
 import {CircleSlash2, Clock, EyeOff, FileQuestion} from 'lucide-react';
@@ -129,14 +128,16 @@ export function DetailsStep({
   hint,
   onStep,
   onOpenTransaction,
-  seriesInView,
+  onOpenMerchant,
+  onOpenSeries,
 }: {
   transaction: BankTransaction;
   correction: ReturnType<typeof useCategoryCorrection>;
   hint: string | null;
   onStep: (step: Step) => void;
   onOpenTransaction: (id: string) => void;
-  seriesInView: SeriesInView | undefined;
+  onOpenMerchant: (id: string) => void;
+  onOpenSeries: (key: string) => void;
 }) {
   const movement = isMovement(transaction);
   const around = usePaymentsAround(transaction, {enabled: !movement});
@@ -264,16 +265,20 @@ export function DetailsStep({
             />
           )}
         </PropertyGroup>
-        {!movement && <RecurringRow transaction={transaction} inView={seriesInView} />}
+        {!movement && <RecurringRow transaction={transaction} onOpen={onOpenSeries} />}
         {!movement && transaction.merchantGroupId && (
           <MerchantRow
             merchantGroupId={transaction.merchantGroupId}
             name={title}
             count={around.merchantCount}
-            onOpen={() => onStep('merchant')}
+            onOpen={() => onOpenMerchant(transaction.merchantGroupId!)}
           />
         )}
-        <Fold leading={<RowIcon icon={OPENS.bankDetails} />} title='Bank details'>
+        <Fold
+          name='bank details'
+          leading={<RowIcon icon={OPENS.bankDetails} />}
+          title='Bank details'
+        >
           <BankDetails transaction={transaction} />
         </Fold>
         {!movement && (
@@ -311,6 +316,7 @@ function OtherSide({
     <PropertyRow
       label='Other side'
       data-testid='movement-counterpart'
+      data-opens='other side'
       value={
         <>
           <bdi>{accountNameOf(counterpart)}</bdi>
@@ -323,14 +329,12 @@ function OtherSide({
   );
 }
 
-export type SeriesInView = Pick<RecurringSeries, 'key' | 'direction'> & {onBack: () => void};
-
 function RecurringRow({
   transaction,
-  inView,
+  onOpen,
 }: {
   transaction: BankTransaction;
-  inView: SeriesInView | undefined;
+  onOpen: (key: string) => void;
 }) {
   const asOf = useLocalDate();
   const reading = useGetBankTransactionRecurring(transaction, asOf);
@@ -344,9 +348,9 @@ function RecurringRow({
         to='/upcoming'
         search={{series: series.key}}
         onClick={(event) => {
-          if (inView?.key !== series.key || opensNewTab(event)) return;
+          if (opensNewTab(event)) return;
           event.preventDefault();
-          inView.onBack();
+          onOpen(series.key);
         }}
         data-testid='recurring-series'
         leading={<RowIcon icon={OPENS.recurring} />}

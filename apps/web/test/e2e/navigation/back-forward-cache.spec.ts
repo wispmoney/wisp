@@ -1,5 +1,6 @@
 import type {BrowserContext, Page} from '@playwright/test';
 
+import {HOME_NOW, standingOutHome} from '../../data/home-bank-data.data';
 import {
   API_URL,
   APP_ORIGIN_HEADERS,
@@ -7,6 +8,7 @@ import {
   accountsPage,
   createVerifiedAccount,
   expect,
+  home,
   logIn,
   loginForm,
   loginSettings,
@@ -14,6 +16,7 @@ import {
   sidebar,
   test,
 } from '../../fixtures';
+import {transactionDetails} from '../../parts/transaction-details';
 import {
   errorReply,
   holdRequests,
@@ -109,6 +112,40 @@ test('Back to Wisp loads it again on Home as the account signed in now, leaving 
   await otherTab.bringToFront();
   await expect(otherTab).toHaveURL(loginPath);
   await expect(loginSettings(otherTab).email).toContainText(secondAccount.email);
+});
+
+test('Back to Wisp on a phone shows the open details again, and closing them returns to Home', async ({
+  context,
+  page,
+  bankData,
+}) => {
+  await recordRestores(context);
+  await page.setViewportSize({width: 390, height: 700});
+  await bankData(standingOutHome());
+  await page.clock.setFixedTime(HOME_NOW);
+  await page.goto('/');
+  const row = home(page)
+    .latest.getByRole('link', {name: /Example Gym/})
+    .first();
+  await row.click();
+  const details = transactionDetails(page);
+  await details.aroundRows.filter({hasText: '27 Oct'}).click();
+  await expect(details.facts).toContainText('27 Oct');
+  const documents = documentRequests(page);
+  await leaveWisp(page);
+
+  await page.goBack({waitUntil: 'commit'});
+  await expect(details.facts).toContainText('27 Oct');
+  await details.back.click();
+  await expect(details.facts).toContainText('3 Nov');
+  await page.goForward({waitUntil: 'commit'});
+  await expect(details.facts).toContainText('27 Oct');
+  await details.close.click();
+  await expect(page).toHaveURL('/');
+  await expect(details.root).toHaveCount(0);
+  await expect(row).toBeFocused();
+  expect(documents).toEqual(['/', '/']);
+  await expectRestoredHiddenByChrome(page);
 });
 
 test('Back to Wisp as another account never shows the data saved for the account it left', async ({

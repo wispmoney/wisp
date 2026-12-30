@@ -46,7 +46,7 @@ export async function backToAll(page: Page) {
 export async function closeDetails(page: Page) {
   await closeButton(page).click();
   await expect(detail(page)).toBeHidden();
-  await expect(page).not.toHaveURL(/[?&]series=/);
+  await expect(page).not.toHaveURL(/[?&](series=|open=recurring)/);
 }
 
 export const properties = (page: Page) =>
@@ -90,7 +90,7 @@ async function openRow(listed: Locator, name: string) {
   const page = listed.page();
   await listed.getByRole('button').first().click();
   await expect(detail(page)).toContainText(name);
-  await expect(page).toHaveURL(/[?&]series=[0-9a-f]{32}/);
+  await expect(page).toHaveURL(/[?&](series=|open=recurring\.)[0-9a-f]{32}/);
 }
 
 export const openListedSeries = (page: Page, name: string) =>

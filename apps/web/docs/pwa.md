@@ -18,7 +18,7 @@ Routes set their tab title with `pageHead` (`src/utils/page-title.ts`); one with
 
 ## Offline state
 
-A request that gets no answer takes the app offline only if the health check fails too (`src/utils/api.ts`), so one blocked address costs only its own part of the screen. The session check and an unfinished logout, which every request needs, do so at once. An answer to a request sent before going offline doesn't bring the app back: each return reloads everything, so the failing request would loop.
+A request that gets no answer takes the app offline only if the health check fails too (`src/utils/api.ts`), so one blocked address costs only its own part of the screen. A check that fails after the connection has come back is asked again. The session check and an unfinished logout, which every request needs, do so at once. An answer to a request sent before going offline doesn't bring the app back: each return reloads everything, so the failing request would loop.
 
 ## When a page can't be shown
 

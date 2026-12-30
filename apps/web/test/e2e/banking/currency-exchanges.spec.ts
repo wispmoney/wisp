@@ -70,7 +70,7 @@ test('links the other side of an exchange both ways', async ({page, bankData}) =
   expect(listTop).toBeGreaterThan(0);
   await details.otherSide.click();
 
-  await expect(page).toHaveURL(new RegExp(`transactionId=${incoming}`));
+  await expect(page).toHaveURL(new RegExp(`open=transaction.${incoming}`));
   await expect(details.amount).toContainText('92');
   expect(await scroller.evaluate((element) => element.scrollTop)).toBe(listTop);
   await expect(details.otherSide).toHaveText('Other sideTravel · -€80.00');

@@ -204,6 +204,7 @@ for (const width of [390, 900, 1280])
     await page.unrouteAll();
 
     const lower = await closedBeforeItsList(page, bankData, {transactions: LONG, opened: 40});
+    await page.keyboard.press('Shift');
     lower.list();
     await expect(lower.row).toBeFocused();
     await expect(lower.row).toBeInViewport({ratio: 1});

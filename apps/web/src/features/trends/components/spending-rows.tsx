@@ -18,9 +18,8 @@ import {categoryLink} from '@/features/banking/utils/category-link';
 import {flowDrill} from '@/features/banking/utils/drill-links';
 import type {ShownPeriod} from '@/features/banking/utils/shown-period';
 import {chosenAccounts} from '@/features/banking/utils/spending-days';
-import {type GrownRows, keptGrownList} from '@/hooks/use-grown-list';
+import {type GrownRows} from '@/hooks/use-grown-list';
 import {useLeavePage} from '@/hooks/use-opener';
-import {useShownEntry} from '@/hooks/use-shown-entry';
 import {withoutIbans} from '@/utils/account-numbers';
 import {cn} from '@/utils/cn';
 import {DOT} from '@/utils/dotted';
@@ -32,12 +31,6 @@ import {rememberTrendsRows} from '../utils/remembered-rows';
 import {type SpendingChange, rowChange} from '../utils/spending-changes';
 import {shareText, sharedTotal} from '../utils/spending-shares';
 import {BreakdownText, PART, ReportRows} from './report-rows';
-
-declare module '@tanstack/react-router' {
-  interface HistoryState {
-    merchantOpened?: boolean;
-  }
-}
 
 const NothingSpent = () => <EmptyText title='No spending in this period' />;
 
@@ -120,7 +113,6 @@ export function MerchantRows({
   grown,
 }: Omit<RowsOf<ScopedMerchantRanking>, 'accounts'> & WithTotal & {search: TrendsSearch}) {
   const leave = useLeavePage();
-  const shown = useShownEntry();
   useEffect(() => {
     if (count > 0) rememberTrendsRows({merchants: count});
   }, [count]);
@@ -143,15 +135,7 @@ export function MerchantRows({
             drawChange(rowChange(merchant, spending, against.value), baseCurrency, against.name)),
           link,
           isOpen: search.merchant === merchant.id,
-          onOpen: () =>
-            leave(
-              {part: PART, name: merchant.id},
-              {
-                ...link,
-                state: {...keptGrownList(shown), merchantOpened: true},
-                resetScroll: false,
-              },
-            ),
+          onOpen: () => leave({part: PART, name: merchant.id}, link),
         };
       }}
     />

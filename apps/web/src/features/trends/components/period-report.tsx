@@ -33,6 +33,7 @@ import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useIsInTime} from '@/hooks/use-is-in-time';
 import {type KeptRoom, useSettledRoom} from '@/hooks/use-kept-room';
 import {dayLabel} from '@/utils/day-labels';
+import {opensNewTab} from '@/utils/opens-new-tab';
 
 import type {useCategories} from '../api/report-reads';
 import {useFiguresAccepted} from '../api/use-figures-accepted';
@@ -197,15 +198,22 @@ export function PeriodReport({
   const empty = isTogether ? null : notCovered;
   const nothing =
     empty &&
-    wordsOf(empty, ({name, query}) => (
-      <TextLink
-        to='/trends'
-        resetScroll={false}
-        search={{...search, ...periodSearch(query), day: undefined}}
-      >
-        Show {name}
-      </TextLink>
-    ));
+    wordsOf(empty, ({name, query}) => {
+      const next = {...periodSearch(query), day: undefined};
+      return (
+        <TextLink
+          to='/trends'
+          search={{...search, ...next}}
+          onClick={(event) => {
+            if (opensNewTab(event)) return;
+            event.preventDefault();
+            onChange(next);
+          }}
+        >
+          Show {name}
+        </TextLink>
+      );
+    });
   const mayHaveNotes = !isTogether && !failure && (!nothing || nothing.step !== undefined);
   useSettledRoom(room, columns, {isSettled: Boolean(nothing), answer: round});
   const notesAbove = (

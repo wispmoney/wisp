@@ -28,7 +28,7 @@ import {
   SaysFirstFetchLate,
 } from '@/features/banking/components/first-fetch-message';
 import {accountCoverage, banksInNeed} from '@/features/banking/utils/account-freshness';
-import {groupAccounts, importedBesideSync} from '@/features/banking/utils/account-groups';
+import {groupAccounts} from '@/features/banking/utils/account-groups';
 import type {BalanceRange} from '@/features/banking/utils/balance-range';
 import {isConnectedBank, newestSyncedConnection} from '@/features/banking/utils/bank-sync-status';
 import {failedFirstFetch, hasAnswered} from '@/features/banking/utils/first-fetch';
@@ -59,13 +59,11 @@ import {joinCandidatesQueryOptions, useJoinCandidates} from '../api/use-join-can
 import {useJoinReview} from '../hooks/use-join-review';
 import {useJoinedInto} from '../hooks/use-joined-into';
 import {useOpenedAccount} from '../hooks/use-opened-account';
-import {ownerBanks} from '../utils/account-labels';
 import {accountMix} from '../utils/account-mix';
 import {shownAccounts} from '../utils/missing-total';
 import {MoneyMix, MoneyMixBones} from './account-mix';
 import {AccountsBones, AccountsList} from './accounts-list';
 import {AccountsTitle} from './accounts-title';
-import {AccountDetails} from './details/account-details';
 import {JoinQuestion} from './join-question';
 
 type AccountsPageProps = {
@@ -204,12 +202,10 @@ function Accounts({search}: AccountsPageProps) {
   };
   const joinedInto = useJoinedInto(accountId, connections);
   const shownId = joinedInto === null ? undefined : (joinedInto ?? accountId);
-  const entry = shownId ? entries.find(({account}) => account.id === shownId) : undefined;
-  const panelOpen = !!shownId && !isPending && !isError;
+  const panelOpen = !!accountId && !isPending && !isError;
   const [totalFigure, pastTotal] = useScrolledAbove(48);
-  const {openAccount, closeAccount, returnFocus} = useOpenedAccount(search, joinedInto);
   const [detailsHost, setDetailsHost] = useState<HTMLDivElement | null>(null);
-  const [alreadyOpen] = useState(!router.state.resolvedLocation);
+  const openAccount = useOpenedAccount(accountId, detailsHost);
   const pickedDay = usePickedDay(day);
   const onRange = (next: BalanceRange) =>
     void changePage({
@@ -312,25 +308,6 @@ function Accounts({search}: AccountsPageProps) {
           sideLabel={sideLabel()}
         />
       </PageFrame>
-      <AccountDetails
-        accountId={panelOpen ? shownId : undefined}
-        entry={entry}
-        panel={detailsHost}
-        alreadyOpen={alreadyOpen}
-        returnTo={() => {
-          returnFocus();
-          return false;
-        }}
-        onClose={closeAccount}
-        banks={ownerBanks(connections)}
-        coverage={entry && accountCoverage(coverage, entry.account)}
-        besideSync={!!entry && importedBesideSync(entry.account, connections)}
-        imports={imports}
-        bankSync={bankSync}
-        now={now}
-        onImport={addData.openImport}
-        onOpenImport={(summary, event) => addData.showImport({kind: 'summary', summary}, event)}
-      />
       <JoinQuestion
         connection={joinConnection}
         candidates={joinCandidates}

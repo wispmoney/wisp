@@ -18,12 +18,14 @@ import {MerchantMark} from '@/features/banking/components/merchant-mark';
 import {TransactionLinks} from '@/features/transactions/components/transaction-links';
 import {transactionCount} from '@/features/transactions/utils/lines';
 import {useLocalDate} from '@/hooks/use-local-date';
+import {type OpenerLink, useOpenerLinks} from '@/hooks/use-opener';
 import {withoutIbans} from '@/utils/account-numbers';
 import {countLabel} from '@/utils/count-label';
 import {isShown} from '@/utils/is-shown';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
 import {type Found, TRANSACTIONS, isNothing, useFound} from '../api/use-found';
+import {SEARCH_OPENER} from '../use-quick-search';
 import {type FoundPage, findPages} from '../utils/find-pages';
 import {moveAmongRows} from '../utils/row-keys';
 import {ResultGroup} from './result-group';
@@ -65,6 +67,7 @@ export function SearchPanel({
   const query = text.trim();
   const today = useLocalDate();
   const navigate = useNavigate();
+  const linkFrom = useOpenerLinks(SEARCH_OPENER.part);
   const field = useRef<HTMLInputElement>(null);
   const results = useRef<HTMLDivElement>(null);
   const found = useFound(query, findPages(pages, query), open);
@@ -111,7 +114,12 @@ export function SearchPanel({
   };
   const retryBoth = () => Promise.all([transactionsFailure?.retry(), merchantsFailure?.retry()]);
 
-  const merchantGroup = isSearching && !haveBothFailed && <Merchants {...found} />;
+  const merchantGroup = isSearching && !haveBothFailed && (
+    <Merchants
+      {...found}
+      linkTo={(merchant) => linkFrom(SEARCH_OPENER.name, {to: '/trends', search: {merchant}})}
+    />
+  );
 
   return (
     <div role='presentation' className='contents' onKeyDown={pressKey}>
@@ -199,7 +207,9 @@ export function SearchPanel({
                 <TransactionLinks
                   transactions={rows}
                   today={today}
-                  linkTo={(transactionId) => ({to: '/transactions', search: {transactionId}})}
+                  linkTo={(transactionId) =>
+                    linkFrom(SEARCH_OPENER.name, {to: '/transactions', search: {transactionId}})
+                  }
                 />
               )}
             </ResultGroup>
@@ -230,7 +240,12 @@ export function SearchPanel({
   );
 }
 
-function Merchants({merchants, merchantsFailure, greyMerchants}: Found) {
+function Merchants({
+  merchants,
+  merchantsFailure,
+  greyMerchants,
+  linkTo,
+}: Found & {linkTo: (merchantId: string) => OpenerLink}) {
   const count = merchants?.merchants.length ?? greyMerchants;
   if (count === 0 && !merchantsFailure) return null;
   return (
@@ -245,8 +260,7 @@ function Merchants({merchants, merchantsFailure, greyMerchants}: Found) {
             <li key={merchant.id} className='@container/rows min-h-row'>
               <RowLink
                 look='list'
-                to='/trends'
-                search={{merchant: merchant.id}}
+                {...linkTo(merchant.id)}
                 leading={<MerchantMark merchant={merchant} />}
                 title={withoutIbans(merchant.name)}
                 detail={transactionCount(merchant.count)}

@@ -50,18 +50,19 @@ Components use the named roles only. A missing role is added there first, for bo
 
 - **Phones:** a floating dock with Home, Transactions, Trends and Upcoming. The balance on Home opens Accounts. The dock steps aside for picked rows and the keyboard.
 - **The page passes behind the dock**; its last row and anything focused stay clear of the full size. It shrinks to icons and counts on scrolling down, until scrolling up, a new page or keyboard focus.
-- **Desktop:** the same names and Accounts along the top, in equal gaps; a count stands raised inside one. A transaction or merchant opens beside the list, which stays.
-- **Back undoes one step**, and lands on the same day, accounts, filters and scroll position. Focus returns to what opened the view, or the next row if that one is gone.
+- **Desktop:** the same names and Accounts along the top, in equal gaps, a count raised inside one.
+- **Back undoes one step**, and lands on the same day, accounts, filters and scroll position. Focus returns to what opened the view, else the next row.
 
 ## Sheets, panels and menus
 
 - A sheet follows the finger and stays clear of keyboard and phone edges. Room below its content equals the sides'.
 - A form says what it does under its title, read out with it, and a choice's effect beside it.
-- Adding data is a page without navigation, with an address to return to. From 1000 px the title stands beside the content, at one height after the first step, lower under its ribbon; there banks or an import's transactions fill the height left and scroll alone, unless under five fit.
+- Adding data is a page without navigation, with its own address. From 1000 px the title stands beside the content, at one height after the first step, lower under its ribbon; there banks or an import's transactions fill the height left and scroll alone, unless under five fit.
 - **A step's buttons** stay in view right under the content; in a full-height phone sheet at its foot, spare room above them. Focused controls stay clear. Under 480 px high they scroll along.
-- Login, sign-up, their follow-up pages and adding data share one frame with a fixed start and equal gaps, so no title, field or Terms line moves.
+- Login, sign-up, their follow-up pages and adding data share one frame with a fixed start and equal gaps, so nothing moves.
 - From 1000 px a button without a field above starts level with the title.
 - Titles, centred text and buttons are balanced, the rest `text-pretty`. A link's words stay together.
+- **Details** (transaction, recurring payment, merchant, account) open over the page, from 1000 px beside their own page's list. Further ones are steps; the X returns where the first opened.
 - Other tasks' steps change their sheet's content. A new step opens at its top, a seen one where it was left. A double press does nothing in what its first opened. A sheet never opens another.
 - **A searchable list** marks the row Enter would take only once the keyboard is used. Escape first clears any search field with text. Quick search (from 1000 px) starts with its field.
 - **A menu item or tag that leads on** has an arrow and shows its step inside the same layer, with Back to that item. In every layer with steps, Escape and a press outside go one step back, closing it on the first.
@@ -71,7 +72,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - A task through many things (Categorize) fills the phone; from 1000 px it is a dialog of one height. Buttons, amount and the line under it keep their place; longer names grow upwards.
 - A short message is one bar in the ink colour, as wide as its text, above the dock, a page's own buttons or an open sheet (without room, its buttons), from 1000 px at the bottom right. One at a time; a waiting button needs none. Failures, warnings and waits have an icon.
 - A popover keeps its side of the button; a second press closes it. One from a field has its exact width. Without room a searchable list slides over the button and stays put while typing.
-- **Height.** If a phone sheet's step has a searchable list or can fill the screen, every step has the full height (`fillsPhone`). Others follow their content and slide between steps ("change"). From 1000 px every step follows its content, but a searchable list keeps one height.
+- **Height.** If a phone sheet's step has a searchable list or can fill the screen, every step has the full height (`fillsPhone`). Others follow their content and slide between steps ("change"). From 1000 px only a searchable list keeps one height.
 - A layer's form with an X has one full-width button and at most a light one (Reset). The X also closes it while saving, unless its answer must be seen. A question (dialog) is for a decision that comes first and has a quiet Cancel beside its answer, both one size, without an X.
 - Closing is always visible; Escape, a press outside and swiping down close too. A secret shown once closes only by its button, Close or Escape.
 

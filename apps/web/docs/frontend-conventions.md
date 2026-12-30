@@ -148,9 +148,9 @@ Every text follows the repository's `docs/wording.md`.
 
 ## Routing and URL state
 
-- Dialog state that Back closes lives in the host route's search schema (close/back rule and test: `docs/browser-and-e2e-testing.md`).
+- Dialog state that Back closes: `docs/browser-and-e2e-testing.md`.
 - `src/hooks/use-grown-list.ts` keeps a list's loaded length in the history entry.
-- An opened item (a transaction, a merchant) lives in search: push from another page, `replace` when switching.
+- **Details** are named by `open=`, on their own page by its parameter; its entry holds steps and start (`src/utils/details-address.ts`). `src/hooks/use-opener.ts` opens them, `useDetailsSteps` further ones; pages with side panels call `useDetailsPlace`.
 - Input limits that reach the URL: one constant for schema and `maxLength` (`BANK_TRANSACTION_SEARCH_MAX_LENGTH`).
 - Transactions ignores an address's broken part (`src/features/banking/utils/transaction-address.ts`).
 - A renamed search key: the schema reads the old name, and the route strips it with `stripSearchParams` (`src/routes/transactions/index.tsx`), or the router re-applies it.

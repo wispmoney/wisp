@@ -1,6 +1,6 @@
 import type {RecurringPriceRun, RecurringSeries} from '@wisp/contracts';
 import {format} from 'date-fns';
-import {type ReactNode, type RefObject, useLayoutEffect, useRef, useState} from 'react';
+import {type ReactNode, type RefObject, useEffect, useRef, useState} from 'react';
 
 import {LoadingBars, TableButton} from '@/components/charts/bars-frame';
 import {ChartStage} from '@/components/charts/chart-stage';
@@ -8,7 +8,7 @@ import {FailedLoad} from '@/components/core/failed-load';
 import {Figure} from '@/components/core/figure';
 import {GivesWay} from '@/components/core/gives-way';
 import {HoldRoom} from '@/components/core/hold-room';
-import {Identity} from '@/components/core/identity';
+import {Identity, IdentityBones} from '@/components/core/identity';
 import {WordBone} from '@/components/core/line-bone';
 import {OpenMessage} from '@/components/core/open-message';
 import {PropertyGroup, PropertyRow, SteadyPropertyRow} from '@/components/core/property-row';
@@ -54,17 +54,12 @@ const RISE = {negative: 'text-negative', positive: 'text-positive'} as const;
 
 const weekday = (date: string) => format(parseCalendarDate(date), 'EEE d MMM');
 
-export type PanelBanks = {
+type PanelBanks = {
   of: (item: MonthItem) => string[];
   isLoading: boolean;
   isReading: boolean;
 };
-export type PressedPayment = {
-  id: string;
-  order: string[];
-  top: number;
-  returnedTo?: HTMLElement | null;
-};
+export type PressedPayment = {id: string; order: string[]; top: number};
 
 export function RecurringSeriesDetail({
   pressedRef,
@@ -97,7 +92,8 @@ export function RecurringSeriesDetail({
   const main = useKnownCurrency();
   const {loaded} = payments;
   const isReading = payments.query.isFetching;
-  useLayoutEffect(() => {
+  const returnedTo = useRef<HTMLElement>(null);
+  useEffect(() => {
     const pressed = pressedRef.current;
     if (!pressed) return;
     const {id, order, top} = pressed;
@@ -106,11 +102,11 @@ export function RecurringSeriesDetail({
     const at = order.indexOf(id);
     const nearest = [...order.slice(at + 1), ...order.slice(0, at).reverse()];
     const row = rowOf(id) ?? (isReading ? null : nearest.map(rowOf).find(Boolean)) ?? null;
-    if (row !== pressed.returnedTo) {
+    if (row !== returnedTo.current) {
       const scroller = scrollerOf(root.current!);
       if (scroller) scroller.scrollTop = top;
       row?.focus({preventScroll: true});
-      pressed.returnedTo = row;
+      returnedTo.current = row;
     }
     const forget = () => (pressedRef.current = null);
     const moves = ['keydown', 'pointerdown', 'wheel'];
@@ -523,5 +519,23 @@ function WhenDue({
         </>
       }
     />
+  );
+}
+
+export function RecurringBones() {
+  return (
+    <div role='status' aria-label='Loading details'>
+      <div aria-hidden>
+        <IdentityBones />
+        <PropertyGroup>
+          {['w-24', 'w-32', 'w-20'].map((width) => (
+            <PropertyRow key={width} loading label={<WordBone className={width} />} />
+          ))}
+        </PropertyGroup>
+        <PropertyGroup title={<WordBone className='w-20' />}>
+          <RowBones count={FIRST_PANEL_ROWS} />
+        </PropertyGroup>
+      </div>
+    </div>
   );
 }

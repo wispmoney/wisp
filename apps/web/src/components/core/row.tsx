@@ -4,6 +4,7 @@ import {ChevronRight} from 'lucide-react';
 import {type ComponentProps, type ReactNode, type Ref, useRef, useState} from 'react';
 
 import {cn} from '@/utils/cn';
+import type {OpensDetails} from '@/utils/details-address';
 
 import {Tick} from './choice';
 import {FittingText, type FittingTexts} from './fitting-text';
@@ -62,7 +63,8 @@ type RowProps = Omit<ComponentProps<'button'>, 'title' | 'value'> & {
       } & FreeLook)
   );
 
-type RowLinkProps = Omit<LinkComponentProps<'a'>, 'title' | 'children'> & {selected?: boolean} & (
+type RowLinkProps = Omit<LinkComponentProps<'a'>, 'title' | 'children'> &
+  OpensDetails & {selected?: boolean} & (
     | ({look: 'list'; wholeSecondValue?: ReactNode; keepsDetail?: boolean} & ListLook)
     | ({
         look?: 'wrapped' | 'ruled' | 'place';

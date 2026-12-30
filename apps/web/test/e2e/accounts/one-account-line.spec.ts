@@ -5,7 +5,15 @@ import type {
 } from '@wisp/contracts';
 import {format, parseISO, subDays} from 'date-fns';
 
-import {API_URL, APP_ORIGIN_HEADERS, accountsPage, expect, home, test} from '../../fixtures';
+import {
+  API_URL,
+  APP_ORIGIN_HEADERS,
+  accountsPage,
+  expect,
+  home,
+  test,
+  transactionDetails,
+} from '../../fixtures';
 import {
   SETTLED_REPORTING_CURRENCY,
   fulfillJson,
@@ -198,18 +206,21 @@ for (const width of [390, 1440])
     await expect(accounts.readLabel(panel)).toHaveText(`Balance on ${label(daysAgo(40))}`);
     await expect(transactions).toBeFocused();
     const recent = panel.getByRole('region', {name: 'Transactions'});
-    for (const link of [
-      recent.getByRole('listitem').getByRole('link'),
-      recent.getByRole('link', {name: 'All'}),
+    const heading = page.getByRole('heading', {
+      name: 'Transactions',
+      level: 1,
+      includeHidden: true,
+    });
+    for (const {link, opened} of [
+      {link: recent.getByRole('listitem').getByRole('link'), opened: transactionDetails(page).step},
+      {link: recent.getByRole('link', {name: 'All'}), opened: heading},
     ]) {
       await wheelIntoView(page, link);
       await link.hover();
       await animationsSettled(panel);
       const {y} = await boxOf(link);
       await link.click();
-      await expect(
-        page.getByRole('heading', {name: 'Transactions', level: 1, includeHidden: true}),
-      ).toBeVisible();
+      await expect(opened).toBeVisible();
       await page.goBack();
       await expect(panel).toBeVisible();
       await expect(link).toBeFocused();

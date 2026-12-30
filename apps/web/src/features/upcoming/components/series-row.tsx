@@ -53,6 +53,7 @@ export function SeriesRow({
       className='@container/rows relative min-h-row'
     >
       <Row
+        data-opens={series.key}
         selected={rows.openKey === series.key}
         data-lit={onLight && lit}
         onClick={(event) => rows.onOpen(series.key, event.currentTarget)}

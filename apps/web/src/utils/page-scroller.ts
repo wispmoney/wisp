@@ -73,7 +73,6 @@ export function keepRowInView(rows: string, opened?: HTMLElement | null) {
 type Tops = {page: number | undefined; side?: number};
 const scrollTops = new Map<string, Tops>();
 let heldTops: Tops | undefined;
-let awaitedSide: number | undefined;
 let stopFollowing: (() => void) | null = null;
 
 export function holdPageScroll() {
@@ -94,7 +93,10 @@ export function holdPageScroll() {
   };
 }
 
+let broughtIntoView: HTMLElement | null = null;
+
 export function bringIntoView(row: HTMLElement) {
+  broughtIntoView = row;
   stopKeeping?.();
   row.scrollIntoView({block: 'nearest'});
   if (heldTops) heldTops.page = pageScroller()?.scrollTop;
@@ -102,11 +104,6 @@ export function bringIntoView(row: HTMLElement) {
 
 function scrollTo(scroller: HTMLElement | null, top: number | undefined) {
   if (scroller && top !== undefined) scroller.scrollTop = top;
-}
-
-export function placeSideScroll() {
-  scrollTo(sideScroller(), awaitedSide);
-  awaitedSide = undefined;
 }
 
 let releaseRoom: (() => void) | null = null;
@@ -144,6 +141,8 @@ function openAt(top: number) {
 
 export const entryKey = (location: ParsedLocation) => location.state.__TSR_key ?? location.href;
 
+export const knowsScrollOf = (key: string | undefined) => key !== undefined && scrollTops.has(key);
+
 export function holdScrollOf(location: ParsedLocation) {
   heldTops = scrollTops.get(entryKey(location));
 }
@@ -160,6 +159,7 @@ export function keepPageScrollForBack(router: {
   });
   router.subscribe('onBeforeLoad', ({fromLocation, hrefChanged}) => {
     if (hrefChanged) forgetPlaces();
+    broughtIntoView = null;
     const scroller = pageScroller();
     if (!fromLocation || !scroller) return;
     const key = entryKey(fromLocation);
@@ -177,9 +177,11 @@ export function keepPageScrollForBack(router: {
     releaseRoom?.();
     if (pathChanged && tops?.page !== undefined) openAt(tops.page);
     else scrollTo(pageScroller(), tops?.page);
-    const side = sideScroller();
-    scrollTo(side, tops?.side);
-    awaitedSide = side ? undefined : tops?.side;
+    if (tops?.page === undefined && broughtIntoView) {
+      broughtIntoView.scrollIntoView({block: 'nearest'});
+      keepInPlace(broughtIntoView);
+    }
+    scrollTo(sideScroller(), tops?.side);
     lookAgain();
   });
 }

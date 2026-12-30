@@ -359,10 +359,10 @@ test.describe('filters picked in the Filters pop-up', () => {
     expect((await manual).ok()).toBe(true);
     await expect(chips).toHaveText(['€10 – €20', 'Spending', 'Chosen by you']);
     await expect(rows).toHaveCount(1);
-    for (const chip of ['Chosen by you, From your history', 'Chosen by you']) {
+    for (const chip of ['Chosen by you, Based on your choices', 'Chosen by you']) {
       await page.getByRole('button', {name: /, edit category source$/}).click();
       await expect(filters.heading('Category source')).toBeVisible();
-      await filters.choice('From your history').click();
+      await filters.choice('Based on your choices').click();
       await filters.close();
       await expect(filterChip(page, chip)).toBeVisible();
     }

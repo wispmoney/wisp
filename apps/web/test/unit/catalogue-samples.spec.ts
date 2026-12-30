@@ -28,7 +28,8 @@ const EXCEPTIONS = {
     'only while the page waits for its data': ['stands'],
     'only where the next step is scrolled to': ['placesItself', 'stepId', 'topBefore'],
     'only for a copy nobody sees': ['Switch still'],
-    'only where Back finds it scrolled to': ['keepsPlace'],
+    'only how far a finger closes it': ['dragCloses'],
+    'only where a row leads': ['RowLink search', 'RowLink onClick'],
     'only whether it moves when the browser goes back itself': ['isInAddress'],
   },
   notAsked: {

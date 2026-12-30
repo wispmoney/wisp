@@ -13,7 +13,7 @@ export function transactionDetails(page: Page) {
     )
     .or(
       page
-        .getByRole('complementary', {name: /^(Upcoming|Details)$/})
+        .getByRole('complementary', {name: /^(Upcoming|Details|Top merchants|Account details)$/})
         .getByRole('complementary', {name: STEP}),
     );
   const title = root.getByRole('heading', {level: 3}).first();
@@ -56,7 +56,7 @@ export function transactionDetails(page: Page) {
     bankFact: (label: string) =>
       root.getByRole('term').getByText(label, {exact: true}).locator('xpath=following-sibling::dd'),
     categoryReason: root.getByText(
-      /^(Suggested by AI|From your history|Couldn't be categorized|Will be categorized from)/,
+      /^(Suggested by AI|Based on your choices|Couldn't be categorized|Will be categorized from)/,
     ),
     findCategory: root.getByRole('combobox', {name: 'Find category'}),
     option: (name: string) => root.getByRole('option', {name, exact: true}),

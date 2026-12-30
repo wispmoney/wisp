@@ -60,6 +60,7 @@ import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspecto
 import {useChangePage} from '@/hooks/use-change-page';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
+import {useDetailsPlace} from '@/hooks/use-details-place';
 import {useEntryDraft} from '@/hooks/use-entry-draft';
 import {useEscape} from '@/hooks/use-escape';
 import {useHeldFailure} from '@/hooks/use-held-failure';
@@ -91,7 +92,6 @@ import {BulkEditing, type BulkSheetState} from './bulk/bulk-editing';
 import {Categorize} from './categorize/categorize';
 import {DatedRowBones, NextRowBones} from './dated-row-bones';
 import {DatesWithoutData} from './dates-without-data';
-import {TransactionDetails} from './details/transaction-details';
 import {FilterChips} from './filter-chips';
 import {SortPane} from './filter-facets';
 import {FiltersLayer} from './filters-layer';
@@ -132,8 +132,10 @@ function Ledger({searchParams: asked}: PageProps) {
   const wide = useWide();
   const today = useLocalDate();
   const transactionId = searchParams.transactionId;
-  const {openTransaction, closeTransaction, detailsOpener} = useBankTransactionInspector();
+  const {openTransaction, closeTransaction, closeToPick, detailsOpener} =
+    useBankTransactionInspector(transactionId);
   const [detailsHost, setDetailsHost] = useState<HTMLDivElement | null>(null);
+  useDetailsPlace({panel: detailsHost, opener: detailsOpener, close: () => closeTransaction()});
   const {
     pages,
     transactions,
@@ -201,7 +203,7 @@ function Ledger({searchParams: asked}: PageProps) {
     flushSync(selection.startEmpty);
     const cancel = cancelPicking.current!;
     cancel.focus();
-    if (transactionId) closeTransaction(false, cancel);
+    if (transactionId) closeToPick(cancel);
   };
   const sayTooMany = () =>
     notice(
@@ -212,7 +214,7 @@ function Ledger({searchParams: asked}: PageProps) {
     if (!picking) {
       pickingFrom.current = from ?? null;
       setHasPicked(true);
-      if (transactionId) closeTransaction(false, from);
+      if (transactionId) closeToPick(from);
     }
     const picked = selection.toggle(id, {range});
     if (picked === 0) endPicking();
@@ -826,13 +828,6 @@ function Ledger({searchParams: asked}: PageProps) {
       >
         <SortPane sort={sort} onChange={applySort} />
       </Layer>
-      <TransactionDetails
-        transactionId={transactionId}
-        panel={detailsHost}
-        opener={detailsOpener}
-        onClose={() => closeTransaction(false)}
-        onOpenTransaction={(id) => openTransaction(id, null)}
-      />
       <Organize search={searchParams} opener={() => moreButton.current} />
       <Categorize
         open={Boolean(searchParams.oneByOne)}

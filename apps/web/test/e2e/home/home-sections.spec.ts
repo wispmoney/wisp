@@ -389,16 +389,20 @@ test('while the month has no data yet, Home opens on the month the data runs to,
   await expect(countedDays).toHaveText('1 – 28 Oct');
 });
 
-for (const {device, viewport, balanceLinks} of [
+for (const {device, viewport, balanceLinks, payment, recurring} of [
   {
     device: 'phone',
     viewport: {width: 390, height: 700},
     balanceLinks: (balance: Locator) => balance,
+    payment: /\/\?open=transaction\./,
+    recurring: /\/\?open=recurring\./,
   },
   {
     device: 'desktop',
     viewport: {width: 1440, height: 700},
     balanceLinks: (balance: Locator) => balance.getByRole('link'),
+    payment: /\/transactions\?.*transactionId=/,
+    recurring: /\/upcoming\?series=/,
   },
 ])
   test(`on a ${device}, Back from every kind of link on Home returns to it, at the same place`, async ({
@@ -423,9 +427,9 @@ for (const {device, viewport, balanceLinks} of [
       [balanceLinks(balance).first(), /\/accounts$/],
       [balanceLinks(balance).last(), /\/accounts/],
       [section('Stands out this month').getByRole('link').first(), /\/trends\/categories\//],
-      [section('Upcoming').getByRole('link', {name: /^Example Mobile/}), /\/upcoming\?series=/],
+      [section('Upcoming').getByRole('link', {name: /^Example Mobile/}), recurring],
       [section('Latest transactions').getByRole('link', {name: 'All'}), /\/transactions\?date=/],
-      [section('Latest transactions').getByRole('link').last(), /\/transactions\?.*transactionId=/],
+      [section('Latest transactions').getByRole('link').last(), payment],
     ] as const) {
       await link.focus();
       const before = await boxOf(link);
@@ -448,7 +452,7 @@ test('on a phone, Back from Settings returns to the Settings button, also when S
   await expectLoaded(page.getByRole('main'));
   const upcoming = home(page).section('Upcoming').getByRole('link').last();
   await upcoming.press('Enter');
-  await expect(page).toHaveURL(/upcoming/);
+  await expect(page).toHaveURL(/\/\?open=recurring\./);
   await page.goBack();
   await expect(upcoming).toBeFocused();
 

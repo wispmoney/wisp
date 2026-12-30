@@ -44,6 +44,7 @@ export type LayerProps = {
   stepId?: string;
   onClose: () => void;
   onBack?: () => void;
+  dragCloses?: boolean;
   opener: Opener | (() => Opener);
   field?: HTMLElement | null;
   returnTo?: () => Opener | false;
@@ -56,7 +57,6 @@ export type LayerProps = {
   centred?: boolean;
   locked?: boolean;
   showsOnce?: boolean;
-  keepsPlace?: boolean;
   progress?: number;
   onClosed?: () => void;
   action?: ReactNode;
@@ -109,7 +109,6 @@ function Body({
   onAttached,
   presentation,
   tall,
-  keepsPlace,
   hasFooter,
 }: {
   title: string;
@@ -117,7 +116,6 @@ function Body({
   onAttached: () => void;
   presentation: Presentation;
   tall: boolean;
-  keepsPlace: boolean;
   hasFooter: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
@@ -130,7 +128,6 @@ function Body({
   return (
     <ScrollArea
       data-popup-body
-      data-side-scroller={keepsPlace ? '' : undefined}
       label={title}
       className={cn(
         'under-lid min-h-0 flex-1 rounded-focus whole:flex-none',
@@ -307,6 +304,7 @@ export function Layer({
   stepId,
   onClose,
   onBack,
+  dragCloses = false,
   opener,
   field,
   returnTo,
@@ -319,7 +317,6 @@ export function Layer({
   centred = false,
   locked = false,
   showsOnce = false,
-  keepsPlace = false,
   progress,
   onClosed,
   action,
@@ -372,6 +369,8 @@ export function Layer({
       return openerBox.current ?? new DOMRect();
     },
   };
+  const closesAll = (reason: string) =>
+    reason === 'close-press' || (dragCloses && reason === 'swipe');
   const change = ignoresNotices((next: boolean, details: ChangeDetails) => {
     if (next) return;
     if (isHeldKey(details.event)) return details.cancel();
@@ -379,7 +378,7 @@ export function Layer({
     const pressesOutside = presentation === 'popover' && details.reason === 'outside-press';
     const ownButton = pressesOutside ? openerOf(opener) : null;
     if (isWithin(ownButton, details.event)) details.cancel();
-    else if (onBack && details.reason !== 'close-press' && !isOver(ownButton, details.event)) {
+    else if (onBack && !closesAll(details.reason) && !isOver(ownButton, details.event)) {
       details.cancel();
       onBack();
     } else onClose();
@@ -427,7 +426,6 @@ export function Layer({
         onAttached={attach}
         presentation={presentation}
         tall={tall}
-        keepsPlace={keepsPlace}
         hasFooter={Boolean(footer)}
       />
       {footer && <Footer presentation={presentation}>{footer}</Footer>}

@@ -38,9 +38,8 @@ function trendsOf(
 
 export function CategoryPage({category, search}: {category: string; search: CategorySearch}) {
   const changePage = useChangePage<'/trends/categories/$category'>();
-  const change = (next: Partial<CategorySearch>, {replace = false} = {}) =>
+  const change = (next: Partial<CategorySearch>) =>
     void changePage({
-      replace,
       search: (previous) => ({...previous, ...next}),
       resetScroll: false,
     });

@@ -1,6 +1,7 @@
 import {createFileRoute} from '@tanstack/react-router';
 import {z} from 'zod';
 
+import {preloadDetails} from '@/components/shell/details/details-code';
 import {AccountsPage} from '@/features/accounts/components/accounts-page';
 import {dayParam} from '@/features/banking/types/report-search';
 import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
@@ -22,6 +23,9 @@ export const Route = createFileRoute('/accounts/')({
   validateSearch: searchSchema,
   beforeLoad: ({context, location}) => {
     handleAuthenticatedRedirect(context, location);
+  },
+  loader: () => {
+    void preloadDetails('account');
   },
 });
 
