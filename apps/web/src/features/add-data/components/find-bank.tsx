@@ -1,5 +1,5 @@
 import {useQuery} from '@tanstack/react-query';
-import type {BankConnectionAspsp} from '@wisp/contracts';
+import {type BankConnectionAspsp, bankSearchNames} from '@wisp/contracts';
 import {useMemo, useState} from 'react';
 
 import {Button} from '@/components/core/button';
@@ -62,7 +62,7 @@ export function FindBank({
         .filter(
           (bank) =>
             (everywhere || bank.country === country?.value) &&
-            (query === '' || matchesSearch(bank.name, query)),
+            (query === '' || matchesSearch(bankSearchNames(bank.name).join(' '), query)),
         )
         .sort((left, right) => left.name.localeCompare(right.name)),
     [country?.value, everywhere, query, supportedBanks],

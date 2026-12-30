@@ -893,7 +893,7 @@ export const BANK_LIST: readonly Bank[] = [
 	},
 	{
 		id: 'santander-pl',
-		name: 'Santander Bank Polska',
+		name: 'Erste Bank Polska (Santander)',
 		country: 'PL',
 		status: 'unverified',
 		layouts: [],

@@ -708,9 +708,26 @@ export function bankNameText(max: number) {
 		.pipe(characterText(1, max));
 }
 
-/** How bank names compare wherever an owner names or picks a bank: ignoring case and spacing. */
+/**
+ * The names a renamed bank goes by: files, saved accounts and Enable Banking may each say another one. The first gives
+ * its key, which saved accounts hold, so a new name is added after it.
+ */
+const RENAMED_BANKS: readonly (readonly [string, ...string[]])[] = [
+	['Santander Bank Polska', 'Erste Bank Polska', 'Erste Bank Polska (Santander)'],
+];
+
+const lowerCased = (name: string) => bankNameSpelling(name).toLowerCase();
+
+const RENAMED_BANK_NAMES = new Map(RENAMED_BANKS.flatMap((names) => names.map((name) => [lowerCased(name), names])));
+
+/** Every name to find a bank by: its own, and for a renamed bank its other ones too. */
+export function bankSearchNames(name: string): readonly string[] {
+	return RENAMED_BANK_NAMES.get(lowerCased(name)) ?? [bankNameSpelling(name)];
+}
+
+/** How bank names compare wherever an owner names or picks a bank: ignoring case, spacing and a change of name. */
 export function bankNameKey(name: string): string {
-	return bankNameSpelling(name).toLowerCase();
+	return lowerCased(bankSearchNames(name)[0]);
 }
 
 export const BANK_IMPORT_NOTHING_IMPORTED = 'Nothing was imported.';
