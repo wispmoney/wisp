@@ -1,4 +1,4 @@
-import {type ReactNode, useRef, useState} from 'react';
+import {type ComponentProps, type ReactNode, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 
 import {ChipLine} from '@/components/core/chip-line';
@@ -31,21 +31,12 @@ export function AccountsInForce({
   const [chip] = useState(movingPart);
   const [opened, setOpened] = useState<{element: HTMLElement; opener: Opener}>();
   const [isOpen, setIsOpen] = useState(false);
-  const {accounts, failure} = useReportAccounts();
   const scopeTo = useScopeTo(part);
   const labelOf = useAccountsLabel();
   const chipOpener = {part, name: CHOSEN_ACCOUNTS};
   const openChooser = (element: HTMLElement, opener: Opener) => {
     setOpened({element, opener});
     setIsOpen(true);
-  };
-  const openerNow = () => {
-    if (!opened) return null;
-    return opened.element.isConnected ? opened.element : (openerElement(allFocus) ?? null);
-  };
-  const choose = (next: string[] | undefined) => {
-    const from = opened?.opener ?? chipOpener;
-    scopeTo(next, {from, to: next ? from : allFocus});
   };
   return (
     <AccountsInForceContext value={{chosen, chip, openChooser}}>
@@ -62,17 +53,26 @@ export function AccountsInForce({
           </div>,
           chip.element,
         )}
-      <AccountChooser
-        open={isOpen}
-        opener={openerNow}
-        onClose={() => setIsOpen(false)}
-        accounts={accounts}
-        failure={failure}
-        value={chosen}
-        onChoose={choose}
-      />
+      {opened && (
+        <PageChooser
+          open={isOpen}
+          opener={() =>
+            opened.element.isConnected ? opened.element : (openerElement(allFocus) ?? null)
+          }
+          onClose={() => setIsOpen(false)}
+          value={chosen}
+          onChoose={(next) =>
+            scopeTo(next, {from: opened.opener, to: next ? opened.opener : allFocus})
+          }
+        />
+      )}
     </AccountsInForceContext>
   );
+}
+
+function PageChooser(props: Omit<ComponentProps<typeof AccountChooser>, 'accounts' | 'failure'>) {
+  const {accounts, failure} = useReportAccounts();
+  return <AccountChooser accounts={accounts} failure={failure} {...props} />;
 }
 
 export function ChipPlace() {
