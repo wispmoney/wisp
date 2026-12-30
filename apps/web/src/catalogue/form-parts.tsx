@@ -287,6 +287,15 @@ function FieldParts() {
           />
         </Forced>
       </Specimen>
+      <Specimen state='Password, filled in by the browser'>
+        <ForcedWithin data-sample='password-filled' parts='input' force='filled'>
+          <PasswordField
+            label='Password'
+            autoComplete='current-password'
+            defaultValue='example-password'
+          />
+        </ForcedWithin>
+      </Specimen>
       <Specimen state='Password, refused'>
         <div data-sample='password-error'>
           <PasswordField

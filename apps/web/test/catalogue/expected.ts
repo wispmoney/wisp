@@ -16,6 +16,7 @@ export type Measured = Partial<{
   marginTop: number;
   marginRight: number;
   backgroundSize: string;
+  backgroundClip: string;
   borderTopWidth: number;
   borderBottomWidth: number;
   strokeWidth: number;
@@ -46,6 +47,7 @@ export type Painted = Partial<{
   borderBottomColor: string;
   outlineColor: string;
   textDecorationColor: string;
+  WebkitTextFillColor: string;
 }>;
 
 export type Expectation = {
@@ -2162,6 +2164,17 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paints(paint('backgroundColor', SURFACE), paint('outlineColor', ACTION)),
     },
     {
+      sample: 'field-filled',
+      part: ':has(> input)',
+      ...paint('backgroundColor', TINT),
+    },
+    {
+      sample: 'field-filled',
+      part: 'input',
+      both: {backgroundClip: 'text'},
+      ...paint('WebkitTextFillColor', INK),
+    },
+    {
       sample: 'field-error',
       part: '[role=alert]',
       ...paint('color', COLOURS.negative),
@@ -2196,6 +2209,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {width: 36, height: 36},
       ...paint('color', INK_QUIET),
     },
+    {sample: 'password-filled', part: '[data-field]', ...paint('backgroundColor', TINT)},
     {
       sample: 'password-focus',
       part: '[data-field]',

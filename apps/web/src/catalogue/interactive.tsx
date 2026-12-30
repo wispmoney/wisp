@@ -1728,6 +1728,11 @@ function FieldStates() {
           <TextField label='Note' data-force='focus' defaultValue='Birthday present' />
         </div>
       </Specimen>
+      <Specimen state='Filled in by the browser'>
+        <div data-sample='field-filled'>
+          <TextField label='Email' data-force='filled' defaultValue='user@example.com' />
+        </div>
+      </Specimen>
       <Specimen state='With a hint'>
         <TextField label='Note' hint='Only you can see notes.' defaultValue='Birthday present' />
       </Specimen>

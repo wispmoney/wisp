@@ -2388,6 +2388,22 @@
   }
 }
 
+@utility field-filled {
+  &:has(input:autofill) {
+    --surface: var(--color-tint);
+    background-color: var(--surface);
+  }
+  & input:autofill {
+    /* Browsers: paint a field they filled in with a ground and a text colour that are !important; its clip is left to the page. */
+    background-clip: text;
+    -webkit-text-fill-color: var(--color-ink);
+    caret-color: var(--color-ink);
+    @media (forced-colors: active) {
+      -webkit-text-fill-color: FieldText;
+    }
+  }
+}
+
 /* Tailwind: v4 borders default to currentcolor. */
 @layer base {
   *,
