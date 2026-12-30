@@ -40,7 +40,7 @@ import {type CategoryPeriod, datesUnsaid, monthsOf} from '../utils/category-peri
 import {PART, ReadingLabel} from './report-frame';
 import {UncountedLink} from './uncounted-note';
 
-const ABOVE_BARS = 'pt-5';
+const ABOVE_BARS = '@container pt-5';
 const SPENT: BarSeries = {label: 'Spent', tone: 'out'};
 const AVERAGE = 'Average month';
 const BAR_BONES = 12;
@@ -150,7 +150,7 @@ export function EmptyCategorySpending({
             below={hasBars && AVERAGE}
           />
           {hasBars && (
-            <div className={cn(ABOVE_BARS, '@container font-text')}>
+            <div className={cn(ABOVE_BARS, 'font-text')}>
               <BarReadingRoom series={[SPENT]} currency={currency} by='month' />
             </div>
           )}

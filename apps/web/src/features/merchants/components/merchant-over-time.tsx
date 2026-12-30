@@ -135,15 +135,17 @@ export function OverTimeBones({
       <div className='pb-2.5'>
         <TabsBone />
       </div>
-      <LoadingBars
-        isGrey
-        tableInHeading
-        by={interval}
-        count={periodsShown(interval, wide)}
-        series={[SPENT]}
-        currency={currency}
-        linkLabel={LINK_LABEL}
-      />
+      <div className='@container'>
+        <LoadingBars
+          isGrey
+          tableInHeading
+          by={interval}
+          count={periodsShown(interval, wide)}
+          series={[SPENT]}
+          currency={currency}
+          linkLabel={LINK_LABEL}
+        />
+      </div>
     </PropertyGroup>
   );
 }

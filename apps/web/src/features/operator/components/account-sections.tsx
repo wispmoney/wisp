@@ -55,20 +55,22 @@ function WeeklyChart({source, stats}: {source: SourceRow | undefined; stats?: Op
   const weeks = source?.weeks ?? [];
   const activated = weeks.map((week) => week.activated);
   return (
-    <PeriodBars
-      bars={stats && weeks.map((week) => weekBar(week, stats.asOf))}
-      series={SIGN_UPS}
-      beside={[
-        {label: 'Activated', values: activated},
-        {label: 'Activated so far', values: runningTotal(activated), drawnAs: 'steps'},
-      ]}
-      currency={null}
-      by='week'
-      at={Math.min(read ?? Infinity, Math.max(0, weeks.length - 1))}
-      isPicked={read !== null}
-      onPick={setRead}
-      label={`Sign-ups per week and accounts activated so far for ${source?.source ?? ALL_SOURCES}`}
-    />
+    <div className='@container'>
+      <PeriodBars
+        bars={stats && weeks.map((week) => weekBar(week, stats.asOf))}
+        series={SIGN_UPS}
+        beside={[
+          {label: 'Activated', values: activated},
+          {label: 'Activated so far', values: runningTotal(activated), drawnAs: 'steps'},
+        ]}
+        currency={null}
+        by='week'
+        at={Math.min(read ?? Infinity, Math.max(0, weeks.length - 1))}
+        isPicked={read !== null}
+        onPick={setRead}
+        label={`Sign-ups per week and accounts activated so far for ${source?.source ?? ALL_SOURCES}`}
+      />
+    </div>
   );
 }
 
