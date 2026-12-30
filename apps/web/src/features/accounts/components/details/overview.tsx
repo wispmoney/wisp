@@ -30,6 +30,7 @@ import type {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {useHeldFailure} from '@/hooks/use-held-failure';
+import {dotted} from '@/utils/dotted';
 import {offlineReason} from '@/utils/offline-reason';
 import {placeSideScroll} from '@/utils/page-scroller';
 
@@ -102,7 +103,7 @@ export function Overview({
           />
         }
         title={name}
-        caption={[bank, accountDetail(account, name)].filter(Boolean).join(' · ')}
+        caption={dotted([bank, accountDetail(account, name)])}
         amount={
           <Figure size='figure' longest={line.longest ?? {text: balance}}>
             {balance}

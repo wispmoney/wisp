@@ -204,7 +204,7 @@ test('an imported account can be deleted only once its imports are counted after
     release();
   }
   await expect(dialog).toContainText("Couldn't load your imports");
-  await expect(facts).toHaveText(['Example Card', '3', '…']);
+  await expect(facts).toHaveText(['Example Card', '3']);
   await expect(confirm).toBeDisabled();
   await page.unroute(url);
   await dialog.getByRole('button', {name: 'Try again'}).click();

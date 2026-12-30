@@ -7,6 +7,7 @@ import {type MonthItem, itemAmount} from '@/features/banking/utils/recurring-mon
 import {formatCount} from '@/utils/count';
 import {countLabel} from '@/utils/count-label';
 import {dayLabelSeenFrom} from '@/utils/day-labels';
+import {DOT} from '@/utils/dotted';
 import {spokenAmount} from '@/utils/hidden-amounts';
 import {formatMoney} from '@/utils/money';
 import {formatMonth, parseCalendarDate} from '@/utils/month';
@@ -36,7 +37,7 @@ export function dayName(date: string, today: string) {
 export function lateDetail(date: string, today: string): FittingTexts {
   const days = differenceInCalendarDays(parseCalendarDate(today), parseCalendarDate(date));
   const late = `${countLabel(days, 'day')} late`;
-  return [{text: `Expected ${dayLabelSeenFrom(date, today)} · ${late}`}, {text: late}];
+  return [{text: `Expected ${dayLabelSeenFrom(date, today)}${DOT}${late}`}, {text: late}];
 }
 
 const signedCents = (cents: number, direction: RecurringSeriesDirection, currency: string | null) =>

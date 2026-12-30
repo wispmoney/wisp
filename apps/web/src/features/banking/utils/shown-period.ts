@@ -70,6 +70,14 @@ export const periodSearch = ({interval, period, to}: ReportPeriodQuery): PeriodS
   to,
 });
 
+export const soFar = ({isRunning}: {isRunning?: boolean}) => (isRunning ? ' so far' : '');
+
+export const nameUntil = (name: string, period: {isRunning: boolean}, day: string) =>
+  `${name}${soFar(period)}, to ${dayLabel(day)}`;
+
+export const totalColumn = ({isRunning}: {isRunning: boolean}) =>
+  isRunning ? 'Total so far' : 'Total by then';
+
 export function shortName(period: ShownPeriod) {
   return isCalendarMonth(period) ? format(parseISO(period.start), 'MMM yyyy') : period.name;
 }

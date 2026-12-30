@@ -11,7 +11,7 @@ import {reportLineRoom} from '@/features/banking/utils/line-room';
 import {noTotal} from '@/features/banking/utils/missing-rates';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
 import {missingOn} from '@/features/banking/utils/scope-notes';
-import {comparedPeriod} from '@/features/banking/utils/shown-period';
+import {comparedPeriod, nameUntil, totalColumn} from '@/features/banking/utils/shown-period';
 import {comparedPace, flowLinks, newAccountsOf} from '@/features/banking/utils/spending-days';
 import {uncomparedIn} from '@/features/banking/utils/uncompared';
 import {useHeldFailure} from '@/hooks/use-held-failure';
@@ -125,10 +125,10 @@ export function FlowReading({flow, ...figures}: ReadingProps & {flow: Flow}) {
   );
 
   const labelOf = (picked: ReadingDay | null) => {
-    if (isLeftOver && picked) return `Left over so far, to ${dayLabel(picked.date)}`;
+    if (isLeftOver && picked) return nameUntil('Left over', period, picked.date);
     if (picked) return `Income, to ${dayLabel(picked.date)}`;
     if (isLeftOver && period.isRunning) return through ? `To ${dayLabel(through)}` : '';
-    return isPart ? `${view.name} so far, to ${dayLabel(through)}` : view.name;
+    return isPart ? nameUntil(view.name, period, through) : view.name;
   };
 
   const deltaOf = (day: ReadingDay | undefined): ReactNode => {
@@ -191,7 +191,7 @@ export function FlowReading({flow, ...figures}: ReadingProps & {flow: Flow}) {
           caption: view.caption,
           columns: {
             only: view.column,
-            through: 'Total so far',
+            through: totalColumn(period),
             compared: against.value === 'usual' ? undefined : `${against.title} by then`,
           },
         },

@@ -22,6 +22,7 @@ import {
   LONGEST_RANGE_IN_A_YEAR,
   type ShownPeriod,
   monthNames,
+  nameUntil,
   nameWithoutYear,
   periodSearch,
   shownPeriod,
@@ -30,7 +31,6 @@ import type {TransactionsSearch} from '@/features/banking/utils/spending-days';
 import {type PageLink, useOpenerLinks} from '@/hooks/use-opener';
 import {useShownEntry} from '@/hooks/use-shown-entry';
 import {cn} from '@/utils/cn';
-import {dayLabel} from '@/utils/day-labels';
 import {centsMoney} from '@/utils/money';
 import {formatMonth} from '@/utils/month';
 
@@ -179,7 +179,8 @@ export function CategorySpending({
   });
   const {baseCurrency, scope} = months;
   const currency = baseCurrency ?? 'EUR';
-  const isPart = period.end >= today || scope.through! < period.end;
+  const isRunning = period.end >= today;
+  const isPart = isRunning || scope.through! < period.end;
   const {accounts, compare} = search;
   const linkOf = ({period: {query}}: CategoryBar): PageLink => ({
     to: '/trends/categories/$category',
@@ -230,7 +231,7 @@ export function CategorySpending({
               <UncountedLink count={uncounted} currency={baseCurrency} search={drill} part={PART} />
             }
           >
-            {isPart ? `Spent so far, to ${dayLabel(scope.through!)}` : 'Spent'}
+            {isPart ? nameUntil('Spent', {isRunning}, scope.through!) : 'Spent'}
           </ReadingLabel>
         }
         total={<Total amount={total / 100} currency={currency} />}

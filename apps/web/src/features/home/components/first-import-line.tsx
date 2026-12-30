@@ -24,7 +24,7 @@ export function FirstImportLine({importIds}: {importIds: readonly string[]}) {
   const known = sortedWords(rows, isDone ? sorted : undefined);
   const longest = isOn ? sortedWords(rows + 1, rows) : '';
   return (
-    <p className='grid font-text text-copy text-ink-soft *:col-start-1 *:row-start-1'>
+    <p className='grid font-text text-copy text-ink-soft *:col-start-1 *:row-start-1 max-wide:-mb-4 max-wide:pt-4'>
       <Room words={words + longest} />
       <span>
         {words}

@@ -32,6 +32,7 @@ import type {
 
 import {fulfillJson, mockApi, mockBankConnections} from '../utils/api-mocks';
 import {createAccount} from './account.data';
+import {ofTwelveMonths} from './recurring.data';
 import {askedPeriod, reportScope} from './report-scope.data';
 
 const HOME_ACCOUNT_ID = '00000000-0000-4000-8000-0000000000a1';
@@ -698,6 +699,7 @@ export function homeRecurring() {
     typicalAmount: amount,
     latestAmount: amount,
     monthlyEquivalent: amount,
+    yearlyEquivalent: ofTwelveMonths(amount),
     nextExpectedDate: '2026-12-01',
     anchorDay: 1,
     ...extra,
@@ -727,6 +729,7 @@ export function homeRecurring() {
     expenses: {
       series: expenses,
       monthlyTotal: '1250.00',
+      yearlyTotal: '15000.00',
       unconvertedCount: 0,
       thisMonth: {month: '2026-11', paid: '1200.00', remaining: '50.00'},
       nextMonth: {month: '2026-12', remaining: '1250.00'},
@@ -735,6 +738,7 @@ export function homeRecurring() {
     income: {
       series: [],
       monthlyTotal: '3000.00',
+      yearlyTotal: '36000.00',
       unconvertedCount: 0,
       thisMonth: {month: '2026-11', paid: '0.00', remaining: '3000.00'},
       nextMonth: {month: '2026-12', remaining: '0.00'},

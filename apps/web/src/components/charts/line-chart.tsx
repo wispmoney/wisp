@@ -1,4 +1,4 @@
-import {useId} from 'react';
+import {useId, useLayoutEffect, useRef, useState} from 'react';
 
 import {cn} from '@/utils/cn';
 import {onlyItem} from '@/utils/only-item';
@@ -10,7 +10,9 @@ import {ReadingArea, type ReadingAreaProps} from './reading-area';
 import {
   PLOT_HEIGHT,
   PLOT_WIDTH,
+  type Point,
   type ZeroLine,
+  highestBetween,
   indexScale,
   runsOf,
   shareFromLeft,
@@ -242,11 +244,37 @@ export function LineChart({
             y={y}
             base={base}
             unfinished={shown === unfinished?.index}
+            lines={[
+              ...known.map((run) => pointsOf(run, ({value}) => value!)),
+              ...comparedRuns.map((run) => pointsOf(run, ({compared}) => compared!)),
+            ]}
           />
         </ReadingArea>
       )}
     </PlotFrame>
   );
+}
+
+const PIN_CLEAR = 4;
+
+function usePinSpan(left: string, label: string) {
+  const pin = useRef<HTMLSpanElement>(null);
+  const [span, setSpan] = useState<readonly [number, number]>();
+  useLayoutEffect(() => {
+    const {current} = pin;
+    const plot = current?.offsetParent;
+    if (!current || !plot) return;
+    const measure = () => {
+      const half = current.offsetWidth / 2 + PIN_CLEAR;
+      const inPlot = (place: number) => (PLOT_WIDTH * place) / plot.clientWidth;
+      setSpan([inPlot(current.offsetLeft - half), inPlot(current.offsetLeft + half)]);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(plot);
+    measure();
+    return () => observer.disconnect();
+  }, [left, label]);
+  return {pin, span};
 }
 
 function Marker({
@@ -255,17 +283,27 @@ function Marker({
   y,
   base,
   unfinished,
+  lines,
 }: {
   points: LinePoint[];
   at: number;
   y: (cents: number) => number;
   base: number;
   unfinished: boolean;
+  lines: Point[][];
 }) {
   const point: LinePoint | undefined = points[at];
+  const x = indexScale(points.length);
+  const left = shareFromLeft(x(at));
+  const label = point?.carriedFrom ?? point?.label ?? '';
+  const {pin, span} = usePinSpan(left, label);
   if (!point) return null;
-  const left = shareFromLeft(indexScale(points.length)(at));
   const top = shareFromTop(y(point.value ?? base));
+  const line = span && Math.min(...lines.map((drawn) => highestBetween(drawn, span, x, y)));
+  const aboveLine =
+    line !== undefined && Number.isFinite(line)
+      ? `min(${top}, ${shareFromTop(line)} + var(--spacing-pin-lift) - ${PIN_CLEAR}px)`
+      : top;
   return (
     <div aria-hidden className='pointer-events-none'>
       <span
@@ -283,13 +321,14 @@ function Marker({
         )}
       </span>
       <ChartPin
+        ref={pin}
         className='-translate-y-[calc(100%+var(--spacing-pin-lift))]'
         style={{
           left: `clamp(var(--spacing-pin-edge), ${left}, 100% - var(--spacing-pin-edge))`,
-          top,
+          top: aboveLine,
         }}
       >
-        {point.carriedFrom ?? point.label}
+        {label}
       </ChartPin>
     </div>
   );

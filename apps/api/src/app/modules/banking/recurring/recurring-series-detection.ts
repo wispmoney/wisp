@@ -73,6 +73,7 @@ export type DetectedRecurringSeries = UndatedRecurringSeries & {
 	status: RecurringSeriesStatus;
 	flags: RecurringSeriesFlag[];
 	monthlyEquivalent: bigint | null;
+	yearlyEquivalent: bigint | null;
 };
 
 type CadenceRule = {
@@ -81,7 +82,7 @@ type CadenceRule = {
 	nominalDays: number;
 	toleranceDays: number;
 	months: number;
-	monthlyRatio: readonly [bigint, bigint];
+	paymentsPerYear: bigint;
 	minCount: number;
 	allowsVariable: boolean;
 };
@@ -93,7 +94,7 @@ const CADENCE_RULES: readonly CadenceRule[] = [
 		nominalDays: 7,
 		toleranceDays: 2,
 		months: 0,
-		monthlyRatio: [52n, 12n],
+		paymentsPerYear: 52n,
 		minCount: 3,
 		allowsVariable: false,
 	},
@@ -103,7 +104,7 @@ const CADENCE_RULES: readonly CadenceRule[] = [
 		nominalDays: 28,
 		toleranceDays: 3,
 		months: 0,
-		monthlyRatio: [13n, 12n],
+		paymentsPerYear: 13n,
 		minCount: 4,
 		allowsVariable: true,
 	},
@@ -113,7 +114,7 @@ const CADENCE_RULES: readonly CadenceRule[] = [
 		nominalDays: 30.44,
 		toleranceDays: 6,
 		months: 1,
-		monthlyRatio: [1n, 1n],
+		paymentsPerYear: 12n,
 		minCount: 3,
 		allowsVariable: true,
 	},
@@ -123,7 +124,7 @@ const CADENCE_RULES: readonly CadenceRule[] = [
 		nominalDays: 91.31,
 		toleranceDays: 12,
 		months: 3,
-		monthlyRatio: [1n, 3n],
+		paymentsPerYear: 4n,
 		minCount: 3,
 		allowsVariable: true,
 	},
@@ -133,7 +134,7 @@ const CADENCE_RULES: readonly CadenceRule[] = [
 		nominalDays: 365.25,
 		toleranceDays: 20,
 		months: 12,
-		monthlyRatio: [1n, 12n],
+		paymentsPerYear: 1n,
 		minCount: 2,
 		allowsVariable: true,
 	},
@@ -173,6 +174,10 @@ const PERSON_TRANSFER_CATEGORIES: ReadonlySet<string> = new Set<BankTransactionC
 	'TRANSFER_IN',
 ]);
 
+function usualPerYear({usualBaseAmount, cadence}: UndatedRecurringSeries): bigint | null {
+	return usualBaseAmount === null ? null : usualBaseAmount * cadenceRule(cadence).paymentsPerYear;
+}
+
 // apps/api/docs/recurring-detection.md, "When the next payment is due": a series is late after its due date and ended
 // after GRACE_DAYS more.
 export function atDate(entry: UndatedRecurringSeries, today: string, isCancelled = false): DetectedRecurringSeries {
@@ -188,6 +193,7 @@ export function atDate(entry: UndatedRecurringSeries, today: string, isCancelled
 		flags,
 		priceChange: status === 'ACTIVE' ? entry.priceChange : null,
 		monthlyEquivalent: paidThisMonth ? entry.paidMonthlyEquivalent : entry.usualMonthlyEquivalent,
+		yearlyEquivalent: usualPerYear(entry),
 	};
 }
 
@@ -1137,10 +1143,7 @@ function buildSeries(
 			? BANK_TRANSACTION_DIRECTIONS.INCOME
 			: BANK_TRANSACTION_DIRECTIONS.EXPENSE;
 	const converted = rows.every((row) => row.baseAmountCents !== null);
-	const perMonth = (perPayment: bigint) => {
-		const [numerator, denominator] = rule.monthlyRatio;
-		return divideRounded(perPayment * numerator, denominator);
-	};
+	const perMonth = (perPayment: bigint) => divideRounded(perPayment * rule.paymentsPerYear, 12n);
 	const amounts =
 		amountKind === 'FIXED'
 			? fixedAmounts(rows, converted, perMonth)

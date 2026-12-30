@@ -23,6 +23,7 @@ import {errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {countLabel} from '@/utils/count-label';
 import {datedRangeLabel} from '@/utils/day-labels';
+import {DOT, dotted} from '@/utils/dotted';
 import {localDate} from '@/utils/month';
 
 import {useJoinAccounts} from '../api/use-join-accounts';
@@ -155,7 +156,7 @@ function Question({
         <BankMark name={connection.aspspName} artwork={artwork(connection.aspspName, connection)} />
       ),
       title: name,
-      detail: ['Synced', account && accountSubline(account, name)].filter(Boolean).join(' · '),
+      detail: dotted(['Synced', account && accountSubline(account, name)]),
     };
   };
   return (
@@ -245,13 +246,13 @@ function Imported({
 }) {
   const range = dayRange(candidate.importedFrom, candidate.importedThrough);
   const count = countLabel(candidate.importedTransactionCount, 'transaction');
-  const line = `Imported · ${count}${range ? `, ${range}` : ''}`;
+  const line = `Imported${DOT}${count}${range ? `, ${range}` : ''}`;
   return (
     <span className='block text-ink'>
       <span className='block text-choice wrap-anywhere'>{name}</span>
       <span className='block text-detail text-pretty text-ink-quiet'>
         <HoldRoom as='text' room={[line]}>
-          {isRead ? line : 'Imported · … transactions'}
+          {isRead ? line : `Imported${DOT}… transactions`}
         </HoldRoom>
       </span>
     </span>

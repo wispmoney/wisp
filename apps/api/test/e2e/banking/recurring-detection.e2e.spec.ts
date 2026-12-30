@@ -156,7 +156,7 @@ describe('Recurring series detection', () => {
 			'Example Quarterly Bill',
 			'Example Weekly Lessons',
 		]);
-		expect(expenses.monthlyTotal).toBe('86.00');
+		expect(expenses).toMatchObject({monthlyTotal: '86.00', yearlyTotal: '1032.00'});
 		expect(byName(expenses.series, 'Example Four-Week Membership')).toEqual([
 			expect.objectContaining({
 				cadence: 'FOUR_WEEKLY',

@@ -529,7 +529,7 @@ test('days between two statements read as no data, the month is not compared wit
   const {chart, delta, figure, onlyDay, usualLine} = home(page);
   await expect(figure).toHaveText('€70.00');
   await expect(delta).toHaveText(
-    'Not compared with usual. NL91 ABNA 0417 1643 00 has no data for 5 – 6 Oct',
+    'Not compared with usual NL91 ABNA 0417 1643 00 has no data for 5 – 6 Oct',
   );
   await expect(usualLine).toHaveCount(0);
   await chart.focus();

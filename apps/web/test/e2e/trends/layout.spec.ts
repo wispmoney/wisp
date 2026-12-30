@@ -726,7 +726,7 @@ test.describe('a merchant without a counted payment', () => {
         await expect(details.caption).toHaveText(caption);
         await expect(details.facts).toHaveText(facts);
         await details.foldNames.click();
-        await expect(details.names.getByText(/ transactions · last 28 Oct$/)).toHaveCount(
+        await expect(details.names.getByText(/ transactions\s· last 28 Oct$/)).toHaveCount(
           FREE_TEXT.length,
         );
         await expectLoaded(details.root);
