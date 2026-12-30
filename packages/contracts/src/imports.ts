@@ -708,27 +708,42 @@ export function bankNameText(max: number) {
 		.pipe(characterText(1, max));
 }
 
-/**
- * The names a renamed bank goes by: files, saved accounts and Enable Banking may each say another one. The first gives
- * its key, which saved accounts hold, so a new name is added after it.
- */
-const RENAMED_BANKS: readonly (readonly [string, ...string[]])[] = [
-	['Santander Bank Polska', 'Erste Bank Polska', 'Erste Bank Polska (Santander)'],
-];
-
 const lowerCased = (name: string) => bankNameSpelling(name).toLowerCase();
 
-const RENAMED_BANK_NAMES = new Map(RENAMED_BANKS.flatMap((names) => names.map((name) => [lowerCased(name), names])));
+/** A renamed bank: what the bank list called it before, what it calls it now, and what the bank calls itself. */
+const RENAMED_BANKS = [
+	{listedBefore: 'Santander Bank Polska', listed: 'Erste Bank Polska (Santander)', ownName: 'Erste Bank Polska'},
+] as const;
 
-/** Every name to find a bank by: its own, and for a renamed bank its other ones too. */
-export function bankSearchNames(name: string): readonly string[] {
-	return RENAMED_BANK_NAMES.get(lowerCased(name)) ?? [bankNameSpelling(name)];
+const KEYS_LISTED_BEFORE = new Map(
+	RENAMED_BANKS.map(({listed, listedBefore}) => [lowerCased(listed), lowerCased(listedBefore)]),
+);
+
+/**
+ * How bank names compare where the name decides which account data belongs to: ignoring case and spacing. A bank the
+ * list renamed keeps the key of its earlier list name, which saved accounts hold; the bank's own new name has its own
+ * key, because an owner may hold an account under each.
+ */
+export function bankNameKey(name: string): string {
+	const key = lowerCased(name);
+	return KEYS_LISTED_BEFORE.get(key) ?? key;
 }
 
-/** How bank names compare wherever an owner names or picks a bank: ignoring case, spacing and a change of name. */
-export function bankNameKey(name: string): string {
-	const [first] = RENAMED_BANK_NAMES.get(lowerCased(name)) ?? [name];
-	return lowerCased(first);
+const SHOWN_NAMES = new Map(
+	RENAMED_BANKS.flatMap((bank) => {
+		const names = Object.values(bank);
+		return names.map((name) => [lowerCased(name), names] as const);
+	}),
+);
+
+/** Every name the same bank is shown and searched by. Never decides which account data belongs to: see `bankNameKey`. */
+export function shownBankNames(name: string): readonly string[] {
+	return SHOWN_NAMES.get(lowerCased(name)) ?? [bankNameSpelling(name)];
+}
+
+/** Whether two names show the same bank: its logo, steps and website. Never decides where account data goes. */
+export function showsSameBank(left: string, right: string): boolean {
+	return shownBankNames(left).some((name) => lowerCased(name) === lowerCased(right));
 }
 
 export const BANK_IMPORT_NOTHING_IMPORTED = 'Nothing was imported.';

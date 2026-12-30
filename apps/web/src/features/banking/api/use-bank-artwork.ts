@@ -1,5 +1,5 @@
 import {useQuery} from '@tanstack/react-query';
-import {type BankConnection, type BankConnectionAspsp, bankNameKey} from '@wisp/contracts';
+import {type BankConnection, type BankConnectionAspsp, showsSameBank} from '@wisp/contracts';
 
 import {isFileConnection} from '../utils/bank-sync-status';
 import {catalogMatch, listedBankNamed} from '../utils/listed-banks';
@@ -17,7 +17,7 @@ export function useBankArtwork(names: readonly (string | null)[]) {
   const {data: connections = []} = useQuery({...bankConnectionsQueryOptions, enabled: false});
   const synced = connections.filter((connection) => !isFileConnection(connection));
   const syncedNamed = (name: string) =>
-    synced.find(({aspspName}) => bankNameKey(aspspName) === bankNameKey(name));
+    synced.find(({aspspName}) => showsSameBank(aspspName, name));
   const needsCatalog = names.some((name) => name && !syncedNamed(name) && listedBankNamed(name));
   const {supportedBanks} = useGetSupportedBanks(needsCatalog, {asArtwork: true});
 

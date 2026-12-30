@@ -34,7 +34,7 @@ test('every listed bank of several countries names the home country its logo is 
 });
 
 test.each(['Santander Bank Polska', 'Erste  Bank polska', 'Erste Bank Polska (Santander)'])(
-  'a renamed bank is found by %s: in the list, its logo, the search and a guess',
+  'a renamed bank is found by %s: in the list, its logo and the search',
   (name) => {
     const renamed = listedBankNamed(name)!;
     expect(renamed.id).toBe('santander-pl');
@@ -43,9 +43,14 @@ test.each(['Santander Bank Polska', 'Erste  Bank polska', 'Erste Bank Polska (Sa
     const itself = {name, country: 'PL'};
     expect(catalogMatch(renamed, [other, itself])).toBe(itself);
     expect(pickerBanks('PL', bankNameSpelling(name))).toEqual([renamed]);
-    expect(guessedBankChoice(name, [other.name, 'Santander Bank Polska'])).toBe(
-      'Santander Bank Polska',
-    );
     expect(listedBankNamed(other.name)).toBeUndefined();
   },
 );
+
+test.each([
+  ['Santander Bank Polska', 'Santander Bank Polska'],
+  ['Erste Bank Polska (Santander)', 'Santander Bank Polska'],
+  ['Erste Bank Polska', 'Erste Bank Polska'],
+])('a file guessed as %s goes to the bank the owner has as %s', (guess, chosen) => {
+  expect(guessedBankChoice(guess, ['Erste Bank Polska', 'Santander Bank Polska'])).toBe(chosen);
+});

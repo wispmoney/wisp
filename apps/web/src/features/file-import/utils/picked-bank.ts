@@ -1,4 +1,4 @@
-import {BANK_LIST, type Bank, OTHER_BANK_ID, bankSearchNames} from '@wisp/contracts';
+import {BANK_LIST, type Bank, OTHER_BANK_ID, shownBankNames} from '@wisp/contracts';
 
 import {browserRegion, countryName} from '@/utils/countries';
 import {matchesSearch} from '@/utils/text-search';
@@ -124,7 +124,7 @@ export function pickerBanks(country: string | null, query: string): readonly Ban
         ];
   return query
     ? listed.filter((bank) =>
-        matchesSearch(`${bankSearchNames(bank.name).join(' ')} ${bankWhere(bank)}`, query),
+        matchesSearch(`${shownBankNames(bank.name).join(' ')} ${bankWhere(bank)}`, query),
       )
     : listed;
 }

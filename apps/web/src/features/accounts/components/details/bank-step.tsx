@@ -4,7 +4,7 @@ import {
   type BankConnection,
   bankNameKey,
   bankNameSpelling,
-  bankSearchNames,
+  shownBankNames,
 } from '@wisp/contracts';
 import {Plus} from 'lucide-react';
 import {useState} from 'react';
@@ -43,7 +43,7 @@ export function BankStep({
   const {updateBankAccount, isPending} = useUpdateBankAccount({failsInPlace: true});
   const typed = query.trim();
   const found = banks.filter((bank) =>
-    matchesSearch(bankSearchNames(bank).join(' '), bankNameSpelling(typed)),
+    matchesSearch(shownBankNames(bank).join(' '), bankNameSpelling(typed)),
   );
   const isListed = banks.some((bank) => bankNameKey(bank) === bankNameKey(typed));
   const isAccounts = (bank: string) =>

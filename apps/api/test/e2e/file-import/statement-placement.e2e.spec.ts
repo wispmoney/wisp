@@ -274,6 +274,22 @@ describe('StatementPlacementService', () => {
 		});
 	});
 
+	it('places a statement of a renamed bank in the account saved under its earlier list name, and one under the name the bank gives itself in an account of its own', async () => {
+		const {id: ownerId} = await createOwner();
+		const named = (bank: string) => [statement({format: 'csv', bank})];
+		await placeForPreviewAndImport(ownerId, named('Santander Bank Polska'));
+		expect(await placeForPreviewAndImport(ownerId, named('Erste Bank Polska'))).toMatchObject({
+			accounts: [{created: 'Erste Bank Polska EUR'}],
+		});
+		const [before, own] = await importedAccounts(ownerId);
+		for (const [bank, account] of [
+			['Erste Bank Polska (Santander)', before],
+			['Santander Bank Polska', before],
+			['Erste Bank Polska', own],
+		] as const)
+			expect(await placeForPreviewAndImport(ownerId, named(bank))).toMatchObject({accounts: [{id: account.id}]});
+	});
+
 	it.each<{name: string; rows: readonly Row[]}>([
 		{
 			name: 'half of its overlapping rows are stored',

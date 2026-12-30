@@ -29,10 +29,16 @@ describe('differentBanks', () => {
 		['two names', nameBankIdentity('Example Bank'), nameBankIdentity('Knab'), true],
 		['one name spelled two ways', nameBankIdentity('Example  Bank'), nameBankIdentity('example bank'), false],
 		[
-			'a renamed bank and its name before',
-			nameBankIdentity('Erste Bank Polska'),
+			'a bank of the list and its earlier list name',
+			nameBankIdentity('Erste Bank Polska (Santander)'),
 			'name:santander bank polska' as BankIdentity,
 			false,
+		],
+		[
+			"a renamed bank's own new name and its earlier list name",
+			nameBankIdentity('Erste Bank Polska'),
+			'name:santander bank polska' as BankIdentity,
+			true,
 		],
 		['a name and a BIC', nameBankIdentity('Example Bank'), bicBankIdentity('EXMPDEFF'), false],
 		['missing evidence', null, bicBankIdentity('EXMPDEFF'), false],
