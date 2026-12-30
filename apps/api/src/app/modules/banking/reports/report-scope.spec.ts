@@ -178,7 +178,9 @@ describe('common covered day', () => {
 	});
 
 	describe('what a month says about each kind of account beside a current one', () => {
+		const SEPTEMBER = {start: '2026-09-01', end: '2026-09-30'};
 		const NOTHING = {new: '', later: '', heldBackBy: '', outOfDate: '', missing: ''};
+		type Said = Partial<typeof NOTHING> & {period?: typeof OCTOBER; oldest?: string; through?: string};
 		const starts = (accounts: {bankAccountId: string; coveredFrom: string}[]) =>
 			accounts.map(({bankAccountId, coveredFrom}) => `${bankAccountId} ${coveredFrom}`).join();
 
@@ -207,6 +209,34 @@ describe('common covered day', () => {
 				'one with days missing before it',
 				[current, account('A', ['2026-01-01', '2026-08-20'], ['2026-09-05', AS_OF])],
 				{},
+			],
+			[
+				'one with every day of it missing',
+				[current, account('A', ['2026-01-01', '2026-08-20'], ['2026-10-05', AS_OF])],
+				{period: SEPTEMBER, through: '2026-09-30', missing: 'A 2026-09-01 2026-09-30'},
+			],
+			[
+				'one with days missing across its last day',
+				[current, account('A', ['2026-01-01', '2026-09-24'], ['2026-10-05', AS_OF])],
+				{period: SEPTEMBER, through: '2026-09-30', missing: 'A 2026-09-25 2026-09-30'},
+			],
+			[
+				'one with days missing twice inside it',
+				[
+					current,
+					account('A', ['2026-01-01', '2026-10-03'], ['2026-10-05', '2026-10-08'], ['2026-10-11', AS_OF]),
+				],
+				{missing: 'A 2026-10-04 2026-10-04,A 2026-10-09 2026-10-10'},
+			],
+			[
+				'one that starts in an earlier period it is compared with',
+				[current, account('A', ['2026-08-10', AS_OF])],
+				{oldest: '2026-07-01', new: 'A 2026-08-10'},
+			],
+			[
+				'one that starts in an earlier period it is compared with and has a day missing inside it',
+				[current, account('A', ['2026-08-10', '2026-10-03'], ['2026-10-05', AS_OF])],
+				{oldest: '2026-07-01', new: 'A 2026-08-10', missing: 'A 2026-10-04 2026-10-04'},
 			],
 			[
 				'one that starts inside it and has a day missing',
@@ -239,8 +269,8 @@ describe('common covered day', () => {
 			],
 			['one that ended long ago', [current, account('A', ['2026-01-01', '2026-06-20'])], {outOfDate: 'A'}],
 			['one without any data', [current, account('A')], {outOfDate: 'A'}],
-		])('%s', (_kind, accounts, {through = AS_OF, ...said}: Partial<typeof NOTHING> & {through?: string}) => {
-			const scope = commonDayReport(accounts, AS_OF).describe(OCTOBER);
+		])('%s', (_kind, accounts, {period = OCTOBER, oldest, through = AS_OF, ...said}: Said) => {
+			const scope = commonDayReport(accounts, AS_OF).describe(period, oldest);
 
 			expect({
 				through: scope.through,

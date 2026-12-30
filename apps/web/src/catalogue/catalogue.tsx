@@ -1457,6 +1457,7 @@ export function Catalogue() {
           <Specimen state='On its way'>
             <OpenMessage
               data-sample='page-message'
+              titleOpenerName='example-title'
               icon={<Clock3 aria-hidden />}
               title='No transactions from Example Bank yet'
               detail='The bank limits syncing. Wisp tries again on its own.'

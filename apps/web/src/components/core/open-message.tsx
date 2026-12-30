@@ -10,6 +10,7 @@ type OpenMessageProps = Omit<ComponentProps<'section'>, 'title'> & {
   icon?: ReactNode;
   title: ReactNode;
   titleRef?: Ref<HTMLHeadingElement>;
+  titleOpenerName?: string;
   detail?: ReactNode;
   children?: ReactNode;
   action?: ReactNode;
@@ -21,6 +22,7 @@ export function OpenMessage({
   icon,
   title,
   titleRef,
+  titleOpenerName,
   detail,
   children,
   action,
@@ -42,6 +44,7 @@ export function OpenMessage({
       <h3
         ref={titleRef}
         tabIndex={titleRef ? -1 : undefined}
+        data-report-opener={titleOpenerName}
         className={cn('font-text text-row text-balance wrap-anywhere outline-none', titleTone)}
       >
         {title}

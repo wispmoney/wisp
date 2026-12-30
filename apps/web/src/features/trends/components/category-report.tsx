@@ -43,7 +43,6 @@ import {useUncountedInCategory} from '../api/use-category-transactions';
 import {useFiguresAccepted} from '../api/use-figures-accepted';
 import {useWaitsForNotes} from '../hooks/use-waits-for-notes';
 import type {CategorySearch} from '../types/trends-search';
-import {ACCOUNTS_BUTTON} from '../utils/accounts-opener';
 import {categoryFigures} from '../utils/category-figures';
 import {categoryPeriod, periodChoices} from '../utils/category-periods';
 import {merchantRow} from '../utils/merchant-row';
@@ -322,7 +321,6 @@ export function CategoryReport({
               <section aria-label='Spending' data-opener-part={PART} className='@container'>
                 <SpendingNotes
                   part={PART}
-                  allFocus={ACCOUNTS_BUTTON}
                   counted={isTogether || failed ? undefined : counted}
                   reachable={isTogether || failed ? [] : reachable}
                   chosen={accounts}

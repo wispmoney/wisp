@@ -20,13 +20,15 @@ const FIGURES = [
   '**/bank-transactions/breakdown?**',
   '**/bank-transactions/balance-trend?**',
 ];
+const ACCOUNTS = /^Filter by account/;
 const PATHS = {
-  Trends: '/trends?',
-  Income: '/trends?view=income&',
-  Balance: '/trends?view=balance&',
-  'a category': '/trends/categories/GROCERIES?',
-  Home: '/?',
+  Trends: {path: '/trends?', next: ACCOUNTS, isOffAtFirst: true},
+  Income: {path: '/trends?view=income&', next: ACCOUNTS, isOffAtFirst: true},
+  Balance: {path: '/trends?view=balance&', next: ACCOUNTS, isOffAtFirst: true},
+  'a category': {path: '/trends/categories/GROCERIES?', next: ACCOUNTS, isOffAtFirst: false},
+  Home: {path: '/?', next: /^Period, /, isOffAtFirst: true},
 };
+const ARRIVING = /(is|are) sending your transactions/;
 const GONE = '00000000-0000-4000-8000-000000000000';
 const EMPTY: TestBankDataRequest = {
   bankName: 'Example Second Bank',
@@ -42,6 +44,41 @@ type State = {
   says: RegExp | null;
   chip?: string;
 };
+
+const chipOf = (page: Page) =>
+  page.getByRole('main').getByRole('group', {name: 'Filters in force'});
+
+const focusAfterRemoval = (
+  page: Page,
+  {next, isOffAtFirst}: (typeof PATHS)[keyof typeof PATHS],
+  says: RegExp | null,
+) =>
+  says === ARRIVING && isOffAtFirst
+    ? page.getByRole('heading', {name: ARRIVING})
+    : page.getByRole('button', {name: next});
+
+const recalculate = (page: Page, isRunning: () => boolean) =>
+  stackSetting(page, '**/reporting-currency', async (route) => {
+    const response = await route.fetch();
+    const settings = (await response.json()) as ReportingCurrency;
+    await fulfillJson<ReportingCurrency>(
+      route,
+      {...settings, recalculating: isRunning()},
+      response,
+    );
+  });
+
+const fetchFirst = (page: Page, isRunning: () => boolean) =>
+  transformBankConnections(page, (connections) =>
+    isRunning()
+      ? connections.map((connection) => ({
+          ...connection,
+          lastSyncedAt: null,
+          lastSuccessfulSyncAt: null,
+          syncStatus: 'RUNNING',
+        }))
+      : connections,
+  );
 
 const STATES: Record<string, State> = {
   'the figures are loading': {
@@ -59,26 +96,13 @@ const STATES: Record<string, State> = {
     chip: 'One bank account',
   },
   'totals are recalculated': {
-    prepare: (page) =>
-      stackSetting(page, '**/reporting-currency', async (route) => {
-        const response = await route.fetch();
-        const settings = (await response.json()) as ReportingCurrency;
-        await fulfillJson<ReportingCurrency>(route, {...settings, recalculating: true}, response);
-      }),
+    prepare: (page) => recalculate(page, () => true),
     says: /Recalculating totals in EUR/,
   },
   "a bank's first transactions are on their way": {
     data: [EMPTY],
-    prepare: (page) =>
-      transformBankConnections(page, (connections) =>
-        connections.map((connection) => ({
-          ...connection,
-          lastSyncedAt: null,
-          lastSuccessfulSyncAt: null,
-          syncStatus: 'RUNNING',
-        })),
-      ),
-    says: /is sending your transactions/,
+    prepare: (page) => fetchFirst(page, () => true),
+    says: ARRIVING,
   },
 };
 
@@ -86,8 +110,8 @@ for (const [
   state,
   {data = [...lateSavingsHome(), EMPTY], chosen = same, prepare, ...expected},
 ] of Object.entries(STATES))
-  for (const [place, path] of Object.entries(PATHS))
-    test(`while ${state}, the chosen account stays a filter chip on ${place} and can be removed`, async ({
+  for (const [place, at] of Object.entries(PATHS))
+    test(`while ${state}, the chosen account stays a filter chip on ${place}, and removing it moves the focus on`, async ({
       page,
       bankData,
     }) => {
@@ -97,11 +121,45 @@ for (const [
       const account = chosen(made[made.length - 1].bankAccounts[0].id);
       await page.clock.setFixedTime(OCTOBER_NOW);
       await (prepare ?? nothing)(page);
-      await page.goto(`${path}${chosenAddress([account])}`);
-      const chip = page.getByRole('main').getByRole('group', {name: 'Filters in force'});
+      await page.goto(`${at.path}${chosenAddress([account])}`);
+      const chip = chipOf(page);
       await expect(page.getByRole('main')).toContainText(says ?? '');
       await expect(chip).toHaveText(label);
       await chip.getByRole('button', {name: /^Remove account, /}).click();
       await expect(chip).toHaveCount(0);
       await expect(page).not.toHaveURL(/accounts=/);
+      await expect(focusAfterRemoval(page, at, says)).toBeFocused();
+    });
+
+for (const [place, {wait, says}] of Object.entries({
+  Trends: {wait: recalculate, says: /Recalculating totals in EUR/},
+  'a category': {wait: recalculate, says: /Recalculating totals in EUR/},
+  Home: {wait: fetchFirst, says: ARRIVING},
+}))
+  for (const width of [390, 1480])
+    test(`at ${width}px accounts ticked in the chooser stay ticked when ${place} gets its report`, async ({
+      page,
+      bankData,
+    }) => {
+      let isRunning = true;
+      await page.setViewportSize({width, height: 900});
+      await page.clock.setFixedTime(OCTOBER_NOW);
+      const [chosen] = (await bankData(EMPTY)).bankAccounts;
+      await bankData({bankName: 'Example Third Bank', accounts: [{alias: 'Example Rainy Day'}]});
+      await wait(page, () => isRunning);
+      await page.goto(`${PATHS[place as keyof typeof PATHS].path}${chosenAddress([chosen.id])}`);
+      const main = page.getByRole('main', {includeHidden: true});
+      await expect(main).toContainText(says);
+      await chipOf(page)
+        .getByRole('button', {name: /, edit account$/})
+        .click();
+      const layer = page.getByRole('dialog', {name: 'Accounts', exact: true});
+      await layer.getByRole('button', {name: /^Example Rainy Day/}).click();
+      for (const bank of lateSavingsHome()) await bankData(bank);
+      isRunning = false;
+      await expect(main).not.toContainText(says);
+      await expect(main).toContainText('No data yet');
+      await layer.getByRole('button', {name: 'Show 2 accounts'}).click();
+      await expect(chipOf(page)).toHaveText('Example Rainy Day +1');
+      await expect(chipOf(page).getByRole('button', {name: /, edit account$/})).toBeFocused();
     });

@@ -11,6 +11,8 @@ export function pageHeading() {
 export const focusPageHeading = () =>
   requestAnimationFrame(() => pageHeading()?.focus({preventScroll: true}));
 
+export const WAITING_TITLE = {part: 'waiting', name: 'waiting-title'};
+
 const QUIET = {text: '', isWaiting: false};
 
 type LeftMessage = {copy: Node; height: number; hadFocus: boolean};
