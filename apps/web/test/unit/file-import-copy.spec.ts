@@ -36,7 +36,7 @@ test('a refusal names its file, says what became of every file and what is still
   const april = 'statement-april.xml';
   const march = 'statement-march.xml';
   expect(said({file: 1}, [april])).toEqual({
-    title: "This file couldn't be read",
+    title: "Couldn't read this file",
     file: april,
     count: 1,
     text: 'It may be incomplete or protected with a password. Download it again from your bank. Nothing was imported.',
