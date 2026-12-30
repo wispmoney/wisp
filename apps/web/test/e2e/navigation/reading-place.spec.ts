@@ -167,6 +167,20 @@ for (const {where, by, leaves, stays} of [
     expect(await topOf(read)).toBeCloseTo(top, 0);
   });
 
+async function wheelTurns(page: Page) {
+  const turned = await page.evaluateHandle(() => {
+    const seen = {count: 0};
+    window.addEventListener('wheel', () => (seen.count += 1));
+    return seen;
+  });
+  const count = () => turned.evaluate((seen) => seen.count);
+  return async (by: number) => {
+    const before = await count();
+    await page.mouse.wheel(0, by);
+    await expect.poll(count).toBeGreaterThan(before);
+  };
+}
+
 test('a list at rest keeps its place while the wheel turns over the page around it', async ({
   page,
   bankData,
@@ -177,13 +191,37 @@ test('a list at rest keeps its place while the wheel turns over the page around 
   const arrive = await becomesLargest('Example Newcomer');
   await pauseInstalledClock(page);
   await page.getByRole('heading', {level: 1}).hover();
-  const turned = await page.evaluateHandle(() => {
-    const seen = {count: 0};
-    window.addEventListener('wheel', () => (seen.count += 1));
-    return seen;
-  });
-  await page.mouse.wheel(0, 60);
-  await expect.poll(() => turned.evaluate(({count}) => count)).toBe(1);
+  await (
+    await wheelTurns(page)
+  )(60);
+  arrive();
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(1);
+      return rows.filter({hasText: 'Example Newcomer'}).count();
+    })
+    .toBe(1);
+  expect(await topOf(read)).toBeCloseTo(top, 0);
+});
+
+test('a list that was just scrolled keeps its place again while the wheel turns on over the page', async ({
+  page,
+  bankData,
+}) => {
+  const {rows, topOf, scrollList, becomesLargest} = await openMerchants(page, bankData);
+  const read = rows.filter({hasText: (await scrollList(700)).next});
+  const before = await topOf(read);
+  const arrive = await becomesLargest('Example Newcomer');
+  await pauseInstalledClock(page);
+  const turn = await wheelTurns(page);
+  await turn(20);
+  await expect.poll(async () => before - (await topOf(read))).toBeCloseTo(20, 0);
+  const top = await topOf(read);
+  await page.getByRole('heading', {level: 1}).hover();
+  for (let tenth = 0; tenth < 10; tenth++) {
+    await turn(10);
+    await page.clock.runFor(100);
+  }
   arrive();
   await expect
     .poll(async () => {

@@ -137,11 +137,12 @@ export function holdPlace(scroller: HTMLElement | null, content: HTMLElement) {
   };
   const onScrollInput = ({target: over}: Event) => {
     inputAt = performance.now();
-    if (isReaders || scrolledFrom(over) === root) readerScrolls();
+    if (scrolledFrom(over) === root) readerScrolls();
   };
   const onTouch = (event: TouchEvent) => {
     isTouched = event.touches.length > 0;
     onScrollInput(event);
+    if (isReaders && !isTouched) readerScrolls();
   };
   const onPress = ({type}: PointerEvent) => {
     isPressed = type === 'pointerdown';
