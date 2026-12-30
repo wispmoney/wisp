@@ -114,14 +114,23 @@ describe('Stands out this month', () => {
 				spending: amount(480),
 				usual: amount(300),
 				through: AS_OF,
+				isNew: false,
 			},
-			{kind: 'CATEGORY_ABOVE', category: 'TRAVEL', spending: amount(90), usual: '0.00', through: AS_OF},
+			{
+				kind: 'CATEGORY_ABOVE',
+				category: 'TRAVEL',
+				spending: amount(90),
+				usual: '0.00',
+				through: AS_OF,
+				isNew: true,
+			},
 			{
 				kind: 'CATEGORY_BELOW',
 				category: 'EATING_OUT',
 				spending: amount(40),
 				usual: amount(200),
 				through: AS_OF,
+				isNew: false,
 			},
 			expect.objectContaining({kind: 'ONE_OFF'}),
 		]);
@@ -202,6 +211,7 @@ describe('Stands out this month', () => {
 			spending: '40.00',
 			usual: '200.00',
 			through: '2026-10-21',
+			isNew: false,
 		});
 	});
 

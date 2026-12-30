@@ -63,6 +63,7 @@ import {
 	SQL_WAITING,
 	applyBankTransactionFilters,
 	createOwnerScopedQuery,
+	findCategoriesSpentBefore,
 	findFirstTransactionDate,
 	selectPeriodStart,
 } from '../transactions/bank-transaction-filters';
@@ -113,6 +114,7 @@ import {
 	addUpSpending,
 	averageSpending,
 	compareSpending,
+	isNewCategory,
 	periodCoverage,
 } from './spending-comparison';
 import {type DailyCents, buildHomePace, buildSpendingPace, comparedPaces, summarizeBaseline} from './spending-pace';
@@ -311,7 +313,7 @@ export class BankTransactionSummaryService {
 			categories: spentOn.sort(compareCategories).map(([category, {cents, count}]): PeriodSpendingCategory => ({
 				category,
 				count,
-				isNew: !NO_BASELINE_CATEGORIES.has(category) && !spentBefore.has(category),
+				isNew: isNewCategory(category, spentBefore),
 				...compareSpending(
 					cents,
 					NO_BASELINE_CATEGORIES.has(category) ? NO_COMPARISONS : periods,
@@ -852,19 +854,9 @@ export class BankTransactionSummaryService {
 	): Promise<SpendingHistory> {
 		const [firstDate, spentBefore] = await Promise.all([
 			findFirstTransactionDate(this.bankTransactionRepository, accountId, bankAccountIds),
-			this.findSpendingCategories(accountId, addDays(start, -1), bankAccountIds),
+			findCategoriesSpentBefore(this.bankTransactionRepository, accountId, start, bankAccountIds),
 		]);
 		return {firstDate, spentBefore};
-	}
-
-	private async findSpendingCategories(accountId: string, to: string, bankAccountIds?: Report['bankAccountIds']) {
-		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds);
-		applyBankTransactionFilters(query, {date: {to}, cashFlows: ['SPENDING']});
-		const rows = await query
-			.select(SQL_CATEGORY_KEY, 'category')
-			.distinct()
-			.getRawMany<{category: BankTransactionCategoryFilterValue}>();
-		return new Set(rows.map(({category}) => category));
 	}
 
 	private findPeriodRows(

@@ -50,6 +50,8 @@ export type CategoryStandsOut = {
 	usual: string;
 	/** The last day compared; before `asOf` when the owner's data ends sooner. */
 	through: string;
+	/** Nothing was spent on it before this month, recurring payments included, as in `PeriodSpendingCategory`. */
+	isNew: boolean;
 };
 
 export type StandsOutItem =

@@ -145,7 +145,14 @@ describe('Reports with the period in the scope', () => {
 		expect(pace.comparisons.previous!.daily).toHaveLength(7);
 		expect(pace.comparisons.previous!.byThrough).toBe(await spentInList('2026-10-05', '2026-10-07'));
 		expect(standsOut.items).toMatchObject([
-			{kind: 'CATEGORY_ABOVE', category: 'EATING_OUT', spending: '7.00', usual: '0.00', through: AS_OF},
+			{
+				kind: 'CATEGORY_ABOVE',
+				category: 'EATING_OUT',
+				spending: '7.00',
+				usual: '0.00',
+				through: AS_OF,
+				isNew: true,
+			},
 			{kind: 'ONE_OFF', transaction: {date: '2026-10-14'}},
 		]);
 		expect((await listed(week)).spent).toBe('7.00');

@@ -27,12 +27,20 @@ describe('categories standing out', () => {
 				usualStarts: WEEKS,
 				accounts: new Map([['account', [{from: WEEKS[0], to: accountCoveredThrough}]]]),
 				spending,
+				spentBefore: new Set(['GROCERIES', 'SHOPPING']),
 			});
 
 		expect(through('2026-10-15')).toEqual([]);
 		expect(through('2026-10-18', '2026-10-15')).toEqual([]);
 		expect(through('2026-10-16')).toEqual([
-			{kind: 'CATEGORY_BELOW', category: 'GROCERIES', spending: '0.00', usual: '40.00', through: '2026-10-16'},
+			{
+				kind: 'CATEGORY_BELOW',
+				category: 'GROCERIES',
+				spending: '0.00',
+				usual: '40.00',
+				through: '2026-10-16',
+				isNew: false,
+			},
 		]);
 	});
 });

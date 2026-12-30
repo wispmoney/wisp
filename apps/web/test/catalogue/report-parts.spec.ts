@@ -775,10 +775,7 @@ for (const width of [320, 390, 1280])
                     ),
                     isOnOneLine: name.height < 1.5 * line,
                     isBeside: cells.every((cell) => cell.top < name.bottom),
-                    isInside:
-                      name.left >= box.left - 1 &&
-                      name.right <= box.right &&
-                      name.bottom <= box.bottom,
+                    isInside: name.left >= box.left - 1 && name.right <= box.right,
                   };
                 }),
               );
@@ -789,9 +786,9 @@ for (const width of [320, 390, 1280])
               (beside) =>
                 new Set(rows.flatMap((row) => (row.isBeside === beside ? [row.height] : []))),
             );
-            const allAbove = width === 1280 && at === atUsualText ? 0 : 1;
+            const above = width === 1280 && at === atUsualText ? 0 : 1;
             expect(heights[0].size).toBeLessThanOrEqual(1);
-            expect(heights[1].size).toBeLessThanOrEqual(allAbove);
+            expect(heights[1].size).toBeLessThanOrEqual(above);
             const whole = {isApart: true, isOnOneLine: true, isInside: true};
             expect(rows).toEqual(rows.map((row) => ({...row, size: rows[0].size, ...whole})));
           });

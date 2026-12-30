@@ -19,20 +19,17 @@ const gym = recurringSeries({key: 'gym', name: 'Example Gym', priceChange, curre
 
 test('a sentence about an amount says the rest while amounts are hidden', () => {
   const said = () => {
-    const above = standsOutWords(
-      {
-        kind: 'CATEGORY_ABOVE',
-        category: 'GROCERIES',
-        spending: '240.00',
-        usual: '200.00',
-        through: TODAY,
-      },
-      'EUR',
-      NOW,
-    );
+    const [above, unspentBefore] = (
+      [
+        {category: 'GROCERIES', spending: '240.00', usual: '200.00', isNew: false},
+        {category: 'EDUCATION', spending: '78.40', usual: '0.00', isNew: true},
+      ] as const
+    ).map((one) => standsOutWords({kind: 'CATEGORY_ABOVE', through: TODAY, ...one}, 'EUR', NOW));
     return [
       above.title,
       above.detail,
+      unspentBefore.title,
+      unspentBefore.detail,
       priceHint(gym)?.text,
       priceHint({...gym, priceChange: null, amountRange: {low: '10', high: '14'}})?.text,
       changeRow({kind: 'PRICE_CHANGE', series: gym, amount: '12.00', priceChange}, TODAY).detail[0]
@@ -64,6 +61,8 @@ test('a sentence about an amount says the rest while amounts are hidden', () => 
   expect(said()).toEqual([
     'Groceries is €40 above usual',
     '€240 so far\u00a0· usually €200 by 17\u00a0Dec',
+    'Education is new this month: €78',
+    'So far, to 17\u00a0Dec',
     '+€2.00 since Nov',
     '€10–€14',
     'Was €10.00\u00a0· since 3 Nov',
@@ -74,6 +73,8 @@ test('a sentence about an amount says the rest while amounts are hidden', () => 
   hideAmounts(true);
   expect(said()).toEqual([
     'Groceries is above usual',
+    'So far, to 17\u00a0Dec',
+    'Education is new this month',
     'So far, to 17\u00a0Dec',
     'Went up in Nov',
     'Amount varies',

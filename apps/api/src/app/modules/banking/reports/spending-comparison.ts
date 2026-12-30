@@ -35,6 +35,11 @@ export const NO_BASELINE_CATEGORIES = new Set<BankTransactionCategoryFilterValue
 	BANK_TRANSACTION_UNCATEGORIZED,
 ]);
 
+export const isNewCategory = (
+	category: BankTransactionCategoryFilterValue,
+	spentBefore: ReadonlySet<BankTransactionCategoryFilterValue>,
+) => !NO_BASELINE_CATEGORIES.has(category) && !spentBefore.has(category);
+
 export function periodCoverage(start: string, end: string, coveredDays: readonly DateRange[]): PeriodCoverage {
 	if (coveredDays.some((range) => range.from <= start && end <= range.to)) return 'whole';
 	return coveredDays.some((range) => range.from <= end && start <= range.to) ? 'part' : 'none';

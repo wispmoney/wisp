@@ -804,6 +804,7 @@ export function homeStandsOut(): ScopedStandsOut {
         spending: '310.00',
         usual: '190.00',
         through: '2026-11-05',
+        isNew: false,
       },
       {
         kind: 'PRICE_RISE',
