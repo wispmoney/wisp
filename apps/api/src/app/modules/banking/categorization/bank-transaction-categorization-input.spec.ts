@@ -627,6 +627,7 @@ describe('bank transaction categorization input', () => {
 		['unlabelled alphanumeric references', 'ACME invoice ABC123456', 'ACME'],
 		['short unlabelled mixed identifiers', 'ACME C12345', 'ACME'],
 		['URLs', 'ACME https://example.com/invoices/ABC123456', 'ACME'],
+		['web addresses with an @ in the path', 'ACME example.com/@example.shop/receipt?token=sampleSecret', 'ACME'],
 		['domains', 'ACME merchant.example.com', 'ACME'],
 		['formatted phone identifiers', 'ACME +31 (0)6 1234 5678', 'ACME'],
 		['formatted account identifiers', 'ACME 1234-5678-9012', 'ACME'],
@@ -680,6 +681,8 @@ describe('bank transaction categorization input', () => {
 	it.each([
 		['Example-shop.com', null, 'Example-shop.com'],
 		['www.example-shop.com/orders/ABC123456 via Example Pay', null, 'example-shop.com via Example Pay'],
+		['www.example-shop.com/@example.shop/receipt?token=sampleSecret', null, 'example-shop.com'],
+		['example-shop.com/@example.shop/receipt?token=sampleSecret', null, 'example-shop.com'],
 		['EXAMPLE LAND: THE INDOOR PARK', null, 'EXAMPLE LAND THE INDOOR PARK'],
 		['EXAMPLE LAND: THE 2ND FLOOR', null, 'EXAMPLE LAND THE 2ND FLOOR'],
 		['EXAMPLE LAND: CAN DO IT', null, 'EXAMPLE LAND CAN DO IT'],
@@ -709,6 +712,8 @@ describe('bank transaction categorization input', () => {
 		...BANK_LIST.map(({name}) => [name, name]),
 		['Example Bank NL91ABNA0417164300', 'Example Bank [REDACTED]'],
 		['Example Bank user@example.com', 'Example Bank [REDACTED]'],
+		['www.example.com/@example.shop/receipt?token=sampleSecret', 'example.com'],
+		['example.com/@example.shop/receipt?token=sampleSecret', 'example.com'],
 	])("sends an imported account's bank name %j as %j", (bankName, sent) => {
 		expect(
 			toOwnerBank({

@@ -86,6 +86,7 @@ How many rows an account may send to the model, what free accounts may spend tog
 ## Input privacy
 
 - Send only redacted semantic fields: no account identifiers, balances, provider references or unbounded remittance. `sanitizeCategorizationText` strips labelled identifiers; test it at every serialized boundary (the categorizing request and the search query) with separators, label variants, mixed alphanumerics and the next label right after punctuation, and assert useful merchant text survives.
+- `withoutAddresses` shortens web addresses to their host before it removes email addresses: the other way round, an `@` in a path cuts the web address apart and its query stays.
 - A long opaque identifier becomes `[REDACTED]`, keeping only a glued leading capitalized word (`ExampleREF0012345` becomes `Example [REDACTED]`). A merchant glued to an ID in capitals reaches the model nameless.
 - Dutch banks print a card payment abroad as the place, `Land: <alpha-3 code>`, then the amount, exchange rate (`1 EUR=1.0948 USD`) and fees. The code becomes `merchantCountry`; search queries drop everything from the label on, and any rate tail.
 - The search API receives only queries built in code from sanitized, normalized merchant text (never IBANs, references, amounts or dates) and, where supported, bank country if payments share its currency. An imported account's IBAN gives only its two-letter country, to this query and to `ownerBank`.
