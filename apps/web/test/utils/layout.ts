@@ -563,7 +563,7 @@ export const scrollPlace = (locator: Locator) =>
 
 export const isInScroller = async (locator: Locator) => (await scrollPlace(locator)).inView;
 
-async function drawAtTextSize(page: Page, percent: number) {
+export async function drawAtTextSize(page: Page, percent: number) {
   await page.addStyleTag({content: `html { font-size: ${percent}%; }`});
   // Browsers: a ResizeObserver reports in the next frame.
   await page.evaluate(

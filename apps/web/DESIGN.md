@@ -69,7 +69,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - **To do**'s dot means only bank access or a failing sync, in its tasks' strongest colour.
 - **A switch under a page title** (`PageSwitch`) has one place on every page below 1000 px.
 - A task through many things (Categorize) fills the phone; from 1000 px it is a dialog of one height. Buttons, amount and the line under it keep their place; longer names grow upwards.
-- A short message is one bar in the ink colour, as wide as its text, above the dock or a page's own buttons, from 1000 px at the bottom right. One at a time; a waiting button needs none. Failures, warnings and waits have an icon.
+- A short message is one bar in the ink colour, as wide as its text, above the dock, a page's own buttons or an open sheet (without room, its buttons), from 1000 px at the bottom right. One at a time; a waiting button needs none. Failures, warnings and waits have an icon.
 - A popover keeps its side of the button; a second press closes it. One from a field has its exact width. Without room a searchable list slides over the button and stays put while typing.
 - **Height.** If a phone sheet's step has a searchable list or can fill the screen, every step has the full height (`fillsPhone`). Others follow their content and slide between steps ("change"). From 1000 px every step follows its content, but a searchable list keeps one height.
 - A layer's form with an X has one full-width button and at most a light one (Reset). The X also closes it while saving, unless its answer must be seen. A question (dialog) is for a decision that comes first and has a quiet Cancel beside its answer, both one size, without an X.
