@@ -10,7 +10,7 @@ import {addDays, addMonths, format, parseISO, startOfMonth, subDays, subMonths} 
 import {API_URL, APP_ORIGIN_HEADERS, accountsPage, expect, test} from '../../fixtures';
 import {errorReply, holdRequests, mockBankRefresh} from '../../utils/api-mocks';
 import {animationsSettled, atLargeText, boxOf, layoutShifts, unevenWords} from '../../utils/layout';
-import {themeColour} from '../../utils/panel-chart';
+import {linesUnderPin, themeColour} from '../../utils/panel-chart';
 import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 import {startMonthOn} from '../../utils/trends';
@@ -168,6 +168,7 @@ for (const {startDay, width, money = STEADY} of [
           await page.keyboard.press(key);
           await expect(label).toHaveText(/ on /);
           places.push(await boxOf(range));
+          expect(await linesUnderPin(chart), key).toBe(0);
         }
       };
       await readMonths(12);
