@@ -1,4 +1,5 @@
 ---
+import {POPOVER_LOOK} from '@/components/core/popup';
 import {Wordmark} from '@/components/core/wordmark';
 
 import {HEADER_LINKS, LOG_IN} from '../addresses';
@@ -29,12 +30,7 @@ const {name: logIn, ...toLogIn} = LOG_IN;
       <MenuButton />
     </div>
   </div>
-  <nav
-    id='site-menu'
-    popover
-    aria-label='Menu'
-    class='site-menu rounded-popover border border-rule bg-paper px-6 py-3.5 text-ink shadow-float'
-  >
+  <nav id='site-menu' popover aria-label='Menu' class={`site-menu px-6 py-3.5 ${POPOVER_LOOK}`}>
     <a class='site-link site-menu-link hidden narrow-text:flex' {...toLogIn}>
       {logIn}
     </a>

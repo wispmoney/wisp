@@ -6,6 +6,8 @@
 @source '../../../web/src/components/core/button.tsx';
 @source '../../../web/src/components/core/icon-button.tsx';
 @source '../../../web/src/components/core/icon-in-line.tsx';
+@source '../../../web/src/components/core/line-fit-copy.tsx';
+@source '../../../web/src/components/core/popup.ts';
 @source '../../../web/src/components/core/text-look.ts';
 @source '../../../web/src/components/core/wordmark.tsx';
 
@@ -21,6 +23,13 @@
   --spacing-site-home-room: clamp(3.375rem, 9vw, 8rem);
   --spacing-site-headline: 12ch;
   --spacing-site-intro: 34rem;
+  --spacing-site-footer-first: 11.8px;
+  --spacing-site-footer-link: 2.175rem;
+  --spacing-site-skip: 0.5rem;
+  --spacing-site-below-title: 1.875rem;
+  --spacing-site-above-section: 2em;
+  --spacing-site-below-section: 0.55em;
+  --spacing-site-paragraph: 1em;
   --text-site-nav: 0.935rem;
   --text-site-nav--line-height: 1.5;
   --text-site-nav--letter-spacing: var(--text-nav--letter-spacing);
@@ -39,11 +48,11 @@
   --text-site-title--font-weight: 450;
   --text-site-reading-title: 2.55rem;
   --text-site-reading-title--line-height: 1.04;
-  --text-site-reading-title--letter-spacing: -0.045em;
+  --text-site-reading-title--letter-spacing: var(--text-title--letter-spacing);
   --text-site-reading-title--font-weight: 450;
-  --text-site-section: clamp(1.95rem, 2.7vw, 2.45rem);
+  --text-site-section: clamp(1.95rem, 2.7vw, 2.55rem);
   --text-site-section--line-height: 1.15;
-  --text-site-section--letter-spacing: -0.035em;
+  --text-site-section--letter-spacing: var(--text-title--letter-spacing);
   --text-site-section--font-weight: 450;
   --text-site-reading: 1.075rem;
   --text-site-reading--line-height: 1.69;
@@ -88,12 +97,8 @@
   margin-inline: auto;
 }
 
-@utility site-pressed {
-  @apply hit-area press rounded-focus transition-[color,scale,opacity] duration-press focus-inside;
-}
-
 @utility site-link {
-  @apply site-pressed hit-side hover:text-ink;
+  @apply hit-area press rounded-focus transition-[color,scale,opacity] duration-press focus-inside hit-side hover:text-action;
 }
 
 @utility site-footer {
@@ -118,7 +123,7 @@
 @utility site-skip {
   @apply rounded-focus bg-ink px-4 py-2 text-site-nav text-paper focus-ring;
   position: absolute;
-  inset: 0.5rem auto auto 0.5rem;
+  inset: var(--spacing-site-skip) auto auto var(--spacing-site-skip);
   z-index: 1;
   &:not(:focus) {
     clip-path: inset(50%);
@@ -131,14 +136,14 @@
   @apply text-site-reading text-pretty wrap-anywhere text-ink-soft;
   h1 {
     @apply font-display text-site-reading-title text-balance text-ink;
-    margin-bottom: 1.875rem;
+    margin-bottom: var(--spacing-site-below-title);
   }
   h2 {
     @apply font-display text-site-section text-balance text-ink;
-    margin-block: 2em 0.55em;
+    margin-block: var(--spacing-site-above-section) var(--spacing-site-below-section);
   }
   p,
   li {
-    margin-bottom: 1em;
+    margin-bottom: var(--spacing-site-paragraph);
   }
 }

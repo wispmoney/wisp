@@ -141,6 +141,71 @@ for (const path of pages) {
   });
 }
 
+test('a short title shrinks to stay on one line, and breaks at full size where it would get too small', async ({
+  page,
+}) => {
+  await countVisits(page);
+  for (const {width, lines} of [
+    {width: 320, lines: 2},
+    {width: 360, lines: 1},
+    {width: 375, lines: 1},
+    {width: 390, lines: 1},
+    {width: 1000, lines: 1},
+  ]) {
+    await page.setViewportSize({width, height: 800});
+    await page.goto(MISSING);
+    const title = page.getByRole('heading', {level: 1, name: "This page doesn't exist"});
+    const shown = () =>
+      title.evaluate((element) => {
+        const heading = element as HTMLElement;
+        const {fontSize, lineHeight} = getComputedStyle(heading);
+        const words = getComputedStyle(heading.lastElementChild ?? heading).fontSize;
+        return {
+          lines: Math.round(heading.offsetHeight / parseFloat(lineHeight)),
+          isFullSize: words === fontSize,
+          isReadable: parseFloat(words) >= parseFloat(fontSize) * 0.85,
+        };
+      });
+    await expect
+      .poll(shown, `${width}px`)
+      .toEqual({lines, isFullSize: width !== 360 && width !== 375, isReadable: true});
+  }
+});
+
+test('the focus outline of every control clears its words', async ({page}) => {
+  await countVisits(page);
+  for (const path of pages) {
+    for (const width of [390, 1000]) {
+      await page.setViewportSize({width, height: 800});
+      await page.goto(path);
+      const touching = await page.locator('a[href], button:enabled').evaluateAll((controls) =>
+        (controls as HTMLElement[])
+          .filter((control) => {
+            control.closest<HTMLElement>('[popover]:not(:popover-open)')?.showPopover();
+            if (!control.checkVisibility()) return false;
+            control.focus({focusVisible: true} as FocusOptions);
+            const own = getComputedStyle(control);
+            const around = getComputedStyle(control, '::after');
+            const ring = own.outlineStyle === 'none' ? around : own;
+            const box = control.getBoundingClientRect();
+            const side = ring === own ? 0 : -parseFloat(around.left);
+            const inner = parseFloat(ring.outlineOffset);
+            const words = document.createRange();
+            words.selectNodeContents(control);
+            const {left, right} = words.getBoundingClientRect();
+            return (
+              ring.outlineStyle === 'none' ||
+              left - (box.left - side - inner) < 1 ||
+              box.right + side + inner - right < 1
+            );
+          })
+          .map((control) => control.outerHTML.slice(0, 90)),
+      );
+      expect(touching, `${path} at ${width}px`).toEqual([]);
+    }
+  }
+});
+
 test('on a phone the menu opens and closes by keyboard and by pressing outside it', async ({
   page,
 }) => {

@@ -7,11 +7,11 @@ type Props = {links: SiteLink[]};
 const {links} = Astro.props;
 ---
 
-<ul class='border-t border-rule'>
+<ul>
   {links.map(({name, ...link}) => (
     <li class='mb-0! border-b border-rule'>
       <a
-        class='site-pressed flex min-h-14.5 items-center justify-between gap-4 text-site-row hover:text-action'
+        class='site-link flex min-h-14.5 items-center justify-between gap-4 text-site-row'
         {...link}
       >
         {name}

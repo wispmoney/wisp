@@ -86,7 +86,7 @@ const VARIANTS = {
 
 const WIDTHS = {
   full: undefined,
-  content: 'w-auto px-[min(--spacing(6),6.2vw)]',
+  content: 'w-auto [a&]:w-fit px-[min(--spacing(6),6.2vw)]',
   'content-when-wide': 'wide:w-auto wide:px-6',
 } as const;
 const LABEL_LOOKS = {
@@ -226,7 +226,6 @@ export function ButtonLink({
         PRESSABLE,
         LINK_FILLS[tone],
         WIDTHS[width],
-        width === 'content' && 'w-fit',
         SIZES[size],
         className,
       )}
