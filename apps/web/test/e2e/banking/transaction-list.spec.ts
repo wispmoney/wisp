@@ -470,7 +470,8 @@ test.describe('west of UTC', () => {
     expect(requests.list.last()?.get('filter[date][to]')).toBe('2026-11-09');
     expect(requests.totals.last()?.get('filter[date][to]')).toBe('2026-11-09');
     await expect(rows).toHaveCount(2);
-    for (const n of [3, 4]) await expect(transactionRow(page, `Example Shop ${n}`).root).toBeVisible();
+    for (const n of [3, 4])
+      await expect(transactionRow(page, `Example Shop ${n}`).root).toBeVisible();
   });
 
   test('picking All time for an Until date sums all dates again in the same totals', async ({
