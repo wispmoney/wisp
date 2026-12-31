@@ -41,7 +41,6 @@
       "entry": [
         "playwright.config.ts",
         "test/*.spec.ts",
-        // Vite: config/web-app.ts puts this in place of the web app's router.
         "src/link.tsx",
       ],
       "paths": { "@/*": ["../web/src/*"] },

@@ -9,7 +9,6 @@ COPY packages/contracts/ /usr/src/packages/contracts/
 COPY apps/web/ ../web/
 COPY apps/site/ ./
 
-# apps/site/README.md, "Settings": these are the values the published image gets.
 ARG SIGN_UP_OPEN=false
 ARG BANK_SYNC_LIVE=false
 RUN ASTRO_TELEMETRY_DISABLED=1 npm run build \
