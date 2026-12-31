@@ -9,7 +9,7 @@ import {Clock} from '@core/time/clock';
 import {getApp, getSessionCookie, webOrigin} from '../../setup/e2e.setup';
 import {closeDemo, demoIds, openDemo, removeDemos, startDemo, visitor} from '../../utils/demo-utils';
 import {createOwner} from '../../utils/owner';
-import {sessionKeyPrefix} from '../../utils/redis-hold';
+import {holdRedisCommand, sessionKeyPrefix} from '../../utils/redis-hold';
 import {LIST, reportReader} from '../../utils/report-utils';
 
 const TODAY = '2027-05-19';
@@ -26,6 +26,8 @@ describe('Starting a demo', () => {
 		await closeDemo();
 	});
 
+	const sessionKeyOf = (cookie: string | undefined) =>
+		`${sessionKeyPrefix()}${decodeURIComponent(cookie!).match(/s:([^.]+)/)![1]}`;
 	const newestRows = async (agent: TestAgent, asOf = TODAY) =>
 		(
 			await reportReader(agent).get<ScopedBankTransactionsResponse>(LIST, {
@@ -65,11 +67,27 @@ describe('Starting a demo', () => {
 		expect(cookie).not.toMatch(/expires|max-age/i);
 
 		const redis = getApp().get<Redis>(REDIS);
-		const sessionId = decodeURIComponent(cookie!).match(/s:([^.]+)/)![1];
-		const secondsLeft = () => redis.ttl(`${sessionKeyPrefix()}${sessionId}`);
+		const secondsLeft = () => redis.ttl(sessionKeyOf(cookie));
 		expect(await secondsLeft()).toBeGreaterThan(3600);
 		await agent.get('/accounts/me').expect(200);
 		expect(await secondsLeft()).toBeGreaterThan(3600);
+	});
+
+	it('leaves a login ended while a request of it was still running ended', async () => {
+		const agent = visitor();
+		const key = sessionKeyOf(getSessionCookie(await agent.post('/demo').send({}).expect(200)));
+		const redis = getApp().get<Redis>(REDIS);
+		const stored = JSON.parse((await redis.get(key))!) as {metadata: {lastSeenAt: string}};
+		stored.metadata.lastSeenAt = '2026-01-01T00:00:00.000Z';
+		await redis.set(key, JSON.stringify(stored), 'EX', 3600);
+
+		const save = holdRedisCommand('set', ([name]) => name === key);
+		const inFlight = agent.get('/accounts/me').then(({status}) => status);
+		await save.reached;
+		await redis.del(key);
+		save.release();
+		await inFlight;
+		expect(await redis.exists(key)).toBe(0);
 	});
 
 	it('starts only from a request the web app sends', async () => {

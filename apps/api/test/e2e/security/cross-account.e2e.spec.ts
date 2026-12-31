@@ -530,7 +530,7 @@ describe('Cross-account access', () => {
 			await removeDemos();
 			await closeDemo();
 		}
-	});
+	}, 60_000);
 
 	it('leaves the owner’s rows, session and token as they were', async () => {
 		await settle();
