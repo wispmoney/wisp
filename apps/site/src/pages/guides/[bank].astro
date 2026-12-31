@@ -3,11 +3,10 @@ import {type Bank, type BankExportPlace, bankShortName} from '@wisp/contracts';
 import {SYNC_LIST_SHOWN} from 'astro:env/server';
 import {ArrowDownToLine} from 'lucide-react';
 
-import {TextLink} from '@/components/core/button';
 import {NumberedSteps} from '@/components/core/numbered-steps';
 
 import {TESTED_BANKS, placeAddress, placeName} from '../../banks/guides';
-import {BackTo, OtherSite} from '../../components/guide-links';
+import {BackTo, OtherSite, ToFinder} from '../../components/guide-links';
 import {PlusButton, SignUpButton} from '../../components/open-app';
 import OwnersLine from '../../components/owners-line.astro';
 import Reading from '../../layouts/reading.astro';
@@ -83,7 +82,7 @@ const formats = bank.formats
   </p>
   {SYNC_LIST_SHOWN && (
     <p>
-      <TextLink to='/guides#finder'>See whether your bank is listed</TextLink>
+      <ToFinder name='See whether your bank is listed' />
     </p>
   )}
   <PlusButton source='guide' />

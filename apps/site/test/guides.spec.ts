@@ -134,7 +134,7 @@ test('while the list loads the finder says so, and a failed list can be tried ag
 
 test('every tested bank has a guide with its own title and all its steps, and no other bank has one', async ({
   request,
-}) => {
+}, {project}) => {
   const titles = new Set<string>();
   for (const bank of TESTED) {
     const response = await request.get(`/guides/${bank.id}`);
@@ -149,6 +149,10 @@ test('every tested bank has a guide with its own title and all its steps, and no
     for (const words of [...website, ...app, ...either, ...unstated, file, bankShortName(bank)])
       expect(text, bank.id).toContain(words);
     expect(text.includes('menu may differ'), bank.id).toBe(bank.exportSteps.unconfirmed === true);
+    expect(text, bank.id).not.toContain('[object');
+    expect(/href="\/guides#finder"[^>]*>See whether your bank is listed</.test(text), bank.id).toBe(
+      project.name !== 'unlisted',
+    );
     titles.add(/<title>(.*?)<\/title>/.exec(text)![1]!);
   }
   expect(titles.size).toBe(TESTED.length);
