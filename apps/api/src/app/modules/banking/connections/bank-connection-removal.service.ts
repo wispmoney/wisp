@@ -20,6 +20,7 @@ import {
 import {DerivedDataRefreshService} from '../derived-data-refresh.service';
 import {connectionError, connectionNotFound} from '../errors/banking.error';
 import {ownedBankAccountSql} from '../owned-rows-sql';
+import {BalanceStretchService} from '../reports/balance-stretch.service';
 import {BankingConnectionLockService} from '../sync/banking-connection-lock.service';
 import {ImportedRowRecordsRegistry} from '../transactions/imported-row-records';
 import {releaseLockSafely, safeErrorCode} from './bank-connection.utils';
@@ -56,6 +57,7 @@ export class BankConnectionRemovalService {
 		private readonly fileAccountBalanceService: FileAccountBalanceService,
 		private readonly derivedDataRefresh: DerivedDataRefreshService,
 		private readonly importedRowRecords: ImportedRowRecordsRegistry,
+		private readonly balanceStretches: BalanceStretchService,
 	) {}
 
 	async removeConnection(
@@ -181,12 +183,18 @@ export class BankConnectionRemovalService {
 			where: {bankConnection: {id: fileConnection.id}},
 		});
 		const takenIds = new Set(fileAccounts.map(({providerAccountId}) => providerAccountId));
+		const periodsByAccount = await this.balanceStretches.findPeriodsOnceRemoved(manager, owner, connection.id);
 		for (const account of accounts) {
 			const iban = account.iban?.replace(/\s+/g, '').toUpperCase();
 			const fileId = iban ? fileAccountProviderId(iban, account.currency) : null;
 			const providerAccountId = fileId && !takenIds.has(fileId) ? fileId : account.providerAccountId;
 			takenIds.add(providerAccountId);
-			const reported = account.currentBalanceAmount !== null && account.balanceUpdatedAt !== null;
+			const {currentBalanceAmount: amount, balanceUpdatedAt} = account;
+			const shown =
+				amount !== null && balanceUpdatedAt !== null
+					? {amount, day: dateInTimeZone(balanceUpdatedAt, owner.timeZone)}
+					: null;
+			const periods = periodsByAccount.get(account.id) ?? [];
 			await bankAccountRepository
 				.createQueryBuilder()
 				.update()
@@ -194,8 +202,9 @@ export class BankConnectionRemovalService {
 					bankConnection: {id: fileConnection.id},
 					providerAccountId,
 					...namedBank(connection.aspspName),
-					statedBalanceAmount: reported ? account.currentBalanceAmount : null,
-					statedBalanceDate: reported ? dateInTimeZone(account.balanceUpdatedAt!, owner.timeZone) : null,
+					removedBankPeriods: periods.length > 0 ? periods : null,
+					statedBalanceAmount: shown && shown.amount,
+					statedBalanceDate: shown && shown.day,
 				})
 				.where('"id" = :id', {id: account.id})
 				.andWhere('"bankConnectionId" = :connectionId', {connectionId: connection.id})

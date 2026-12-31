@@ -9,6 +9,7 @@ import {IsNull} from 'typeorm';
 
 import {dateInTimeZone} from '@core/time/app-time-zone';
 
+import {camt053, statementOf} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e} from '../../setup/e2e.setup';
 import {expectValidationMessage} from '../../utils/auth-utils';
 import {
@@ -20,7 +21,13 @@ import {
 	resolveRow,
 	setBalance,
 } from '../../utils/bank-import-data';
-import {ARCHIVE, ARCHIVE_ROWS, CAMT_FILES, exampleStatement} from '../../utils/bank-import-files';
+import {
+	ARCHIVE,
+	ARCHIVE_ROWS,
+	CAMT_FILES,
+	exampleStatement,
+	fileWithRunningBalance,
+} from '../../utils/bank-import-files';
 import {importFile, importFiles} from '../../utils/import-utils';
 import {createOwner} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
@@ -36,6 +43,26 @@ describe('Imported account balances', () => {
 			.expect(200);
 		return (trend.body as BankBalanceTrend).periods.map(({end, total}) => [end, total]);
 	}
+
+	it('goes on from a statement’s closing balance when a later file of that day brings a payment and its running balance', async () => {
+		const {agent} = await createOwner();
+		const statement = statementOf({
+			opens: ['2026-03-01', '900.00'],
+			closes: ['2026-03-04', '870.00'],
+			rows: [['2026-03-04', '-30.00']],
+		});
+		const {body} = await importFile(agent, Buffer.from(camt053([statement])));
+		const [{id: accountId}] = (body as BankImportSummary).accounts;
+		expect(await balanceFields(accountId)).toMatchObject({currentBalanceAmount: '870.00000000'});
+
+		const later = await importFile(agent, fileWithRunningBalance(870, [['2026-03-04', 20]]));
+
+		expect(await balanceFields(accountId)).toMatchObject({currentBalanceAmount: '890.00000000'});
+		expect(await marchBalances(agent)).toContainEqual(['2026-03-04', '890.00']);
+
+		await removeImport(agent, later.body.id);
+		expect(await balanceFields(accountId)).toMatchObject({currentBalanceAmount: '870.00000000'});
+	});
 
 	it("gives an imported-files account the last closing balance its statements state, which the balance trend's history follows through the last day they cover", async () => {
 		const {agent} = await createOwner();

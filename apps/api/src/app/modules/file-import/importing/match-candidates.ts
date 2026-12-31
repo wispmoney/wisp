@@ -3,6 +3,7 @@ import {Between, EntityManager, FindOperator} from 'typeorm';
 import {addDays} from '@core/time/days';
 import {Account} from '@modules/account/account.entity';
 import {BankAccount} from '@modules/banking/bank-account.entity';
+import {isPendingStatus} from '@modules/banking/bank-transaction-row-rules';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {
 	MATCH_WINDOW_DAYS,
@@ -29,13 +30,15 @@ export type StoredMatchRow = Pick<
 	| 'statementNumbering'
 >;
 
+export type StoredCandidate = MatchExistingRow & {isPending: boolean};
+
 export async function findMatchCandidates(
 	manager: EntityManager,
 	ownerId: Account['id'],
 	bankAccountId: BankAccount['id'],
 	rows: readonly NormalizedRow[],
 	numbering: string | null = null,
-): Promise<MatchExistingRow[]> {
+): Promise<StoredCandidate[]> {
 	const window = matchWindow(rows);
 	if (!window) return [];
 	const existing = await manager.getRepository(BankTransaction).find({
@@ -53,6 +56,7 @@ export async function findMatchCandidates(
 			createdAt: true,
 			importId: true,
 			statementNumbering: true,
+			transactionStatus: true,
 		},
 		where: window.where.map((dates) => ({
 			bankAccountId,
@@ -66,7 +70,7 @@ export async function findMatchCandidates(
 	return existing
 		.map((row, rank) => ({...row, createdAt: new Date(rank)}))
 		.filter(window.contains)
-		.map((row) => toMatchCandidate(row, numbering));
+		.map((row) => ({...toMatchCandidate(row, numbering), isPending: isPendingStatus(row.transactionStatus)}));
 }
 
 type MatchWindow = {

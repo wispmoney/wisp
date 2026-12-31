@@ -19,7 +19,17 @@ export type AccountRecordsCopy = {
 	rows: unknown[];
 };
 
-export type StatementClosingBalance = {date: string; amount: string};
+// apps/api/docs/totals-and-reports.md, "Balances over time": a payment the bank left pending is booked on the day a file lists it.
+export type PendingPaymentInFile = {transactionId: BankTransaction['id']; bookedOn: string};
+
+export type ListedPendingPayment = {
+	amount: string;
+	bookedOn: string;
+	balanceAfter: string | null;
+	importedAt: string;
+};
+
+export type StatementClosingBalance = {date: string; amount: string; importedAt: string; isComplete: boolean};
 
 export type AccountImportCoverage = {
 	bankAccountId: BankAccount['id'];
@@ -29,14 +39,18 @@ export type AccountImportCoverage = {
 	olderFrom: string | null;
 };
 
-export type BankBalanceUse = 'restarts' | 'confirms';
+export type BalanceUse = 'restarts' | 'confirms';
+
+// apps/api/docs/totals-and-reports.md, "Balances over time": the pending payments a balance holds are all of them, none, or those a statement's proof takes.
+export type HeldPending = 'all' | readonly string[];
 
 export type CoveredPeriod = {
 	from: string;
 	through: string;
 	firstPayment: string | null;
 	opening: string | null;
-	stated: {day: string; amount: string; byBank?: BankBalanceUse} | null;
+	importedAt?: string;
+	stated: {day: string; amount: string; use?: BalanceUse; holds: HeldPending | 'as proven'} | null;
 };
 
 export type StatementCoverage = CoveredPeriod & {bankAccountId: BankAccount['id']};
@@ -71,8 +85,24 @@ export interface ImportedRowRecords {
 		ownerId: Account['id'],
 		bankAccountId: BankAccount['id'],
 	): Promise<StatementClosingBalance | null>;
+	findBalanceImportTime(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		stated: {bankAccountId: BankAccount['id']; day: string},
+	): Promise<string | undefined>;
+	findAmountImportedAfter(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		added: {bankAccountId: BankAccount['id']; day: string; after: string},
+	): Promise<string>;
 	findImportCoverage(manager: EntityManager, ownerId: Account['id']): Promise<AccountImportCoverage[]>;
 	findStatementCoverage(manager: EntityManager, ownerId: Account['id']): Promise<StatementCoverage[]>;
+	findPendingInFiles(manager: EntityManager, ownerId: Account['id']): Promise<PendingPaymentInFile[]>;
+	findListedPending(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		bankAccountId: BankAccount['id'],
+	): Promise<ListedPendingPayment[]>;
 	findAccountsWithClosingBalances(
 		manager: EntityManager,
 		ownerId: Account['id'],
