@@ -61,11 +61,13 @@ export class EmailUtils {
 			expect(header['References']).toEqual([expect.stringMatching(/^<[^<>\s]+@[^<>\s]+>$/)]);
 			expect(header['Auto-Submitted']).toEqual(['auto-generated']);
 			expect(header['X-Auto-Response-Suppress']).toEqual(['OOF, AutoReply']);
+			expect(header).not.toHaveProperty('List-Unsubscribe');
+			expect(header).not.toHaveProperty('List-Unsubscribe-Post');
 		}
 		expect(new Set(headers.map((header) => header['References'][0])).size).toBe(messages.length);
 	}
 
-	private static async headersOf(message: {ID: string}, apiUrl: string) {
+	static async headersOf(message: {ID: string}, apiUrl: string) {
 		const res = await fetch(`${apiUrl}/api/v1/message/${message.ID}/headers`);
 		return (await res.json()) as Record<string, string[]>;
 	}

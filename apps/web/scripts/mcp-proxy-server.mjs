@@ -35,6 +35,14 @@ const server = createServer((request, response) => {
     });
     return;
   }
+  if (
+    request.method === 'POST' &&
+    (request.url === '/import-reminders/unsubscribe' ||
+      request.url.startsWith('/import-reminders/one-click-unsubscribe/'))
+  ) {
+    response.writeHead(204).end();
+    return;
+  }
   let body = '';
   request.on('data', (chunk) => (body += chunk));
   request.on('end', () => {

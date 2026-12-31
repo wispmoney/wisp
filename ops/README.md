@@ -132,7 +132,8 @@ Email goes through Scaleway Transactional Email, authenticated, with STARTTLS re
 - Every email comes from `EMAIL_FROM` in `/etc/wisp/production.env`. Unset, the sender is `"Wisp" <no-reply@localhost>`.
 - Replies go to `EMAIL_REPLY_TO`, set in `production.compose.yml`. Unset or empty, emails have no Reply-To.
 - The header image is `apps/web/public/email-header.png`, one transparent file for light and dark; emails already sent keep loading it from its address. The footer links to `/help#official-addresses`. Both are at the address in `WEB_BASE_URL`.
-- `apps/web/public/bimi-logo.svg` is the sender logo (BIMI), the square app icon in the SVG Tiny PS format BIMI needs. A `default._bimi` DNS record on the sending domain names its address on the production web app. Mail apps that accept BIMI without a certificate can show it beside the sender. Gmail and Apple Mail also need a VMC or CMC certificate, which Wisp doesn't have. The web image probe checks the file's format.
+- Mail apps offer their own unsubscribe button on an import reminder only when the email's DKIM signature, which Scaleway adds, lists `List-Unsubscribe` and `List-Unsubscribe-Post` in `h=`.
+- `apps/web/public/bimi-logo.svg` is the sender logo (BIMI), the square app icon in the SVG Tiny PS format BIMI needs. A `default._bimi` DNS record on the sending domain names its address on the production web app. Mail apps that accept BIMI can show it beside the sender, Gmail and Apple Mail only with a VMC or CMC certificate, which Wisp doesn't have. The web image probe checks the file's format.
 
 ### Claude categorization
 
@@ -211,6 +212,8 @@ Every production container runs with `no-new-privileges` and drops all Linux cap
 ### Logs
 
 Containers log to the host journal (`production.compose.yml`). Web's access log holds client IP addresses, so `sudo ops/install.sh production` installs `ops/journald/wisp.conf` (30 days, host-wide) and restarts journald when it changed; recreate services to switch their driver.
+
+The address a mail app's unsubscribe button calls holds the code that turns the reminder off, so no log keeps it: web's Nginx logs neither requests to it nor their errors, and Caddy, which logs only failed requests, writes `REDACTED` in the code's place. `test-caddy-logs.sh` and the web security-headers probe check this.
 
 ### Read-only database access
 
