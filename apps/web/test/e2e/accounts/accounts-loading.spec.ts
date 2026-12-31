@@ -5,12 +5,13 @@ import {format, subMonths} from 'date-fns';
 import {API_URL, accountsPage, expect, test} from '../../fixtures';
 import {holdRequests, mockBankRefresh, routeBankConnectionsApi} from '../../utils/api-mocks';
 import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {exampleNlIban} from '../../utils/statement-files';
 
 const BANK = 'Example Bank';
 const checking: TestBankAccountInput = {
   name: 'Example Checking',
   cashAccountType: 'CACC',
-  maskedIdentifier: 'NL** **** **** 1234',
+  iban: exampleNlIban(1234),
 };
 
 test.use({serviceWorkers: 'block'});

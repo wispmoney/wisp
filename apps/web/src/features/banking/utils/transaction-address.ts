@@ -4,9 +4,7 @@ import {
   type BankTransactionCashFlowFilterValue,
   queryDecoded,
 } from '@wisp/contracts';
-import {z} from 'zod';
-
-import {localDate} from '@/utils/month';
+import type {z} from 'zod';
 
 import {
   type BankTransactionSearchParams,
@@ -19,24 +17,8 @@ import {isFilterSet} from './drill-filters';
 type LinkFilter = z.output<typeof bankTransactionLinkFilterSchema>;
 
 const linkFilter = queryDecoded(bankTransactionLinkFilterSchema);
-const moment = z.iso.datetime({offset: true});
 
 const numberAsText = (value: unknown) => (typeof value === 'number' ? String(value) : value);
-
-const momentAsLocalDay = (value: unknown) => {
-  const read = moment.safeParse(value);
-  return read.success ? localDate(new Date(read.data)) : value;
-};
-
-const asWrittenNow = (value: unknown) =>
-  value && typeof value === 'object' && !Array.isArray(value)
-    ? Object.fromEntries(
-        Object.entries(value).map(([end, bound]: [string, unknown]) => [
-          end,
-          momentAsLocalDay(numberAsText(bound)),
-        ]),
-      )
-    : numberAsText(value);
 
 function validPart<K extends keyof LinkFilter>(key: K, value: unknown): LinkFilter[K] {
   const read = (part: unknown) => linkFilter.safeParse({[key]: part}).data?.[key];
@@ -69,16 +51,16 @@ export function readBankTransactionSearch(
   address: Record<string, unknown>,
 ): BankTransactionSearchParams {
   const parts = bankTransactionLinkFilterSchema.keyof().options.map((key) => {
-    const part = validPart(key, asWrittenNow(address[key]));
+    const part = validPart(key, numberAsText(address[key]));
     return [key, isFilterSet(part) ? part : undefined];
   });
-  const {needsAttention, uncategorized, cashFlows, baseAmount, ...filters} =
-    bankTransactionLinkFilterSchema.parse(Object.fromEntries(parts));
+  const {cashFlows, baseAmount, ...filters} = bankTransactionLinkFilterSchema.parse(
+    Object.fromEntries(parts),
+  );
   return {
     ...filters,
     baseAmount: baseAmount === 'MISSING' ? baseAmount : undefined,
     cashFlows: cashFlows && withInternalMovementsAsOne(cashFlows),
-    uncategorized: uncategorized ?? needsAttention,
     ...bankTransactionPageSearchSchema.parse(address),
   };
 }

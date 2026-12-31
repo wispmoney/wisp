@@ -105,7 +105,7 @@ describe('Bank import account questions', () => {
 		} = await storeBankData(agent, {
 			bankName: 'Revolut',
 			accounts: [
-				syncedRevolut({alias: 'Example spending', cashAccountType: 'CACC', maskedIdentifier: '*4300'}),
+				syncedRevolut({alias: 'Example spending', cashAccountType: 'CACC', iban: OTHER_EXAMPLE_IBAN}),
 				{name: 'Example closed EUR', isActive: false},
 			],
 		});
@@ -137,7 +137,7 @@ describe('Bank import account questions', () => {
 							details: 'Example details',
 							alias: 'Example spending',
 							cashAccountType: 'CACC',
-							maskedIdentifier: '*4300',
+							maskedIdentifier: 'DE** **** **** 3000',
 							currency: 'EUR',
 							bankName: 'Revolut',
 							imported: false,
@@ -148,7 +148,7 @@ describe('Bank import account questions', () => {
 							details: null,
 							alias: null,
 							cashAccountType: null,
-							maskedIdentifier: null,
+							maskedIdentifier: 'NL** **** **** 4300',
 							currency: 'EUR',
 							bankName: 'Unknown bank',
 							imported: true,

@@ -40,6 +40,7 @@ import {
   storeTheme,
 } from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
+import {exampleNlIban} from '../../utils/statement-files';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const BANK = 'Example Bank';
@@ -53,13 +54,13 @@ const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 const checking: TestBankAccountInput = {
   name: 'Example Checking',
   cashAccountType: 'CACC',
-  maskedIdentifier: 'NL** **** **** 1234',
+  iban: exampleNlIban(1234),
   balance: '1234.56',
 };
 const savings: TestBankAccountInput = {
   name: 'Example Savings',
   cashAccountType: 'SVGS',
-  maskedIdentifier: 'NL** **** **** 5678',
+  iban: exampleNlIban(5678),
   balance: '100.44',
 };
 const bank = (request: Partial<TestBankDataRequest> = {}): TestBankDataRequest => ({
@@ -436,7 +437,7 @@ test('returns to the installed app after bank authorization', async ({
   bankData,
 }) => {
   await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', [
-    {name: BANK, country: 'NL', logoUrl: 'https://enablebanking.com/brands/NL/Example-Bank/'},
+    {name: BANK, country: 'NL'},
   ]);
   await page.goto('/accounts');
   const authorizationUrl = 'https://bank.example.test/mock-bank-authorization';

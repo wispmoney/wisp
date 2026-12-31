@@ -94,19 +94,16 @@ describe('Connecting a bank', () => {
 			{
 				name: 'Nordea',
 				country: 'FI',
-				logoUrl: 'https://enablebanking.com/brands/FI/Nordea/',
 				logo: {metadataUrl: '/bank-connections/aspsps/logos/FI/Tm9yZGVh'},
 			},
 			{
 				name: 'ABN AMRO',
 				country: 'NL',
-				logoUrl: 'https://enablebanking.com/brands/NL/ABN-AMRO/',
 				logo: {metadataUrl: '/bank-connections/aspsps/logos/NL/QUJOIEFNUk8'},
 			},
 			{
 				name: 'Revolut',
 				country: 'NL',
-				logoUrl: 'https://enablebanking.com/brands/NL/Revolut/',
 				logo: {metadataUrl: '/bank-connections/aspsps/logos/NL/UmV2b2x1dA'},
 			},
 		]);

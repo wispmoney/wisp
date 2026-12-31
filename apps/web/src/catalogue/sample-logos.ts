@@ -20,3 +20,7 @@ const SAMPLE_LOGOS = {
 
 export type SampleLogo = keyof typeof SAMPLE_LOGOS;
 export const sampleLogoUrl = (name: SampleLogo) => `data:image/png;base64,${SAMPLE_LOGOS[name]}`;
+
+export const SAMPLE_BANK_LOGO = {metadataUrl: 'sample-bank-logo'};
+export const SAMPLE_BANK_LOGO_URL =
+  'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 40"><rect width="160" height="40"/></svg>';

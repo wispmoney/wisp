@@ -103,13 +103,13 @@ describe('Own transfers in the transaction list', () => {
 		const {agent, revolut, outgoing, incoming, gift} = await createTransferOwner();
 		const list = async (query: object) => (await agent.get(LIST).query(query).expect(200)).body;
 
-		const filtered = await list({'filter[financialEventTypes][]': 'OWN_TRANSFER'});
+		const filtered = await list({'filter[cashFlows][]': 'OWN_TRANSFER'});
 		expect(filtered.total).toBe(2);
 		expect(filtered.transactions).toEqual(
 			expect.arrayContaining([pairOf(outgoing, incoming), pairOf(incoming, outgoing)]),
 		);
 		const combined = await list({
-			'filter[financialEventTypes][]': ['OWN_TRANSFER', 'CURRENCY_EXCHANGE'],
+			'filter[cashFlows][]': ['OWN_TRANSFER', 'CURRENCY_EXCHANGE'],
 			'filter[bankAccountIds][]': revolut.bankAccountId,
 		});
 		expect(combined.transactions.map(({id}: BankTransaction) => id)).toEqual([incoming]);
