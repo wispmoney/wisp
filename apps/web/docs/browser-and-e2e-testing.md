@@ -20,7 +20,7 @@ A mocked spec is a UI integration test, not full-stack coverage: report it separ
 
 Tests sign up their own accounts and can run in parallel. CI runs one worker per shard, as two slowed tests without saving time. Tests share Mailpit, which `EmailUtils` reads by recipient and never empties. A test must not change stack-wide state (operator settings, the sign-up limit); mock it instead.
 
-Playwright deals tests to the shards by count, in path order, and cuts a file only between tests in parallel mode. Many slow tests in one folder therefore fill one shard: when a shard nears its limit, compare the shards' times and move a slow group to the folder of a quicker one.
+CI divides whole spec files over its shards by measured time: `docs/ci-and-images.md`, "Dividing the browser tests".
 
 ## Choosing what to run locally
 
