@@ -1,0 +1,94 @@
+---
+import {type Bank, type BankExportPlace, bankShortName} from '@wisp/contracts';
+import {SYNC_LIST_SHOWN} from 'astro:env/server';
+import {ArrowDownToLine} from 'lucide-react';
+
+import {InlineAnchor} from '@/components/core/button';
+import {NumberedSteps} from '@/components/core/numbered-steps';
+
+import {TESTED_BANKS, placeAddress, placeName} from '../../banks/guides';
+import {BackTo, OtherSite} from '../../components/guide-links';
+import {PlusButton, SignUpButton} from '../../components/open-app';
+import OwnersLine from '../../components/owners-line.astro';
+import Reading from '../../layouts/reading.astro';
+
+export const getStaticPaths = () =>
+  TESTED_BANKS.map((bank) => ({params: {bank: bank.id}, props: {bank}}));
+
+const ROUTES: [BankExportPlace, string][] = [
+  ['website', 'On a computer'],
+  ['either', 'On a computer or in the app'],
+  ['unstated', 'Download the file'],
+  ['app', 'In the app'],
+];
+const FORMAT_NAMES: Partial<Record<Bank['formats'][number], string>> = {
+  abnAmroTxt: 'TXT',
+  camt053: 'CAMT.053',
+  mt940: 'MT940',
+  ofx: 'OFX',
+};
+
+const {bank} = Astro.props;
+const {file, address, unconfirmed} = bank.exportSteps;
+const name = bankShortName(bank);
+const place = placeName(bank.country);
+const heading = `Download a statement from ${name}`;
+const routes = ROUTES.flatMap(([route, title]) => {
+  const steps = bank.exportSteps[route];
+  return steps ? [{route, title, steps}] : [];
+});
+const formats = bank.formats
+  .flatMap((format) => FORMAT_NAMES[format] ?? [])
+  .filter((format) => !file.includes(format));
+---
+
+<Reading
+  title={bank.country === null ? heading : `${heading} · ${place}`}
+  description={`How to download a statement from ${name}${bank.country === null ? '' : ` in ${place}`} and add it to Wisp. File to choose: ${file}.`}
+  {heading}
+>
+  <BackTo slot='above' to={placeAddress(bank.country)} name={place} />
+  <div class='file-to-choose'>
+    <ArrowDownToLine aria-hidden='true' className='size-6.5 shrink-0 icon-stroke' />
+    <div class='min-w-0'>
+      <span class='block text-copy text-ink-quiet'>File to choose</span>
+      <strong class='block text-site-row text-ink'>{file}</strong>
+    </div>
+  </div>
+  {unconfirmed && <p>These are general steps. The names in {name}'s menu may differ.</p>}
+  {routes.map(({route, title, steps}) => (
+    <section>
+      <h2>{title}</h2>
+      <div class='reading-own'>
+        <NumberedSteps look='reading' label={title} steps={steps} />
+      </div>
+      {address && route !== 'app' && <OtherSite to={address} name={`Open ${name}'s website`} />}
+    </section>
+  ))}
+  {formats.length > 0 && (
+    <p class='mt-6'>
+      Wisp also reads {new Intl.ListFormat('en-GB').format(formats)} files from {name}.
+    </p>
+  )}
+  <h2>Next in Wisp</h2>
+  <p>
+    Choose "Add a statement", find {name} and add the file. Check the accounts and amounts, then
+    import the transactions. Add a newer statement when you want the payments since then.
+  </p>
+  <SignUpButton source='guide' />
+  <h2>Bank sync instead</h2>
+  <p>
+    With Plus, Wisp reads new transactions from your bank without a file, where your bank and
+    account support it.
+    {SYNC_LIST_SHOWN && (
+      <>
+        {' '}
+        <InlineAnchor href='/guides#finder'>See whether your bank is listed</InlineAnchor>.
+      </>
+    )}
+  </p>
+  <PlusButton source='guide' />
+  <div class='mt-12'>
+    <OwnersLine />
+  </div>
+</Reading>

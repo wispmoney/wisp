@@ -4,12 +4,32 @@
 
 @source not '../../../web/src';
 @source '../../../web/src/components/core/button.tsx';
+@source '../../../web/src/components/core/choice.tsx';
+@source '../../../web/src/components/core/empty-text.tsx';
+@source '../../../web/src/components/core/failed-load.tsx';
+@source '../../../web/src/components/core/field.tsx';
+@source '../../../web/src/components/core/gives-way.tsx';
 @source '../../../web/src/components/core/icon-button.tsx';
 @source '../../../web/src/components/core/icon-in-line.tsx';
+@source '../../../web/src/components/core/layer.tsx';
+@source '../../../web/src/components/core/line-bone.tsx';
 @source '../../../web/src/components/core/line-fit-copy.tsx';
+@source '../../../web/src/components/core/list-room.tsx';
+@source '../../../web/src/components/core/mark.tsx';
+@source '../../../web/src/components/core/menu.tsx';
+@source '../../../web/src/components/core/no-matches.tsx';
+@source '../../../web/src/components/core/numbered-steps.tsx';
+@source '../../../web/src/components/core/pinned-search.ts';
+@source '../../../web/src/components/core/popup-content.tsx';
 @source '../../../web/src/components/core/popup.ts';
+@source '../../../web/src/components/core/scroll-area.tsx';
+@source '../../../web/src/components/core/scroll-edge.tsx';
+@source '../../../web/src/components/core/search-list.tsx';
+@source '../../../web/src/components/core/select-field.tsx';
 @source '../../../web/src/components/core/text-look.ts';
 @source '../../../web/src/components/core/wordmark.tsx';
+@source '../../../web/src/features/banking/components/bank-mark-face.tsx';
+@source '../../../web/src/features/banking/components/country-flag.tsx';
 
 @theme {
   --spacing-site-header: max(4.5rem, 72px);
@@ -30,6 +50,11 @@
   --spacing-site-above-section: 2em;
   --spacing-site-below-section: 0.55em;
   --spacing-site-paragraph: 1em;
+  --spacing-site-finder-line: 3.4375rem;
+  --spacing-site-finder-row: 4.875rem;
+  --spacing-site-finder-country: 13.625rem;
+  --radius-site-card: 22px;
+  --shadow-site-card: 0 12px 50px #11091c0b;
   --text-site-nav: 0.935rem;
   --text-site-nav--line-height: 1.5;
   --text-site-nav--letter-spacing: var(--text-nav--letter-spacing);
@@ -134,6 +159,9 @@
   max-width: var(--spacing-site-reading);
   padding-block: var(--spacing-site-reading-top) var(--spacing-site-reading-bottom);
   @apply text-site-reading text-pretty wrap-anywhere text-ink-soft;
+  & > [data-variant='text']:first-child {
+    margin-bottom: --spacing(4);
+  }
   h1 {
     @apply font-display text-site-reading-title text-balance text-ink;
     margin-bottom: var(--spacing-site-below-title);
@@ -142,8 +170,95 @@
     @apply font-display text-site-section text-balance text-ink;
     margin-block: var(--spacing-site-above-section) var(--spacing-site-below-section);
   }
-  p,
-  li {
+  :is(p, li):not(.reading-own *) {
     margin-bottom: var(--spacing-site-paragraph);
   }
+}
+
+@utility site-two-columns {
+  @media (width > 720px) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: --spacing(7.5);
+  }
+}
+
+@utility finder-card {
+  container: finder / inline-size;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-site-card);
+  box-shadow: var(--shadow-site-card);
+  padding: --spacing(4) --spacing(4) --spacing(1);
+  @media (width > 720px) {
+    padding: --spacing(6) --spacing(7) --spacing(2);
+  }
+}
+
+@utility finder-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: --spacing(3);
+  @container finder (width >= 30rem) {
+    grid-template-columns: minmax(0, 1fr) var(--spacing-site-finder-country);
+  }
+}
+
+@utility finder-row {
+  display: grid;
+  gap: --spacing(1) --spacing(3);
+  align-items: center;
+  @container finder (width >= 30rem) {
+    grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, 1.1fr);
+    &:is(li) {
+      min-height: var(--spacing-site-finder-row);
+    }
+    &[data-sync='hidden'] {
+      grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+    }
+  }
+}
+
+@utility finder-heads {
+  @container finder (width < 30rem) {
+    display: none;
+  }
+}
+
+@utility finder-answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: --spacing(4);
+  min-width: 0;
+  @container finder (width < 30rem) {
+    min-height: --spacing(7);
+    &:has(a) {
+      min-height: var(--spacing-touch);
+    }
+  }
+}
+
+@utility finder-label {
+  @container finder (width >= 30rem) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@utility finder-note {
+  display: flex;
+  gap: --spacing(2.5);
+  margin: --spacing(5.5) --spacing(1) --spacing(3);
+}
+
+@utility file-to-choose {
+  @apply flex items-center rounded-input bg-surface text-ink-soft;
+  gap: --spacing(4.25);
+  padding: --spacing(5) --spacing(6);
+  margin-bottom: --spacing(5);
 }

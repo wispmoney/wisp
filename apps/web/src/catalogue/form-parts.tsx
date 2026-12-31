@@ -623,6 +623,22 @@ function IconSelect() {
   );
 }
 
+function BarSelect() {
+  const [country, setCountry] = useState('NL');
+  return (
+    <div data-sample='select-field-bar'>
+      <SelectField
+        look='bar'
+        label='Country of the examples'
+        value={country}
+        onValueChange={setCountry}
+        options={COUNTRIES}
+        search={{label: 'Search countries', what: 'country'}}
+      />
+    </div>
+  );
+}
+
 function SavingSelect() {
   const [currency, setCurrency] = useState('NOK');
   const [saving, setSaving] = useState(false);
@@ -658,6 +674,9 @@ function SelectParts() {
       </Specimen>
       <Specimen state='Many options, saved at once'>
         <SavingSelect />
+      </Specimen>
+      <Specimen state='Beside a large search field, with the mark of what is chosen'>
+        <BarSelect />
       </Specimen>
       <Specimen state='Nothing chosen'>
         <div data-sample='select-field-empty'>

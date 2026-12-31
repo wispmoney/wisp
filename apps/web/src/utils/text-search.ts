@@ -1,12 +1,12 @@
-const fold = (value: string) =>
+export const folded = (value: string) =>
   value
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase();
 
 export function matchesSearch(text: string, query: string) {
-  return fold(text).includes(fold(query.trim()));
+  return folded(text).includes(folded(query.trim()));
 }
 
 export const matchesWordStart = (text: string, query: string) =>
-  ` ${fold(text)}`.includes(` ${fold(query.trim())}`);
+  ` ${folded(text)}`.includes(` ${folded(query.trim())}`);

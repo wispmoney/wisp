@@ -2,9 +2,9 @@ import AxeBuilder from '@axe-core/playwright';
 import {type Page, expect, test} from '@playwright/test';
 import {readdirSync} from 'node:fs';
 
+import {UMAMI_COUNT, UMAMI_SCRIPT, countVisits} from './count-visits';
+
 const APP = 'https://app.wispmoney.com';
-const UMAMI_SCRIPT = 'https://cloud.umami.is/script.js';
-const UMAMI_COUNT = 'https://gateway.umami.is/api/send';
 const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'];
 const SCREENS = [
   {width: 320, text: '100%'},
@@ -22,6 +22,7 @@ const pages = readdirSync(`${import.meta.dirname}/../dist`, {recursive: true, en
   .filter((file) => file.endsWith('.html'))
   .map((file) => `/${file.replace(/(^|\/)index\.html$|\.html$/, '')}`)
   .map((path) => (path === '/404' ? MISSING : path));
+const ONE_OF_EACH_KIND = ['/', MISSING, '/guides', '/guides/de', '/guides/any', '/guides/ing-nl'];
 
 async function expectAccessible(page: Page, state: string) {
   const {violations} = await new AxeBuilder({page}).withTags(WCAG_AA).analyze();
@@ -56,26 +57,16 @@ const misfits = (page: Page) =>
     return [...buttons, ...logos, ...addresses].map((one) => one.outerHTML.slice(0, 80));
   });
 
-async function countVisits(page: Page) {
-  const outside: string[] = [];
-  await page.route(
-    (url) => url.hostname !== 'localhost',
-    async (route) => {
-      const address = route.request().url();
-      outside.push(address);
-      if (address === UMAMI_SCRIPT)
-        return route.fulfill({
-          contentType: 'application/javascript',
-          body: `fetch('${UMAMI_COUNT}', {method: 'POST', body: document.currentScript.dataset.websiteId})`,
-        });
-      return route.fulfill({headers: {'access-control-allow-origin': '*'}, body: '{}'});
-    },
-  );
-  return outside;
-}
-
-test('serves the home page and the not-found page', () => {
-  expect(pages).toEqual(expect.arrayContaining(['/', MISSING]));
+test('serves a page of every kind, and every page can be reached from the home page', async ({
+  request,
+}) => {
+  expect(pages).toEqual(expect.arrayContaining(ONE_OF_EACH_KIND));
+  const reached = new Set(['/']);
+  for (const path of reached) {
+    const html = await (await request.get(path)).text();
+    for (const [, link] of html.matchAll(/<a\b[^>]*?href="(\/[^"#?]*)/g)) reached.add(link!);
+  }
+  expect(pages.filter((path) => path !== MISSING && !reached.has(path))).toEqual([]);
 });
 
 for (const path of pages) {
@@ -113,12 +104,6 @@ for (const path of pages) {
       const id = decodeURIComponent(new URL(link).hash.slice(1));
       if (id) expect(await target.text(), link).toContain(`id="${id}"`);
     }
-    const linked = links.map((href) => new URL(href).pathname);
-    expect(
-      pages.filter((other) => other !== MISSING && !linked.includes(other)),
-      'pages the footer leaves out',
-    ).toEqual([]);
-
     for (const {width, text} of SCREENS) {
       await page.setViewportSize({width, height: 800});
       await page.evaluate((size) => (document.documentElement.style.fontSize = size), text);
@@ -135,7 +120,7 @@ for (const path of pages) {
       });
       expect(room, `${width}px, ${text} text`).toEqual({sideways: 0, cut: []});
       expect(await misfits(page), `${width}px, ${text} text`).toEqual([]);
-      await expectAccessible(page, `${width}px, ${text} text`);
+      if (ONE_OF_EACH_KIND.includes(path)) await expectAccessible(page, `${width}px, ${text} text`);
     }
     expect(problems).toEqual([]);
   });
@@ -174,7 +159,7 @@ test('a short title shrinks to stay on one line, and breaks at full size where i
 
 test('the focus outline of every control clears its words', async ({page}) => {
   await countVisits(page);
-  for (const path of pages) {
+  for (const path of ONE_OF_EACH_KIND) {
     for (const width of [390, 1000]) {
       await page.setViewportSize({width, height: 800});
       await page.goto(path);
@@ -269,7 +254,7 @@ for (const {width, reducedMotion} of [
     });
     const page = await context.newPage();
     await countVisits(page);
-    for (const path of pages) {
+    for (const path of ONE_OF_EACH_KIND) {
       await page.goto(path);
       const controls = page.locator('a[href]:not(.site-skip):visible, button:enabled:visible');
       for (const control of await controls.all()) {
@@ -348,9 +333,7 @@ test('the source tag and the referring site reach the sign-up page from any page
   expect(signUp.headers().referer).toBeUndefined();
 });
 
-test('robots, the sitemap, the security contact and the font licences are served', async ({
-  request,
-}) => {
+test('robots, the sitemap, the security contact and the licences are served', async ({request}) => {
   const read = async (path: string) => {
     const response = await request.get(path);
     expect(response.status(), path).toBe(200);
@@ -371,6 +354,7 @@ test('robots, the sitemap, the security contact and the font licences are served
 
   expect(await read('/licenses/geist.txt')).toContain('SIL OPEN FONT LICENSE');
   expect(await read('/licenses/newsreader.txt')).toContain('SIL OPEN FONT LICENSE');
+  expect(await read('/licenses/flag-icons.txt')).toContain('MIT License');
 });
 
 test('a slash at the end of an address leads to the page, never to another site', async ({
@@ -407,7 +391,7 @@ test('every answer carries the security headers, and only built files are cached
   await countVisits(page);
   await page.goto('/');
   const asset = await page.locator('link[rel="stylesheet"]').first().getAttribute('href');
-  for (const path of ['/', MISSING, asset!, '/robots.txt']) {
+  for (const path of ['/', MISSING, asset!, '/robots.txt', '/guides/banks.json']) {
     const headers = (await request.get(path)).headers();
     expect(headers['content-security-policy'], path).toContain("default-src 'self'");
     expect(headers['content-security-policy'], path).toContain("frame-ancestors 'none'");

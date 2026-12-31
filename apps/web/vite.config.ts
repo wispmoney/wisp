@@ -4,7 +4,7 @@ import {type Plugin, defineConfig, loadEnv} from 'vite';
 
 import {PWA_ICONS} from './config/app-icons';
 import {browserTargets} from './config/browser-targets';
-import {fontLicencesPlugin} from './config/font-licences';
+import {licencesPlugin} from './config/licences';
 import {offlineShellPlugin} from './config/offline-shell';
 import {openingPlugin} from './config/opening';
 import {SOURCE_ALIASES} from './config/source-aliases';
@@ -57,7 +57,7 @@ export default defineConfig(({mode}) => {
       pwaManifestPlugin(basePath),
       openingPlugin(),
       offlineShellPlugin(basePath),
-      fontLicencesPlugin(),
+      licencesPlugin(),
     ],
     // apps/web/docs/env-boundaries.md, "Production image": source maps stay out of the served files.
     build: {

@@ -7,14 +7,15 @@ import {Button, ButtonLink} from '@/components/core/button';
 import {APP_URL, TO_APP} from '../addresses';
 
 type Size = {size?: ComponentProps<typeof ButtonLink>['size']};
+type Source = {source?: string};
 
-function SignUpLink({size, children}: Size & {children: string}) {
+function SignUpLink({size, source, children}: Size & Source & {children: string}) {
   return (
     <ButtonLink
       tone='ink'
       width='content'
       size={size}
-      href={`${APP_URL}/signup`}
+      href={`${APP_URL}/signup${source ? `?ref=${source}` : ''}`}
       trailingIcon={<ArrowUpRight aria-hidden />}
       {...TO_APP}
     >
@@ -31,18 +32,20 @@ const Closed = ({size, until, children}: ClosedProps) => (
   </Button>
 );
 
-export const SignUpButton = ({size}: Size) =>
+export const SignUpButton = ({size, source}: Size & Source) =>
   SIGN_UP_OPEN ? (
-    <SignUpLink size={size}>Sign up free</SignUpLink>
+    <SignUpLink size={size} source={source}>
+      Sign up free
+    </SignUpLink>
   ) : (
     <Closed size={size} until='Opening soon'>
       Sign up free
     </Closed>
   );
 
-export const PlusButton = () =>
+export const PlusButton = ({source}: Source) =>
   BANK_SYNC_LIVE && SIGN_UP_OPEN ? (
-    <SignUpLink>Get Plus</SignUpLink>
+    <SignUpLink source={source}>Get Plus</SignUpLink>
   ) : (
     <Closed until={BANK_SYNC_LIVE ? 'Opening soon' : 'Coming soon'}>Get Plus</Closed>
   );

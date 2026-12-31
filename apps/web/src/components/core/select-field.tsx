@@ -6,7 +6,7 @@ import {cn} from '@/utils/cn';
 
 import {ChoiceBones} from './choice';
 import {FailedLoad} from './failed-load';
-import {FIELD_LOOK, FieldFrame, type FieldWords} from './field';
+import {FIELD_LARGE, FIELD_LOOK, FieldFrame, type FieldWords} from './field';
 import {type FailureInPlace, GivesWay} from './gives-way';
 import {IconInLine} from './icon-in-line';
 import {Layer} from './layer';
@@ -51,7 +51,7 @@ const FIELD = cn(
 );
 const LOOKS = {
   field: FIELD,
-  bar: FIELD,
+  bar: cn(FIELD, FIELD_LARGE),
   text: cn(PRESSABLE, TEXT_VARIANT, TEXT_ROOM, 'mx-0 flex max-w-full min-w-0 pl-bleed-to-label'),
 } as const;
 
@@ -153,7 +153,7 @@ export function SelectField(props: SelectFieldProps) {
         open={open}
         title={label}
         opener={opener}
-        field={field}
+        field={look === 'bar' ? undefined : field}
         onClose={() => changeOpen(false)}
       >
         <LongOptions options={options} search={search} value={value} onChoose={choose} />

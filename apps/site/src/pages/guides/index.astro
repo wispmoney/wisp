@@ -1,0 +1,30 @@
+---
+import {BANK_SYNC_LIVE, SYNC_LIST_SHOWN} from 'astro:env/server';
+
+import {FINDER_COUNTRIES, FINDER_EXAMPLES} from '../../banks/finder-data';
+import {PLACES, placeAddress, placeName} from '../../banks/guides';
+import {BankFinder} from '../../components/bank-finder';
+import LinkRows from '../../components/link-rows.astro';
+import OwnersLine from '../../components/owners-line.astro';
+import Reading from '../../layouts/reading.astro';
+---
+
+<Reading
+  title='Is my bank supported?'
+  description='Search for your bank to see whether Wisp reads its statement files and whether bank sync lists it.'
+>
+  <p>Search for your bank, or choose the country where you opened your account.</p>
+  <BankFinder
+    client:load
+    examples={FINDER_EXAMPLES}
+    countries={FINDER_COUNTRIES}
+    showsSync={SYNC_LIST_SHOWN}
+    syncComesSoon={!BANK_SYNC_LIVE}
+  />
+  <OwnersLine />
+  <h2>Statement guides by country</h2>
+  <LinkRows
+    columns='two'
+    links={PLACES.map((place) => ({name: placeName(place), href: placeAddress(place)}))}
+  />
+</Reading>

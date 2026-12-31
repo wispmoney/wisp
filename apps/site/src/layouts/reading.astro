@@ -3,15 +3,16 @@ import {LineFitCopy} from '@/components/core/line-fit-copy';
 
 import Page from './page.astro';
 
-type Props = {title: string; description: string};
-const {title, description} = Astro.props;
+type Props = {title: string; description: string; heading?: string};
+const {title, description, heading = title} = Astro.props;
 ---
 
 <Page title={`${title} · Wisp`} {description} look='light'>
   <article class='site-bound reading-text'>
+    <slot name='above' />
     <h1 class='relative'>
-      <LineFitCopy words={title} />
-      <span class='tracking-(--text-site-reading-title--letter-spacing)'>{title}</span>
+      <LineFitCopy words={heading} />
+      <span class='tracking-(--text-site-reading-title--letter-spacing)'>{heading}</span>
     </h1>
     <slot />
   </article>

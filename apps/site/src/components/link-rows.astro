@@ -1,20 +1,28 @@
 ---
 import {ChevronRight} from 'lucide-react';
 
+import {BankMarkFace} from '@/features/banking/components/bank-mark-face';
+
 import type {SiteLink} from '../addresses';
 
-type Props = {links: SiteLink[]};
-const {links} = Astro.props;
+type Props = {
+  links: (SiteLink & {bank?: {name: string; logo?: string | undefined}})[];
+  columns?: 'one' | 'two';
+};
+const {links, columns = 'one'} = Astro.props;
 ---
 
-<ul>
-  {links.map(({name, ...link}) => (
+<ul class={columns === 'two' ? 'site-two-columns' : undefined}>
+  {links.map(({name, bank, ...link}) => (
     <li class='mb-0! border-b border-rule'>
       <a
         class='site-link flex min-h-14.5 items-center justify-between gap-4 text-site-row'
         {...link}
       >
-        {name}
+        <span class='flex min-w-0 items-center gap-3.5'>
+          {bank && <BankMarkFace name={bank.name} src={bank.logo} />}
+          {name}
+        </span>
         <ChevronRight aria-hidden='true' className='size-4.5 shrink-0' />
       </a>
     </li>

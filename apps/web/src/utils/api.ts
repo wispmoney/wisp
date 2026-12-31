@@ -9,33 +9,12 @@ import {
 import {notice} from '@/components/core/notice';
 
 import {anySignal} from './any-signal';
+import {HttpError, NetworkError} from './request-errors';
 import {parseRetryAfter} from './retry-after';
 import {saveFile} from './save-file';
 import {readStorage, writeStorage} from './storage';
 
-export class HttpError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-    public retryAfterSeconds?: number,
-    public code?: string,
-  ) {
-    super(message);
-  }
-
-  toasted = false;
-
-  body: unknown = undefined;
-}
-
-export class NetworkError extends HttpError {
-  constructor(
-    public wispAnswers = false,
-    public sent = false,
-  ) {
-    super(0, "Can't reach Wisp. Try again in a moment.");
-  }
-}
+export {HttpError, NetworkError};
 
 export class SessionExpiredError extends HttpError {}
 

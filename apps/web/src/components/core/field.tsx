@@ -33,6 +33,7 @@ const FIELD_BOX = cn(
   FIELD_LOOK,
   'focus-inside field-ring field-filled flex min-h-field w-full items-center gap-2.5 font-text text-ink-quiet has-disabled:opacity-50 [&_svg]:size-field-glyph [&_svg]:shrink-0 [&_svg]:icon-stroke',
 );
+export const FIELD_LARGE = 'wide:[--spacing-field:var(--spacing-field-large)]';
 const FIELD_INPUT =
   'h-field min-w-0 flex-1 bg-transparent text-field text-ink text-ellipsis outline-none placeholder:text-ink-quiet [&::-webkit-search-cancel-button]:appearance-none';
 
@@ -461,6 +462,7 @@ export function RowField(props: InputProps) {
 
 type SearchFieldProps = Omit<InputProps, 'value' | 'defaultValue'> & {
   label: string;
+  size?: 'large';
   text: string;
   input?: ReactElement<ComponentProps<'input'>>;
   onClear: () => void;
@@ -470,6 +472,7 @@ type SearchFieldProps = Omit<InputProps, 'value' | 'defaultValue'> & {
 
 export function SearchField({
   label,
+  size,
   shortHint,
   text,
   input = <input value={text} />,
@@ -509,7 +512,7 @@ export function SearchField({
   return (
     <label
       data-field
-      className={cn(FIELD_BOX, fromRow && 'from-row')}
+      className={cn(FIELD_BOX, size === 'large' && FIELD_LARGE, fromRow && 'from-row')}
       onKeyDownCapture={clearFirst}
     >
       <Search aria-hidden />

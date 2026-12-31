@@ -1776,6 +1776,13 @@ function FieldStates() {
           </Typed>
         </div>
       </Specimen>
+      <Specimen state='Search, large, at the top of a page of its own'>
+        <div data-sample='search-large'>
+          <Typed>
+            {(typed) => <SearchField size='large' label='Search all examples' {...typed} />}
+          </Typed>
+        </div>
+      </Specimen>
       <Specimen state='Search, its words too long for the field'>
         <div data-sample='search-short-hint' className='w-48'>
           <Typed>

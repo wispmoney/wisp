@@ -1,0 +1,42 @@
+import {BANK_LIST} from '@wisp/contracts';
+import {SYNC_LIST_SHOWN} from 'astro:env/server';
+import {existsSync, readFileSync, readdirSync} from 'node:fs';
+import path from 'node:path';
+
+import {byCountryName, finderCountry} from './countries';
+import {finderBanks} from './finder-banks';
+import {isLogoRemoved, logoFile} from './logo-files';
+import removedLogos from './removed-logos.json';
+import syncList from './sync-list.json';
+
+const FOLDER = path.resolve('src/banks/logos');
+const files = existsSync(FOLDER) ? readdirSync(FOLDER, {recursive: true, encoding: 'utf8'}) : [];
+const LOGOS = new Map(files.map((file) => [file.replace(/\.\w+$/, ''), file]));
+
+function logoOf(country: string, name: string) {
+  const file = isLogoRemoved(name, removedLogos) ? undefined : LOGOS.get(logoFile(country, name));
+  return file && `/guides/logos/${file}`;
+}
+
+export const FINDER_BANKS = finderBanks({
+  known: BANK_LIST,
+  syncList: SYNC_LIST_SHOWN ? syncList : {},
+  logoOf,
+});
+
+const codes = new Set(
+  FINDER_BANKS.flatMap(({country, listed = []}) => [...listed, country ?? []].flat()),
+);
+export const FINDER_COUNTRIES = [...codes].toSorted(byCountryName).map(finderCountry);
+
+const EXAMPLES = ['ing-nl', 'deutsche-bank', 'nordea-se', 'revolut'];
+export const FINDER_EXAMPLES = EXAMPLES.flatMap(
+  (id) => FINDER_BANKS.find(({guide}) => guide === id) ?? [],
+);
+
+export const logoOfTested = (id: string) => FINDER_BANKS.find(({guide}) => guide === id)?.logo;
+
+export const SHOWN_LOGOS = [...new Set(FINDER_BANKS.flatMap(({logo}) => logo ?? []))].map(
+  (address) => address.replace('/guides/logos/', ''),
+);
+export const readLogo = (file: string) => readFileSync(`${FOLDER}/${file}`);

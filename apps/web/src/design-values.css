@@ -558,6 +558,7 @@
   --spacing-swatch: 28px;
   --spacing-swatch-room: calc((var(--spacing-touch) - var(--spacing-swatch)) / 2);
   --spacing-field: 46px;
+  --spacing-field-large: 54px;
   --spacing-beside-action: 9rem;
   --spacing-label-row: calc(
     var(--text-field-label--line-height) * var(--text-field-label) + --spacing(1.5)

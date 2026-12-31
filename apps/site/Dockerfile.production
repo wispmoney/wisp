@@ -11,8 +11,9 @@ COPY apps/site/ ./
 
 ARG SIGN_UP_OPEN=false
 ARG BANK_SYNC_LIVE=false
+ARG SYNC_LIST_SHOWN=true
 RUN ASTRO_TELEMETRY_DISABLED=1 npm run build \
-    && find dist -type f \( -name '*.js' -o -name '*.css' -o -name '*.html' -o -name '*.svg' -o -name '*.xml' -o -name '*.txt' \) \
+    && find dist -type f \( -name '*.js' -o -name '*.css' -o -name '*.html' -o -name '*.json' -o -name '*.svg' -o -name '*.xml' -o -name '*.txt' \) \
         -exec gzip -9 -k {} +
 
 FROM nginx:1.31.11-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8

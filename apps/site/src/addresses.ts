@@ -11,4 +11,6 @@ export const SOURCE_CODE: SiteLink = {
 export const LOG_IN: SiteLink = {name: 'Log in', href: `${APP_URL}/login`, ...TO_APP};
 export const HELP: SiteLink = {name: 'Help', href: `${APP_URL}/help`, ...TO_APP};
 
-export const HEADER_LINKS = [HELP];
+export const BANK_GUIDES: SiteLink = {name: 'Bank guides', href: '/guides'};
+
+export const HEADER_LINKS = [BANK_GUIDES, HELP];
