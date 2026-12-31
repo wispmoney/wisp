@@ -1,5 +1,5 @@
-import {type Page, expect, test} from '@playwright/test';
-import {BANK_LIST, bankShortName} from '@wisp/contracts';
+import {type APIRequestContext, type Page, expect, test} from '@playwright/test';
+import {BANK_LIST, OTHER_BANK_EXPORT_STEPS, bankShortName} from '@wisp/contracts';
 
 import syncList from '../src/banks/sync-list.json' with {type: 'json'};
 import {countVisits} from './count-visits';
@@ -22,6 +22,9 @@ const finder = (page: Page) => {
   };
 };
 
+const readsSyncList = async (request: APIRequestContext) =>
+  (await (await request.get('/guides')).text()).includes('&quot;showsSync&quot;:true');
+
 async function openFinder(page: Page) {
   await countVisits(page);
   await page.goto('/guides');
@@ -32,12 +35,13 @@ async function openFinder(page: Page) {
 
 test('a bank gets two separate answers, whether it is tested, only listed or unknown', async ({
   page,
+  request,
 }, {project}) => {
-  const showsSync = project.name !== 'unlisted';
+  const showsSync = await readsSyncList(request);
   const {search, row, status, root} = await openFinder(page);
   await expect(status).toHaveText('Examples');
   await expect(root.getByText('Bank sync · Coming soon')).toBeVisible({
-    visible: project.name === 'closed',
+    visible: showsSync && project.name === 'closed',
   });
 
   await search.pressSequentially('sparkasse');
@@ -66,10 +70,11 @@ test('a bank gets two separate answers, whether it is tested, only listed or unk
   await expect(search).toBeFocused();
 });
 
-test('a country is found by its name, its own name and its code, all by keyboard', async ({page}, {
-  project,
+test('a country is found by its name, its own name and its code, all by keyboard', async ({
+  page,
+  request,
 }) => {
-  test.skip(project.name === 'unlisted', 'the list has too few banks to page through');
+  test.skip(!(await readsSyncList(request)), 'the list has too few banks to page through');
   const {search, country, status, rows, root} = await openFinder(page);
   for (const asked of ['Sweden', 'sverige', 'SE']) {
     await search.fill(asked);
@@ -121,7 +126,19 @@ test('while the list loads the finder says so, and a failed list can be tried ag
   const {search, root, row, country} = finder(page);
   await expect(country).toBeVisible();
   await search.fill('bunq');
-  await expect(root.getByText('Loading banks').first()).toBeVisible();
+  await expect(root.getByText('Loading banks')).toBeVisible();
+  const heights = () =>
+    root
+      .getByRole('listitem', {includeHidden: true})
+      .first()
+      .evaluate((row) => row.getBoundingClientRect().height);
+  const waiting: number[] = [];
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({width, height: 800});
+    waiting.push(await heights());
+  }
+  const mark = root.locator('li span').first();
+  await expect(mark).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   answer();
   await expect(root.getByRole('alert')).toContainText("Couldn't load the banks");
   isDown = false;
@@ -130,11 +147,15 @@ test('while the list loads the finder says so, and a failed list can be tried ag
     answer();
     await expect(row('bunq')).toBeVisible({timeout: 500});
   }).toPass();
+  expect(await heights()).toBeCloseTo(waiting[1]!, 0);
+  await page.setViewportSize({width: 390, height: 800});
+  expect(await heights()).toBeCloseTo(waiting[0]!, 0);
 });
 
 test('every tested bank has a guide with its own title and all its steps, and no other bank has one', async ({
   request,
 }, {project}) => {
+  const showsSync = await readsSyncList(request);
   const titles = new Set<string>();
   for (const bank of TESTED) {
     const response = await request.get(`/guides/${bank.id}`);
@@ -146,14 +167,17 @@ test('every tested bank has a guide with its own title and all its steps, and no
       .replaceAll('&gt;', '>')
       .replaceAll('&amp;', '&');
     const {website = [], app = [], either = [], unstated = [], file} = bank.exportSteps;
-    for (const words of [...website, ...app, ...either, ...unstated, file, bankShortName(bank)])
+    const own = [...website, ...app, ...either, ...unstated];
+    const steps = bank.exportSteps.unconfirmed ? OTHER_BANK_EXPORT_STEPS : own;
+    for (const words of [...steps, file, bankShortName(bank)])
       expect(text, bank.id).toContain(words);
     expect(text.includes('menu may differ'), bank.id).toBe(bank.exportSteps.unconfirmed === true);
     expect(text, bank.id).not.toContain('[object');
     expect(
       /href="\/guides#finder"[^>]*>(<[^>]*>)*See whether your bank is listed</.test(text),
       bank.id,
-    ).toBe(project.name !== 'unlisted');
+    ).toBe(showsSync);
+    expect(text.includes('Plus costs €5.99 a month.'), bank.id).toBe(project.name === 'open');
     titles.add(/<title>(.*?)<\/title>/.exec(text)![1]!);
   }
   expect(titles.size).toBe(TESTED.length);

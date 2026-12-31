@@ -14,8 +14,6 @@ import {parseRetryAfter} from './retry-after';
 import {saveFile} from './save-file';
 import {readStorage, writeStorage} from './storage';
 
-export {HttpError, NetworkError};
-
 export class SessionExpiredError extends HttpError {}
 
 export class SessionChangedError extends Error {}

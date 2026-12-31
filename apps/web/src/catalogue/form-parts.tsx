@@ -30,14 +30,15 @@ import {Layer} from '@/components/core/layer';
 import {Mark} from '@/components/core/mark';
 import {notice} from '@/components/core/notice';
 import {Select} from '@/components/core/select';
+import {SelectBarWaiting} from '@/components/core/select-bar';
 import {SelectField} from '@/components/core/select-field';
 import {Switch} from '@/components/core/switch';
 import {CountryFlag} from '@/features/banking/components/country-flag';
 import {BannerText} from '@/features/support/components/support-banner';
 import {useFailureReport} from '@/hooks/use-failure-report';
-import {HttpError, NetworkError} from '@/utils/api';
 import {currencyOptions} from '@/utils/currency-options';
 import {offlineReason} from '@/utils/offline-reason';
+import {HttpError, NetworkError} from '@/utils/request-errors';
 
 import {Chapter, ForcedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
 
@@ -635,6 +636,9 @@ function BarSelect() {
         options={COUNTRIES}
         search={{label: 'Search countries', what: 'country'}}
       />
+      <div data-sample='select-bar-waiting' className='pt-3'>
+        <SelectBarWaiting mark={<CountryFlag code='NL' />} words='Netherlands' />
+      </div>
     </div>
   );
 }

@@ -1,7 +1,8 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 import type {BankTransaction, BankTransactionLeftOutOfTotalsUpdate} from '@wisp/contracts';
 
-import {HttpError, api} from '@/utils/api';
+import {api} from '@/utils/api';
+import {HttpError} from '@/utils/request-errors';
 
 import {invalidateBankDerivedData} from './invalidate-bank-derived-data';
 import {writeTransactions} from './transaction-writes';

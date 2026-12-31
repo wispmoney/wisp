@@ -23,14 +23,15 @@ test('an unreachable API is asked again; a 404 from the import list turns import
         return answer();
       },
     },
-    HttpError,
-    NetworkError: class extends HttpError {},
     SessionChangedError: class extends Error {},
     isAuthError: () => false,
   };
+  const requestErrors = {HttpError, NetworkError: class extends HttpError {}};
   const {client, load, renderHook} = createHookHarness({
     '@/utils/api': api,
     './api': api,
+    '@/utils/request-errors': requestErrors,
+    './request-errors': requestErrors,
   });
   const {bankImportsQueryOptions, storeImportSummary} = load(IMPORTS) as {
     bankImportsQueryOptions: FetchQueryOptions;

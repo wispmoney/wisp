@@ -6,12 +6,13 @@ import {cn} from '@/utils/cn';
 
 import {ChoiceBones} from './choice';
 import {FailedLoad} from './failed-load';
-import {FIELD_LARGE, FIELD_LOOK, FieldFrame, type FieldWords} from './field';
+import {FieldFrame, type FieldWords} from './field';
 import {type FailureInPlace, GivesWay} from './gives-way';
 import {IconInLine} from './icon-in-line';
 import {Layer} from './layer';
 import {type SearchItem, SearchList} from './search-list';
 import {OptionsMenu, type ShortOption} from './select';
+import {SELECT_BAR, SELECT_FIELD} from './select-look';
 import {PRESSABLE, TEXT_ROOM, TEXT_VARIANT} from './text-look';
 import {WidestLabel} from './widest-label';
 
@@ -44,14 +45,9 @@ type SelectFieldProps = Omit<FieldWords, 'labelAction' | 'failure'> & {
     | {options: SearchItem[]; search: LongList}
   );
 
-const FIELD = cn(
-  FIELD_LOOK,
-  'hit-area press focus-inside group/select flex min-h-field w-full gap-2.5 text-left text-field text-ink disabled:opacity-50',
-  '[&_svg]:size-field-glyph [&_svg]:shrink-0 [&_svg]:icon-stroke',
-);
 const LOOKS = {
-  field: FIELD,
-  bar: cn(FIELD, FIELD_LARGE),
+  field: SELECT_FIELD,
+  bar: SELECT_BAR,
   text: cn(PRESSABLE, TEXT_VARIANT, TEXT_ROOM, 'mx-0 flex max-w-full min-w-0 pl-bleed-to-label'),
 } as const;
 

@@ -1,7 +1,7 @@
 import {beforeEach, expect, test, vi} from 'vitest';
 
 import {describeFailure} from '../../src/components/shared/load-failure';
-import {HttpError, NetworkError} from '../../src/utils/api';
+import {HttpError, NetworkError} from '../../src/utils/request-errors';
 
 beforeEach(() => vi.stubGlobal('navigator', {onLine: true}));
 

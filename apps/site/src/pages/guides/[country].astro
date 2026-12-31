@@ -31,8 +31,9 @@ const heading = placeName(place);
   <BackTo slot='above' to='/guides' name='All bank guides' />
   <p>
     {isAny
-      ? 'These banks work the same way in every country. Other banks work too: add their CSV or Excel export.'
-      : 'Wisp has tested statement files from these banks. Other banks work too: add their CSV or Excel export.'}
+      ? 'These banks work the same way in every country.'
+      : 'Wisp has tested statement files from these banks.'}
+    Other banks work too. Add their CSV or Excel export.
   </p>
   <LinkRows
     links={testedIn(place).map((bank) => ({

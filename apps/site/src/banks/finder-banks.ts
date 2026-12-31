@@ -2,6 +2,8 @@ import {type Bank, bankShortName, shownBankNames} from '@wisp/contracts';
 
 import {folded} from '@/utils/text-search';
 
+import {isLeftOut, isSameName} from './bank-names';
+
 type SyncList = Record<string, readonly string[]>;
 
 export type FinderBank = {
@@ -16,16 +18,6 @@ export type FinderBank = {
 type KnownBank = Pick<Bank, 'id' | 'name' | 'memberNames' | 'country' | 'status'>;
 type Listed = {name: string; country: string; logo?: string};
 
-const LEFT_OUT = 'GB';
-const COMPANY_WORDS = /\b(bank|group|ag|se|sa|nv|spa|plc|ab|asa|gmbh)\b/g;
-
-const bareName = (name: string) =>
-  folded(name)
-    .replaceAll('.', '')
-    .replace(COMPANY_WORDS, ' ')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
-
 const startsWithName = (name: string, start: string) =>
   folded(name).startsWith(folded(start)) && !/^[\p{L}\p{N}]/u.test(name.slice(start.length));
 
@@ -35,20 +27,25 @@ const isMember = ({memberNames = []}: KnownBank, name: string) =>
 const namesOf = (bank: KnownBank) => shownBankNames(bankShortName(bank));
 
 const isSameBank = (bank: KnownBank, name: string) =>
-  namesOf(bank).some((own) => own === name || bareName(own) === bareName(name));
+  namesOf(bank).some((own) => isSameName(own, name));
 
 type Sources = {
   known: readonly KnownBank[];
   syncList: SyncList;
   logoOf: (country: string, name: string) => string | undefined;
+  isLogoRemoved: (name: string) => boolean;
 };
 
-export function finderBanks({known, syncList, logoOf}: Sources): FinderBank[] {
-  const shown = known.filter(({country}) => country !== LEFT_OUT);
+export function finderBanks({known, syncList, logoOf, isLogoRemoved}: Sources): FinderBank[] {
+  const shown = known.filter(({country}) => !isLeftOut(country));
   const listed = Object.entries(syncList)
-    .filter(([country]) => country !== LEFT_OUT)
+    .filter(([country]) => !isLeftOut(country))
     .flatMap(([country, names]) =>
-      names.map((name): Listed => ({name, country, logo: logoOf(country, name)})),
+      names.map((name): Listed => ({
+        name,
+        country,
+        logo: isLogoRemoved(name) ? undefined : logoOf(country, name),
+      })),
     );
   const isIn = (bank: KnownBank, entry: Listed) =>
     bank.country === null || bank.country === entry.country;
@@ -60,16 +57,19 @@ export function finderBanks({known, syncList, logoOf}: Sources): FinderBank[] {
     const own = itself(bank);
     const members = listed.filter((entry) => isIn(bank, entry) && isMember(bank, entry.name));
     const countries = [...new Set([...own, ...members].map(({country}) => country))];
-    const names = namesOf(bank).filter(
-      (name) => name !== bank.name && name !== bankShortName(bank),
-    );
+    const names = new Set([...namesOf(bank), ...own.map(({name}) => name)]);
+    names.delete(bank.name);
+    names.delete(bankShortName(bank));
+    const logo = [bank.name, ...namesOf(bank)].some(isLogoRemoved)
+      ? undefined
+      : own.find((entry) => entry.logo)?.logo;
     return {
       name: bank.name,
       country: bank.country,
       ...(bank.status === 'verified' && {guide: bank.id}),
       ...(countries.length > 0 && {listed: countries}),
       also: [bank.id, ...names].join(' '),
-      ...logoField(own.find(({logo}) => logo)?.logo),
+      ...logoField(logo),
     };
   });
   const others = listed

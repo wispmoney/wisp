@@ -1,6 +1,6 @@
 import {expect, it} from 'vitest';
 
-import {HttpError, NetworkError} from '@/utils/api';
+import {HttpError, NetworkError} from '@/utils/request-errors';
 import {saveFailureText, whenToTryAgain} from '@/utils/save-failure';
 
 const OWN = "Couldn't save the name. Try again.";

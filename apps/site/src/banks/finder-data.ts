@@ -14,7 +14,7 @@ const files = existsSync(FOLDER) ? readdirSync(FOLDER, {recursive: true, encodin
 const LOGOS = new Map(files.map((file) => [file.replace(/\.\w+$/, ''), file]));
 
 function logoOf(country: string, name: string) {
-  const file = isLogoRemoved(name, removedLogos) ? undefined : LOGOS.get(logoFile(country, name));
+  const file = LOGOS.get(logoFile(country, name));
   return file && `/guides/logos/${file}`;
 }
 
@@ -22,6 +22,7 @@ export const FINDER_BANKS = finderBanks({
   known: BANK_LIST,
   syncList: SYNC_LIST_SHOWN ? syncList : {},
   logoOf,
+  isLogoRemoved: (name) => isLogoRemoved(name, removedLogos),
 });
 
 const codes = new Set(

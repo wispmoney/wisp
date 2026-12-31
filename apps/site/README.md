@@ -37,13 +37,13 @@ Add it to `src/pages` with one of the layouts in `src/layouts`: `reading.astro` 
 
 ## Bank finder and guides
 
-Every guide is made from `BANK_LIST` in `packages/contracts/src/banks.ts`, the list the app uses: a verified bank gets a page, the others don't. Correct a step there, never here. `exportSteps.unconfirmed` adds the line that the names in the bank's menu may differ, and `memberNames` gives the banks of a group the group's guide.
+Every guide is made from `BANK_LIST` in `packages/contracts/src/banks.ts`, the list the app uses: a verified bank gets a page, the others don't. Correct a step there, never here. `exportSteps.unconfirmed` shows the general steps for any bank instead of the bank's own, with the line that the names in its menu may differ, and `memberNames` gives the banks of a group the group's guide.
 
 The bank sync answer comes from `src/banks/sync-list.json`: bank names by country code. **The list in the repository is invented** (`scripts/invent-sync-list.ts`), and the site must not go live on it. The real one is the list of the provider that bank sync will run on:
 
 - `node --env-file=<file> scripts/refresh-sync-list.ts` saves it with its logos, in a `logos` folder beside it, from an env file that holds `SYNCI_TOKEN`. It has not run against the real service, whose answer may have another shape; it then stops before it changes anything. Review the result in a PR. CI and the site never call the provider.
 - If the provider objects to the list being shown, build with `SYNC_LIST_SHOWN=false`: the answer, the names only that list has and all logos are gone from the site.
-- When a bank asks for its logo to be removed, add its name to `src/banks/removed-logos.json`. The logo is gone from the next build in every country, and a refresh doesn't bring it back. The bank then shows its initials.
+- When a bank asks for its logo to be removed, add its name to `src/banks/removed-logos.json`, as the site or the provider writes it. The logo is gone from the next build in every country, and a refresh doesn't bring it back. The bank then shows its initials.
 
 ## Tests
 

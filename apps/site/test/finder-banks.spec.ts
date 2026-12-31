@@ -2,6 +2,7 @@ import {expect, test} from '@playwright/test';
 
 import {findBanks, toFind} from '../src/banks/find-banks';
 import {finderBanks} from '../src/banks/finder-banks';
+import {isLogoRemoved} from '../src/banks/logo-files';
 
 const known = (id: string, name: string, country: string | null, more = {}) => ({
   id,
@@ -26,6 +27,7 @@ const BANKS = finderBanks({
     GB: ['Mockbank of London'],
   },
   logoOf: (country, name) => (name === 'Mockbank' ? `/${country}.png` : undefined),
+  isLogoRemoved: () => false,
 });
 const named = (name: string) => BANKS.filter((bank) => bank.name === name);
 
@@ -36,7 +38,7 @@ test('a tested bank keeps its guide and says in which countries bank sync lists 
       country: 'NL',
       guide: 'example',
       listed: ['NL'],
-      also: 'example',
+      also: 'example EXAMPLE Bank N.V.',
     },
   ]);
   expect(named('EXAMPLE Bank N.V.')).toEqual([]);
@@ -76,6 +78,7 @@ test('without the sync list only the known banks are left, with no word on bank 
     known: [known('example', 'Example', 'NL')],
     syncList: {},
     logoOf: () => undefined,
+    isLogoRemoved: () => false,
   });
   expect(banks).toEqual([{name: 'Example', country: 'NL', guide: 'example', also: 'example'}]);
 });
@@ -92,8 +95,20 @@ test('finds banks by every word of the name, the country in English and its own 
 
   expect(found('mockbank')).toEqual(['Mockbank AT', 'Mockbank NL']);
   expect(found('bank mock österreich')).toEqual(['Mockbank AT']);
-  expect(found('osterreich')).toEqual(['Mockbank AT', 'Samplekasse Elsewhere AT']);
-  expect(found('nl')).toEqual(['Example (also Old Example) NL', 'Mockbank NL', 'Untested Bank NL']);
+  expect(found('osterreich')).toEqual([
+    'Mockbank AT',
+    'Samplekasse Elsewhere AT',
+    'Traveller null',
+  ]);
+  expect(found('nl')).toEqual([
+    'Example (also Old Example) NL',
+    'Mockbank NL',
+    'Untested Bank NL',
+    'Traveller null',
+  ]);
+  for (const query of ['traveller nl', 'traveller netherlands', 'Österreich traveller'])
+    expect(found(query), query).toEqual(['Traveller null']);
+  expect(found('example bank nl')).toEqual(['Example (also Old Example) NL']);
   expect(found('Nederland')).toEqual(found('nl'));
   expect(found('netherl')).toEqual(found('nl'));
   expect(found('example')).toEqual(['Example (also Old Example) NL', 'Example DE']);
@@ -101,4 +116,16 @@ test('finds banks by every word of the name, the country in English and its own 
   expect(found('', 'AT')).toEqual(['Traveller null', 'Mockbank AT', 'Samplekasse Elsewhere AT']);
   expect(found('traveller', 'DE')).toEqual(['Traveller null']);
   expect(found('no such bank')).toEqual([]);
+});
+
+test('a removed logo is gone under every name the bank has here or at the provider', () => {
+  for (const removed of ['Example', 'example (also old example)', 'Example Bank N.V.']) {
+    const [bank] = finderBanks({
+      known: [known('example', 'Example (also Old Example)', 'NL')],
+      syncList: {NL: ['EXAMPLE Bank N.V.']},
+      logoOf: () => '/logo.png',
+      isLogoRemoved: (name) => isLogoRemoved(name, [removed]),
+    });
+    expect(bank?.logo, removed).toBeUndefined();
+  }
 });

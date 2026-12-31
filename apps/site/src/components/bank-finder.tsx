@@ -1,16 +1,16 @@
 import {ChevronLeft, ChevronRight, Info} from 'lucide-react';
 import {Suspense, lazy, useEffect, useMemo, useRef, useState} from 'react';
 
-import {ChoiceBones} from '@/components/core/choice';
 import {FailedLoad} from '@/components/core/failed-load';
-import {FIELD_LARGE, FIELD_LOOK, SearchField} from '@/components/core/field';
+import {SearchField} from '@/components/core/field';
 import {IconButton} from '@/components/core/icon-button';
 import {NoMatches} from '@/components/core/no-matches';
+import {SelectBarWaiting} from '@/components/core/select-bar';
 import {cn} from '@/utils/cn';
 
 import {type FinderCountry, findBanks, toFind} from '../banks/find-banks';
 import type {FinderBank} from '../banks/finder-banks';
-import {AnswerHeads, BankRow} from './bank-row';
+import {AnswerHeads, BankRow, WaitingRow} from './bank-row';
 import {EverywhereMark} from './everywhere-mark';
 import {useBankList} from './use-bank-list';
 
@@ -19,19 +19,7 @@ const LONGEST_NAME = 80;
 
 const CountryPicker = lazy(() => import('./country-picker'));
 
-const PickerRoom = () => (
-  <div
-    aria-hidden
-    className={cn(
-      FIELD_LOOK,
-      FIELD_LARGE,
-      'flex min-h-field items-center gap-2.5 text-field text-ink-quiet',
-    )}
-  >
-    <EverywhereMark />
-    All countries
-  </div>
-);
+const PICKER_ROOM = <SelectBarWaiting mark={<EverywhereMark />} words='All countries' />;
 
 export type BankFinderProps = {
   examples: FinderBank[];
@@ -62,6 +50,7 @@ export function BankFinder({examples, countries, showsSync, syncComesSoon}: Bank
   );
   const shown = isSearching ? found : examples;
   const pages = Math.ceil((shown?.length ?? 0) / ROWS);
+  const syncShown = showsSync ? 'not-listed' : 'hidden';
   const syncOf = ({listed = []}: FinderBank) => {
     if (!showsSync) return 'hidden';
     const isListed = country === null ? listed.length > 0 : listed.includes(country);
@@ -94,7 +83,7 @@ export function BankFinder({examples, countries, showsSync, syncComesSoon}: Bank
             onClear={() => search('')}
           />
           {isInBrowser ? (
-            <Suspense fallback={<PickerRoom />}>
+            <Suspense fallback={PICKER_ROOM}>
               <CountryPicker
                 countries={countries}
                 value={country}
@@ -105,7 +94,7 @@ export function BankFinder({examples, countries, showsSync, syncComesSoon}: Bank
               />
             </Suspense>
           ) : (
-            <PickerRoom />
+            PICKER_ROOM
           )}
         </div>
         <div className='flex min-h-site-finder-line items-center justify-between gap-3 py-1 text-detail text-ink-quiet'>
@@ -120,7 +109,9 @@ export function BankFinder({examples, countries, showsSync, syncComesSoon}: Bank
                 locked={page === 0}
                 onClick={() => setPage(page - 1)}
               />
-              <span>{`${page + 1} of ${pages}`}</span>
+              <span className='text-right' style={{minWidth: `${`${pages} of ${pages}`.length}ch`}}>
+                {`${page + 1} of ${pages}`}
+              </span>
               <IconButton
                 label='Next banks'
                 icon={<ChevronRight />}
@@ -130,7 +121,16 @@ export function BankFinder({examples, countries, showsSync, syncComesSoon}: Bank
             </span>
           )}
         </div>
-        {!shown && !failure && <ChoiceBones detailed label='Loading banks' count={ROWS} />}
+        {!shown && !failure && (
+          <div aria-hidden>
+            <AnswerHeads sync={syncShown} soon={syncComesSoon} />
+            <ul>
+              {Array.from({length: ROWS}, (_, index) => (
+                <WaitingRow key={index} sync={syncShown} />
+              ))}
+            </ul>
+          </div>
+        )}
         {!shown && failure && <FailedLoad title="Couldn't load the banks" failure={failure} />}
         {shown && (
           <>
@@ -141,7 +141,7 @@ export function BankFinder({examples, countries, showsSync, syncComesSoon}: Bank
                 help='Check the spelling or the country. A bank that is missing here can still work.'
               />
             )}
-            <AnswerHeads sync={showsSync ? 'listed' : 'hidden'} soon={syncComesSoon} />
+            <AnswerHeads sync={syncShown} soon={syncComesSoon} />
             <ul>
               {shown.slice(page * ROWS, (page + 1) * ROWS).map((bank) => (
                 <BankRow
@@ -154,12 +154,7 @@ export function BankFinder({examples, countries, showsSync, syncComesSoon}: Bank
                 />
               ))}
               {shown.length === 0 && (
-                <BankRow
-                  name={null}
-                  place='Not in this list'
-                  guide={undefined}
-                  sync={showsSync ? 'not-listed' : 'hidden'}
-                />
+                <BankRow name={null} place='Not in this list' guide={undefined} sync={syncShown} />
               )}
             </ul>
           </>

@@ -1,9 +1,8 @@
 import {folded} from '../../../web/src/utils/text-search.ts';
-
-const spelling = (name: string) => folded(name).trim().replace(/\s+/g, ' ');
+import {isSameName} from './bank-names.ts';
 
 export const isLogoRemoved = (name: string, removed: readonly string[]) =>
-  removed.some((other) => spelling(other) === spelling(name));
+  removed.some((other) => isSameName(other, name));
 
 export const logoFile = (country: string, name: string) =>
   `${country}/${folded(name)

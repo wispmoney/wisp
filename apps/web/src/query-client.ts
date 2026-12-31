@@ -13,7 +13,6 @@ import type {Account} from '@wisp/contracts';
 import {CURRENT_ACCOUNT_KEY, wasSavedSessionShown} from '@/hooks/use-current-account';
 import {
   EmailNotVerifiedError,
-  HttpError,
   SessionChangedError,
   SessionExpiredError,
   announceAccountChange,
@@ -26,6 +25,7 @@ import {
 import {trackRefreshes} from '@/utils/last-refresh';
 import {dropSavedData, isAccountQuery} from '@/utils/offline-storage';
 import {pageLanded} from '@/utils/page-changes';
+import {HttpError} from '@/utils/request-errors';
 import {forgetReturnPage, keepPageForLogin} from '@/utils/return-page';
 import {OFFLINE_LIMIT_MS, loadedThisPage} from '@/utils/saved-data';
 import {forgetTabVisit, noteTabAccount} from '@/utils/tab-account';

@@ -21,7 +21,8 @@ import {
 import {useEffect, useState} from 'react';
 
 import {useFreshAnswer} from '@/hooks/use-fresh-answer';
-import {HttpError, NetworkError, api, errorCode, wasToasted} from '@/utils/api';
+import {api, errorCode, wasToasted} from '@/utils/api';
+import {HttpError, NetworkError} from '@/utils/request-errors';
 import {isUnconfirmed, useWritesTo} from '@/utils/unconfirmed-write';
 
 import type {BankTransactionFilterParams} from '../types/bank-transaction';

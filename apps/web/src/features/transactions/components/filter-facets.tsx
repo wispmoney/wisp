@@ -45,9 +45,9 @@ import {useDebouncedValue} from '@/hooks/use-debounced-value';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useMonthStartDay} from '@/hooks/use-month-start-day';
 import {withoutIbans} from '@/utils/account-numbers';
-import {HttpError} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {currencySign} from '@/utils/format-currency';
+import {HttpError} from '@/utils/request-errors';
 
 import {cashFlowChecked, toggledCashFlows} from '../utils/cash-flows';
 import {

@@ -654,7 +654,7 @@ export const BANK_LIST: readonly Bank[] = [
 		exportSteps: {
 			unconfirmed: true,
 			website: [
-				"ING's private accounts in Austria moved to bank99 in November 2021: log in there.",
+				"ING's private accounts in Austria moved to bank99. Log in there.",
 				"Open the account's transactions and choose the period.",
 				'Download the transactions as CSV. The name of the button may differ.',
 			],

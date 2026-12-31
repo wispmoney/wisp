@@ -13,7 +13,8 @@ import {
 } from '@wisp/contracts';
 
 import {notice} from '@/components/core/notice';
-import {HttpError, api, wasToasted} from '@/utils/api';
+import {api, wasToasted} from '@/utils/api';
+import {HttpError} from '@/utils/request-errors';
 import {useWritesTo} from '@/utils/unconfirmed-write';
 
 const DATA_EXPORT_QUERY_KEY = ['dataExport'] as const;

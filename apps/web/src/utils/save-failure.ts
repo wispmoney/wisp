@@ -1,6 +1,6 @@
 import {formatRetryAfter, tooManyRequestsMessage} from '@wisp/contracts';
 
-import {HttpError, NetworkError} from './api';
+import {HttpError, NetworkError} from './request-errors';
 
 const UNREACHABLE = "Can't reach Wisp. Try again in a moment.";
 const UNCONFIRMED = "Couldn't confirm it. Check it before you try again.";

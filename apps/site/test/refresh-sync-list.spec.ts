@@ -1,5 +1,7 @@
 import {expect, test} from '@playwright/test';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {createServer} from 'node:http';
+import type {AddressInfo} from 'node:net';
 
 import {refreshSyncList} from '../scripts/refresh-sync-list';
 import {isLogoRemoved, logoFile} from '../src/banks/logo-files';
@@ -44,4 +46,31 @@ test('a removed logo is not shown either, however its name is written', () => {
   expect(isLogoRemoved('Éxample  Bank', ['example bank'])).toBe(true);
   expect(isLogoRemoved('Example Bank North', ['example bank'])).toBe(false);
   expect(logoFile('NL', 'Éxample & Co. (Bank)')).toBe('NL/example-co-bank');
+});
+
+test('a logo whose download breaks off is reported, and the rest is saved', async ({}, info) => {
+  const folder = info.outputPath('banks');
+  const server = createServer((_, response) => {
+    response.writeHead(200, {'content-type': 'image/png', 'content-length': '500'});
+    response.write('half');
+    setTimeout(() => response.destroy(), 50);
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const broken = `http://127.0.0.1:${(server.address() as AddressInfo).port}/logo.png`;
+
+  const left = await refreshSyncList({
+    answer: [
+      {name: 'Broken Bank', country: 'NL', logo: broken},
+      {name: 'Sample Bank', country: 'NL', logo: PICTURE},
+    ],
+    folder,
+    removed: [],
+  });
+  server.close();
+
+  expect(left).toEqual(['NL Broken Bank']);
+  expect(existsSync(`${folder}/logos/NL/sample-bank.png`)).toBe(true);
+  expect(JSON.parse(readFileSync(`${folder}/sync-list.json`, 'utf8'))).toEqual({
+    NL: ['Broken Bank', 'Sample Bank'],
+  });
 });

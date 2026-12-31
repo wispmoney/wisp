@@ -4,7 +4,14 @@ import type {FinderBank} from './finder-banks';
 
 export type FinderCountry = {code: string; name: string; own: readonly string[]};
 
-type Ready = {bank: FinderBank; name: string; text: string; country: string; code: string};
+type Ready = {
+  bank: FinderBank;
+  name: string;
+  text: string;
+  country: string;
+  code: string;
+  places: string;
+};
 type Asked = {query: string; country: string | null};
 
 export function toFind(
@@ -14,6 +21,7 @@ export function toFind(
   const byCode = new Map(
     countries.map(({code, name, own}) => [code, folded([name, ...own].join(' '))]),
   );
+  const everywhere = ['', ...byCode.values(), ...[...byCode.keys()].map(folded)].join(' ');
   return banks
     .map((bank) => {
       const country = byCode.get(bank.country ?? '') ?? '';
@@ -22,6 +30,7 @@ export function toFind(
         name: folded(bank.name.split(' (')[0]!),
         country,
         code: folded(bank.country ?? ''),
+        places: bank.country === null ? everywhere : '',
         text: folded([bank.name, bank.also, country].join(' ')),
       };
     })
@@ -41,9 +50,12 @@ const isAnyCountry = ({bank}: Ready, country: string) =>
 function closeness({name, country, code}: Ready, query: string) {
   if (name === query) return 0;
   if (name.startsWith(query)) return 1;
-  if (code === query || country.startsWith(query)) return 2;
+  if (code === query || ` ${country}`.includes(` ${query}`)) return 2;
   return ` ${name}`.includes(` ${query}`) ? 3 : 4;
 }
+
+const hasWord = ({text, code, places}: Ready, word: string) =>
+  text.includes(word) || code === word || places.includes(` ${word}`);
 
 export function findBanks(ready: readonly Ready[], {query, country}: Asked): FinderBank[] {
   const asked = folded(query.trim());
@@ -51,7 +63,7 @@ export function findBanks(ready: readonly Ready[], {query, country}: Asked): Fin
   const levels: FinderBank[][] = [[], [], [], [], []];
   for (const one of ready) {
     if (country !== null && !isAnyCountry(one, country)) continue;
-    if (!words.every((word) => one.text.includes(word) || one.code === word)) continue;
+    if (!words.every((word) => hasWord(one, word))) continue;
     levels[closeness(one, asked)]!.push(one.bank);
   }
   return levels.flat();

@@ -2,7 +2,8 @@ import {type QueryClient, queryOptions, useQuery} from '@tanstack/react-query';
 import type {BankImportList, BankImportSummary} from '@wisp/contracts';
 
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
-import {HttpError, NetworkError, SessionChangedError, api, isAuthError} from '@/utils/api';
+import {SessionChangedError, api, isAuthError} from '@/utils/api';
+import {HttpError, NetworkError} from '@/utils/request-errors';
 import {isRateLimited} from '@/utils/save-failure';
 
 import {isApiServerError} from '../utils/import-availability';

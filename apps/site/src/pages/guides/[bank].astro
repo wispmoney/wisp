@@ -1,6 +1,11 @@
 ---
-import {type Bank, type BankExportPlace, bankShortName} from '@wisp/contracts';
-import {SYNC_LIST_SHOWN} from 'astro:env/server';
+import {
+  type Bank,
+  type BankExportPlace,
+  OTHER_BANK_EXPORT_STEPS,
+  bankShortName,
+} from '@wisp/contracts';
+import {BANK_SYNC_LIVE, SYNC_LIST_SHOWN} from 'astro:env/server';
 import {ArrowDownToLine} from 'lucide-react';
 
 import {NumberedSteps} from '@/components/core/numbered-steps';
@@ -10,6 +15,7 @@ import {BackTo, OtherSite, ToFinder} from '../../components/guide-links';
 import {PlusButton, SignUpButton} from '../../components/open-app';
 import OwnersLine from '../../components/owners-line.astro';
 import Reading from '../../layouts/reading.astro';
+import {PLUS, inEuros} from '../../prices';
 
 export const getStaticPaths = () =>
   TESTED_BANKS.map((bank) => ({params: {bank: bank.id}, props: {bank}}));
@@ -29,11 +35,14 @@ const FORMAT_NAMES: Partial<Record<Bank['formats'][number], string>> = {
 
 const {bank} = Astro.props;
 const {file, address, unconfirmed} = bank.exportSteps;
+const known: Partial<Record<BankExportPlace, readonly string[]>> = unconfirmed
+  ? {unstated: OTHER_BANK_EXPORT_STEPS}
+  : bank.exportSteps;
 const name = bankShortName(bank);
 const place = placeName(bank.country);
 const heading = `Download a statement from ${name}`;
 const routes = ROUTES.flatMap(([route, title]) => {
-  const steps = bank.exportSteps[route];
+  const steps = known[route];
   return steps ? [{route, title, steps}] : [];
 });
 const formats = bank.formats
@@ -72,13 +81,13 @@ const formats = bank.formats
   <h2>Next in Wisp</h2>
   <p>
     Choose "Add a statement", find {name} and add the file. Check the accounts and amounts, then
-    import the transactions. Add a newer statement when you want the payments since then.
+    import the transactions. Add a newer statement when you want the transactions since then.
   </p>
   <SignUpButton source='guide' />
   <h2>Bank sync instead</h2>
   <p>
     With Plus, Wisp reads new transactions from your bank without a file, where your bank and
-    account support it.
+    account support it.{BANK_SYNC_LIVE && ` Plus costs ${inEuros(PLUS.month)} a month.`}
   </p>
   {SYNC_LIST_SHOWN && (
     <p>

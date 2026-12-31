@@ -24,15 +24,10 @@ import {useAwaitedRead} from '@/hooks/use-awaited-read';
 import {isInSetup, useCurrentAccount} from '@/hooks/use-current-account';
 import {useSaveSetup} from '@/hooks/use-first-setup';
 import {withoutAccountNumbers} from '@/utils/account-numbers';
-import {
-  HttpError,
-  SessionChangedError,
-  errorCode,
-  isReportedElsewhere,
-  wasToasted,
-} from '@/utils/api';
+import {SessionChangedError, errorCode, isReportedElsewhere, wasToasted} from '@/utils/api';
 import {firstHomeOf, keepFirstHome} from '@/utils/first-home';
 import {pageLanded} from '@/utils/page-changes';
+import {HttpError} from '@/utils/request-errors';
 
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
 import {useImportFiles} from '../api/use-import-files';
