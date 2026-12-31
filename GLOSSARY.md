@@ -72,6 +72,10 @@ _Avoid_: post-sync hook, follow-up steps, after-write steps
 The files an owner imports at once.
 _Avoid_: batch, upload (for the files)
 
+**Example account**:
+One invented person's accounts and year of money, always ending today, for showing Wisp without anyone's real data.
+_Avoid_: household, example household, sample data, demo data
+
 **Export all data**:
 A zip of an owner's transactions and settings that they ask for in Settings and download later. **Export this view** is a CSV of the transactions a list's filter matches, downloaded at once.
 _Avoid_: backup, takeout
