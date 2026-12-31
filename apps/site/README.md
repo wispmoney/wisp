@@ -21,7 +21,7 @@ Both are read when the site is built. `Dockerfile.production` holds the values t
 | Setting          | Off                              | On                       |
 | ---------------- | -------------------------------- | ------------------------ |
 | `SIGN_UP_OPEN`   | Sign-up buttons say Opening soon | They open the app's page |
-| `BANK_SYNC_LIVE` | The Plus button says Coming soon | It says Get Plus         |
+| `BANK_SYNC_LIVE` | The Plus button says Coming soon | It says Get Plus once sign-up is open too, and Opening soon until then |
 
 To see a page with both on: `SIGN_UP_OPEN=true BANK_SYNC_LIVE=true npm run dev`.
 
@@ -30,7 +30,7 @@ To see a page with both on: `SIGN_UP_OPEN=true BANK_SYNC_LIVE=true npm run dev`.
 Add it to `src/pages` with one of the layouts in `src/layouts`: `reading.astro` for text, `page.astro` for anything else. Link it from `src/addresses.ts` or the footer; the tests fail on a page the footer leaves out. The sitemap and the tests find it by themselves.
 
 - A component from the web app also needs a `@source` line in `src/styles/site.css`, or its styles are missing.
-- A link to the app's log-in or sign-up page takes `TO_APP` (`src/components/open-app.tsx`). `src/source-tag.ts` then adds the source tag the visitor arrived with. It travels in the addresses and is never stored in the browser. `noreferrer` keeps the app from recording this site as the one that sent them.
+- A link to the app takes `TO_APP` (`src/addresses.ts`). `src/source-tag.ts` then adds the source tag the visitor arrived with. It travels in the addresses and is never stored in the browser. `noreferrer` keeps the app from recording this site as the one that sent them.
 - Only Umami's hosts may be called besides the site itself (`nginx/security-headers.conf`).
 
 ## Tests

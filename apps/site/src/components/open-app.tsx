@@ -1,19 +1,20 @@
 import {BANK_SYNC_LIVE, SIGN_UP_OPEN} from 'astro:env/server';
 import {ArrowUpRight, Clock3} from 'lucide-react';
+import type {ComponentProps} from 'react';
 
 import {Button, ButtonLink} from '@/components/core/button';
-import {cn} from '@/utils/cn';
 
-import {APP_URL} from '../addresses';
+import {APP_URL, TO_APP} from '../addresses';
 
-export const TO_APP = {rel: 'noreferrer', 'data-carries-source': true} as const;
+type Size = {size?: ComponentProps<typeof ButtonLink>['size']};
 
-function SignUpLink({className, children}: {className?: string; children: string}) {
+function SignUpLink({size, children}: Size & {children: string}) {
   return (
     <ButtonLink
+      tone='ink'
       width='content'
+      size={size}
       href={`${APP_URL}/signup`}
-      className={cn('filled-ink', className)}
       trailingIcon={<ArrowUpRight aria-hidden />}
       {...TO_APP}
     >
@@ -22,24 +23,19 @@ function SignUpLink({className, children}: {className?: string; children: string
   );
 }
 
-type ClosedProps = {className?: string; until: string; children: string};
+type ClosedProps = Size & {until: string; children: string};
 
-const Closed = ({className, until, children}: ClosedProps) => (
-  <Button
-    width='content'
-    whyOff={until}
-    className={cn('px-4', className)}
-    icon={<Clock3 aria-hidden />}
-  >
+const Closed = ({size, until, children}: ClosedProps) => (
+  <Button width='content' size={size} whyOff={until} icon={<Clock3 aria-hidden />}>
     {children}
   </Button>
 );
 
-export const SignUpButton = ({className}: {className?: string}) =>
+export const SignUpButton = ({size}: Size) =>
   SIGN_UP_OPEN ? (
-    <SignUpLink className={className}>Sign up free</SignUpLink>
+    <SignUpLink size={size}>Sign up free</SignUpLink>
   ) : (
-    <Closed className={className} until='Opening soon'>
+    <Closed size={size} until='Opening soon'>
       Sign up free
     </Closed>
   );

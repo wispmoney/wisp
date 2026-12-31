@@ -93,7 +93,8 @@ const LABEL_LOOKS = {
   long: 'px-2 text-button-long',
   count: 'px-2 text-button-count',
 } as const;
-const WHY_OFF = 'bg-surface px-2 text-button-long text-ink-soft disabled:opacity-100';
+const WHY_OFF = 'bg-surface text-button-long text-ink-soft disabled:opacity-100';
+const WHY_OFF_SIDES = {full: 'px-2', content: 'px-4', 'content-when-wide': 'px-2'} as const;
 const WAITS_AT = {
   middle: 'left-1/2 -translate-x-1/2',
   start: cn(
@@ -122,7 +123,16 @@ const BLEEDS = {
     IN_SENTENCE,
   ),
 } as const;
-type FilledWidth = {width?: keyof typeof WIDTHS};
+const SIZES = {
+  regular: undefined,
+  compact:
+    'min-h-control shrink-0 whitespace-nowrap max-wide:px-compact-side max-wide:text-control max-wide:[&>.icon-line]:hidden',
+} as const;
+type FilledSize = {width?: keyof typeof WIDTHS; size?: keyof typeof SIZES};
+const LINK_FILLS = {
+  action: VARIANTS.primary,
+  ink: cn(FILLED, 'bg-ink text-paper'),
+} as const;
 
 const TEXT_LINK = cn(
   'inline-flex items-center font-text transition-[color,scale,opacity] duration-press',
@@ -195,12 +205,15 @@ export function ListAnchor(
 export function ButtonLink({
   icon,
   trailingIcon,
+  tone = 'action',
   width = 'full',
+  size = 'regular',
   className,
   children,
   ...props
 }: Omit<LinkComponentProps<'a'>, 'children'> &
-  FilledWidth & {
+  FilledSize & {
+    tone?: keyof typeof LINK_FILLS;
     icon?: ReactNode;
     trailingIcon?: ReactNode;
     children: ReactNode;
@@ -211,8 +224,9 @@ export function ButtonLink({
       className={cn(
         'inline-flex items-center font-text transition-[scale,opacity,filter] duration-press',
         PRESSABLE,
-        VARIANTS.primary,
+        LINK_FILLS[tone],
         WIDTHS[width],
+        SIZES[size],
         className,
       )}
       {...props}
@@ -277,10 +291,11 @@ type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
         labelLook?: keyof typeof LABEL_LOOKS;
         whyOff?: string;
         tone?: undefined;
-      } & FilledWidth)
+      } & FilledSize)
     | {
         variant: 'text';
         width?: undefined;
+        size?: undefined;
         waitsAt?: keyof typeof WAITS_AT;
         bleeds?: keyof typeof BLEEDS;
         height?: keyof typeof TEXT_HEIGHTS;
@@ -291,6 +306,7 @@ type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
     | {
         variant: Exclude<ButtonVariant, 'primary' | 'negative' | 'quiet' | 'text'>;
         width?: undefined;
+        size?: undefined;
         waitsAt?: undefined;
         bleeds?: undefined;
         height?: undefined;
@@ -317,6 +333,7 @@ export function Button({
   height = 'row',
   tone = 'action',
   width = 'full',
+  size = 'regular',
   labelLook,
   whyOff,
   className,
@@ -419,7 +436,8 @@ export function Button({
         variant === 'text' && [TEXT_HEIGHTS[height], TONES[tone]],
         WIDTHS[width],
         labelLook && LABEL_LOOKS[labelLook],
-        reason !== undefined && WHY_OFF,
+        reason !== undefined && [WHY_OFF, WHY_OFF_SIDES[width]],
+        SIZES[size],
         BLEEDS[bleeds],
         className,
       )}

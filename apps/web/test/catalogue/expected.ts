@@ -607,6 +607,18 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 40, fontSize: 14.5},
       ...paints(paint('backgroundColor', SURFACE), paint('color', INK_SOFT)),
     },
+    {
+      sample: 'primary-why-off-content',
+      both: {height: 48, paddingLeft: 16, paddingRight: 16, opacity: '1'},
+      wide: {height: 40},
+      ...paints(paint('backgroundColor', SURFACE), paint('color', INK_SOFT)),
+    },
+    {
+      sample: 'primary-why-off-compact',
+      both: {height: 44, paddingLeft: 12, paddingRight: 12, fontSize: 13.44},
+      wide: {height: 36, paddingLeft: 16, paddingRight: 16, fontSize: 14.5},
+      ...paints(paint('backgroundColor', SURFACE), paint('color', INK_SOFT)),
+    },
     {sample: 'primary-failed', both: {height: 48}, wide: {height: 40}},
   ],
   'Soft button': [
@@ -951,6 +963,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 0},
     },
     {sample: 'wordmark-link', part: 'a', both: {height: 35}},
+    {sample: 'wordmark-compact', part: 'a', both: {height: 26.5}, wide: {height: 35}},
     {sample: 'wordmark-link-focus', part: '::after', ...FOCUS_INSIDE},
     {sample: 'wordmark-link-press', ...PRESS},
     {
@@ -3421,6 +3434,27 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paints(paint('backgroundColor', ACTION), paint('color', PAPER)),
     },
     {sample: 'link-button-content', both: {paddingLeft: 24, paddingRight: 24}},
+    {
+      sample: 'link-button-ink',
+      both: {height: 48, paddingLeft: 24, paddingRight: 24, borderRadius: '999px'},
+      wide: {height: 40, borderRadius: '8px'},
+      ...paints(paint('backgroundColor', INK), paint('color', PAPER)),
+    },
+    {
+      sample: 'link-button-compact',
+      both: {height: 44, paddingLeft: 12, paddingRight: 12, fontSize: 13.44},
+      wide: {height: 36, paddingLeft: 24, paddingRight: 24, fontSize: 14.5},
+      ...paints(paint('backgroundColor', INK), paint('color', PAPER)),
+    },
+    {sample: 'link-button-ink-hover', both: {filter: 'brightness(0.93)'}},
+    {
+      sample: 'link-button-ink-focus',
+      part: '::after',
+      ...FOCUS,
+      both: {...FOCUS.both, ...OWN_CORNER.both},
+      wide: {...FOCUS.wide, ...OWN_CORNER.wide},
+    },
+    {sample: 'link-button-ink-press', ...PRESS},
     {sample: 'link-button-hover', both: {filter: 'brightness(0.93)'}},
     {
       sample: 'link-button-focus',

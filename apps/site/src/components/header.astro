@@ -1,18 +1,21 @@
 ---
 import {Menu} from 'lucide-react';
 
+import {IconButton} from '@/components/core/icon-button';
 import {Wordmark} from '@/components/core/wordmark';
 
-import {APP_URL, HEADER_LINKS} from '../addresses';
-import {SignUpButton, TO_APP} from './open-app';
+import {HEADER_LINKS, LOG_IN} from '../addresses';
+import {SignUpButton} from './open-app';
+
+const {name: logIn, ...toLogIn} = LOG_IN;
 ---
 
 <header class='dark @container/site-header bg-paper text-ink'>
-  <div class='site-bound flex h-site-header items-center gap-x-site-gap max-wide:[--spacing-wordmark:26.5px]'>
-    <Wordmark />
+  <div class='site-bound flex h-site-header items-center gap-x-site-gap'>
+    <Wordmark size='compact' />
     <nav aria-label='Wisp pages' class='ml-6 flex gap-x-8 max-wide:hidden'>
-      {HEADER_LINKS.map(({name, href}) => (
-        <a class='site-link inline-flex min-h-control items-center' {href}>
+      {HEADER_LINKS.map(({name, ...link}) => (
+        <a class='site-link inline-flex min-h-control items-center' {...link}>
           {name}
         </a>
       ))}
@@ -20,20 +23,17 @@ import {SignUpButton, TO_APP} from './open-app';
     <div class='ml-auto flex items-center gap-x-site-gap'>
       <a
         class='site-link inline-flex min-h-control shrink-0 items-center whitespace-nowrap narrow-text:hidden'
-        href={`${APP_URL}/login`}
-        {...TO_APP}
+        {...toLogIn}
       >
-        Log in
+        {logIn}
       </a>
-      <SignUpButton className='min-h-control shrink-0 whitespace-nowrap max-wide:px-[12px] max-wide:text-control max-wide:[&>.icon-line]:hidden' />
-      <button
-        type='button'
-        aria-label='Menu'
-        popovertarget='site-menu'
-        class='site-link -mr-[10px] grid size-control shrink-0 place-items-center wide:hidden'
-      >
-        <Menu aria-hidden='true' className='size-5.5' />
-      </button>
+      <SignUpButton size='compact' />
+      <IconButton
+        label='Menu'
+        icon={<Menu aria-hidden='true' />}
+        popoverTarget='site-menu'
+        className='-mr-site-menu-edge wide:hidden'
+      />
     </div>
   </div>
   <nav
@@ -42,15 +42,11 @@ import {SignUpButton, TO_APP} from './open-app';
     aria-label='Menu'
     class='site-menu rounded-popover border border-rule bg-paper px-6 py-3.5 text-ink shadow-float'
   >
-    <a
-      class='site-link site-menu-link hidden narrow-text:flex'
-      href={`${APP_URL}/login`}
-      {...TO_APP}
-    >
-      Log in
+    <a class='site-link site-menu-link hidden narrow-text:flex' {...toLogIn}>
+      {logIn}
     </a>
-    {HEADER_LINKS.map(({name, href}) => (
-      <a class='site-link site-menu-link flex' {href}>
+    {HEADER_LINKS.map(({name, ...link}) => (
+      <a class='site-link site-menu-link flex' {...link}>
         {name}
       </a>
     ))}

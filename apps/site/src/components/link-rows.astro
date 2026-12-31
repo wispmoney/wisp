@@ -1,16 +1,18 @@
 ---
 import {ChevronRight} from 'lucide-react';
 
-type Props = {links: {name: string; href: string}[]};
+import type {SiteLink} from '../addresses';
+
+type Props = {links: SiteLink[]};
 const {links} = Astro.props;
 ---
 
 <ul class='border-t border-rule'>
-  {links.map(({name, href}) => (
+  {links.map(({name, ...link}) => (
     <li class='mb-0! border-b border-rule'>
       <a
         class='focus-inside focus-ring flex min-h-14.5 items-center justify-between gap-4 rounded-focus text-site-link hover:text-action'
-        {href}
+        {...link}
       >
         {name}
         <ChevronRight aria-hidden='true' className='size-4.5 shrink-0' />

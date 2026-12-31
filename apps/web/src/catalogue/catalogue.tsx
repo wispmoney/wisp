@@ -519,6 +519,11 @@ export function Catalogue() {
               <Wordmark />
             </span>
           </Specimen>
+          <Specimen state='Compact on a phone'>
+            <span className='flex' data-sample='wordmark-compact'>
+              <Wordmark size='compact' />
+            </span>
+          </Specimen>
           {(['focus', 'press'] as const).map((force) => (
             <Specimen key={force} state={{focus: 'Focus', press: 'Pressed'}[force]}>
               <span className='flex'>
@@ -758,6 +763,25 @@ export function Catalogue() {
               <Button data-sample='primary-why-off' whyOff='Connect to save' failed>
                 Change 6 transactions
               </Button>
+              <div className='flex flex-wrap gap-2'>
+                <Button
+                  data-sample='primary-why-off-content'
+                  width='content'
+                  whyOff='Opening soon'
+                  icon={<Clock3 />}
+                >
+                  Sign up free
+                </Button>
+                <Button
+                  data-sample='primary-why-off-compact'
+                  width='content'
+                  size='compact'
+                  whyOff='Opening soon'
+                  icon={<Clock3 />}
+                >
+                  Sign up free
+                </Button>
+              </div>
             </div>
           </Specimen>
           <Specimen state='Waiting'>

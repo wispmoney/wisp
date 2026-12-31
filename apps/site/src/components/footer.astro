@@ -2,11 +2,10 @@
 import {Wordmark} from '@/components/core/wordmark';
 import {SUPPORT_EMAIL} from '@/utils/support-email';
 
-import {APP_URL, HELP, SOURCE_CODE} from '../addresses';
-import {TO_APP} from './open-app';
+import {HELP, LOG_IN, SOURCE_CODE} from '../addresses';
 
 const GROUPS = [
-  {title: 'Product', links: [{name: 'Log in', href: `${APP_URL}/login`, ...TO_APP}]},
+  {title: 'Product', links: [LOG_IN]},
   {title: 'Company', links: [SOURCE_CODE]},
   {title: 'Support', links: [HELP, {name: SUPPORT_EMAIL, href: `mailto:${SUPPORT_EMAIL}`}]},
 ];

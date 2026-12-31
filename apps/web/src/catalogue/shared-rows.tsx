@@ -840,6 +840,27 @@ function LinkRows() {
             Back to Home
           </ButtonLink>
         </div>
+        <div className='flex flex-wrap items-center justify-center gap-2 pt-6'>
+          <ButtonLink
+            data-sample='link-button-ink'
+            tone='ink'
+            width='content'
+            trailingIcon={<ArrowUpRight />}
+            to='/'
+          >
+            Sign up free
+          </ButtonLink>
+          <ButtonLink
+            data-sample='link-button-compact'
+            tone='ink'
+            width='content'
+            size='compact'
+            trailingIcon={<ArrowUpRight />}
+            to='/'
+          >
+            Sign up free
+          </ButtonLink>
+        </div>
       </Specimen>
       <Specimen state='Links: hover, focus, pressed'>
         {(['hover', 'focus', 'press'] as const).map((force) => (
@@ -861,6 +882,16 @@ function LinkRows() {
             >
               Add data
             </ButtonLink>
+            <div className='pt-6'>
+              <ButtonLink
+                data-sample={`link-button-ink-${force}`}
+                data-force={force === 'press' ? 'hover press' : force}
+                tone='ink'
+                to='/'
+              >
+                Sign up free
+              </ButtonLink>
+            </div>
           </div>
         ))}
       </Specimen>

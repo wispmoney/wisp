@@ -3,21 +3,11 @@ import {useNavigate} from '@tanstack/react-router';
 import type {SignUpRequest} from '@wisp/contracts';
 
 import {HttpError, api} from '@/utils/api';
+import {arrivedFrom} from '@/utils/arrived-from';
 import {normalizeEmail} from '@/utils/normalize-email';
 import {browserTimeZone} from '@/utils/time-zones';
 
 import {rememberSignUpPassword} from './open-sign-up';
-
-function sourceTag(): Pick<SignUpRequest, 'ref' | 'referrer'> {
-  const search = new URLSearchParams(window.location.search);
-  const ref = search.get('ref') ?? undefined;
-  let referrer = search.get('referrer') ?? undefined;
-  if (!referrer && document.referrer) {
-    const from = new URL(document.referrer);
-    if (from.origin !== window.location.origin) referrer = from.hostname;
-  }
-  return {ref, referrer};
-}
 
 export const useSignUp = () => {
   const navigate = useNavigate();
@@ -27,7 +17,7 @@ export const useSignUp = () => {
       const body = {
         ...signUpDto,
         timeZone: browserTimeZone(),
-        ...sourceTag(),
+        ...arrivedFrom(),
       } satisfies SignUpRequest;
       await api.post('/auth/signup', body, {failsInPlace: true});
     },

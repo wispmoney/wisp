@@ -4,6 +4,7 @@
 
 @source not '../../../web/src';
 @source '../../../web/src/components/core/button.tsx';
+@source '../../../web/src/components/core/icon-button.tsx';
 @source '../../../web/src/components/core/icon-in-line.tsx';
 @source '../../../web/src/components/core/text-look.ts';
 @source '../../../web/src/components/core/wordmark.tsx';
@@ -12,6 +13,14 @@
   --spacing-site-header: max(4.5rem, 72px);
   --spacing-site-gap: 6px;
   --spacing-site-reading: 740px;
+  --spacing-site-reading-top: clamp(3.375rem, 7vw, 6.25rem);
+  --spacing-site-reading-bottom: 7.375rem;
+  --spacing-site-widest: 1216px;
+  --spacing-site-side: 4.5%;
+  --spacing-site-menu-edge: 10px;
+  --spacing-site-home-room: clamp(3.375rem, 9vw, 8rem);
+  --spacing-site-headline: 12ch;
+  --spacing-site-intro: 34rem;
   --text-site-link: 0.935rem;
   --text-site-link--line-height: 1.5;
   --text-site-link--font-weight: 510;
@@ -37,9 +46,6 @@
   html {
     scroll-padding-block: var(--spacing-focus-room);
   }
-  .dark {
-    --color-on-action: var(--color-paper);
-  }
   @media (width >= 1000px) {
     :root {
       --spacing-site-header: 5.25rem;
@@ -48,13 +54,8 @@
   }
 }
 
-@utility filled-ink {
-  --color-action: var(--color-ink);
-  --color-on-action: var(--color-paper);
-}
-
 @utility site-bound {
-  width: min(91%, 1216px);
+  width: min(100% - 2 * var(--spacing-site-side), var(--spacing-site-widest));
   margin-inline: auto;
 }
 
@@ -64,7 +65,7 @@
 
 @utility site-menu {
   position: absolute;
-  inset: var(--spacing-site-header) 4.5% auto;
+  inset: var(--spacing-site-header) var(--spacing-site-side) auto;
   width: auto;
   margin: 0;
 }
@@ -86,7 +87,7 @@
 
 @utility reading-text {
   max-width: var(--spacing-site-reading);
-  padding-block: clamp(3.375rem, 7vw, 6.25rem) 7.375rem;
+  padding-block: var(--spacing-site-reading-top) var(--spacing-site-reading-bottom);
   @apply text-site-reading text-pretty wrap-anywhere text-ink-soft;
   h1 {
     @apply font-display text-site-title text-balance text-ink;
