@@ -13,7 +13,7 @@ export default defineConfig({
   trailingSlash: 'never',
   build: {format: 'file'},
   env: {schema: {SIGN_UP_OPEN: setting(), BANK_SYNC_LIVE: setting()}},
-  integrations: [react(), sitemap()],
+  integrations: [react(), sitemap({filter: (page) => new URL(page).pathname !== '/busy'})],
   vite: {
     plugins: [webPicturesPlugin(), webFontLicencesPlugin(), tailwindcss()],
     resolve: {alias: WEB_ALIASES, dedupe: ['react', 'react-dom']},

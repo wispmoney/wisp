@@ -30,6 +30,10 @@
   --spacing-site-above-section: 2em;
   --spacing-site-below-section: 0.55em;
   --spacing-site-paragraph: 1em;
+  --spacing-site-change: 2.375rem;
+  --spacing-site-change-top: 2.25rem;
+  --spacing-site-plan-side: clamp(1.25rem, 3vw, 2rem);
+  --radius-site-plan: 24px;
   --text-site-nav: 0.935rem;
   --text-site-nav--line-height: 1.5;
   --text-site-nav--letter-spacing: var(--text-nav--letter-spacing);
@@ -57,6 +61,21 @@
   --text-site-reading: 1.075rem;
   --text-site-reading--line-height: 1.69;
   --text-site-reading--letter-spacing: var(--text-copy--letter-spacing);
+  --text-site-note: 0.88rem;
+  --text-site-note--line-height: 1.69;
+  --text-site-note--letter-spacing: var(--text-copy--letter-spacing);
+  --text-site-change: 1.38rem;
+  --text-site-change--line-height: 1.26;
+  --text-site-change--letter-spacing: -0.025em;
+  --text-site-change--font-weight: 550;
+  --text-site-plan: 2.16rem;
+  --text-site-plan--line-height: 1.04;
+  --text-site-plan--letter-spacing: var(--text-title--letter-spacing);
+  --text-site-plan--font-weight: 450;
+  --text-site-price: 3.85rem;
+  --text-site-price--line-height: 1.04;
+  --text-site-price--letter-spacing: var(--text-title--letter-spacing);
+  --text-site-price--font-weight: 450;
   --text-site-row: 1.075rem;
   --text-site-row--line-height: 1.5;
   --text-site-row--letter-spacing: var(--text-copy--letter-spacing);
@@ -134,16 +153,29 @@
   max-width: var(--spacing-site-reading);
   padding-block: var(--spacing-site-reading-top) var(--spacing-site-reading-bottom);
   @apply text-site-reading text-pretty wrap-anywhere text-ink-soft;
+  & > [data-variant='text']:first-child {
+    margin-bottom: --spacing(4);
+  }
   h1 {
     @apply font-display text-site-reading-title text-balance text-ink;
     margin-bottom: var(--spacing-site-below-title);
   }
-  h2 {
+  h2:not(.reading-own *) {
     @apply font-display text-site-section text-balance text-ink;
     margin-block: var(--spacing-site-above-section) var(--spacing-site-below-section);
   }
-  p,
-  li {
+  :is(p, li):not(.reading-own *) {
     margin-bottom: var(--spacing-site-paragraph);
+  }
+}
+
+@utility site-plans {
+  container: plans / inline-size;
+  & > div {
+    display: grid;
+    gap: --spacing(6);
+    @container plans (width >= 40rem) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 }

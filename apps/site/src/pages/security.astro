@@ -1,0 +1,140 @@
+---
+import {
+  AI_IN_PRIVACY,
+  HELP_WITH_LOGIN,
+  PRIVACY,
+  REPORT_A_PROBLEM,
+  SECURITY_POLICY,
+  SOURCE_CODE,
+  sourceFile,
+} from '../addresses';
+import LinkRows from '../components/link-rows.astro';
+import ProofLinks from '../components/proof-links.astro';
+import Reading from '../layouts/reading.astro';
+---
+
+<Reading
+  title='Security'
+  description='Where Wisp keeps your data, how it is protected, what the AI service gets and how to report a problem.'
+>
+  <p>
+    Wisp can read your balances and transactions. It can't make a payment or move money. The links
+    on this page lead to the code and documents behind it.
+  </p>
+  <ProofLinks
+    links={[
+      {
+        name: 'What Wisp asks your bank for',
+        href: sourceFile('apps/api/src/app/modules/banking/sync/enable-banking.client.ts'),
+      },
+    ]}
+  />
+
+  <h2>Where your data is kept</h2>
+  <p>
+    Wisp runs at Hetzner, a German hosting company, and your data is stored there, in the EU. The AI
+    service that sorts transactions works partly in the United States.
+  </p>
+  <p>
+    Every connection to Wisp is encrypted. The access your bank gives Wisp and the secret behind
+    two-factor authentication are encrypted before they are stored.
+  </p>
+  <p>
+    A backup is made every 6 hours, encrypted, and sent to separate storage in Finland. Backups are
+    deleted within 45 days. Once a month, a test restores the newest one to check that it works.
+  </p>
+  <p>
+    Each account can reach only its own data. An automated test asks for one account's data from
+    another account and expects a refusal every time.
+  </p>
+  <ProofLinks
+    links={[
+      {name: 'Privacy notice', ...PRIVACY},
+      {name: 'Encrypted connections', href: sourceFile('ops/Caddyfile')},
+      {
+        name: 'Encryption of stored access',
+        href: sourceFile('apps/api/src/app/core/crypto/aes-256-gcm.ts'),
+      },
+      {name: 'Backups', href: sourceFile('ops/README.md#backups')},
+      {
+        name: 'Test between accounts',
+        href: sourceFile('apps/api/test/e2e/security/cross-account.e2e.spec.ts'),
+      },
+    ]}
+  />
+
+  <h2>Login and sessions</h2>
+  <p>
+    Passwords, access tokens and backup codes are stored in a form that can't be turned back into
+    the original.
+  </p>
+  <p>
+    You can turn on two-factor authentication. Login then also asks for a code from an authenticator
+    app. Wisp asks for your password again, and for that code, before you change your email address
+    or password, create an access token, export all data or delete your Wisp account.
+  </p>
+  <p>
+    A session ends 30 days after its last use. In Login and security you see every device that is
+    logged in, and can log it out. Changing your password logs out your other devices, and your
+    access tokens stop working.
+  </p>
+  <ProofLinks
+    links={[
+      {
+        name: 'How login and sessions work',
+        href: sourceFile('apps/api/docs/auth-and-sessions.md'),
+      },
+      {name: 'If someone else may have logged in', ...HELP_WITH_LOGIN},
+    ]}
+  />
+
+  <h2>What the AI service gets</h2>
+  <p>
+    To sort your transactions into categories, Wisp sends each new one's date, amount, currency and
+    text to an AI service. The other party's name and your bank's name and country go with it. So do
+    the categories you chose for that merchant before and earlier payments to the same payee. Email
+    addresses, web addresses, IBANs, phone numbers and card numbers are removed from the text first.
+    The AI service may not train its models on what it gets.
+  </p>
+  <p>
+    You can turn this off in Preferences. Finding merchants and reading the columns of unknown files
+    keep using the AI service.
+  </p>
+  <ProofLinks
+    links={[
+      {name: 'Everything the AI service gets', ...AI_IN_PRIVACY},
+      {
+        name: 'How the text is cleaned',
+        href: sourceFile('apps/api/docs/categorization.md#input-privacy'),
+      },
+    ]}
+  />
+
+  <h2>Your own AI tool</h2>
+  <p>
+    In Connected apps you can create an access token that lets an AI tool read your Wisp account.
+    The tool can't change anything.
+  </p>
+  <p>
+    Anyone who has the token can read the same data. Give it only to a tool you trust, and delete it
+    when you stop using it. What the tool does with your data is up to the company behind it, so
+    read its privacy terms first.
+  </p>
+  <ProofLinks
+    links={[{name: 'How access for AI tools works', href: sourceFile('apps/api/docs/mcp.md')}]}
+  />
+
+  <h2>Report a security problem</h2>
+  <p>
+    Report it privately on GitHub, not in a public issue or an email. You get a reply within 3
+    working days.
+  </p>
+  <LinkRows
+    links={[
+      REPORT_A_PROBLEM,
+      SECURITY_POLICY,
+      {name: 'security.txt', href: '/.well-known/security.txt'},
+      SOURCE_CODE,
+    ]}
+  />
+</Reading>

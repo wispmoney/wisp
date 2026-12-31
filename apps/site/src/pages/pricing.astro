@@ -1,0 +1,43 @@
+---
+import {PlusButton, SignUpButton} from '../components/open-app';
+import PlanCard from '../components/plan-card.astro';
+import Reading from '../layouts/reading.astro';
+import {PLUS, inEuros} from '../prices';
+
+const {month, year, banksIncluded, furtherBank} = PLUS;
+---
+
+<Reading
+  title='Pricing'
+  description='Import statement files for free, or sync your bank with Plus.'
+>
+  <p>Import statement files for free, or sync your bank with Plus.</p>
+  <div class='reading-own mt-10 site-plans'>
+    <div>
+      <PlanCard
+        name='Free'
+        price={inEuros(0)}
+        note='You add statement files from your bank.'
+        includes={[
+          'CSV, Excel, CAMT.053, MT940 and OFX files',
+          'Accounts, categories, Trends and Upcoming',
+        ]}
+      >
+        <SignUpButton />
+      </PlanCard>
+      <PlanCard
+        name='Plus'
+        price={inEuros(month)}
+        per='a month'
+        note={`Or ${inEuros(year)} a year.`}
+        includes={[
+          'Everything in Free',
+          'Read-only bank sync, where your bank supports it',
+          `${banksIncluded} banks included. Each further bank is ${inEuros(furtherBank.month)} a month or ${inEuros(furtherBank.year)} a year.`,
+        ]}
+      >
+        <PlusButton />
+      </PlanCard>
+    </div>
+  </div>
+</Reading>

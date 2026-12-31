@@ -1,0 +1,15 @@
+---
+import type {SiteLink} from '../addresses';
+import {ReadMore} from './text-links';
+
+type Props = {links: SiteLink[]};
+const {links} = Astro.props;
+---
+
+<ul class='reading-own flex flex-wrap gap-x-8 wide:pointer-coarse:gap-y-2.5'>
+  {links.map((link) => (
+    <li>
+      <ReadMore {...link} />
+    </li>
+  ))}
+</ul>

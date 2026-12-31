@@ -1,0 +1,28 @@
+---
+import {commit} from '../addresses';
+import {CHANGES} from '../changelog';
+import {ReadMore} from '../components/text-links';
+import Reading from '../layouts/reading.astro';
+
+const DAY = new Intl.DateTimeFormat('en-GB', {dateStyle: 'long', timeZone: 'UTC'});
+---
+
+<Reading title='Changelog' description='What changed in Wisp, newest first.'>
+  <p>What changed in Wisp, newest first.</p>
+  <ol class='reading-own'>
+    {CHANGES.map((change) => (
+      <li class='mt-site-change border-t border-rule pt-site-change-top'>
+        <time datetime={change.day} class='text-site-note text-ink-quiet'>
+          {DAY.format(new Date(change.day))}
+        </time>
+        <h2 class='mt-2 mb-2.5 text-site-change text-balance text-ink'>{change.title}</h2>
+        <p>{change.text}</p>
+        <ReadMore
+          href={commit(change.commit)}
+          aria-label={`View change: ${change.title}`}
+          name='View change'
+        />
+      </li>
+    ))}
+  </ol>
+</Reading>
