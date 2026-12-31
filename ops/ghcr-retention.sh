@@ -3,13 +3,17 @@
 set -Eeuo pipefail
 shopt -s inherit_errexit
 
-usage='usage: ghcr-retention.sh <owner>/<repo> <package> <app directory> [--delete]'
+usage='usage: ghcr-retention.sh <owner>/<repo> <package> [--delete] <path the image is built from>...'
 REPO=${1:?$usage}
 PACKAGE=${2:?$usage}
-APP_DIR=${3:?$usage}
+shift 2
 OWNER=${REPO%/*}
 DELETE=0
-[[ ${4:-} == --delete ]] && DELETE=1
+if [[ ${1:-} == --delete ]]; then
+    DELETE=1
+    shift
+fi
+: "${1:?$usage}"
 KEEP_DAYS=${KEEP_DAYS:-30}
 KEEP_MAIN=${KEEP_MAIN:-5}
 VERSIONS_API=orgs/$OWNER/packages/container/$PACKAGE/versions
@@ -18,7 +22,13 @@ export GH_TOKEN
 
 versions=$(gh api --paginate "$VERSIONS_API?per_page=100" | jq -s 'add')
 open_prs=$(gh pr list -R "$REPO" --state open --limit 1000 --json number --jq '[.[].number | "pr-\(.)"]')
-recent_main=$(gh api "repos/$REPO/commits?sha=main&path=$APP_DIR&per_page=$KEEP_MAIN" --jq '[.[].sha | "sha-\(.)"]')
+recent_main=$(
+    for path in "$@"; do
+        gh api "repos/$REPO/commits?sha=main&path=$path&per_page=$KEEP_MAIN"
+    done | jq -sc --argjson keep "$KEEP_MAIN" '
+        add | unique_by(.sha) | sort_by(.commit.committer.date) | .[-$keep:] | map("sha-\(.sha)")
+    '
+)
 cutoff=$(date -u -d "-$KEEP_DAYS days" +%Y-%m-%dT%H:%M:%SZ)
 
 jq -e 'any(.[]; .metadata.container.tags | index("main"))' <<<"$versions" >/dev/null ||

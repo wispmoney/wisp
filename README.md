@@ -59,6 +59,7 @@ npm --prefix apps/api run docker:dev:stop
 | ---------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | [`apps/api`](apps/api/README.md)                     | The API (NestJS, PostgreSQL, Redis), including the MCP endpoint for AI tools       |
 | [`apps/web`](apps/web/README.md)                     | The web app (React, Vite)                                                          |
+| [`apps/site`](apps/site/README.md)                   | The public site (Astro)                                                            |
 | [`packages/contracts`](packages/contracts/README.md) | Request and response shapes both apps share                                        |
 | [`ops`](ops/README.md)                               | Deploying, backups, and the production and staging servers                         |
 | [`docs`](docs/ci-and-images.md)                      | CI and releases, the wording guide, and decision records in [`docs/adr`](docs/adr) |

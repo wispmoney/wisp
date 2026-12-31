@@ -702,6 +702,8 @@
   --spacing-portfolio-mark: 36px;
   --spacing-mast-gap: 14px;
   --spacing-wordmark: 35px;
+  --spacing-wordmark-compact: 26.5px;
+  --spacing-compact-side: 12px;
   --spacing-symbol: 64px;
   --spacing-symbol-link: 32px;
   --spacing-message: 24rem;

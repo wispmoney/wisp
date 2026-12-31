@@ -24,6 +24,7 @@ jobs:
         outputs:
             api: ${{ steps.paths.outputs.api }}
             web: ${{ steps.paths.outputs.web }}
+            site: ${{ steps.paths.outputs.site }}
             ops: ${{ steps.paths.outputs.ops }}
             e2e: ${{ steps.paths.outputs.e2e }}
             api_image: ${{ steps.paths.outputs.api_image }}
@@ -54,17 +55,19 @@ jobs:
                   }
                   if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
                       base=$(git rev-parse HEAD^1)
-                      api_base=$base web_base=$base ops_base=$base
+                      api_base=$base web_base=$base site_base=$base ops_base=$base
                       api_tip=$base
                   else
                       api_tip=HEAD
                       api_base=$(.github/scripts/released-revision.sh "$OWNER/api" main) || api_base=''
                       web_base=$(.github/scripts/released-revision.sh "$OWNER/web" main) || web_base=''
+                      site_base=$(.github/scripts/released-revision.sh "$OWNER/site" main) || site_base=''
                       ops_base=$(.github/scripts/last-passed-main.sh "$GITHUB_REPOSITORY") || ops_base=''
                   fi
-                  echo "bases: api=${api_base:-unknown} web=${web_base:-unknown} ops=${ops_base:-unknown}"
+                  echo "bases: api=${api_base:-unknown} web=${web_base:-unknown} site=${site_base:-unknown} ops=${ops_base:-unknown}"
                   api=$(touched "$api_base" '^(apps/api|packages/contracts)/|^\.dockerignore$')
                   web=$(touched "$web_base" '^(apps/web|packages/contracts)/|^\.dockerignore$')
+                  site=$(touched "$site_base" '^(apps/site|packages/contracts)/|^apps/web/((src|public|config)/|package(-lock)?\.json$)|^\.dockerignore$')
                   ops=$(touched "$ops_base" '^ops/')
                   e2e=false
                   if [[ $api == true || $web == true ]]; then e2e=true; fi
@@ -77,7 +80,7 @@ jobs:
                           api_image=true api_main=''
                       fi
                   fi
-                  printf 'api=%s\nweb=%s\nops=%s\ne2e=%s\napi_image=%s\napi_main=%s\n' "$api" "$web" "$ops" "$e2e" "$api_image" "$api_main" | tee -a "$GITHUB_OUTPUT"
+                  printf 'api=%s\nweb=%s\nsite=%s\nops=%s\ne2e=%s\napi_image=%s\napi_main=%s\n' "$api" "$web" "$site" "$ops" "$e2e" "$api_image" "$api_main" | tee -a "$GITHUB_OUTPUT"
 
     docs:
         name: Docs check
@@ -160,6 +163,7 @@ jobs:
                   cache-dependency-path: |
                       package-lock.json
                       apps/api/package-lock.json
+                      apps/site/package-lock.json
                       apps/web/package-lock.json
 
             - name: Install Knip
@@ -171,6 +175,10 @@ jobs:
 
             - name: Install the web app's packages
               working-directory: apps/web
+              run: npm ci --ignore-scripts
+
+            - name: Install the site's packages
+              working-directory: apps/site
               run: npm ci --ignore-scripts
 
             - name: Generate routes
@@ -227,7 +235,7 @@ jobs:
 
             - name: Check deploy scripts and Compose files
               run: |
-                  shellcheck -x ops/deploy.sh ops/install.sh ops/backup.sh ops/targets/*.env ops/staging/wisp-staging-refresh.sh ops/ghcr-retention.sh ops/sync-pins.sh ops/wisp-api-egress.sh ops/restore-drill.sh ops/failure-email.sh ops/wisp-staging-copy.sh ops/wisp-staging-copy-serve.sh ops/wizard.sh ops/release-trigger.sh ops/test-helpers.sh ops/test-deploy.sh ops/test-sync-pins.sh ops/test-backup.sh ops/test-release-trigger.sh ops/test-staging-compose.sh ops/test-caddy-logs.sh .github/scripts/check-changed.sh .github/scripts/check-changed.test.sh apps/api/scripts/dev-compose.sh apps/web/scripts/e2e-compose.sh .github/scripts/move-tag.sh .github/scripts/move-tag.test.sh .github/scripts/released-revision.sh .github/scripts/last-passed-main.sh .github/scripts/released-digest.sh .github/scripts/ghcr.sh .github/scripts/released-image.test.sh .github/scripts/released-is-current.sh .github/scripts/released-is-current.test.sh .github/scripts/secret-scan-range.sh .github/scripts/secret-scan-range.test.sh .github/scripts/select-api-image.sh
+                  shellcheck -x ops/deploy.sh ops/install.sh ops/backup.sh ops/targets/*.env ops/staging/wisp-staging-refresh.sh ops/ghcr-retention.sh ops/sync-pins.sh ops/wisp-api-egress.sh ops/restore-drill.sh ops/failure-email.sh ops/wisp-staging-copy.sh ops/wisp-staging-copy-serve.sh ops/wizard.sh ops/release-trigger.sh ops/test-helpers.sh ops/test-deploy.sh ops/test-sync-pins.sh ops/test-backup.sh ops/test-release-trigger.sh ops/test-staging-compose.sh ops/test-caddy-logs.sh .github/scripts/check-changed.sh .github/scripts/check-changed.test.sh apps/api/scripts/dev-compose.sh apps/web/scripts/e2e-compose.sh apps/site/scripts/serve-images.sh .github/scripts/move-tag.sh .github/scripts/move-tag.test.sh .github/scripts/release-images.sh .github/scripts/released-revision.sh .github/scripts/last-passed-main.sh .github/scripts/released-digest.sh .github/scripts/ghcr.sh .github/scripts/released-image.test.sh .github/scripts/released-is-current.sh .github/scripts/released-is-current.test.sh .github/scripts/secret-scan-range.sh .github/scripts/secret-scan-range.test.sh .github/scripts/select-api-image.sh
                   export WISP_API_IMAGE=api WISP_WEB_IMAGE=web DB_USERNAME=u DB_PASSWORD=p DB_NAME=d WISP_PRODUCTION_ENV_FILE=/dev/null ENABLE_BANKING_PRIVATE_KEY_HOST_PATH=/dev/null
                   docker compose -f ops/production.compose.yml config -q
                   docker run --rm -v "$PWD/ops/Caddyfile:/etc/caddy/Caddyfile:ro" "$(docker compose -f ops/production.compose.yml config --images caddy)" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
@@ -891,11 +899,146 @@ jobs:
                       npx sentry sourcemap upload \
                       --org wisp --project web --release "$SOURCE_SHA" /sourcemaps
 
+    site-lint-format:
+        name: Site lint & format
+        runs-on: ubuntu-latest
+        needs: [changes]
+        if: needs.changes.outputs.site == 'true'
+        defaults:
+            run:
+                working-directory: apps/site
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  persist-credentials: false
+
+            - name: Setup Node.js 26.x
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+              with:
+                  node-version: 26.x
+                  cache: 'npm'
+                  cache-dependency-path: |
+                      apps/site/package-lock.json
+                      apps/web/package-lock.json
+
+            - name: Install the web app's packages
+              working-directory: apps/web
+              run: npm ci --ignore-scripts
+
+            - name: Install dependencies
+              run: npm ci --ignore-scripts
+
+            - name: Run format check
+              run: npm run format:check
+
+            - name: Run type check
+              run: npm run typecheck
+
+    site-image:
+        name: Site image
+        timeout-minutes: 20
+        runs-on: ubuntu-latest
+        needs: [changes, site-lint-format]
+        if: needs.changes.outputs.site == 'true'
+        permissions:
+            contents: read
+            packages: write
+        env:
+            IMAGE: ghcr.io/${{ github.repository_owner }}/site
+            SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+            PUSH: ${{ github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]') }}
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  persist-credentials: false
+
+            - name: Set up Docker Buildx
+              uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+            - name: Log in to GitHub Container registry
+              if: env.PUSH == 'true'
+              uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+              with:
+                  registry: ghcr.io
+                  username: ${{ github.actor }}
+                  password: ${{ secrets.GITHUB_TOKEN }}
+
+            - name: Image tags
+              id: tags
+              env:
+                  PR_NUMBER: ${{ github.event.pull_request.number }}
+              run: |
+                  {
+                      echo 'tags<<EOF'
+                      echo "$IMAGE:sha-$SOURCE_SHA"
+                      if [[ -n "$PR_NUMBER" ]]; then echo "$IMAGE:pr-$PR_NUMBER"; fi
+                      echo EOF
+                  } >> "$GITHUB_OUTPUT"
+
+            - name: Build the image
+              uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+              with:
+                  context: .
+                  file: apps/site/Dockerfile.production
+                  load: true
+                  tags: wisp-site:closed
+                  cache-from: type=gha,scope=site
+                  cache-to: ${{ github.event_name == 'push' && 'type=gha,scope=site,mode=max' || 'type=gha,scope=site,mode=min' }}
+
+            - name: Build the image with sign-up and bank sync on
+              uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+              with:
+                  context: .
+                  file: apps/site/Dockerfile.production
+                  build-args: |
+                      SIGN_UP_OPEN=true
+                      BANK_SYNC_LIVE=true
+                  load: true
+                  tags: wisp-site:open
+
+            - name: Start both images
+              run: apps/site/scripts/serve-images.sh start
+
+            - name: Check the text on the pages
+              run: find apps/site/dist -name '*.html' -print0 | xargs -0 node .github/scripts/copy-lint.mjs
+
+            # Playwright: its image holds the browsers of one Playwright version only.
+            - name: Walk the pages
+              run: |
+                  version=$(jq -er '.packages["node_modules/@playwright/test"].version' apps/site/package-lock.json)
+                  docker run --rm --network host --ipc host --user "$(id -u):$(id -g)" --env CI --env HOME=/tmp \
+                      --volume "$PWD:/work" --workdir /work/apps/site "mcr.microsoft.com/playwright:v$version-noble" \
+                      bash -c 'npm ci --ignore-scripts && npx playwright test'
+
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+              if: ${{ failure() }}
+              with:
+                  name: site-walk
+                  path: |
+                      apps/site/playwright-report/
+                      apps/site/test-results/
+                  retention-days: 7
+                  if-no-files-found: ignore
+
+            - name: Publish the image
+              if: env.PUSH == 'true'
+              uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+              with:
+                  context: .
+                  file: apps/site/Dockerfile.production
+                  push: true
+                  tags: ${{ steps.tags.outputs.tags }}
+                  labels: |
+                      org.opencontainers.image.source=https://github.com/${{ github.repository }}
+                      org.opencontainers.image.revision=${{ env.SOURCE_SHA }}
+
     ci:
         name: CI
         runs-on: ubuntu-latest
         needs:
-            [changes, docs, unused-code, secret-scan, ops, api-lint-format, api-build, api-unit-test, api-e2e-test, api-image, web-lint-format, web-build, web-e2e-shards, web-e2e-test, lighthouse, web-image]
+            [changes, docs, unused-code, secret-scan, ops, api-lint-format, api-build, api-unit-test, api-e2e-test, api-image, web-lint-format, web-build, web-e2e-shards, web-e2e-test, lighthouse, web-image, site-lint-format, site-image]
         if: ${{ always() }}
         steps:
             - name: Require every needed job to pass or be skipped
@@ -920,6 +1063,7 @@ jobs:
         env:
             API_CHANGED: ${{ needs.changes.outputs.api }}
             WEB_CHANGED: ${{ needs.changes.outputs.web }}
+            SITE_CHANGED: ${{ needs.changes.outputs.site }}
             OWNER: ${{ github.repository_owner }}
         steps:
             - name: Checkout repository
@@ -941,7 +1085,7 @@ jobs:
             - name: Tag tested images as main
               run: |
                   set -euo pipefail
-                  for app in api web; do
+                  for app in api web site; do
                       changed_var=${app^^}_CHANGED
                       if [[ ${!changed_var} != true ]]; then
                           echo "$app unchanged; its main tag stays"

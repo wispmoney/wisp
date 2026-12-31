@@ -1,5 +1,6 @@
 *
 !apps/api/
+!apps/site/
 !apps/web/
 !packages/contracts/
 
@@ -16,5 +17,7 @@
 apps/web/build/
 apps/web/dist-ssr/
 apps/web/playwright/.cache/
+apps/site/playwright-report/
+apps/site/test-results/
 apps/web/playwright-report/
 apps/web/test-results/

@@ -58,16 +58,18 @@ test.describe('Signup', () => {
       page,
     }) => {
       test.slow();
-      await page.goto('/accounts?ref=example-newsletter');
-      await expect(page).toHaveURL(/\/login\?ref=example-newsletter$/);
+      const sourceTag = 'ref=example-newsletter&referrer=news.example.com';
+      await page.goto(`/accounts?${sourceTag}`);
+      await expect(page).toHaveURL(`/login?${sourceTag}`);
       await loginForm(page).signUp.click();
-      await expect(page).toHaveURL(/\/signup\?ref=example-newsletter$/);
-      await expect(signupForm(page).logIn).toHaveAttribute('href', '/login?ref=example-newsletter');
+      await expect(page).toHaveURL(`/signup?${sourceTag}`);
+      await expect(signupForm(page).logIn).toHaveAttribute('href', `/login?${sourceTag}`);
       const kept = JSON.stringify([
         await page.context().cookies(),
         await page.evaluate(() => [{...localStorage}, {...sessionStorage}]),
       ]);
       expect(kept).not.toContain('example-newsletter');
+      expect(kept).not.toContain('news.example.com');
       await expect(page.getByRole('link', {name: 'Terms'})).toHaveAttribute('href', '/terms');
       await expect(page.getByRole('link', {name: 'Privacy notice'})).toHaveAttribute(
         'href',
@@ -82,6 +84,7 @@ test.describe('Signup', () => {
       expect((await signUpRequest).postDataJSON()).toMatchObject({
         email: mistyped,
         ref: 'example-newsletter',
+        referrer: 'news.example.com',
       });
 
       await expect(page).toHaveURL(/\/verify-email/);

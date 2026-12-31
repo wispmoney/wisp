@@ -1,0 +1,31 @@
+---
+import {PlusButton, SignUpButton} from '../components/open-app';
+import Page from '../layouts/page.astro';
+---
+
+<Page
+  title='See where your money goes · Wisp'
+  description='Your bank accounts in one place: balances, transactions and where your money goes.'
+  look='dark'
+>
+  <div class='site-bound py-site-home-room'>
+    <h1 class='max-w-site-headline font-display text-site-title text-balance'>
+      See where your money goes.
+    </h1>
+    <p class='mt-6 max-w-site-intro text-site-reading text-pretty text-ink-quiet'>
+      Your bank accounts in one place: balances, transactions and where your money goes.
+    </p>
+    <div class='mt-8'>
+      <SignUpButton />
+    </div>
+    <section aria-labelledby='plus' class='mt-20 max-w-site-intro border-t border-rule pt-8'>
+      <h2 id='plus' class='font-display text-site-section'>
+        Plus
+      </h2>
+      <p class='mt-3 mb-6 text-site-reading text-pretty text-ink-quiet'>
+        Read-only bank sync, where your bank supports it.
+      </p>
+      <PlusButton />
+    </section>
+  </div>
+</Page>

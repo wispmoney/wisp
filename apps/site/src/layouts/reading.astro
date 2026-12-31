@@ -1,0 +1,22 @@
+---
+import {LineFitCopy} from '@/components/core/line-fit-copy';
+
+import Page from './page.astro';
+
+type Props = {title: string; description: string};
+const {title, description} = Astro.props;
+---
+
+<Page title={`${title} · Wisp`} {description} look='light'>
+  <article class='site-bound reading-text'>
+    <h1 class='relative'>
+      <LineFitCopy words={title} />
+      <span class='tracking-(--text-site-reading-title--letter-spacing)'>{title}</span>
+    </h1>
+    <slot />
+  </article>
+</Page>
+
+<script>
+  import '../title-fit';
+</script>

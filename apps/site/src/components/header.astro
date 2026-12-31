@@ -1,0 +1,47 @@
+---
+import {POPOVER_LOOK} from '@/components/core/popup';
+import {Wordmark} from '@/components/core/wordmark';
+
+import {HEADER_LINKS, LOG_IN} from '../addresses';
+import {MenuButton} from './menu-button';
+import {SignUpButton} from './open-app';
+
+const {name: logIn, ...toLogIn} = LOG_IN;
+---
+
+<header class='dark @container/site-header bg-paper text-site-nav text-ink'>
+  <div class='site-bound flex h-site-header items-center gap-x-site-gap'>
+    <Wordmark size='compact' />
+    <nav aria-label='Wisp pages' class='ml-6 flex gap-x-8 text-ink-quiet max-wide:hidden'>
+      {HEADER_LINKS.map(({name, ...link}) => (
+        <a class='site-link inline-flex min-h-control items-center' {...link}>
+          {name}
+        </a>
+      ))}
+    </nav>
+    <div class='ml-auto flex items-center gap-x-site-gap'>
+      <a
+        class='site-link inline-flex min-h-control shrink-0 items-center whitespace-nowrap narrow-text:hidden'
+        {...toLogIn}
+      >
+        {logIn}
+      </a>
+      <SignUpButton size='compact' />
+      <MenuButton />
+    </div>
+  </div>
+  <nav id='site-menu' popover aria-label='Menu' class={`site-menu px-6 py-3.5 ${POPOVER_LOOK}`}>
+    <a class='site-link site-menu-link hidden narrow-text:flex' {...toLogIn}>
+      {logIn}
+    </a>
+    {HEADER_LINKS.map(({name, ...link}) => (
+      <a class='site-link site-menu-link flex text-ink-quiet' {...link}>
+        {name}
+      </a>
+    ))}
+  </nav>
+</header>
+
+<script>
+  import '../menu';
+</script>

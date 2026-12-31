@@ -26,7 +26,7 @@ new_sandbox() {
     git -C "$SB/repo" checkout -q main
     commit c2
     commit c3
-    cp -- "$SCRIPTS_DIR/move-tag.sh" "$SB/repo/.github/scripts/move-tag.sh"
+    cp -- "$SCRIPTS_DIR/move-tag.sh" "$SCRIPTS_DIR/release-images.sh" "$SB/repo/.github/scripts/"
     cat >"$SB/repo/.github/scripts/released-revision.sh" <<'EOF'
 #!/usr/bin/env bash
 file=$FAKE/${1#*/}_$2
@@ -43,11 +43,12 @@ EOF
 
 tag() { echo "${C[$3]}" >"$SB/fake/$1_$2"; }
 
-move() {
+run_script() {
     status=0
     (cd "$SB/repo" && env -i PATH="$SB/bin:/usr/local/bin:/usr/bin:/bin" FAKE="$SB/fake" \
-        bash .github/scripts/move-tag.sh "$@") >"$SB/out" 2>&1 || status=$?
+        bash ".github/scripts/$1" "${@:2}") >"$SB/out" 2>&1 || status=$?
 }
+move() { run_script move-tag.sh "$@"; }
 
 fail() {
     echo "  FAIL: $*" >&2
@@ -122,6 +123,24 @@ test_green_commit_moves_main_forward() {
     move example/api main "${C[c3]}"
     expect_status 0
     expect_retag api main c3
+}
+
+test_nightly_release_moves_the_apps_and_a_site_once_it_has_an_image() {
+    for app in api web; do
+        tag "$app" release c1
+        tag "$app" main c2
+    done
+    run_script release-images.sh example
+    expect_status 0
+    expect_output "site:main can't be read, so site:release stays"
+    [[ $(wc -l <"$SB/events.log") == 2 ]] || fail 'expected the two apps to be retagged'
+
+    tag site main c3
+    : >"$SB/events.log"
+    run_script release-images.sh example
+    expect_status 0
+    [[ $(tail -n 1 "$SB/events.log") == "docker buildx imagetools create --tag ghcr.io/example/site:release ghcr.io/example/site:sha-${C[c3]}" ]] ||
+        fail 'expected site:release at c3'
 }
 
 tests=$(declare -F | awk '$3 ~ /^test_/ { print $3 }')

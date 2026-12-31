@@ -4,7 +4,7 @@ set -Eeuo pipefail
 shopt -s inherit_errexit
 
 usage() {
-    echo "usage: $(basename "$0") <production|staging> [--api TAG] [--web TAG]" >&2
+    echo "usage: $(basename "$0") <production|staging> [--api TAG] [--web TAG] [--site TAG]" >&2
     exit 2
 }
 
@@ -14,7 +14,7 @@ shift
 declare -A REQUESTED=()
 while (($#)); do
     case $1 in
-        --api | --web)
+        --api | --web | --site)
             [[ ${2:-} =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]] || usage
             REQUESTED[${1#--}]=$2
             shift 2
@@ -33,11 +33,12 @@ SCRIPT_DIR=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
 # shellcheck source=targets/staging.env
 source "$SCRIPT_DIR/targets/$TARGET.env"
 [[ -n $DEFAULT_TAG || ${#REQUESTED[@]} -gt 0 ]] || usage
+[[ -z ${REQUESTED[site]:-} || -n ${SITE_HEALTH_URL:-} ]] || die "$TARGET runs no site"
 # ops/README.md, "Production": the unit timeout covers four of these waits.
 WAIT_TIMEOUT=${WAIT_TIMEOUT:-120}
 
 export DOCKER_HOST DOCKER_CONFIG
-unset DOCKER_CONTEXT WISP_API_IMAGE WISP_WEB_IMAGE
+unset DOCKER_CONTEXT WISP_API_IMAGE WISP_WEB_IMAGE WISP_SITE_IMAGE
 
 mkdir -p "$STATE_DIR"
 exec 9>"$STATE_DIR/deploy.lock"
@@ -82,12 +83,13 @@ resolve() {
 image_id() { docker image inspect --format '{{.Id}}' "$1" 2>/dev/null || echo "missing:$1"; }
 revision() { docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$1" 2>/dev/null || true; }
 
-write_images() {
-    local tmp
+write_image_lines() {
+    local replaced=$1 tmp
+    shift
     tmp=$(mktemp "$IMAGES_FILE.XXXXXX") || return 1
     if {
-        if [[ -f $IMAGES_FILE ]]; then grep -vE '^WISP_(API|WEB)_IMAGE=' "$IMAGES_FILE" || (($? == 1)); fi
-        (($# == 0)) || printf 'WISP_API_IMAGE=%s\nWISP_WEB_IMAGE=%s\n' "$1" "$2"
+        if [[ -f $IMAGES_FILE ]]; then grep -vE "^WISP_($replaced)_IMAGE=" "$IMAGES_FILE" || (($? == 1)); fi
+        (($# == 0)) || printf '%s\n' "$@"
     } >"$tmp" && chmod 600 "$tmp" && mv -- "$tmp" "$IMAGES_FILE"; then
         return 0
     fi
@@ -95,14 +97,42 @@ write_images() {
     return 1
 }
 
+write_images() { write_image_lines 'API|WEB' "WISP_API_IMAGE=$1" "WISP_WEB_IMAGE=$2"; }
+
 run_hook() { bash -Eeuo pipefail -c "$1"; }
 
-healthy() {
+answers() {
     local url
-    for url in $HEALTH_URLS; do
+    for url; do
         curl --fail --silent --show-error --max-time 10 --retry 5 --retry-delay 2 --retry-all-errors \
             --output /dev/null "$url" || return 1
     done
+}
+# shellcheck disable=SC2086 # space-separated URL list
+healthy() { answers $HEALTH_URLS; }
+
+rollout_site() {
+    write_image_lines SITE "WISP_SITE_IMAGE=$1" || return 1
+    compose up -d --no-deps --wait --wait-timeout "$WAIT_TIMEOUT" site && answers "$SITE_HEALTH_URL"
+}
+
+deploy_site() {
+    local previous image
+    [[ -n ${REQUESTED[site]:-} ]] || return 0
+    previous=$(sed -n 's/^WISP_SITE_IMAGE=//p' "$IMAGES_FILE")
+    image=$(resolve site "${REQUESTED[site]}")
+    log "deploying site $(revision "$image") (${image#*@})"
+    if rollout_site "$image"; then
+        log 'site deployed and healthy'
+        return 0
+    fi
+    if [[ -n $previous ]]; then
+        rollout_site "$previous" || die 'SITE ROLLBACK FAILED; the site is unhealthy and needs attention'
+        die 'site rolled back to the previous image'
+    fi
+    compose rm --stop --force site || log 'could not remove the failed site' >&2
+    write_image_lines SITE || log 'could not remove the site image line' >&2
+    die 'the site failed its first start; it is removed again'
 }
 
 # Nginx: resolves the API address at startup.
@@ -155,16 +185,19 @@ if ! grep -qs '^WISP_API_IMAGE=' "$IMAGES_FILE"; then
     log "first start: API $(revision "$first_api") (${first_api#*@}), web $(revision "$first_web") (${first_web#*@})"
     write_images "$first_api" "$first_web" || die 'could not write the deployed images'
     if ! compose up -d --wait --wait-timeout "$WAIT_TIMEOUT" || ! healthy; then
-        write_images || log 'could not remove the image lines' >&2
+        write_image_lines 'API|WEB' || log 'could not remove the image lines' >&2
         die 'first start failed; the next run starts over'
     fi
     log 'first start: healthy'
+    deploy_site
     exit 0
 fi
 
 # shellcheck disable=SC2086 # space-separated service list
 update_pinned compose app ${PINNED_SERVICES:-}
 [[ -z ${TAILSCALE_COMPOSE_FILE:-} ]] || update_pinned tailscale_compose tailscale tailscale
+
+deploy_site
 
 current_api=$(running_image api)
 current_web=$(running_image web)
