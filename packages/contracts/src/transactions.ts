@@ -521,9 +521,20 @@ export const bankTransactionCategoryUpdateSchema = saveReferenceFields.extend({
 	applyToTransactionIds: nullAsMissing(z.array(z.uuidv4()).max(MAX_MANUAL_CATEGORY_FOLLOW_UP_TRANSACTIONS)),
 }) satisfies z.ZodType<BankTransactionCategoryUpdate>;
 
+const filterFields = bankTransactionFilterSchema.shape;
+const bulkSelectionFilterSchema = queryDecoded(
+	bankTransactionFilterSchema
+		.extend({
+			date: filterFields.date.unwrap().strict().optional(),
+			bookingDate: filterFields.bookingDate.unwrap().strict().optional(),
+			amount: filterFields.amount.unwrap().strict().optional(),
+		})
+		.strict(),
+);
+
 const bulkSelectionFields = z.object({
 	transactionIds: nullAsMissing(z.array(z.uuidv4()).min(1).max(BANK_TRANSACTION_BULK_MAX_IDS)),
-	filter: nullAsMissing(bankTransactionFilterQuerySchema),
+	filter: nullAsMissing(bulkSelectionFilterSchema),
 });
 
 const withOneSelection = <T extends z.ZodType<BankTransactionBulkSelection>>(request: T) =>
