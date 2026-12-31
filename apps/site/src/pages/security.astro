@@ -151,7 +151,9 @@ import Reading from '../layouts/reading.astro';
     To sort your transactions into categories, Wisp sends each new one's date, amount, currency,
     kind and text to an AI service. The other party's name, the place if your bank gives it, and
     your bank's name and country go with it. So do earlier payments to the same payee with their
-    categories, and the name of a similar merchant with how many of its payments got each category.
+    categories, and the name of a similar merchant with counts of its payments by category. The
+    counts show whether you or the AI chose the category and whether the payments were on the same
+    account.
   </p>
   <p>
     Wisp first removes the email addresses, IBANs, card numbers and phone numbers it recognizes in

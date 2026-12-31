@@ -140,11 +140,12 @@ const SECTIONS: DocumentSection[] = [
             description, the other party&apos;s name and the payment reference, with the place if
             your bank gives it, the bank&apos;s name and country, the categories you chose before
             for the same merchant, earlier payments to the same payee, and the name of a similar
-            merchant with how many of its payments got each category. Wisp first removes the email
-            addresses, IBANs, card numbers and phone numbers it recognizes in the text, and cuts a
-            web address down to the name of the site. Some ways of writing a number or a web address
-            get through. Wisp never adds your own name, email address or IBAN. If the text of a
-            payment contains your name, it is sent with that text.
+            merchant with counts of its payments by category. The counts show whether you or the AI
+            chose the category and whether the payments were on the same account. Wisp first removes
+            the email addresses, IBANs, card numbers and phone numbers it recognizes in the text,
+            and cuts a web address down to the name of the site. Some ways of writing a number or a
+            web address get through. Wisp never adds your own name, email address or IBAN. If the
+            text of a payment contains your name, it is sent with that text.
           </li>
           <li>
             Finding merchants and their logos sends the merchant names and locations from your
