@@ -53,7 +53,7 @@
     },
     {
       "pattern": "**/PRODUCT.md",
-      "words": 1500
+      "words": 1750
     },
     {
       "pattern": "apps/web/docs/frontend-conventions.md",

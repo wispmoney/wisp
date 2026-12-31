@@ -33,7 +33,7 @@ const PickerRoom = () => (
   </div>
 );
 
-type BankFinderProps = {
+export type BankFinderProps = {
   examples: FinderBank[];
   countries: FinderCountry[];
   showsSync: boolean;

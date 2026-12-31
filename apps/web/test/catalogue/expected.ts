@@ -2122,12 +2122,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 40, borderRadius: '12px'},
       ...paints(paint('backgroundColor', SURFACE), paint('color', INK_QUIET)),
     },
-    {
-      sample: 'search-large',
-      part: 'label',
-      both: {height: 46, borderRadius: '16px'},
-      wide: {height: 54, borderRadius: '12px'},
-    },
     {sample: 'search-list', part: 'input', both: {fontSize: 16}, wide: {fontSize: 14.72}},
     {sample: 'search-list', part: 'label svg', both: {width: 18, height: 18}},
     {sample: 'search-folded', both: {height: 52}, wide: {height: 46}},
@@ -3778,6 +3772,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
   'Standalone search field': [
     {
+      sample: 'search-large',
+      part: 'label',
+      both: {height: 46, borderRadius: '16px'},
+      wide: {height: 54, borderRadius: '12px'},
+    },
+    {
       sample: 'search-none',
       part: 'label button',
       both: {width: 44, height: 44},
@@ -4222,6 +4222,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'numbered-steps-reading',
       part: 'li:last-child > span:last-child',
       both: {fontSize: 15.36},
+      wide: {fontSize: 14.4},
     },
     {sample: 'numbered-steps-bodies', part: 'h3', both: {fontSize: 14.4, fontFamily: GEIST}},
     {

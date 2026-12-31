@@ -3,7 +3,7 @@ import {type Bank, type BankExportPlace, bankShortName} from '@wisp/contracts';
 import {SYNC_LIST_SHOWN} from 'astro:env/server';
 import {ArrowDownToLine} from 'lucide-react';
 
-import {InlineAnchor} from '@/components/core/button';
+import {TextLink} from '@/components/core/button';
 import {NumberedSteps} from '@/components/core/numbered-steps';
 
 import {TESTED_BANKS, placeAddress, placeName} from '../../banks/guides';
@@ -80,13 +80,12 @@ const formats = bank.formats
   <p>
     With Plus, Wisp reads new transactions from your bank without a file, where your bank and
     account support it.
-    {SYNC_LIST_SHOWN && (
-      <>
-        {' '}
-        <InlineAnchor href='/guides#finder'>See whether your bank is listed</InlineAnchor>.
-      </>
-    )}
   </p>
+  {SYNC_LIST_SHOWN && (
+    <p>
+      <TextLink to='/guides#finder'>See whether your bank is listed</TextLink>
+    </p>
+  )}
   <PlusButton source='guide' />
   <div class='mt-12'>
     <OwnersLine />

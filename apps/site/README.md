@@ -31,6 +31,7 @@ To see a page with sign-up and bank sync on: `SIGN_UP_OPEN=true BANK_SYNC_LIVE=t
 Add it to `src/pages` with one of the layouts in `src/layouts`: `reading.astro` for text, `page.astro` for anything else. Link it from another page; the tests fail on a page that no link leads to. A new kind of page also goes in `ONE_OF_EACH_KIND` in `test/site.spec.ts`, whose pages get the slower checks. The sitemap and the tests find it by themselves.
 
 - A component from the web app also needs a `@source` line in `src/styles/site.css`, or its styles are missing.
+- A part that runs React in the browser is started from a `<script>`, as `src/components/start-finder.tsx` does. Astro's `client:` directives write code into the page, which the security policy blocks.
 - A link to the app takes `TO_APP` (`src/addresses.ts`). `src/source-tag.ts` then adds the source tag the visitor arrived with. It travels in the addresses and is never stored in the browser. `noreferrer` keeps the app from recording this site as the one that sent them.
 - Only Umami's hosts may be called besides the site itself (`nginx/security-headers.conf`).
 

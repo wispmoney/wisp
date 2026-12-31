@@ -8,7 +8,7 @@ export type RowAnswers = {sync: 'listed' | 'not-listed' | 'hidden'; guide: strin
 
 type BankRowProps = RowAnswers & {name: string | null; place: string; logo?: string};
 
-export const ANY_FILE = 'Any CSV or Excel export';
+const ANY_FILE = 'Any CSV or Excel export';
 const SYNC = 'Bank sync';
 const FILES = 'Statement files';
 

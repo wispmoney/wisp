@@ -19,7 +19,10 @@ export function licencesPlugin(): Plugin {
         this.emitFile({
           type: 'asset',
           fileName: `licenses/${name}.txt`,
-          source: readFileSync(path.resolve(import.meta.dirname, '../node_modules', pkg, 'LICENSE'), 'utf8'),
+          source: readFileSync(
+            path.resolve(import.meta.dirname, '../node_modules', pkg, 'LICENSE'),
+            'utf8',
+          ),
         });
       }
     },

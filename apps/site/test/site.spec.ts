@@ -106,7 +106,10 @@ for (const path of pages) {
     }
     for (const {width, text} of SCREENS) {
       await page.setViewportSize({width, height: 800});
-      await page.evaluate((size) => (document.documentElement.style.fontSize = size), text);
+      await page.evaluate(async (size) => {
+        document.documentElement.style.fontSize = size;
+        for (let frame = 0; frame < 2; frame++) await new Promise(requestAnimationFrame);
+      }, text);
       const room = await page.evaluate(() => {
         const {clientWidth, scrollWidth} = document.documentElement;
         const cut = [...document.querySelectorAll('body *')]
@@ -204,7 +207,9 @@ test('on a phone the menu opens and closes by keyboard and by pressing outside i
 
   const menu = page.getByRole('button', {name: 'Menu', exact: true});
   const close = page.getByRole('button', {name: 'Close menu'});
-  const help = page.getByRole('navigation', {name: 'Menu'}).getByRole('link', {name: 'Help'});
+  const links = page.getByRole('navigation', {name: 'Menu'});
+  const guides = links.getByRole('link', {name: 'Bank guides'});
+  const help = links.getByRole('link', {name: 'Help'});
   await expect(help).toBeHidden();
   await expect(menu.locator('.lucide-menu')).toBeVisible();
   await menu.focus();
@@ -213,6 +218,8 @@ test('on a phone the menu opens and closes by keyboard and by pressing outside i
   await expect(close.locator('.lucide-x')).toBeVisible();
   await expect(close.locator('.lucide-menu')).toBeHidden();
   await page.keyboard.press('Tab');
+  await expect(guides).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(help).toBeFocused();
   await expectAccessible(page, 'menu open');
   await page.keyboard.press('Escape');
@@ -220,6 +227,8 @@ test('on a phone the menu opens and closes by keyboard and by pressing outside i
   await expect(menu).toBeFocused();
 
   await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(guides).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(help).toBeFocused();
   await page.keyboard.press('Tab');

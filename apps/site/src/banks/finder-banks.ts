@@ -2,7 +2,7 @@ import {type Bank, bankShortName, shownBankNames} from '@wisp/contracts';
 
 import {folded} from '@/utils/text-search';
 
-export type SyncList = Record<string, readonly string[]>;
+type SyncList = Record<string, readonly string[]>;
 
 export type FinderBank = {
   name: string;
