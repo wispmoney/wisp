@@ -712,7 +712,7 @@ test.describe('Notification settings', () => {
         then: (route) => fulfillError(route, 500),
       });
 
-      let readsAtRegistration = 0;
+      let readsAtRegistration: number;
       try {
         await page.goto('/settings/preferences');
         await expect.poll(() => release.held.length).toBe(1);

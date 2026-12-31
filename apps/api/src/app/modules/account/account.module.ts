@@ -15,6 +15,7 @@ import {BankingConsentRevocationModule} from '@modules/banking/connections/banki
 import {ACCOUNT_CLEANUP_QUEUE} from './account-cleanup-queue.constants';
 import {AccountCleanupProcessor} from './account-cleanup.processor';
 import {AccountDeletionService} from './account-deletion.service';
+import {AccountJobsService} from './account-jobs.service';
 import {AccountTally} from './account-tally.entity';
 import {AccountVisitInterceptor} from './account-visit.interceptor';
 import {Account} from './account.entity';
@@ -40,6 +41,7 @@ import {UnconfirmedAccountCleanupService} from './unconfirmed-account-cleanup.se
 	providers: [
 		AccountService,
 		AccountDeletionService,
+		AccountJobsService,
 		SecurityEmailService,
 		TwoFactorService,
 		UnconfirmedAccountCleanupService,

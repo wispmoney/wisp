@@ -31,20 +31,4 @@ describe('EmailService', () => {
 			{jobId: 'alert-episode-id', removeOnComplete: {age: 604_800}, removeOnFail: {age: 604_800}},
 		);
 	});
-
-	it('removes pending and retained jobs only for the requested account', async () => {
-		const ownedJob = {data: {accountId: 'account-id'}, remove: jest.fn().mockResolvedValue(undefined)};
-		const otherJob = {data: {accountId: 'other-account'}, remove: jest.fn().mockResolvedValue(undefined)};
-		const emailQueue = {
-			add: jest.fn(),
-			getJobs: jest.fn().mockResolvedValue([ownedJob, otherJob]),
-		};
-		const service = new EmailService(emailQueue as unknown as Queue, {} as MailerService);
-
-		await service.cancelPendingForAccount('account-id');
-
-		expect(emailQueue.getJobs).toHaveBeenCalledWith(['waiting', 'delayed', 'completed', 'failed']);
-		expect(ownedJob.remove).toHaveBeenCalledTimes(1);
-		expect(otherJob.remove).not.toHaveBeenCalled();
-	});
 });

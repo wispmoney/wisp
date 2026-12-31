@@ -56,7 +56,7 @@ One statement ends on 31 December at €900. The next runs from 1 March at €2,
 - Only a proven balance restarts the count: a booked one from before a break, or a statement's when its opening balance plus the payments since gives its closing balance. A payment the bank left pending is booked on the day a file lists it, and statement balances from then on hold it. Without a record, the proof tries all those made in the statement's days. Statements that follow on are one, except after one without an opening balance. An opening day without a payment is left out.
 - Before uncovered days an unproven balance restarts it too, or all earlier days would go blank: a statement failing that check or without an opening one, or an available balance. A payment the statement lacks, or a pending one or overdraft in that balance, then shifts earlier days. Beside a booked one, an available one only confirms.
 - Without one before uncovered days, no earlier day has a balance.
-- A typed balance covers no days. On or after the last covered day it leaves the days before to the last statement that proves itself.
+- A typed balance covers no days and decides from its own day on. On or after the last covered day it leaves the days before to the last statement that proves itself.
 
 ### What a removed bank leaves
 
@@ -73,7 +73,7 @@ A day counts forward from the opening balance of the first of these that covers 
 - Days between are blank, unless the balance before them reaches the next opening one.
 - The newest balance decides from its own day on, a linked bank's from its first covered day. Only a bank's holds pending payments. A file's or a typed one counts a pending payment from the day a file books it, in today's balance too. Without one, removed banks' days keep theirs.
 - A balance that came without payments decides only its own day, an available one never over a booked one.
-- On one day, a file imported after the removal beats the bank's balance, a typed one stays, and a complete statement beats a payment's running balance, unless that adds up from the statement's with payments imported later.
+- On one day, a file imported after the removal beats the bank's balance, a typed one stays, and a complete statement beats a payment's running balance, unless that adds up from the statement's with payments imported later. Without an opening balance, a statement beats an older running balance only when it or a file between them brought payments of that day.
 - A bank removed before the column existed has none: its stated balance counts on a covered day.
 
 ## Stands out

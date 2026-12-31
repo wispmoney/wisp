@@ -28,7 +28,6 @@
       "ignoreDependencies": [
         // ESLint: FlatCompat loads the names in `extends`.
         "eslint-config-prettier",
-        "eslint-plugin-react",
         "eslint-plugin-react-hooks",
         // Vite: import.meta.glob takes the package's folder in `base`.
         "flag-icons",

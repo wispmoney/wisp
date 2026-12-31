@@ -95,6 +95,11 @@ export interface ImportedRowRecords {
 		ownerId: Account['id'],
 		added: {bankAccountId: BankAccount['id']; day: string; after: string},
 	): Promise<string>;
+	hasPaymentsImportedBetween(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		added: {bankAccountId: BankAccount['id']; day: string; after: string; through: string},
+	): Promise<boolean>;
 	findImportCoverage(manager: EntityManager, ownerId: Account['id']): Promise<AccountImportCoverage[]>;
 	findStatementCoverage(manager: EntityManager, ownerId: Account['id']): Promise<StatementCoverage[]>;
 	findPendingInFiles(manager: EntityManager, ownerId: Account['id']): Promise<PendingPaymentInFile[]>;

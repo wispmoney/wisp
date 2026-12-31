@@ -15,6 +15,7 @@ import {createWebUrl} from '@core/config/web-url';
 import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
 import {EmailService} from '@core/email/email.service';
 import {WispError} from '@core/errors/wisp.error';
+import {addAccountJob} from '@core/queue/add-account-job';
 import {bootstrapJobScheduler} from '@core/queue/job-scheduler';
 import {dateInTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
@@ -229,12 +230,14 @@ export class ImportReminderService implements OnModuleInit {
 				.execute();
 			if (affected === 0) continue;
 			try {
-				await this.emailService.send(
-					this.reminderEmail(row),
-					row.accountId,
-					`import-reminder:${row.id}:${today}`,
-				);
-				sent++;
+				await addAccountJob(this.dataSource.manager, row.accountId, async () => {
+					await this.emailService.send(
+						this.reminderEmail(row),
+						row.accountId,
+						`import-reminder:${row.id}:${today}`,
+					);
+					sent++;
+				});
 			} catch {
 				this.logger.warn(`The import reminder for bank account ${row.id} could not be queued.`);
 			}

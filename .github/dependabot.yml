@@ -55,11 +55,6 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: react-day-picker
         update-types: ['version-update:semver-major']
-      # eslint-plugin-react: does not support ESLint 10.
-      - dependency-name: eslint
-        versions: ['10.x.x']
-      - dependency-name: '@eslint/js'
-        versions: ['10.x.x']
       # typescript-eslint: supports TypeScript below 6.1.
       - dependency-name: typescript
         versions: ['>= 6.1.0']

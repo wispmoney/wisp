@@ -2,6 +2,7 @@ import {FlatCompat} from '@eslint/eslintrc';
 import js from '@eslint/js';
 import playwrightRecommended from 'eslint-plugin-playwright';
 import reactRefresh from 'eslint-plugin-react-refresh';
+import reactX from 'eslint-plugin-react-x';
 import * as espree from 'espree';
 import {readFileSync} from 'node:fs';
 import path from 'node:path';
@@ -71,7 +72,27 @@ const STEPS_BACK_UNSEEN =
   'Go back through the router\'s history: a failed save waits for the steps back asked for there (apps/web/docs/frontend-conventions.md, "Feedback: one message per event").';
 const SAMPLES_WITH_STEPS_OF_THEIR_OWN = ['src/catalogue/interactive.tsx'];
 const NO_BROWSER_HISTORY = {name: 'history', message: STEPS_BACK_UNSEEN};
+const SPREADS_WITHOUT_KEY =
+  "JSXElement > JSXOpeningElement:has(> JSXSpreadAttribute):not(:has(> JSXAttribute[name.name='key']))";
+const ON_A_CONDITION = ' > :matches(ConditionalExpression, LogicalExpression)';
+const LIST_ITEM_PLACES = [
+  'ArrayExpression',
+  ...[
+    '',
+    ' > BlockStatement > ReturnStatement',
+    ' > BlockStatement > IfStatement > ReturnStatement',
+    ' > BlockStatement > IfStatement > BlockStatement > ReturnStatement',
+  ]
+    .map((body) => `CallExpression[callee.property.name=/^(map|flatMap|from)$/] > :function${body}`)
+    .flatMap((shown) => [shown, shown + ON_A_CONDITION]),
+];
+// eslint-plugin-react-x: `no-missing-key` skips an element that spreads props.
+const NO_SPREAD_WITHOUT_KEY = {
+  selector: LIST_ITEM_PLACES.map((place) => `${place} > ${SPREADS_WITHOUT_KEY}`).join(', '),
+  message: 'Give the list item its own `key`: spread props do not count as one.',
+};
 const SOURCE_SYNTAX = [
+  NO_SPREAD_WITHOUT_KEY,
   {
     selector:
       "MemberExpression[property.name=/^(back|forward|go)$/][object.property.name='history'][object.object.name=/^(window|globalThis|self)$/]",
@@ -204,18 +225,11 @@ export const MAY_SCROLL_BY_THEMSELVES = {
 export default [
   ...compat.config({
     env: {browser: true, es2020: true},
-    settings: {
-      react: {
-        version: 'detect',
-      },
-    },
     extends: [
       'eslint:recommended',
       'plugin:@tanstack/eslint-plugin-query/recommended',
       'plugin:@typescript-eslint/recommended-type-checked',
       'plugin:react-hooks/recommended',
-      'plugin:react/recommended',
-      'plugin:react/jsx-runtime',
       'prettier',
     ],
     overrides: [
@@ -242,14 +256,13 @@ export default [
       'no-nested-ternary': 'error',
       // React Compiler: this rule reports only libraries the compiler would skip memoizing, such as react-hook-form's `watch`.
       'react-hooks/incompatible-library': 'off',
-      // eslint-plugin-react: `prop-types` misreads typed forwarded props.
-      'react/prop-types': 'off',
     },
   }),
   {
     files: ['**/*.{ts,tsx}'],
-    plugins: {'react-refresh': reactRefresh},
+    plugins: {'react-refresh': reactRefresh, 'react-x': reactX},
     rules: {
+      'react-x/no-missing-key': 'error',
       'react-refresh/only-export-components': ['warn', {allowConstantExport: true}],
     },
   },
