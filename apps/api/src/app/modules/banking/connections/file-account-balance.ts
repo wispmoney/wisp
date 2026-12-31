@@ -55,7 +55,7 @@ export function toUnits(value: string): bigint {
 	return sign === '-' ? -units : units;
 }
 
-function sumOf(amounts: readonly string[]): string {
+export function sumOf(amounts: readonly string[]): string {
 	return formatUnits(amounts.reduce((sum, amount) => sum + toUnits(amount), 0n));
 }
 

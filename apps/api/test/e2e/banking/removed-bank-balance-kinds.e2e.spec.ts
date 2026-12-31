@@ -152,27 +152,35 @@ describe('What a removed bank leaves of each kind of balance it sent', () => {
 		});
 	});
 
-	it('takes the balance a file gives after a payment the bank had left pending', async () => {
+	it('counts the payments a bank had left pending from the days the files book them, with and without balances', async () => {
 		const {agent, bankAccountId} = await removedAfter({
 			...SUMMER,
-			available: '880.00',
-			pending: [['2020-09-30', '-20.00']],
+			available: '870.00',
+			pending: [
+				['2020-09-30', '-20.00'],
+				['2020-09-30', '-10.00'],
+			],
 		});
+		const today = async () => Number((await storedBankAccount(bankAccountId)).currentBalanceAmount);
 
 		await importFile(
 			agent,
 			fileWithRunningBalance(900, [
 				['2020-10-01', 5],
-				['2020-10-02', -20],
+				['2020-10-01', -20],
 			]),
 		);
 
-		expect(Number((await storedBankAccount(bankAccountId)).currentBalanceAmount)).toBe(885);
-		expect(await balancesOn(agent, ['2020-06-15', '2020-10-01', '2020-10-02'])).toEqual({
-			'2020-06-15': '850.00',
-			'2020-10-01': '905.00',
-			'2020-10-02': '885.00',
-		});
+		expect(await today()).toBe(885);
+		const expected = {'2020-06-15': '850.00', '2020-10-01': '885.00'};
+		expect(await balancesOn(agent, Object.keys(expected))).toEqual(expected);
+
+		const entries = [{amount: '10.00', bookingDate: '2020-10-03', info: 'Example Shop'}];
+		await importFile(agent, Buffer.from(camt053([{iban: EXAMPLE_IBAN, entries}])));
+
+		expect(await today()).toBe(875);
+		const withLast = {...expected, '2020-10-02': '885.00', '2020-10-03': '875.00'};
+		expect(await balancesOn(agent, Object.keys(withLast))).toEqual(withLast);
 	});
 
 	it('keeps the earlier balances of a bank whose newest balance came in another currency', async () => {

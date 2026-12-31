@@ -71,7 +71,7 @@ A day counts forward from the opening balance of the first of these that covers 
 
 - An unproven statement decides only days nothing else covers.
 - Days between are blank, unless the balance before them reaches the next opening one.
-- The newest balance decides from its own day on, a linked bank's from its first covered day. Only a bank's holds pending payments. Without one, removed banks' days keep theirs.
+- The newest balance decides from its own day on, a linked bank's from its first covered day. Only a bank's holds pending payments. A file's or a typed one counts a pending payment from the day a file books it, in today's balance too. Without one, removed banks' days keep theirs.
 - A balance that came without payments decides only its own day, an available one never over a booked one.
 - On one day, a file imported after the removal beats the bank's balance, a typed one stays, and a complete statement beats a payment's running balance, unless that adds up from the statement's with payments imported later.
 - A bank removed before the column existed has none: its stated balance counts on a covered day.

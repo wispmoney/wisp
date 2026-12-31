@@ -185,8 +185,13 @@ export class BalanceStory {
 		const found = balancesOf(this.history, this.storedPayments())(day);
 		if (!found) return null;
 		const isAfterFile = found.isNewest && !this.bank;
-		const paidSince = isAfterFile ? units(paidBetween(this.payments, current!.day, day, 'all')) : 0n;
+		const paidSince = isAfterFile ? units(paidBetween(this.onDayCounted(), current!.day, day, 'all')) : 0n;
 		return Number(formatUnits(found.units + paidSince));
+	}
+
+	private onDayCounted(): Payment[] {
+		if (this.history.current?.source === 'removed') return this.payments;
+		return this.payments.map((payment) => ({...payment, day: payment.bookedOn ?? payment.day}));
 	}
 
 	private recompute(): this {

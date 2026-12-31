@@ -26,6 +26,7 @@ import {
 import {readRemovedBankPeriods, withoutPeriods} from '../sync/removed-bank-periods';
 import {AccountHistoryWrite, AccountHistoryWriterService} from '../transactions/account-history-writer.service';
 import {AccountRecordsCopy, ImportedRowRecords, ImportedRowRecordsRegistry} from '../transactions/imported-row-records';
+import {updateOwnedAccount} from '../update-owned-account';
 import {BankAccountJoinUndoRow} from './bank-account-join-undo-row.entity';
 import {BankAccountJoinUndo, JoinedRowsBefore} from './bank-account-join-undo.entity';
 import {JoinUndoRefusedError} from './join-undo-refused.error';
@@ -362,13 +363,10 @@ async function takeBackRemovedBankPeriods(
 		where: owned,
 	});
 	const left = withoutPeriods(readRemovedBankPeriods(synced.removedBankPeriods), added);
-	await accounts
-		.createQueryBuilder()
-		.update()
-		.set({...KEEP_UPDATED_AT, removedBankPeriods: left.length > 0 ? left : null})
-		.where('"id" = :id', {id: syncedBankAccountId})
-		.andWhere(ownedBankAccountSql(':ownerId', '"id"'), {ownerId})
-		.execute();
+	await updateOwnedAccount(manager, ownerId, syncedBankAccountId, {
+		...KEEP_UPDATED_AT,
+		removedBankPeriods: left.length > 0 ? left : null,
+	});
 }
 
 function restoredTransactionSql(column: string, undoId: string): string {

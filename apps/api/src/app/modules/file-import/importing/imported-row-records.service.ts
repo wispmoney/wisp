@@ -391,7 +391,7 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 	): Promise<ListedPendingPayment[]> {
 		const {rows} = await rawQuery<ListedPendingPayment>(
 			manager,
-			`SELECT DISTINCT ON (listed."transactionId") t."amount"::text AS "amount",
+			`SELECT DISTINCT ON (listed."transactionId") t."id" AS "transactionId", t."amount"::text AS "amount",
 				listed."bookedOn", listed."balanceAfter", listed."importedAt"
 			FROM (${LISTED_PENDING_SQL}) listed
 			JOIN "bank_transactions" t ON t."id"::text = listed."transactionId"
@@ -452,6 +452,10 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 				), '[]'::jsonb),
 				"statementGaps" = COALESCE((
 					SELECT jsonb_agg(entry) FROM jsonb_array_elements(bank_import."statementGaps") entry
+					WHERE entry->>'bankAccountId' IS DISTINCT FROM $1::uuid::text
+				), '[]'::jsonb),
+				"accountLastDays" = COALESCE((
+					SELECT jsonb_agg(entry) FROM jsonb_array_elements(bank_import."accountLastDays") entry
 					WHERE entry->>'bankAccountId' IS DISTINCT FROM $1::uuid::text
 				), '[]'::jsonb)
 			WHERE bank_import."accountId" = $2 AND $1 = ANY(bank_import."bankAccountIds")`,

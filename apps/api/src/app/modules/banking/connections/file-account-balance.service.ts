@@ -24,6 +24,7 @@ import {
 	findFileAnchor,
 	newerBalanceAnchor,
 	newestFileAnchor,
+	sumOf,
 } from './file-account-balance';
 
 const FILE_ACCOUNT_BALANCE_TYPE = 'CLBD';
@@ -102,7 +103,7 @@ export class FileAccountBalanceService {
 		if (!account) return null;
 		const anchor = await this.findAnchor(manager, ownerId, account);
 		const fields: FileAccountBalance = anchor
-			? await this.balanceFrom(manager, account.id, anchor)
+			? await this.balanceFrom(manager, ownerId, account, anchor)
 			: {currentBalanceAmount: null, currentBalanceType: null, balanceUpdatedAt: null};
 		await updateOwnedAccount(manager, ownerId, account.id, fields);
 		return fields;
@@ -238,9 +239,18 @@ export class FileAccountBalanceService {
 
 	private async balanceFrom(
 		manager: EntityManager,
-		bankAccountId: BankAccount['id'],
-		anchor: FileAnchor,
+		ownerId: Account['id'],
+		{id: bankAccountId, removedBankPeriods}: StatedAccount,
+		anchor: BalanceAnchor,
 	): Promise<FileAccountBalance> {
+		const kept = readRemovedBankPeriods(removedBankPeriods);
+		const isTyped = kept.length > 0 && !periodWithCurrent(kept);
+		const listed =
+			anchor.source === 'file' || isTyped
+				? await this.importedRowRecords.records.findListedPending(manager, ownerId, bankAccountId)
+				: [];
+		const bookedSince = listed.filter(({bookedOn}) => bookedOn > anchor.date);
+		const lastBooked = bookedSince.reduce((last, {bookedOn}) => laterDate(last, bookedOn), anchor.date);
 		const {amount, reported} = (await manager
 			.getRepository(BankTransaction)
 			.createQueryBuilder('t')
@@ -248,9 +258,14 @@ export class FileAccountBalanceService {
 				'((:anchorAmount)::numeric + COALESCE(SUM(t.amount) FILTER (WHERE t.bookingDate > (:anchorDate)::date), 0))::text',
 				'amount',
 			)
-			.addSelect(`to_char(GREATEST((:anchorDate)::date, MAX(t.bookingDate)), 'YYYY-MM-DD')`, 'reported')
+			.addSelect(`to_char(GREATEST((:lastBooked)::date, MAX(t.bookingDate)), 'YYYY-MM-DD')`, 'reported')
 			.where('t.bankAccountId = :bankAccountId', {bankAccountId})
-			.setParameters({anchorAmount: anchor.amount, anchorDate: anchor.date})
+			.andWhere('NOT t.id = ANY(:listed)', {listed: listed.map(({transactionId}) => transactionId)})
+			.setParameters({
+				anchorAmount: sumOf([anchor.amount, ...bookedSince.map((payment) => payment.amount)]),
+				anchorDate: anchor.date,
+				lastBooked,
+			})
 			.getRawOne<{amount: string; reported: string}>())!;
 		return {
 			currentBalanceAmount: amount,

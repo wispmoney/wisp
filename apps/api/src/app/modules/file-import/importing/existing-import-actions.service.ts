@@ -155,7 +155,8 @@ export class ExistingImportActionsService {
 					{id: current.id, importId: record.id},
 					{resolution: request.decision, resolvedTransactionId},
 				);
-				await this.fileAccountBalanceService.recompute(manager, ownerId, account.id);
+				if (request.decision === 'duplicate')
+					await this.fileAccountBalanceService.recompute(manager, ownerId, account.id);
 				await manager.getRepository(BankImport).update(
 					{id: record.id, accountId: ownerId},
 					{

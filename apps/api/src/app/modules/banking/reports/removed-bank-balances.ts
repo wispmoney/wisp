@@ -166,7 +166,9 @@ function balancesByDay(history: AccountHistory, payments: Payments) {
 	];
 	const countsOnlyBooked = current && ofCurrent?.(current.day).holds !== 'all';
 	const lastDays = [...new Set(changes.map((day) => addDays(day, -1)))].filter(
-		(day) => day < (countsOnlyBooked ? laterDate(currentFrom, current.day) : currentFrom),
+		(day) =>
+			day <
+			(countsOnlyBooked ? [currentFrom, current.day, ...payments.pendingBookedOn].sort().at(-1)! : currentFrom),
 	);
 	return {lastDays, balanceOf};
 }
