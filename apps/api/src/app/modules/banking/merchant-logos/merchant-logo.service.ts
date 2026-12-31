@@ -1,9 +1,10 @@
 import {InjectQueue} from '@nestjs/bullmq';
 import {Injectable, Logger, OnApplicationBootstrap} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
+import type {ExampleMerchant} from '@wisp/contracts';
 import {Queue} from 'bullmq';
 import {createHash} from 'node:crypto';
-import {Brackets, DataSource, In, IsNull, LessThanOrEqual, Or, Repository} from 'typeorm';
+import {Brackets, DataSource, EntityManager, In, IsNull, LessThanOrEqual, Or, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {rawQuery} from '@core/database/raw-query';
@@ -27,6 +28,7 @@ import {
 	MerchantSiteVerdict,
 } from '../categorization/bank-transaction-categorization.types';
 import {
+	getBankTransactionMerchantKey,
 	getMerchantKeyName,
 	getMerchantKeysForName,
 	isTransferDescriptionMerchantKey,
@@ -171,6 +173,63 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		try {
 			await this.addMerchants(accountId, transactionIds);
 			await this.enqueuePendingIdentifications(accountId);
+		} catch (error) {
+			this.logger.warn(`Merchant logo enqueue failed: ${safeErrorName(error)}`);
+		}
+	}
+
+	async addKnownMerchants(
+		manager: EntityManager,
+		accountId: string,
+		known: readonly ExampleMerchant[],
+	): Promise<MerchantLogo['id'][]> {
+		const domains = known.flatMap(({domain}) => domain ?? []).sort();
+		if (domains.length > 0)
+			await manager
+				.createQueryBuilder()
+				.insert()
+				.into(MerchantLogo)
+				.values(domains.map((domain) => ({domain})))
+				.orIgnore()
+				.execute();
+		const logos = await manager
+			.getRepository(MerchantLogo)
+			.find({select: {id: true, domain: true, status: true}, where: {domain: In(domains)}});
+		const logoIds = new Map(logos.map(({id, domain}) => [domain, id]));
+		await manager
+			.createQueryBuilder()
+			.insert()
+			.into(Merchant)
+			.values(
+				known.flatMap(({name, domain}) => {
+					const key = getMerchantKeyName(
+						getBankTransactionMerchantKey({counterpartyName: name, creditDebitIndicator: 'DBIT'}),
+					);
+					if (!key) return [];
+					return domain
+						? {
+								accountId,
+								key,
+								status: IDENTIFIED,
+								kind: 'BUSINESS' as const,
+								brand: name,
+								company: name,
+								domain,
+								domainConfident: true,
+								logoId: logoIds.get(domain),
+							}
+						: {accountId, key, status: NONE, kind: 'BUSINESS' as const};
+				}),
+			)
+			.orIgnore()
+			.execute();
+		return logos.filter(({status}) => status === PENDING).map(({id}) => id);
+	}
+
+	async enqueueLogosSafely(logoIds: readonly MerchantLogo['id'][]): Promise<void> {
+		if (!this.canAcquire()) return;
+		try {
+			for (const logoId of logoIds) await this.enqueueLogo(logoId);
 		} catch (error) {
 			this.logger.warn(`Merchant logo enqueue failed: ${safeErrorName(error)}`);
 		}

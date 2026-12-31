@@ -13,3 +13,5 @@ export const HOME_ACCOUNT_EMAIL = 'home@test.com';
 export const HOME_ACCOUNT_PASSWORD = 'home-owner';
 export const HOME_ACCOUNTS_ACCOUNT_EMAIL = 'home-accounts@test.com';
 export const HOME_ACCOUNTS_ACCOUNT_PASSWORD = 'home-accounts';
+export const EXAMPLE_ACCOUNT_EMAIL = 'example@test.com';
+export const EXAMPLE_ACCOUNT_PASSWORD = 'example-account';
