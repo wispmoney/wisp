@@ -128,6 +128,25 @@ test('finds banks by every word of the name, the country in English and its own 
   expect(found('no such bank')).toEqual([]);
 });
 
+test('a typed country code means that country, not one whose name starts with it or a part of the bank name', () => {
+  const countries = [
+    {code: 'DE', name: 'Germany', own: ['Deutschland']},
+    {code: 'DK', name: 'Denmark', own: ['Danmark']},
+    {code: 'LU', name: 'Luxembourg', own: []},
+  ];
+  const ready = toFind([{name: 'Moluna DK', country: null, listed: ['DK']}], countries);
+  for (const [query, isListed] of [
+    ['moluna', true],
+    ['moluna dk', true],
+    ['moluna de', false],
+    ['moluna den', true],
+    ['moluna lu', false],
+    ['moluna dk lu', false],
+    ['de', false],
+  ] as const)
+    expect(findBanks(ready, {query, country: null})[0]?.isListed, query).toBe(isListed);
+});
+
 test('a removed logo is gone under every name the bank has here or at the provider', () => {
   for (const removed of ['Example', 'example (also old example)', 'Example Bank N.V.']) {
     const [bank] = finderBanks({

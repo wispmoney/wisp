@@ -51,10 +51,13 @@ export async function refreshSyncList({answer, folder, removed}: Refresh): Promi
   for (const {name, country} of banks) (list[country] ??= []).push(name);
   for (const names of Object.values(list)) names.sort((a, b) => a.localeCompare(b, 'en'));
 
+  const removedLogos = new Set(
+    banks.filter(({name}) => isLogoRemoved(name, removed)).map(({logo}) => logo),
+  );
   const logos = new Map<string, Uint8Array>();
   const withoutLogo: string[] = [];
   for (const {name, country, logo} of banks) {
-    if (!logo || isLogoRemoved(name, removed)) continue;
+    if (!logo || removedLogos.has(logo)) continue;
     const read = await readLogo(logo);
     if (!read) {
       withoutLogo.push(`${country} ${name}`);

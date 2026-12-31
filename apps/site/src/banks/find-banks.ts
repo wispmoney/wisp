@@ -23,7 +23,7 @@ export function toFind(
   const byCode = new Map(
     countries.map(({code, name, own}) => [code, folded([name, ...own].join(' '))]),
   );
-  const places = [...byCode].map(([code, names]) => ({code, words: ` ${names} ${folded(code)}`}));
+  const places = [...byCode].map(([code, names]) => ({code, words: ` ${names}`}));
   const ready = banks
     .map((bank) => {
       const country = byCode.get(bank.country ?? '') ?? '';
@@ -58,12 +58,21 @@ function closeness({name, country, code}: Ready, query: string) {
 
 const hasWord = ({text, code}: Ready, word: string) => text.includes(word) || code === word;
 
+const isWholeWord = ({text}: Ready, word: string) => ` ${text} `.includes(` ${word} `);
+
 function placesOf(one: Ready, words: string[], places: readonly Place[]) {
-  const rest = words.filter((word) => !hasWord(one, word));
-  if (one.bank.country !== null) return rest.length === 0 ? [] : undefined;
-  if (rest.length === 0) return [];
-  const named = places.filter((place) => rest.every((word) => place.words.includes(` ${word}`)));
-  return named.length === 0 ? undefined : named.map(({code}) => code);
+  if (one.bank.country !== null) return words.every((word) => hasWord(one, word)) ? [] : undefined;
+  let named: readonly Place[] | undefined;
+  for (const word of words) {
+    if (isWholeWord(one, word)) continue;
+    const exact = places.filter(({code}) => folded(code) === word);
+    if (exact.length === 0 && hasWord(one, word)) continue;
+    const meant =
+      exact.length > 0 ? exact : places.filter((place) => place.words.includes(` ${word}`));
+    named = (named ?? places).filter((place) => meant.includes(place));
+    if (named.length === 0) return undefined;
+  }
+  return named?.map(({code}) => code) ?? [];
 }
 
 export function findBanks({banks, places}: FinderList, {query, country}: Asked): Found[] {

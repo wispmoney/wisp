@@ -21,14 +21,25 @@ test('a refresh writes names and logos, leaves out UK banks, and a removed logo 
   writeFileSync(`${folder}/logos/NL/sample-bank.png`, 'an earlier logo');
   writeFileSync(`${folder}/logos/NL/gone-bank.png`, 'a bank that left the list');
 
-  const left = await refreshSyncList({answer, folder, removed: ['sample bank']});
+  const removedLogo = 'data:image/png;base64,AAAA';
+  const [sample, ...others] = answer;
+  const left = await refreshSyncList({
+    answer: [
+      {...sample, logo: removedLogo},
+      ...others,
+      {name: 'Sample Austria', country: 'AT', logo: removedLogo},
+    ],
+    folder,
+    removed: ['sample bank'],
+  });
 
   expect(JSON.parse(readFileSync(`${folder}/sync-list.json`, 'utf8'))).toEqual({
-    AT: ['Bank Without Logo', 'Example Bank'],
+    AT: ['Bank Without Logo', 'Example Bank', 'Sample Austria'],
     NL: ['Éxample Bank', 'Sample Bank'],
   });
   expect(existsSync(`${folder}/logos/NL/example-bank.png`)).toBe(true);
   expect(existsSync(`${folder}/logos/NL/sample-bank.png`)).toBe(false);
+  expect(existsSync(`${folder}/logos/AT/sample-austria.png`)).toBe(false);
   expect(existsSync(`${folder}/logos/NL/gone-bank.png`)).toBe(false);
   expect(existsSync(`${folder}/logos/GB`)).toBe(false);
   expect(left).toEqual(['AT Example Bank']);
