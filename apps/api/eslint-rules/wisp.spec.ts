@@ -119,6 +119,18 @@ ruleTester.run('wisp/request-limits', wisp.rules['request-limits'], {
 	],
 });
 
+ruleTester.run('wisp/demo-gates', wisp.rules['demo-gates'], {
+	valid: [
+		"import {ClaudeCalls} from '@core/anthropic/claude-calls.service';",
+		'if (error instanceof Anthropic.APIError) throw error;',
+		"import {EmailService} from '@core/email/email.service';",
+	],
+	invalid: [
+		{code: 'const client = new Anthropic({apiKey});', errors: 1},
+		{code: "import {ISendMailOptions, MailerService} from '@nestjs-modules/mailer';", errors: 1},
+	],
+});
+
 ruleTester.run('wisp/positional-doubles', wisp.rules['positional-doubles'], {
 	valid: [
 		'buildAuthService({pushNotificationService: push as unknown as PushNotificationService});',

@@ -281,6 +281,15 @@ module.exports = [
 		files: ['src/app/**/*.ts'],
 		ignores: [
 			'**/*.spec.ts',
+			'src/app/core/anthropic/claude-calls.service.ts',
+			'src/app/core/email/email.service.ts',
+		],
+		rules: {'wisp/demo-gates': 'error'},
+	},
+	{
+		files: ['src/app/**/*.ts'],
+		ignores: [
+			'**/*.spec.ts',
 			'src/app/core/database/migrations/**',
 			`${BANKING}/bank-transaction-row-rules.ts`,
 			...Object.values(ROW_RULE_EXCEPTIONS).flat(),
