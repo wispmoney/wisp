@@ -12,6 +12,7 @@ import {DataSource} from 'typeorm';
 
 import {transactionWithDeadlockRetry} from '@core/database/transaction-with-deadlock-retry';
 import {invalidRequest} from '@core/errors/wisp.error';
+import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
 import {endSetupWithData} from '@modules/account/first-setup';
 import {BankTransactionAmountConversionService} from '@modules/banking/amount-conversion/bank-transaction-amount-conversion.service';
@@ -360,7 +361,12 @@ function createSyncRun(
 	syncedAt: Date | null,
 	accounts: readonly TestBankAccountInput[],
 ) {
-	if (syncedAt) return fixtures.createSyncRun(connection, {startedAt: syncedAt, finishedAt: syncedAt});
+	if (syncedAt)
+		return fixtures.createSyncRun(connection, {
+			startedAt: syncedAt,
+			finishedAt: syncedAt,
+			requestedTo: dateInAppTimeZone(syncedAt),
+		});
 	if (accounts.every(({balance}) => balance === undefined)) return null;
 	return fixtures.createSyncRun(connection, {status: BANK_SYNC_STATUSES.FAILED, finishedAt: new Date()});
 }

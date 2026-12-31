@@ -33,7 +33,7 @@ The `browserslist` list in `package.json` names a fixed minimum version per brow
 - A page's first loading state shows the controls its frame shows: `only-bones` (`src/index.css`) hides all but grey shapes and parts marked `data-stands`.
 - Its script, kept small, asks for the page's code but sends nothing to the API.
 - The frame stands still in a box of its own (`contain-strict`). Moving shapes, or a frame in the page's flow, hold up the figures on a slow phone.
-- No rule in `src/index.css` starts at `body:has(…)` or `:root:has(…)`. Chrome then works out the whole page's styles again when the frame goes. Mark the root instead (`src/components/core/page-marks.ts`).
+- No CSS rule starts at `body:has(…)` or `:root:has(…)`. Chrome then works out the whole page's styles again when the frame goes. Mark the root instead (`src/components/core/page-marks.ts`).
 - Without counts from an earlier visit, Home's frame drops `data-sized` parts, as Home does.
 
 ## `NODE_ENV` changes the build

@@ -1,9 +1,9 @@
 import {readFileSync} from 'node:fs';
 
-export const css = readFileSync(new URL('../../src/index.css', import.meta.url), 'utf8').replace(
-  /\/\*[\s\S]*?\*\//g,
-  '',
-);
+export const css = ['design-values.css', 'index.css']
+  .map((file) => readFileSync(new URL(`../../src/${file}`, import.meta.url), 'utf8'))
+  .join('\n')
+  .replace(/\/\*[\s\S]*?\*\//g, '');
 
 export type Theme = 'light' | 'dark';
 

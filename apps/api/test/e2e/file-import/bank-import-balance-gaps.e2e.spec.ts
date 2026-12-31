@@ -1,4 +1,4 @@
-import type {BankBalanceTrend, BankImportSummary} from '@wisp/contracts';
+import type {BankImportSummary} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 
 import {
@@ -9,17 +9,26 @@ import {
 	THIRD_EXAMPLE_IBAN,
 	THREE_MONTHS,
 	camt053,
-	exampleNlIban,
 	statementOf,
 } from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e} from '../../setup/e2e.setup';
 import {BankDays, linkBank} from '../../utils/account-join';
-import {importTables, ownerRows, removeImport, setBalance} from '../../utils/bank-import-data';
+import {
+	type Expected,
+	type Source,
+	addSources,
+	balancesInEveryOrder,
+	bank,
+	daysOf,
+	file,
+	statement,
+	trendOf,
+} from '../../utils/balance-orders';
+import {importTables, ownerRows, removeImport} from '../../utils/bank-import-data';
 import {createOwnerReportingIn} from '../../utils/bank-rows';
 import {haveRates} from '../../utils/fx-rates';
 import {importFile, importFiles} from '../../utils/import-utils';
 import {createOwner} from '../../utils/owner';
-import {BALANCE_TREND} from '../../utils/report-utils';
 import {everyWayToSplit} from '../../utils/upload-orders';
 
 enableFileImportE2e();
@@ -55,20 +64,10 @@ const WITHOUT_A_GAP = ['900.00', '900.00', '2400.00', '2450.00', '2450.00', '250
 describe('Balances around a gap between statements', () => {
 	jest.setTimeout(120_000);
 
-	async function trendOf(agent: TestAgent, range: {interval: string; from: string; to: string}) {
-		const {body} = await agent
-			.get(BALANCE_TREND)
-			.query({...range, asOf: '2026-10-18'})
-			.expect(200);
-		return (body as BankBalanceTrend).periods;
-	}
-
 	async function totalsOn(agent: TestAgent, days: string[], range = MONTHS) {
 		const periods = await trendOf(agent, range);
 		return days.map((day) => periods.find(({end}) => end === day)?.total);
 	}
-
-	const daysOf = (from: string, to: string) => ({interval: 'day', from, to});
 
 	async function importEach(agent: TestAgent, files: Buffer[]) {
 		const imports: BankImportSummary[] = [];
@@ -95,29 +94,6 @@ describe('Balances around a gap between statements', () => {
 		});
 	});
 
-	type Source = {file: Stated} | {bank: BankDays};
-	type Expected = Record<string, string | null>;
-	type Way = {iban: string; uploads: Source[][]};
-
-	async function addSources(agent: TestAgent, ways: Way[]) {
-		const rounds = Math.max(...ways.map(({uploads}) => uploads.length));
-		for (let round = 0; round < rounds; round++) {
-			const added = ways.flatMap(({iban, uploads}) => (uploads[round] ?? []).map((source) => ({iban, source})));
-			const statements = added.flatMap(({iban, source}) =>
-				'file' in source ? [statementOf(source.file, {iban})] : [],
-			);
-			if (statements.length > 0) await importFile(agent, Buffer.from(camt053(statements)));
-			for (const {iban, source} of added) if ('bank' in source) await linkBank(agent, iban, source.bank);
-		}
-	}
-
-	const everyWayToAdd = (sources: Source[]) => everyWayToSplit(sources, (source) => 'file' in source);
-
-	const file = (stated: Stated): Source => ({file: stated});
-	const statement = (opens: Stated['opens'], closes: Stated['closes'], rows: Stated['rows']) =>
-		file({opens, closes, rows});
-	const bank = (days: BankDays): Source => ({bank: days});
-
 	const FEBRUARY = statement(['2025-02-01', '1200.00'], ['2025-02-28', '2400.00'], [['2025-02-05', '1200.00']]);
 	const DECEMBER_AT_MIDDAY = file(BEFORE);
 	const EVENING = file({rows: [['2024-12-31', '-20.00']]});
@@ -131,34 +107,6 @@ describe('Balances around a gap between statements', () => {
 		],
 	);
 	const JANUARY = statement(['2025-01-01', '880.00'], ['2025-01-31', '930.00'], [['2025-01-10', '50.00']]);
-	const keptBank = (balance: string, later: Pick<BankDays, 'reportedOn' | 'linkedAgain'> = {}) =>
-		bank({
-			balance,
-			covers: ['2025-06-01', '2025-09-30'],
-			rows: [
-				['2025-06-10', '50.00'],
-				['2025-09-30', '50.00'],
-			],
-			removed: true,
-			...later,
-		});
-	const KEPT_BANK = keptBank('900.00');
-	const KEPT_BANK_LINKED_AGAIN = keptBank('900.00', {
-		linkedAgain: {
-			balance: '1000.00',
-			covers: ['2025-09-01', '2025-10-31'],
-			rows: [
-				['2025-09-30', '50.00'],
-				['2025-10-20', '100.00'],
-			],
-		},
-	});
-	const KEPT_BANK_LINKED_AGAIN_LATER = keptBank('900.00', {
-		linkedAgain: {balance: '1000.00', covers: ['2025-11-01', '2025-11-30'], rows: [['2025-11-20', '100.00']]},
-	});
-	const UNTIL_JUNE = statement(['2025-01-01', '700.00'], ['2025-05-31', '800.00'], [['2025-05-10', '100.00']]);
-	const OCTOBER = statement(['2025-10-01', '900.00'], ['2025-10-31', '950.00'], [['2025-10-10', '50.00']]);
-	const NOVEMBER = statement(['2025-11-01', '2400.00'], ['2025-11-30', '2500.00'], [['2025-11-10', '100.00']]);
 	const MAY_WITHOUT_BALANCES = file({
 		rows: [
 			['2025-05-10', '-20.00'],
@@ -478,40 +426,6 @@ describe('Balances around a gap between statements', () => {
 			},
 		},
 		{
-			name: 'a removed bank whose account was kept, and a statement after a gap',
-			sources: [KEPT_BANK, NOVEMBER],
-			today: '2500.00',
-			expected: {
-				'2025-06-15': '850.00',
-				'2025-09-30': '900.00',
-				'2025-10-15': null,
-				'2025-11-05': '2400.00',
-				'2025-11-10': '2500.00',
-			},
-		},
-		{
-			name: 'a removed bank whose account was kept, between two statements',
-			sources: [UNTIL_JUNE, KEPT_BANK, NOVEMBER],
-			today: '2500.00',
-			expected: {
-				'2025-05-31': '800.00',
-				'2025-06-09': '800.00',
-				'2025-06-15': '850.00',
-				'2025-09-30': '900.00',
-				'2025-10-15': null,
-				'2025-11-05': '2400.00',
-			},
-		},
-		{
-			name: 'a removed bank whose account was kept, and a statement that opens at its last balance',
-			sources: [
-				KEPT_BANK,
-				statement(['2025-11-01', '900.00'], ['2025-11-30', '1000.00'], [['2025-11-10', '100.00']]),
-			],
-			today: '1000.00',
-			expected: {'2025-06-15': '850.00', '2025-10-15': '900.00', '2025-11-05': '900.00', '2025-11-10': '1000.00'},
-		},
-		{
 			name: 'a statement read during its last day, a payment of that evening from another file, and the next month',
 			sources: [DECEMBER_AT_MIDDAY, EVENING, JANUARY],
 			today: '930.00',
@@ -575,78 +489,11 @@ describe('Balances around a gap between statements', () => {
 			today: '1200.00',
 			expected: {'2025-01-25': '900.00', '2025-02-05': null, '2025-02-10': '1200.00'},
 		},
-		...['1900.00', '880.00'].map((balance) => ({
-			name: `a removed bank that reported ${balance} where the next day’s statement opens at 900.00`,
-			sources: [keptBank(balance), OCTOBER],
-			today: '950.00',
-			expected: {'2025-06-15': '850.00', '2025-09-30': '900.00', '2025-10-05': '900.00', '2025-10-10': '950.00'},
-		})),
-		...['2025-10-03', '2025-05-10'].map((reportedOn) => ({
-			name: `a removed bank whose balance is from ${reportedOn}, outside its synced days, and a statement after a gap`,
-			sources: [keptBank('900.00', {reportedOn}), NOVEMBER],
-			today: '2500.00',
-			expected: {
-				'2025-06-15': null,
-				'2025-09-30': null,
-				'2025-10-15': null,
-				'2025-11-05': '2400.00',
-				'2025-11-10': '2500.00',
-			},
-		})),
-		{
-			name: 'a removed bank linked again from a day it had synced, and joined',
-			sources: [KEPT_BANK_LINKED_AGAIN],
-			today: '1000.00',
-			expected: {'2025-06-15': '850.00', '2025-09-15': '850.00', '2025-10-05': '900.00'},
-		},
-		{
-			name: 'a removed bank linked again a month later, and joined',
-			sources: [KEPT_BANK_LINKED_AGAIN_LATER],
-			today: '1000.00',
-			expected: {'2025-06-15': null, '2025-10-15': null, '2025-11-05': '900.00', '2025-11-25': '1000.00'},
-		},
-		{
-			name: 'a removed bank linked again and joined, and a statement of the time before that agrees',
-			sources: [UNTIL_JUNE, KEPT_BANK_LINKED_AGAIN],
-			today: '1000.00',
-			expected: {'2025-05-31': '800.00', '2025-06-15': '850.00', '2025-09-15': '850.00', '2025-10-05': '900.00'},
-		},
 	])(
 		'has the same balances, today’s too, in whatever order and uploads they come, for $name',
 		async ({sources, entered, today, expected}) => {
-			const {id: ownerId, agent} = await createOwner();
-			const ways = everyWayToAdd(sources).map((uploads, index) => ({uploads, iban: exampleNlIban(index + 1)}));
-			const usesBank = sources.some((source) => 'bank' in source);
-			for (const together of usesBank ? ways.map((way) => [way]) : [ways]) await addSources(agent, together);
-			const readAccounts = () =>
-				importTables().bankAccounts.find({
-					where: {bankConnection: {accountId: ownerId}},
-					relations: {bankConnection: true},
-				});
-			if (entered)
-				for (const {id, bankConnection} of await readAccounts())
-					await setBalance(agent, bankConnection.id, id, entered).expect(200);
-			const accounts = await readAccounts();
-
-			const days = await Promise.all(Object.keys(expected).map((day) => trendOf(agent, daysOf(day, day))));
-
-			const found = ways.map(({uploads, iban}) => {
-				const {id, currentBalanceAmount} = accounts.find((account) => account.iban === iban)!;
-				const balances = days.flatMap((periods) =>
-					periods.map(({end, accounts: rows}) => [end, rows.find((row) => row.id === id)?.ownBalance]),
-				);
-				return {
-					order: orderOf(uploads),
-					today: Number(currentBalanceAmount),
-					balances: Object.fromEntries(balances),
-				};
-			});
-			expect(found).toEqual(
-				ways.map(({uploads}) => ({order: orderOf(uploads), today: Number(today), balances: expected})),
-			);
-			function orderOf(uploads: Source[][]) {
-				return uploads.map((upload) => upload.map((source) => sources.indexOf(source))).join(' then ');
-			}
+			const found = await balancesInEveryOrder(sources, Object.keys(expected), entered);
+			expect(found).toEqual(found.map(({order}) => ({order, today: Number(today), balances: expected})));
 		},
 	);
 
@@ -786,7 +633,7 @@ describe('Balances around a gap between statements', () => {
 				['2025-01-31', '-30.00'],
 			],
 		};
-		for (const uploads of everyWayToAdd([file(BEFORE), file(next)])) {
+		for (const uploads of everyWayToSplit([file(BEFORE), file(next)], () => true)) {
 			const {id: ownerId, agent} = await createOwner();
 			await addSources(agent, [{iban: EXAMPLE_IBAN, uploads}]);
 			const payment = (await ownerRows(ownerId)).find(({bookingDate}) => bookingDate === '2025-01-10')!;

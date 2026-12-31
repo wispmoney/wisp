@@ -2,7 +2,7 @@
 
 How Wisp looks and behaves: rules, not numbers.
 
-- **Values** (colour, type, spacing, corners, shadow, timing) are named in `src/index.css`.
+- **Values** (colour, type, spacing, corners, shadow, timing) are named in `src/design-values.css`.
 - **Components** live in `src/components/core`, each in every state on the catalogue page.
 - **Expected measurements** (`test/catalogue`) compare both with the browser's drawing.
 

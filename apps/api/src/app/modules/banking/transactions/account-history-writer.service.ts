@@ -28,6 +28,7 @@ import type {
 	EnableBankingTransaction,
 	EnableBankingTransactionFetchOptions,
 } from '../sync/enable-banking.types';
+import {readRemovedBankPeriods} from '../sync/removed-bank-periods';
 import {
 	FinalSyncDays,
 	extendSyncCoverage,
@@ -35,6 +36,7 @@ import {
 	isFinalSyncDay,
 	recordsSyncCoverage,
 } from '../sync/sync-coverage';
+import {updateOwnedAccount} from '../update-owned-account';
 import {
 	BankTransactionInput,
 	BankTransactionPersistenceService,
@@ -309,6 +311,11 @@ export class AccountHistoryWriterService {
 			connection.aspspName,
 			coverage,
 		);
+		const kept = readRemovedBankPeriods(imported.removedBankPeriods);
+		if (kept.length > 0)
+			await updateOwnedAccount(manager, ownerId, synced.id, {
+				removedBankPeriods: [...readRemovedBankPeriods(synced.removedBankPeriods), ...kept],
+			});
 		await records.moveAccount(manager, ownerId, imported.id, {
 			bankAccountId: synced.id,
 			connectionId: connection.id,
@@ -402,19 +409,4 @@ async function lockOwnedAccount(
 		[bankAccountId, ownerId],
 	);
 	if (rows.length === 0) throw bankAccountNotFound();
-}
-
-async function updateOwnedAccount(
-	manager: EntityManager,
-	ownerId: Account['id'],
-	bankAccountId: BankAccount['id'],
-	values: Partial<Pick<BankAccount, 'syncCoveredFrom' | 'syncCoveredThrough' | 'transactionsFetchedThrough'>>,
-): Promise<void> {
-	await manager
-		.createQueryBuilder()
-		.update(BankAccount)
-		.set(values)
-		.where('"id" = :id', {id: bankAccountId})
-		.andWhere(ownedBankAccountSql(':ownerId', '"id"'), {ownerId})
-		.execute();
 }
