@@ -141,7 +141,7 @@ export function whileLinked({bank, olderBank, statements, payments}: SmallHistor
 }
 
 function removed(linked: AccountHistory, bank: SyncedBank, payments: readonly Payment[]): AccountHistory {
-	const own = {periods: ownPeriods(bank, payments), ofCurrentDay: null};
+	const own = {periods: ownPeriods(bank, payments), ofCurrentDay: null, cameWithoutPayments: false};
 	return {
 		current: linked.current && {...linked.current, source: 'removed'},
 		linked: [],
@@ -273,7 +273,11 @@ export function secondLinks(history: SmallHistory): SecondLink[] {
 		};
 		const last = formatUnits(second.booked ?? second.shown);
 		const kind = second.booked === null ? ('available' as const) : ('booked' as const);
-		const own = {periods: [...linked.linkedPeriods], ofCurrentDay: {opening: last, closing: last, kind}};
+		const own = {
+			periods: [...linked.linkedPeriods],
+			ofCurrentDay: {opening: last, closing: last, kind},
+			cameWithoutPayments: !fetched,
+		};
 		const account: AccountHistory = {
 			...linked,
 			current: {...linked.current!, source: 'removed'},

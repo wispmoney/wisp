@@ -6,7 +6,7 @@ const SCALE = 8;
 
 export type StatedBalanceRow = {bookingDate: string; amount: string; balanceAfter: string};
 
-export type FileAnchor = {date: string; amount: string; importedAt?: string; isComplete?: boolean};
+export type FileAnchor = {date: string; amount: string; importedAt?: string; isComplete?: boolean; addedSince?: string};
 
 export type StatedAnchor = {date: string; amount: string; removedAt?: string};
 
@@ -55,13 +55,16 @@ export function formatUnits(units: bigint): string {
 	return `${negative ? '-' : ''}${digits.slice(0, -SCALE)}.${digits.slice(-SCALE)}`;
 }
 
-// apps/api/docs/totals-and-reports.md, "What a removed bank leaves": of one day, a complete statement's closing balance beats a payment's running one, which may come before others.
+// apps/api/docs/totals-and-reports.md, "What a removed bank leaves": of one day, a complete statement's closing balance beats a payment's running one, unless that one goes on from it.
 export function newestFileAnchor(row: FileAnchor | null, statement: FileAnchor | null): FileAnchor | null {
 	if (!row || !statement) return row ?? statement;
 	if (row.date === statement.date) {
-		const isOfRow = row.importedAt && !statement.isComplete;
+		const {addedSince = '0', ...running} = row;
+		const added = toUnits(addedSince);
+		const goesOn = added !== 0n && toUnits(statement.amount) + added === toUnits(row.amount);
+		const isOfRow = row.importedAt && (goesOn || !statement.isComplete);
 		return {
-			...(isOfRow ? row : statement),
+			...(isOfRow ? running : statement),
 			importedAt: laterDate(row.importedAt ?? '', statement.importedAt ?? ''),
 		};
 	}

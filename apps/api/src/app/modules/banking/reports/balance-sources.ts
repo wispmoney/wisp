@@ -51,7 +51,10 @@ export function sourcesOf(history: AccountHistory, payments: Payments): Source[]
 	const synced = periodsWithPayments(removed);
 	const lastRemoved = synced.filter(({removedAt}) => removedAt === shownSince);
 	const lastDay = lastRemoved.reduce((last, {through}) => laterDate(last, through), '');
+	const isStillShown = ({from, shown}: Pick<RemovedBankPeriod, 'shown'> & {from: string}) =>
+		current !== null && shown !== null && onScreen(current, payments)(addDays(from, -1)).units === toUnits(shown);
 	const asShown = lastRemoved
+		.filter(isStillShown)
 		.filter(
 			({from, removedAt}) =>
 				!statements.some((each) => each.arrived > removedAt && overlaps(each, {from, through: lastDay})),
@@ -72,9 +75,13 @@ export function sourcesOf(history: AccountHistory, payments: Payments): Source[]
 	const covering = [...statements, ...asShown, ...booked, ...available];
 	const ofOneDay = removed
 		.filter(({from, removedAt}) => from === null && removedAt !== shownSince)
+		.filter(
+			({through: day, own: ofDay}) =>
+				ofDay?.kind === 'booked' || !covering.some((each) => each.rank === 'booked' && isIn(day, each)),
+		)
 		.flatMap((period) => oneDaySource(period, payments))
 		.filter(({from: day, arrived}) =>
-			covering.filter((each) => isIn(day, each)).every((each) => each.through === day && each.arrived < arrived),
+			covering.filter((each) => isIn(day, each)).every((each) => each.through === day && each.arrived <= arrived),
 		);
 	return [...ofOneDay, ...covering];
 }
@@ -114,6 +121,12 @@ export function paid(payments: Payments, holds: Balance['holds'], from: string, 
 
 export function countOn({day: opened, units}: Fact, holds: Balance['holds'], payments: Payments) {
 	return (day: string): Balance => ({units: units + paid(payments, holds, opened, day), holds});
+}
+
+// apps/api/docs/totals-and-reports.md, "What a removed bank leaves": a bank's balance on screen holds pending payments, a file's or a typed one only what is booked.
+export function onScreen(current: CurrentBalance, payments: Payments): (day: string) => Balance {
+	const isOfBank = current.source === 'bank' || current.source === 'removed';
+	return countOn(current, isOfBank ? 'all' : [], payments);
 }
 
 function oneDaySource({through: day, own, removedAt: arrived}: RemovedBankPeriod, payments: Payments): Source[] {
@@ -163,8 +176,8 @@ function ownSource({from, through, own, arrived}: OwnDays, facts: readonly Fact[
 	const withLatePayments = countOn({day: through, units: toUnits(own.closing)}, [], payments);
 	const agreeing = [recorded, withLatePayments].find((on) => inside.some(({day, units}) => on(day).units === units));
 	const isAlmostOver = first !== undefined && daysApart(first.day, through) <= DAYS_A_BANK_SENDS_LATE;
-	const backFromFirst = isAlmostOver ? () => null : countOn(first ?? opened, [], payments);
-	const untilFirst = agreeing ?? (kind === 'booked' ? recorded : backFromFirst);
+	const ofAvailable = isAlmostOver ? (agreeing ?? (() => null)) : countOn(first ?? opened, [], payments);
+	const untilFirst = kind === 'booked' ? (agreeing ?? recorded) : ofAvailable;
 	const on = (day: string) => {
 		const fact = inside.findLast((each) => each.day <= day);
 		return (fact ? countOn(fact, [], payments) : untilFirst)(day);

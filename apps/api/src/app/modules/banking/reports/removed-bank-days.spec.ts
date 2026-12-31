@@ -1,11 +1,11 @@
 import {type Ledger, ledger} from '../../../../../test/utils/balance-ledger';
 import {BalanceStory, type Link} from '../../../../../test/utils/balance-stories';
 
-const SEEDS = Array.from({length: 600}, (_, index) => index + 1);
+const SEEDS = Array.from({length: 1500}, (_, index) => index + 1);
 
 const [JUN_15, JUL_20, JUL_31, AUG_10] = ['2020-06-15', '2020-07-20', '2020-07-31', '2020-08-10'];
 const [SEP_10, SEP_15, SEP_24, SEP_28, SEP_29, SEP_30] = [10, 15, 24, 28, 29, 30].map((day) => `2020-09-${day}`);
-const [OCT_1, OCT_10, OCT_15, OCT_20] = ['2020-10-01', '2020-10-10', '2020-10-15', '2020-10-20'];
+const [OCT_1, OCT_2, OCT_10, OCT_15, OCT_20] = ['2020-10-01', '2020-10-02', '2020-10-10', '2020-10-15', '2020-10-20'];
 const [NOV_1, NOV_9, NOV_10] = ['2020-11-01', '2020-11-09', '2020-11-10'];
 const [DEC_1, DEC_10, DEC_15, DEC_27] = ['2020-12-01', '2020-12-10', '2020-12-15', '2020-12-27'];
 
@@ -564,6 +564,61 @@ describe('The balance of each day around a removed bank', () => {
 		expect(balancesOn(story(), expected)).toEqual(expected);
 	});
 
+	const SILENT: Link = {...SUMMER, booked: undefined, available: undefined};
+	it.each<Row>([
+		[
+			'a CSV with running balances books the pending payment between two others',
+			() =>
+				pendingOn(SEP_30).csv(
+					[
+						{day: OCT_1, amount: 5},
+						{day: OCT_2, amount: -20},
+						{day: OCT_3, amount: -10},
+					],
+					{day: OCT_3, amount: 875},
+				),
+			{[JUN_15]: 860, [SEP_30]: 900, [OCT_1]: 905, [OCT_2]: 885, [OCT_3]: 875},
+		],
+		[
+			'the bank never sent a balance, and one is typed later',
+			() => linked(SILENT).remove().type(DEC_27, 700),
+			{[JUN_15]: 660, [SEP_30]: 700, [DEC_10]: 700},
+		],
+		[
+			'the account is joined to a bank that sends no balance',
+			() => removed().link({from: OCT_10, through: OCT_20}),
+			{[JUN_15]: 860, [SEP_29]: 900, [SEP_30]: 900, [OCT_1]: null, [OCT_15]: null},
+		],
+		[
+			'a CSV without balances lists the payment that only the available balance held',
+			() => removed().csv([BOOKED]),
+			{[JUN_15]: 860, [SEP_29]: 900, [SEP_30]: 880},
+		],
+		[
+			'a second sync of its last day brought only a balance',
+			() => linked({...SUMMER, balanceOnly: {day: SEP_30, booked: 850, available: 830}}).remove(),
+			{[JUN_15]: 860, [SEP_29]: 900, [SEP_30]: 830},
+		],
+		[
+			'a second sync of its last day brought only a balance, and one is typed later',
+			() =>
+				linked({...SUMMER, balanceOnly: {day: SEP_30, booked: 850, available: 830}})
+					.remove()
+					.type(DEC_27, 700),
+			{[JUN_15]: 860, [SEP_29]: 900, [SEP_30]: 850, [DEC_10]: 700},
+		],
+		[
+			'a later sync without payments brought an available balance of the last day, and one is typed later',
+			() =>
+				linked({...SUMMER, balanceOnly: {day: OCT_3, dated: SEP_30, booked: 850, available: 860}})
+					.remove()
+					.type(DEC_27, 700),
+			{[JUN_15]: 860, [SEP_29]: 900, [SEP_30]: 900, [DEC_10]: 700},
+		],
+	])('is right on each day when %s', (_name, story, expected) => {
+		expect(balancesOn(story(), expected)).toEqual(expected);
+	});
+
 	it('takes the opening balance of the next statement on the bank’s last day when nobody lists the payment between them', () => {
 		const expected = {[JUN_15]: 860, [SEP_29]: 900, [SEP_30]: 860, [OCT_1]: 860, [OCT_20]: 860};
 
@@ -642,9 +697,9 @@ function balancesOn(story: BalanceStory, expected: Record<string, number | null>
 
 function wrongDays({told, days}: Ledger): string[] {
 	const story = told.reduce((heard, each) => heard.hears(each), new BalanceStory());
-	return days.flatMap(({day, amount, canBeBlank}) => {
+	return days.flatMap(({day, amount, canBeBlank, or}) => {
 		const shown = story.shown(day);
-		const isRight = shown === null ? canBeBlank : shown === amount;
+		const isRight = shown === null ? canBeBlank : shown === amount || shown === or;
 		return isRight ? [] : `${day}: ${shown}, not ${amount}, after ${JSON.stringify(told)}`;
 	});
 }

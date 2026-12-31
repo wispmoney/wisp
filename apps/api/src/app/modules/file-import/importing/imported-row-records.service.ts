@@ -230,6 +230,26 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 		return found?.importedAt ?? undefined;
 	}
 
+	async findAmountImportedAfter(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		{bankAccountId, day, after}: {bankAccountId: BankAccount['id']; day: string; after: string},
+	): Promise<string> {
+		const {
+			rows: [added],
+		} = await rawQuery<{amount: string}>(
+			manager,
+			`SELECT COALESCE(SUM(t."amount"), 0)::text AS "amount"
+			FROM "bank_imports" bank_import
+			JOIN "bank_transactions" t ON t."importId" = bank_import."id"
+			WHERE bank_import."accountId" = $2 AND ${ownedBankAccountSql('$2', '$1::uuid')}
+				AND t."bankAccountId" = $1::uuid AND t."bookingDate" = $3::date
+				AND ${instantSql('bank_import."createdAt"')} > $4::text`,
+			[bankAccountId, ownerId, day, after],
+		);
+		return added.amount;
+	}
+
 	// apps/api/docs/file-import.md, "Final days and writing": the days each import covers, per account.
 	async findImportCoverage(manager: EntityManager, ownerId: Account['id']): Promise<AccountImportCoverage[]> {
 		const {rows} = await rawQuery<AccountImportCoverage>(

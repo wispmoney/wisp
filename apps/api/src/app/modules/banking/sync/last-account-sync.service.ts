@@ -88,15 +88,25 @@ export class LastAccountSyncService {
 	async findShownBalances(
 		manager: EntityManager,
 		ownerId: Account['id'],
-		account: SyncedAccount,
+		account: SyncedAccount & {coveredThrough: string | null},
 		shownOn: string | undefined,
-	): Promise<{isInOwnCurrency: boolean; booked: string | null}> {
+	): Promise<{isInOwnCurrency: boolean; booked: string | null; cameWithoutPayments: boolean}> {
 		const balances = await this.findNewestBalances(manager, ownerId, account.id);
+		const complete = account.coveredThrough
+			? await this.findBefore(manager, {
+					ownerId,
+					bankAccountId: account.id,
+					day: addDays(account.coveredThrough, 1),
+				})
+			: null;
+		const [last] = complete?.balances ?? [];
+		const [newest] = balances;
 		const observedOn = balances.map(({observedAt}) => dateInAppTimeZone(observedAt)).at(0);
 		const own = observedOn ? periodBalances({through: observedOn, balances}, account) : [];
 		return {
 			isInOwnCurrency: selectPreferredBalance(balances)?.currency === account.currency,
 			booked: own.find(({booked, day}) => booked && day === shownOn)?.amount ?? null,
+			cameWithoutPayments: Boolean(last && newest && newest.bankSyncRunId !== last.bankSyncRunId),
 		};
 	}
 

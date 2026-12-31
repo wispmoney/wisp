@@ -1,3 +1,4 @@
+import type {ScopedBankBalanceTrend} from '@wisp/contracts';
 import type TestAgent from 'supertest/lib/agent';
 
 import {
@@ -9,11 +10,14 @@ import {
 } from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e} from '../../setup/e2e.setup';
 import {storedBankAccount} from '../../utils/account-history';
+import {joinCandidates, requestJoin} from '../../utils/account-join';
 import {daysOf, trendOf} from '../../utils/balance-orders';
 import {doubtfulRowsOf, removeImport, resolveRow, setBalance} from '../../utils/bank-import-data';
+import {fileWithRunningBalance} from '../../utils/bank-import-files';
 import {type Sync, connectedBank, linkBankTo} from '../../utils/bank-syncs';
 import {bankingRepositories} from '../../utils/banking-repositories';
 import {importFile} from '../../utils/import-utils';
+import {BALANCE_TREND, scopeTo} from '../../utils/report-utils';
 
 enableFileImportE2e();
 
@@ -316,6 +320,89 @@ describe('What a removed bank leaves of each kind of balance it sent', () => {
 			'2020-10-15': null,
 			'2020-12-10': '1000.00',
 		});
+	});
+
+	it('counts a pending payment from the day a file with running balances books it', async () => {
+		const {agent} = await removedAfter({...SUMMER, available: '880.00', pending: [['2020-09-30', '-20.00']]});
+
+		await importFile(
+			agent,
+			fileWithRunningBalance(900, [
+				['2020-10-01', 5],
+				['2020-10-02', -20],
+				['2020-10-03', -10],
+			]),
+		);
+
+		const expected = {
+			'2020-06-15': '850.00',
+			'2020-09-30': '900.00',
+			'2020-10-01': '905.00',
+			'2020-10-02': '885.00',
+			'2020-10-03': '875.00',
+		};
+		expect(await balancesOn(agent, Object.keys(expected))).toEqual(expected);
+	});
+
+	it('leaves the days before a payment as they were when a file without balances brings one that only the available balance held', async () => {
+		const {agent} = await removedAfter({...SUMMER, available: '880.00'});
+
+		await importFile(agent, Buffer.from(camt053([statementOf({rows: [['2020-09-30', '-20.00']]})])));
+
+		const expected = {'2020-06-15': '850.00', '2020-09-29': '900.00', '2020-09-30': '880.00'};
+		expect(await balancesOn(agent, Object.keys(expected))).toEqual(expected);
+	});
+
+	it('leaves the days before the last one as they were when a second sync that day brought only a balance', async () => {
+		const {agent} = await removedAfter(SUMMER, {
+			on: '2020-09-30',
+			at: '2020-09-30T18:00:00Z',
+			brings: 'only balances',
+			booked: '850.00',
+		});
+
+		const expected = {'2020-06-15': '850.00', '2020-09-29': '900.00', '2020-09-30': '850.00'};
+		expect(await balancesOn(agent, Object.keys(expected))).toEqual(expected);
+	});
+
+	it('counts a typed balance back over the days of a bank that never sent one', async () => {
+		const {agent, bankAccountId} = await removedAfter({...SUMMER, booked: undefined});
+
+		await enterBalance(agent, bankAccountId, '700.00');
+
+		const expected = {'2020-06-15': '650.00', '2020-09-30': '700.00'};
+		expect(await balancesOn(agent, Object.keys(expected))).toEqual(expected);
+	});
+
+	it('keeps the removed bank’s days when the account is joined to a bank that sends no balance', async () => {
+		const {agent, ownerId} = await removedAfter(SUMMER);
+		const linked = await linkBankTo({id: ownerId, agent}, EXAMPLE_IBAN);
+		await linked.sync({on: '2020-10-20', payments: [['2020-10-15', '-10.00']]});
+		const [{importedAccountId, syncedAccountId}] = await joinCandidates(agent);
+		await requestJoin(agent, {join: [{importedAccountId, syncedAccountId}]}).expect(204);
+
+		const {body} = await agent
+			.get(BALANCE_TREND)
+			.query({
+				interval: 'month',
+				from: '2020-05-01',
+				to: '2020-10-20',
+				asOf: '2026-10-18',
+				...scopeTo(syncedAccountId),
+			})
+			.expect(200);
+		const {periods, knownDays} = body as ScopedBankBalanceTrend;
+		const balances = Object.fromEntries(periods.map(({end, accounts}) => [end, accounts[0].ownBalance]));
+
+		expect(balances).toEqual({
+			'2020-05-31': '850.00',
+			'2020-06-30': '900.00',
+			'2020-07-31': '900.00',
+			'2020-08-31': '900.00',
+			'2020-09-30': '900.00',
+			'2020-10-20': null,
+		});
+		expect(knownDays).toEqual({from: '2020-05-20', to: '2020-09-30'});
 	});
 
 	const MARCH_PAYMENTS = [

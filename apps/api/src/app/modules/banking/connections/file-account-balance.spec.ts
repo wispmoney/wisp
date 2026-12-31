@@ -92,6 +92,22 @@ describe('newestFileAnchor', () => {
 		},
 	);
 
+	it.each([
+		{name: 'goes on from it', addedSince: '20.00', amount: '890.00'},
+		{name: 'does not follow from it', addedSince: '5.00', amount: '870.00'},
+		{name: 'came with no new payment', addedSince: '0', amount: '870.00'},
+	])(
+		'takes $amount when a running balance imported after a complete statement of that day $name',
+		({addedSince, amount}) => {
+			const row = {...running, importedAt: LATER, addedSince};
+
+			expect(newestFileAnchor(row, {...complete, importedAt: EARLIER})).toMatchObject({
+				amount,
+				importedAt: LATER,
+			});
+		},
+	);
+
 	it('takes the running balance over a statement of that day without an opening balance, and the later day of two', () => {
 		const row = {...running, importedAt: EARLIER};
 		const statement = {...complete, isComplete: false, importedAt: EARLIER};

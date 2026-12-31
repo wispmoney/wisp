@@ -119,7 +119,7 @@ export class BalanceStretchService {
 			const ofCurrentDay: OwnBalance | null =
 				booked === null ? null : {opening: booked, closing: booked, kind: 'booked'};
 			const current = shown.isInOwnCurrency ? complete.current : null;
-			const own = {periods, ofCurrentDay};
+			const own = {periods, ofCurrentDay, cameWithoutPayments: shown.cameWithoutPayments};
 			found.set(account.id, periodsOnceRemoved({...complete, current}, own, account.readAt, payments));
 		}
 		return found;

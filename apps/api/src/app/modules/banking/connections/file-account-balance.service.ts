@@ -176,7 +176,15 @@ export class FileAccountBalanceService {
 			ownerId,
 			bankAccountId,
 		);
-		return newestFileAnchor(rowAnchor, statement);
+		if (!rowAnchor || !statement || rowAnchor.date !== statement.date)
+			return newestFileAnchor(rowAnchor, statement);
+		const {date: day, importedAt: after} = statement;
+		const addedSince = await this.importedRowRecords.records.findAmountImportedAfter(manager, ownerId, {
+			bankAccountId,
+			day,
+			after,
+		});
+		return newestFileAnchor({...rowAnchor, addedSince}, statement);
 	}
 
 	private async findRowAnchor(
