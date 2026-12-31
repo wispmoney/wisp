@@ -13,6 +13,7 @@ import {DataSource} from 'typeorm';
 
 import {getApp} from '../../setup/e2e.setup';
 import {HOLDER, TO_OWN_ACCOUNT, bankRow, createOwnerReportingIn} from '../../utils/bank-rows';
+import {listenOnLoopback} from '../../utils/http-server';
 import {md5} from '../../utils/md5';
 import {deleteStoredRow} from '../../utils/named-rows';
 import {aroundQuery} from '../../utils/query-utils';
@@ -288,31 +289,43 @@ describe('Report scope over partly covered months', () => {
 		},
 	);
 
-	it.each([
-		[SUMMARY, {month: '2026-10', asOf: AS_OF}, {baseline: {months: [], spendingByThrough: null}}],
-		[PACE, {asOf: AS_OF}, {usual: null}],
-	])(
-		'compares nothing in %s when a month’s only transaction is deleted during the request',
-		async (path, query, expected) => {
+	describe.each([
+		[SUMMARY, {month: '2026-10', asOf: AS_OF}, {baseline: {spendingByThrough: '8.00'}}],
+		[PACE, {asOf: AS_OF}, {usual: {month: '8.00'}, firstDate: '2026-08-01'}],
+	])('answers %s from one reading', (path, query, expected) => {
+		it('when a month’s only transaction is deleted during the request', async () => {
 			const {
 				person,
 				transactionIds: [[only]],
 			} = await createReportAccounts(
-				{...syncedDays('2026-06-20', '2026-06-25'), transactions: [bankRow('2026-07-05', '-10.00')]},
+				{...syncedDays('2026-06-20', '2026-06-25'), transactions: [bankRow('2026-08-01', '-10.00')]},
 				{transactionsFetchedThrough: AS_OF, transactions: [bankRow('2026-09-01', '-6.00')]},
 			);
-			let found: unknown[] = [];
-			aroundQuery(STORED_PERIODS, {
-				after: async (rows) => {
-					found = rows;
-					await deleteStoredRow(only);
-				},
-			});
+			const before = jest.fn(() => deleteStoredRow(only));
+			aroundQuery(STORED_PERIODS, {before});
 
 			expect(await get<object>(path, {...query, ...scopeTo()}, person)).toMatchObject(expected);
-			expect(found).toEqual([{from: '2026-07-01'}]);
-		},
-	);
+			expect(before).toHaveBeenCalledTimes(1);
+		});
+
+		it('when a bank is removed during the request', async () => {
+			await listenOnLoopback();
+			const {agent: person, bankData} = await createOwnerReportingIn('EUR', [
+				{accounts: [{transactionsFetchedThrough: AS_OF, transactions: [bankRow('2026-08-01', '-10.00')]}]},
+				{accounts: [{transactionsFetchedThrough: AS_OF, transactions: [bankRow('2026-09-01', '-6.00')]}]},
+			]);
+			const after = jest.fn(async () => {
+				await person
+					.delete(`/bank-connections/${bankData[0].connectionId}`)
+					.send({confirmation: 'DELETE'})
+					.expect(204);
+			});
+			aroundQuery('"fetchedThrough"', {after});
+
+			expect(await get<object>(path, {...query, ...scopeTo()}, person)).toMatchObject(expected);
+			expect(after).toHaveBeenCalledTimes(1);
+		});
+	});
 
 	it('totals a merchant’s history from one reading when its only payment in a period is deleted during the request', async () => {
 		const {

@@ -78,7 +78,10 @@ export const importReminderUpdateSchema = z.object({
 });
 export type ImportReminderUpdate = z.output<typeof importReminderUpdateSchema>;
 
-/** `POST /import-reminders/unsubscribe` body: the code in a reminder email's link. Answered 204, or 404 for no match. */
+/**
+ * The code in a reminder email: the body of `POST /import-reminders/unsubscribe`, and the last part of the address a mail
+ * app's unsubscribe button posts to. Answered 204, or 404 for no match.
+ */
 export const importReminderUnsubscribeSchema = z.object({token: z.string().regex(/^[A-Za-z0-9_-]{43}$/)});
 export type ImportReminderUnsubscribe = z.output<typeof importReminderUnsubscribeSchema>;
 

@@ -170,7 +170,7 @@ export async function comparedPeriodStarts(
 	return knownComparedStarts(report, grid, starts, uncovered.length > 0 ? await findStored(uncovered) : new Set());
 }
 
-export function knownComparedStarts(
+function knownComparedStarts(
 	report: Report,
 	grid: PeriodGrid,
 	starts: ComparedStarts,
@@ -181,7 +181,7 @@ export function knownComparedStarts(
 	return {previous: known(starts.previous), lastYear: known(starts.lastYear)};
 }
 
-export function averagedPeriods(
+function averagedPeriods(
 	report: Report,
 	grid: PeriodGrid,
 	starts: readonly string[],
