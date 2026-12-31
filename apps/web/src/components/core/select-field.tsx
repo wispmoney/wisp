@@ -34,18 +34,24 @@ type SelectFieldProps = Omit<FieldWords, 'labelAction' | 'failure'> & {
   disabled?: boolean;
   action?: ReactNode;
   ref?: Ref<HTMLButtonElement>;
-} & ({look?: 'field'; failure?: FieldWords['failure']} | {look: 'text'; failure?: FailureInPlace}) &
+} & (
+    | {look?: 'field'; failure?: FieldWords['failure']}
+    | {look: 'text'; failure?: FailureInPlace}
+    | {look: 'bar'; failure?: undefined}
+  ) &
   (
     | {options: readonly ShortOption[]; search?: undefined}
     | {options: SearchItem[]; search: LongList}
   );
 
+const FIELD = cn(
+  FIELD_LOOK,
+  'hit-area press focus-inside group/select flex min-h-field w-full gap-2.5 text-left text-field text-ink disabled:opacity-50',
+  '[&_svg]:size-field-glyph [&_svg]:shrink-0 [&_svg]:icon-stroke',
+);
 const LOOKS = {
-  field: cn(
-    FIELD_LOOK,
-    'hit-area press focus-inside group/select flex min-h-field w-full gap-2.5 text-left text-field text-ink disabled:opacity-50',
-    '[&_svg]:size-field-glyph [&_svg]:shrink-0 [&_svg]:icon-stroke',
-  ),
+  field: FIELD,
+  bar: FIELD,
   text: cn(PRESSABLE, TEXT_VARIANT, TEXT_ROOM, 'mx-0 flex max-w-full min-w-0 pl-bleed-to-label'),
 } as const;
 
@@ -66,7 +72,7 @@ export function SelectField(props: SelectFieldProps) {
   const drawn = chosen && 'drawn' in chosen ? chosen.drawn : undefined;
   const current = shown ?? chosen?.label;
   const mark =
-    look === 'text' && shown === undefined && chosen && 'mark' in chosen ? chosen.mark : undefined;
+    look !== 'field' && shown === undefined && chosen && 'mark' in chosen ? chosen.mark : undefined;
   const changeOpen = (next: boolean) => {
     if (next && locked) return;
     setOpen(next);
@@ -112,7 +118,7 @@ export function SelectField(props: SelectFieldProps) {
         'items-center font-text',
         'transition-[color,scale,opacity] duration-press',
         LOOKS[look],
-        busy && look === 'field' && 'opacity-50',
+        busy && look !== 'text' && 'opacity-50',
       )}
     >
       {mark}
@@ -121,7 +127,7 @@ export function SelectField(props: SelectFieldProps) {
         id={valueId}
         className={cn(
           'min-w-0 truncate',
-          look === 'field' && 'flex-1',
+          look !== 'text' && 'flex-1',
           (saving || current === undefined) && 'text-ink-quiet',
         )}
       >
@@ -131,7 +137,7 @@ export function SelectField(props: SelectFieldProps) {
         <ChevronDown
           aria-hidden
           className={
-            look === 'field'
+            look !== 'text'
               ? 'text-ink-quiet group-hover/select:group-not-aria-disabled/select:group-enabled/select:text-action'
               : undefined
           }
@@ -166,13 +172,19 @@ export function SelectField(props: SelectFieldProps) {
     />
   );
   const name = (text: ReactNode) => (
-    <label id={labelId} htmlFor={id}>
+    <label id={labelId} htmlFor={id} className={look === 'bar' ? 'sr-only' : undefined}>
       {text}
     </label>
   );
   return (
     <div data-select className='font-text'>
-      {props.look !== 'text' ? (
+      {props.look === 'bar' && (
+        <div ref={setField}>
+          {name(label)}
+          {picker}
+        </div>
+      )}
+      {(props.look === undefined || props.look === 'field') && (
         <FieldFrame {...{label, hint, failure: props.failure, name, lineId}}>
           {action ? (
             <div className='flex flex-col gap-2.5 wide:flex-row wide:items-start'>
@@ -185,7 +197,8 @@ export function SelectField(props: SelectFieldProps) {
             <div ref={setField}>{picker}</div>
           )}
         </FieldFrame>
-      ) : (
+      )}
+      {props.look === 'text' && (
         <div className='flex min-h-property items-center justify-between'>
           <span
             className={cn('flex-1 text-property text-ink-quiet', failed ? 'min-w-0' : 'min-w-min')}

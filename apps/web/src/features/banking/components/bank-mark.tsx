@@ -1,25 +1,13 @@
 import {useQuery} from '@tanstack/react-query';
 import type {BankConnectionAspsp} from '@wisp/contracts';
-import {Building2, Landmark} from 'lucide-react';
+import {Landmark} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
 
 import {Mark} from '@/components/core/mark';
-import {cn} from '@/utils/cn';
 
 import {bankLogoQueryOptions} from '../api/bank-logo';
-import {bankInitials} from '../utils/mark-letter';
+import {BankMarkFace, type BankMarkSize} from './bank-mark-face';
 
-const SIZES = {
-  row: {mark: 'size-mark text-bank-mark', image: 'p-mark-logo'},
-  bank: {mark: 'size-bank-mark text-bank-mark', image: 'p-1.25'},
-  way: {mark: 'size-way-mark text-nav-title', image: 'p-1.75'},
-  identity: {
-    mark: 'size-identity-mark text-nav-title wide:size-identity-mark-wide',
-    image: 'p-2',
-  },
-} as const;
-
-export type BankMarkSize = keyof typeof SIZES;
 export type BankArtwork = Pick<BankConnectionAspsp, 'logoUrl' | 'logo'>;
 
 type BankMarkProps = {name: string | null; artwork?: BankArtwork; size?: BankMarkSize};
@@ -57,33 +45,7 @@ function NamedBankMark({
     enabled: !!metadataUrl && visible,
   });
 
-  const [failed, setFailed] = useState<string>();
   const src = logo?.url ?? (metadataUrl ? undefined : artwork?.logoUrl);
   const url = src && (src.startsWith('/') ? `${import.meta.env.VITE_API_URL}${src}` : src);
-  const initials = bankInitials(name);
-  return (
-    <span
-      ref={slot}
-      className={cn(
-        'flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface font-text font-semibold text-ink-soft has-[img]:bg-bank-mark-plate',
-        SIZES[size].mark,
-      )}
-      aria-hidden
-      data-testid='account-bank-logo'
-    >
-      {url && src !== failed ? (
-        <img
-          key={url}
-          src={url}
-          alt=''
-          className={cn('size-full object-contain', SIZES[size].image)}
-          loading='lazy'
-          referrerPolicy='no-referrer'
-          onError={() => setFailed(src)}
-        />
-      ) : (
-        (initials ?? <Building2 className='size-4' />)
-      )}
-    </span>
-  );
+  return <BankMarkFace ref={slot} name={name} src={url} size={size} />;
 }
