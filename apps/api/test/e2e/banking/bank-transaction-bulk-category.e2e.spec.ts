@@ -4,6 +4,7 @@ import {DataSource} from 'typeorm';
 import {getApp} from '../../setup/e2e.setup';
 import {expectValidationMessage} from '../../utils/auth-utils';
 import {bankRow, named} from '../../utils/bank-rows';
+import {followUps, previewedBulkFollowUps} from '../../utils/follow-ups';
 import {categoryState, storeNamedRows, storedRow} from '../../utils/named-rows';
 import {createOwner, storeBankData} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
@@ -113,7 +114,7 @@ describe('Bulk category', () => {
 
 		const response = await agent
 			.patch(UPDATE_PATH)
-			.send({transactionIds: selection, category: 'EATING_OUT', scope: 'SELECTED'})
+			.send({transactionIds: selection, category: 'EATING_OUT'})
 			.expect(200);
 
 		expect(response.body).toEqual({updated: 4, ...UNDOABLE});
@@ -146,12 +147,14 @@ describe('Bulk category', () => {
 	it('changes all rows from the selected payees that the preview lists, in one write under the sync lease of each bank', async () => {
 		const {agent, secondBankId, rows, selection, reload, snapshot} = await seed();
 		const before = await snapshot();
+		const request = {transactionIds: selection, category: 'EATING_OUT' as const};
+		const previewed = await previewedBulkFollowUps(agent, request);
 		const releaseSecondBank = await holdSyncLease(secondBankId);
 		const releaseFollowUpRow = await holdRow(getApp().get(DataSource), 'bank_transactions', rows.cafeOther);
 		const secondBankAsked = syncLeaseRequested(secondBankId).then(() => 'waits');
 		const update = agent
 			.patch(UPDATE_PATH)
-			.send({transactionIds: selection, category: 'EATING_OUT', scope: 'ALL'})
+			.send({...request, followUps: previewed})
 			.then((response) => response);
 		try {
 			const answered = update.then(() => 'answers');
@@ -209,7 +212,10 @@ describe('Bulk category', () => {
 		});
 		expect(await snapshot()).toEqual(before);
 
-		const response = await agent.patch(UPDATE_PATH).send({filter, category: 'SHOPPING', scope: 'ALL'}).expect(200);
+		const response = await agent
+			.patch(UPDATE_PATH)
+			.send({filter, category: 'SHOPPING', followUps: followUps('SHOPPING', rows.cafeSame)})
+			.expect(200);
 
 		expect(response.body).toEqual({updated: 4, ...UNDOABLE});
 		for (const name of ['cafeA', 'cafeB', 'cafeOther'] as const) {
@@ -251,7 +257,7 @@ describe('Bulk category', () => {
 
 		const seriesChange = await agent
 			.patch(UPDATE_PATH)
-			.send({filter: {recurringSeriesKey: series.key}, category: 'HEALTH', scope: 'SELECTED'})
+			.send({filter: {recurringSeriesKey: series.key}, category: 'HEALTH'})
 			.expect(200);
 
 		expect(seriesChange.body).toEqual({updated: 4, ...UNDOABLE});
@@ -291,10 +297,10 @@ describe('Bulk category', () => {
 			.post(PREVIEW_PATH)
 			.send({...selection, category: 'EATING_OUT'})
 			.expect(404, refusal(404, 'transaction_not_found'));
-		for (const scope of ['SELECTED', 'ALL']) {
+		for (const alongside of [undefined, followUps('EATING_OUT', seeded.rows.cafeOther)]) {
 			await agent
 				.patch(UPDATE_PATH)
-				.send({...selection, category: 'EATING_OUT', scope})
+				.send({...selection, category: 'EATING_OUT', followUps: alongside})
 				.expect(404, refusal(404, 'transaction_not_found'));
 		}
 
@@ -315,25 +321,21 @@ describe('Bulk category', () => {
 	});
 
 	it.each([
-		['an empty selection', {transactionIds: [], category: 'EATING_OUT', scope: 'ALL'}, /transactionIds/],
+		['an empty selection', {transactionIds: [], category: 'EATING_OUT'}, /transactionIds/],
+		['ids that are not ids', {transactionIds: ['not-a-uuid'], category: 'EATING_OUT'}, /transactionIds/],
+		['an unknown category', {transactionIds: [randomUUID()], category: 'NOT_A_CATEGORY'}, /category/],
 		[
-			'ids that are not ids',
-			{transactionIds: ['not-a-uuid'], category: 'EATING_OUT', scope: 'ALL'},
-			/transactionIds/,
+			'similar transactions without the category shown',
+			{transactionIds: [randomUUID()], category: 'EATING_OUT', followUps: [{transactionId: randomUUID()}]},
+			/followUps/,
 		],
-		['an unknown category', {transactionIds: [randomUUID()], category: 'NOT_A_CATEGORY', scope: 'ALL'}, /category/],
-		['an unknown scope', {transactionIds: [randomUUID()], category: 'EATING_OUT', scope: 'SOME'}, /scope/],
-		['no selection', {category: 'EATING_OUT', scope: 'ALL'}, /transactionIds or filter/],
+		['no selection', {category: 'EATING_OUT'}, /transactionIds or filter/],
 		[
 			'both ids and a filter',
-			{transactionIds: [randomUUID()], filter: {}, category: 'EATING_OUT', scope: 'ALL'},
+			{transactionIds: [randomUUID()], filter: {}, category: 'EATING_OUT'},
 			/transactionIds or filter/,
 		],
-		[
-			'a filter the list refuses',
-			{filter: {categories: ['NOT_A_CATEGORY']}, category: 'EATING_OUT', scope: 'ALL'},
-			/categories/,
-		],
+		['a filter the list refuses', {filter: {categories: ['NOT_A_CATEGORY']}, category: 'EATING_OUT'}, /categories/],
 	])('rejects %s', async (_, body, message) => {
 		const {agent, snapshot} = await seed();
 		const before = await snapshot();

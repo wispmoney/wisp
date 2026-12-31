@@ -3,8 +3,8 @@ import {InjectRepository} from '@nestjs/typeorm';
 import type {
 	BankTransactionBulkCategoryPreview,
 	BankTransactionBulkCategoryResult,
-	BankTransactionBulkCategoryScope,
 	BankTransactionCategory,
+	BankTransactionCategoryFollowUp,
 } from '@wisp/contracts';
 import {EntityManager, Repository} from 'typeorm';
 
@@ -19,6 +19,7 @@ import {CorrectionSaveService} from '../corrections/correction-save.service';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {RecurringSeriesService} from '../recurring/recurring-series.service';
 import {AccountHistoryWriterService} from './account-history-writer.service';
+import {createOwnerScopedQuery} from './bank-transaction-filters';
 import {toCategoryImpactTransactions} from './bank-transaction.service';
 import type {BulkSelection} from './bulk-selection';
 import {type ResolvedBulkSelection, findSelectedTransactions, resolveBulkSelection} from './bulk-selection';
@@ -64,24 +65,19 @@ export class BulkCategoryService {
 		accountId: Account['id'],
 		selection: BulkSelection,
 		category: BankTransactionCategory,
-		scope: BankTransactionBulkCategoryScope,
+		followUps: readonly BankTransactionCategoryFollowUp[] = [],
 		save?: CorrectionSave,
 	): Promise<BankTransactionBulkCategoryResult> {
 		const planned = await this.correctionSaves.chooseUnlessSaved(this.repository.manager, accountId, save, () =>
-			this.plan(accountId, selection, category),
+			this.choose(accountId, selection),
 		);
 		if (planned.saved) return planned.saved;
-		const {resolved, selected, followUps} = planned.chosen;
-		const followUpRows =
-			scope === 'ALL'
-				? (
-						await this.manualCategoryService.findBulkCategoryFollowUps(
-							accountId,
-							followUps,
-							selected.map(({id}) => id),
-						)
-					).transactions
-				: [];
+		const {resolved, selected} = planned.chosen;
+		const followUpRows = await createOwnerScopedQuery(this.repository, accountId)
+			.andWhere('transaction.id = ANY(:followUpIds)', {
+				followUpIds: followUps.map(({transactionId}) => transactionId),
+			})
+			.getMany();
 		const syncedConnectionIds = await findSyncedConnectionIds(this.repository.manager, accountId, [
 			...selected.map(({bankAccountId}) => bankAccountId),
 			...followUpRows.map(({bankAccountId}) => bankAccountId),
@@ -90,30 +86,26 @@ export class BulkCategoryService {
 		const {saved, recheckIds} = await this.accountHistoryWriter.write(
 			accountId,
 			{syncedConnectionIds},
-			({manager}) =>
-				this.writeSelection(
-					manager,
-					accountId,
-					resolved,
-					category,
-					followUpRows.map(({id}) => id),
-					save,
-				),
+			({manager}) => this.writeSelection(manager, accountId, resolved, category, followUps, save),
 		);
 		await this.manualCategoryService.enqueueRechecked(recheckIds);
 		return saved;
 	}
 
-	private async plan(accountId: Account['id'], selection: BulkSelection, category: BankTransactionCategory) {
+	private async choose(accountId: Account['id'], selection: BulkSelection) {
 		const resolved = await resolveBulkSelection(this.recurringSeriesService, accountId, selection);
-		const selected = await findSelectedTransactions(this.repository.manager, accountId, resolved);
+		return {resolved, selected: await findSelectedTransactions(this.repository.manager, accountId, resolved)};
+	}
+
+	private async plan(accountId: Account['id'], selection: BulkSelection, category: BankTransactionCategory) {
+		const {selected} = await this.choose(accountId, selection);
 		const followUps = await this.manualCategoryService.planBulkCategory(
 			this.repository.manager,
 			accountId,
 			selected,
 			category,
 		);
-		return {resolved, selected, followUps};
+		return {selected, followUps};
 	}
 
 	private async writeSelection(
@@ -121,7 +113,7 @@ export class BulkCategoryService {
 		accountId: Account['id'],
 		selection: ResolvedBulkSelection,
 		category: BankTransactionCategory,
-		followUpIds: readonly string[],
+		followUps: readonly BankTransactionCategoryFollowUp[],
 		save?: CorrectionSave,
 	) {
 		await lockOwnerCorrections(manager, accountId);
@@ -133,7 +125,7 @@ export class BulkCategoryService {
 			accountId,
 			matched.map(({id}) => id),
 		);
-		return this.manualCategoryService.writeBulkCategory(manager, accountId, selected, category, followUpIds, save);
+		return this.manualCategoryService.writeBulkCategory(manager, accountId, selected, category, followUps, save);
 	}
 }
 

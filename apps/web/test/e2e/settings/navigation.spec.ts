@@ -275,7 +275,6 @@ test.describe('Settings over a page', () => {
         data: {
           filter: {categories: ['GROCERIES', 'EATING_OUT']},
           category: 'SHOPPING',
-          scope: 'SELECTED',
         } satisfies BankTransactionBulkCategoryUpdate,
         headers: APP_ORIGIN_HEADERS,
       });

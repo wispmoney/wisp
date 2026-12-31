@@ -7,7 +7,13 @@ import {Clock} from '@core/time/clock';
 import type {Account} from '@modules/account/account.entity';
 
 import {transactionError} from '../errors/banking.error';
-import {type CorrectionSave, type SavedCorrection, canBeUndone, undoReference} from './correction-records';
+import {
+	type CorrectionSave,
+	type SavedCorrection,
+	canBeUndone,
+	followUpsLeft,
+	undoReference,
+} from './correction-records';
 import {CorrectionUndo} from './correction-undo.entity';
 
 export function correctionSave<Request extends {saveId?: string}>(
@@ -38,6 +44,7 @@ export class CorrectionSaveService {
 		if (recorded.saveHash !== save.hash) throw transactionError(409, 'save_id_reused');
 		return {
 			updated: recorded.changed,
+			...followUpsLeft(recorded.leftAsIs),
 			...(canBeUndone(recorded, this.clock.now()) && undoReference(recorded)),
 		};
 	}

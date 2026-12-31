@@ -465,9 +465,7 @@ describe('Bank sync over imported rows', () => {
 				category: {
 					edits: {category: 'SHOPPING' as const},
 					change: () =>
-						agent
-							.patch('/bank-transactions/bulk-category')
-							.send({transactionIds, category: 'TRAVEL', scope: 'SELECTED'}),
+						agent.patch('/bank-transactions/bulk-category').send({transactionIds, category: 'TRAVEL'}),
 					kept: {category: 'TRAVEL'},
 				},
 				'left-out mark': {

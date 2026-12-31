@@ -7,6 +7,7 @@ import type {
 	BankTransactionCategorizationSource,
 	BankTransactionCategorizationStatus,
 	BankTransactionCategory,
+	BankTransactionCategoryFollowUp,
 	BankTransactionCategoryImpact,
 	BankTransactionCategoryImpactTransaction,
 	BankTransactionCategoryUpdateResult,
@@ -229,7 +230,7 @@ export class BankTransactionService {
 		accountId: Account['id'],
 		id: BankTransaction['id'],
 		category: BankTransactionCategory,
-		applyToTransactionIds: readonly string[] = [],
+		followUps: readonly BankTransactionCategoryFollowUp[] = [],
 		save?: CorrectionSave,
 	): Promise<BankTransactionCategoryUpdateResult> {
 		const transaction = await this.findOwnedTransaction(accountId, id);
@@ -237,7 +238,7 @@ export class BankTransactionService {
 			accountId,
 			transaction,
 			category,
-			applyToTransactionIds,
+			followUps,
 			save,
 		);
 		if (!written) throw transactionNotFound();

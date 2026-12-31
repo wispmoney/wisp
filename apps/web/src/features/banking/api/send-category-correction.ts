@@ -15,25 +15,29 @@ export type CategoryCorrection = Required<
 export type SavedCategory = {
   transaction: BankTransaction;
   updated: number;
+  leftAsIs: number;
 } & BankTransactionUndoReference;
 
-export const correctedIds = (
-  id: BankTransaction['id'],
-  {applyToTransactionIds}: CategoryCorrection,
-) => [id, ...applyToTransactionIds];
+export const correctedIds = (id: BankTransaction['id'], {followUps}: CategoryCorrection) => [
+  id,
+  ...followUps.map(({transactionId}) => transactionId),
+];
 
 export async function sendCategoryCorrection(
   id: BankTransaction['id'],
-  {category, applyToTransactionIds, saveId}: CorrectionAttempt<CategoryCorrection>,
+  {category, followUps, saveId}: CorrectionAttempt<CategoryCorrection>,
   options?: SendOptions,
 ): Promise<SavedCategory> {
-  const {updated, undoId, undoableUntil, ...transaction} = await sendCorrection<
-    BankTransactionCategoryUpdateResult,
-    BankTransactionCategoryUpdate
-  >(
+  const {
+    updated,
+    leftAsIs = 0,
+    undoId,
+    undoableUntil,
+    ...transaction
+  } = await sendCorrection<BankTransactionCategoryUpdateResult, BankTransactionCategoryUpdate>(
     `/bank-transactions/${id}/category`,
-    {category, applyToTransactionIds, saveId} satisfies BankTransactionCategoryUpdate,
+    {category, followUps, saveId} satisfies BankTransactionCategoryUpdate,
     options,
   );
-  return {transaction, updated, undoId, undoableUntil};
+  return {transaction, updated, leftAsIs, undoId, undoableUntil};
 }

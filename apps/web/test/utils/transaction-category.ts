@@ -1,12 +1,14 @@
 import type {Locator, Page} from '@playwright/test';
 import type {
   BankTransactionBulkCategoryUpdate,
+  BankTransactionCategory,
+  BankTransactionCategoryFollowUp,
   BankTransactionCategoryUpdate,
 } from '@wisp/contracts';
 
-import {expect} from '../fixtures';
+import {API_URL, APP_ORIGIN_HEADERS, expect} from '../fixtures';
 
-type CategoryWrite = {id: string; category: string; applyToTransactionIds?: string[]};
+type CategoryWrite = {id: string; category: string; followUps?: BankTransactionCategoryFollowUp[]};
 
 export function recordSavedCategoryWrites(page: Page) {
   const writes: CategoryWrite[] = [];
@@ -15,12 +17,24 @@ export function recordSavedCategoryWrites(page: Page) {
       /\/bank-transactions\/([\da-f-]{36})\/category$/,
     );
     if (response.request().method() !== 'PATCH' || !match || !response.ok()) return;
-    const {category, applyToTransactionIds} = response
+    const {category, followUps} = response
       .request()
       .postDataJSON() as BankTransactionCategoryUpdate;
-    writes.push({id: match[1], category, applyToTransactionIds});
+    writes.push({id: match[1], category, followUps});
   });
   return writes;
+}
+
+export async function categorizeElsewhere(
+  page: Page,
+  id: string,
+  category: BankTransactionCategory,
+) {
+  const response = await page.request.patch(`${API_URL}/bank-transactions/${id}/category`, {
+    data: {category} satisfies BankTransactionCategoryUpdate,
+    headers: APP_ORIGIN_HEADERS,
+  });
+  expect(response.ok()).toBe(true);
 }
 
 export async function pressUntil(button: Locator, arrived: Locator) {

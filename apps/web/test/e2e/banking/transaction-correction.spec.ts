@@ -25,6 +25,7 @@ import {
 } from '../../utils/layout';
 import {watchSteps} from '../../utils/steps';
 import {countAfterToasts, toasts} from '../../utils/toasts';
+import {categorizeElsewhere} from '../../utils/transaction-category';
 import {
   BAKERY,
   BREAKDOWN_URL,
@@ -37,9 +38,11 @@ import {
   bakery,
   correctionUrl,
   impactUrl,
+  messageFit,
   openFirst,
   payment,
   places,
+  readListAgain,
   reviewWithSecondTicked,
   row,
   stored,
@@ -94,11 +97,65 @@ for (const {name, viewport} of [
       } finally {
         release();
       }
-      expect(writes).toEqual([{id: first, category: 'GROCERIES', applyToTransactionIds: [second]}]);
+      expect(writes).toEqual([
+        {
+          id: first,
+          category: 'GROCERIES',
+          followUps: [{transactionId: second, category: 'GROCERIES'}],
+        },
+      ]);
       expect(await stored(page, [first, second, third])).toEqual([MANUAL, FOLLOWED, UNCATEGORIZED]);
       await details.close.click();
       await expect(row(page, '-€8.10').line).toContainText('Groceries');
       await expect(row(page, '-€6.30').line).toContainText('Uncategorized');
+    });
+
+    test('a correction leaves a similar transaction as it is when choices made elsewhere change what it would get, and says so', async ({
+      page,
+      bankData,
+    }) => {
+      const {ids, details} = await reviewWithSecondTicked(page, bankData);
+      const [first, second, third] = ids;
+      await expect(details.update).toHaveAccessibleName('Update 2 transactions');
+      await categorizeElsewhere(page, third, 'HEALTH');
+
+      await details.update.click();
+
+      await expect(details.message).toHaveText(
+        'Saved. 1 similar transaction stays as it was, because your choices changed.',
+      );
+      await expect(details.category).toContainText('Groceries');
+      expect(await messageFit(details)).toEqual({sideways: 0, coversName: false});
+      expect(await stored(page, [first, second])).toEqual([MANUAL, UNCATEGORIZED]);
+      await details.undo.click();
+      await expect(details.root.getByRole('status')).toHaveText('Change undone');
+      await expect(details.message).toBeHidden();
+    });
+
+    test('a tick is taken off when a fresh preview would send the similar transaction back to be categorized', async ({
+      page,
+      bankData,
+    }) => {
+      const {ids, writes, details} = await reviewWithSecondTicked(page, bankData);
+      await expect(details.update).toHaveAccessibleName('Update 2 transactions');
+      // apps/web/docs/env-boundaries.md, "E2E stack": AI categorization is off.
+      await aiReply(page, impactUrl(ids[0]), async (route) => {
+        const response = await route.fetch();
+        const impact = (await response.json()) as BankTransactionCategoryImpact;
+        await fulfillJson<BankTransactionCategoryImpact>(
+          route,
+          {...impact, action: 'RECHECK', category: null},
+          response,
+        );
+      });
+
+      await readListAgain(page);
+
+      await expect(details.update).toHaveAccessibleName('Update 1 transaction');
+      await expect(details.similar.getByRole('checkbox', {name: /-€8\.10/})).not.toBeChecked();
+      await details.update.click();
+      await expect(details.category).toContainText('Groceries');
+      expect(writes).toEqual([{id: ids[0], category: 'GROCERIES', followUps: []}]);
     });
 
     test('Undo puts back every transaction a correction changed', async ({page, bankData}) => {

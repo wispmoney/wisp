@@ -21,7 +21,7 @@ import {dotted} from '@/utils/dotted';
 import {formatMoney} from '@/utils/money';
 
 import {FACETS} from './facets';
-import {transactionCount} from './lines';
+import {similarLeftAsIs, transactionCount} from './lines';
 
 export const isMovement = (transaction: BankTransaction) =>
   transaction.financialEventType === 'CURRENCY_EXCHANGE' || Boolean(transaction.ownTransfer);
@@ -170,6 +170,9 @@ export function undoMessage(undo: UndoState) {
   return `Undone, except ${transactionCount(undo.skipped)} that changed since.`;
 }
 
+const leftAsIsMessage = (undo: UndoState) =>
+  isSaved(undo) && undo.leftAsIs > 0 ? `Saved. ${similarLeftAsIs(undo.leftAsIs)}` : null;
+
 const undoReason = (undo: UndoState) =>
   undo.kind === 'unknown' ? `${undoMessage(undo)} Press Undo again.` : undoMessage(undo);
 
@@ -195,7 +198,7 @@ export function detailsMessage({
   const offline = !online && canUndo(undo);
   const text = offline
     ? 'Connect to the internet to undo.'
-    : (undoReason(undo) ?? (notRefreshed ? outcome : hint));
+    : (undoReason(undo) ?? leftAsIsMessage(undo) ?? (notRefreshed ? outcome : hint));
   if (text === null) return null;
   return {
     text,

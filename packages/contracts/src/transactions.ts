@@ -402,18 +402,33 @@ export const BANK_TRANSACTION_UNDO_ERROR_MESSAGES: Record<BankTransactionUndoErr
 	undo_expired: 'A change can be undone for one hour. That hour has passed.',
 };
 
+/**
+ * One row a preview listed, with the category it showed for the row: `null` for a row to categorize again (`RECHECK`).
+ * The save leaves the row as it is when the owner's choices since the preview would now give it anything else.
+ */
+export type BankTransactionCategoryFollowUp = {transactionId: string; category: BankTransactionCategory | null};
+
+/**
+ * In the answer of a category save: how many of the sent `followUps` were left as they are because what would happen to
+ * them changed since the preview. Absent when none were.
+ */
+export type BankTransactionFollowUpsLeft = {leftAsIs?: number};
+
 /** `PATCH /bank-transactions/:id/category` body; the response is {@link BankTransactionCategoryUpdateResult}. */
 export type BankTransactionCategoryUpdate = {
 	category: BankTransactionCategory;
-	/** The category-impact rows the owner confirmed should follow the correction. */
-	applyToTransactionIds?: string[];
+	/** The category-impact rows the owner confirmed should follow the correction, at most 500. */
+	followUps?: BankTransactionCategoryFollowUp[];
 } & BankTransactionSaveReference;
 
 /**
  * `PATCH /bank-transactions/:id/category`: the row as it is now, and how many rows the save changed, the ones that
  * followed it included. Undoing also takes those back.
  */
-export type BankTransactionCategoryUpdateResult = BankTransaction & {updated: number} & BankTransactionUndoReference;
+export type BankTransactionCategoryUpdateResult = BankTransaction & {
+	updated: number;
+} & BankTransactionFollowUpsLeft &
+	BankTransactionUndoReference;
 
 /** Most picked rows one bulk action takes; a selection by the list's filter has no limit. */
 export const BANK_TRANSACTION_BULK_MAX_IDS = 500;
@@ -439,28 +454,26 @@ type BankTransactionBulkCategoryPreviewTransaction = BankTransactionCategoryImpa
 
 /** `POST /bank-transactions/bulk-category/preview`. */
 export type BankTransactionBulkCategoryPreview = {
-	/** The rows past the selection that `ALL` changes, newest first by transaction date (then booking date), capped at 500. */
+	/** The rows past the selection that can follow the change, newest first by transaction date (then booking date), capped at 500. */
 	transactions: BankTransactionBulkCategoryPreviewTransaction[];
-	/** Every such row, including any past the cap; `ALL` changes only the listed ones. */
+	/** Every such row, including any past the cap; only the listed ones can be sent as `followUps`. */
 	total: number;
 	/** How many rows the selection holds: the ids sent, or the rows the filter matches now. */
 	selected: number;
 };
 
-/** `SELECTED` changes only the selected rows; `ALL` also changes the rows the preview lists. */
-const BANK_TRANSACTION_BULK_CATEGORY_SCOPES = ['SELECTED', 'ALL'] as const;
-export type BankTransactionBulkCategoryScope = (typeof BANK_TRANSACTION_BULK_CATEGORY_SCOPES)[number];
-
 /** `PATCH /bank-transactions/bulk-category` body. */
 export type BankTransactionBulkCategoryUpdate = BankTransactionBulkCategoryPreviewRequest & {
-	scope: BankTransactionBulkCategoryScope;
+	/** The preview's rows to change along with the selected ones, at most 500. Without them only the selection changes. */
+	followUps?: BankTransactionCategoryFollowUp[];
 } & BankTransactionSaveReference;
 
 /**
  * `PATCH /bank-transactions/bulk-category`: how many rows the write changed, selected or following. A row that already
  * carries the category as the owner's choice is not.
  */
-export type BankTransactionBulkCategoryResult = {updated: number} & BankTransactionUndoReference;
+export type BankTransactionBulkCategoryResult = {updated: number} & BankTransactionFollowUpsLeft &
+	BankTransactionUndoReference;
 
 /** `PATCH /bank-transactions/:id/own-transfer` body; `null` clears the owner's override. */
 export type BankTransactionOwnTransferUpdate = {override: OwnTransferOverride | null};
@@ -516,9 +529,17 @@ export const REUSABLE_MANUAL_CATEGORIES = BANK_TRANSACTION_CATEGORIES.filter(
 
 const saveReferenceFields = z.object({saveId: nullAsMissing(z.uuidv4())});
 
+const followUpFields = z.object({
+	followUps: nullAsMissing(
+		z
+			.array(z.object({transactionId: z.uuidv4(), category: z.enum(BANK_TRANSACTION_CATEGORIES).nullable()}))
+			.max(MAX_MANUAL_CATEGORY_FOLLOW_UP_TRANSACTIONS),
+	),
+});
+
 export const bankTransactionCategoryUpdateSchema = saveReferenceFields.extend({
 	category: z.enum(BANK_TRANSACTION_CATEGORIES),
-	applyToTransactionIds: nullAsMissing(z.array(z.uuidv4()).max(MAX_MANUAL_CATEGORY_FOLLOW_UP_TRANSACTIONS)),
+	...followUpFields.shape,
 }) satisfies z.ZodType<BankTransactionCategoryUpdate>;
 
 const bulkSelectionFields = z.object({
@@ -544,7 +565,7 @@ export const bankTransactionBulkCategoryPreviewRequestSchema = withOneSelection(
 
 export const bankTransactionBulkCategoryUpdateSchema = withOneSelection(
 	bulkCategoryFields.extend({
-		scope: z.enum(BANK_TRANSACTION_BULK_CATEGORY_SCOPES),
+		...followUpFields.shape,
 		...saveReferenceFields.shape,
 	}),
 ) satisfies z.ZodType<BankTransactionBulkCategoryUpdate>;

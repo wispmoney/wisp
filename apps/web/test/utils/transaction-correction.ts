@@ -8,6 +8,7 @@ import type {
 
 import {API_URL, expect, rowParts, transactionDetails, transactionList} from '../fixtures';
 import {loseConnection, loseReplies} from './api-mocks';
+import {nextFrames} from './bank-refresh';
 import {animationsSettled, boxOf, scrollPlace} from './layout';
 import {recordSavedCategoryWrites} from './transaction-category';
 import {chooseCategory} from './transaction-details';
@@ -94,6 +95,13 @@ export async function stored(page: Page, ids: string[]) {
       return {category, source: categorySource};
     }),
   );
+}
+
+export async function readListAgain(page: Page) {
+  const read = page.waitForResponse(/\/bank-transactions\?/);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', {bubbles: true})));
+  await read;
+  await nextFrames(page);
 }
 
 export const MANUAL = {category: 'GROCERIES', source: 'MANUAL'};
