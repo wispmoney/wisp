@@ -195,13 +195,27 @@ export class ReportScopeService {
 		return coverageList(accounts);
 	}
 
-	findUsualPeriods(accountId: string, report: Report, grid: PeriodGrid, start: string): Promise<string[]> {
-		return usualPeriodStarts(report, grid, start, (periods) => this.findStoredPeriods(accountId, report, periods));
+	findUsualPeriods(
+		accountId: string,
+		report: Report,
+		grid: PeriodGrid,
+		start: string,
+		manager?: EntityManager,
+	): Promise<string[]> {
+		return usualPeriodStarts(report, grid, start, (periods) =>
+			this.findStoredPeriods(accountId, report, periods, manager),
+		);
 	}
 
-	findComparedPeriods(accountId: string, report: Report, grid: PeriodGrid, start: string): Promise<ComparedStarts> {
+	findComparedPeriods(
+		accountId: string,
+		report: Report,
+		grid: PeriodGrid,
+		start: string,
+		manager: EntityManager,
+	): Promise<ComparedStarts> {
 		return comparedPeriodStarts(report, grid, start, (periods) =>
-			this.findStoredPeriods(accountId, report, periods),
+			this.findStoredPeriods(accountId, report, periods, manager),
 		);
 	}
 
