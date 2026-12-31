@@ -1,4 +1,5 @@
 import {randomUUID} from 'node:crypto';
+import type TestAgent from 'supertest/lib/agent';
 import {MoreThan} from 'typeorm';
 
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
@@ -11,7 +12,7 @@ import {AccountHistoryWriterService} from '@modules/banking/transactions/account
 import {getApp} from '../setup/e2e.setup';
 import {storedBankAccount} from './account-history';
 import {bankingRepositories} from './banking-repositories';
-import {createOwner} from './owner';
+import {createOwner, storeBankData} from './owner';
 
 type Balance = {amount: string; from?: string; refersTo?: string; type?: string; currency?: string};
 
@@ -19,6 +20,8 @@ export type Sync = {
 	on: string;
 	at?: string;
 	payments?: Array<[day: string, amount: string, madeOn?: string, name?: string]>;
+	pending?: Array<[day: string, amount: string]>;
+	balanceAfterLast?: string;
 	available?: string | Balance;
 	booked?: string | Balance;
 	brings?: 'only balances' | 'an unreadable payment too' | 'all but another account' | 'only another account';
@@ -44,6 +47,16 @@ const toBalance = (balance: string | Balance, balanceType: string) => {
 	};
 };
 
+const toPayment = (bookingDate: string, amount: string, status: 'BOOK' | 'PDNG', name?: string) => ({
+	amount: amount.replace('-', ''),
+	currency: 'EUR',
+	creditDebitIndicator: amount.startsWith('-') ? ('DBIT' as const) : ('CRDT' as const),
+	status,
+	bookingDate,
+	description: name ?? 'Example Shop',
+	counterpartyName: name,
+});
+
 const failedPayments = (bankAccountId: string, code = 'provider_failed'): BankSyncFailure[] => [
 	{kind: 'transactions', bankAccountId, code, httpStatus: null, retryAfter: false},
 ];
@@ -56,15 +69,13 @@ function fetchOptions(fetchedThrough: string | null, today: string) {
 }
 
 export async function connectedBank({timeZone = 'Europe/Amsterdam', iban}: {timeZone?: string; iban?: string} = {}) {
-	const {
-		id: ownerId,
-		agent,
-		bankData,
-	} = await createOwner({
-		bankData: [{accounts: [{iban}]}],
-		signup: {timeZone},
-	});
-	const [{id: bankAccountId}] = bankData[0].bankAccounts;
+	const {id, agent} = await createOwner({signup: {timeZone}});
+	return {agent, ownerId: id, ...(await linkBankTo({id, agent}, iban))};
+}
+
+export async function linkBankTo({id: ownerId, agent}: {id: string; agent: TestAgent}, iban?: string) {
+	const {connectionId, bankAccounts} = await storeBankData(agent, {accounts: [{iban}]});
+	const [{id: bankAccountId}] = bankAccounts;
 	await bankingRepositories().accountRows.update(bankAccountId, {createdAt: new Date('2020-03-01T08:00:00Z')});
 
 	const failures = {
@@ -75,7 +86,9 @@ export async function connectedBank({timeZone = 'Europe/Amsterdam', iban}: {time
 	};
 
 	// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the route stores one sync per connection, so these go through the writer a sync uses.
-	async function sync({on, at = `${on}T12:00:00Z`, payments = [], available, booked, brings}: Sync) {
+	async function sync(options: Sync) {
+		const {on, at = `${on}T12:00:00Z`, payments = [], pending = [], balanceAfterLast} = options;
+		const {available, booked, brings} = options;
 		const bankAccount = await storedBankAccount(bankAccountId);
 		const {bankConnection: connection} = bankAccount;
 		const observedAt = new Date(at);
@@ -98,16 +111,18 @@ export async function connectedBank({timeZone = 'Europe/Amsterdam', iban}: {time
 				await writer.recordBankFetch(write, {
 					bankAccount,
 					connection,
-					transactions: payments.map(([bookingDate, amount, madeOn, name]) => ({
-						amount: amount.replace('-', ''),
-						currency: 'EUR',
-						creditDebitIndicator: amount.startsWith('-') ? 'DBIT' : 'CRDT',
-						status: 'BOOK',
-						bookingDate,
-						transactionDate: madeOn,
-						description: name ?? 'Example Shop',
-						counterpartyName: name,
-					})),
+					transactions: [
+						...payments.map(([bookingDate, amount, madeOn, name], index) => ({
+							...toPayment(bookingDate, amount, 'BOOK', name),
+							transactionDate: madeOn,
+							...(index === payments.length - 1 &&
+								balanceAfterLast && {
+									balanceAfterAmount: balanceAfterLast,
+									balanceAfterCurrency: 'EUR',
+								}),
+						})),
+						...pending.map(([day, amount]) => toPayment(day, amount, 'PDNG')),
+					],
 					fetchOptions: fetchOptions(bankAccount.transactionsFetchedThrough, on),
 					succeeded: true,
 					complete: brings !== 'an unreadable payment too',
@@ -120,5 +135,6 @@ export async function connectedBank({timeZone = 'Europe/Amsterdam', iban}: {time
 			{createdAt: observedAt},
 		);
 	}
-	return {agent, bankAccountId, sync};
+	const remove = () => agent.delete(`/bank-connections/${connectionId}`).send({keepAccounts: true});
+	return {bankAccountId, sync, remove};
 }

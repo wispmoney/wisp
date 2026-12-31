@@ -118,6 +118,7 @@ export class ExistingImportActionsService {
 				const insertedTransactionIds: string[] = [];
 				if (current.importedTransactionId) {
 					await this.resolveImportedRowQuestion(manager, ownerId, record, current, request);
+					await this.fileAccountBalanceService.recompute(manager, ownerId, account.id);
 					return {record, insertedTransactionIds};
 				}
 				if (request.decision === 'duplicate') {
@@ -155,6 +156,8 @@ export class ExistingImportActionsService {
 					{id: current.id, importId: record.id},
 					{resolution: request.decision, resolvedTransactionId},
 				);
+				if (request.decision === 'duplicate')
+					await this.fileAccountBalanceService.recompute(manager, ownerId, account.id);
 				await manager.getRepository(BankImport).update(
 					{id: record.id, accountId: ownerId},
 					{
