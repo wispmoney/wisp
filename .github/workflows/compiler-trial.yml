@@ -8,10 +8,6 @@ on:
         branches:
             - wisp-565-react-compiler-trial
 
-concurrency:
-    group: compiler-trial
-    cancel-in-progress: true
-
 jobs:
     trial:
         name: Timings on machine ${{ matrix.machine }}
