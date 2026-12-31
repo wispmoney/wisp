@@ -25,11 +25,13 @@ jobs:
             matrix:
                 include:
                     - package: api
-                      directory: apps/api
+                      paths: apps/api
                     - package: web
-                      directory: apps/web
+                      paths: apps/web
                     - package: site
-                      directory: apps/site
+                      paths: >-
+                          apps/site packages/contracts apps/web/src apps/web/public apps/web/config
+                          apps/web/package.json apps/web/package-lock.json .dockerignore
         steps:
             - name: Checkout retention script
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -43,7 +45,8 @@ jobs:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
                   DELETE: ${{ inputs.delete || (github.event_name == 'schedule' && vars.GHCR_RETENTION_DELETE == 'true') }}
                   PACKAGE: ${{ matrix.package }}
-                  APP_DIR: ${{ matrix.directory }}
+                  PATHS: ${{ matrix.paths }}
               run: |
+                  read -ra paths <<<"$PATHS"
                   if [[ "$DELETE" == true ]]; then set -- --delete; fi
-                  bash ops/ghcr-retention.sh "$GITHUB_REPOSITORY" "$PACKAGE" "$APP_DIR" "$@"
+                  bash ops/ghcr-retention.sh "$GITHUB_REPOSITORY" "$PACKAGE" "$@" "${paths[@]}"

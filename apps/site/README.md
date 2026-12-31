@@ -18,9 +18,9 @@ npm run dev
 
 Both are read when the site is built. `Dockerfile.production` holds the values the published image gets.
 
-| Setting          | Off                              | On                       |
-| ---------------- | -------------------------------- | ------------------------ |
-| `SIGN_UP_OPEN`   | Sign-up buttons say Opening soon | They open the app's page |
+| Setting          | Off                              | On                                                                     |
+| ---------------- | -------------------------------- | ---------------------------------------------------------------------- |
+| `SIGN_UP_OPEN`   | Sign-up buttons say Opening soon | They open the app's page                                               |
 | `BANK_SYNC_LIVE` | The Plus button says Coming soon | It says Get Plus once sign-up is open too, and Opening soon until then |
 
 To see a page with both on: `SIGN_UP_OPEN=true BANK_SYNC_LIVE=true npm run dev`.

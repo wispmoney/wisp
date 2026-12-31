@@ -41,7 +41,9 @@ GitHub's runners differ almost twofold in speed, and Lighthouse imitates a phone
 
 ## Release
 
-Production deploys `:release` (`ops/README.md`). `.github/workflows/release.yml` (`Release`) moves each app's `:release` to the image its `:main` points at, API before web (`.github/scripts/release-images.sh`). The site comes last, and one without a readable `:main` is skipped with a warning, so it never holds up the apps. Production doesn't run the site. The production server starts it every night (`ops/README.md`, Production), and it runs at once when started by hand: Actions → Release → Run workflow on `main`, or `gh workflow run release.yml --ref main`. It uses `.github/scripts/move-tag.sh`, the same forward-only rule as `:main`: `:release` is kept when it is already newer, a `:release` off `main`'s history fails the run, and a `:main` built from a commit not on `main` is never released.
+Production deploys `:release` (`ops/README.md`). `.github/workflows/release.yml` (`Release`) moves each app's `:release` to the image its `:main` points at, API before web (`.github/scripts/release-images.sh`). The production server starts it every night (`ops/README.md`, Production), and it runs at once when started by hand: Actions → Release → Run workflow on `main`, or `gh workflow run release.yml --ref main`. It uses `.github/scripts/move-tag.sh`, the same forward-only rule as `:main`: `:release` is kept when it is already newer, a `:release` off `main`'s history fails the run, and a `:main` built from a commit not on `main` is never released.
+
+The site comes last, and one without a readable `:main` is skipped with a warning, so it never holds up the apps. Production doesn't run the site.
 
 ## Rules
 
@@ -55,4 +57,4 @@ Production deploys `:release` (`ops/README.md`). `.github/workflows/release.yml`
 
 ## GHCR retention
 
-`.github/workflows/ghcr-retention.yml` runs `ops/ghcr-retention.sh` weekly for both packages (see `ops/README.md`); it never deletes the images `:main` and `:release` point at. It also keeps open PRs' images and the last few `main` images of each app as rollback targets. Scheduled runs only report until the repository variable `GHCR_RETENTION_DELETE` is `true`; GitHub pauses scheduled workflows after 60 days without repository activity. Both packages are linked to this repository, which gives its workflows write and admin access; if that link is removed, image pushes and deletions fail with 403.
+`.github/workflows/ghcr-retention.yml` runs `ops/ghcr-retention.sh` weekly for each app's package (see `ops/README.md`); it never deletes the images `:main` and `:release` point at. It also keeps open PRs' images and the last few `main` images of each app as rollback targets. Scheduled runs only report until the repository variable `GHCR_RETENTION_DELETE` is `true`; GitHub pauses scheduled workflows after 60 days without repository activity. Each package is linked to this repository, which gives its workflows write and admin access; if that link is removed, image pushes and deletions fail with 403.

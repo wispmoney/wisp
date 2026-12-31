@@ -1,8 +1,8 @@
 # Wisp operations
 
-How Wisp's servers are run. The first four sections are for when something needs doing now. The rest describes each part of production and staging.
+How Wisp's servers are run. The first four sections are for when something needs doing now. The rest describes production and staging.
 
-CI builds an image of each app a commit changes and publishes `ghcr.io/wispmoney/{api,web,site}` tags for same-repo PRs and `main` (`docs/ci-and-images.md`). `ops/deploy.sh` deploys those images to production and staging.
+CI builds an image of each app a commit changes and publishes `ghcr.io/wispmoney/{api,web,site}` tags for same-repo PRs and `main` (`docs/ci-and-images.md`). `ops/deploy.sh` deploys them to production and staging; the site runs on staging only.
 
 ## What is running
 
