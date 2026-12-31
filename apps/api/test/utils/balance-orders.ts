@@ -20,12 +20,22 @@ export const bank = (days: BankDays): Source => ({bank: days});
 
 export const daysOf = (from: string, to: string) => ({interval: 'day', from, to});
 
-export async function trendOf(agent: TestAgent, range: {interval: string; from: string; to: string}) {
+export async function trendOf(
+	agent: TestAgent,
+	range: {interval: string; from: string; to: string},
+	asOf = '2026-10-18',
+) {
 	const {body} = await agent
 		.get(BALANCE_TREND)
-		.query({...range, asOf: '2026-10-18'})
+		.query({...range, asOf})
 		.expect(200);
 	return (body as BankBalanceTrend).periods;
+}
+
+export async function balancesOn(agent: TestAgent, days: string[], asOf?: string): Promise<Expected> {
+	const found: Expected = {};
+	for (const day of days) found[day] = (await trendOf(agent, daysOf(day, day), asOf))[0]?.total ?? null;
+	return found;
 }
 
 export async function addSources(agent: TestAgent, ways: Way[]) {

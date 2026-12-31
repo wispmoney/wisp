@@ -650,11 +650,11 @@ describe('The balance of each day around a removed bank', () => {
 		expect(balancesOn(removed().statement(OCT_1, OCT_20, 860, [], 860), expected)).toEqual(expected);
 	});
 
-	it('is unknown before a payment that no file lists when only a balance with an overdraft was sent', () => {
+	it('counts back from the next statement when only a balance with an overdraft was sent and no file lists a payment', () => {
 		const story = linked({...ONLY_OVERDRAFT, available: 1880, payments: withPending(SEP_30).payments})
 			.remove()
 			.statement(OCT_1, OCT_20, 880, [], 880);
-		const expected = {[JUN_15]: null, [SEP_29]: null, [SEP_30]: 880, [OCT_20]: 880};
+		const expected = {[JUN_15]: 840, [SEP_29]: 880, [SEP_30]: 880, [OCT_20]: 880};
 
 		expect(balancesOn(story, expected)).toEqual(expected);
 	});
@@ -691,17 +691,14 @@ describe('The balance of each day around a removed bank', () => {
 		expect(balancesOn(story(), expected)).toEqual(expected);
 	});
 
-	it.each([
-		{closes: '2020-09-26', before: null},
-		{closes: '2020-09-25', before: 910},
-	])(
-		'goes on from a statement that closes on $closes when only an available balance was sent, with $before before it',
-		({closes, before}) => {
+	it.each(['2020-09-25', '2020-09-26'])(
+		'counts back and goes on from a statement that closes on %s when only an available balance was sent',
+		(closes) => {
 			const story = linked({...SUMMER, booked: undefined})
 				.remove()
 				.statement(closes, closes, 900)
 				.type(DEC_27, 700);
-			const expected = {[SEP_15]: before, [closes]: 900, [SEP_28]: 900, [SEP_30]: 900};
+			const expected = {[SEP_15]: 910, [closes]: 900, [SEP_28]: 900, [SEP_30]: 900};
 
 			expect(balancesOn(story, expected)).toEqual(expected);
 		},

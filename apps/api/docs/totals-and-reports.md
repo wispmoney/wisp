@@ -67,7 +67,7 @@ A day counts forward from the opening balance of the first of these that covers 
 1. The balance on screen at the removal, pending payments included, while newest and no later file adds a payment or proven statement to its days.
 2. A statement that proves itself, the last import first, from the day before it on.
 3. A bank's booked balance, the last removal first. Pending payments wait until a file books them.
-4. An available balance. The first statement or booked balance within its days shows what else it holds, and earlier days count back from there. In the last five days that could be a late payment: earlier days stay blank.
+4. An available balance. The first statement or booked balance within its days shows what else it holds, and earlier days count back from there.
 
 - An unproven statement decides only days nothing else covers.
 - Days between are blank, unless the balance before them reaches the next opening one.

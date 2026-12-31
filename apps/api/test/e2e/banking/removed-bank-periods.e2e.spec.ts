@@ -1,4 +1,4 @@
-import type {BankBalanceTrend, BankConnection, ScopedBankTransactionSummary} from '@wisp/contracts';
+import type {BankConnection, ScopedBankTransactionSummary} from '@wisp/contracts';
 import type TestAgent from 'supertest/lib/agent';
 
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
@@ -9,14 +9,14 @@ import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053, statementOf} from '../../fixt
 import {enableFileImportE2e} from '../../setup/e2e.setup';
 import {storedBankAccount} from '../../utils/account-history';
 import {joinCandidates, requestJoin} from '../../utils/account-join';
-import {daysOf, trendOf} from '../../utils/balance-orders';
+import {balancesOn, daysOf, trendOf} from '../../utils/balance-orders';
 import {removeImport, setBalance} from '../../utils/bank-import-data';
 import {RABOBANK_CSV} from '../../utils/bank-import-files';
 import {type Sync, connectedBank, linkBankTo} from '../../utils/bank-syncs';
 import {bankingRepositories} from '../../utils/banking-repositories';
 import {importFile} from '../../utils/import-utils';
 import {aroundQuery} from '../../utils/query-utils';
-import {BALANCE_TREND, SUMMARY, scopeTo} from '../../utils/report-utils';
+import {SUMMARY, scopeTo} from '../../utils/report-utils';
 
 enableFileImportE2e();
 
@@ -45,18 +45,6 @@ describe('What a removed bank leaves on an account that is kept', () => {
 		shown: '500.00',
 		own: {opening: '520.00', closing: '490.00', kind: 'booked'},
 	} satisfies Partial<RemovedBankPeriod>;
-
-	async function balancesOn(agent: TestAgent, days: string[], asOf = '2026-10-18') {
-		const found: Record<string, string | null> = {};
-		for (const day of days) {
-			const {body} = await agent
-				.get(BALANCE_TREND)
-				.query({interval: 'day', from: day, to: day, asOf})
-				.expect(200);
-			found[day] = (body as BankBalanceTrend).periods[0]?.total ?? null;
-		}
-		return found;
-	}
 
 	async function missingIn2020(agent: TestAgent, asOf: string) {
 		const {body} = await agent

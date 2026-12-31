@@ -21,7 +21,7 @@ export type BankImportAccountLastDay = {
 	bankAccountId: string;
 	date: string;
 	files?: DateRange[];
-	pending?: PendingPaymentInFile[];
+	pending?: Array<PendingPaymentInFile & {balanceAfter?: string | null}>;
 };
 
 @Entity('bank_imports')

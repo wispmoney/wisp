@@ -24,7 +24,11 @@ describe('AddRemovedBankPeriods migration', () => {
 					WHERE table_name = 'bank_accounts' AND column_name <> 'id'`,
 				)) as Array<{names: string}>
 			)[0].names;
-			const fingerprints = await fingerprinterOverPreMigrationColumns(runner, ['bank_accounts'], []);
+			const fingerprints = await fingerprinterOverPreMigrationColumns(
+				runner,
+				['bank_accounts', 'accounts', 'bank_connections', 'bank_transactions', 'bank_imports'],
+				[],
+			);
 			const before = await fingerprints();
 
 			const writes = await countWrites(runner, ['bank_accounts'], () => migration.up(runner));

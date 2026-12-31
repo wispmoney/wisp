@@ -36,6 +36,7 @@ import {
 	isFinalSyncDay,
 	recordsSyncCoverage,
 } from '../sync/sync-coverage';
+import {updateOwnedAccount} from '../update-owned-account';
 import {
 	BankTransactionInput,
 	BankTransactionPersistenceService,
@@ -408,24 +409,4 @@ async function lockOwnedAccount(
 		[bankAccountId, ownerId],
 	);
 	if (rows.length === 0) throw bankAccountNotFound();
-}
-
-async function updateOwnedAccount(
-	manager: EntityManager,
-	ownerId: Account['id'],
-	bankAccountId: BankAccount['id'],
-	values: Partial<
-		Pick<
-			BankAccount,
-			'removedBankPeriods' | 'syncCoveredFrom' | 'syncCoveredThrough' | 'transactionsFetchedThrough'
-		>
-	>,
-): Promise<void> {
-	await manager
-		.createQueryBuilder()
-		.update(BankAccount)
-		.set(values)
-		.where('"id" = :id', {id: bankAccountId})
-		.andWhere(ownedBankAccountSql(':ownerId', '"id"'), {ownerId})
-		.execute();
 }

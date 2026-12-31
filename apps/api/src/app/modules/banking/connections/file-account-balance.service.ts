@@ -3,6 +3,7 @@ import type {BankAccountBalanceSource} from '@wisp/contracts';
 import {DataSource, EntityManager} from 'typeorm';
 
 import {dateInTimeZone} from '@core/time/app-time-zone';
+import {laterDate} from '@core/time/days';
 import {Account} from '@modules/account/account.entity';
 
 import {BankAccount} from '../bank-account.entity';
@@ -11,8 +12,10 @@ import {BankTransaction} from '../bank-transaction.entity';
 import {BANK_CONNECTION_PROVIDERS} from '../banking-sync.constants';
 import {BalanceFromBankError} from '../errors/balance-from-bank.error';
 import {bankAccountNotFound} from '../errors/banking.error';
+import {ownedBankAccountSql} from '../owned-rows-sql';
 import {periodWithCurrent, readRemovedBankPeriods, settledPeriods} from '../sync/removed-bank-periods';
-import {ImportedRowRecordsRegistry} from '../transactions/imported-row-records';
+import {ImportedRowRecordsRegistry, type ListedPendingPayment} from '../transactions/imported-row-records';
+import {updateOwnedAccount} from '../update-owned-account';
 import {
 	BalanceAnchor,
 	FILE_ANCHOR_MAX_DAYS,
@@ -79,14 +82,11 @@ export class FileAccountBalanceService {
 					.findOne({where: {id: owned.id, bankConnection: {id: connection.id}}}));
 			if (!account) throw bankAccountNotFound();
 			const kept = readRemovedBankPeriods(account.removedBankPeriods);
-			await manager.getRepository(BankAccount).update(
-				{id: account.id},
-				{
-					statedBalanceAmount: amount,
-					statedBalanceDate: dateInTimeZone(new Date(), owner.timeZone),
-					removedBankPeriods: kept.length > 0 ? settledPeriods(kept) : null,
-				},
-			);
+			await updateOwnedAccount(manager, owner.id, account.id, {
+				statedBalanceAmount: amount,
+				statedBalanceDate: dateInTimeZone(new Date(), owner.timeZone),
+				removedBankPeriods: kept.length > 0 ? settledPeriods(kept) : null,
+			});
 			await this.recompute(manager, owner.id, account.id);
 		});
 	}
@@ -104,7 +104,7 @@ export class FileAccountBalanceService {
 		const fields: FileAccountBalance = anchor
 			? await this.balanceFrom(manager, account.id, anchor)
 			: {currentBalanceAmount: null, currentBalanceType: null, balanceUpdatedAt: null};
-		await manager.getRepository(BankAccount).update({id: account.id}, fields);
+		await updateOwnedAccount(manager, ownerId, account.id, fields);
 		return fields;
 	}
 
@@ -170,7 +170,8 @@ export class FileAccountBalanceService {
 		ownerId: Account['id'],
 		bankAccountId: BankAccount['id'],
 	): Promise<FileAnchor | null> {
-		const rowAnchor = await this.findRowAnchor(manager, ownerId, bankAccountId);
+		const listed = await this.importedRowRecords.records.findListedPending(manager, ownerId, bankAccountId);
+		const rowAnchor = await this.findRowAnchor(manager, ownerId, bankAccountId, listed);
 		const statement = await this.importedRowRecords.records.findNewestClosingBalance(
 			manager,
 			ownerId,
@@ -184,13 +185,18 @@ export class FileAccountBalanceService {
 			day,
 			after,
 		});
-		return newestFileAnchor({...rowAnchor, addedSince}, statement);
+		const listedSince = listed.filter(({bookedOn, importedAt}) => bookedOn === day && importedAt > after);
+		return newestFileAnchor(
+			{...rowAnchor, addedSince: [addedSince, ...listedSince.map(({amount}) => amount)]},
+			statement,
+		);
 	}
 
 	private async findRowAnchor(
 		manager: EntityManager,
 		ownerId: Account['id'],
 		bankAccountId: BankAccount['id'],
+		listed: readonly ListedPendingPayment[],
 	): Promise<FileAnchor | null> {
 		const rows = await manager
 			.getRepository(BankTransaction)
@@ -199,6 +205,7 @@ export class FileAccountBalanceService {
 			.addSelect('t."amount"::text', 'amount')
 			.addSelect('t."balanceAfterAmount"::text', 'balanceAfter')
 			.where('t.bankAccountId = :bankAccountId', {bankAccountId})
+			.andWhere(ownedBankAccountSql(':ownerId', 't."bankAccountId"'), {ownerId})
 			.andWhere('t.balanceAfterAmount IS NOT NULL')
 			.andWhere(
 				(query) =>
@@ -214,13 +221,19 @@ export class FileAccountBalanceService {
 						.getQuery()}`,
 			)
 			.getRawMany<StatedBalanceRow>();
-		const anchor = findFileAnchor(rows);
+		const listedRows = listed.flatMap(({bookedOn, amount, balanceAfter, importedAt}) =>
+			balanceAfter === null ? [] : {bookingDate: bookedOn, amount, balanceAfter, importedAt},
+		);
+		const anchor = findFileAnchor([...rows, ...listedRows]);
 		if (!anchor) return null;
 		const day = {bankAccountId, day: anchor.date};
-		return {
-			...anchor,
-			importedAt: await this.importedRowRecords.records.findBalanceImportTime(manager, ownerId, day),
-		};
+		const importedAt = await this.importedRowRecords.records.findBalanceImportTime(manager, ownerId, day);
+		const [listedAt] = listedRows
+			.filter(({bookingDate}) => bookingDate === anchor.date)
+			.map((row) => row.importedAt)
+			.sort()
+			.reverse();
+		return {...anchor, importedAt: laterDate(importedAt ?? '', listedAt ?? '') || undefined};
 	}
 
 	private async balanceFrom(

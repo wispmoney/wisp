@@ -1,4 +1,4 @@
-import {addDays, daysApart, laterDate} from '@core/time/days';
+import {addDays, laterDate} from '@core/time/days';
 
 import {toUnits} from '../connections/file-account-balance';
 import {
@@ -39,8 +39,6 @@ export type Source = Days & {
 type OwnDays = Days & {own: OwnBalance; arrived: string};
 
 const RANKS: readonly Rank[] = ['one day', 'as shown', 'statement', 'booked', 'available', 'available alone'];
-
-const DAYS_A_BANK_SENDS_LATE = 5;
 
 const NOW = '9999';
 
@@ -175,9 +173,7 @@ function ownSource({from, through, own, arrived}: OwnDays, facts: readonly Fact[
 	const recorded = countOn(opened, [], payments);
 	const withLatePayments = countOn({day: through, units: toUnits(own.closing)}, [], payments);
 	const agreeing = [recorded, withLatePayments].find((on) => inside.some(({day, units}) => on(day).units === units));
-	const isAlmostOver = first !== undefined && daysApart(first.day, through) <= DAYS_A_BANK_SENDS_LATE;
-	const ofAvailable = isAlmostOver ? (agreeing ?? (() => null)) : countOn(first ?? opened, [], payments);
-	const untilFirst = kind === 'booked' ? (agreeing ?? recorded) : ofAvailable;
+	const untilFirst = kind === 'booked' || !first ? (agreeing ?? recorded) : countOn(first, [], payments);
 	const on = (day: string) => {
 		const fact = inside.findLast((each) => each.day <= day);
 		return (fact ? countOn(fact, [], payments) : untilFirst)(day);

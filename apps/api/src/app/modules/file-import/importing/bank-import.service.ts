@@ -36,7 +36,6 @@ import {ownedBankAccountSql} from '@modules/banking/owned-rows-sql';
 import type {FinalSyncDays} from '@modules/banking/sync/sync-coverage';
 import {AccountHistoryWriterService} from '@modules/banking/transactions/account-history-writer.service';
 import {MatchExistingRow, matchDay, matchFor} from '@modules/banking/transactions/bank-transaction-matcher';
-import type {PendingPaymentInFile} from '@modules/banking/transactions/imported-row-records';
 import {answerImportReminders} from '@modules/import-reminders/import-reminder.service';
 
 import {BankImportRefusalError} from '../bank-import-refusal.error';
@@ -49,7 +48,7 @@ import {BankImportLayoutService} from '../saved-layouts/bank-import-layout.servi
 import {readerMisses, recordLayoutMisses} from '../saved-layouts/layout-misses';
 import {AccountRows, formatBank} from './account-rows';
 import {BankImportDoubtfulRow} from './bank-import-doubtful-row.entity';
-import {BankImport} from './bank-import.entity';
+import {BankImport, type BankImportAccountLastDay} from './bank-import.entity';
 import {findCandidateIds} from './doubtful-candidates';
 import {summarizeImports} from './import-summary';
 import {writeImport} from './import-write';
@@ -207,12 +206,12 @@ export class BankImportService {
 			for (const reaching of placedByAccount.values()) {
 				const {account, connection} = reaching[0];
 				const pendingIds = new Set<string>();
-				const pendingInFile: PendingPaymentInFile[] = [];
+				const pendingInFile: NonNullable<BankImportAccountLastDay['pending']> = [];
 				const added = await this.accountHistoryWriter.addFileRows(
 					write,
 					{account, connection, importId: record.id},
-					async ({finalDays, insert}) =>
-						matchOnAccount(
+					async ({finalDays, insert}) => {
+						await matchOnAccount(
 							reaching,
 							finalDays,
 							async (rows, numbering) => {
@@ -257,27 +256,35 @@ export class BankImportService {
 									...rows.flatMap((row, rowIndex) => {
 										const outcome = outcomes[rowIndex];
 										return outcome.kind === 'matched' && pendingIds.has(outcome.existingId)
-											? [{transactionId: outcome.existingId, bookedOn: matchDay(row)!}]
+											? [
+													{
+														transactionId: outcome.existingId,
+														bookedOn: matchDay(row)!,
+														balanceAfter: row.balanceAfter,
+													},
+												]
 											: [];
 									}),
 								);
 							},
-						),
+						);
+						if (pendingInFile.length === 0) return;
+						record.accountLastDays = record.accountLastDays.map((day) =>
+							day.bankAccountId === account.id ? {...day, pending: pendingInFile} : day,
+						);
+						await imports.update(
+							{id: record.id, accountId: ownerId},
+							{accountLastDays: record.accountLastDays},
+						);
+					},
 				);
-				if (pendingInFile.length > 0)
-					record.accountLastDays = record.accountLastDays.map((day) =>
-						day.bankAccountId === account.id ? {...day, pending: pendingInFile} : day,
-					);
 				persistedTransactionIds.push(...added.change.writtenIds);
 				if (added.balance) for (const statement of reaching) Object.assign(statement.account, added.balance);
 			}
 			const {rowsDoubtful: _rowsDoubtful, rowsNotInBank, ...storedCounts} = counts;
 			const totals = {...storedCounts, rowsAlreadyPresent: alreadyPresent(counts)};
 			Object.assign(record, totals);
-			await imports.update(
-				{id: record.id, accountId: ownerId},
-				{...totals, accountLastDays: record.accountLastDays},
-			);
+			await imports.update({id: record.id, accountId: ownerId}, totals);
 			if (rowsNotInBank > 0) {
 				this.logger.log(
 					`Import ${record.id} left out ${rowsNotInBank} row(s) on days bank sync is final for and never sent`,

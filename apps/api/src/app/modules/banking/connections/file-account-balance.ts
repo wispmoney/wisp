@@ -6,7 +6,13 @@ const SCALE = 8;
 
 export type StatedBalanceRow = {bookingDate: string; amount: string; balanceAfter: string};
 
-export type FileAnchor = {date: string; amount: string; importedAt?: string; isComplete?: boolean; addedSince?: string};
+export type FileAnchor = {
+	date: string;
+	amount: string;
+	importedAt?: string;
+	isComplete?: boolean;
+	addedSince?: string[];
+};
 
 export type StatedAnchor = {date: string; amount: string; removedAt?: string};
 
@@ -49,6 +55,10 @@ export function toUnits(value: string): bigint {
 	return sign === '-' ? -units : units;
 }
 
+function sumOf(amounts: readonly string[]): string {
+	return formatUnits(amounts.reduce((sum, amount) => sum + toUnits(amount), 0n));
+}
+
 export function formatUnits(units: bigint): string {
 	const negative = units < 0n;
 	const digits = (negative ? -units : units).toString().padStart(SCALE + 1, '0');
@@ -59,8 +69,8 @@ export function formatUnits(units: bigint): string {
 export function newestFileAnchor(row: FileAnchor | null, statement: FileAnchor | null): FileAnchor | null {
 	if (!row || !statement) return row ?? statement;
 	if (row.date === statement.date) {
-		const {addedSince = '0', ...running} = row;
-		const goesOn = toUnits(statement.amount) + toUnits(addedSince) === toUnits(row.amount);
+		const {addedSince = [], ...running} = row;
+		const goesOn = toUnits(sumOf([statement.amount, ...addedSince])) === toUnits(row.amount);
 		const isOfRow = row.importedAt && (goesOn || !statement.isComplete);
 		return {
 			...(isOfRow ? running : statement),

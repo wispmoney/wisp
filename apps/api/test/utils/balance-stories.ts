@@ -61,6 +61,7 @@ export class BalanceStory {
 	private history: AccountHistory = {current: null, linked: [], linkedPeriods: [], removed: [], statements: []};
 	private payments: Payment[] = [];
 	private readonly fromFiles = new Map<Payment, string>();
+	private readonly listed = new Map<Payment, string>();
 	private step = 0;
 	private bank: Link | null = null;
 	private stated: (StatedAnchor & {removedAt?: string}) | null = null;
@@ -205,11 +206,13 @@ export class BalanceStory {
 		return this;
 	}
 
-	private addedSince(statement: FileAnchor | null): string {
-		const added = [...this.fromFiles].filter(
-			([{day}, storedAt]) => day === statement?.date && storedAt > (statement.importedAt ?? ''),
-		);
-		return String(added.reduce((sum, [{amount}]) => sum + amount, 0));
+	private addedSince(statement: FileAnchor | null): string[] {
+		return [...this.fromFiles, ...this.listed]
+			.filter(
+				([{day, bookedOn = day}, listedAt]) =>
+					bookedOn === statement?.date && listedAt > (statement.importedAt ?? ''),
+			)
+			.map(([{amount}]) => String(amount));
 	}
 
 	private store(payments: readonly Payment[], source?: 'file') {
@@ -271,7 +274,10 @@ export class BalanceStory {
 			answered.add(index);
 			const payment = this.payments[Number(id)];
 			const {day} = rows[index];
-			if (payment.isPending) payment.bookedOn = [payment.bookedOn ?? day, day].sort()[0];
+			if (payment.isPending && day < (payment.bookedOn ?? '9999')) {
+				payment.bookedOn = day;
+				this.listed.set(payment, instant(this.step));
+			}
 			return payment;
 		});
 		return {

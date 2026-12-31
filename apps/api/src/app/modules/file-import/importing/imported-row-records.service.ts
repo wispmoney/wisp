@@ -7,6 +7,7 @@ import {instantSql} from '@core/time/instant-sql';
 import {Account} from '@modules/account/account.entity';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
+import {sqlPending} from '@modules/banking/bank-transaction-row-rules';
 import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/banking-sync.constants';
 import {BATCH_WRITE_CHUNK_SIZE, chunkArray} from '@modules/banking/banking.utils';
 import {restoreRows, whileTransactionExistsSql} from '@modules/banking/join-undo/restore-rows';
@@ -17,6 +18,7 @@ import {
 	ImportedRowQuestion,
 	ImportedRowRecords,
 	ImportedRowRecordsRegistry,
+	ListedPendingPayment,
 	PendingPaymentInFile,
 	RemovedImportedRow,
 	StatementClosingBalance,
@@ -29,6 +31,20 @@ import {BankImport} from './bank-import.entity';
 import {ownedImportSql} from './owned-import-sql';
 import {joinLastDays} from './recorded-accounts';
 import {toImportedRowSnapshot} from './row-conversion';
+
+const LISTED_PENDING_SQL = `
+	SELECT pending->>'transactionId' AS "transactionId", pending->>'bookedOn' AS "bookedOn",
+		pending->>'balanceAfter' AS "balanceAfter", ${instantSql('bank_import."createdAt"')} AS "importedAt"
+	FROM "bank_imports" bank_import
+	CROSS JOIN LATERAL jsonb_array_elements(bank_import."accountLastDays") last_day
+	CROSS JOIN LATERAL jsonb_array_elements(last_day->'pending') pending
+	WHERE bank_import."accountId" = $1
+	UNION ALL
+	SELECT doubtful."resolvedTransactionId"::text, COALESCE(doubtful."row"->>'bookingDate', doubtful."row"->>'valueDate'),
+		doubtful."row"->>'balanceAfter', ${instantSql('bank_import."createdAt"')}
+	FROM "bank_import_doubtful_rows" doubtful
+	JOIN "bank_imports" bank_import ON bank_import."id" = doubtful."importId"
+	WHERE doubtful."kind" = 'doubtful' AND doubtful."resolution" = 'duplicate' AND bank_import."accountId" = $1`;
 
 @Injectable()
 export class ImportedRowRecordsService implements ImportedRowRecords {
@@ -360,21 +376,29 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 		const {rows} = await rawQuery<PendingPaymentInFile>(
 			manager,
 			`SELECT listed."transactionId", MIN(listed."bookedOn") AS "bookedOn"
-			FROM (
-				SELECT pending->>'transactionId' AS "transactionId", pending->>'bookedOn' AS "bookedOn"
-				FROM "bank_imports" bank_import
-				CROSS JOIN LATERAL jsonb_array_elements(bank_import."accountLastDays") last_day
-				CROSS JOIN LATERAL jsonb_array_elements(last_day->'pending') pending
-				WHERE bank_import."accountId" = $1
-				UNION ALL
-				SELECT doubtful."resolvedTransactionId"::text,
-					COALESCE(doubtful."row"->>'bookingDate', doubtful."row"->>'valueDate')
-				FROM "bank_import_doubtful_rows" doubtful
-				WHERE doubtful."kind" = 'doubtful' AND doubtful."resolution" = 'duplicate' AND ${ownedImportSql('$1', 'doubtful."importId"')}
-			) listed
+			FROM (${LISTED_PENDING_SQL}) listed
 			WHERE listed."transactionId" IS NOT NULL AND listed."bookedOn" IS NOT NULL
 			GROUP BY listed."transactionId"`,
 			[ownerId],
+		);
+		return rows;
+	}
+
+	async findListedPending(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		bankAccountId: BankAccount['id'],
+	): Promise<ListedPendingPayment[]> {
+		const {rows} = await rawQuery<ListedPendingPayment>(
+			manager,
+			`SELECT DISTINCT ON (listed."transactionId") t."amount"::text AS "amount",
+				listed."bookedOn", listed."balanceAfter", listed."importedAt"
+			FROM (${LISTED_PENDING_SQL}) listed
+			JOIN "bank_transactions" t ON t."id"::text = listed."transactionId"
+			WHERE t."bankAccountId" = $2::uuid AND ${ownedBankAccountSql('$1', '$2::uuid')} AND ${sqlPending('t')}
+				AND listed."bookedOn" IS NOT NULL
+			ORDER BY listed."transactionId", listed."bookedOn", listed."balanceAfter" IS NULL, listed."importedAt"`,
+			[ownerId, bankAccountId],
 		);
 		return rows;
 	}

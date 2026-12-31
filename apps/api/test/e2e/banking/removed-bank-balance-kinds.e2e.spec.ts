@@ -11,7 +11,7 @@ import {
 import {enableFileImportE2e} from '../../setup/e2e.setup';
 import {storedBankAccount} from '../../utils/account-history';
 import {joinCandidates, requestJoin} from '../../utils/account-join';
-import {daysOf, trendOf} from '../../utils/balance-orders';
+import {balancesOn} from '../../utils/balance-orders';
 import {doubtfulRowsOf, removeImport, resolveRow, setBalance} from '../../utils/bank-import-data';
 import {fileWithRunningBalance} from '../../utils/bank-import-files';
 import {type Sync, connectedBank, linkBankTo} from '../../utils/bank-syncs';
@@ -36,12 +36,6 @@ describe('What a removed bank leaves of each kind of balance it sent', () => {
 		for (const each of syncs) await sync(each);
 		await remove().expect(204);
 		return {agent, ownerId, bankAccountId};
-	}
-
-	async function balancesOn(agent: TestAgent, days: string[]) {
-		const found: Record<string, string | null> = {};
-		for (const day of days) found[day] = (await trendOf(agent, daysOf(day, day)))[0]?.total ?? null;
-		return found;
 	}
 
 	async function enterBalance(agent: TestAgent, bankAccountId: string, amount: string, day?: string) {
@@ -156,6 +150,63 @@ describe('What a removed bank leaves of each kind of balance it sent', () => {
 			'2020-09-30': '880.00',
 			'2020-10-02': '850.00',
 		});
+	});
+
+	it('takes the balance a file gives after a payment the bank had left pending', async () => {
+		const {agent, bankAccountId} = await removedAfter({
+			...SUMMER,
+			available: '880.00',
+			pending: [['2020-09-30', '-20.00']],
+		});
+
+		await importFile(
+			agent,
+			fileWithRunningBalance(900, [
+				['2020-10-01', 5],
+				['2020-10-02', -20],
+			]),
+		);
+
+		expect(Number((await storedBankAccount(bankAccountId)).currentBalanceAmount)).toBe(885);
+		expect(await balancesOn(agent, ['2020-06-15', '2020-10-01', '2020-10-02'])).toEqual({
+			'2020-06-15': '850.00',
+			'2020-10-01': '905.00',
+			'2020-10-02': '885.00',
+		});
+	});
+
+	it('keeps the earlier balances of a bank whose newest balance came in another currency', async () => {
+		const {agent, bankAccountId} = await removedAfter(
+			{...SUMMER, available: '900.00'},
+			{on: '2020-10-03', brings: 'only balances', available: {amount: '1000.00', currency: 'USD'}},
+		);
+
+		await enterBalance(agent, bankAccountId, '700.00');
+
+		expect(await balancesOn(agent, ['2020-06-15', '2020-09-30'])).toEqual({
+			'2020-06-15': '850.00',
+			'2020-09-30': '900.00',
+		});
+	});
+
+	it('keeps the booked balance a sync without payments adds to the available one of that day', async () => {
+		const day = {
+			...SUMMER,
+			booked: undefined,
+			available: '880.00',
+			pending: [['2020-09-30', '-20.00']],
+		} satisfies Sync;
+		const {agent, bankAccountId} = await removedAfter(day, {
+			on: '2020-09-30',
+			at: '2020-09-30T18:00:00Z',
+			brings: 'only balances',
+			available: '880.00',
+			booked: '900.00',
+		});
+
+		await enterBalance(agent, bankAccountId, '700.00');
+
+		expect(await balancesOn(agent, ['2020-09-30'])).toEqual({'2020-09-30': '900.00'});
 	});
 
 	it('counts the pending payment in the available balance of a bank without stored periods', async () => {
@@ -402,7 +453,7 @@ describe('What a removed bank leaves of each kind of balance it sent', () => {
 			'2020-09-30': '900.00',
 			'2020-10-20': null,
 		});
-		expect(knownDays).toEqual({from: '2020-05-20', to: '2020-09-30'});
+		expect(knownDays).toEqual({from: '2020-03-01', to: '2020-09-30'});
 	});
 
 	const MARCH_PAYMENTS = [

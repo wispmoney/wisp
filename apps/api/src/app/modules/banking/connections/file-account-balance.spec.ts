@@ -93,9 +93,9 @@ describe('newestFileAnchor', () => {
 	);
 
 	it.each([
-		{name: 'goes on from it', addedSince: '20.00', amount: '890.00'},
-		{name: 'does not follow from it', addedSince: '5.00', amount: '870.00'},
-		{name: 'came with no new payment', addedSince: '0', amount: '870.00'},
+		{name: 'goes on from it', addedSince: ['20.00'], amount: '890.00'},
+		{name: 'does not follow from it', addedSince: ['5.00'], amount: '870.00'},
+		{name: 'came with no new payment', addedSince: ['0'], amount: '870.00'},
 	])(
 		'takes $amount when a running balance imported after a complete statement of that day $name',
 		({addedSince, amount}) => {

@@ -66,7 +66,7 @@ export function periodsOnceRemoved(
 	const periods = own.periods.map(({available, ...period}): RemovedBankPeriod => {
 		const holdsCurrent = current !== null && !isAlone && period.through === last!.through;
 		const shownOn = (day: string) => onScreen(current!, payments)(day).units;
-		const isCountedOver = removed.length === 0 && !isAlone && available !== null;
+		const isCountedOver = current !== null && removed.length === 0 && !isAlone && available !== null;
 		const isShown = holdsCurrent || (isCountedOver && shownOn(available.day) === available.units);
 		const shown = current && isShown ? formatUnits(shownOn(addDays(period.from, -1))) : null;
 		const sent = period.own ?? (holdsCurrent ? ownBalance(period, current, 'available', payments) : null);
@@ -86,7 +86,7 @@ function isBalanceOf(
 ): boolean {
 	const last = period?.own?.kind === 'booked' ? toUnits(period.own.closing) : null;
 	const shown = period?.available?.units ?? last;
-	return current?.units === shown && (!booked || last === null || toUnits(booked.closing) === last);
+	return current?.units === shown && (!booked || (last !== null && toUnits(booked.closing) === last));
 }
 
 // apps/api/docs/totals-and-reports.md, "What a removed bank leaves": each day counts on from the opening balance of the source that decides it.

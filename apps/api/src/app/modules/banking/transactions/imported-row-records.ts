@@ -22,6 +22,13 @@ export type AccountRecordsCopy = {
 // apps/api/docs/totals-and-reports.md, "Balances over time": a payment the bank left pending is booked on the day a file lists it.
 export type PendingPaymentInFile = {transactionId: BankTransaction['id']; bookedOn: string};
 
+export type ListedPendingPayment = {
+	amount: string;
+	bookedOn: string;
+	balanceAfter: string | null;
+	importedAt: string;
+};
+
 export type StatementClosingBalance = {date: string; amount: string; importedAt: string; isComplete: boolean};
 
 export type AccountImportCoverage = {
@@ -91,6 +98,11 @@ export interface ImportedRowRecords {
 	findImportCoverage(manager: EntityManager, ownerId: Account['id']): Promise<AccountImportCoverage[]>;
 	findStatementCoverage(manager: EntityManager, ownerId: Account['id']): Promise<StatementCoverage[]>;
 	findPendingInFiles(manager: EntityManager, ownerId: Account['id']): Promise<PendingPaymentInFile[]>;
+	findListedPending(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		bankAccountId: BankAccount['id'],
+	): Promise<ListedPendingPayment[]>;
 	findAccountsWithClosingBalances(
 		manager: EntityManager,
 		ownerId: Account['id'],
