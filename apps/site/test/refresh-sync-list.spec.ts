@@ -27,7 +27,7 @@ test('a refresh writes names and logos, leaves out UK banks, and a removed logo 
     answer: [
       {...sample, logo: removedLogo},
       ...others,
-      {name: 'Sample Austria', country: 'AT', logo: removedLogo},
+      {name: 'Sample Austria', country: 'AT', logo: `${removedLogo}#copy`},
     ],
     folder,
     removed: ['sample bank'],

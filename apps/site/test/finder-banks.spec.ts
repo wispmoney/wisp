@@ -138,9 +138,13 @@ test('a typed country code means that country, not one whose name starts with it
   ];
   const ready = toFind([{name: 'Moluna DK', country: null, listed: ['DK']}], countries);
   const bank = (name: string, country: string) => ({name, country, guide: name});
-  const local = toFind([bank('Aarbank', 'DK'), bank('Zeitbank', 'DE')], countries);
+  const local = toFind(
+    [bank('Aarbank', 'DK'), bank('Demobank', 'LU'), bank('Zeitbank', 'DE')],
+    countries,
+  );
   expect(findBanks(local, {query: 'de', country: null}).map((one) => one.bank.name)).toEqual([
     'Zeitbank',
+    'Demobank',
     'Aarbank',
   ]);
   for (const [query, isListed] of [

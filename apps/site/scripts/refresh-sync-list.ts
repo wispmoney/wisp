@@ -30,7 +30,7 @@ async function readLogo(address: string) {
     const type = response.headers.get('content-type')?.split(';')[0] ?? '';
     const extension = EXTENSIONS[type];
     if (!response.ok || !extension) return undefined;
-    const picture = new Uint8Array(await response.arrayBuffer());
+    const picture = Buffer.from(await response.arrayBuffer());
     return picture.length > LARGEST_LOGO ? undefined : {picture, extension};
   } catch {
     return undefined;
@@ -51,25 +51,28 @@ export async function refreshSyncList({answer, folder, removed}: Refresh): Promi
   for (const {name, country} of banks) (list[country] ??= []).push(name);
   for (const names of Object.values(list)) names.sort((a, b) => a.localeCompare(b, 'en'));
 
-  const removedLogos = new Set(
-    banks.filter(({name}) => isLogoRemoved(name, removed)).map(({logo}) => logo),
-  );
-  const logos = new Map<string, Uint8Array>();
+  const read: {file: string; picture: Buffer; isRemoved: boolean}[] = [];
   const withoutLogo: string[] = [];
   for (const {name, country, logo} of banks) {
-    if (!logo || removedLogos.has(logo)) continue;
-    const read = await readLogo(logo);
-    if (!read) {
-      withoutLogo.push(`${country} ${name}`);
-      continue;
-    }
-    logos.set(`${logoFile(country, name)}.${read.extension}`, read.picture);
+    if (!logo) continue;
+    const answered = await readLogo(logo);
+    if (answered)
+      read.push({
+        file: `${logoFile(country, name)}.${answered.extension}`,
+        picture: answered.picture,
+        isRemoved: isLogoRemoved(name, removed),
+      });
+    else withoutLogo.push(`${country} ${name}`);
   }
+  const removedPictures = read.filter(({isRemoved}) => isRemoved);
+  const logos = read.filter(
+    ({picture}) => !removedPictures.some((gone) => gone.picture.equals(picture)),
+  );
 
   const next = `${folder}/next`;
   rmSync(next, {recursive: true, force: true});
   mkdirSync(`${next}/logos`, {recursive: true});
-  for (const [file, picture] of logos) {
+  for (const {file, picture} of logos) {
     mkdirSync(path.dirname(`${next}/logos/${file}`), {recursive: true});
     writeFileSync(`${next}/logos/${file}`, picture);
   }

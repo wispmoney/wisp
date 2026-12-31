@@ -51,8 +51,8 @@ const isAnyCountry = ({bank}: Ready, country: string) =>
 
 function closeness({name, country, code}: Ready, query: string) {
   if (name === query) return 0;
-  if (name.startsWith(query)) return 1;
-  if (code === query) return 2;
+  if (code === query) return 1;
+  if (name.startsWith(query)) return 2;
   if (` ${country}`.includes(` ${query}`)) return 3;
   return ` ${name}`.includes(` ${query}`) ? 4 : 5;
 }
