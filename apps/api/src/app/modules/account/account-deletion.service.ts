@@ -3,6 +3,7 @@ import {InjectRepository} from '@nestjs/typeorm';
 import Redis from 'ioredis';
 import {DataSource, EntityManager, IsNull, Not, Repository} from 'typeorm';
 
+import {withTimeout} from '@core/async/with-timeout';
 import {ConfigurationService} from '@core/config/config.service';
 import {rawQuery} from '@core/database/raw-query';
 import {transactionWithDeadlockRetry} from '@core/database/transaction-with-deadlock-retry';
@@ -19,10 +20,12 @@ import {BankingConsentRevocationService} from '@modules/banking/connections/bank
 import {PendingProviderDeleteService} from '@modules/banking/connections/pending-provider-delete.service';
 
 import {writeAccountTally} from './account-counts';
+import {AccountJobsService} from './account-jobs.service';
 import {removeAccountRedisKeys} from './account-redis-keys';
 import {AccountService} from './account.service';
 import {TwoFactorService} from './two-factor.service';
 
+const AFTER_DELETION_STEP_TIMEOUT_MS = 5_000;
 export const ACCOUNT_DELETED_EMAIL_SUBJECT = 'Your Wisp account has been deleted';
 
 function connectionsWithSession(repository: Repository<BankConnection>, accountId: Account['id']) {
@@ -61,6 +64,7 @@ export class AccountDeletionService {
 		private readonly twoFactorService: TwoFactorService,
 		private readonly clock: Clock,
 		private readonly pendingProviderDeletes: PendingProviderDeleteService,
+		private readonly accountJobs: AccountJobsService,
 	) {}
 
 	async deleteAccount(accountId: Account['id'], password: Account['password'], twoFactorCode: string | undefined) {
@@ -125,20 +129,23 @@ export class AccountDeletionService {
 
 	private async removeLeftovers(accountId: Account['id']): Promise<void> {
 		try {
-			await removeAccountRedisKeys(this.redis, this.configService, accountId);
+			await withTimeout(
+				removeAccountRedisKeys(this.redis, this.configService, accountId),
+				AFTER_DELETION_STEP_TIMEOUT_MS,
+			);
 		} catch {
 			this.logger.warn("Failed to remove the account's Redis keys during account deletion.");
 		}
 		try {
-			await this.emailService.cancelPendingForAccount(accountId);
+			await withTimeout(this.accountJobs.removeAll(accountId), AFTER_DELETION_STEP_TIMEOUT_MS);
 		} catch {
-			this.logger.warn('Failed to cancel pending emails during account deletion.');
+			this.logger.warn("Failed to remove some of the account's queued jobs during account deletion.");
 		}
 	}
 
 	private async sendFarewellEmail(account: Account): Promise<void> {
 		try {
-			await this.emailService.send(
+			const queued = this.emailService.send(
 				{
 					to: account.email,
 					subject: ACCOUNT_DELETED_EMAIL_SUBJECT,
@@ -147,6 +154,7 @@ export class AccountDeletionService {
 				},
 				account.id,
 			);
+			await withTimeout(queued, AFTER_DELETION_STEP_TIMEOUT_MS);
 		} catch {
 			this.logger.warn('Failed to enqueue the account-deleted email.');
 		}

@@ -62,6 +62,7 @@ import {
 	createOwnerScopedQuery,
 	filterDates,
 	limitToReportAccounts,
+	resolveTransactionFilter,
 } from './bank-transaction-filters';
 import type {BulkSelection} from './bulk-selection';
 import {findSelectedTransactions, resolveBulkSelection} from './bulk-selection';
@@ -114,11 +115,10 @@ export class BankTransactionService {
 		const pageSize = queryParams.pagination?.pageSize ?? DEFAULT_PAGE_SIZE;
 		const query = this.createResponseQuery(accountId);
 
-		const seriesKey = queryParams.filter?.recurringSeriesKey;
-		const recurringIds = seriesKey
-			? await this.recurringSeriesService.findTransactionIds(accountId, seriesKey)
-			: undefined;
-		applyBankTransactionFilters(query, queryParams.filter, recurringIds);
+		applyBankTransactionFilters(
+			query,
+			await resolveTransactionFilter(this.recurringSeriesService, accountId, queryParams.filter),
+		);
 		limitToReportAccounts(query, bankAccountIds);
 
 		const sortField = queryParams.sort?.by ?? 'date';
@@ -142,13 +142,8 @@ export class BankTransactionService {
 	}
 
 	async exportCsv(accountId: Account['id'], filter: BankTransactionsQuery['filter']): Promise<string> {
-		const seriesKey = filter?.recurringSeriesKey;
-		const recurringIds = seriesKey
-			? await this.recurringSeriesService.findTransactionIds(accountId, seriesKey)
-			: undefined;
-		return toTransactionsCsv(
-			await findExportedTransactions(this.bankTransactionRepository, accountId, filter, recurringIds),
-		);
+		const resolved = await resolveTransactionFilter(this.recurringSeriesService, accountId, filter);
+		return toTransactionsCsv(await findExportedTransactions(this.bankTransactionRepository, accountId, resolved));
 	}
 
 	async findAllByConnectionId(

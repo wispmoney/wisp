@@ -6,6 +6,7 @@ import {installSchemaExtras} from '../src/app/core/database/synchronized-schema-
 import {OperatorSettings} from '../src/app/core/operator-settings/operator-settings.entity';
 import {seedAccounts} from './seed-data/seed-accounts';
 import {seedBankingData} from './seed-data/seed-banking-data';
+import {seedExampleAccount} from './seed-data/seed-example-account';
 import {seedHomeData} from './seed-data/seed-home-data';
 import {seedRecurringData} from './seed-data/seed-recurring-data';
 
@@ -21,6 +22,7 @@ async function seed() {
 	await seedBankingData(app);
 	await seedRecurringData(app);
 	await seedHomeData(app);
+	await seedExampleAccount(app);
 
 	console.log('Seeding complete.');
 	await app.close();

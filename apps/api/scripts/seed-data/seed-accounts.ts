@@ -6,6 +6,8 @@ import {ConfigurationService} from '@core/config/config.service';
 import {Account} from '@modules/account/account.entity';
 
 import {
+	EXAMPLE_ACCOUNT_EMAIL,
+	EXAMPLE_ACCOUNT_PASSWORD,
 	HOME_ACCOUNTS_ACCOUNT_EMAIL,
 	HOME_ACCOUNTS_ACCOUNT_PASSWORD,
 	HOME_ACCOUNT_EMAIL,
@@ -55,6 +57,12 @@ export const SEEDED_ACCOUNTS = [
 		HOME_ACCOUNTS_ACCOUNT_EMAIL,
 		HOME_ACCOUNTS_ACCOUNT_PASSWORD,
 		'$argon2id$v=19$m=65536,t=3,p=4$G/HMf6nrUuIWH59Dgz5i3g$wjprKqTmxUhYE4hUSWOOgtODa5hWVePJrPDhZg065XY',
+		true,
+	],
+	[
+		EXAMPLE_ACCOUNT_EMAIL,
+		EXAMPLE_ACCOUNT_PASSWORD,
+		'$argon2id$v=19$m=65536,t=3,p=4$nRfGeou60e+b8pPx2w+nqg$XPtCZ8x7WZduJyyuNSt+snvR62m3Lt1C/nZxu8LQ+Ds',
 		true,
 	],
 ] as const;
