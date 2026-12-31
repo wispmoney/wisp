@@ -41,7 +41,5 @@ jobs:
               run: |
                   set -euo pipefail
                   echo '```' >>"$GITHUB_STEP_SUMMARY"
-                  for app in api web; do
-                      .github/scripts/move-tag.sh "$OWNER/$app" release main | tee -a "$GITHUB_STEP_SUMMARY"
-                  done
+                  .github/scripts/release-images.sh "$OWNER" | tee -a "$GITHUB_STEP_SUMMARY"
                   echo '```' >>"$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,230 @@
+import AxeBuilder from '@axe-core/playwright';
+import {type Page, expect, test} from '@playwright/test';
+import {readdirSync} from 'node:fs';
+
+const APP = 'https://app.wispmoney.com';
+const UMAMI_SCRIPT = 'https://cloud.umami.is/script.js';
+const UMAMI_COUNT = 'https://gateway.umami.is/api/send';
+const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'];
+const SCREENS = [
+  {width: 320, text: '100%'},
+  {width: 320, text: '150%'},
+  {width: 390, text: '100%'},
+  {width: 390, text: '150%'},
+  {width: 768, text: '100%'},
+  {width: 1000, text: '150%'},
+  {width: 1440, text: '100%'},
+  {width: 1440, text: '150%'},
+];
+
+const MISSING = '/no-such-page';
+const pages = readdirSync(`${import.meta.dirname}/../dist`, {recursive: true, encoding: 'utf8'})
+  .filter((file) => file.endsWith('.html'))
+  .map((file) => `/${file.replace(/(^|\/)index\.html$|\.html$/, '')}`)
+  .map((path) => (path === '/404' ? MISSING : path));
+
+async function expectAccessible(page: Page, state: string) {
+  const {violations} = await new AxeBuilder({page}).withTags(WCAG_AA).analyze();
+  const failing = violations.map(({id, nodes}) => ({
+    id,
+    targets: nodes.map(({target}) => target.join(' ')),
+  }));
+  expect(failing, `axe, ${state}`).toEqual([]);
+}
+
+async function countVisits(page: Page) {
+  const outside: string[] = [];
+  await page.route(
+    (url) => url.hostname !== 'localhost',
+    async (route) => {
+      const address = route.request().url();
+      outside.push(address);
+      if (address === UMAMI_SCRIPT)
+        return route.fulfill({
+          contentType: 'application/javascript',
+          body: `fetch('${UMAMI_COUNT}', {method: 'POST', body: document.currentScript.dataset.websiteId})`,
+        });
+      return route.fulfill({headers: {'access-control-allow-origin': '*'}, body: '{}'});
+    },
+  );
+  return outside;
+}
+
+test('serves the home page and the not-found page', () => {
+  expect(pages).toEqual(expect.arrayContaining(['/', MISSING]));
+});
+
+for (const path of pages) {
+  test(`${path} opens, counts the visit, links only to what exists and fits every screen`, async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    const problems: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !(path === MISSING && message.text().includes('404')))
+        problems.push(message.text());
+    });
+    page.on('pageerror', (error) => problems.push(error.message));
+    const outside = await countVisits(page);
+
+    const counted = page.waitForRequest(UMAMI_COUNT);
+    const response = await page.goto(path);
+    expect(response?.status()).toBe(path === MISSING ? 404 : 200);
+    expect((await counted).postData()).toBe('cc647b86-6024-4fcd-8217-76997898b822');
+    await page.waitForLoadState('networkidle');
+    expect(outside).toEqual([UMAMI_SCRIPT, UMAMI_COUNT]);
+
+    await expect(page).toHaveTitle(/Wisp/);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+    await expect(page.getByRole('heading', {level: 1})).toHaveCount(1);
+
+    const links = await page
+      .locator('a[href]')
+      .evaluateAll((all) => all.map((link) => (link as HTMLAnchorElement).href));
+    for (const link of new Set(links.filter((href) => href.startsWith(baseURL!)))) {
+      const target = await request.get(link);
+      const isThisPage = new URL(link).pathname === path;
+      expect(target.status(), link).toBe(isThisPage ? response?.status() : 200);
+      const id = decodeURIComponent(new URL(link).hash.slice(1));
+      if (id) expect(await target.text(), link).toContain(`id="${id}"`);
+    }
+    const linked = links.map((href) => new URL(href).pathname);
+    expect(
+      pages.filter((other) => other !== MISSING && !linked.includes(other)),
+      'pages the footer leaves out',
+    ).toEqual([]);
+
+    for (const {width, text} of SCREENS) {
+      await page.setViewportSize({width, height: 800});
+      await page.evaluate((size) => (document.documentElement.style.fontSize = size), text);
+      const room = await page.evaluate(() => {
+        const {clientWidth, scrollWidth} = document.documentElement;
+        const cut = [...document.querySelectorAll('body *')]
+          .filter((element) => element.checkVisibility())
+          .filter((element) => {
+            const {left, right, width} = element.getBoundingClientRect();
+            return width > 0 && (left < -1 || right > clientWidth + 1);
+          })
+          .map((element) => element.outerHTML.slice(0, 80));
+        return {sideways: scrollWidth - clientWidth, cut};
+      });
+      expect(room, `${width}px, ${text} text`).toEqual({sideways: 0, cut: []});
+      await expectAccessible(page, `${width}px, ${text} text`);
+    }
+    expect(problems).toEqual([]);
+  });
+}
+
+test('on a phone the menu opens and closes by keyboard and by pressing outside it', async ({
+  page,
+}) => {
+  await countVisits(page);
+  await page.setViewportSize({width: 390, height: 800});
+  await page.goto('/');
+  await page.keyboard.press('Tab');
+  const skip = page.getByRole('link', {name: 'Skip to content'});
+  await expect(skip).toBeFocused();
+  await expect(skip).toBeInViewport();
+
+  const menu = page.getByRole('button', {name: 'Menu'});
+  const help = page.getByRole('navigation', {name: 'Menu'}).getByRole('link', {name: 'Help'});
+  await expect(help).toBeHidden();
+  await menu.focus();
+  await page.keyboard.press('Enter');
+  await expect(help).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(help).toBeFocused();
+  await expectAccessible(page, 'menu open');
+  await page.keyboard.press('Escape');
+  await expect(help).toBeHidden();
+  await expect(menu).toBeFocused();
+
+  await menu.click();
+  await expect(help).toBeVisible();
+  await page.mouse.click(200, 700);
+  await expect(help).toBeHidden();
+});
+
+test('the sign-up and Plus buttons say what is open', async ({page}, {project}) => {
+  await countVisits(page);
+  await page.goto('/');
+  const header = page.getByRole('banner');
+  await expect(header.getByRole('link', {name: 'Log in'})).toHaveAttribute('href', `${APP}/login`);
+  if (project.name === 'open') {
+    const signUp = header.getByRole('link', {name: 'Sign up free'});
+    await expect(signUp).toHaveAttribute('href', `${APP}/signup`);
+    const plus = page.getByRole('link', {name: 'Get Plus'});
+    await expect(plus).toHaveAttribute('href', `${APP}/signup`);
+  } else {
+    await expect(header.getByRole('button', {name: 'Opening soon'})).toBeDisabled();
+    await expect(page.getByRole('button', {name: 'Coming soon'})).toBeDisabled();
+    await expect(page.locator(`a[href^="${APP}/signup"]`)).toHaveCount(0);
+  }
+});
+
+test('the source tag and the referring site reach the sign-up page from any page', async ({page}, {
+  project,
+}) => {
+  test.skip(project.name !== 'open', 'a closed sign-up has no link');
+  await countVisits(page);
+  await page.goto(`${MISSING}?ref=example-newsletter`, {referer: 'https://news.example.com/post'});
+  const header = page.getByRole('banner');
+  await header.getByRole('link', {name: 'Wisp home'}).click();
+  await expect(page.getByRole('heading', {level: 1})).toHaveText('See where your money goes.');
+  await expect(header.getByRole('link', {name: 'Log in'})).toHaveAttribute(
+    'href',
+    `${APP}/login?ref=example-newsletter&referrer=news.example.com`,
+  );
+  const opened = page.waitForRequest(`${APP}/signup?**`);
+  await header.getByRole('link', {name: 'Sign up free'}).click();
+  const signUp = await opened;
+  expect(signUp.url()).toBe(`${APP}/signup?ref=example-newsletter&referrer=news.example.com`);
+  expect(signUp.headers().referer).toBeUndefined();
+});
+
+test('robots, the sitemap, the security contact and the font licences are served', async ({
+  request,
+}) => {
+  const read = async (path: string) => {
+    const response = await request.get(path);
+    expect(response.status(), path).toBe(200);
+    return response.text();
+  };
+  expect(await read('/robots.txt')).toContain('Sitemap: https://wispmoney.com/sitemap-index.xml');
+  expect(await read('/sitemap-index.xml')).toContain('https://wispmoney.com/sitemap-0.xml');
+  const listed = [...(await read('/sitemap-0.xml')).matchAll(/<loc>([^<]+)<\/loc>/g)].map(
+    ([, address]) => new URL(address!).pathname,
+  );
+  expect(listed.toSorted()).toEqual(pages.filter((path) => path !== MISSING).toSorted());
+
+  const security = await read('/.well-known/security.txt');
+  expect(security).toContain('Canonical: https://wispmoney.com/.well-known/security.txt');
+  expect(security).toMatch(/^Contact: https:\/\/github\.com\/wispmoney\/wisp\//m);
+  const expires = Date.parse(/^Expires: (.+)$/m.exec(security)![1]!);
+  expect(expires - Date.now()).toBeGreaterThan(30 * 24 * 60 * 60 * 1000);
+
+  expect(await read('/licenses/geist.txt')).toContain('SIL OPEN FONT LICENSE');
+  expect(await read('/licenses/newsreader.txt')).toContain('SIL OPEN FONT LICENSE');
+});
+
+test('every answer carries the security headers, and only built files are cached for good', async ({
+  page,
+  request,
+}) => {
+  await countVisits(page);
+  await page.goto('/');
+  const asset = await page.locator('link[rel="stylesheet"]').first().getAttribute('href');
+  for (const path of ['/', MISSING, asset!, '/robots.txt']) {
+    const headers = (await request.get(path)).headers();
+    expect(headers['content-security-policy'], path).toContain("default-src 'self'");
+    expect(headers['content-security-policy'], path).toContain("frame-ancestors 'none'");
+    expect(headers['x-content-type-options'], path).toBe('nosniff');
+    expect(headers['x-frame-options'], path).toBe('DENY');
+    expect(headers['referrer-policy'], path).toBe('strict-origin-when-cross-origin');
+    expect(headers['permissions-policy'], path).toContain('camera=()');
+    expect(headers['cache-control'], path).toBe(
+      path === asset ? 'public, max-age=31536000, immutable' : 'no-cache',
+    );
+  }
+});

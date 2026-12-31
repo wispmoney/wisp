@@ -1,0 +1,39 @@
+---
+import {Wordmark} from '@/components/core/wordmark';
+import {SUPPORT_EMAIL} from '@/utils/support-email';
+
+import {APP_URL, HELP, SOURCE_CODE} from '../addresses';
+import {TO_APP} from './open-app';
+
+const GROUPS = [
+  {title: 'Product', links: [{name: 'Log in', href: `${APP_URL}/login`, ...TO_APP}]},
+  {title: 'Company', links: [SOURCE_CODE]},
+  {title: 'Support', links: [HELP, {name: SUPPORT_EMAIL, href: `mailto:${SUPPORT_EMAIL}`}]},
+];
+---
+
+<footer class='dark border-t border-rule bg-paper text-ink'>
+  <div class='site-bound grid grid-cols-2 gap-6 py-16 wide:grid-cols-5'>
+    <div class='col-span-2 text-site-link text-ink-quiet'>
+      <Wordmark />
+      <p class='mt-4'>Made by one developer in the Netherlands</p>
+    </div>
+    {GROUPS.map(({title, links}) => (
+      <section aria-label={title} class='min-w-0 last:max-wide:col-span-2'>
+        <h2 class='text-site-link text-ink'>{title}</h2>
+        <ul class='mt-2'>
+          {links.map(({name, ...link}) => (
+            <li>
+              <a
+                class='site-link inline-flex min-h-control min-w-control items-center wrap-anywhere wide:min-h-8 wide:min-w-0'
+                {...link}
+              >
+                {name}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </div>
+</footer>

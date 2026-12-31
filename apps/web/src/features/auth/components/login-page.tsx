@@ -7,7 +7,7 @@ import type {FormMessageContent} from '@/components/core/form-message';
 import {StepForm, StepLinks} from '@/components/core/step-form';
 import {errorCode} from '@/utils/api';
 import {reauthFailure} from '@/utils/reauth';
-import type {SourceTagSearch} from '@/utils/source-tag';
+import {type SourceTagSearch, sourceTagOf} from '@/utils/source-tag';
 
 import {useLogIn} from '../api/use-login';
 import {useAccessForm} from '../hooks/use-access-form';
@@ -24,7 +24,7 @@ const WRONG_PAIR = asFailure(AUTH_ERROR_MESSAGES.invalid_credentials);
 type LogInPageProps = {search: {redirect?: string; email?: string} & SourceTagSearch};
 
 export function LogInPage({search}: LogInPageProps) {
-  const {redirect, email, ref} = search;
+  const {redirect, email} = search;
   const typedEmail = useTypedEmail();
   const messageId = useId();
   const codeStep = useTwoFactorStep();
@@ -149,11 +149,7 @@ export function LogInPage({search}: LogInPageProps) {
       <StepLinks keepsNoteRoom>
         <p>
           Don&apos;t have an account?{' '}
-          <InlineLink
-            to='/signup'
-            search={ref === undefined ? {} : {ref}}
-            data-testid='signup-link'
-          >
+          <InlineLink to='/signup' search={sourceTagOf(search)} data-testid='signup-link'>
             Sign up
           </InlineLink>
         </p>

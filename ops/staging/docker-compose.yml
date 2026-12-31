@@ -172,6 +172,29 @@ services:
             - no-new-privileges:true
         logging: *default-logging
 
+    # ops/staging/README.md, "Public site": only `wisp-deploy staging --site <tag>` starts it.
+    site:
+        image: ${WISP_SITE_IMAGE:-ghcr.io/wispmoney/site:main}
+        profiles: [site]
+        restart: unless-stopped
+        ports:
+            - '127.0.0.1:8120:8080'
+        networks:
+            - ingress
+            - tailscale
+        healthcheck:
+            test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/']
+            interval: 30s
+            timeout: 5s
+            retries: 5
+            start_period: 5s
+        mem_limit: 128m
+        cpus: 0.25
+        pids_limit: 128
+        security_opt:
+            - no-new-privileges:true
+        logging: *default-logging
+
 volumes:
     wisp_staging_postgres_data:
         name: wisp-staging-postgres-data

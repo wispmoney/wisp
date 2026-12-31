@@ -35,6 +35,17 @@
         "sentry",
       ],
     },
+    "apps/site": {
+      // Playwright: refuses to be loaded by the configs of two packages in one process.
+      "playwright": false,
+      "entry": [
+        "playwright.config.ts",
+        "test/*.spec.ts",
+        // Vite: config/web-app.ts puts this in place of the web app's router.
+        "src/link.tsx",
+      ],
+      "paths": { "@/*": ["../web/src/*"] },
+    },
     "apps/web/lighthouse": {
       "entry": ["sign-in.cjs", "*.test.mjs"],
       // Lighthouse CI: the CI job runs @lhci/cli with npx, and it brings the lighthouse that measures.

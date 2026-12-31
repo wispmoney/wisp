@@ -9,9 +9,10 @@ import {browserTimeZone} from '@/utils/time-zones';
 import {rememberSignUpPassword} from './open-sign-up';
 
 function sourceTag(): Pick<SignUpRequest, 'ref' | 'referrer'> {
-  const ref = new URLSearchParams(window.location.search).get('ref') ?? undefined;
-  let referrer: string | undefined;
-  if (document.referrer) {
+  const search = new URLSearchParams(window.location.search);
+  const ref = search.get('ref') ?? undefined;
+  let referrer = search.get('referrer') ?? undefined;
+  if (!referrer && document.referrer) {
     const from = new URL(document.referrer);
     if (from.origin !== window.location.origin) referrer = from.hostname;
   }

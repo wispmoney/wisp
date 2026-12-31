@@ -68,6 +68,23 @@ updates:
         versions: ['9.x.x']
 
   - package-ecosystem: npm
+    directory: /apps/site
+    schedule:
+      interval: weekly
+      day: thursday
+      time: '03:00'
+      timezone: Europe/Amsterdam
+    cooldown:
+      default-days: 7
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # typescript-eslint: supports TypeScript below 6.1, and both web packages compile the same files.
+      - dependency-name: typescript
+        versions: ['>= 6.1.0']
+
+  - package-ecosystem: npm
     directory: /apps/web/lighthouse
     schedule:
       interval: weekly
@@ -110,7 +127,7 @@ updates:
         update-types: ['version-update:semver-major']
 
   - package-ecosystem: docker
-    directories: [/apps/api, /apps/web]
+    directories: [/apps/api, /apps/site, /apps/web]
     schedule:
       interval: daily
     cooldown:

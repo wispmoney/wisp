@@ -1,0 +1,103 @@
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/newsreader/opsz.css';
+@import '../../../web/src/index.css';
+
+@source not '../../../web/src';
+@source '../../../web/src/components/core/button.tsx';
+@source '../../../web/src/components/core/icon-in-line.tsx';
+@source '../../../web/src/components/core/text-look.ts';
+@source '../../../web/src/components/core/wordmark.tsx';
+
+@theme {
+  --spacing-site-header: max(4.5rem, 72px);
+  --spacing-site-gap: 6px;
+  --spacing-site-reading: 740px;
+  --text-site-link: 0.935rem;
+  --text-site-link--line-height: 1.5;
+  --text-site-link--font-weight: 510;
+  --text-site-title: clamp(2.55rem, 1.6rem + 4.2vw, 4.5rem);
+  --text-site-title--line-height: 1.04;
+  --text-site-title--letter-spacing: -0.045em;
+  --text-site-title--font-weight: 450;
+  --text-site-section: clamp(1.95rem, 2.7vw, 2.45rem);
+  --text-site-section--line-height: 1.15;
+  --text-site-section--letter-spacing: -0.035em;
+  --text-site-section--font-weight: 450;
+  --text-site-reading: 1.075rem;
+  --text-site-reading--line-height: 1.69;
+}
+
+@custom-variant narrow-text {
+  @container site-header (width < 20rem) {
+    @slot;
+  }
+}
+
+@layer base {
+  html {
+    scroll-padding-block: var(--spacing-focus-room);
+  }
+  .dark {
+    --color-on-action: var(--color-paper);
+  }
+  @media (width >= 1000px) {
+    :root {
+      --spacing-site-header: 5.25rem;
+      --spacing-site-gap: 1.5rem;
+    }
+  }
+}
+
+@utility filled-ink {
+  --color-action: var(--color-ink);
+  --color-on-action: var(--color-paper);
+}
+
+@utility site-bound {
+  width: min(91%, 1216px);
+  margin-inline: auto;
+}
+
+@utility site-link {
+  @apply rounded-focus text-site-link text-ink-quiet focus-ring hover:text-ink;
+}
+
+@utility site-menu {
+  position: absolute;
+  inset: var(--spacing-site-header) 4.5% auto;
+  width: auto;
+  margin: 0;
+}
+
+@utility site-menu-link {
+  min-height: var(--spacing-control);
+  align-items: center;
+}
+
+@utility site-skip {
+  @apply rounded-focus bg-ink px-4 py-2 text-site-link text-paper focus-ring;
+  position: absolute;
+  inset: 0.5rem auto auto 0.5rem;
+  z-index: 1;
+  &:not(:focus) {
+    clip-path: inset(50%);
+  }
+}
+
+@utility reading-text {
+  max-width: var(--spacing-site-reading);
+  padding-block: clamp(3.375rem, 7vw, 6.25rem) 7.375rem;
+  @apply text-site-reading text-pretty wrap-anywhere text-ink-soft;
+  h1 {
+    @apply font-display text-site-title text-balance text-ink;
+    margin-bottom: 1.875rem;
+  }
+  h2 {
+    @apply font-display text-site-section text-balance text-ink;
+    margin-block: 2em 0.55em;
+  }
+  p,
+  li {
+    margin-bottom: 1em;
+  }
+}
