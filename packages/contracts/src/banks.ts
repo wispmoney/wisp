@@ -39,8 +39,8 @@ export type Bank = {
 	id: string;
 	name: string;
 	/**
-	 * For a group of banks with one online banking: how the names of its members start ("Sparkasse" for "Sparkasse
-	 * Musterstadt"). Their files and steps are the group's.
+	 * For banks that share this bank's online banking: how their names start ("Sparkasse" for "Sparkasse Musterstadt").
+	 * Their files and steps are this bank's.
 	 */
 	memberNames?: readonly string[];
 	/** ISO 3166-1 alpha-2; `null` for a bank that serves customers across countries from one app. */
@@ -141,6 +141,7 @@ export const BANK_LIST: readonly Bank[] = [
 	{
 		id: 'asn-bank',
 		name: 'ASN Bank (also SNS and RegioBank)',
+		memberNames: ['SNS', 'RegioBank'],
 		country: 'NL',
 		status: 'verified',
 		layouts: ['asn-nl'],
@@ -629,7 +630,7 @@ export const BANK_LIST: readonly Bank[] = [
 	{
 		id: 'raiffeisen-at',
 		name: 'Raiffeisen',
-		memberNames: ['Raiffeisen'],
+		memberNames: ['Raiffeisen', 'Raiffeisenbank', 'Raiffeisenlandesbank'],
 		country: 'AT',
 		status: 'verified',
 		layouts: ['raiffeisen-at-elba'],
