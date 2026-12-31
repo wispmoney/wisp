@@ -7,6 +7,7 @@ import {describe, expect, test} from 'vitest';
 
 import design from '../../eslint-rules/design.js';
 import {MAY_SCROLL_BY_THEMSELVES} from '../../eslint.config.js';
+import {css} from '../utils/theme-css';
 import {reportsOf} from './app-lint-config';
 
 RuleTester.describe = (name: string, body: () => void) => describe(name, body);
@@ -353,7 +354,83 @@ exceptionTester.run('design/exceptions', design.rules.exceptions, {
   ],
 });
 
+ruleTester.run('design/themes', design.rules.themes, {
+  valid: [
+    {name: 'a colour role', code: `const a = <p className='bg-paper hover:text-ink' />;`},
+    {name: 'a class whose own name says dark', code: `const a = 'fill-preview-dark-paper';`},
+    {name: 'a sentence', code: `const a = 'Theme is dark: enabled';`},
+    {
+      name: 'the theme setting reading the theme',
+      code: `import {useTheme} from '@/hooks/use-theme';`,
+      options: [{mayReadTheme: true}],
+    },
+    {
+      name: 'a choice or a group named dark',
+      code: `const a = 'data-[value=dark]:font-emphasis data-dark:block group-hover/preview-dark:underline';`,
+    },
+  ],
+  invalid: [
+    {
+      name: 'a size in the dark theme only',
+      code: `const a = <p className='p-4 dark:p-6' />;`,
+      errors: [{messageId: 'themed', data: {value: 'dark:p-6'}}],
+    },
+    {
+      name: 'a colour in the dark theme only, beside another variant',
+      code: 'const a = `text-ink sm:dark:hover:text-action ${b}`;',
+      errors: [{messageId: 'themed', data: {value: 'sm:dark:hover:text-action'}}],
+    },
+    {
+      name: 'a dark variant written as a selector or turned round',
+      code: `const a = '[.dark_&]:hidden not-dark:p-4 in-[.dark]:block';`,
+      errors: [{messageId: 'themed'}, {messageId: 'themed'}, {messageId: 'themed'}],
+    },
+    {
+      name: 'a component that reads the theme',
+      code: `import {useTheme} from '@/hooks/use-theme';`,
+      errors: [{messageId: 'read'}],
+    },
+  ],
+});
+
+test('the dark theme sets only colours', () => {
+  const themed = css
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => /\bdark\b/.test(line) && !line.startsWith('--color-'));
+  expect(themed).toEqual([
+    '@custom-variant dark (&:is(.dark *));',
+    '.dark {',
+    'color-scheme: dark;',
+    '.dark {',
+  ]);
+  const set = [...css.matchAll(/^\s*\.dark \{([^}]*)\}/gm)].flatMap(([, body]) =>
+    body
+      .split(';')
+      .map((line) => line.trim())
+      .filter(Boolean),
+  );
+  expect(set.length).toBeGreaterThan(0);
+  const colour =
+    /^(?:color-scheme|--color-[\w-]+|--bar-(?:chosen-)?(?:tip|head|foot|open|between|stripe)):[^{]+$/;
+  expect(set.filter((line) => !colour.test(line))).toEqual([]);
+});
+
 describe('the app lint config', () => {
+  test('only the logo has a picture for each theme, and only the theme setting reads the theme', () => {
+    const code = `const a = <img className='dark:hidden' />;`;
+    const reportsIn = (path: string) => reportsOf('design/themes', code, path);
+    expect(reportsIn('src/components/core/wordmark.tsx')).toBe(0);
+    expect(reportsIn('src/components/core/brand-symbol.tsx')).toBe(0);
+    expect(reportsIn('src/components/core/button.tsx')).toBe(1);
+    expect(reportsIn('src/features/settings/components/theme-picture.tsx')).toBe(1);
+    const setting = 'src/features/settings/components/theme-switcher.tsx';
+    expect(reportsIn(setting)).toBe(1);
+    const reading = `import {useTheme} from '@/hooks/use-theme';\nexport const a = useTheme;`;
+    expect(reportsOf('design/themes', reading, setting)).toBe(0);
+    expect(reportsOf('design/themes', reading, 'src/components/core/button.tsx')).toBe(1);
+  });
+
   test('all source uses design values', () => {
     const code = `const a = <p className='rounded-lg' />;`;
     const reportsIn = (path: string) => reportsOf('design/values', code, path);
