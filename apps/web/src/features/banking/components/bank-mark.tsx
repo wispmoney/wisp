@@ -8,7 +8,7 @@ import {Mark} from '@/components/core/mark';
 import {bankLogoQueryOptions} from '../api/bank-logo';
 import {BankMarkFace, type BankMarkSize} from './bank-mark-face';
 
-export type BankArtwork = Pick<BankConnectionAspsp, 'logoUrl' | 'logo'>;
+export type BankArtwork = Pick<BankConnectionAspsp, 'logo'>;
 
 type BankMarkProps = {name: string | null; artwork?: BankArtwork; size?: BankMarkSize};
 
@@ -45,7 +45,7 @@ function NamedBankMark({
     enabled: !!metadataUrl && visible,
   });
 
-  const src = logo?.url ?? (metadataUrl ? undefined : artwork?.logoUrl);
+  const src = logo?.url;
   const url = src && (src.startsWith('/') ? `${import.meta.env.VITE_API_URL}${src}` : src);
   return <BankMarkFace ref={slot} name={name} src={url} size={size} />;
 }

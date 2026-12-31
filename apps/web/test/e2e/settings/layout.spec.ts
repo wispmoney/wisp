@@ -36,8 +36,6 @@ import {
   atLargeText,
   boxOf,
   expectNoHorizontalOverflow,
-  expectTheme,
-  storeTheme,
 } from '../../utils/layout';
 import {withPushKey} from '../../utils/push-device';
 
@@ -118,14 +116,7 @@ const worstCase = {
   card: 'Gemeinschaftskonto Ferienwohnung Ostseeküste Kreditkartenabrechnung · EUR',
 };
 
-const LAYOUTS = [
-  {width: 1440, theme: 'light'},
-  {width: 1440, theme: 'dark'},
-  {width: 390, theme: 'light'},
-  {width: 390, theme: 'dark'},
-  {width: 320, theme: 'light'},
-  {width: 320, theme: 'dark'},
-] as const;
+const WIDTHS = [1440, 390, 320];
 
 async function expectSettingsFits(settings: Locator) {
   await expect
@@ -203,30 +194,27 @@ async function expectSettingsScreensFit(
   {
     name,
     width,
-    theme,
     allowanceWords,
     waitingLinks,
     card,
   }: Shown & {
     name: string;
     width: number;
-    theme: 'light' | 'dark';
   },
 ) {
   const settings = settingsDialog(page).root;
   const login = loginSettings(page);
 
-  await expectPhoneSectionList(page, settings, `${name}-${theme}`, width);
+  await expectPhoneSectionList(page, settings, name, width);
 
   await page.goto('/settings/preferences');
-  await expectTheme(page, theme);
   await expect(page.getByRole('radio', {name: 'System'})).toBeVisible();
   await expect(settings.getByRole('switch', {name: 'Categorize with AI'})).toBeVisible();
   await expect(settings).toContainText(allowanceWords);
   await expect(settings.getByRole('link', {name: / waiting$/})).toHaveCount(waitingLinks);
   await page.evaluate(() => document.fonts.ready);
   await animationsSettled(settings);
-  await capture(page, `preferences-${name}-${theme}-${width}`);
+  await capture(page, `preferences-${name}-${width}`);
   await expectNoHorizontalOverflow(page);
   const actions = [];
   for (const name of [/^Main currency /, /^Month start /, /^Time zone /]) {
@@ -249,7 +237,7 @@ async function expectSettingsScreensFit(
       const list = page.getByRole('dialog', {name: title});
       await expect(list).toBeVisible();
       await animationsSettled(list);
-      await capture(page, `${view}-list-${name}-${theme}-${width}`);
+      await capture(page, `${view}-list-${name}-${width}`);
       const box = await boxOf(list);
       expect.soft(box.x, title).toBeGreaterThanOrEqual(0);
       expect.soft(box.x + box.width, title).toBeLessThanOrEqual(width);
@@ -264,7 +252,7 @@ async function expectSettingsScreensFit(
   await page.goto('/settings/login');
   await expect(login.changeEmail).toBeVisible();
   await animationsSettled(settings);
-  await capture(page, `login-${name}-${theme}-${width}`);
+  await capture(page, `login-${name}-${width}`);
   await expectNoHorizontalOverflow(page);
   expect.soft(await smallTargetsOnPhone(settings, width)).toEqual([]);
   await atLargeText(page, async () => {
@@ -272,7 +260,7 @@ async function expectSettingsScreensFit(
     await login.changeEmail.click();
     await expect(login.emailForm).toBeVisible();
     await animationsSettled(login.emailForm);
-    await capture(page, `change-email-form-${name}-${theme}-${width}`);
+    await capture(page, `change-email-form-${name}-${width}`);
     await expectSettingsFits(login.emailForm);
     expect.soft(await smallTargetsOnPhone(login.emailForm, width)).toEqual([]);
     await settingsDialog(page).closeForm.click();
@@ -284,19 +272,18 @@ async function expectSettingsScreensFit(
     settings.getByRole('switch', {name: card.split(' · ')[0], exact: false}),
   ).toBeVisible();
   await animationsSettled(settings);
-  await capture(page, `notifications-${name}-${theme}-${width}`);
+  await capture(page, `notifications-${name}-${width}`);
   await expectNoHorizontalOverflow(page);
   await atLargeText(page, () => expectSettingsFits(settings));
   expect.soft(await smallTargetsOnPhone(settings, width)).toEqual([]);
 }
 
-for (const {width, theme} of LAYOUTS) {
-  test(`Settings fits demo data at ${width}px in ${theme}`, async ({page, bankData}) => {
+for (const width of WIDTHS) {
+  test(`Settings fits demo data at ${width}px`, async ({page, bankData}) => {
     test.setTimeout(30_000);
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.setViewportSize({width, height: 900});
-    await storeTheme(page, theme);
     const {
       bankAccounts: [card],
     } = await bankData(demoBankData());
@@ -306,7 +293,7 @@ for (const {width, theme} of LAYOUTS) {
     });
     expect(reminder.status()).toBe(200);
     await withPushKey(page);
-    await expectSettingsScreensFit(page, {...demo, name: 'demo', width, theme});
+    await expectSettingsScreensFit(page, {...demo, name: 'demo', width});
     expect(errors).toEqual([]);
   });
 }
@@ -314,13 +301,12 @@ for (const {width, theme} of LAYOUTS) {
 test.describe('against worst-case replies', () => {
   test.use({storageState: {cookies: [], origins: []}});
 
-  for (const {width, theme} of LAYOUTS) {
-    test(`Settings fits worst-case data at ${width}px in ${theme}`, async ({page}) => {
+  for (const width of WIDTHS) {
+    test(`Settings fits worst-case data at ${width}px`, async ({page}) => {
       test.setTimeout(30_000);
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
       await page.setViewportSize({width, height: 900});
-      await storeTheme(page, theme);
       await mockApi<Account>(page, '**/accounts/me', worstCase.account);
       await mockApi<PendingEmailChange>(page, '**/auth/change-email', {
         pending: worstCase.waitingEmail,
@@ -356,7 +342,7 @@ test.describe('against worst-case replies', () => {
         ...HOME_REVIEW_COUNTS,
         ...worstCase.waiting,
       });
-      await expectSettingsScreensFit(page, {...worstCase, name: 'worst-case', width, theme});
+      await expectSettingsScreensFit(page, {...worstCase, name: 'worst-case', width});
       expect(errors).toEqual([]);
     });
   }
@@ -384,18 +370,11 @@ test.describe('against worst-case replies', () => {
     lastSeenAt: '2026-01-01T00:00:00.000Z',
   }));
 
-  for (const {width, theme} of [
-    {width: 1440, theme: 'light'},
-    {width: 1440, theme: 'dark'},
-    {width: 390, theme: 'light'},
-    {width: 320, theme: 'light'},
-    {width: 320, theme: 'dark'},
-  ] as const) {
-    test(`Login and security, its password form and a device's confirmation fit long devices at ${width}px in ${theme} at 150% text`, async ({
+  for (const width of WIDTHS) {
+    test(`Login and security, its password form and a device's confirmation fit long devices at ${width}px at 150% text`, async ({
       page,
     }) => {
       await page.setViewportSize({width, height: 900});
-      await storeTheme(page, theme);
       await mockApi<Account>(page, '**/accounts/me', {
         ...worstCase.account,
         twoFactorEnabled: true,
@@ -405,14 +384,13 @@ test.describe('against worst-case replies', () => {
       await mockApi<PendingEmailChange>(page, '**/auth/change-email', {pending: null});
       const settings = settingsDialog(page).root;
       await page.goto('/settings/login');
-      await expectTheme(page, theme);
       const devices = settings.getByRole('region', {name: 'Logged-in devices'});
       await expect(devices.getByRole('listitem')).toHaveCount(2);
       await page.evaluate(() => document.fonts.ready);
 
       await atLargeText(page, async () => {
         await animationsSettled(settings);
-        await capture(page, `security-${theme}-${width}`);
+        await capture(page, `security-${width}`);
         await expectSettingsFits(settings);
         await expectNoHorizontalOverflow(page);
         expect.soft(await overflowing(devices, 'li > span, li > span > span')).toEqual([]);
@@ -425,7 +403,7 @@ test.describe('against worst-case replies', () => {
         const form = page.getByRole('dialog', {name: 'Change password', exact: true});
         await expect(form).toBeVisible();
         await animationsSettled(form);
-        await capture(page, `password-form-${theme}-${width}`);
+        await capture(page, `password-form-${width}`);
         await expectSettingsFits(form);
         expect.soft(await smallTargetsOnPhone(form, width)).toEqual([]);
         await form.getByRole('button', {name: 'Close', exact: true}).click();
@@ -435,7 +413,7 @@ test.describe('against worst-case replies', () => {
         const over = page.getByRole('alertdialog', {name: /^Log out /});
         await expect(over).toContainText(worstSessions[1].ip);
         await animationsSettled(over);
-        await capture(page, `device-confirmation-${theme}-${width}`);
+        await capture(page, `device-confirmation-${width}`);
         const box = await boxOf(over);
         expect(box.x).toBeGreaterThanOrEqual(0);
         expect(box.x + box.width).toBeLessThanOrEqual(width);
@@ -487,18 +465,11 @@ test.describe('against worst-case replies', () => {
     expiresAt: '2027-01-02T12:00:00.000Z',
   };
 
-  for (const {width, theme} of [
-    {width: 1440, theme: 'light'},
-    {width: 1440, theme: 'dark'},
-    {width: 390, theme: 'light'},
-    {width: 320, theme: 'light'},
-    {width: 320, theme: 'dark'},
-  ] as const) {
-    test(`Your data and Connected apps, the new token form and a token's confirmation fit long names at ${width}px in ${theme} at 150% text`, async ({
+  for (const width of WIDTHS) {
+    test(`Your data and Connected apps, the new token form and a token's confirmation fit long names at ${width}px at 150% text`, async ({
       page,
     }) => {
       await page.setViewportSize({width, height: 900});
-      await storeTheme(page, theme);
       await mockApi<Account>(page, '**/accounts/me', worstCase.account);
       await mockBankConnections(page, [IMPORTED_FILES]);
       await mockApi<BankImportList>(page, `${API_URL}/bank-imports`, {
@@ -517,13 +488,12 @@ test.describe('against worst-case replies', () => {
       const settings = settingsDialog(page).root;
 
       await page.goto('/settings/data');
-      await expectTheme(page, theme);
       await expect(settings.getByRole('button', {name: /98,765/})).toHaveCount(7);
       await expect(settingsDialog(page).exportState).toHaveText('Your file is ready');
       await page.evaluate(() => document.fonts.ready);
       await atLargeText(page, async () => {
         await animationsSettled(settings);
-        await capture(page, `data-${theme}-${width}`);
+        await capture(page, `data-${width}`);
         await expectSettingsFits(settings);
         await expectNoHorizontalOverflow(page);
         expect.soft(await smallTargetsOnPhone(settings, width)).toEqual([]);
@@ -534,7 +504,7 @@ test.describe('against worst-case replies', () => {
       await expect(tokens.getByRole('listitem')).toHaveCount(1);
       await atLargeText(page, async () => {
         await animationsSettled(settings);
-        await capture(page, `integrations-${theme}-${width}`);
+        await capture(page, `integrations-${width}`);
         await expectSettingsFits(settings);
         expect.soft(await smallTargetsOnPhone(settings, width)).toEqual([]);
 
@@ -542,7 +512,7 @@ test.describe('against worst-case replies', () => {
         const form = page.getByRole('dialog', {name: 'New access token', exact: true});
         await expect(form).toBeVisible();
         await animationsSettled(form);
-        await capture(page, `new-token-form-${theme}-${width}`);
+        await capture(page, `new-token-form-${width}`);
         await expectSettingsFits(form);
         expect.soft(await smallTargetsOnPhone(form, width)).toEqual([]);
         await form.getByRole('button', {name: 'Close', exact: true}).click();
@@ -552,7 +522,7 @@ test.describe('against worst-case replies', () => {
         const over = page.getByRole('alertdialog', {name: /^Delete .*\?$/});
         await expect(over).toContainText(worstToken.prefix);
         await animationsSettled(over);
-        await capture(page, `token-confirmation-${theme}-${width}`);
+        await capture(page, `token-confirmation-${width}`);
         const box = await boxOf(over);
         expect(box.x).toBeGreaterThanOrEqual(0);
         expect(box.x + box.width).toBeLessThanOrEqual(width);
@@ -563,7 +533,7 @@ test.describe('against worst-case replies', () => {
 
         await settings.getByRole('button', {name: 'Connect an AI tool', exact: true}).click();
         await expect(settings.getByRole('figure', {name: 'Server URL'})).toBeVisible();
-        await capture(page, `connect-steps-${theme}-${width}`);
+        await capture(page, `connect-steps-${width}`);
         await expectSettingsFits(settings);
         expect.soft(await smallTargetsOnPhone(settings, width)).toEqual([]);
       });

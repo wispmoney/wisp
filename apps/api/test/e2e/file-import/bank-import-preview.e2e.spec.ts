@@ -146,7 +146,7 @@ describe('Bank import preview', () => {
 					alias: 'Example current account',
 					details: null,
 					cashAccountType: null,
-					maskedIdentifier: null,
+					maskedIdentifier: 'NL** **** **** 4300',
 					currency: 'EUR',
 					bankName: 'Example Bank',
 					imported: true,

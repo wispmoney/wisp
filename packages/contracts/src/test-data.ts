@@ -142,8 +142,6 @@ const testBankAccountInputSchema = z.object({
 	/** The bank the owner picked for a statement-file account; only with `statementFiles`. */
 	bankName: optionalText(255),
 	iban: optionalText(34),
-	/** The account number as the bank shows it with most digits hidden, such as `NL** **** **** 4300`. */
-	maskedIdentifier: optionalText(255),
 	/** False for an account the bank no longer reports. */
 	isActive: nullAsMissing(z.boolean()),
 	/**

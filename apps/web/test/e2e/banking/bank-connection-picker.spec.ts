@@ -20,7 +20,7 @@ import {
   routeBankConnectionsApi,
   stackSetting,
 } from '../../utils/api-mocks';
-import {expectBankConnectionLine} from '../../utils/bank-connections';
+import {bankLogoPath, expectBankConnectionLine} from '../../utils/bank-connections';
 import {
   animationsSettled,
   atDoubleText,
@@ -41,12 +41,6 @@ import {countAfterToasts} from '../../utils/toasts';
 
 const AUTHORIZATION_URL = 'https://auth.example.test/consent';
 
-/** Enable Banking: ships bank logos as wide wordmarks. */
-const wordmark = (text: string) =>
-  `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 100"><text x="0" y="76" font-family="Arial" font-size="80" font-weight="700" fill="#1d3b8f">${text}</text></svg>`,
-  )}`;
-
 const NARROW_LOGO =
   '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="100"><rect width="40" height="100" fill="#00145a"/></svg>';
 
@@ -54,10 +48,13 @@ const BANKS: BankConnectionAspsp[] = [
   {
     name: 'Example Bank',
     country: 'NL',
-    logoUrl: wordmark('EXAMPLE'),
     logo: {metadataUrl: '/bank-connections/aspsps/logos/NL/example'},
   },
-  {name: 'Example Savings Bank', country: 'NL', logoUrl: wordmark('SAVINGS')},
+  {
+    name: 'Example Savings Bank',
+    country: 'NL',
+    logo: {metadataUrl: bankLogoPath('Example Savings Bank', 'NL')},
+  },
   {name: 'Örnsköld Example Bank', country: 'NL'},
   ...Array.from({length: 12}, (_, index) => ({
     name: `Example Regional Bank ${index + 1}`,
@@ -67,7 +64,7 @@ const BANKS: BankConnectionAspsp[] = [
   {
     name: 'Esimerkki Pankki',
     country: 'FI',
-    logoUrl: `data:image/svg+xml,${encodeURIComponent(NARROW_LOGO)}`,
+    logo: {metadataUrl: bankLogoPath('Esimerkki Pankki', 'FI')},
   },
   {name: 'Demo Pankki', country: 'FI'},
   {name: 'Beispielbank', country: 'DE'},
@@ -81,12 +78,11 @@ const BROKEN_LOGO_URL = 'https://logos.example.test/missing-wordmark.png';
 
 const WORST_CASE_BANKS: BankConnectionAspsp[] = [
   {name: LONG_NAME, country: 'DE'},
-  {name: UNBROKEN_NAME, country: 'DE', logoUrl: wordmark('VOLKSBANKBEISPIEL')},
+  {name: UNBROKEN_NAME, country: 'DE', logo: {metadataUrl: bankLogoPath(UNBROKEN_NAME, 'DE')}},
   {name: 'Q', country: 'DE'},
   {
     name: 'Broken Logo Example Bank',
     country: 'DE',
-    logoUrl: BROKEN_LOGO_URL,
     logo: {metadataUrl: '/bank-connections/aspsps/logos/DE/broken'},
   },
   ...Array.from({length: 246}, (_, index) => ({
@@ -100,7 +96,6 @@ const WORST_CASE_BANKS: BankConnectionAspsp[] = [
   {
     name: 'Example Bank',
     country: 'NL',
-    logoUrl: wordmark('EXAMPLE'),
     logo: {metadataUrl: '/bank-connections/aspsps/logos/NL/example'},
   },
 ];
@@ -115,14 +110,11 @@ async function connectedIn(bankData: BankData, countries: string[]) {
 async function mockPickerPage(page: Page, {banks = BANKS}: {banks?: BankConnectionAspsp[]} = {}) {
   await page.emulateMedia({reducedMotion: 'reduce'});
   await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', banks);
-  await mockApi<BankLogo>(page, '**/bank-connections/aspsps/logos/*/region-*', {
+  await mockApi<BankLogo>(page, '**/bank-connections/aspsps/logos/**', {
     url: '/example-bank-light.svg',
   });
   await mockApi<BankLogo>(page, '**/bank-connections/aspsps/logos/DE/broken', {
     url: BROKEN_LOGO_URL,
-  });
-  await mockApi<BankLogo>(page, '**/bank-connections/aspsps/logos/NL/example', {
-    url: '/example-bank-light.svg',
   });
   await bankProvider(page, '**/example-bank-light.svg', (route) =>
     route.fulfill({status: 200, contentType: 'image/svg+xml', body: NARROW_LOGO}),

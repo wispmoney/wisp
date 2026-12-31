@@ -47,8 +47,12 @@ export class EmailUtils {
 		);
 		if (!email) return undefined;
 
-		const fullEmail = await fetch(`${apiUrl}/api/v1/message/${email.ID}`);
-		return (await fullEmail.json()) as MailpitMessageSummaryResponse;
+		return this.wholeEmail(email, apiUrl);
+	}
+
+	static async wholeEmail(message: {ID: string}, apiUrl: string) {
+		const res = await fetch(`${apiUrl}/api/v1/message/${message.ID}`);
+		return (await res.json()) as MailpitMessageSummaryResponse;
 	}
 
 	static async findEmailsByRecipient(recipientEmail: string, apiUrl: string) {

@@ -5,6 +5,7 @@ import type {
   BankAccountJoinCandidate,
   BankConnectionAspsp,
   BankConnectionAuthorizationResponse,
+  BankLogo,
   BankSyncRun,
   BankTransactionReviewCounts,
   ClosedTaskList,
@@ -37,6 +38,7 @@ import {
   mockEmptyHome,
 } from './api-mocks';
 import {themeColour} from './panel-chart';
+import {exampleNlIban} from './statement-files';
 
 const BANK_CONNECTION_LINE =
   "Bank connection by Enable Banking Oy, an account information service provider registered with the Finnish Financial Supervisory Authority. Wisp can only read your accounts. It can't move money.";
@@ -66,7 +68,7 @@ export async function mockConnect(
       await bankData({
         bankName: CONNECTING_BANK.name,
         syncStatus: 'SUCCEEDED',
-        accounts: [{name: 'Example Holder', maskedIdentifier: '****4300'}],
+        accounts: [{name: 'Example Holder', iban: exampleNlIban(4300)}],
       });
     return fulfillRedirect(route, new URL(`/accounts?result=${answer}`, baseURL).toString());
   });
@@ -174,11 +176,24 @@ export async function keepConnectingBank(page: Page, bank: {name: string; countr
   );
 }
 
+export const bankLogoPath = (name: string, country: string) =>
+  `/bank-connections/aspsps/logos/${country}/${Buffer.from(name).toString('base64url')}`;
+
 const MONOCHROME_LOGO_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 40"><rect x="8" y="8" width="144" height="24" fill="#000"/></svg>';
 
-export async function mockBankLogos(page: Page, banks: BankConnectionAspsp[]) {
-  await mockApi<BankConnectionAspsp[]>(page, `${API_URL}/bank-connections/aspsps`, banks);
+export async function mockBankLogos(
+  page: Page,
+  banks: {name: string; country: string; logoUrl: string}[],
+) {
+  const listed = banks.map(({name, country}) => ({
+    name,
+    country,
+    logo: {metadataUrl: bankLogoPath(name, country)},
+  }));
+  await mockApi<BankConnectionAspsp[]>(page, `${API_URL}/bank-connections/aspsps`, listed);
+  for (const {name, country, logoUrl} of banks)
+    await mockApi<BankLogo>(page, `${API_URL}${bankLogoPath(name, country)}`, {url: logoUrl});
   await bankProvider(page, 'https://enablebanking.com/brands/NL/**', (route) =>
     route.fulfill({
       status: 200,

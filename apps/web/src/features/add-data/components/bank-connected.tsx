@@ -1,4 +1,9 @@
-import type {BankConnection, BankSyncStatus} from '@wisp/contracts';
+import {
+  type BankConnection,
+  type BankSyncStatus,
+  lastDigits,
+  realAccountNames,
+} from '@wisp/contracts';
 import {Check, CircleAlert, Clock3, LoaderCircle} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 
@@ -10,12 +15,7 @@ import {RowBones} from '@/components/core/row-bones';
 import {StepAction} from '@/components/core/step-form';
 import {StepPage} from '@/components/core/step-page';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
-import {
-  accountNames,
-  besideName,
-  lastDigits,
-  realAccountNames,
-} from '@/features/banking/utils/bank-account-name';
+import {accountNames, besideName} from '@/features/banking/utils/bank-account-name';
 import {newestSyncedConnection} from '@/features/banking/utils/bank-sync-status';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';

@@ -369,39 +369,40 @@ test.describe('notes and tags', () => {
     });
   });
 
-  for (const colorScheme of ['light', 'dark'] as const) {
-    const openTagsStep = async (
-      page: Page,
-      bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
-    ) => {
-      await addPayments(bankData);
-      const longest = 'W'.repeat(TAG_NAME_MAX_LENGTH);
-      const created = await Promise.all(
-        [longest, 'Example trip'].map((name) =>
-          page.request.post(`${API_URL}/tags`, {
-            data: {name} satisfies TagSaveRequest,
-            headers: APP_ORIGIN_HEADERS,
-          }),
-        ),
-      );
-      const statuses = created.map((response) => response.status());
-      await storeTheme(page, colorScheme);
-      await page.setViewportSize({width: 320, height: 640});
-      await page.goto('/transactions');
-      await expectTheme(page, colorScheme);
+  const openTagsStep = async (
+    page: Page,
+    bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
+    theme: 'light' | 'dark' = 'light',
+  ) => {
+    await addPayments(bankData);
+    const longest = 'W'.repeat(TAG_NAME_MAX_LENGTH);
+    const created = await Promise.all(
+      [longest, 'Example trip'].map((name) =>
+        page.request.post(`${API_URL}/tags`, {
+          data: {name} satisfies TagSaveRequest,
+          headers: APP_ORIGIN_HEADERS,
+        }),
+      ),
+    );
+    const statuses = created.map((response) => response.status());
+    await storeTheme(page, theme);
+    await page.setViewportSize({width: 320, height: 640});
+    await page.goto('/transactions');
+    await expectTheme(page, theme);
 
-      await rowButton(page, 'Example Railways').click();
-      const details = transactionDetails(page);
-      await details.tags.click();
-      await expect(details.step).toHaveText('Tags');
-      return {statuses, longest, details};
-    };
+    await rowButton(page, 'Example Railways').click();
+    const details = transactionDetails(page);
+    await details.tags.click();
+    await expect(details.step).toHaveText('Tags');
+    return {statuses, longest, details};
+  };
 
-    test(`the Tags step on a 320 px phone in ${colorScheme} fits the longest tag and a new one without sideways scroll`, async ({
+  for (const theme of ['light', 'dark'] as const)
+    test(`the Tags step on a 320 px phone in ${theme} fits the longest tag and a new one without sideways scroll`, async ({
       page,
       bankData,
     }) => {
-      const {statuses, longest, details} = await openTagsStep(page, bankData);
+      const {statuses, longest, details} = await openTagsStep(page, bankData, theme);
       expect(statuses).toEqual([201, 201]);
       await animationsSettled(details.root);
       await expect(details.findTag).not.toBeFocused();
@@ -416,67 +417,66 @@ test.describe('notes and tags', () => {
       await expectAccessible(page);
     });
 
-    test(`tags a row from its sheet on a 320 px phone in ${colorScheme} in one save, and the row says it has a note and tags`, async ({
+  test('tags a row from its sheet on a 320 px phone in one save, and the row says it has a note and tags', async ({
+    page,
+    bankData,
+  }) => {
+    const {statuses, longest, details} = await openTagsStep(page, bankData);
+    expect(statuses).toEqual([201, 201]);
+    const saves = recordTagSaves(page);
+    await details.findTag.fill(LONG_TAG);
+    await details.button(`Add "${LONG_TAG}"`).click();
+    await expect(details.option(LONG_TAG)).toHaveAttribute('aria-selected', 'true');
+    await details.findTag.fill('');
+    for (const name of [longest, 'Example trip']) await details.option(name).click();
+    expect(saves).toEqual([]);
+    await details.button('Save tags').click();
+    await expect(details.step).toHaveText('Transaction');
+    for (const name of [LONG_TAG, longest, 'Example trip'])
+      await expect(details.tags).toContainText(name);
+    await expect.poll(() => saves).toEqual(['sent', 'finished']);
+    await saveNote(
       page,
-      bankData,
-    }) => {
-      const {statuses, longest, details} = await openTagsStep(page, bankData);
-      expect(statuses).toEqual([201, 201]);
-      const saves = recordTagSaves(page);
-      await details.findTag.fill(LONG_TAG);
-      await details.button(`Add "${LONG_TAG}"`).click();
-      await expect(details.option(LONG_TAG)).toHaveAttribute('aria-selected', 'true');
-      await details.findTag.fill('');
-      for (const name of [longest, 'Example trip']) await details.option(name).click();
-      expect(saves).toEqual([]);
-      await details.button('Save tags').click();
-      await expect(details.step).toHaveText('Transaction');
-      for (const name of [LONG_TAG, longest, 'Example trip'])
-        await expect(details.tags).toContainText(name);
-      await expect.poll(() => saves).toEqual(['sent', 'finished']);
-      await saveNote(
-        page,
-        'Return ticket for the Example Conference, second class, with a seat by the window and a bicycle, to be paid back by the organisers, booked with a long reference',
-      );
-      const icon = await boxOf(details.note.locator('svg'));
-      const text = await boxOf(details.note.getByText('Return ticket'));
-      expect(text.x - (icon.x + icon.width)).toBeGreaterThan(4);
-      await expectNoHorizontalOverflow(page);
-      const box = (await details.tags.boundingBox())!;
-      expect(box.x + box.width).toBeLessThanOrEqual(320);
+      'Return ticket for the Example Conference, second class, with a seat by the window and a bicycle, to be paid back by the organisers, booked with a long reference',
+    );
+    const icon = await boxOf(details.note.locator('svg'));
+    const text = await boxOf(details.note.getByText('Return ticket'));
+    expect(text.x - (icon.x + icon.width)).toBeGreaterThan(4);
+    await expectNoHorizontalOverflow(page);
+    const box = (await details.tags.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
 
-      await details.close.click();
-      await expect(details.root).toBeHidden();
-      await expect(rowButton(page, 'Example Railways')).toHaveAccessibleName(
-        new RegExp(`, note: Return ticket .* bicycle, to…, tagged ${LONG_TAG}`),
-      );
-      const row = transactionRow(page, 'Example Railways');
-      await expect(row.line.locator('[data-sign=note] svg')).toBeVisible();
-      await expect(row.line.locator('[data-sign=tags]')).toHaveText('3');
-      await expect(
-        transactionList(page).rows.filter({
-          has: page.getByRole('button', {name: /, (note:|tagged)/}),
-        }),
-      ).toHaveCount(1);
-      await expectNoHorizontalOverflow(page);
-    });
+    await details.close.click();
+    await expect(details.root).toBeHidden();
+    await expect(rowButton(page, 'Example Railways')).toHaveAccessibleName(
+      new RegExp(`, note: Return ticket .* bicycle, to…, tagged ${LONG_TAG}`),
+    );
+    const row = transactionRow(page, 'Example Railways');
+    await expect(row.line.locator('[data-sign=note] svg')).toBeVisible();
+    await expect(row.line.locator('[data-sign=tags]')).toHaveText('3');
+    await expect(
+      transactionList(page).rows.filter({
+        has: page.getByRole('button', {name: /, (note:|tagged)/}),
+      }),
+    ).toHaveCount(1);
+    await expectNoHorizontalOverflow(page);
+  });
 
-    test(`Escape in the Tags step on a 320 px phone in ${colorScheme} clears the search, then goes back to the transaction without saving`, async ({
-      page,
-      bankData,
-    }) => {
-      const {statuses, details} = await openTagsStep(page, bankData);
-      expect(statuses).toEqual([201, 201]);
-      const saves = recordTagSaves(page);
-      await details.option('Example trip').click();
-      await animationsSettled(details.root);
-      await details.findTag.fill('trip');
-      await expectEscapeClears(details.findTag);
-      await expect(details.step).toHaveText('Tags');
-      await page.keyboard.press('Escape');
-      await expect(details.step).toHaveText('Transaction');
-      await expect(details.tags).toHaveText('TagsAdd tag');
-      expect(saves).toEqual([]);
-    });
-  }
+  test('Escape in the Tags step on a 320 px phone clears the search, then goes back to the transaction without saving', async ({
+    page,
+    bankData,
+  }) => {
+    const {statuses, details} = await openTagsStep(page, bankData);
+    expect(statuses).toEqual([201, 201]);
+    const saves = recordTagSaves(page);
+    await details.option('Example trip').click();
+    await animationsSettled(details.root);
+    await details.findTag.fill('trip');
+    await expectEscapeClears(details.findTag);
+    await expect(details.step).toHaveText('Tags');
+    await page.keyboard.press('Escape');
+    await expect(details.step).toHaveText('Transaction');
+    await expect(details.tags).toHaveText('TagsAdd tag');
+    expect(saves).toEqual([]);
+  });
 });

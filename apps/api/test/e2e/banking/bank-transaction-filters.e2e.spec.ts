@@ -66,12 +66,6 @@ describe('Bank transaction filters', () => {
 		});
 		expect(descriptions(await list(agent, {filter: {bankAccountIds, search: 'groceries'}}))).toEqual(['Groceries']);
 
-		const fromOlderClient = await list(agent, {
-			filter: {bookingDate: days, bankAccountIds},
-			sort: {by: 'bookingDate', order: 'DESC'},
-		});
-		expect(descriptions(fromOlderClient)).toEqual(['Coffee shop']);
-
 		const abroad = bankRow('2026-08-25', '-12.50', {
 			description: 'Example foreign shop',
 			currency: 'USD',
@@ -350,7 +344,7 @@ describe('Bank transaction filters', () => {
 			cashFlowTreatment: BANK_TRANSACTION_CASH_FLOW_TREATMENTS.INTERNAL,
 		};
 
-		const exchanges = await list(agent, {'filter[financialEventTypes][]': 'CURRENCY_EXCHANGE'});
+		const exchanges = await list(agent, {'filter[cashFlows][]': 'CURRENCY_EXCHANGE'});
 		expect(exchanges.total).toBe(2);
 		expect(exchanges.transactions).toEqual(
 			expect.arrayContaining([
@@ -444,7 +438,7 @@ describe('Bank transaction filters', () => {
 		);
 	});
 
-	it('filters the list, its totals and its day totals by the amount in the reporting currency', async () => {
+	it('filters the list, its totals and its day totals by the amount in the reporting currency, ignoring filter names it does not know', async () => {
 		const may = (day: number) => `2026-05-${String(day).padStart(2, '0')}`;
 		const {agent, bankData} = await ownerWith(
 			bankRow(may(1), '-5.00'),
@@ -464,10 +458,11 @@ describe('Bank transaction filters', () => {
 		const between = {min: '10', max: '70'};
 		expect(await idsFor(between)).toEqual(sorted(ten, fifty, converted));
 
-		const totals = await agent
-			.get(TOTALS)
-			.query({filter: {amount: between}})
-			.expect(200);
+		const withUnknownNames = {serch: 'Example Shop', amount: {...between, minimum: '100'}};
+		const listed = await list(agent, {filter: withUnknownNames, pagination: {pageSize: 100}});
+		expect(listed.transactions.map(({id}) => id).sort()).toEqual(sorted(ten, fifty, converted));
+
+		const totals = await agent.get(TOTALS).query({filter: withUnknownNames}).expect(200);
 		expect(totals.body).toMatchObject({
 			count: 3,
 			spending: '130.00',
@@ -494,7 +489,6 @@ describe('Bank transaction filters', () => {
 		['a negative page index', {'pagination[pageIndex]': '-1'}, 400],
 		['zero page size', {'pagination[pageSize]': '0'}, 400],
 		['a page size not in the allowed options', {'pagination[pageSize]': '11'}, 400],
-		['the older name of the date sort', {'sort[by]': 'bookingDate', 'sort[order]': 'ASC'}, 200],
 		['an unsupported sort field', {'sort[by]': 'postedDate'}, 400],
 		['an unsupported sort order', {'sort[order]': 'DOWN'}, 400],
 		['a search of 1000 characters written with two UTF-16 units each', {'filter[search]': '😀'.repeat(1000)}, 200],
@@ -510,14 +504,12 @@ describe('Bank transaction filters', () => {
 		['a malformed bank account ID', {'filter[bankAccountIds][]': 'not-a-uuid'}],
 		['an unsupported category', {'filter[categories][]': 'NOT_A_CATEGORY'}],
 		['an unsupported categorization source', {'filter[categorySources][]': 'RULE'}],
-		['an unsupported financial event', {'filter[financialEventTypes][]': 'TRANSFER'}],
 		['an unsupported cash flow', {'filter[cashFlows][]': 'EXPENSE'}],
 		['an unsupported base amount state', {'filter[baseAmount]': 'ANY'}],
 		['an unsupported categorization status', {'filter[categoryStatuses][]': 'PENDING'}],
 		['a negative amount', {'filter[amount][min]': '-1'}],
 		['an amount that is not a number', {'filter[amount][max]': 'ten'}],
 		['a lowest amount above the highest', {'filter[amount][min]': '100', 'filter[amount][max]': '10'}],
-		['an invalid date in the older date name', {'filter[bookingDate][to]': '2026-02-30'}],
 		['a date before the year 100', {'filter[date][from]': '0099-12-31'}],
 		['a malformed recurring series key', {'filter[recurringSeriesKey]': 'F'.repeat(32)}],
 		['a malformed merchant group', {'filter[merchantGroup]': 'x_1'}],

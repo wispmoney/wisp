@@ -1,7 +1,6 @@
 import type {Page} from '@playwright/test';
 import type {
   BankConnection,
-  BankLogo,
   ReportingCurrencyUpdateRequest,
   TestBankAccountInput,
   TestBankDataRequest,
@@ -25,7 +24,6 @@ import {
   fulfillError,
   fulfillJson,
   loseConnection,
-  mockApi,
   mockBankRefresh,
   rateLimited,
   routeBankConnectionsApi,
@@ -43,6 +41,7 @@ import {
 } from '../../utils/layout';
 import {coloursIn} from '../../utils/pixels';
 import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
+import {exampleNlIban} from '../../utils/statement-files';
 import {countAfterToasts} from '../../utils/toasts';
 
 const BANK = 'Example Bank';
@@ -54,13 +53,13 @@ const shortDay = (daysAgo: number) => shortDate(day(daysAgo));
 const checking: TestBankAccountInput = {
   name: 'Example Checking',
   cashAccountType: 'CACC',
-  maskedIdentifier: 'NL** **** **** 1234',
+  iban: exampleNlIban(1234),
   balance: '1234.56',
 };
 const savings: TestBankAccountInput = {
   name: 'Example Savings',
   cashAccountType: 'SVGS',
-  maskedIdentifier: 'NL** **** **** 5678',
+  iban: exampleNlIban(5678),
   balance: '100.44',
 };
 
@@ -71,7 +70,6 @@ type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
 async function dailySpending(page: Page, bankData: BankData) {
   await mockBankRefresh(page);
   await mockBankLogos(page, [{name: BANK, country: 'NL', logoUrl: LOGO_URL}]);
-  await mockApi<BankLogo>(page, `${API_URL}/bank-connections/aspsps/logos/**`, {url: LOGO_URL});
   const {bankAccounts} = await bankData({
     bankName: BANK,
     syncedAt: new Date(Date.now() - 35 * DAY).toISOString(),

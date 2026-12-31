@@ -1,4 +1,4 @@
-import {createFileRoute, stripSearchParams} from '@tanstack/react-router';
+import {createFileRoute} from '@tanstack/react-router';
 
 import {preloadDetails} from '@/components/shell/details/details-code';
 import {readBankTransactionSearch} from '@/features/banking/utils/transaction-address';
@@ -10,9 +10,6 @@ export const Route = createFileRoute('/transactions/')({
   head: pageHead('Transactions'),
   component: TransactionsRoute,
   validateSearch: readBankTransactionSearch,
-  search: {
-    middlewares: [stripSearchParams(['pageIndex', 'pageSize', 'needsAttention'] as never)],
-  },
   beforeLoad: ({context, location}) => {
     handleAuthenticatedRedirect(context, location);
   },

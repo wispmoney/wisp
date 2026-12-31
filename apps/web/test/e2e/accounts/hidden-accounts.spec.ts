@@ -11,18 +11,19 @@ import {
 import {animationsSettled, boxOf, pageScroller, wheelIntoView, wheelPage} from '../../utils/layout';
 import {reconnect} from '../../utils/requests';
 import {sent} from '../../utils/sent-requests';
+import {exampleNlIban} from '../../utils/statement-files';
 
 const BANK = 'Example Bank';
 const checking: TestBankAccountInput = {
   name: 'Example Checking',
   cashAccountType: 'CACC',
-  maskedIdentifier: 'NL** **** **** 1234',
+  iban: exampleNlIban(1234),
   balance: '1234.56',
 };
 const savings: TestBankAccountInput = {
   name: 'Example Savings',
   cashAccountType: 'SVGS',
-  maskedIdentifier: 'NL** **** **** 5678',
+  iban: exampleNlIban(5678),
   balance: '100.44',
 };
 

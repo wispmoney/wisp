@@ -98,6 +98,7 @@ import {PictureChoices} from './picture-choices';
 import {PinnedParts} from './pinned-parts';
 import {RecurringParts} from './recurring-parts';
 import {ReportParts} from './report-parts';
+import {SAMPLE_BANK_LOGO} from './sample-logos';
 import {FadedLists, ScrolledList} from './scrolled-list';
 import {SharedRows} from './shared-rows';
 import {SignParts} from './sign-parts';
@@ -185,9 +186,6 @@ function FloatingBarDemo() {
     </>
   );
 }
-
-const BANK_LOGO =
-  'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 40"><rect width="160" height="40"/></svg>';
 
 const COLOURS = [
   'ink',
@@ -2123,10 +2121,10 @@ export function Catalogue() {
                 <BankMark name='Wide Mwsample' />
               </span>
               <span data-sample='bank-mark-logo'>
-                <BankMark name='Example Bank' artwork={{logoUrl: BANK_LOGO}} />
+                <BankMark name='Example Bank' artwork={{logo: SAMPLE_BANK_LOGO}} />
               </span>
               <span data-sample='bank-mark-row'>
-                <BankMark size='row' name='Example Bank' artwork={{logoUrl: BANK_LOGO}} />
+                <BankMark size='row' name='Example Bank' artwork={{logo: SAMPLE_BANK_LOGO}} />
               </span>
               <span data-sample='bank-mark-unnamed'>
                 <BankMark name={null} />

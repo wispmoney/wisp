@@ -10,7 +10,7 @@ import type {
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {API_URL, addDataPage, expect, statementImport, test} from '../../fixtures';
 import {holdRequests, mockApi, mockBankConnections} from '../../utils/api-mocks';
-import {routeMockedBankApp} from '../../utils/bank-connections';
+import {bankLogoPath, routeMockedBankApp} from '../../utils/bank-connections';
 import {
   TODAY,
   created,
@@ -27,6 +27,7 @@ import {
   EXAMPLE_IBAN,
   OTHER_IBAN,
   camt053,
+  exampleNlIban,
   importStatements,
   nameBank,
   rabobankCardExport,
@@ -57,7 +58,7 @@ const CARD_EXPORT = statementFile(
 const holder = (account: TestBankAccountInput = {}): TestBankAccountInput => ({
   name: 'Example Holder',
   cashAccountType: 'CACC',
-  maskedIdentifier: 'NL** **** **** 4300',
+  iban: exampleNlIban(4300),
   transactions: [
     {amount: '-80.00', bookingDate: '2026-03-01', description: 'Example Market'},
     {amount: '-90.00', bookingDate: '2026-03-31', description: 'Example Market'},
@@ -111,7 +112,7 @@ test.describe('which account a statement is', () => {
         {
           ...savingsName,
           cashAccountType: 'SVGS',
-          maskedIdentifier: 'NL** **** **** 1234',
+          iban: exampleNlIban(1234),
         },
       ],
     });
@@ -187,7 +188,7 @@ test.describe('which account a statement is', () => {
   }) => {
     await mockApi<BankLogo>(page, '**/bank-connections/aspsps/logos/**', {url: LOGO});
     await mockApi<BankConnectionAspsp[]>(page, `${API_URL}/bank-connections/aspsps`, [
-      {name: 'Commerzbank', country: 'DE', logoUrl: LOGO},
+      {name: 'Commerzbank', country: 'DE', logo: {metadataUrl: bankLogoPath('Commerzbank', 'DE')}},
     ]);
     const {files, question} = await askWhichAccount(page, bankData);
     await expect(

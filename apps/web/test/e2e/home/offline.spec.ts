@@ -1,7 +1,5 @@
 import type {BrowserContext, Page, Route} from '@playwright/test';
 import type {
-  BankConnectionAspsp,
-  BankLogo,
   BankTransactionsResponse,
   ScopedPeriodSpending,
   TestBankDataRequest,
@@ -28,7 +26,8 @@ import {
   toDo,
   transactionList,
 } from '../../fixtures';
-import {fulfillJson, holdRequests, mockApi, worstCaseReply} from '../../utils/api-mocks';
+import {fulfillJson, holdRequests, worstCaseReply} from '../../utils/api-mocks';
+import {bankLogoPath, mockBankLogos} from '../../utils/bank-connections';
 import {nextFrames} from '../../utils/bank-refresh';
 import {skipClock} from '../../utils/clock';
 import {
@@ -50,7 +49,7 @@ type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
 const CACHE_KEY = 'wisp-offline-cache';
 const PADDING = {padding: 'x'.repeat(700_000)};
-const EXAMPLE_BANK_LOGO = `/bank-connections/aspsps/logos/NL/${Buffer.from('Example Bank').toString('base64url')}`;
+const EXAMPLE_BANK_LOGO = bankLogoPath('Example Bank', 'NL');
 type SavedCache = {
   timestamp: number;
   clientState: {queries: {queryKey: unknown[]; state: {dataUpdatedAt: number; data: unknown}}[]};
@@ -84,12 +83,11 @@ const withPurchases = () => {
   return data;
 };
 
-async function mockBankLogos(page: Page) {
-  await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', [
+async function mockExampleLogos(page: Page) {
+  await mockBankLogos(page, [
     {name: 'Example Bank', country: 'NL', logoUrl: LOGO_URL},
     {name: 'Other Bank', country: 'FI', logoUrl: LOGO_URL},
   ]);
-  await mockApi<BankLogo>(page, `**${EXAMPLE_BANK_LOGO}`, {url: LOGO_URL});
 }
 
 async function openSavedHome(page: Page) {
@@ -131,7 +129,7 @@ test.describe('saved Home', () => {
   }) => {
     await bankData(withPurchases());
     await page.clock.install({time: HOME_NOW});
-    await mockBankLogos(page);
+    await mockExampleLogos(page);
     await openSavedHome(page);
     await page
       .getByRole('navigation', {name: 'Primary'})
@@ -264,7 +262,7 @@ test.describe('saved Home', () => {
   }) => {
     await bankData(withPurchases());
     await page.clock.install({time: HOME_NOW});
-    await mockBankLogos(page);
+    await mockExampleLogos(page);
     await openSavedHome(page);
     await page
       .getByRole('navigation', {name: 'Primary'})
@@ -309,7 +307,7 @@ test.describe('saved Home', () => {
     test.setTimeout(30000);
     await bankData(withPurchases());
     await page.clock.install({time: HOME_NOW});
-    await mockBankLogos(page);
+    await mockExampleLogos(page);
     for (const url of [
       `${API_URL}/bank-transactions?**`,
       '**/bank-transactions/period-spending?**',
@@ -601,7 +599,7 @@ test('logout removes saved Home data and prevents an offline reload from reopeni
 }) => {
   await bankData(withPurchases());
   await page.clock.install({time: HOME_NOW});
-  await mockBankLogos(page);
+  await mockExampleLogos(page);
   await openSavedHome(page);
   await expect(sidebar(page).navigation).toBeVisible();
   const rowCounts = (): Promise<unknown[]> =>

@@ -14,13 +14,13 @@ The phone comes first: one hand, often ten seconds.
 
 ## Colour
 
-- **Neutrals** are near-white and near-black with a trace of warmth; both themes are finished designs.
+- **Neutrals** are a slightly warm near-white and near-black; both themes are finished designs.
 - **Mulberry** means "you can act on this" or "you are here". It never decorates.
 - **Colour never speaks alone.** Direction, status and selection also have a word, sign or icon; incoming money a plus. Problems never use the spending colour.
 - **Attention colour:** works, but late, old, incomplete or ending soon, and can be acted on. **Negative colour:** refused, failed or expired, destructive actions, amounts gone the wrong way.
 - **Categories** keep one colour and icon everywhere. A logo never replaces the category's name.
 
-Components use the named roles only. A missing role is added there first, for both themes, contrast checked.
+The themes differ in colour only. Components use the named roles; add a missing role for both themes, contrast checked.
 
 ## Type
 
@@ -153,5 +153,5 @@ Tone and which sentences stay: `docs/wording.md` at the repository root.
 
 ## Enforcement
 
-- Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes (`isOneOff`), custom focus rings, own scrolling boxes, components restyled in use and the older typeface and corners. An exception is a disable comment with its reason; for restyling, an entry in `eslint.config.js`.
+- Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes (`isOneOff`), custom focus rings, `dark:` classes, own scrolling boxes, components restyled in use and the older typeface and corners. Exceptions: a disable comment with its reason; for restyling, an entry in `eslint.config.js`.
 - The catalogue: `npm run dev`, then `/catalogue.html` (`?theme=dark`, `?logged-out`, `?section=buttons,tabs`, `?headings` alone).

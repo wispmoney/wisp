@@ -37,11 +37,9 @@ import {
   expectLoaded,
   expectNoHorizontalOverflow,
   expectPhoneTargets,
-  expectTheme,
   gapBetween,
   outside,
   smallTargets,
-  storeTheme,
 } from '../../utils/layout';
 import {openSeries} from '../../utils/upcoming';
 
@@ -49,19 +47,7 @@ test.use({timezoneId: 'Europe/Amsterdam'});
 
 const worstCaseData = () => test.use({storageState: {cookies: [], origins: []}});
 
-const layouts = [
-  {width: 1440, theme: 'light'},
-  {width: 1440, theme: 'dark'},
-  {width: 1280, theme: 'light'},
-  {width: 1024, theme: 'dark'},
-  {width: 768, theme: 'light'},
-  {width: 430, theme: 'dark'},
-  {width: 390, theme: 'light'},
-  {width: 390, theme: 'dark'},
-  {width: 360, theme: 'light'},
-  {width: 320, theme: 'light'},
-  {width: 320, theme: 'dark'},
-] as const;
+const WIDTHS = [1440, 1280, 1024, 768, 430, 390, 360, 320];
 
 const MESSAGE_SPACE = 8;
 const PHONE_HEADER_LINE = 1;
@@ -89,25 +75,23 @@ const homeSections = (page: Page) =>
     .getByRole('region')
     .evaluateAll((all) => all.map((section) => section.getAttribute('aria-label')));
 
-async function openHome(page: Page, width: number, theme: 'light' | 'dark') {
+async function openHome(page: Page, width: number) {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.setViewportSize({width, height: 1000});
-  await storeTheme(page, theme);
   return errors;
 }
 
 const markSize = (width: number) => (width >= WIDE ? 32 : 39);
 
-async function expectHomeFits(page: Page, name: string, width: number, theme: string) {
-  await expectTheme(page, theme as 'light' | 'dark');
+async function expectHomeFits(page: Page, name: string, width: number) {
   await expect(home(page).figure).toBeVisible();
   await expect
     .poll(() => homeSections(page))
     .toEqual(width >= WIDE ? WIDE_SECTIONS : PHONE_SECTIONS);
   await expectLoaded(page);
   await page.evaluate(() => document.fonts.ready);
-  await capturePolish(page, `home-${name}-${theme}-${width}.png`, width >= 640);
+  await capturePolish(page, `home-${name}-${width}.png`, width >= 640);
   await expectNoHorizontalOverflow(page);
   expect.soft(await brokenOnHome(page)).toEqual({amounts: [], outside: []});
   const latest = home(page).section('Latest transactions').getByRole('link').nth(1);
@@ -165,10 +149,10 @@ async function expectStatsShareLine(page: Page) {
   expect.soft(left.icon).toBe(income.icon);
 }
 
-async function expectFitsAtLargeText(page: Page, width: number, theme: string) {
+async function expectFitsAtLargeText(page: Page, width: number) {
   if (![1440, 1024, 768, 390, 320].includes(width)) return;
   await atLargeText(page, async () => {
-    await capturePolish(page, `home-large-text-worst-case-${theme}-${width}.png`, width >= 640);
+    await capturePolish(page, `home-large-text-worst-case-${width}.png`, width >= 640);
     await expectNoHorizontalOverflow(page);
     expect.soft(await brokenOnHome(page), '150% text').toEqual({amounts: [], outside: []});
     await expectAwaitedRow(page);
@@ -198,13 +182,13 @@ const markIn = (row: Locator) =>
 const standsOutOf = (page: Page) =>
   home(page).section('Stands out this month').getByRole('link').first();
 
-for (const {width, theme} of layouts) {
-  test(`Home fits demo data at ${width}px in ${theme}`, async ({page, bankData}) => {
-    const errors = await openHome(page, width, theme);
+for (const width of WIDTHS) {
+  test(`Home fits demo data at ${width}px`, async ({page, bankData}) => {
+    const errors = await openHome(page, width);
     await bankData(standingOutHome());
     await page.clock.setFixedTime(HOME_NOW);
     await page.goto('/');
-    await expectHomeFits(page, 'demo', width, theme);
+    await expectHomeFits(page, 'demo', width);
     await expectStandsOutRow(page, width);
     await expectPhoneTargets(page, width);
     expect(errors).toEqual([]);
@@ -241,9 +225,9 @@ for (const [width, height] of [
 test.describe('with worst-case data', () => {
   worstCaseData();
 
-  for (const {width, theme} of layouts) {
-    test(`Home fits worst-case data at ${width}px in ${theme}`, async ({page}) => {
-      const errors = await openHome(page, width, theme);
+  for (const width of WIDTHS) {
+    test(`Home fits worst-case data at ${width}px`, async ({page}) => {
+      const errors = await openHome(page, width);
       await mockSyntheticHome(page, {
         history: worstCase(),
         connections: worstConnections(),
@@ -258,9 +242,9 @@ test.describe('with worst-case data', () => {
       await mockApi<ScopedStandsOut>(page, '**/bank-transactions/stands-out?**', homeStandsOut());
       await mockWorstHome(page);
       await page.goto('/');
-      await expectHomeFits(page, 'worst-case', width, theme);
+      await expectHomeFits(page, 'worst-case', width);
       await expectAwaitedRow(page);
-      await expectFitsAtLargeText(page, width, theme);
+      await expectFitsAtLargeText(page, width);
       await expect(home(page).section('Upcoming').getByRole('listitem')).toHaveCount(3);
       await expect(home(page).section('Stands out this month').getByRole('listitem')).toHaveCount(
         3,
@@ -280,11 +264,11 @@ test.describe('with worst-case data', () => {
     });
   }
 
-  for (const {width, theme} of layouts)
-    test(`Home’s notes about late and out-of-date accounts and missing days fit worst-case names at ${width}px in ${theme}`, async ({
+  for (const width of WIDTHS)
+    test(`Home’s notes about late and out-of-date accounts and missing days fit worst-case names at ${width}px`, async ({
       page,
     }) => {
-      await openHome(page, width, theme);
+      await openHome(page, width);
       await mockSyntheticHome(page, {history: worstCase(), connections: worstConnections()});
       await mockWorstHome(page);
       await page.goto('/');
@@ -412,21 +396,19 @@ async function mockWorstShell(page: Page) {
 const shownBadge = (tab: Locator, {badge}: ShellData) =>
   tab.getByText(badge, {exact: true}).filter({visible: true});
 
-async function openShell(page: Page, data: ShellData, width: number, theme: 'light' | 'dark') {
+async function openShell(page: Page, data: ShellData, width: number) {
   await page.setViewportSize({width, height: 900});
-  await storeTheme(page, theme);
   await page.goto('/accounts');
-  await expectTheme(page, theme);
   await expect(page.getByRole('heading', {name: 'Accounts', level: 1})).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  await capturePolish(page, `shell-${data.name}-${theme}-${width}.png`);
+  await capturePolish(page, `shell-${data.name}-${width}.png`);
   await expect(page.getByText(data.badge, {exact: true}).locator('visible=true')).toBeVisible();
   await expectNoHorizontalOverflow(page);
   return boxOf(page.getByRole('heading', {level: 1}));
 }
 
-async function expectDesktopShell(page: Page, data: ShellData, theme: 'light' | 'dark') {
-  const title = await openShell(page, data, 1440, theme);
+async function expectDesktopShell(page: Page, data: ShellData) {
+  const title = await openShell(page, data, 1440);
   const {item, settings, topBar, wordmark} = sidebar(page);
   expect(await boxOf(topBar)).toEqual({x: 0, y: 0, width: 1440, height: 75});
   expect((await boxOf(wordmark)).x).toBe(72);
@@ -439,13 +421,8 @@ async function expectDesktopShell(page: Page, data: ShellData, theme: 'light' | 
   await expect(toDo(page).dot).toHaveCount(Number(data.bankProblem));
 }
 
-async function expectPhoneShell(
-  page: Page,
-  data: ShellData,
-  width: number,
-  theme: 'light' | 'dark',
-) {
-  const title = await openShell(page, data, width, theme);
+async function expectPhoneShell(page: Page, data: ShellData, width: number) {
+  const title = await openShell(page, data, width);
   const header = page.getByTestId('app-phone-header');
   const {item, navigation} = sidebar(page);
   const [headerBox, dock] = [await boxOf(header), await boxOf(navigation)];
@@ -467,46 +444,42 @@ async function expectPhoneShell(
   await expect(item('Accounts')).toHaveCount(0);
 }
 
-for (const theme of ['light', 'dark'] as const) {
-  test(`the shell fits demo data at 1440px in ${theme}`, async ({page, bankData}) => {
-    await bankData(homeBankData());
-    await page.clock.setFixedTime(HOME_NOW);
-    await expectDesktopShell(page, shellData.demo, theme);
+test('the shell fits demo data at 1440px', async ({page, bankData}) => {
+  await bankData(homeBankData());
+  await page.clock.setFixedTime(HOME_NOW);
+  await expectDesktopShell(page, shellData.demo);
+});
+
+test.describe('on a phone', () => {
+  test.use({hasTouch: true});
+
+  for (const width of [390, 320]) {
+    test(`the shell fits demo data at ${width}px`, async ({page, bankData}) => {
+      await bankData(homeBankData());
+      await page.clock.setFixedTime(HOME_NOW);
+      await expectPhoneShell(page, shellData.demo, width);
+    });
+  }
+});
+
+test.describe('with a worst-case account', () => {
+  worstCaseData();
+
+  test('the shell fits worst-case data at 1440px', async ({page}) => {
+    await mockWorstShell(page);
+    await expectDesktopShell(page, shellData['worst-case']);
   });
 
   test.describe('on a phone', () => {
     test.use({hasTouch: true});
 
     for (const width of [390, 320]) {
-      test(`the shell fits demo data at ${width}px in ${theme}`, async ({page, bankData}) => {
-        await bankData(homeBankData());
-        await page.clock.setFixedTime(HOME_NOW);
-        await expectPhoneShell(page, shellData.demo, width, theme);
+      test(`the shell fits worst-case data at ${width}px`, async ({page}) => {
+        await mockWorstShell(page);
+        await expectPhoneShell(page, shellData['worst-case'], width);
       });
     }
   });
-}
-
-test.describe('with a worst-case account', () => {
-  worstCaseData();
-
-  for (const theme of ['light', 'dark'] as const) {
-    test(`the shell fits worst-case data at 1440px in ${theme}`, async ({page}) => {
-      await mockWorstShell(page);
-      await expectDesktopShell(page, shellData['worst-case'], theme);
-    });
-
-    test.describe('on a phone', () => {
-      test.use({hasTouch: true});
-
-      for (const width of [390, 320]) {
-        test(`the shell fits worst-case data at ${width}px in ${theme}`, async ({page}) => {
-          await mockWorstShell(page);
-          await expectPhoneShell(page, shellData['worst-case'], width, theme);
-        });
-      }
-    });
-  }
 });
 
 async function openPanels(

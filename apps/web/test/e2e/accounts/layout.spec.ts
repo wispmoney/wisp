@@ -21,15 +21,14 @@ import {
   brokenAmounts,
   expectNoHorizontalOverflow,
   expectTextInside,
-  expectTheme,
   pageScroller,
   setTextSize,
   smallTargets,
-  storeTheme,
   wheelPage,
 } from '../../utils/layout';
 import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
 import {readSavedData} from '../../utils/saved-data';
+import {exampleNlIban} from '../../utils/statement-files';
 
 type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
@@ -40,15 +39,7 @@ const LONG_NAME = 'Voorbeeldhuishoudspaarrekeningzonderenkelespatieofkoppelteken
 const LONG_IBAN = 'MT99EXAM00000000000000000000000001';
 const HUGE_TOTAL = '€1,975,308,643.96';
 
-const CASES = [
-  {width: 1440, theme: 'light'},
-  {width: 1440, theme: 'dark'},
-  {width: 1024, theme: 'light'},
-  {width: 390, theme: 'light'},
-  {width: 390, theme: 'dark'},
-  {width: 320, theme: 'light'},
-  {width: 320, theme: 'dark'},
-] as const;
+const WIDTHS = [1440, 1024, 390, 320];
 
 async function nameBank(page: Page, connectionId: string, accountId: string, bankName: string) {
   const named = await page.request.patch(
@@ -79,7 +70,7 @@ async function demo(page: Page, bankData: BankData) {
       {
         name: 'Example Checking',
         cashAccountType: 'CACC',
-        maskedIdentifier: 'NL** **** **** 1234',
+        iban: exampleNlIban(1234),
         balance: '1234.56',
         transactions: [
           {
@@ -93,7 +84,7 @@ async function demo(page: Page, bankData: BankData) {
       {
         name: 'Example Savings',
         cashAccountType: 'SVGS',
-        maskedIdentifier: 'NL** **** **** 5678',
+        iban: exampleNlIban(5678),
         balance: '100.44',
       },
     ],
@@ -139,7 +130,7 @@ async function worstCase(page: Page, bankData: BankData) {
         cashAccountType: 'SVGS',
         currency: 'CHF',
         balance: '98765432.10',
-        maskedIdentifier: 'NL91ABNA0417164300',
+        iban: 'NL91ABNA0417164300',
       },
       {
         name: LONG_NAME,
@@ -177,7 +168,7 @@ async function worstCase(page: Page, bankData: BankData) {
       {
         name: 'K. Example',
         alias: 'Rekening courant Aleksandra Wiśniewska-Kowalczyk en Bartholomew Fitzgerald',
-        maskedIdentifier: LONG_IBAN,
+        iban: LONG_IBAN,
         transactionsFetchedThrough: day(400),
         transactions: [{amount: '-5.00', bookingDate: day(420)}],
       },
@@ -191,7 +182,6 @@ async function worstCase(page: Page, bankData: BankData) {
       {
         name: 'Gedeelde rekening',
         cashAccountType: 'CACC',
-        maskedIdentifier: LONG_IBAN,
         balance: '123456789012.34',
         transactionsFetchedThrough: day(400),
         transactions: [{amount: '12.00', bookingDate: day(420)}],
@@ -435,8 +425,8 @@ test.beforeEach(async ({page}) => {
   await mockBankRefresh(page);
 });
 
-for (const {width, theme} of CASES) {
-  test.describe(`at ${width}px in ${theme}`, () => {
+for (const width of WIDTHS) {
+  test.describe(`at ${width}px`, () => {
     test.use({hasTouch: width < 640});
 
     test(`Accounts, an account's panel and Settings › Data imports keep rows, figures and actions whole, with demo data and a huge total`, async ({
@@ -445,17 +435,15 @@ for (const {width, theme} of CASES) {
     }, testInfo) => {
       test.setTimeout(40_000);
       await page.setViewportSize({width, height: 900});
-      await storeTheme(page, theme);
       const data = await demo(page, bankData);
       await page.goto('/accounts');
-      await expectTheme(page, theme);
       const accounts = accountsPage(page);
       await expect(accounts.accounts).toHaveCount(data.accounts);
       await expectRowsWhole(page, width, 1);
       await expect(accounts.totalFigure).toContainText('€');
       await expectTotalWhole(page, width);
       await expectNoHorizontalOverflow(page);
-      await shoot(page, testInfo, `accounts-demo-${width}-${theme}.png`, width);
+      await shoot(page, testInfo, `accounts-demo-${width}.png`, width);
 
       await expectPanelsWhole(page, width, data.panels);
       await expectImportsWhole(page, width, 1);
@@ -479,16 +467,14 @@ for (const {width, theme} of CASES) {
       await expectNoHorizontalOverflow(page);
     });
 
-    test(`Accounts, an account's panel and Settings › Data imports keep rows, figures and actions whole at ${width}px in ${theme}, with worst-case data`, async ({
+    test(`Accounts, an account's panel and Settings › Data imports keep rows, figures and actions whole at ${width}px, with worst-case data`, async ({
       page,
       bankData,
     }, testInfo) => {
       test.setTimeout(40_000);
       await page.setViewportSize({width, height: 900});
-      await storeTheme(page, theme);
       const data = await worstCase(page, bankData);
       await page.goto('/accounts');
-      await expectTheme(page, theme);
       const accounts = accountsPage(page);
       await expect(accounts.accounts).toHaveCount(data.accounts);
       await expect(
@@ -532,12 +518,12 @@ for (const {width, theme} of CASES) {
         expect.soft(await brokenAmounts(page), '150% text').toEqual([]);
         await expectNoHorizontalOverflow(page);
       });
-      await shoot(page, testInfo, `accounts-worst-case-${width}-${theme}.png`, width);
+      await shoot(page, testInfo, `accounts-worst-case-${width}.png`, width);
 
       await expectPanelsWhole(page, width, data.panels);
       for (const id of data.removals) await expectRemovalWhole(page, width, id);
       await expectImportsWhole(page, width, data.imports);
-      await shoot(page, testInfo, `import-worst-case-${width}-${theme}.png`, width);
+      await shoot(page, testInfo, `import-worst-case-${width}.png`, width);
     });
   });
 }

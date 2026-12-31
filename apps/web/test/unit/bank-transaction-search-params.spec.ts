@@ -95,14 +95,7 @@ test('a range with one broken end keeps the other, and one with its lowest amoun
 });
 
 test('an address with parameters the list does not know opens with the filters it knows', () => {
-  expect(
-    openLink({
-      search: 'bakery',
-      view: 'compact',
-      bookingDate: {from: '2026-11-01'},
-      financialEventTypes: ['OWN_TRANSFER'],
-    }),
-  ).toEqual({search: 'bakery'});
+  expect(openLink({search: 'bakery', view: 'compact'})).toEqual({search: 'bakery'});
 });
 
 test('a typed address with a plain value in any filter opens the list filtered to that one value', () => {
@@ -117,14 +110,6 @@ test('a typed address with a plain value in any filter opens the list filtered t
   ] as const) {
     expect(openAddress(address), address).toEqual(filters);
   }
-});
-
-test('an older link with its amounts as numbers, and one naming the uncategorized rows its own way, open the same lists', () => {
-  expect(openLink({amount: {min: 10, max: 99.5}})).toEqual({amount: {min: '10', max: '99.5'}});
-  expect(openLink({needsAttention: true, search: 'bakery'})).toEqual({
-    uncategorized: true,
-    search: 'bakery',
-  });
 });
 
 test('every internal movement in a link opens as one filter', () => {
@@ -150,11 +135,11 @@ afterEach(() => {
   else process.env.TZ = machineTimeZone;
 });
 
-for (const [timeZone, startOfNovember, oneOffset] of [
-  ['America/New_York', '2026-11-01T04:00:00.000Z', '2026-11-01T00:00:00-04:00'],
-  ['Asia/Tokyo', '2026-10-31T15:00:00.000Z', '2026-11-01T00:00:00+09:00'],
+for (const [timeZone, startOfNovember] of [
+  ['America/New_York', '2026-11-01T04:00:00.000Z'],
+  ['Asia/Tokyo', '2026-10-31T15:00:00.000Z'],
 ] as const) {
-  test(`in ${timeZone}, a link holds plain days that open as the same days, and an older link's moment opens as its day there`, () => {
+  test(`in ${timeZone}, a link holds plain days that open as the same days`, () => {
     process.env.TZ = timeZone;
     expect(new Date(startOfNovember).getHours()).toBe(0);
     const address = defaultStringifySearch(periodDrill('2026-11-01', '2026-11-30'));
@@ -162,8 +147,5 @@ for (const [timeZone, startOfNovember, oneOffset] of [
     expect(requestFor(openAddress(address))).toBe(
       'filter[date][from]=2026-11-01&filter[date][to]=2026-11-30',
     );
-    for (const from of [startOfNovember, oneOffset]) {
-      expect(openLink({date: {from}})).toEqual({date: {from: '2026-11-01'}});
-    }
   });
 }
