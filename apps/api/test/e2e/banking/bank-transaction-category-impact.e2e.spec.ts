@@ -10,6 +10,7 @@ import {EXAMPLE_IBAN} from '../../fixtures/statement-file.fixture';
 import {getApp} from '../../setup/e2e.setup';
 import {expectValidationMessage} from '../../utils/auth-utils';
 import {bankRow, named} from '../../utils/bank-rows';
+import {followUps} from '../../utils/follow-ups';
 import {runJob} from '../../utils/job-utils';
 import {categoryState, storeNamedRows, storedRow} from '../../utils/named-rows';
 import {createOwner, storeBankData} from '../../utils/owner';
@@ -199,7 +200,7 @@ describe('Bank transaction category impact', () => {
 			data: {
 				accountId: ownerId,
 				merchantKey: 'EXPENSE:transfer to alex-sam example',
-				transactionIds: [before.id],
+				followUps: followUps('TRAVEL', before.id),
 			},
 		});
 		expect(await reload('aiSibling')).toEqual(before);
@@ -243,13 +244,17 @@ describe('Bank transaction category impact', () => {
 		expect(response.body.transactions.map(({id}: {id: string}) => id)).toEqual([rows.cafeSibling]);
 	});
 
-	it('rejects a selection that is not a list of ids', async () => {
+	it.each([
+		['an id that is not a UUID', followUps('TRAVEL', 'not-a-uuid')],
+		['an unknown category', [{transactionId: randomUUID(), category: 'NOT_A_CATEGORY'}]],
+		['no previewed category', [{transactionId: randomUUID()}]],
+	])('rejects a similar transaction with %s', async (_, malformed) => {
 		const {ownerAgent, rows, reload} = await seed();
 		const response = await ownerAgent
 			.patch(`/bank-transactions/${rows.corrected}/category`)
-			.send({category: 'TRAVEL', applyToTransactionIds: ['not-a-uuid']})
+			.send({category: 'TRAVEL', followUps: malformed})
 			.expect(400);
-		expectValidationMessage(response, /applyToTransactionIds/);
+		expectValidationMessage(response, /followUps/);
 		expect(await reload('corrected')).toMatchObject({category: 'SHOPPING', categorySource: 'AI'});
 	});
 
@@ -274,7 +279,7 @@ describe('Bank transaction category impact', () => {
 			.patch(`/bank-transactions/${rows.corrected}/category`)
 			.send({
 				category: 'TRAVEL',
-				applyToTransactionIds: [rows.aiSibling, ...ineligible.map((name) => rows[name]), randomUUID()],
+				followUps: followUps('TRAVEL', rows.aiSibling, ...ineligible.map((name) => rows[name]), randomUUID()),
 			})
 			.expect(200);
 

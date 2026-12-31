@@ -22,6 +22,7 @@ import {
 	unansweredRow,
 	undoPath,
 } from '../../utils/correction-undo-utils';
+import {followUps} from '../../utils/follow-ups';
 import {listenOnLoopback} from '../../utils/http-server';
 import {runJob, waitForIdleQueue} from '../../utils/job-utils';
 import {storeNamedRows, storedRow} from '../../utils/named-rows';
@@ -165,7 +166,7 @@ describe('Undo a correction while the model or a sync works on its rows', () => 
 		const late = model.pauseCallFor(ids.follower, 'GROCERIES');
 		const saved = await agent
 			.patch(`/bank-transactions/${ids.corrected}/category`)
-			.send({category: 'NEEDS_REVIEW', applyToTransactionIds: [ids.follower]})
+			.send({category: 'NEEDS_REVIEW', followUps: followUps(null, ids.follower)})
 			.expect(200);
 		await late.calling;
 		expect((await read('follower')).categoryStatus).toBe('PROCESSING');
@@ -203,45 +204,56 @@ describe('Undo a correction while the model or a sync works on its rows', () => 
 	it.each([
 		{second: 'single', path: (id: string) => `/bank-transactions/${id}/category`},
 		{second: 'bulk', path: () => '/bank-transactions/bulk-category'},
-	])('plans the follow-up of overlapping saves from both choices (single and $second)', async ({second, path}) => {
-		const {
-			id: ownerId,
-			agent,
-			ids,
-			read,
-		} = await model.seed({
-			first: answeredRow('2026-09-10', '-10.00'),
-			second: answeredRow('2026-09-09', '-11.00'),
-			follower: followingRow('2026-09-08', '-12.00', 'HEALTH'),
-		});
-		const dataSource = getApp().get(DataSource);
-		const endChange = await holdReportingCurrencyChange(ownerId);
-		const saves = Promise.all([
-			agent
-				.patch(`/bank-transactions/${ids.first}/category`)
-				.send({category: 'TRAVEL', applyToTransactionIds: [ids.follower]})
-				.expect(200),
-			agent
-				.patch(path(ids.second))
-				.send(
-					second === 'bulk'
-						? {transactionIds: [ids.second], category: 'EATING_OUT', scope: 'ALL'}
-						: {category: 'EATING_OUT', applyToTransactionIds: [ids.follower]},
-				)
-				.expect(200),
-		]);
-		try {
-			await waitForLocks(dataSource, 2);
-		} finally {
-			await endChange();
-		}
-		await saves;
+	])(
+		'gives a follow-up of overlapping saves the category of the first, and the second leaves it (single and $second)',
+		async ({second, path}) => {
+			const {
+				id: ownerId,
+				agent,
+				ids,
+				read,
+			} = await model.seed({
+				first: answeredRow('2026-09-10', '-10.00'),
+				second: answeredRow('2026-09-09', '-11.00'),
+				follower: followingRow('2026-09-08', '-12.00', 'HEALTH'),
+			});
+			const dataSource = getApp().get(DataSource);
+			const endChange = await holdReportingCurrencyChange(ownerId);
+			const saves = Promise.all([
+				agent
+					.patch(`/bank-transactions/${ids.first}/category`)
+					.send({category: 'TRAVEL', followUps: followUps('TRAVEL', ids.follower)})
+					.expect(200),
+				agent
+					.patch(path(ids.second))
+					.send(
+						second === 'bulk'
+							? {
+									transactionIds: [ids.second],
+									category: 'EATING_OUT',
+									followUps: followUps('EATING_OUT', ids.follower),
+								}
+							: {category: 'EATING_OUT', followUps: followUps('EATING_OUT', ids.follower)},
+					)
+					.expect(200),
+			]);
+			try {
+				await waitForLocks(dataSource, 2);
+			} finally {
+				await endChange();
+			}
+			const answers = (await saves).map(({body}, index) => ({
+				category: index === 0 ? 'TRAVEL' : 'EATING_OUT',
+				updated: body.updated as number,
+				leftAsIs: body.leftAsIs as number | undefined,
+			}));
 
-		await waitFor(
-			() => read('follower'),
-			(row) => row.categorySource === 'AI' && row.category === 'GROCERIES',
-		);
-	});
+			const [first, later] = answers.sort((a, b) => b.updated - a.updated);
+			expect(first).toMatchObject({updated: 2, leftAsIs: undefined});
+			expect(later).toMatchObject({updated: 1, leftAsIs: 1});
+			expect(await read('follower')).toMatchObject({category: first.category, categorySource: 'HISTORY'});
+		},
+	);
 
 	it("waits with every correction for a reporting-currency change, and refuses what is not the owner's at once", async () => {
 		const {
@@ -272,7 +284,7 @@ describe('Undo a correction while the model or a sync works on its rows', () => 
 			runJob({
 				queue: BANK_TRANSACTION_CATEGORIZATION_QUEUE,
 				job: APPLY_MANUAL_CATEGORY_TO_MERCHANT_JOB,
-				data: {accountId: ownerId, merchantKey, transactionIds: [ids.shop]},
+				data: {accountId: ownerId, merchantKey, followUps: followUps('TRAVEL', ids.shop)},
 			}),
 		]);
 		try {

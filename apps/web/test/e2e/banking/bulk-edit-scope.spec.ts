@@ -7,7 +7,6 @@ import {
 
 import {
   API_URL,
-  APP_ORIGIN_HEADERS,
   bulkEditing,
   expect,
   messages,
@@ -21,7 +20,8 @@ import {fulfillError, holdRequests} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {animationsSettled, atLargeText, boxOf, layoutShifts} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
-import type {BankData} from '../../utils/transaction-correction';
+import {categorizeElsewhere} from '../../utils/transaction-category';
+import {type BankData, readListAgain} from '../../utils/transaction-correction';
 
 // Playwright: page.route misses requests a service worker answers.
 test.use({serviceWorkers: 'block', viewport: {width: 1280, height: 900}});
@@ -50,23 +50,6 @@ const payments = (
 
 const withTransactions = (bankData: BankData, transactions: TestBankTransactionInput[]) =>
   bankData({accounts: [{transactions}]});
-
-async function readListAgain(page: Page) {
-  const read = page.waitForResponse(/\/bank-transactions\?/);
-  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', {bubbles: true})));
-  await read;
-  await nextFrames(page);
-}
-
-async function categorizeElsewhere(page: Page, ids: string[]) {
-  for (const id of ids) {
-    const saved = await page.request.patch(`${API_URL}/bank-transactions/${id}/category`, {
-      data: {category: 'GROCERIES'},
-      headers: APP_ORIGIN_HEADERS,
-    });
-    expect(saved.status()).toBe(200);
-  }
-}
 
 function recordWrites(page: Page) {
   const writes: string[] = [];
@@ -164,7 +147,7 @@ test('a selected transaction that gets a category elsewhere leaves the count wit
   }
   await expect(bulk.count).toHaveText('2 selected');
   const [first, ...others] = bankAccounts[0].transactionIds;
-  await categorizeElsewhere(page, [first]);
+  await categorizeElsewhere(page, first, 'GROCERIES');
   await readListAgain(page);
   await expect(rows).toHaveCount(2);
   await expect(bulk.count).toHaveText('1 selected');
@@ -176,7 +159,7 @@ test('a selected transaction that gets a category elsewhere leaves the count wit
   await expect(bulk.ended).toHaveCount(0);
   await bulk.all.click();
   await expect(bulk.count).toHaveText('2 selected');
-  await categorizeElsewhere(page, others);
+  for (const id of others) await categorizeElsewhere(page, id, 'GROCERIES');
   await readListAgain(page);
   await expect(rows).toHaveCount(0);
   await expect(bulk.bar).toHaveCount(0);

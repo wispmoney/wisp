@@ -1,11 +1,11 @@
 import type {QueryClient} from '@tanstack/react-query';
 import type {
-  BankTransactionBulkCategoryScope,
   BankTransactionBulkCategoryUpdate,
   BankTransactionBulkLeftOutOfTotalsUpdate,
   BankTransactionBulkSelection,
   BankTransactionBulkTagUpdate,
   BankTransactionCategory,
+  BankTransactionCategoryFollowUp,
   BankTransactionUndoResult,
   Tag,
 } from '@wisp/contracts';
@@ -16,10 +16,14 @@ import {NO_CHANGES} from '@/features/banking/api/use-correction-attempt';
 import {refreshTagged} from '@/features/banking/api/use-notes-and-tags';
 import {formatBankTransactionCategory} from '@/features/banking/utils/formatters';
 
-import {transactionCount} from './lines';
+import {similarLeftAsIs, transactionCount} from './lines';
 
 export type BulkEdit = {selection: BankTransactionBulkSelection; selected: number} & (
-  | {kind: 'category'; category: BankTransactionCategory; scope: BankTransactionBulkCategoryScope}
+  | {
+      kind: 'category';
+      category: BankTransactionCategory;
+      followUps: BankTransactionCategoryFollowUp[];
+    }
   | {kind: 'tags'; tag: Tag}
   | {kind: 'totals'; leftOutOfTotals: boolean}
 );
@@ -40,9 +44,9 @@ export function bulkRequest(edit: BulkEdit): BulkRequest {
         body: {
           ...selection,
           category: edit.category,
-          scope: edit.scope,
+          followUps: edit.followUps,
         } satisfies BankTransactionBulkCategoryUpdate,
-        ids: edit.scope === 'SELECTED' ? picked : 'any',
+        ids: edit.followUps.length === 0 ? picked : 'any',
         refresh: invalidateBankDerivedData,
       };
     case 'tags':
@@ -65,7 +69,12 @@ export function bulkRequest(edit: BulkEdit): BulkRequest {
   }
 }
 
-export function bulkOutcome(edit: BulkEdit, updated: number) {
+export const bulkOutcome = (edit: BulkEdit, updated: number, leftAsIs: number) =>
+  leftAsIs > 0
+    ? `${bulkChange(edit, updated)}. ${similarLeftAsIs(leftAsIs)}`
+    : bulkChange(edit, updated);
+
+function bulkChange(edit: BulkEdit, updated: number) {
   if (updated === 0) return NO_CHANGES;
   const changed = transactionCount(updated);
   switch (edit.kind) {

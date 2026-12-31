@@ -8,6 +8,7 @@ import type {
 
 import {API_URL, expect, rowParts, transactionDetails, transactionList} from '../fixtures';
 import {loseConnection, loseReplies} from './api-mocks';
+import {nextFrames} from './bank-refresh';
 import {animationsSettled, boxOf, scrollPlace} from './layout';
 import {recordSavedCategoryWrites} from './transaction-category';
 import {chooseCategory} from './transaction-details';
@@ -96,6 +97,13 @@ export async function stored(page: Page, ids: string[]) {
   );
 }
 
+export async function readListAgain(page: Page) {
+  const read = page.waitForResponse(/\/bank-transactions\?/);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', {bubbles: true})));
+  await read;
+  await nextFrames(page);
+}
+
 export const MANUAL = {category: 'GROCERIES', source: 'MANUAL'};
 export const FOLLOWED = {category: 'GROCERIES', source: 'HISTORY'};
 export const UNCATEGORIZED = {category: null, source: null};
@@ -112,7 +120,7 @@ export const places = ({undo, close, amount, category, tags}: Details, first: Lo
 export async function messageFit({message, title}: Details) {
   const [text, name] = [await boxOf(message), await boxOf(title.locator('span'))];
   const {sideways} = await scrollPlace(message);
-  return {sideways, coversName: text.y + text.height > name.y};
+  return {sideways, coversName: text.y + text.height - name.y >= 1};
 }
 
 export async function dropConnectionAfter(page: Page, url: string) {

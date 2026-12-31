@@ -39,6 +39,7 @@ import {
   UNDO_URL,
   bakery,
   dropConnectionAfter,
+  readListAgain,
   row,
 } from '../../utils/transaction-correction';
 
@@ -96,13 +97,6 @@ async function chooseForTwo(page: Page, bankData: BankData, {address, choose}: t
   await choose(bulk);
   await expect(bulk.save).toBeEnabled();
   return {...bulk, ids};
-}
-
-async function readListAgain(page: Page) {
-  const read = page.waitForResponse(/\/bank-transactions\?/);
-  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', {bubbles: true})));
-  await read;
-  await nextFrames(page);
 }
 
 async function retryInPlace(page: Page, layer: Locator, url: string) {
@@ -606,7 +600,7 @@ test.describe('failures', () => {
       (request) => request.method() === 'PATCH' && request.url().endsWith('/bulk-category'),
     );
     await bulk.save.click();
-    expect((await saved).postDataJSON()).toMatchObject({scope: 'SELECTED'});
+    expect((await saved).postDataJSON()).toMatchObject({followUps: []});
     await expect(notice(page).root).toContainText('4 transactions changed to Groceries');
   });
 

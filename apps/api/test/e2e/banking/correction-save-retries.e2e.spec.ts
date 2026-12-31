@@ -21,6 +21,7 @@ import {
 	repairFollowUps,
 	undoPath,
 } from '../../utils/correction-undo-utils';
+import {followUps, previewedBulkFollowUps} from '../../utils/follow-ups';
 import {listenOnLoopback} from '../../utils/http-server';
 import {waitForIdleQueue} from '../../utils/job-utils';
 import {storeNamedRows, storedRow} from '../../utils/named-rows';
@@ -73,7 +74,7 @@ describe('Send a correction again', () => {
 			updated: 2,
 			request: ({ids}: Tagged) => ({
 				path: `${ids.cafe}/category`,
-				body: {category: 'TRAVEL', applyToTransactionIds: [ids.follower]},
+				body: {category: 'TRAVEL', followUps: followUps('TRAVEL', ids.follower)},
 			}),
 		},
 		{
@@ -81,7 +82,11 @@ describe('Send a correction again', () => {
 			updated: 3,
 			request: ({ids}: Tagged) => ({
 				path: 'bulk-category',
-				body: {transactionIds: [ids.cafe, ids.shop], category: 'TRAVEL', scope: 'ALL'},
+				body: {
+					transactionIds: [ids.cafe, ids.shop],
+					category: 'TRAVEL',
+					followUps: followUps('TRAVEL', ids.follower),
+				},
 			}),
 		},
 		{
@@ -166,7 +171,8 @@ describe('Send a correction again', () => {
 		const inTravel = async () =>
 			(await agent.get('/bank-transactions?filter[categories][]=TRAVEL&pagination[pageSize]=10').expect(200)).body
 				.total as number;
-		const body = {transactionIds: [ids.picked], category: 'TRAVEL', scope: 'ALL', saveId: randomUUID()};
+		const request = {transactionIds: [ids.picked], category: 'TRAVEL' as const};
+		const body = {...request, followUps: await previewedBulkFollowUps(agent, request), saveId: randomUUID()};
 
 		const saved = await correct(agent, 'bulk-category', body).expect(200);
 		const again = await correct(agent, 'bulk-category', body).expect(200);
@@ -179,7 +185,7 @@ describe('Send a correction again', () => {
 		expect(await inTravel()).toBe(0);
 	});
 
-	const UNCATEGORIZED = {filter: {uncategorized: true}, category: 'TRAVEL', scope: 'SELECTED'};
+	const UNCATEGORIZED = {filter: {uncategorized: true}, category: 'TRAVEL'};
 
 	it('answers as the first save when that one took its rows out of the filter', async () => {
 		const {agent} = await model.seed({
@@ -231,7 +237,7 @@ describe('Send a correction again', () => {
 		const send = () =>
 			correct(agent, `${ids.corrected}/category`, {
 				category: 'HEALTH',
-				applyToTransactionIds: [ids.follower],
+				followUps: followUps('HEALTH', ids.follower),
 				saveId,
 			}).expect(200);
 		const saveId = randomUUID();
@@ -253,7 +259,7 @@ describe('Send a correction again', () => {
 		});
 		const before = await stored();
 		model.categorize.mockRejectedValueOnce(new Error('Example failure'));
-		const body = {category: 'NEEDS_REVIEW', applyToTransactionIds: [ids.follower], saveId: randomUUID()};
+		const body = {category: 'NEEDS_REVIEW', followUps: followUps(null, ids.follower), saveId: randomUUID()};
 		const saved = await correct(agent, `${ids.corrected}/category`, body).expect(200);
 		await waitForIdleQueue(BANK_TRANSACTION_CATEGORIZATION_QUEUE);
 		expect((await read('follower')).categoryStatus).toBe('FAILED');
