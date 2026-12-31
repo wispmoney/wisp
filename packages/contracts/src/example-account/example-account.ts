@@ -99,7 +99,7 @@ const BANK_NAME = 'Tidewell Bank';
 export function exampleAccount(lastDay: string): ExampleAccount {
 	const last = monthOf(lastDay);
 	const months = Array.from({length: WHOLE_MONTHS + 1}, (_, index) => addMonths(last, index - WHOLE_MONTHS));
-	const firstDay = dayIn(months[0], 1);
+	const firstDay = dayIn(addMonths(last, -WHOLE_MONTHS), 1);
 	const inYear = ({date}: {date: string}) => date >= firstDay && date <= lastDay;
 
 	const purchases = [
@@ -183,7 +183,7 @@ function monthlyPayments(month: Month): Row[] {
 }
 
 function monthAmount(amount: MonthlyPayment['amount'], {month}: Month): number {
-	return typeof amount === 'number' ? amount : amount[month - 1];
+	return typeof amount === 'number' ? amount : amount[month - 1]!;
 }
 
 function risenBill(months: readonly Month[], lastDay: string): Row[] {
@@ -214,7 +214,7 @@ function habitPurchases(habit: Habit, firstDay: string, lastDay: string): Row[] 
 		const price = habitPrice(habit, monthOf(date), key);
 		rows.push(
 			row({
-				name: names[rows.length % names.length],
+				name: names[rows.length % names.length]!,
 				category,
 				account,
 				type: 'CARD_PAYMENT',
@@ -227,10 +227,10 @@ function habitPurchases(habit: Habit, firstDay: string, lastDay: string): Row[] 
 }
 
 function habitPrice({price, seasonal}: Habit, {month}: Month, key: string): number {
-	if (!('from' in price)) return price[Math.floor(chance(key) * price.length)];
+	if (!('from' in price)) return price[Math.floor(chance(key) * price.length)]!;
 	const {from, to, step} = price;
 	const usual = from + chance(key) * (to - from);
-	const steps = Math.round((usual * (seasonal ? SEASONS[month - 1] : 1) - from) / step);
+	const steps = Math.round((usual * (seasonal ? SEASONS[month - 1]! : 1) - from) / step);
 	return from + steps * step;
 }
 
