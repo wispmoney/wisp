@@ -4,9 +4,11 @@ import {Injectable} from '@nestjs/common';
 import {Queue} from 'bullmq';
 import {randomUUID} from 'node:crypto';
 
+import {DemoLocks} from '@core/demo/demo-locks';
 import {EMAIL_QUEUE, SEND_EMAIL_JOB} from '@core/queue/queue.constants';
 
-export type EmailJobData = ISendMailOptions & {accountId?: string};
+export type EmailOptions = Omit<ISendMailOptions, 'to'> & {to: string};
+export type EmailJobData = EmailOptions & {accountId?: string};
 
 const IDEMPOTENT_JOB_RETENTION = {age: 7 * 24 * 60 * 60};
 
@@ -20,9 +22,28 @@ export class EmailService {
 	constructor(
 		@InjectQueue(EMAIL_QUEUE) private readonly emailQueue: Queue<EmailJobData>,
 		private readonly mailer: MailerService,
+		private readonly demoLocks: DemoLocks,
 	) {}
 
-	async deliverNow(options: ISendMailOptions): Promise<void> {
+	async deliverNow(options: EmailOptions, accountId: string): Promise<void> {
+		await this.demoLocks.ensureRealAccount(accountId);
+		await this.deliver(options);
+	}
+
+	async deliverQueued({accountId: _accountId, ...options}: EmailJobData): Promise<void> {
+		await this.deliver(options);
+	}
+
+	async send(options: EmailOptions, accountId: string, jobId?: string): Promise<void> {
+		await this.demoLocks.ensureRealAccount(accountId);
+		await this.enqueue({...options, accountId}, jobId);
+	}
+
+	async sendToOperator(options: EmailOptions, jobId: string): Promise<void> {
+		await this.enqueue(options, jobId);
+	}
+
+	private async deliver(options: EmailOptions): Promise<void> {
 		await this.mailer.sendMail({
 			...options,
 			// Email clients: Gmail groups emails with the same subject into one conversation unless their References differ.
@@ -31,10 +52,10 @@ export class EmailService {
 		});
 	}
 
-	async send(options: ISendMailOptions, accountId: string | undefined, jobId?: string) {
+	private async enqueue(data: EmailJobData, jobId: string | undefined): Promise<void> {
 		await this.emailQueue.add(
 			SEND_EMAIL_JOB,
-			{...options, accountId},
+			data,
 			jobId
 				? {jobId, removeOnComplete: IDEMPOTENT_JOB_RETENTION, removeOnFail: IDEMPOTENT_JOB_RETENTION}
 				: undefined,

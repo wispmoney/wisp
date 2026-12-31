@@ -12,6 +12,7 @@ import {DataSource, EntityManager} from 'typeorm';
 import {OperatorSettings} from '@core/operator-settings/operator-settings.entity';
 import {OperatorSettingsService} from '@core/operator-settings/operator-settings.service';
 import {Account} from '@modules/account/account.entity';
+import {IS_DEMO} from '@modules/account/demo-account';
 
 import {OperatorChange} from './operator-change.entity';
 
@@ -25,8 +26,11 @@ export class OperatorControlsService {
 	) {}
 
 	async settings(): Promise<OperatorControlSettings> {
-		const {supportBanner, signUpDailyLimit} = await this.operatorSettings.get();
-		return {supportBanner, signUpDailyLimit};
+		const [{supportBanner, signUpDailyLimit, demoOpen, demoLimit}, demosAlive] = await Promise.all([
+			this.operatorSettings.get(),
+			this.dataSource.getRepository(Account).countBy(IS_DEMO),
+		]);
+		return {supportBanner, signUpDailyLimit, demoOpen, demoLimit, demosAlive};
 	}
 
 	async updateSettings(operatorId: string, update: OperatorControlSettingsUpdate): Promise<OperatorControlSettings> {
@@ -41,6 +45,14 @@ export class OperatorControlsService {
 					control: 'sign_up_daily_limit',
 					value: String(update.signUpDailyLimit),
 				});
+			}
+			if (update.demoOpen !== undefined) {
+				await manager.update(OperatorSettings, {id: 1}, {demoOpen: update.demoOpen});
+				await log(manager, operatorId, {control: 'demo_open', value: update.demoOpen ? 'open' : 'closed'});
+			}
+			if (update.demoLimit !== undefined) {
+				await manager.update(OperatorSettings, {id: 1}, {demoLimit: update.demoLimit, demoLastFullAt: null});
+				await log(manager, operatorId, {control: 'demo_limit', value: String(update.demoLimit)});
 			}
 		});
 		return this.settings();

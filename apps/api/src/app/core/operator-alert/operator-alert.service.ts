@@ -25,7 +25,7 @@ export class OperatorAlertService {
 		if (!to) return false;
 		const jobId = `operator-alert-${kind.replace(/[^A-Za-z0-9_-]/g, '_')}-${dateInAppTimeZone(now)}`;
 		try {
-			await this.emailService.send({to, subject, text}, undefined, jobId);
+			await this.emailService.sendToOperator({to, subject, text}, jobId);
 			return true;
 		} catch (error) {
 			this.logger.warn(`Operator alert ${kind} could not be queued: ${safeErrorName(error)}`);

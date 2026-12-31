@@ -24,6 +24,8 @@ How the API limits how often a request may be sent. The windows are in `src/app/
 - The mail app's unsubscribe route has a higher limit than other public changes: a mail provider sends many people's requests from the same few addresses.
 - No route skips its limits; lint refuses `@SkipThrottle`.
 
+A route may name another route's window with its own numbers; each route still counts apart. Starting a demo uses sign-up's this way, and answers `busy` with a 200 in place of the 429 (`docs/demo-accounts.md`, "Limits").
+
 ## Emails
 
 Password resets, new codes, sign-ups and email changes count for the address the email goes to, as login reads it. A place is taken only when an email is about to be sent: after the body is checked and, for an email change, the session and the current password. It is taken before the address is looked up, so addresses with and without an account get the same answer and count. What the reply may wait for is in `docs/sign-up.md`. A sign-up refused because the day is full gives its place back.

@@ -4,6 +4,7 @@ import {ConfigService} from '@nestjs/config';
 import {getRepositoryToken} from '@nestjs/typeorm';
 import {IMPORT_REMINDER_ERROR_MESSAGES, type ImportReminder, type ImportReminderList} from '@wisp/contracts';
 import {Queue} from 'bullmq';
+import {randomUUID} from 'node:crypto';
 import {Server} from 'node:net';
 import request from 'supertest';
 import TestAgent from 'supertest/lib/agent';
@@ -260,7 +261,7 @@ Turn off this reminder ( ${turnOffUrl} ) Wisp's official addresses ( ${webOrigin
 	it('sends a reminder that was queued as plain text', async () => {
 		const email = uniqueEmail();
 		const text = "It's time to import the newest statement for Bank account ••4300.";
-		await app.get(EmailService).send({to: email, subject: IMPORT_REMINDER_SUBJECT, text}, undefined);
+		await app.get(EmailService).send({to: email, subject: IMPORT_REMINDER_SUBJECT, text}, randomUUID());
 		const message = await EmailUtils.findEmailByRecipient(email, MAILPIT_API_URL, IMPORT_REMINDER_SUBJECT);
 		expect(message).toMatchObject({HTML: ''});
 		expect(message!.Text.trim()).toBe(text);

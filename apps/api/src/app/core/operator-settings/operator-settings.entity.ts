@@ -12,6 +12,15 @@ export class OperatorSettings {
 	@Column({type: 'text', default: ''})
 	supportBanner: string;
 
+	@Column({type: 'boolean', default: false})
+	demoOpen: boolean;
+
+	@Column({type: 'integer', default: 2000})
+	demoLimit: number;
+
+	@Column({type: 'timestamptz', nullable: true})
+	demoLastFullAt: Date | null;
+
 	@UpdateDateColumn({type: 'timestamptz'})
 	updatedAt: Date;
 }

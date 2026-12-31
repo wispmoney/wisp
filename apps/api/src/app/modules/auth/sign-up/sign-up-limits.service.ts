@@ -7,7 +7,6 @@ import {authError} from '@core/errors/wisp.error';
 import {OperatorAlertService} from '@core/operator-alert/operator-alert.service';
 import {OperatorSettingsService} from '@core/operator-settings/operator-settings.service';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
-import {Account} from '@modules/account/account.entity';
 
 import {AfterAnswerService} from '../services/after-answer.service';
 import {isDisposableEmail} from './disposable-email';
@@ -26,7 +25,7 @@ export class SignUpLimitsService {
 		private readonly afterAnswer: AfterAnswerService,
 	) {}
 
-	ensureNotDisposable(email: Account['email']): void {
+	ensureNotDisposable(email: string): void {
 		if (isDisposableEmail(email)) throw authError(400, 'disposable_email');
 	}
 

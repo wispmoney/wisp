@@ -9,6 +9,7 @@ import {Clock} from '@core/time/clock';
 
 import {recordVisit} from './account-counts';
 import {Account} from './account.entity';
+import {isDemoUseDue, recordDemoUse} from './demo-account';
 
 @Injectable()
 export class AccountVisitInterceptor implements NestInterceptor {
@@ -34,12 +35,14 @@ export class AccountVisitInterceptor implements NestInterceptor {
 	}
 
 	private async record(visitor: Account | undefined): Promise<void> {
-		const today = dateInAppTimeZone(this.clock.now());
-		if (!visitor || visitor.lastVisitOn === today) return;
+		if (!visitor) return;
+		const now = this.clock.now();
+		const today = dateInAppTimeZone(now);
 		try {
-			await recordVisit(this.dataSource.manager, visitor.id, today);
+			if (isDemoUseDue(visitor, now)) await recordDemoUse(this.dataSource.manager, visitor.id, now);
+			if (visitor.lastVisitOn !== today) await recordVisit(this.dataSource.manager, visitor.id, today);
 		} catch {
-			this.logger.warn('Failed to record a visit for the account counts.');
+			this.logger.warn('Failed to record a visit.');
 		}
 	}
 }

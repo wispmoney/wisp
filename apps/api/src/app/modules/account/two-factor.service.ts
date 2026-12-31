@@ -8,6 +8,7 @@ import {IsNull, Not, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {decryptAes256Gcm, encryptAes256Gcm} from '@core/crypto/aes-256-gcm';
+import {emailOf, passwordOf} from '@core/demo/demo-locks';
 import {authError} from '@core/errors/wisp.error';
 import {REDIS} from '@core/redis/redis.constants';
 
@@ -56,7 +57,7 @@ export class TwoFactorService {
 			'EX',
 			SETUP_EXPIRATION_SECONDS,
 		);
-		return {secret: secret.base32, otpauthUrl: this.totp(secret.base32, account.email).toString()};
+		return {secret: secret.base32, otpauthUrl: this.totp(secret.base32, emailOf(account)).toString()};
 	}
 
 	async enable(account: Account, code: string, userAgent: string | undefined): Promise<TwoFactorEnabled> {
@@ -65,7 +66,7 @@ export class TwoFactorService {
 		const pending = await this.redis.get(key);
 		if (!pending) throw authError(400, 'two_factor_setup_expired');
 		const secret = this.decrypt(pending);
-		const step = this.matchingStep(secret, account.email, code.trim());
+		const step = this.matchingStep(secret, emailOf(account), code.trim());
 		if (step === null) throw authError(400, 'two_factor_setup_code_invalid');
 
 		const backupCodes = Array.from({length: BACKUP_CODE_COUNT}, newBackupCode);
@@ -98,7 +99,7 @@ export class TwoFactorService {
 	}
 
 	async confirmIdentity(account: Account, password: string, code: string | undefined): Promise<void> {
-		await this.accountService.verifyPassword(account.password, password);
+		await this.accountService.verifyPassword(passwordOf(account), password);
 		await this.checkCode(account, code);
 	}
 
@@ -122,7 +123,7 @@ export class TwoFactorService {
 			);
 			return false;
 		}
-		const step = this.matchingStep(secret, account.email, code);
+		const step = this.matchingStep(secret, emailOf(account), code);
 		if (step === null) return false;
 		// apps/api/docs/auth-and-sessions.md, "Two-factor authentication and the re-ask": a code works once.
 		const result = await this.accountRepository

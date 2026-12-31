@@ -1,0 +1,40 @@
+# Demo accounts
+
+An account a visitor gets without signing up (glossary "Demo account"). It is a row in `accounts` like any other, filled with the example account (`packages/contracts/docs/example-account.md`), so every screen and every ownership check works on it as on a real one. `demoLastUsedAt` marks it: a demo always has one, a real account never does.
+
+## What a demo may do
+
+Everything a real account may, unless it calls the AI, reaches a bank, imports a file, changes how the account is logged in to, or sends an email. The refusal is a 403 with the code `needs_real_account`. `src/app/core/demo/demo-locks.ts` decides all of it, at three points nothing can go around:
+
+- **A change** (any session request other than GET, HEAD and OPTIONS): `AuthGuard` refuses a demo every route that `DEMO_CHANGES` doesn't list, so a new route is refused until someone decides. `test/e2e/demo/demo-locks.e2e.spec.ts` fails for a route that is in neither its list of refusals nor `DEMO_CHANGES`.
+- **An AI call**: `ClaudeCalls` (`src/app/core/anthropic/claude-calls.service.ts`) holds the only Anthropic client and checks the account each call is billed to. Background jobs read the refusal as "AI unavailable".
+- **An email**: `EmailService` takes the account an email is about, and refuses a demo. Only the operator's alerts name no account.
+
+Lint refuses a second Anthropic client and a second use of the mailer (the `demo-gates` rule). A route that is open to a demo but has one locked setting checks it itself: `PATCH /accounts/me` refuses turning AI on.
+
+A demo has no email address and no password, and `chk_accounts_demo` keeps every real account's. Code that needs one reads it through `emailOf` or `passwordOf`, which refuse a demo. Deleting itself is the one risky action a demo takes without a password.
+
+Two refusals are less plain. Exporting all data asks for a password and ends in an email; exporting one list does neither and stays open. Asking for a bank ends up in the operator's email about banks to add, so a visitor could write to it.
+
+## Start
+
+- `POST /demo` answers 200 with an outcome (`started`, `logged_in`, `busy`, `closed`); none of them is an error to the visitor. Like every public change it needs the web app's origin and a JSON body, so no link and no other site can start one.
+- The switch comes first: while the operator's "Demo open" is off, every start is `closed`. It is off on a new installation.
+- Someone logged in, also in a demo, gets `logged_in` and nothing changes until the request says they agreed (`leavesAccount`). A demo they leave stays until it is unused for an hour.
+- Two starts can't take the last place: the count and the new row happen under the lock of the settings row. A start that fails afterwards gives its place back.
+- The data ends on the visitor's own day, from the time zone the browser sends.
+- The session cookie has no expiry, so it goes when the browser closes; one that restores its windows keeps it. Redis ends the stored session after a day, also one still in use.
+
+## Limits
+
+- One address starts at most 5 demos an hour and 20 a day. They are the windows sign-up uses, with this route's own numbers, and count apart from sign-ups. Over them the answer is `busy`; every request counts, whatever its outcome.
+- The operator sets how many demos exist at once. At the limit the answer is `busy`, and the operator gets one alert for as long as it stays full: starts refused less than an hour apart are one episode. Changing the limit ends the episode.
+- The operator's settings show how many exist now.
+
+## End
+
+A job every five minutes deletes the demos unused for an hour (`src/app/modules/account/unused-demo-cleanup.service.ts`), through the same deletion as any account, and checks again under the row's lock. Any request of its session is use, saved at most once a minute. `test/e2e/demo/demo-end.e2e.spec.ts` compares every table of the schema before a demo and after it, so a new table that keeps its rows fails there.
+
+## Counts
+
+A demo is `notCounted`, which the database enforces, so it is in no account count, bank list or tally, and is never an inactive account. Starting one is not a sign-up and takes no place in the day's limit.

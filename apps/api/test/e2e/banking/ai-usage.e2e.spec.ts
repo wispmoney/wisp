@@ -7,9 +7,9 @@ import TestAgent from 'supertest/lib/agent';
 import {Repository} from 'typeorm';
 
 import {AiUsageRecord} from '@core/anthropic/ai-usage-record.entity';
+import {ClaudeCalls} from '@core/anthropic/claude-calls.service';
 import {BANK_TRANSACTION_CATEGORIZATION_QUEUE} from '@modules/banking/categorization/categorization-queue.constants';
 import {BraveWebSearchClient} from '@modules/banking/categorization/providers/brave-web-search.client';
-import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/categorization/providers/claude-bank-transaction-categorization.provider';
 import {LogoDevClient} from '@modules/banking/merchant-logos/logo-dev.client';
 import {
 	CHECK_MERCHANT_SITES_JOB,
@@ -18,8 +18,10 @@ import {
 import {MerchantLogo} from '@modules/banking/merchant-logos/merchant-logo.entity';
 import {MerchantSiteFetcher} from '@modules/banking/merchant-logos/merchant-site-fetcher';
 import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
-import {LayoutMapper} from '@modules/file-import/saved-layouts/mapper/layout-mapper';
-import {LayoutAnswer} from '@modules/file-import/saved-layouts/mapper/layout-mapper.contract';
+import {
+	LAYOUT_MAPPER_INSTRUCTIONS,
+	LayoutAnswer,
+} from '@modules/file-import/saved-layouts/mapper/layout-mapper.contract';
 
 import {camt053} from '../../fixtures/statement-file.fixture';
 import {
@@ -140,10 +142,12 @@ describe('AI usage records', () => {
 	beforeAll(() => {
 		app = getApp();
 		records = app.get<Repository<AiUsageRecord>>(getRepositoryToken(AiUsageRecord));
-		(app.get(ClaudeBankTransactionCategorizationProvider) as unknown as {client: unknown}).client = {
-			messages: {create},
+		(app.get(ClaudeCalls) as unknown as {client: unknown}).client = {
+			messages: {
+				create: (request: MessageCreateParamsNonStreaming) =>
+					request.system === LAYOUT_MAPPER_INSTRUCTIONS ? mapperCreate() : create(request),
+			},
 		};
-		(app.get(LayoutMapper) as unknown as {client: unknown}).client = {messages: {create: mapperCreate}};
 		jest.spyOn(BraveWebSearchClient.prototype, 'search').mockResolvedValue(SEARCH_RESULTS);
 		jest.spyOn(app.get(LogoDevClient), 'findLogo').mockResolvedValue({status: 'none'});
 		jest.spyOn(MerchantSiteFetcher.prototype, 'fetch').mockRejectedValue(new Error('Synthetic offline site'));

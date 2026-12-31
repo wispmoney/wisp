@@ -12,7 +12,6 @@ export class EmailProcessor extends WorkerHost {
 	}
 
 	async process(job: Job<EmailJobData>) {
-		const {accountId, ...mailOptions} = job.data;
-		await this.emailService.deliverNow(mailOptions);
+		await this.emailService.deliverQueued(job.data);
 	}
 }

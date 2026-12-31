@@ -94,6 +94,7 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 	{route: 'get /health', request: () => ({path: '/health'}), status: 200},
 	{route: 'get /support-banner', request: () => ({path: '/support-banner'}), status: 200},
 	{route: 'get /error-tracking', request: () => ({path: '/error-tracking'}), status: 200},
+	{route: 'post /demo', request: () => ({path: '/demo', body: {}}), status: 200},
 	{route: 'get /accounts/me', request: () => ({path: '/accounts/me'}), status: 200},
 	{route: 'get /accounts/me/ai-allowance', request: () => ({path: '/accounts/me/ai-allowance'}), status: 200},
 	{

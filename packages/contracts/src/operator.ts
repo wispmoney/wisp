@@ -68,6 +68,8 @@ export type OperatorStats = {
 export const SUPPORT_BANNER_MAX_LENGTH = 500;
 /** Highest daily sign-up limit the operator can set. */
 export const SIGN_UP_DAILY_LIMIT_MAX = 100_000;
+/** Highest number of demos at once the operator can set. */
+export const DEMO_LIMIT_MAX = 100_000;
 
 /** `GET /operator/settings`, and the reply to `PATCH /operator/settings`. */
 export type OperatorControlSettings = {
@@ -75,12 +77,20 @@ export type OperatorControlSettings = {
 	supportBanner: string;
 	/** Sign-ups allowed per day (Amsterdam time) before sign-up pauses until midnight; 0 closes sign-up. */
 	signUpDailyLimit: number;
+	/** Whether visitors can start a demo. */
+	demoOpen: boolean;
+	/** Demos that may exist at once; past it, a start answers `busy`. */
+	demoLimit: number;
+	/** Demos that exist now. */
+	demosAlive: number;
 };
 
 /** `PATCH /operator/settings`: only the settings to change. The banner is cut of surrounding spaces. */
 export const operatorControlSettingsUpdateSchema = z.object({
 	supportBanner: z.string().trim().pipe(characterText(0, SUPPORT_BANNER_MAX_LENGTH)).optional(),
 	signUpDailyLimit: z.int().min(0).max(SIGN_UP_DAILY_LIMIT_MAX).optional(),
+	demoOpen: z.boolean().optional(),
+	demoLimit: z.int().min(0).max(DEMO_LIMIT_MAX).optional(),
 });
 export type OperatorControlSettingsUpdate = z.output<typeof operatorControlSettingsUpdateSchema>;
 
@@ -93,12 +103,12 @@ export type NotCountedResult = {
 	matched: boolean;
 };
 
-export type OperatorControl = 'support_banner' | 'sign_up_daily_limit' | 'not_counted';
+export type OperatorControl = 'support_banner' | 'sign_up_daily_limit' | 'not_counted' | 'demo_open' | 'demo_limit';
 
 /** One change an operator made with a control. */
 export type OperatorChange = {
 	control: OperatorControl;
-	/** The new banner text, the new daily limit, or `set` or `cleared` for the not-counted flag. */
+	/** The new banner text or limit, `set` or `cleared` for the not-counted flag, or `open` or `closed` for the demo. */
 	value: string;
 	/** The operator's email, or `null` once that account is deleted. */
 	operator: string | null;

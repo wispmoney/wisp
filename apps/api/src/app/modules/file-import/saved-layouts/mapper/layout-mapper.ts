@@ -1,9 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type {MessageCreateParamsNonStreaming} from '@anthropic-ai/sdk/resources/messages';
-import {Injectable, Logger, Optional} from '@nestjs/common';
+import {Injectable, Logger} from '@nestjs/common';
 
-import {AiUsageRecorder} from '@core/anthropic/ai-usage-recorder.service';
-import {formatClaudeUsage} from '@core/anthropic/claude-usage';
+import {ClaudeCalls} from '@core/anthropic/claude-calls.service';
 import {ConfigurationService} from '@core/config/config.service';
 import {safeErrorName} from '@core/errors/safe-error-name';
 
@@ -25,34 +24,20 @@ export class LayoutMapperError extends Error {
 	}
 }
 
-type ClaudeClient = Pick<Anthropic, 'messages'>;
-
 @Injectable()
 export class LayoutMapper {
 	private readonly logger = new Logger(LayoutMapper.name);
-	private client?: ClaudeClient;
-	private readonly apiKey?: string;
 	private readonly model: string;
 
 	constructor(
 		configurationService: ConfigurationService,
-		private readonly usage: AiUsageRecorder,
-		@Optional() client?: ClaudeClient,
+		private readonly claude: ClaudeCalls,
 	) {
-		this.apiKey = configurationService.get('ANTHROPIC_API_KEY');
 		this.model = configurationService.get('FILE_IMPORT_MAPPER_MODEL');
-		this.client = client;
 	}
 
 	async mapLayout(input: LayoutMapperInput, accountId: string): Promise<LayoutAnswer> {
-		if (!this.apiKey) throw new LayoutMapperError('unavailable');
-		const client =
-			this.client ??
-			(this.client = new Anthropic({
-				apiKey: this.apiKey,
-				// Anthropic: `ANTHROPIC_LOG=debug` would print raw upstream bodies.
-				logLevel: 'off',
-			}));
+		if (!this.claude.isConfigured()) throw new LayoutMapperError('unavailable');
 		const request: MessageCreateParamsNonStreaming = {
 			model: this.model,
 			max_tokens: MAX_TOKENS,
@@ -64,22 +49,20 @@ export class LayoutMapper {
 			},
 		};
 		let message: Anthropic.Message;
-		const startedAt = Date.now();
 		try {
-			message = await client.messages.create(request, {timeout: LAYOUT_MAPPER_TIMEOUT_MS, maxRetries: 0});
+			message = await this.claude.create(
+				{
+					kind: 'layout mapping',
+					items: input.rowCount,
+					timeoutMs: LAYOUT_MAPPER_TIMEOUT_MS,
+					usage: {accountId, kind: 'COLUMN_MAPPER'},
+				},
+				request,
+			);
 		} catch (error) {
 			this.logger.warn(`Claude layout mapping call failed: ${failureKind(error)}`);
 			throw new LayoutMapperError('unavailable');
 		}
-		this.logger.log(
-			formatClaudeUsage(
-				{kind: 'layout mapping', items: input.rowCount},
-				request,
-				message,
-				Date.now() - startedAt,
-			),
-		);
-		await this.usage.record({accountId, kind: 'COLUMN_MAPPER'}, request.model, message.usage);
 		if (
 			message.stop_reason !== 'end_turn' ||
 			message.content.some((block) => !['text', 'thinking', 'redacted_thinking'].includes(block.type))

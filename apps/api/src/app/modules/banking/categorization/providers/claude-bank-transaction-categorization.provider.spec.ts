@@ -4,8 +4,7 @@ import {BANK_TRANSACTION_CATEGORIES, BANK_TRANSACTION_CATEGORY_DEFINITIONS} from
 import {createHash} from 'node:crypto';
 import {createServer} from 'node:http';
 
-import type {AiUsageRecorder} from '@core/anthropic/ai-usage-recorder.service';
-
+import {claudeCalls} from '../../../../../../test/fixtures/claude-calls.fixture';
 import {
 	ACCOUNT_ID,
 	CREDIT_BALANCE_TOO_LOW,
@@ -743,9 +742,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 			const provider = new ClaudeBankTransactionCategorizationProvider(
 				config,
 				{} as BraveWebSearchClient,
-				{
-					record: jest.fn(),
-				} as unknown as AiUsageRecorder,
+				claudeCalls(config),
 				{} as BraveSearchBudget,
 			);
 			await expect(outcomeOf(provider, 'plain')).resolves.toBe('failed');

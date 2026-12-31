@@ -6,6 +6,7 @@ export * from './closed-tasks.js';
 export * from './connections.js';
 export * from './dashboard.js';
 export * from './data-export.js';
+export * from './demo.js';
 export * from './ecb-currencies.js';
 export * from './errors.js';
 export * from './example-account/example-account.js';

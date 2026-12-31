@@ -17,15 +17,20 @@ export type BaseCurrencyState = 'AUTOMATIC' | 'SETUP_PENDING' | 'CONFIRMED';
 @Entity('accounts')
 @Unique('index_accounts_unique_email', ['email'])
 @Check('chk_accounts_month_start_day', '"monthStartDay" BETWEEN 1 AND 31')
+@Check(
+	'chk_accounts_demo',
+	`("demoLastUsedAt" IS NULL AND "email" IS NOT NULL AND "password" IS NOT NULL)
+	OR ("demoLastUsedAt" IS NOT NULL AND "email" IS NULL AND "password" IS NULL AND "notCounted" AND NOT "isOperator")`,
+)
 export class Account {
 	@PrimaryGeneratedColumn('uuid')
 	@Expose()
 	id: string;
 
 	@Index()
-	@Column({type: 'varchar', length: 255})
+	@Column({type: 'varchar', length: 255, nullable: true})
 	@Expose()
-	email: string;
+	email: string | null;
 
 	@Column({type: 'boolean', default: false})
 	@Expose()
@@ -70,9 +75,9 @@ export class Account {
 	@Column({type: 'varchar', length: 255, nullable: true})
 	signUpReferrer: string | null;
 
-	@Column({type: 'varchar', length: 255})
+	@Column({type: 'varchar', length: 255, nullable: true})
 	@Exclude()
-	password: string;
+	password: string | null;
 
 	@Column({type: 'timestamptz', nullable: true})
 	passwordChangedAt: Date | null;
@@ -118,6 +123,9 @@ export class Account {
 
 	@Column({type: 'timestamptz', nullable: true})
 	addDataReminderAt: Date | null;
+
+	@Column({type: 'timestamptz', nullable: true})
+	demoLastUsedAt: Date | null;
 
 	@CreateDateColumn({type: 'timestamp'})
 	@Expose()
