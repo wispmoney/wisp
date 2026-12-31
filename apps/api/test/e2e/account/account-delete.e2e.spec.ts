@@ -18,10 +18,12 @@ import {ACCOUNT_DELETED_EMAIL_SUBJECT} from '@modules/account/account-deletion.s
 import {accountRedisKeys} from '@modules/account/account-redis-keys';
 import {Account} from '@modules/account/account.entity';
 import {signupCodeKey} from '@modules/account/auth-secret-keys';
+import {ADD_DATA_REMINDER_QUEUE} from '@modules/add-data-reminder/add-data-reminder-queue.constants';
 import {AfterAnswerService} from '@modules/auth/services/after-answer.service';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
+import {BANK_TRANSACTION_CATEGORIZATION_QUEUE} from '@modules/banking/categorization/categorization-queue.constants';
 import {CONSENT_REVOCATION_TIMEOUT_MS} from '@modules/banking/connections/banking-consent-revocation.service';
 import {BankingEncryptionService} from '@modules/banking/connections/banking-encryption.service';
 import {PendingProviderDelete} from '@modules/banking/connections/pending-provider-delete.entity';
@@ -30,11 +32,28 @@ import {
 	BANK_DISCONNECT_FAILED_SUBJECT,
 } from '@modules/banking/connections/pending-provider-delete.service';
 import {BankingSyncOwnershipLostError} from '@modules/banking/errors/banking-sync-ownership-lost.error';
+import {MERCHANT_LOGO_QUEUE} from '@modules/banking/merchant-logos/merchant-logo-queue.constants';
 import {BankAccountBalance} from '@modules/banking/sync/bank-account-balance.entity';
 import {BankingSyncService} from '@modules/banking/sync/banking-sync.service';
 import {EnableBankingClientError} from '@modules/banking/sync/enable-banking.client';
+import {PUSH_NOTIFICATION_QUEUE} from '@modules/notifications/push-notification-queue.constants';
 
-import {OPERATOR_ALERT_E2E_EMAIL, enableOperatorAlertsE2e, getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
+import {
+	OPERATOR_ALERT_E2E_EMAIL,
+	enableOperatorAlertsE2e,
+	enableWebPushE2e,
+	getApp,
+	loginAgent,
+	webOrigin,
+} from '../../setup/e2e.setup';
+import {
+	alertFailingSyncs,
+	askForReminder,
+	createOwnerWithFailingSync,
+	failCategoryFollowUp,
+	jobsNamingAccount,
+	queueMerchantSiteCheck,
+} from '../../utils/account-jobs';
 import {expectValidationMessage, stopListening} from '../../utils/auth-utils';
 import {BankProvider, authorizeBank, connectBank, mockBankProvider} from '../../utils/bank-provider';
 import {bankRow} from '../../utils/bank-rows';
@@ -47,6 +66,7 @@ import {createOwner} from '../../utils/owner';
 import {holdRow, rowLock, waitFor, waitForLocks} from '../../utils/wait-utils';
 
 enableOperatorAlertsE2e();
+enableWebPushE2e();
 
 const KEPT_WITHOUT_ACCOUNT: Record<string, string> = {
 	'ai_usage_records.accountId': 'An AI usage record stays without its account, because the money was spent.',
@@ -388,8 +408,16 @@ describe('AccountController - DELETE /accounts/me', () => {
 		expect(await EmailUtils.findEmailsByRecipient(OPERATOR_ALERT_E2E_EMAIL, MAILPIT_API_URL)).toEqual([]);
 	}, 30_000);
 
-	it('drops the emails still waiting for a deleted account, and sends the farewell', async () => {
-		const {credentials, agent} = await createOwner();
+	it("removes the deleted account's waiting, finished and failed jobs from every queue, keeps another account's, and sends the farewell", async () => {
+		const owner = await createOwnerWithFailingSync();
+		const other = await createOwnerWithFailingSync();
+		const {id: accountId, credentials, agent} = owner;
+		await alertFailingSyncs();
+		await failCategoryFollowUp(accountId);
+		await askForReminder(owner);
+		await queueMerchantSiteCheck(accountId);
+		const otherJobs = await jobsNamingAccount(other.id);
+		expect(otherJobs).toEqual([`${EMAIL_QUEUE}: completed`, `${PUSH_NOTIFICATION_QUEUE}: completed`]);
 		const {email, password} = credentials;
 		await EmailUtils.clearEmails(MAILPIT_API_URL);
 		const emailQueue = app.get<Queue<EmailJobData>>(getQueueToken(EMAIL_QUEUE));
@@ -402,18 +430,33 @@ describe('AccountController - DELETE /accounts/me', () => {
 				.expect(204);
 			await app.get(AfterAnswerService).settled();
 			expect((await emailQueue.getWaiting()).map(({data}) => data.to)).toEqual([email]);
+			expect(await jobsNamingAccount(accountId)).toEqual(
+				[
+					`${ADD_DATA_REMINDER_QUEUE}: delayed`,
+					`${BANK_TRANSACTION_CATEGORIZATION_QUEUE}: failed`,
+					`${EMAIL_QUEUE}: completed`,
+					`${EMAIL_QUEUE}: waiting`,
+					`${MERCHANT_LOGO_QUEUE}: delayed`,
+					`${PUSH_NOTIFICATION_QUEUE}: completed`,
+				].sort(),
+			);
 
 			await agent.delete('/accounts/me').send({password}).expect(204);
+			const farewell = `${EMAIL_QUEUE}: waiting`;
+			expect(await jobsNamingAccount(accountId)).toEqual([farewell]);
 		} finally {
 			await emailQueue.resume();
 		}
 
 		const sent = await EmailUtils.findEmailsByRecipient(email, MAILPIT_API_URL);
 		expect(sent.map(({Subject}) => Subject)).toEqual([ACCOUNT_DELETED_EMAIL_SUBJECT]);
-	});
+		expect(await jobsNamingAccount(accountId)).toEqual([]);
+		expect(await jobsNamingAccount(other.id)).toEqual(otherJobs);
+	}, 30_000);
 
-	it('deletes the account when removing its Redis keys and queueing the farewell email fail', async () => {
-		const {id: accountId, credentials, agent} = await createOwner();
+	it('deletes the account when removing its Redis keys, emptying a queue and queueing the farewell email fail', async () => {
+		const owner = await createOwner();
+		const {id: accountId, credentials, agent} = owner;
 		const {email, password} = credentials;
 		const {emailChange} = accountRedisKeys(app.get(ConfigurationService), accountId);
 		const removeKeys = redis.del.bind(redis) as (...keys: unknown[]) => Promise<number>;
@@ -425,9 +468,17 @@ describe('AccountController - DELETE /accounts/me', () => {
 		}) as never);
 		const send = jest.spyOn(app.get(EmailService), 'send').mockRejectedValue(new Error('Synthetic queue failure'));
 
+		await askForReminder(owner);
+		const pushQueue = app.get<Queue>(getQueueToken(PUSH_NOTIFICATION_QUEUE));
+		const readPushJobs = jest
+			.spyOn(pushQueue, 'getJobs')
+			.mockRejectedValueOnce(new Error('Synthetic queue failure'));
+
 		await agent.delete('/accounts/me').send({password}).expect(204);
 
 		expect(refusedRemovals).toBe(1);
+		expect(readPushJobs).toHaveBeenCalledTimes(1);
+		expect(await jobsNamingAccount(accountId)).toEqual([]);
 		expect(send).toHaveBeenCalledTimes(1);
 		expect(await dataSource.getRepository(Account).countBy({id: accountId})).toBe(0);
 		await agent.get('/accounts/me').expect(401);

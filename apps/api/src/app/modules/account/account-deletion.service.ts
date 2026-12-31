@@ -19,6 +19,7 @@ import {BankingConsentRevocationService} from '@modules/banking/connections/bank
 import {PendingProviderDeleteService} from '@modules/banking/connections/pending-provider-delete.service';
 
 import {writeAccountTally} from './account-counts';
+import {AccountJobsService} from './account-jobs.service';
 import {removeAccountRedisKeys} from './account-redis-keys';
 import {AccountService} from './account.service';
 import {TwoFactorService} from './two-factor.service';
@@ -61,6 +62,7 @@ export class AccountDeletionService {
 		private readonly twoFactorService: TwoFactorService,
 		private readonly clock: Clock,
 		private readonly pendingProviderDeletes: PendingProviderDeleteService,
+		private readonly accountJobs: AccountJobsService,
 	) {}
 
 	async deleteAccount(accountId: Account['id'], password: Account['password'], twoFactorCode: string | undefined) {
@@ -130,9 +132,9 @@ export class AccountDeletionService {
 			this.logger.warn("Failed to remove the account's Redis keys during account deletion.");
 		}
 		try {
-			await this.emailService.cancelPendingForAccount(accountId);
+			await this.accountJobs.removeAll(accountId);
 		} catch {
-			this.logger.warn('Failed to cancel pending emails during account deletion.');
+			this.logger.warn("Failed to remove some of the account's queued jobs during account deletion.");
 		}
 	}
 
