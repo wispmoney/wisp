@@ -12,10 +12,12 @@ ARG VITE_BASE_PATH=/
 # Open Graph: `og:image` takes an absolute URL.
 ARG VITE_APP_URL=https://app.wispmoney.com
 ARG IMAGE_REVISION=
+ARG REACT_COMPILER=on
 ENV VITE_API_URL=$VITE_API_URL \
     VITE_BASE_PATH=$VITE_BASE_PATH \
     VITE_APP_URL=$VITE_APP_URL \
-    VITE_RELEASE=$IMAGE_REVISION
+    VITE_RELEASE=$IMAGE_REVISION \
+    REACT_COMPILER=$REACT_COMPILER
 
 # Sentry: debug ids tie each script to its source map.
 RUN npm run build \

@@ -1,3 +1,4 @@
+import babel from '@rolldown/plugin-babel';
 import {tanstackRouter} from '@tanstack/router-plugin/vite';
 import react from '@vitejs/plugin-react-swc';
 import {type Plugin, defineConfig, loadEnv} from 'vite';
@@ -42,6 +43,13 @@ function pwaManifestPlugin(basePath: string): Plugin {
   };
 }
 
+const reactCompiler = () =>
+  babel({
+    plugins: ['babel-plugin-react-compiler'],
+    exclude: [/[/\\]node_modules[/\\]/, /^\0/, /packages\/contracts/, /routeTree\.gen/],
+    parallel: true,
+  });
+
 const RUNNING_CODE = /assets\/index-[^/]+\.js$/;
 
 export default defineConfig(({mode}) => {
@@ -53,6 +61,7 @@ export default defineConfig(({mode}) => {
     plugins: [
       // TanStack Router: its plugin must run before the React plugin to split each route into its own chunk.
       tanstackRouter({target: 'react', autoCodeSplitting: true}),
+      process.env.REACT_COMPILER !== 'off' && reactCompiler(),
       react(),
       pwaManifestPlugin(basePath),
       openingPlugin(),

@@ -36,7 +36,7 @@
       ],
     },
     "apps/web/lighthouse": {
-      "entry": ["sign-in.cjs", "*.test.mjs"],
+      "entry": ["sign-in.cjs", "*.test.mjs", "trial/*.mjs"],
       // Lighthouse CI: the CI job runs @lhci/cli with npx, and it brings the lighthouse that measures.
       "ignoreDependencies": ["@lhci/cli", "lighthouse"],
     },
