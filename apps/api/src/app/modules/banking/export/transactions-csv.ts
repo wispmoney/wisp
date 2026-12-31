@@ -1,4 +1,4 @@
-import {BANK_TRANSACTION_OWNER_CATEGORY_DEFINITIONS, type BankTransactionFilter} from '@wisp/contracts';
+import {BANK_TRANSACTION_OWNER_CATEGORY_DEFINITIONS} from '@wisp/contracts';
 import {Repository} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
@@ -6,7 +6,11 @@ import {Account} from '@modules/account/account.entity';
 import {normalizeIban} from '../bank-text/iban';
 import {isPendingStatus} from '../bank-transaction-row-rules';
 import type {BankTransaction} from '../bank-transaction.entity';
-import {applyBankTransactionFilters, createOwnerScopedQuery} from '../transactions/bank-transaction-filters';
+import {
+	type ResolvedTransactionFilter,
+	applyBankTransactionFilters,
+	createOwnerScopedQuery,
+} from '../transactions/bank-transaction-filters';
 import {WISP_EXPORT_HEADER, guardFormula} from './wisp-export-header';
 
 type ExportedTransaction = {
@@ -42,11 +46,10 @@ type ExportRaw = Omit<ExportedTransaction, 'account' | 'pending' | 'description'
 export async function findExportedTransactions(
 	repository: Repository<BankTransaction>,
 	accountId: Account['id'],
-	filter?: BankTransactionFilter,
-	recurringTransactionIds?: readonly string[],
+	filter?: ResolvedTransactionFilter,
 ): Promise<ExportedTransaction[]> {
 	const query = createOwnerScopedQuery(repository, accountId);
-	applyBankTransactionFilters(query, filter, recurringTransactionIds);
+	applyBankTransactionFilters(query, filter);
 	const rows = await query
 		.select('transaction.id', 'id')
 		.addSelect('transaction.bankAccountId', 'bankAccountId')

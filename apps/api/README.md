@@ -50,7 +50,7 @@ The sender, the sender logo and operator alerts are described with production's 
 
 ## Emails
 
-Templates (`src/app/core/email/templates/`) build on the partials there. Colours come only from `src/app/core/email/email-colours.ts`, the app's phone values under the app's names; `.github/scripts/check-email-colours.mjs` fails in CI when they differ from `apps/web/src/index.css`.
+Templates (`src/app/core/email/templates/`) build on the partials there. Colours come only from `src/app/core/email/email-colours.ts`, the app's phone values under the app's names; `.github/scripts/check-email-colours.mjs` fails in CI when they differ from `apps/web/src/design-values.css`.
 
 To see every email, run `npm run emails:render` and open the files in `rendered-emails/` (the image needs the web app on port 5173). Each template needs made-up data in `scripts/email-samples.ts`; `apps/web/test/emails` checks how they look.
 
