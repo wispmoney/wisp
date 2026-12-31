@@ -44,6 +44,7 @@ import {
 import {brokenWords} from '../../utils/broken-words';
 import {
   animationsSettled,
+  atDoubleText,
   atLargeText,
   boxOf,
   brokenAmounts,
@@ -197,6 +198,12 @@ const mockMarket = (page: Page, merchant: MerchantGroup) =>
     fulfillJson<MerchantGroup>(route, merchant),
   );
 
+const WORST_PAYMENT = {
+  amount: '-12345678.90',
+  currency: 'CHF',
+  amountInBaseCurrency: '-13123456.78',
+};
+
 async function mockWorstTrends(page: Page) {
   await mockSyntheticHome(page, {history: worstTrends()});
   await worstCaseReply(page, '**/merchants?**', (route) => {
@@ -234,9 +241,10 @@ async function mockWorstTrends(page: Page) {
       scope: reportScope(null, null),
     }),
   );
+  const {transactions, total} = monthTransactions('2026-10', 5);
   await mockApi<BankTransactionsResponse>(page, '**/bank-transactions?**', {
-    ...monthTransactions('2026-10', 5),
-    total: 5,
+    transactions: transactions.map((one, index) => (index ? one : {...one, ...WORST_PAYMENT})),
+    total,
   });
 }
 
@@ -426,15 +434,23 @@ async function expectMerchantFits(page: Page, layout: Layout, id: string, mercha
   const {theme} = layout;
   const {errors, capture} = await openLayout(page, layout);
   await page.goto(`/trends?merchant=${id}`);
-  const {root, name} = merchantPanel(page);
+  const {root, name, items} = merchantPanel(page);
   await expect(name(merchant)).toBeVisible();
+  await expect(items.first()).toBeVisible();
   await expectLoaded(root);
   await animationsSettled(root);
   await capture('trends-merchant');
   await expectTheme(page, theme);
-  await expectNoHorizontalOverflow(page);
-  expect.soft(await brokenAmounts(page)).toEqual([]);
-  expect.soft(await outside(panelBox(page), 'button, a, h3, dd')).toEqual([]);
+  const fits = async () => {
+    await expectNoHorizontalOverflow(page);
+    expect.soft(await brokenAmounts(page)).toEqual([]);
+    expect.soft(await outside(panelBox(page), 'button, a, h3, dd, li span')).toEqual([]);
+  };
+  await fits();
+  await atDoubleText(page, async () => {
+    await fits();
+    await capture('trends-merchant-200');
+  });
   expect(errors).toEqual([]);
 }
 
@@ -611,8 +627,10 @@ for (const {width, theme} of TRENDS_LAYOUTS) {
       await expect(page.getByRole('region', {name: 'By account'})).toContainText('€98,765,432.10');
     });
 
-    test('in a merchant’s details', ({page}) =>
-      expectMerchantFits(page, layout, MARKET_ID, WORST_MERCHANTS[0].name));
+    test('in a merchant’s details', async ({page}) => {
+      await expectMerchantFits(page, layout, MARKET_ID, WORST_MERCHANTS[0].name);
+      await expect(merchantPanel(page).items.first()).toContainText('-CHF 12,345,678.90');
+    });
 
     test('on a category’s page', ({page}) => expectCategoryPageFits(page, layout));
 
