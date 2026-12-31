@@ -185,7 +185,7 @@ for (const width of [390, 1440])
           name: 'Example Checking',
           balance: '100.00',
           transactionsFetchedThrough: daysAgo(40),
-          transactions: [{amount: '10.00', bookingDate: daysAgo(60)}],
+          transactions: [{amount: '10.00', bookingDate: daysAgo(80)}],
         },
       ],
     });
