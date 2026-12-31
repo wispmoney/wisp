@@ -8,8 +8,8 @@ import {
 	type ExampleAccountKey,
 	type ExampleTag,
 	HABITS,
-	INTEREST,
 	type Habit,
+	INTEREST,
 	LATE_BILL,
 	MONTHLY,
 	MOVED_EACH_MONTH,
@@ -21,6 +21,7 @@ import {
 	SALARY,
 	SEASONS,
 	TAGS,
+	WEEKDAYS,
 	inEuros,
 } from './ledger.js';
 
@@ -77,7 +78,7 @@ type Row = Omit<ExampleTransaction, 'amount' | 'original'> & {
 	original: {cents: number; currency: string} | null;
 };
 type RowInput = Pick<Row, 'account' | 'date' | 'name' | 'type' | 'cents' | 'category'> & {
-	original?: {amount: number; currency: string};
+	original?: {minorUnits: number; currency: string};
 	suggestions?: readonly BankTransactionCategory[];
 	ownTransfer?: boolean;
 	note?: string;
@@ -99,7 +100,7 @@ const BANK_NAME = 'Tidewell Bank';
 export function exampleAccount(lastDay: string): ExampleAccount {
 	const last = monthOf(lastDay);
 	const months = Array.from({length: WHOLE_MONTHS + 1}, (_, index) => addMonths(last, index - WHOLE_MONTHS));
-	const firstDay = dayIn(addMonths(last, -WHOLE_MONTHS), 1);
+	const firstDay = dayInOrLastDay(addMonths(last, -WHOLE_MONTHS), 1);
 	const inYear = ({date}: {date: string}) => date >= firstDay && date <= lastDay;
 
 	const purchases = [
@@ -109,14 +110,12 @@ export function exampleAccount(lastDay: string): ExampleAccount {
 		...risenBill(months, lastDay),
 		...lateBill(months, lastDay),
 		...HABITS.flatMap((habit) => habitPurchases(habit, firstDay, lastDay)),
-		...RECENT.map(({daysAgo, amount, ...payment}) =>
-			row({...payment, date: addDays(lastDay, -daysAgo), cents: amount}),
-		),
+		...RECENT.map(({daysAgo, ...payment}) => row({...payment, date: addDays(lastDay, -daysAgo)})),
 		...months.slice(0, WHOLE_MONTHS).flatMap((month) => occasions(month)),
 	].filter(inYear);
 	const transfers = [
 		...months.flatMap((month) =>
-			MOVED_EACH_MONTH.map(({day, amount, ...move}) => ({...move, date: dayIn(month, day), cents: amount})),
+			MOVED_EACH_MONTH.map(({day, ...move}) => ({...move, date: dayInOrLastDay(month, day)})),
 		),
 		...months.map((month) => cardPayment(month, purchases)),
 		...months.slice(0, WHOLE_MONTHS).flatMap((month) => topUps(month)),
@@ -129,13 +128,13 @@ export function exampleAccount(lastDay: string): ExampleAccount {
 		firstDay,
 		lastDay,
 		bankName: BANK_NAME,
-		accounts: ACCOUNTS.map(({key, name, cashAccountType, opening}) => ({
+		accounts: ACCOUNTS.map(({key, name, cashAccountType, openingCents}) => ({
 			key,
 			name,
 			cashAccountType,
 			currency: 'EUR',
-			openingBalance: decimal(opening),
-			closingBalance: decimal(opening + total(rows.filter(({account}) => account === key))),
+			openingBalance: decimal(openingCents),
+			closingBalance: decimal(openingCents + total(rows.filter(({account}) => account === key))),
 		})),
 		merchants: [...new Set(purchases.map(({name}) => name))].map((name) => ({name, domain: BRANDS[name] ?? null})),
 		tags: TAGS,
@@ -150,7 +149,7 @@ export function exampleAccount(lastDay: string): ExampleAccount {
 function row({original, suggestions = [], ownTransfer = false, note, tags = [], ...rest}: RowInput): Row {
 	return {
 		...rest,
-		original: original ? {cents: original.amount, currency: original.currency} : null,
+		original: original ? {cents: original.minorUnits, currency: original.currency} : null,
 		suggestions,
 		ownTransfer,
 		note: note ?? null,
@@ -163,31 +162,35 @@ function salaries(months: readonly Month[]): Row[] {
 		({month}, index) => index > 0 && (SALARY.raiseMonths as readonly number[]).includes(month),
 	);
 	return months.map((month, index) =>
-		row({...SALARY.payment, date: dayIn(month, SALARY.day), cents: index < raise ? SALARY.before : SALARY.after}),
+		row({
+			...SALARY.payment,
+			date: dayInOrLastDay(month, SALARY.day),
+			cents: index < raise ? SALARY.before : SALARY.after,
+		}),
 	);
 }
 
 function interest(months: readonly Month[]): Row[] {
-	const [{amount: savedEachMonth}] = MOVED_EACH_MONTH;
+	const [{cents: savedEachMonth}] = MOVED_EACH_MONTH;
 	return months.map((month, index) => {
 		const saved = openingOf('SAVINGS') + (index + 1) * savedEachMonth;
 		const cents = Math.round((saved * INTEREST.yearlyPercent) / 100 / 12);
-		return row({...INTEREST.payment, date: dayIn(month, INTEREST.day), cents});
+		return row({...INTEREST.payment, date: dayInOrLastDay(month, INTEREST.day), cents});
 	});
 }
 
 function monthlyPayments(month: Month): Row[] {
-	return MONTHLY.filter(({months}) => !months || months.includes(month.month)).map(({day, amount, ...payment}) =>
-		row({...payment, date: dayIn(month, day), cents: monthAmount(amount, month)}),
+	return MONTHLY.filter(({months}) => !months || months.includes(month.month)).map(({day, cents, ...payment}) =>
+		row({...payment, date: dayInOrLastDay(month, day), cents: monthCents(cents, month)}),
 	);
 }
 
-function monthAmount(amount: MonthlyPayment['amount'], {month}: Month): number {
-	return typeof amount === 'number' ? amount : itemAt(amount, month - 1);
+function monthCents(cents: MonthlyPayment['cents'], {month}: Month): number {
+	return typeof cents === 'number' ? cents : itemAt(cents, month - 1);
 }
 
 function risenBill(months: readonly Month[], lastDay: string): Row[] {
-	const dates = months.map((month) => dayIn(month, RISEN_BILL.day)).filter((date) => date <= lastDay);
+	const dates = months.map((month) => dayInOrLastDay(month, RISEN_BILL.day)).filter((date) => date <= lastDay);
 	return dates.map((date, index) =>
 		row({...RISEN_BILL.payment, date, cents: index === dates.length - 1 ? RISEN_BILL.after : RISEN_BILL.before}),
 	);
@@ -195,22 +198,22 @@ function risenBill(months: readonly Month[], lastDay: string): Row[] {
 
 function lateBill(months: readonly Month[], lastDay: string): Row[] {
 	const due = addDays(lastDay, -LATE_BILL.dueDaysAgo);
-	const {amount, ...payment} = LATE_BILL.payment;
 	return months
-		.map((month) => dayIn(month, dayOf(due)))
+		.map((month) => dayInOrLastDay(month, dayOf(due)))
 		.filter((date) => date.slice(0, 7) < due.slice(0, 7))
-		.map((date) => row({...payment, date, cents: amount}));
+		.map((date) => row({...LATE_BILL.payment, date}));
 }
 
 function habitPurchases(habit: Habit, firstDay: string, lastDay: string): Row[] {
-	const {names, category, account, weekday, cycle, weeks, original} = habit;
-	const newest = addDays(lastDay, -((weekdayOf(lastDay) - weekday + 7) % 7));
+	const {names, category, account, weekday, cycle, weeksBackInCycle, original} = habit;
+	const weekdayIndex = WEEKDAYS.indexOf(weekday);
+	const newest = addDays(lastDay, -((weekdayOf(lastDay) - weekdayIndex + 7) % 7));
 	const rows: Row[] = [];
 	for (let week = 0; ; week++) {
 		const date = addDays(newest, -7 * week);
 		if (date < firstDay) return rows;
-		if (!weeks.includes(week % cycle) || date > addDays(lastDay, -DAYS_WITH_OWN_ROWS)) continue;
-		const key = `${names[0]}:${weekday}:${week}`;
+		if (!weeksBackInCycle.includes(week % cycle) || date > addDays(lastDay, -DAYS_WITH_OWN_ROWS)) continue;
+		const key = `${names[0]}:${weekdayIndex}:${week}`;
 		const price = habitPrice(habit, monthOf(date), key);
 		rows.push(
 			row({
@@ -220,27 +223,26 @@ function habitPurchases(habit: Habit, firstDay: string, lastDay: string): Row[] 
 				type: 'CARD_PAYMENT',
 				date,
 				cents: -(original ? inEuros(price, original) : price),
-				...(original && {original: {amount: -price, currency: original}}),
+				...(original && {original: {minorUnits: -price, currency: original}}),
 			}),
 		);
 	}
 }
 
 function habitPrice({price, seasonal}: Habit, {month}: Month, key: string): number {
-	if (!('from' in price)) return itemAt(price, Math.floor(chance(key) * price.length));
+	if (!('from' in price)) return itemAt(price, Math.floor(fractionFromKey(key) * price.length));
 	const {from, to, step} = price;
-	const usual = from + chance(key) * (to - from);
+	const usual = from + fractionFromKey(key) * (to - from);
 	const steps = Math.round((usual * (seasonal ? itemAt(SEASONS, month - 1) : 1) - from) / step);
 	return from + steps * step;
 }
 
 function occasions(month: Month): Row[] {
 	return OCCASIONS.filter((occasion) => occasion.month === month.month).flatMap((occasion) =>
-		occasion.payments.map(({days, amount, ...payment}) =>
+		occasion.payments.map(({daysFromStart, ...payment}) =>
 			row({
 				...payment,
-				date: addDays(firstDayOf(occasion, month), days),
-				cents: amount,
+				date: addDays(firstDayOf(occasion, month), daysFromStart),
 				...(occasion.tag && {tags: [occasion.tag]}),
 			}),
 		),
@@ -252,31 +254,32 @@ function topUps(month: Month): Transfer[] {
 		occasion.topUp
 			? [
 					{
-						date: addDays(firstDayOf(occasion, month), occasion.topUp.days),
+						date: addDays(firstDayOf(occasion, month), occasion.topUp.daysFromStart),
 						from: 'EVERYDAY' as const,
 						to: 'TRAVEL_CARD' as const,
 						text: 'Travel card top-up',
-						cents: occasion.topUp.amount,
+						cents: occasion.topUp.cents,
 					},
 				]
 			: [],
 	);
 }
 
-function firstDayOf({from, onFriday}: Occasion, month: Month): string {
-	const day = dayIn(month, from);
-	return onFriday ? addDays(day, (5 - weekdayOf(day) + 7) % 7) : day;
+function firstDayOf({starts}: Occasion, month: Month): string {
+	if ('day' in starts) return dayInOrLastDay(month, starts.day);
+	const day = dayInOrLastDay(month, starts.firstFridayFrom);
+	return addDays(day, (WEEKDAYS.indexOf('FRIDAY') - weekdayOf(day) + 7) % 7);
 }
 
 function cardPayment(month: Month, purchases: readonly Row[]): Transfer {
-	const previous = dayIn(addMonths(month, -1), 1).slice(0, 7);
+	const previous = dayInOrLastDay(addMonths(month, -1), 1).slice(0, 7);
 	const spent = purchases.filter(({account, date}) => account === 'CREDIT_CARD' && date.startsWith(previous));
 	const owed = spent.length > 0 ? total(spent) : openingOf('CREDIT_CARD');
-	return {...CARD_PAID_EACH_MONTH, date: dayIn(month, CARD_PAID_EACH_MONTH.day), cents: -owed};
+	return {...CARD_PAID_EACH_MONTH, date: dayInOrLastDay(month, CARD_PAID_EACH_MONTH.day), cents: -owed};
 }
 
 function openingOf(account: ExampleAccountKey): number {
-	return ACCOUNTS.find(({key}) => key === account)!.opening;
+	return ACCOUNTS.find(({key}) => key === account)!.openingCents;
 }
 
 function bothSides({date, from, to, text, cents}: Transfer): Row[] {
@@ -297,8 +300,7 @@ function decimal(cents: number): string {
 	return (cents / 100).toFixed(2);
 }
 
-/** Between 0 and 1, the same for the same key (FNV-1a). */
-function chance(key: string): number {
+function fractionFromKey(key: string): number {
 	let hash = 0x811c9dc5;
 	for (const character of key) hash = Math.imul(hash ^ character.codePointAt(0)!, 0x01000193);
 	hash ^= hash >>> 15;
@@ -331,8 +333,7 @@ function addMonths({year, month}: Month, months: number): Month {
 	return {year: Math.floor(index / 12), month: (index % 12) + 1};
 }
 
-/** That day of the month, or the month's last one when it is shorter. */
-function dayIn({year, month}: Month, day: number): string {
+function dayInOrLastDay({year, month}: Month, day: number): string {
 	const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
 	return new Date(Date.UTC(year, month - 1, Math.min(day, lastDay))).toISOString().slice(0, 10);
 }

@@ -26,6 +26,6 @@ These are always equally recent:
 
 - Every account has a transaction on the first day. Data coverage starts at an account's first transaction, and a later start shows as an account that counts from a later date.
 - A habit must not fall into a monthly or quarterly rhythm: outside groceries, eating out and shopping it would be listed as a recurring payment, and a gap in it as an ended one.
-- The Travel card is a euro account. A payment abroad stores the pounds or kroner charged and the euros taken (`RATES`), so loading looks up no exchange rate.
+- The Travel card is a euro account. A payment abroad stores the pounds or kroner charged and the euros taken (`UNITS_PER_EURO`), so loading looks up no exchange rate.
 
 After changing the data, run `apps/api/src/app/modules/example-account/example-account.spec.ts`, which checks days spread over a year, and `apps/api/test/e2e/example-account/example-account.e2e.spec.ts`.
