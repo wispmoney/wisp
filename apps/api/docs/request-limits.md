@@ -20,8 +20,8 @@ How the API limits how often a request may be sent. The windows are in `src/app/
 ## A route's own limit
 
 - An upload, and a change that needs no session, needs a limit of its own. `test/e2e/security/route-limits.e2e.spec.ts` fails for one without.
-- A route that sends an email, checks a password or a code, or calls a paid service needs its own limit for each account or recipient. No test can see that a route does this.
-- The mail app's unsubscribe route has a higher limit than other public changes: a mail provider sends many people's requests from the same few addresses, and its code can't be guessed.
+- A route that sends an email, checks a password or a code, or calls a paid service needs its own limit for each account or recipient. A code of 256 random bits, as in an import reminder's email, needs only the limit by address: it can't be guessed, and it names no account until it matches. No test can see that a route does this.
+- The mail app's unsubscribe route has a higher limit than other public changes: a mail provider sends many people's requests from the same few addresses.
 - No route skips its limits; lint refuses `@SkipThrottle`.
 
 ## Emails

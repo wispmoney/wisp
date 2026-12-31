@@ -691,8 +691,8 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		status: 404,
 	},
 	{
-		route: 'post /import-reminders/unsubscribe/:token',
-		request: () => ({path: `/import-reminders/unsubscribe/${'A'.repeat(43)}`}),
+		route: 'post /import-reminders/one-click-unsubscribe/:token',
+		request: () => ({path: `/import-reminders/one-click-unsubscribe/${'A'.repeat(43)}`}),
 		status: 404,
 	},
 

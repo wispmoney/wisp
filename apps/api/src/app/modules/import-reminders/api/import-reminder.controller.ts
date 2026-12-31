@@ -48,7 +48,7 @@ export class ImportReminderController {
 
 	@Public()
 	@MailProviderPost()
-	@Post('unsubscribe/:token')
+	@Post('one-click-unsubscribe/:token')
 	@HttpCode(204)
 	@Throttle({default: {limit: 300, ttl: minutes(1)}})
 	async unsubscribeFromMailApp(

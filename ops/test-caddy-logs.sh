@@ -21,10 +21,10 @@ for _ in $(seq 1 50); do
     docker logs "$container" 2>&1 | grep -q '"uri":"/api/unreachable-web"' && break
     sleep 0.2
 done
-request /api/import-reminders/unsubscribe/example-code
+request /api/import-reminders/one-click-unsubscribe/example-code
 
 logs=$(docker logs "$container" 2>&1)
-for logged in '"uri":"/api/unreachable-web"' '"uri":"/api/import-reminders/unsubscribe/'; do
+for logged in '"uri":"/api/unreachable-web"' '"uri":"/api/import-reminders/one-click-unsubscribe/'; do
     grep -qF "$logged" <<<"$logs" || { echo "Caddy did not log $logged" >&2; exit 1; }
 done
 if grep -qF example-code <<<"$logs"; then

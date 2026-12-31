@@ -276,13 +276,13 @@ Turn off this reminder ( ${turnOffUrl} ) Wisp's official addresses ( ${webOrigin
 			'X-Auto-Response-Suppress': ['OOF, AutoReply'],
 		});
 		const [, path] = headers['List-Unsubscribe'][0].match(
-			new RegExp(`^<${webOrigin()}/api(/import-reminders/unsubscribe/[A-Za-z0-9_-]{43})>$`),
+			new RegExp(`^<${webOrigin()}/api(/import-reminders/one-click-unsubscribe/[A-Za-z0-9_-]{43})>$`),
 		)!;
 		const oneClick = (to: string) => request(httpServer).post(to).type('form').send('List-Unsubscribe=One-Click');
 
 		await request(httpServer).get(path).expect(404);
-		await oneClick(`/import-reminders/unsubscribe/${'A'.repeat(43)}`).expect(404);
-		expectInvalidField(await oneClick('/import-reminders/unsubscribe/not-a-code').expect(400), 'token');
+		await oneClick(`/import-reminders/one-click-unsubscribe/${'A'.repeat(43)}`).expect(404);
+		expectInvalidField(await oneClick('/import-reminders/one-click-unsubscribe/not-a-code').expect(400), 'token');
 		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({day: 5});
 
 		const answer = await oneClick(path).expect(204);
@@ -296,7 +296,8 @@ Turn off this reminder ( ${turnOffUrl} ) Wisp's official addresses ( ${webOrigin
 		'takes 300 one-click requests a minute from one mail provider address, then refuses',
 		() =>
 			withRequestLimitsE2e(async () => {
-				const oneClick = () => request(httpServer).post(`/import-reminders/unsubscribe/${'A'.repeat(43)}`);
+				const oneClick = () =>
+					request(httpServer).post(`/import-reminders/one-click-unsubscribe/${'A'.repeat(43)}`);
 				for (let sent = 0; sent < 300; sent++) await oneClick().expect(404);
 				await oneClick().expect(429);
 			}),

@@ -5,7 +5,7 @@
 	# ops/README.md, "Logs": no log keeps the code in an unsubscribe address.
 	log {
 		format filter {
-			request>uri regexp /unsubscribe/[^/?]+ /unsubscribe/REDACTED
+			request>uri regexp /one-click-unsubscribe/[^/?]+ /one-click-unsubscribe/REDACTED
 		}
 	}
 }
