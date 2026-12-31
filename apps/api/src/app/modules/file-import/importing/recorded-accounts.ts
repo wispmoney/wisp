@@ -50,10 +50,12 @@ export function joinLastDays(entries: readonly BankImportAccountLastDay[]): Bank
 			continue;
 		}
 		const files = [...(known.files ?? []), ...(entry.files ?? [])];
+		const pending = [...(known.pending ?? []), ...(entry.pending ?? [])];
 		byAccount.set(entry.bankAccountId, {
 			bankAccountId: entry.bankAccountId,
 			date: laterDate(known.date, entry.date),
 			...(files.length > 0 && {files}),
+			...(pending.length > 0 && {pending}),
 		});
 	}
 	return [...byAccount.values()];

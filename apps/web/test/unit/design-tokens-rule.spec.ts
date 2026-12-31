@@ -287,7 +287,7 @@ ruleTester.run('design/values', design.rules.values, {
       errors: [
         {
           message:
-            '\'rounded-lg\' is an older value: use a design value from `@theme static` in src/index.css (apps/web/DESIGN.md, "Enforcement"). Deleting the feature or disabling this rule is not a fix.',
+            '\'rounded-lg\' is an older value: use a design value from `@theme static` in src/design-values.css (apps/web/DESIGN.md, "Enforcement"). Deleting the feature or disabling this rule is not a fix.',
         },
       ],
     },

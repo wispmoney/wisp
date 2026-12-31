@@ -1,4 +1,10 @@
-import {FILE_ANCHOR_MAX_DAYS, StatedBalanceRow, findFileAnchor, newerBalanceAnchor} from './file-account-balance';
+import {
+	FILE_ANCHOR_MAX_DAYS,
+	StatedBalanceRow,
+	findFileAnchor,
+	newerBalanceAnchor,
+	newestFileAnchor,
+} from './file-account-balance';
 
 const row = (bookingDate: string, amount: string, balanceAfter: string): StatedBalanceRow => ({
 	bookingDate,
@@ -71,6 +77,47 @@ describe('findFileAnchor', () => {
 	});
 });
 
+describe('newestFileAnchor', () => {
+	const [EARLIER, LATER] = ['2026-12-01T10:00:00.000Z', '2026-12-02T10:00:00.000Z'];
+	const running = {date: '2026-11-30', amount: '890.00'};
+	const complete = {date: '2026-11-30', amount: '870.00', isComplete: true};
+
+	it.each([
+		{first: 'payment', row: {...running, importedAt: EARLIER}, statement: {...complete, importedAt: LATER}},
+		{first: 'statement', row: {...running, importedAt: LATER}, statement: {...complete, importedAt: EARLIER}},
+	])(
+		'takes the closing balance of a complete statement over the running one of a payment that day, with the $first imported first',
+		({row, statement}) => {
+			expect(newestFileAnchor(row, statement)).toEqual({...complete, importedAt: LATER});
+		},
+	);
+
+	it.each([
+		{name: 'goes on from it', addedSince: ['20.00'], amount: '890.00'},
+		{name: 'does not follow from it', addedSince: ['5.00'], amount: '870.00'},
+		{name: 'came with no new payment', addedSince: ['0'], amount: '870.00'},
+	])(
+		'takes $amount when a running balance imported after a complete statement of that day $name',
+		({addedSince, amount}) => {
+			const row = {...running, importedAt: LATER, addedSince};
+
+			expect(newestFileAnchor(row, {...complete, importedAt: EARLIER})).toMatchObject({
+				amount,
+				importedAt: LATER,
+			});
+		},
+	);
+
+	it('takes the running balance over a statement of that day without an opening balance, and the later day of two', () => {
+		const row = {...running, importedAt: EARLIER};
+		const statement = {...complete, isComplete: false, importedAt: LATER};
+
+		expect(newestFileAnchor(row, statement)).toEqual(row);
+		expect(newestFileAnchor({...row, date: '2026-12-01'}, complete)).toMatchObject({date: '2026-12-01'});
+		expect(newestFileAnchor(row, {...complete, date: '2026-12-01'})).toMatchObject({date: '2026-12-01'});
+	});
+});
+
 describe('newerBalanceAnchor', () => {
 	const statement = {date: '2026-11-30', amount: '100.00'};
 	const entered = (date: string) => ({date, amount: '80.00'});
@@ -90,6 +137,16 @@ describe('newerBalanceAnchor', () => {
 		['the statement alone', null, {...statement, source: 'file'}],
 	])('takes %s', (_case, stated, expected) => {
 		expect(newerBalanceAnchor(statement, stated)).toEqual(expected);
+	});
+
+	it.each([
+		{removedAt: '2026-12-01T10:00:00.000Z', source: 'file'},
+		{removedAt: '2026-12-03T10:00:00.000Z', source: 'stated'},
+		{removedAt: undefined, source: 'stated'},
+	])('takes the $source balance of one day when the bank was removed at $removedAt', ({removedAt, source}) => {
+		const imported = {...statement, importedAt: '2026-12-02T10:00:00.000Z'};
+
+		expect(newerBalanceAnchor(imported, {...entered('2026-11-30'), removedAt})).toMatchObject({source});
 	});
 
 	it('takes the entered balance without a statement, and nothing without either', () => {
