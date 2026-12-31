@@ -32,7 +32,7 @@ import {
 	type SpendingComparison,
 	type SpendingPace,
 } from '@wisp/contracts';
-import {Repository, SelectQueryBuilder} from 'typeorm';
+import {EntityManager, Repository, SelectQueryBuilder} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
 import {invalidRequest} from '@core/errors/wisp.error';
@@ -41,7 +41,7 @@ import {Account} from '@modules/account/account.entity';
 
 import {convertAmountSql, newestRatePairSql} from '../amount-conversion/bank-transaction-amount-conversion.utils';
 import {type ReportingOwner, totalsCurrency} from '../amount-conversion/reporting-currency';
-import {sqlHiddenAccount} from '../bank-transaction-row-rules';
+import {sqlHiddenAccount, sqlPending} from '../bank-transaction-row-rules';
 import {BankTransaction} from '../bank-transaction.entity';
 import {BANK_CONNECTION_STATUSES} from '../banking-sync.constants';
 import {ownedBankAccountSql} from '../owned-rows-sql';
@@ -65,10 +65,11 @@ import {
 	createOwnerScopedQuery,
 	findCategoriesSpentBefore,
 	findFirstTransactionDate,
+	resolveTransactionFilter,
 	selectPeriodStart,
 } from '../transactions/bank-transaction-filters';
 import {sqlBalanceDay} from './balance-day-sql';
-import {type AccountStretch, BalanceStretchService} from './balance-stretch.service';
+import {type AccountStretch, BalanceStretchService, type FirstDay} from './balance-stretch.service';
 import {
 	addTo,
 	formatCents,
@@ -89,15 +90,7 @@ import {
 	periodLength,
 } from './calendar';
 import {knownDays} from './known-days';
-import {
-	type ComparedStarts,
-	type Report,
-	type ScopedReport,
-	averagedPeriods,
-	countWindow,
-	isKnown,
-	knownComparedStarts,
-} from './report-scope';
+import {type ComparedStarts, type Report, type ScopedReport, countWindow, isKnown} from './report-scope';
 import {
 	type PeriodKeys,
 	type ReportOwner,
@@ -146,13 +139,15 @@ const BALANCE_ACCOUNTS_SQL = `
 		LEAST(
 			$3::date,
 			(a."createdAt" AT TIME ZONE o."timeZone")::date,
-			(SELECT MIN(t."bookingDate") FROM "bank_transactions" t WHERE t."bankAccountId" = a."id")
+			(SELECT MIN(t."bookingDate") FROM "bank_transactions" t WHERE t."bankAccountId" = a."id"),
+			(SELECT kept."day" FROM jsonb_to_recordset($5::jsonb) AS kept("bankAccountId" uuid, "day" date)
+				WHERE kept."bankAccountId" = a."id")
 		) AS "first"
 	FROM "bank_accounts" a
 	JOIN "bank_connections" c ON c."id" = a."bankConnectionId"
 	JOIN "accounts" o ON o."id" = $1
 	WHERE ${ownedBankAccountSql('$1', 'a."id"')} AND c."status" = ANY($2::varchar[]) AND a."isActive"
-		AND a."currentBalanceAmount" IS NOT NULL AND ($4::uuid[] IS NULL OR a."id" = ANY($4::uuid[]))`;
+		AND (a."currentBalanceAmount" IS NOT NULL OR a."removedBankPeriods" IS NOT NULL) AND ($4::uuid[] IS NULL OR a."id" = ANY($4::uuid[]))`;
 
 @Injectable()
 export class BankTransactionSummaryService {
@@ -168,13 +163,19 @@ export class BankTransactionSummaryService {
 		owner: ReportingOwner & ReportOwner,
 		{asOf, scope}: Scopable<HomeReadQuery>,
 	): Promise<ScopedSpendingPace> {
-		const report = await this.reportScopeService.scoped(owner, scope, asOf);
-		const {grid, start, end} = reportPeriod(scope, report.calendar, asOf, asOf);
-		const [{pace, stored, missingBaseAmount, oldest}, firstDate] = await Promise.all([
-			this.buildPace(owner, asOf, report, {grid, start}),
-			findFirstTransactionDate(this.bankTransactionRepository, owner.id, report.bankAccountIds),
-		]);
-		const period = {start, end};
+		const {report, grid, period, pace, stored, missingBaseAmount, oldest, firstDate} = await this.fromOneReading(
+			async (manager) => {
+				const report = await this.reportScopeService.scoped(owner, scope, asOf, manager);
+				const {grid, ...period} = reportPeriod(scope, report.calendar, asOf, asOf);
+				const built = await this.buildPace(owner, asOf, report, {grid, start: period.start}, manager);
+				const firstDate = await findFirstTransactionDate(
+					manager.getRepository(BankTransaction),
+					owner.id,
+					report.bankAccountIds,
+				);
+				return {report, grid, period, ...built, firstDate};
+			},
+		);
 		const known = isKnown(report.count(period), stored);
 		return {
 			...pace,
@@ -183,7 +184,7 @@ export class BankTransactionSummaryService {
 			...period,
 			firstDate,
 			excluded: {missingBaseAmount},
-			scope: report.describe(period, known ? oldest : (pace.usual?.periods[0] ?? start)),
+			scope: report.describe(period, known ? oldest : (pace.usual?.periods[0] ?? period.start)),
 		};
 	}
 
@@ -192,6 +193,7 @@ export class BankTransactionSummaryService {
 		asOf: string,
 		report: Report,
 		{grid, start}: {grid: PeriodGrid; start: string},
+		manager: EntityManager,
 	): Promise<{
 		pace: Omit<SpendingPace, 'usual'> &
 			Pick<ScopedSpendingPace, 'usual' | 'comparisons' | 'categories' | 'incomeDays'>;
@@ -202,7 +204,7 @@ export class BankTransactionSummaryService {
 		const {lastCoveredDay, coveredDays} = report;
 		const {through} = report.count({start, end: periodEndIn(grid, start)});
 		const to = through ?? addDays(start, -1);
-		const {rows, usual, compared, stored} = await this.readPeriods(owner.id, report, {grid, start, to});
+		const {rows, usual, compared, stored} = await this.readPeriods(owner.id, report, {grid, start, to}, manager);
 
 		const spending = new Map<string, Map<number, bigint>>();
 		const categories = new Map<BankTransactionCategoryFilterValue, Map<number, bigint>>();
@@ -351,12 +353,10 @@ export class BankTransactionSummaryService {
 		const {grid, start, end} = reportPeriod(scope, calendar, asOf, month ? monthStart(month, calendar) : asOf);
 		if (asOf < start)
 			throw invalidRequest([{field: 'month', rule: "The summary month can't start after the given date."}]);
-		const report = await this.reportScopeService.scoped(owner, scope, asOf);
-		const {summary, usual, comparisons, oldest, stored} = await this.buildSummary(
-			owner,
-			{grid, start, asOf},
-			report,
-		);
+		const {report, summary, usual, comparisons, oldest, stored} = await this.fromOneReading(async (manager) => {
+			const report = await this.reportScopeService.scoped(owner, scope, asOf, manager);
+			return {report, ...(await this.buildSummary(owner, {grid, start, asOf}, report, manager))};
+		});
 		const period = {start, end};
 		const scoped = {interval: grid.interval, ...period};
 		if (!isKnown(report.count(period), stored)) {
@@ -391,6 +391,7 @@ export class BankTransactionSummaryService {
 		owner: ReportingOwner,
 		{grid, start, asOf}: {grid: PeriodGrid; start: string; asOf: string},
 		report: Report,
+		manager: EntityManager,
 	): Promise<{
 		summary: BankTransactionSummary;
 		usual: string[];
@@ -412,7 +413,7 @@ export class BankTransactionSummaryService {
 			compared: comparedStarts,
 			stored,
 		} = through
-			? await this.readPeriods(accountId, report, {grid, start, to: through})
+			? await this.readPeriods(accountId, report, {grid, start, to: through}, manager)
 			: {rows: [], usual: [], compared: NOT_COMPARED, stored: false};
 
 		const daily = new Map<number, bigint>();
@@ -584,7 +585,10 @@ export class BankTransactionSummaryService {
 		const carriesOn = query.afterCoveredDays === 'carryOn' && lastCoveredDay !== null;
 		const lastDay = carriesOn ? earlierDate(to, asOf) : description.through;
 		const bankAccountIds = scope?.bankAccountIds ? report.bankAccountIds : undefined;
-		const stretches = await this.balanceStretchService.find(this.bankTransactionRepository.manager, owner);
+		const {stretches, firstDays} = await this.balanceStretchService.find(
+			this.bankTransactionRepository.manager,
+			owner,
+		);
 		const trend = lastDay
 			? await this.buildBalanceTrend(
 					owner,
@@ -595,6 +599,7 @@ export class BankTransactionSummaryService {
 						calendar,
 						firstDay,
 						stretches,
+						firstDays,
 						bankAccountIds,
 						lastCoveredDay: lastCoveredDay ?? lastDay,
 						covered,
@@ -605,7 +610,7 @@ export class BankTransactionSummaryService {
 			...trend,
 			periods: windowsFrom(trend.periods, firstDay).map(({from: start, ...period}) => ({...period, start})),
 			knownDays: lastCoveredDay
-				? await this.findKnownDays(owner.id, {asOf, bankAccountIds, stretches, last: lastCoveredDay})
+				? await this.findKnownDays(owner.id, {asOf, bankAccountIds, stretches, firstDays, last: lastCoveredDay})
 				: null,
 			scope: description,
 		};
@@ -617,16 +622,22 @@ export class BankTransactionSummaryService {
 			asOf,
 			bankAccountIds,
 			stretches,
+			firstDays,
 			last,
-		}: Pick<Report, 'bankAccountIds'> & {asOf: string; stretches: readonly AccountStretch[]; last: string},
+		}: Pick<Report, 'bankAccountIds'> & {
+			asOf: string;
+			stretches: readonly AccountStretch[];
+			firstDays: readonly FirstDay[];
+			last: string;
+		},
 	): Promise<DateRange | null> {
-		const {rows} = await rawQuery<{id: string; first: string; hidden: boolean}>(
+		const {rows} = await rawQuery<{id: string; first: string; hidden: boolean; hasCurrent: boolean}>(
 			this.bankTransactionRepository.manager,
 			`WITH accounts AS (${BALANCE_ACCOUNTS_SQL})
-			SELECT "id", "hidden", to_char("first", 'YYYY-MM-DD') AS "first" FROM accounts`,
-			[accountId, BALANCE_CONNECTION_STATUSES, asOf, bankAccountIds ?? null],
+			SELECT "id", "hidden", "current" IS NOT NULL AS "hasCurrent", to_char("first", 'YYYY-MM-DD') AS "first" FROM accounts`,
+			[accountId, BALANCE_CONNECTION_STATUSES, asOf, bankAccountIds ?? null, JSON.stringify(firstDays)],
 		);
-		const counted = rows.filter(({hidden}) => !hidden || bankAccountIds?.length === 1);
+		const counted = rows.filter(({hidden, hasCurrent}) => (!hidden && hasCurrent) || bankAccountIds?.length === 1);
 		const histories = counted.map(({id, first}) => ({
 			first,
 			stretches: stretches.filter(({bankAccountId}) => bankAccountId === id),
@@ -646,11 +657,13 @@ export class BankTransactionSummaryService {
 			lastCoveredDay,
 			covered,
 			stretches,
+			firstDays,
 		}: Pick<ScopedReport, 'calendar' | 'covered'> &
 			Pick<Report, 'bankAccountIds'> & {
 				firstDay: string;
 				lastCoveredDay: string;
 				stretches: readonly AccountStretch[];
+				firstDays: readonly FirstDay[];
 			},
 	): Promise<BankBalanceTrend> {
 		const {id: accountId} = owner;
@@ -673,6 +686,7 @@ export class BankTransactionSummaryService {
 			ownBalance: string | null;
 			included: boolean;
 			hidden: boolean;
+			hasCurrent: boolean;
 			unknown: boolean;
 		}>(
 			manager,
@@ -680,15 +694,16 @@ export class BankTransactionSummaryService {
 			WITH accounts AS (
 				${BALANCE_ACCOUNTS_SQL}
 			), stretches AS (
-				SELECT * FROM jsonb_to_recordset($7::jsonb) AS s("bankAccountId" uuid, "through" date, "amount" numeric)
+				SELECT * FROM jsonb_to_recordset($8::jsonb) AS s("bankAccountId" uuid, "through" date, "amount" numeric, "holds" jsonb)
 			), covered AS (
-				SELECT * FROM jsonb_to_recordset($8::jsonb) AS c("bankAccountId" uuid, "coveredThrough" date)
+				SELECT * FROM jsonb_to_recordset($9::jsonb) AS c("bankAccountId" uuid, "coveredThrough" date)
 			), native AS (
-				SELECT a."id", a."currency", a."hidden", ends."end", ends."end" >= a."first" AS "included",
+				SELECT a."id", a."currency", a."hidden", a."current" IS NOT NULL AS "hasCurrent", ends."end", ends."end" >= a."first" AS "included",
 					stretch."through" IS NULL OR stretch."amount" IS NOT NULL AS "known",
-					CASE WHEN ends."end" < (SELECT MIN("first") FROM accounts) THEN NULL WHEN stretch."through" IS NOT NULL THEN stretch."amount" - COALESCE((
+					CASE WHEN ends."end" < LEAST(a."first", (SELECT MIN("first") FROM accounts WHERE "current" IS NOT NULL)) THEN NULL WHEN stretch."through" IS NOT NULL THEN stretch."amount" - COALESCE((
 						SELECT SUM(t."amount") FROM "bank_transactions" t
 						WHERE t."bankAccountId" = a."id" AND t."bookingDate" > ends."balanceDay" AND t."bookingDate" <= stretch."through"
+							AND (NOT ${sqlPending('t')} OR stretch."holds" = '"all"'::jsonb OR stretch."holds" ? t."id"::text)
 					), 0) ELSE a."current" - COALESCE((
 						SELECT SUM(t."amount") FROM "bank_transactions" t
 						WHERE t."bankAccountId" = a."id" AND t."bookingDate" > ends."balanceDay"
@@ -697,33 +712,34 @@ export class BankTransactionSummaryService {
 								AND t."date" <= a."reported"
 							))
 					), 0) END AS "amount"
-				FROM accounts a CROSS JOIN unnest($5::date[]) AS period("end")
+				FROM accounts a CROSS JOIN unnest($6::date[]) AS period("end")
 				LEFT JOIN covered c ON c."bankAccountId" = a."id"
 				CROSS JOIN LATERAL (
-					SELECT period."end", LEAST(period."end", GREATEST(c."coveredThrough", $9::date)) AS "balanceDay"
+					SELECT period."end", LEAST(period."end", GREATEST(c."coveredThrough", $10::date)) AS "balanceDay"
 				) ends
 				LEFT JOIN LATERAL (
-					SELECT s."through", s."amount" FROM stretches s
+					SELECT s."through", s."amount", s."holds" FROM stretches s
 					WHERE s."bankAccountId" = a."id" AND s."through" >= ends."balanceDay"
 					ORDER BY s."through" LIMIT 1
 				) stretch ON TRUE
 			)
-			SELECT n."id", to_char(n."end", 'YYYY-MM-DD') AS "end", n."included", n."hidden",
-				NOT n."hidden" AND (NOT n."known" OR (NOT n."included" AND ROUND(n."amount", 2) <> 0)) AS "unknown",
+			SELECT n."id", to_char(n."end", 'YYYY-MM-DD') AS "end", n."included", n."hidden", n."hasCurrent",
+				n."hasCurrent" AND NOT n."hidden" AND (NOT n."known" OR (NOT n."included" AND ROUND(n."amount", 2) <> 0)) AS "unknown",
 				CASE
 					WHEN NOT n."included" THEN NULL
-					WHEN n."currency" = $6::varchar THEN ROUND(n."amount", 2)
+					WHEN n."currency" = $7::varchar THEN ROUND(n."amount", 2)
 					ELSE ${convertAmountSql('n."amount"', 'rate."source"', 'rate."base"')}
 				END::text AS "balance",
 				CASE WHEN n."included" THEN ROUND(n."amount", 2) END::text AS "ownBalance"
 			FROM native n
-			LEFT JOIN LATERAL (${newestRatePairSql('n."currency"', '$6::varchar', 'n."end"')}) rate ON TRUE
+			LEFT JOIN LATERAL (${newestRatePairSql('n."currency"', '$7::varchar', 'n."end"')}) rate ON TRUE
 			ORDER BY n."id"`,
 			[
 				accountId,
 				BALANCE_CONNECTION_STATUSES,
 				asOf,
 				bankAccountIds ?? null,
+				JSON.stringify(firstDays),
 				windows.map(({end}) => end),
 				baseCurrency,
 				JSON.stringify(stretches),
@@ -742,7 +758,7 @@ export class BankTransactionSummaryService {
 		for (const {start, last, end} of windows) {
 			const accounts = byEnd.get(end) ?? [];
 			if (!accounts.some((row) => row.included)) continue;
-			const counted = accounts.filter((row) => row.included && !row.hidden);
+			const counted = accounts.filter((row) => row.included && row.hasCurrent && !row.hidden);
 			periods.push({
 				start,
 				end,
@@ -788,10 +804,10 @@ export class BankTransactionSummaryService {
 
 	private async createTotalsQuery(accountId: Account['id'], filter: BankTransactionTotalsQuery['filter']) {
 		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId);
-		const recurringIds = filter?.recurringSeriesKey
-			? await this.recurringSeriesService.findTransactionIds(accountId, filter.recurringSeriesKey)
-			: undefined;
-		applyBankTransactionFilters(query, filter, recurringIds);
+		applyBankTransactionFilters(
+			query,
+			await resolveTransactionFilter(this.recurringSeriesService, accountId, filter),
+		);
 		return query
 			.select(`COALESCE(SUM(${SQL_BASE_AMOUNT_CENTS}) FILTER (WHERE ${SQL_SPENDING}), 0)::text`, 'spending')
 			.addSelect(`COALESCE(SUM(${SQL_BASE_AMOUNT_CENTS}) FILTER (WHERE ${SQL_INCOME}), 0)::text`, 'income');
@@ -842,28 +858,26 @@ export class BankTransactionSummaryService {
 		return {categories, tags};
 	}
 
+	private fromOneReading<Answer>(read: (manager: EntityManager) => Promise<Answer>): Promise<Answer> {
+		return this.bankTransactionRepository.manager.transaction('REPEATABLE READ', read);
+	}
+
 	private async readPeriods(
 		accountId: string,
 		report: Report,
 		{grid, start, to}: {grid: PeriodGrid; start: string; to: string},
+		manager: EntityManager,
 	) {
-		const [periods, candidates] = await Promise.all([
-			this.reportScopeService.findUsualPeriods(accountId, report, grid, start),
-			this.reportScopeService.findComparedPeriods(accountId, report, grid, start),
-		]);
+		const usual = await this.reportScopeService.findUsualPeriods(accountId, report, grid, start, manager);
+		const compared = await this.reportScopeService.findComparedPeriods(accountId, report, grid, start, manager);
 		const rows = await this.findDayRows(
 			accountId,
-			oldestStart(start, periods, candidates),
+			oldestStart(start, usual, compared),
 			to,
 			report.bankAccountIds,
+			manager.getRepository(BankTransaction),
 		);
-		const stored = new Set(rows.map((row) => grid.startOf(row.date)));
-		return {
-			rows,
-			usual: averagedPeriods(report, grid, periods, stored),
-			compared: knownComparedStarts(report, grid, candidates, stored),
-			stored: stored.has(start),
-		};
+		return {rows, usual, compared, stored: rows.some((row) => grid.startOf(row.date) === start)};
 	}
 
 	// apps/api/docs/totals-and-reports.md, "Reports": a total and the rows it leaves out come from one statement, so they agree while amounts are being converted.
@@ -872,8 +886,9 @@ export class BankTransactionSummaryService {
 		from: string,
 		to: string,
 		bankAccountIds: Report['bankAccountIds'],
+		repository = this.bankTransactionRepository,
 	): Promise<DayRow[]> {
-		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds);
+		const query = createOwnerScopedQuery(repository, accountId, bankAccountIds);
 		applyBankTransactionFilters(query, {date: {from, to}});
 		return selectFlows(query)
 			.addSelect(

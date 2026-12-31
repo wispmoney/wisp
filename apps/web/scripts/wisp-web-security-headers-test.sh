@@ -278,6 +278,24 @@ served('/browser-check.js', ('text/javascript', 'application/javascript'))
 print('wisp web title, link preview, manifest and old-browser check: PASS')
 PY
 
+expect_unlogged_unsubscribe() {
+    local code=$1 expected=$2 status
+    status=$(curl -sS --max-time 5 -o /dev/null -w '%{http_code}' --data 'List-Unsubscribe=One-Click' \
+        "http://127.0.0.1:$port/api/import-reminders/one-click-unsubscribe/$code")
+    [[ "$status" == "$expected" ]] || { echo "unsubscribe: expected HTTP $expected, got $status" >&2; exit 1; }
+    curl -sS --max-time 5 -o /dev/null "http://127.0.0.1:$port/?after-$code"
+    for _ in $(seq 1 10); do
+        docker logs "$container" 2>&1 | grep -qF "GET /?after-$code " && break
+        sleep 0.5
+    done
+    docker logs "$container" 2>&1 | grep -qF "GET /?after-$code " || { echo 'Nginx logged no request' >&2; exit 1; }
+    if docker logs "$container" 2>&1 | grep -F "/one-click-unsubscribe/$code" >&2; then
+        echo 'Nginx logged the code of an unsubscribe address' >&2
+        exit 1
+    fi
+}
+expect_unlogged_unsubscribe code-while-api-is-down 502
+
 # Docker: `--network container:<name>` shares only that container's network namespace.
 docker run --detach --name "$mcp_upstream" \
     --network "container:$container" \
@@ -354,6 +372,12 @@ for name in ('Example Bank', 'Example Bank A/S', 'Example Bank & Épargne', 'Exa
         assert re.fullmatch(r'/bank-connections/aspsps/logos/XX/[^/]+(?:/colour-v2/[a-f0-9]{64})?', forwarded), forwarded
 print('wisp bank logo proxy paths: PASS')
 PY
+
+expect_unlogged_unsubscribe code-while-api-answers 204
+page_status=$(curl -sS --max-time 5 -o /dev/null -w '%{http_code}' --json '{"token":"example-code"}' \
+    "http://127.0.0.1:$port/api/import-reminders/unsubscribe")
+[[ "$page_status" == 204 ]] || { echo "the unsubscribe page's request: expected HTTP 204, got $page_status" >&2; exit 1; }
+echo 'wisp unsubscribe codes stay out of the logs: PASS'
 
 expect_client() {
     local marker=$1 expected=$2 line

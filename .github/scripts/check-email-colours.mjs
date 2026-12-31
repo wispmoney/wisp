@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const postcss = createRequire(path.join(root, 'apps/web/package.json'))('postcss');
 
-const APP_CSS = 'apps/web/src/index.css';
+const APP_CSS = 'apps/web/src/design-values.css';
 const EMAIL_COLOURS = 'apps/api/src/app/core/email/email-colours.ts';
 
 const tokenOf = (name) => `--color-${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;

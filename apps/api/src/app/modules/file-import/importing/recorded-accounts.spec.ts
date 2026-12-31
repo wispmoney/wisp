@@ -1,4 +1,4 @@
-import {GroupAccount, recordedAccounts} from './recorded-accounts';
+import {GroupAccount, joinLastDays, recordedAccounts} from './recorded-accounts';
 
 const group = (fields: Partial<GroupAccount> & Pick<GroupAccount, 'bankAccountId'>): GroupAccount => ({
 	created: false,
@@ -68,5 +68,25 @@ describe('recordedAccounts', () => {
 				{bankAccountId: 'synced-b', date: '2026-03-09', files: [{from: '2026-03-09', to: '2026-03-09'}]},
 			],
 		});
+	});
+});
+
+describe('joinLastDays', () => {
+	it('keeps the pending payments every entry of an account lists', () => {
+		const [march, april] = [
+			{transactionId: 'one', bookedOn: '2026-03-02'},
+			{transactionId: 'two', bookedOn: '2026-04-02'},
+		];
+
+		expect(
+			joinLastDays([
+				{bankAccountId: 'file-a', date: '2026-03-30', pending: [march]},
+				{bankAccountId: 'file-b', date: '2026-03-30'},
+				{bankAccountId: 'file-a', date: '2026-04-30', pending: [april]},
+			]),
+		).toEqual([
+			{bankAccountId: 'file-a', date: '2026-04-30', pending: [march, april]},
+			{bankAccountId: 'file-b', date: '2026-03-30'},
+		]);
 	});
 });
