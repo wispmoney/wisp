@@ -186,8 +186,12 @@ test('on a phone the menu opens and closes by keyboard and by pressing outside i
   await expect(menu).toBeVisible();
 });
 
-for (const width of [390, 1000]) {
-  test(`on a touch screen ${width}px wide every control takes presses across 44px and answers them`, async ({
+for (const {width, reducedMotion} of [
+  {width: 390, reducedMotion: 'no-preference'},
+  {width: 390, reducedMotion: 'reduce'},
+  {width: 1000, reducedMotion: 'no-preference'},
+] as const) {
+  test(`on a touch screen ${width}px wide, reduced motion ${reducedMotion}, every control takes presses across 44px and answers them`, async ({
     browser,
     baseURL,
   }) => {
@@ -195,6 +199,7 @@ for (const width of [390, 1000]) {
       baseURL,
       hasTouch: true,
       isMobile: true,
+      reducedMotion,
       viewport: {width, height: 800},
     });
     const page = await context.newPage();
@@ -221,7 +226,12 @@ for (const width of [390, 1000]) {
         const {x, y, width: across, height: down} = (await control.boundingBox())!;
         await page.mouse.move(x + across / 2, y + down / 2);
         await page.mouse.down();
-        await expect(control, name).toHaveCSS('scale', '0.97');
+        const isAnswered = () =>
+          control.evaluate((element) => {
+            const {scale, opacity} = getComputedStyle(element);
+            return Number(opacity) < 1 || Number(scale) < 1;
+          });
+        await expect.poll(isAnswered, name).toBe(true);
         await page.mouse.move(1, 1);
         await page.mouse.up();
       }
