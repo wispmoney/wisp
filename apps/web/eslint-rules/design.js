@@ -567,4 +567,43 @@ const scrollers = {
   },
 };
 
-export default {rules: {tokens, exceptions, bans, values, restyle, scrollers}};
+const FOR_DARK = /^(?:(?:not|in|group|peer)-)?dark$|\.dark(?![a-z-])/;
+
+/** @type {import('eslint').Rule.RuleModule} */
+const themes = {
+  meta: {
+    type: 'problem',
+    docs: {description: 'The light and the dark theme differ in colour only.'},
+    schema: [
+      {
+        type: 'object',
+        properties: {mayReadTheme: {type: 'boolean'}},
+        additionalProperties: false,
+      },
+    ],
+    messages: {
+      themed:
+        '\'{{value}}\' gives the dark theme a look of its own: use a colour role, which has a value for each theme in src/design-values.css (apps/web/DESIGN.md, "Colour").',
+      read: 'Only the theme setting reads the theme: use a colour role, which has a value for each theme in src/design-values.css (apps/web/DESIGN.md, "Colour").',
+    },
+  },
+  create(context) {
+    const mayReadTheme = context.options[0]?.mayReadTheme;
+    const visitors = stringVisitors((node, text) => {
+      for (const token of text.split(/\s+/)) {
+        const {variants, utility} = parseClass(token);
+        if (utility && variants.some((variant) => FOR_DARK.test(variant)))
+          context.report({node, messageId: 'themed', data: {value: token}});
+      }
+    });
+    return {
+      ...visitors,
+      ImportDeclaration(node) {
+        if (!mayReadTheme && /\/use-theme$/.test(node.source.value))
+          context.report({node, messageId: 'read'});
+      },
+    };
+  },
+};
+
+export default {rules: {tokens, exceptions, bans, values, restyle, scrollers, themes}};
