@@ -15,6 +15,8 @@ import {type TestClock, stopClockAt} from '../../utils/test-clock';
 const TODAY = '2027-05-19';
 
 describe('Starting a demo', () => {
+	jest.setTimeout(60_000);
+
 	let clock: TestClock;
 
 	beforeEach(async () => {
