@@ -6,15 +6,19 @@ import {Account} from '@modules/account/account.entity';
 import {BankTransaction} from '../bank-transaction.entity';
 import {transactionNotFound} from '../errors/banking.error';
 import type {RecurringSeriesService} from '../recurring/recurring-series.service';
-import {applyBankTransactionFilters, createOwnerScopedQuery} from './bank-transaction-filters';
+import {
+	type ResolvedTransactionFilter,
+	applyBankTransactionFilters,
+	createOwnerScopedQuery,
+	resolveTransactionFilter,
+} from './bank-transaction-filters';
 
 export type BulkSelection = {transactionIds: readonly string[]} | {filter: BankTransactionFilter};
 
 export const toBulkSelection = ({transactionIds, filter}: BankTransactionBulkSelection): BulkSelection =>
 	transactionIds ? {transactionIds} : {filter: filter!};
 
-export type ResolvedBulkSelection =
-	{transactionIds: readonly string[]} | {filter: BankTransactionFilter; recurringIds: readonly string[] | undefined};
+export type ResolvedBulkSelection = {transactionIds: readonly string[]} | {filter: ResolvedTransactionFilter};
 
 export async function resolveBulkSelection(
 	recurringSeriesService: Pick<RecurringSeriesService, 'findTransactionIds'>,
@@ -22,9 +26,7 @@ export async function resolveBulkSelection(
 	selection: BulkSelection,
 ): Promise<ResolvedBulkSelection> {
 	if ('transactionIds' in selection) return selection;
-	const seriesKey = selection.filter.recurringSeriesKey;
-	const recurringIds = seriesKey ? await recurringSeriesService.findTransactionIds(accountId, seriesKey) : undefined;
-	return {filter: selection.filter, recurringIds};
+	return {filter: await resolveTransactionFilter(recurringSeriesService, accountId, selection.filter)};
 }
 
 export async function findSelectedTransactions(
@@ -33,16 +35,11 @@ export async function findSelectedTransactions(
 	selection: ResolvedBulkSelection,
 ): Promise<BankTransaction[]> {
 	if ('transactionIds' in selection) return findOwnedTransactions(manager, accountId, selection.transactionIds);
-	if (namesSeriesWithoutPayments(selection)) throw transactionNotFound();
 	const query = ownedTransactionsQuery(manager, accountId);
-	applyBankTransactionFilters(query, selection.filter, selection.recurringIds);
+	applyBankTransactionFilters(query, selection.filter);
 	const transactions = await query.getMany();
 	if (transactions.length === 0) throw transactionNotFound();
 	return transactions;
-}
-
-function namesSeriesWithoutPayments({recurringIds}: {recurringIds: readonly string[] | undefined}): boolean {
-	return recurringIds !== undefined && recurringIds.length === 0;
 }
 
 function ownedTransactionsQuery(manager: EntityManager, accountId: Account['id']) {

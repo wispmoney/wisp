@@ -65,6 +65,7 @@ import {
 	createOwnerScopedQuery,
 	findCategoriesSpentBefore,
 	findFirstTransactionDate,
+	resolveTransactionFilter,
 	selectPeriodStart,
 } from '../transactions/bank-transaction-filters';
 import {sqlBalanceDay} from './balance-day-sql';
@@ -788,10 +789,10 @@ export class BankTransactionSummaryService {
 
 	private async createTotalsQuery(accountId: Account['id'], filter: BankTransactionTotalsQuery['filter']) {
 		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId);
-		const recurringIds = filter?.recurringSeriesKey
-			? await this.recurringSeriesService.findTransactionIds(accountId, filter.recurringSeriesKey)
-			: undefined;
-		applyBankTransactionFilters(query, filter, recurringIds);
+		applyBankTransactionFilters(
+			query,
+			await resolveTransactionFilter(this.recurringSeriesService, accountId, filter),
+		);
 		return query
 			.select(`COALESCE(SUM(${SQL_BASE_AMOUNT_CENTS}) FILTER (WHERE ${SQL_SPENDING}), 0)::text`, 'spending')
 			.addSelect(`COALESCE(SUM(${SQL_BASE_AMOUNT_CENTS}) FILTER (WHERE ${SQL_INCOME}), 0)::text`, 'income');
