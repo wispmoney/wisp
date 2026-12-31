@@ -114,7 +114,7 @@ export function signed(sum: (after: string, through: string) => bigint) {
 	return (from: string, to: string) => (from <= to ? sum(from, to) : -sum(to, from));
 }
 
-export function paid(payments: Payments, holds: Balance['holds'], from: string, to: string): bigint {
+function paid(payments: Payments, holds: Balance['holds'], from: string, to: string): bigint {
 	const {between, bookedBetween} = payments;
 	return signed(holds === 'all' ? (after, through) => between(after, through, holds) : bookedBetween)(from, to);
 }
