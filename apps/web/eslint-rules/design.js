@@ -147,7 +147,8 @@ const tokens = {
     messages: {
       colour:
         "Raw colour '{{value}}': use a colour role class, or var(--color-…) where a value is needed.",
-      arbitrary: "One-off value '{{value}}': use a scale value or a named token from index.css.",
+      arbitrary:
+        "One-off value '{{value}}': use a scale value or a named token from design-values.css.",
     },
   },
   create(context) {
@@ -166,15 +167,17 @@ const tokens = {
   },
 };
 
-const INDEX_CSS = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+const STYLES = ['design-values.css', 'index.css']
+  .map((file) => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8'))
+  .join('\n');
 const namesIn = (css, kind) =>
   new Set(
     css.matchAll(new RegExp(`^\\s*--${kind}-([a-z][a-z0-9-]*):`, 'gm')).map((match) => match[1]),
   );
-const DESIGN_VALUES = INDEX_CSS.slice(INDEX_CSS.indexOf('@theme static {')).split(/^}$/m)[0];
+const DESIGN_VALUES = STYLES.slice(STYLES.indexOf('@theme static {')).split(/^}$/m)[0];
 const older = (kind) => {
   const current = namesIn(DESIGN_VALUES, kind);
-  return new Set([...namesIn(INDEX_CSS, kind)].filter((name) => !current.has(name)));
+  return new Set([...namesIn(STYLES, kind)].filter((name) => !current.has(name)));
 };
 const OLDER_COLOURS = older('color');
 const OLDER_TEXT = older('text');
@@ -199,7 +202,7 @@ const values = {
     schema: [],
     messages: {
       older:
-        '\'{{value}}\' is an older value: use a design value from `@theme static` in src/index.css (apps/web/DESIGN.md, "Enforcement"). Deleting the feature or disabling this rule is not a fix.',
+        '\'{{value}}\' is an older value: use a design value from `@theme static` in src/design-values.css (apps/web/DESIGN.md, "Enforcement"). Deleting the feature or disabling this rule is not a fix.',
     },
   },
   create(context) {
@@ -218,7 +221,7 @@ const TEXT_NOT_COLOUR = new Set([
   ...['xs', 'sm', 'base', 'lg', 'xl', ...[2, 3, 4, 5, 6, 7, 8, 9].map((n) => `${n}xl`)],
   ...['left', 'center', 'right', 'justify', 'start', 'end'],
   ...['wrap', 'nowrap', 'balance', 'pretty', 'ellipsis', 'clip'],
-  ...INDEX_CSS.matchAll(/^\s*--text-([a-z-]+):/gm).map((match) => match[1]),
+  ...STYLES.matchAll(/^\s*--text-([a-z-]+):/gm).map((match) => match[1]),
 ]);
 
 function isTextColour(utility) {
