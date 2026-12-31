@@ -1,13 +1,16 @@
+import {getQueueToken} from '@nestjs/bullmq';
 import {INestApplication} from '@nestjs/common';
 import {ConfigService} from '@nestjs/config';
 import {getRepositoryToken} from '@nestjs/typeorm';
 import {IMPORT_REMINDER_ERROR_MESSAGES, type ImportReminder, type ImportReminderList} from '@wisp/contracts';
+import {Queue} from 'bullmq';
 import {Server} from 'node:net';
 import request from 'supertest';
 import TestAgent from 'supertest/lib/agent';
-import {Repository} from 'typeorm';
+import {DataSource, Repository} from 'typeorm';
 
-import {EmailService} from '@core/email/email.service';
+import {EmailJobData, EmailService} from '@core/email/email.service';
+import {EMAIL_QUEUE} from '@core/queue/queue.constants';
 import {Clock} from '@core/time/clock';
 import {BankImport} from '@modules/file-import/importing/bank-import.entity';
 import {
@@ -21,8 +24,9 @@ import {enableFileImportE2e, getApp, webOrigin, withRequestLimitsE2e} from '../.
 import {expectInvalidField, uniqueEmail} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 import {importFile} from '../../utils/import-utils';
-import {runJob} from '../../utils/job-utils';
+import {runJob, waitForIdleQueue} from '../../utils/job-utils';
 import {createOwner} from '../../utils/owner';
+import {waitForLocks} from '../../utils/wait-utils';
 
 enableFileImportE2e();
 
@@ -199,6 +203,27 @@ Turn off this reminder ( ${turnOffUrl} ) Wisp's official addresses ( ${webOrigin
 		expect(await runAt(at('2027-06-05'), email)).toHaveLength(3);
 		expect(await runAt(at('2027-07-05'), email)).toHaveLength(4);
 		expect(await runAt(at('2027-08-05'), email)).toHaveLength(4);
+	}, 30_000);
+
+	it('sends no reminder to an owner who deletes the account while it is being queued', async () => {
+		const owner = await ownerWithOneAccount(IMPORTED_AT);
+		const {email, password} = owner.credentials;
+		await owner.agent.put(`/import-reminders/${owner.bankAccountId}`).send({day: 5}).expect(200);
+		const emails = app.get(EmailService);
+		const send = emails.send.bind(emails);
+		let deletion!: Promise<unknown>;
+		jest.spyOn(emails, 'send').mockImplementationOnce(async (...reminder) => {
+			deletion = owner.agent.delete('/accounts/me').send({password}).expect(204).then();
+			await Promise.race([deletion, waitForLocks(app.get(DataSource), 1)]);
+			await send(...reminder);
+		});
+		const queue = app.get<Queue<EmailJobData>>(getQueueToken(EMAIL_QUEUE));
+
+		await runAt(at('2027-02-05'), email);
+		await deletion;
+		await waitForIdleQueue(EMAIL_QUEUE);
+
+		expect((await queue.getJobs()).filter(({data}) => data.accountId === owner.id)).toEqual([]);
 	}, 30_000);
 
 	it('names no next email day while file import, and with it the reminder job, is off', async () => {

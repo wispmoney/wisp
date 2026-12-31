@@ -36,7 +36,7 @@ An export (`src/app/modules/data-export/`) holds an owner's whole history, so as
 ## Account deletion and queued jobs
 
 - After the commit, deletion removes the jobs whose data names the account by `accountId` from the queues `src/app/modules/account/account-jobs.service.ts` lists. A queue whose jobs carry an `accountId` goes on that list.
-- A job added to one of them outlives the account if it is added after that removal. A producer whose job waits (a reminder, a merchant site check) therefore adds it through `addAccountJob` (`src/app/core/queue/add-account-job.ts`), which locks the account's row: deletion waits for the job and then removes it, or the account is gone and no job is added. Bank alerts are queued while their connection's row is locked, which deletion waits for too.
+- A job added to one of them outlives the account if it is added after that removal. A producer whose job waits or is kept once done (a reminder, a merchant site check) therefore adds it through `addAccountJob` (`src/app/core/queue/add-account-job.ts`), which locks the account's row: deletion waits for the job and then removes it, or the account is gone and no job is added. Bank alerts are queued while their connection's row is locked, which deletion waits for too.
 - A job a worker is running can't be removed. It keeps its queue's normal retention.
-- The farewell email is queued last, so it is the one job that names a deleted account.
-- Every step after the commit has a time limit: the deletion is done, so Redis not answering must not hold its reply.
+- The farewell email is queued last, so removing the account's jobs leaves it in place.
+- Removing the Redis keys, removing the jobs and queueing the farewell each have a time limit: the deletion is done, so Redis not answering must not hold its reply.
