@@ -507,7 +507,6 @@ const bulkSelectionFilterSchema = queryDecoded(
 	bankTransactionFilterSchema
 		.extend({
 			date: filterFields.date.unwrap().strict().optional(),
-			bookingDate: filterFields.bookingDate.unwrap().strict().optional(),
 			amount: filterFields.amount.unwrap().strict().optional(),
 		})
 		.strict(),

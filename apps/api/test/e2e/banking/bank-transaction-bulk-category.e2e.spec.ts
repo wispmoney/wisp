@@ -373,12 +373,6 @@ describe('Bulk category', () => {
 			EVERY_BULK_REQUEST,
 		],
 		[
-			'an unknown bound in the older date name',
-			bulkRequestBody({bookingDate: {form: '2026-09-10'}}),
-			/^filter\.bookingDate: .*"form"/,
-			EVERY_BULK_REQUEST,
-		],
-		[
 			'an unknown amount bound',
 			bulkRequestBody({amount: {minimum: '5'}}),
 			/^filter\.amount: .*"minimum"/,
