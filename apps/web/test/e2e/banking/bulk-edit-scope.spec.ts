@@ -147,7 +147,7 @@ test('a selected transaction that gets a category elsewhere leaves the count wit
   }
   await expect(bulk.count).toHaveText('2 selected');
   const [first, ...others] = bankAccounts[0].transactionIds;
-  for (const id of [first]) await categorizeElsewhere(page, id, 'GROCERIES');
+  await categorizeElsewhere(page, first, 'GROCERIES');
   await readListAgain(page);
   await expect(rows).toHaveCount(2);
   await expect(bulk.count).toHaveText('1 selected');

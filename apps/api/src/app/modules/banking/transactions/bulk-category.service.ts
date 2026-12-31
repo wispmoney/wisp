@@ -120,10 +120,11 @@ export class BulkCategoryService {
 		const saved = await this.correctionSaves.findSaved(manager, accountId, save);
 		if (saved) return {saved, recheckIds: []};
 		const matched = await findSelectedTransactions(manager, accountId, selection);
+		const previewedAsFollowUps = new Set(followUps.map(({transactionId}) => transactionId));
 		const selected = await lockOwnedTransactions(
 			manager,
 			accountId,
-			matched.map(({id}) => id),
+			matched.map(({id}) => id).filter((id) => !previewedAsFollowUps.has(id)),
 		);
 		return this.manualCategoryService.writeBulkCategory(manager, accountId, selected, category, followUps, save);
 	}

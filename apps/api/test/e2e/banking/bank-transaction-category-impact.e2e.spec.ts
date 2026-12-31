@@ -244,11 +244,15 @@ describe('Bank transaction category impact', () => {
 		expect(response.body.transactions.map(({id}: {id: string}) => id)).toEqual([rows.cafeSibling]);
 	});
 
-	it('rejects a selection that is not a list of ids', async () => {
+	it.each([
+		['an id that is not a UUID', followUps('TRAVEL', 'not-a-uuid')],
+		['an unknown category', [{transactionId: randomUUID(), category: 'NOT_A_CATEGORY'}]],
+		['no previewed category', [{transactionId: randomUUID()}]],
+	])('rejects a similar transaction with %s', async (_, malformed) => {
 		const {ownerAgent, rows, reload} = await seed();
 		const response = await ownerAgent
 			.patch(`/bank-transactions/${rows.corrected}/category`)
-			.send({category: 'TRAVEL', followUps: followUps('TRAVEL', 'not-a-uuid')})
+			.send({category: 'TRAVEL', followUps: malformed})
 			.expect(400);
 		expectValidationMessage(response, /followUps/);
 		expect(await reload('corrected')).toMatchObject({category: 'SHOPPING', categorySource: 'AI'});

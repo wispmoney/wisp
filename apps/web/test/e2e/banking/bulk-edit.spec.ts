@@ -150,7 +150,7 @@ for (const {device, use} of [
         'Eating out',
         'Shopping',
         'Shopping',
-        'Health',
+        'Health and fitness',
       ].entries())
         await expect(rows[index].line).toHaveText(category);
     });

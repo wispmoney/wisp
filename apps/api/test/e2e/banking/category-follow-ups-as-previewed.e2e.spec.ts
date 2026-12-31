@@ -25,26 +25,36 @@ describe('A category save after the choices changed since its preview', () => {
 
 	afterAll(() => jest.restoreAllMocks());
 
-	it('leaves a similar transaction that would now get another category as it is, and says so', async () => {
-		const {agent, ids, read, stored} = await model.seed({
-			corrected: chosenRow('2026-09-10', '-10.00', 'TRAVEL'),
-			otherChoice: chosenRow('2026-09-09', '-11.00', 'HEALTH'),
-			follower: answeredRow('2026-09-08', '-12.00'),
-		});
-		const path = `/bank-transactions/${ids.corrected}`;
-		const preview = await agent.get(`${path}/category-impact?category=NEEDS_REVIEW`).expect(200);
-		expect(preview.body).toMatchObject({action: 'APPLY', category: 'HEALTH', total: 1});
-		await agent.patch(`/bank-transactions/${ids.otherChoice}/category`).send({category: 'TRAVEL'}).expect(200);
-		const before = await stored();
-		const body = {category: 'NEEDS_REVIEW', followUps: followUps('HEALTH', ids.follower), saveId: randomUUID()};
+	it.each([
+		{holding: 'its old category', chosenElsewhere: {otherChoice: 'TRAVEL'}},
+		{holding: 'the previewed category by hand', chosenElsewhere: {otherChoice: 'TRAVEL', follower: 'HEALTH'}},
+	] as const)(
+		'leaves a similar transaction holding $holding as it is when its plan changed, and says so',
+		async ({chosenElsewhere}) => {
+			const {agent, ids, read, stored} = await model.seed({
+				corrected: chosenRow('2026-09-10', '-10.00', 'TRAVEL'),
+				otherChoice: chosenRow('2026-09-09', '-11.00', 'HEALTH'),
+				follower: answeredRow('2026-09-08', '-12.00'),
+			});
+			const path = `/bank-transactions/${ids.corrected}`;
+			const preview = await agent.get(`${path}/category-impact?category=NEEDS_REVIEW`).expect(200);
+			expect(preview.body).toMatchObject({action: 'APPLY', category: 'HEALTH', total: 1});
+			for (const [name, category] of Object.entries(chosenElsewhere))
+				await agent
+					.patch(`/bank-transactions/${ids[name as keyof typeof ids]}/category`)
+					.send({category})
+					.expect(200);
+			const before = await stored();
+			const body = {category: 'NEEDS_REVIEW', followUps: followUps('HEALTH', ids.follower), saveId: randomUUID()};
 
-		const saved = await agent.patch(`${path}/category`).send(body).expect(200);
+			const saved = await agent.patch(`${path}/category`).send(body).expect(200);
 
-		expect(await read('corrected')).toMatchObject({category: 'NEEDS_REVIEW', categorySource: 'MANUAL'});
-		expect(await read('follower')).toEqual(before.follower);
-		expect(saved.body).toMatchObject({updated: 1, leftAsIs: 1});
-		await agent.patch(`${path}/category`).send(body).expect(200, saved.body);
-	});
+			expect(await read('corrected')).toMatchObject({category: 'NEEDS_REVIEW', categorySource: 'MANUAL'});
+			expect(await read('follower')).toEqual(before.follower);
+			expect(saved.body).toMatchObject({updated: 1, leftAsIs: 1});
+			await agent.patch(`${path}/category`).send(body).expect(200, saved.body);
+		},
+	);
 
 	it('changes only the listed transactions of a bulk change whose plan still holds, and counts the rest', async () => {
 		const {agent, ids, read, stored} = await model.seed({
@@ -73,5 +83,27 @@ describe('A category save after the choices changed since its preview', () => {
 		expect(await read('shopFollower')).toMatchObject({category: 'TRAVEL', categorySource: 'HISTORY'});
 		expect(saved.body).toMatchObject({updated: 3, leftAsIs: 2});
 		await agent.post(undoPath(saved.body.undoId)).expect(200, {restored: 3, skipped: 0});
+	});
+
+	it('leaves a listed transaction that has since come to match the filter of a bulk change as it is', async () => {
+		const {agent, ids, read, stored} = await model.seed({
+			matching: chosenRow('2026-09-10', '-10.00', 'GROCERIES'),
+			otherChoice: chosenRow('2026-09-09', '-11.00', 'HEALTH'),
+			follower: followingRow('2026-09-08', '-12.00', 'SHOPPING'),
+		});
+		const selection = {filter: {categories: ['GROCERIES' as const]}, category: 'TRAVEL' as const};
+		const previewed = await previewedBulkFollowUps(agent, selection);
+		expect(previewed).toEqual([{transactionId: ids.follower, category: null}]);
+		await agent.patch(`/bank-transactions/${ids.follower}/category`).send({category: 'GROCERIES'}).expect(200);
+		const before = await stored();
+
+		const saved = await agent
+			.patch('/bank-transactions/bulk-category')
+			.send({...selection, followUps: previewed, saveId: randomUUID()})
+			.expect(200);
+
+		expect(await read('matching')).toMatchObject({category: 'TRAVEL', categorySource: 'MANUAL'});
+		expect(await read('follower')).toEqual(before.follower);
+		expect(saved.body).toMatchObject({updated: 1, leftAsIs: 1});
 	});
 });

@@ -2,13 +2,12 @@ import type {Locator, Page} from '@playwright/test';
 import type {
   BankTransactionBulkCategoryUpdate,
   BankTransactionCategory,
-  BankTransactionCategoryFollowUp,
   BankTransactionCategoryUpdate,
 } from '@wisp/contracts';
 
 import {API_URL, APP_ORIGIN_HEADERS, expect} from '../fixtures';
 
-type CategoryWrite = {id: string; category: string; followUps?: BankTransactionCategoryFollowUp[]};
+type CategoryWrite = {id: string} & Pick<BankTransactionCategoryUpdate, 'category' | 'followUps'>;
 
 export function recordSavedCategoryWrites(page: Page) {
   const writes: CategoryWrite[] = [];

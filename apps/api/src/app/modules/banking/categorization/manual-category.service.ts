@@ -224,7 +224,7 @@ export class ManualCategoryService {
 		followUps: readonly BankTransactionCategoryFollowUp[],
 	): Promise<WrittenFollowUp> {
 		const selectedIds = selected.map(({id}) => id);
-		const previewed = previewedCategories(followUps, selectedIds);
+		const previewed = previewedCategories(followUps);
 		if (previewed.size === 0) return NO_FOLLOW_UP;
 		const plan = await this.planBulkCategory(manager, accountId, selected, category);
 		const locked = await lockOwnedTransactions(manager, accountId, [...previewed.keys()]);
@@ -245,7 +245,7 @@ export class ManualCategoryService {
 		return {
 			rows: [...applied.rows, ...rechecked.rows],
 			recheckIds: rechecked.recheckIds,
-			leftAsIs: countLeftAsIs(locked, previewed, [...applied.matchedIds, ...rechecked.matchedIds]),
+			leftAsIs: countLeftAsIs(locked, [...applied.matchedIds, ...rechecked.matchedIds]),
 		};
 	}
 
@@ -257,11 +257,11 @@ export class ManualCategoryService {
 	): Promise<WrittenFollowUp> {
 		const followUp = await this.planMerchantFollowUp(accountId, merchantKey, {manager});
 		const locked = await lockOwnedTransactions(manager, accountId, [...previewed.keys()]);
-		if (!followUp) return {...NO_FOLLOW_UP, leftAsIs: countLeftAsIs(locked, previewed, [])};
+		if (!followUp) return {...NO_FOLLOW_UP, leftAsIs: countLeftAsIs(locked, [])};
 		const {rows, recheckIds, matchedIds} = await this.writeFollowUp(manager, locked, previewed, followUp, (query) =>
 			whereManualCategoryFollowUpCandidates(query, {accountId, merchantKey, followUp}),
 		);
-		return {rows, recheckIds, leftAsIs: countLeftAsIs(locked, previewed, matchedIds)};
+		return {rows, recheckIds, leftAsIs: countLeftAsIs(locked, matchedIds)};
 	}
 
 	private async planMerchantFollowUp(
@@ -411,7 +411,7 @@ export class ManualCategoryService {
 			if (undo && canBeUndone(undo, now)) await addCorrectedRows(manager, accountId, undo.id, followed.rows);
 			return followed;
 		});
-		if (recheckIds.length > 0) await this.scheduler.enqueueForTransactions(recheckIds);
+		if (recheckIds.length > 0) await this.enqueueRechecked(recheckIds);
 	}
 }
 
@@ -426,13 +426,9 @@ function previewedCategories(
 	return previewed;
 }
 
-function countLeftAsIs(
-	locked: readonly BankTransaction[],
-	previewed: PreviewedCategories,
-	followedIds: readonly string[],
-): number {
+function countLeftAsIs(locked: readonly BankTransaction[], followedIds: readonly string[]): number {
 	const followed = new Set(followedIds);
-	return locked.filter(({id, category}) => !followed.has(id) && category !== previewed.get(id)).length;
+	return locked.filter(({id}) => !followed.has(id)).length;
 }
 
 async function returnIds(write: UpdateQueryBuilder<BankTransaction>): Promise<Set<string>> {
