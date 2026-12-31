@@ -108,11 +108,18 @@ describe('newestFileAnchor', () => {
 		},
 	);
 
-	it('takes the running balance over a statement of that day without an opening balance, and the later day of two', () => {
-		const row = {...running, importedAt: EARLIER};
-		const statement = {...complete, isComplete: false, importedAt: LATER};
+	it.each([
+		{brings: 'brings another payment', bringsMore: true, amount: '870.00'},
+		{brings: 'brings nothing new', bringsMore: false, amount: '890.00'},
+	])('takes $amount when a statement of that day without an opening balance $brings', ({bringsMore, amount}) => {
+		const statement = {...complete, isComplete: false, bringsMore, importedAt: LATER};
 
-		expect(newestFileAnchor(row, statement)).toEqual(row);
+		expect(newestFileAnchor({...running, importedAt: EARLIER}, statement)).toMatchObject({amount});
+	});
+
+	it('takes the later day of two', () => {
+		const row = {...running, importedAt: EARLIER};
+
 		expect(newestFileAnchor({...row, date: '2026-12-01'}, complete)).toMatchObject({date: '2026-12-01'});
 		expect(newestFileAnchor(row, {...complete, date: '2026-12-01'})).toMatchObject({date: '2026-12-01'});
 	});

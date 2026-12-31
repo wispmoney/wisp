@@ -266,6 +266,33 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 		return added.amount;
 	}
 
+	async hasPaymentsImportedBetween(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		{
+			bankAccountId,
+			day,
+			after,
+			through,
+		}: {bankAccountId: BankAccount['id']; day: string; after: string; through: string},
+	): Promise<boolean> {
+		const importedAt = instantSql('bank_import."createdAt"');
+		const {
+			rows: [{found}],
+		} = await rawQuery<{found: boolean}>(
+			manager,
+			`SELECT EXISTS (
+				SELECT 1 FROM "bank_imports" bank_import
+				JOIN "bank_transactions" t ON t."importId" = bank_import."id"
+				WHERE bank_import."accountId" = $2 AND ${ownedBankAccountSql('$2', '$1::uuid')}
+					AND t."bankAccountId" = $1::uuid AND t."bookingDate" = $3::date
+					AND ${importedAt} > $4::text AND ${importedAt} <= $5::text
+			) AS "found"`,
+			[bankAccountId, ownerId, day, after, through],
+		);
+		return found;
+	}
+
 	// apps/api/docs/file-import.md, "Final days and writing": the days each import covers, per account.
 	async findImportCoverage(manager: EntityManager, ownerId: Account['id']): Promise<AccountImportCoverage[]> {
 		const {rows} = await rawQuery<AccountImportCoverage>(

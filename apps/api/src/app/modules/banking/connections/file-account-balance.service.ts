@@ -189,9 +189,35 @@ export class FileAccountBalanceService {
 			after,
 		});
 		const listedSince = listed.filter(({bookedOn, importedAt}) => bookedOn === day && importedAt > after);
+		const bringsMore =
+			!statement.isComplete &&
+			rowAnchor.importedAt !== undefined &&
+			(await this.hasPaymentsSince(manager, ownerId, bankAccountId, listed, {
+				day,
+				after: rowAnchor.importedAt,
+				through: after,
+			}));
 		return newestFileAnchor(
 			{...rowAnchor, addedSince: [addedSince, ...listedSince.map(({amount}) => amount)]},
-			statement,
+			{...statement, bringsMore},
+		);
+	}
+
+	private async hasPaymentsSince(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		bankAccountId: BankAccount['id'],
+		listed: readonly ListedPendingPayment[],
+		{day, after, through}: {day: string; after: string; through: string},
+	): Promise<boolean> {
+		return (
+			listed.some(({bookedOn, importedAt}) => bookedOn === day && importedAt > after && importedAt <= through) ||
+			this.importedRowRecords.records.hasPaymentsImportedBetween(manager, ownerId, {
+				bankAccountId,
+				day,
+				after,
+				through,
+			})
 		);
 	}
 
