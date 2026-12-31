@@ -79,7 +79,7 @@ export type OperatorControlSettings = {
 	signUpDailyLimit: number;
 	/** Whether visitors can start a demo. */
 	demoOpen: boolean;
-	/** Demos that may exist at once; past it, a start answers `busy`. */
+	/** Demos that may exist at once; at it, a start answers `busy`. */
 	demoLimit: number;
 	/** Demos that exist now. */
 	demosAlive: number;
