@@ -1,5 +1,5 @@
 import {ArrowLeft, LoaderCircle, X} from 'lucide-react';
-import {type ReactNode, useId, useLayoutEffect, useRef, useState} from 'react';
+import {Fragment, type ReactNode, useId, useLayoutEffect, useRef, useState} from 'react';
 
 import {cn} from '@/utils/cn';
 import {PAGE_SCROLLER} from '@/utils/page-scroller';
@@ -284,12 +284,12 @@ export function StepPage({
           {kicker && <p className='mb-3 text-fold text-action'>{kicker}</p>}
           <HoldRoom
             room={room.map((words) => (
-              <>
+              <Fragment key={words.title}>
                 <div className={STEP_TITLE}>
                   <TitleWords>{words.title}</TitleWords>
                 </div>
                 <div className={INTRO}>{words.intro}</div>
-              </>
+              </Fragment>
             ))}
           >
             <h1

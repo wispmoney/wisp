@@ -8,6 +8,7 @@ import {IsNull, MoreThan, Repository} from 'typeorm';
 import {ConfigurationService} from '@core/config/config.service';
 import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
 import {EmailService} from '@core/email/email.service';
+import {addAccountJob} from '@core/queue/add-account-job';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
 import {BankAccount} from '@modules/banking/bank-account.entity';
@@ -36,7 +37,9 @@ export class AddDataReminderService {
 		const account = await this.accounts.findOneByOrFail({id: accountId});
 		if (account.addDataReminderAt) return account;
 		const at = new Date(this.clock.now().getTime() + DELAY_MS);
-		await this.queue.add(SEND_ADD_DATA_REMINDER_JOB, {accountId, at: at.toISOString()}, {delay: DELAY_MS});
+		await addAccountJob(this.accounts.manager, accountId, () =>
+			this.queue.add(SEND_ADD_DATA_REMINDER_JOB, {accountId, at: at.toISOString()}, {delay: DELAY_MS}),
+		);
 		const unasked = {id: accountId, addDataReminderAt: IsNull()};
 		await this.accounts.update(unasked, {...KEEP_UPDATED_AT, addDataReminderAt: at});
 		return this.accounts.findOneByOrFail({id: accountId});

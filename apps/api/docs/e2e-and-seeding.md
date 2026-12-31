@@ -31,7 +31,7 @@
 
 - Each spec file's start-up empties Redis, boots the application, recreates the schema and runs `seedAccounts` (about 3 s). Every queue is emptied before seeding and after each test, so leftover jobs never reach later mocks.
 - `scripts/seed-data/seed.constants.ts` holds the synthetic accounts.
-- `npm run db:seed`, web E2E and Lighthouse run the full seed (`scripts/seed.ts`): API E2E accounts, development data, Lighthouse's owners (`apps/web/lighthouse/sign-in.cjs`) and web E2E's lifted sign-up limit.
+- `npm run db:seed`, web E2E and Lighthouse run the full seed (`scripts/seed.ts`): API E2E accounts, development data, an account holding the example account (`packages/contracts/docs/example-account.md`), Lighthouse's owners (`apps/web/lighthouse/sign-in.cjs`) and web E2E's lifted sign-up limit.
 - `seedBankingData` is a full synthetic dataset with fixed row IDs: assert nothing on its exact contents.
 - Data a test counts as a whole goes under its own user (as in `scripts/seed-data/seed-recurring-data.ts`), so default pagination fixtures keep their counts.
 

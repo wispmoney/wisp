@@ -229,7 +229,7 @@ export class BalanceStretchService {
 		const stated = {...account, statedBalanceDate: statedOn};
 		const anchor = await this.fileAccountBalances.findAnchor(manager, owner.id, stated);
 		if (!anchor) return {...reported, source: 'file'};
-		if (removed.length === 0) return {...reported, source: anchor.source};
+		if (removed.length === 0 && anchor.source === 'file') return {...reported, source: 'file'};
 		const keptSource = periodWithCurrent(removed) ? 'removed' : 'stated';
 		const source = anchor.source === 'file' ? 'file' : keptSource;
 		return {day: anchor.date, units: toUnits(anchor.amount), source};

@@ -4,7 +4,6 @@ import {
   BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS,
   type BankTransactionCategory,
   type BankTransactionCategoryFilterValue,
-  type BankTransactionFinancialEventFilterValue,
   type BankTransactionFinancialEventType,
   type BankTransactionInternalMovementKind,
   type BankTransactionSortField,
@@ -13,8 +12,6 @@ import {
 } from '@wisp/contracts';
 import {z} from 'zod';
 
-export type BankTransactionActivityFilterValue = BankTransactionFinancialEventFilterValue;
-
 export const BANK_TRANSACTION_FINANCIAL_EVENT_LABELS: Record<
   BankTransactionFinancialEventType,
   string
@@ -22,7 +19,7 @@ export const BANK_TRANSACTION_FINANCIAL_EVENT_LABELS: Record<
   CURRENCY_EXCHANGE: 'Currency exchange',
 };
 
-export const BANK_TRANSACTION_ACTIVITY_LABELS: Record<BankTransactionActivityFilterValue, string> =
+export const BANK_TRANSACTION_ACTIVITY_LABELS: Record<BankTransactionInternalMovementKind, string> =
   {
     ...BANK_TRANSACTION_FINANCIAL_EVENT_LABELS,
     OWN_TRANSFER: 'Own transfer',
@@ -75,9 +72,7 @@ const AMOUNT_BOUND = new RegExp(BANK_TRANSACTION_AMOUNT_FILTER_PATTERN);
 export const isAmountBound = (text: string) => AMOUNT_BOUND.test(text);
 
 export const bankTransactionLinkFilterSchema = bankTransactionFilterSchema.omit({
-  bookingDate: true,
   bankImportId: true,
-  financialEventTypes: true,
 });
 
 export const lenientListParam = <T extends z.ZodTypeAny>(item: T) => {
@@ -92,9 +87,8 @@ export const lenientListParam = <T extends z.ZodTypeAny>(item: T) => {
   );
 };
 
-const listFilterSchema = bankTransactionLinkFilterSchema.omit({needsAttention: true});
-export type BankTransactionFilterParams = z.output<typeof listFilterSchema>;
-export const BANK_TRANSACTION_FILTER_KEYS = listFilterSchema.keyof().options;
+export type BankTransactionFilterParams = z.output<typeof bankTransactionLinkFilterSchema>;
+export const BANK_TRANSACTION_FILTER_KEYS = bankTransactionLinkFilterSchema.keyof().options;
 
 const ORGANIZE_STEPS = ['tags', 'new-tag', 'edit-tag', 'merge-tag', 'delete-tag'] as const;
 export type OrganizeStep = (typeof ORGANIZE_STEPS)[number];

@@ -30,20 +30,8 @@ export class AspspCatalogService {
 		const aspsps = await this.fetchAspsps();
 		const uniqueAspsps = new Map<string, BankConnectionAspsp>();
 
-		for (const {name, country, logoUrl} of aspsps) {
-			const key = `${country}:${name}`;
-			const existing = uniqueAspsps.get(key);
-			if (existing) {
-				if (!existing.logoUrl && logoUrl) existing.logoUrl = logoUrl;
-				continue;
-			}
-
-			uniqueAspsps.set(key, {
-				name,
-				country,
-				...(logoUrl ? {logoUrl} : {}),
-				logo: bankLogoReference(name, country),
-			});
+		for (const {name, country} of aspsps) {
+			uniqueAspsps.set(`${country}:${name}`, {name, country, logo: bankLogoReference(name, country)});
 		}
 
 		return [...uniqueAspsps.values()].sort(

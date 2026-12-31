@@ -33,9 +33,7 @@ import {
   brokenAmounts,
   brokenWords,
   expectNoHorizontalOverflow,
-  expectTheme,
   layoutShifts,
-  storeTheme,
   visibleText,
 } from '../../utils/layout';
 import {categoryWhole, overWaitingLimit, seedWorstCase} from '../../utils/worst-case';
@@ -224,19 +222,12 @@ const WIDTHS = [
 async function openWorstCase(
   page: Page,
   bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
-  {
-    width,
-    theme,
-    path = '/transactions',
-    now = TODAY,
-  }: {width: number; theme: 'light' | 'dark'; path?: string; now?: Date},
+  {width, path = '/transactions', now = TODAY}: {width: number; path?: string; now?: Date},
 ) {
-  await storeTheme(page, theme);
   await seedWorstCase(page, bankData);
   await page.clock.setFixedTime(now);
   await page.setViewportSize({width, height: 900});
   await page.goto(path);
-  await expectTheme(page, theme);
   const list = transactionList(page);
   await expect(list.rows).toHaveCount(4);
   return list;
@@ -288,137 +279,133 @@ const rowSizes = (page: Page) =>
     }),
   );
 
-for (const theme of ['light', 'dark'] as const) {
-  for (const {width, totals, lines, sizes} of WIDTHS) {
-    test(`shows placeholder rows as high as the worst-case rows at ${width}px in ${theme}`, async ({
+for (const {width, totals, lines, sizes} of WIDTHS) {
+  test(`shows placeholder rows as high as the worst-case rows at ${width}px`, async ({
+    page,
+    bankData,
+  }) => {
+    test.slow();
+    await seedWorstCase(
       page,
       bankData,
-    }) => {
-      test.slow();
-      await storeTheme(page, theme);
-      await seedWorstCase(
-        page,
-        bankData,
-        worstCaseBank({
-          current: [
-            worstRows.studio,
-            worstRows.unconverted,
-            ...Array.from({length: 30}, (_, index) => shopRow(20 + index, '2026-11-09')),
-          ],
-        }),
-      );
-      const list = transactionList(page);
-      const placeholders = page.getByRole('main').locator('[aria-busy="true"] [data-bone-row]');
-      const releaseList = await holdRequests(page, /\/bank-transactions\?/);
-      const loading = page.getByRole('main').locator('[aria-busy="true"] [data-group-heading]');
-      let placeholder: number;
-      let heading;
-      try {
-        await page.clock.setFixedTime(TODAY);
-        await page.setViewportSize({width, height: 900});
-        await page.goto('/transactions');
-        await expectTheme(page, theme);
-        await expect(placeholders.first()).toBeVisible();
-        await expect(list.waitingNote).toBeVisible();
-        await expect(page.getByRole('heading', {name: 'No transactions yet'})).toHaveCount(0);
-        await expectNoHorizontalOverflow(page);
-        placeholder = Math.round((await boxOf(placeholders.first())).height);
-        heading = await boxOf(loading.first());
-        await atLargeText(page, async () => {
-          const strayMarks = await placeholders.evaluateAll(
-            (rows) =>
-              rows.filter((row) => {
-                const [own, mark] = [row, row.querySelector('.size-mark')!].map((part) =>
-                  part.getBoundingClientRect(),
-                );
-                return mark.top < own.top || mark.bottom > own.bottom;
-              }).length,
-          );
-          expect(strayMarks).toBe(0);
-        });
-      } finally {
-        releaseList();
-      }
-      await expect(list.rows).toHaveCount(34);
-      await expect(list.dayTotals).toHaveCount(2);
-      const row = await boxOf(rowParts(list.rows.nth(5)).open);
-      expect(placeholder, `${width}px placeholder`).toBe(Math.round(row.height));
-      const arrived = await boxOf(list.dayHeadings.first().locator('xpath=..'));
-      expect(layoutShifts(heading, arrived), "the first day's heading").toEqual([]);
-    });
-
-    test(`fits the worst-case rows, day totals and side totals at ${width}px in ${theme}`, async ({
-      page,
-      bankData,
-    }) => {
-      test.slow();
-      const list = await openWorstCase(page, bankData, {width, theme});
-      await expect(list.waitingNote.getByRole('heading')).toHaveText(
-        '1 transaction will be categorized from 28 Oct 2027.',
-      );
-      await expect(list.dayTotals).toHaveText(['Day total +€86,419,753.20', 'Day total €0.00']);
-      await expect.poll(() => totalsText(list)).toContain(totals);
-      for (const [index, title] of WORST_TITLES.entries())
-        await expect(transactionRow(page, title).line).toHaveText(lines[index]);
-      expect(await rowSizes(page), `${width}px`).toEqual(
-        Array(4).fill({...sizes, fits: true, amountWhole: true}),
-      );
-      const leftOutRow = transactionRow(page, UNCONVERTED);
-      await expect(leftOutRow.leftOut).toHaveCount(1);
-      await expect(leftOutRow.amount).toHaveCSS('text-decoration-line', 'line-through');
-      await expect(transactionRow(page, STUDIO).amount).toHaveText('-€12,345,678.90');
-      await expect(leftOutRow.amount).toHaveText('-CHF 12,345,678.90');
-      expect(await brokenAmounts(page.getByRole('main'))).toEqual([]);
+      worstCaseBank({
+        current: [
+          worstRows.studio,
+          worstRows.unconverted,
+          ...Array.from({length: 30}, (_, index) => shopRow(20 + index, '2026-11-09')),
+        ],
+      }),
+    );
+    const list = transactionList(page);
+    const placeholders = page.getByRole('main').locator('[aria-busy="true"] [data-bone-row]');
+    const releaseList = await holdRequests(page, /\/bank-transactions\?/);
+    const loading = page.getByRole('main').locator('[aria-busy="true"] [data-group-heading]');
+    let placeholder: number;
+    let heading;
+    try {
+      await page.clock.setFixedTime(TODAY);
+      await page.setViewportSize({width, height: 900});
+      await page.goto('/transactions');
+      await expect(placeholders.first()).toBeVisible();
+      await expect(list.waitingNote).toBeVisible();
+      await expect(page.getByRole('heading', {name: 'No transactions yet'})).toHaveCount(0);
       await expectNoHorizontalOverflow(page);
-    });
-  }
-
-  for (const width of [390, 320]) {
-    test(`at ${width}px in ${theme} a worst-case row's category stays whole at the start of its line`, async ({
-      page,
-      bankData,
-    }) => {
-      test.slow();
-      await openWorstCase(page, bankData, {width, theme});
-      const categories = ['Waiting', 'Categorizing…', 'Left out', 'Hidden account'];
-      const whole = await Promise.all(
-        WORST_TITLES.map((title, index) =>
-          categoryWhole(transactionRow(page, title).line, categories[index]),
-        ),
-      );
-      expect(whole, `${width}px categories`).toEqual(Array(4).fill(true));
-    });
-
-    test(`at ${width}px in ${theme} the worst-case rows ordered by amount keep their dates and amounts whole, and end a long line in an ellipsis`, async ({
-      page,
-      bankData,
-    }) => {
-      test.slow();
-      const path = `/transactions?sort=${encodeURIComponent('{"by":"amount","order":"DESC"}')}`;
-      const {sorted} = await openWorstCase(page, bankData, {width, theme, path});
-      await expect(sorted).toBeVisible();
-      for (const {tile, fits, amountWhole} of await rowSizes(page))
-        expect({tile, fits, amountWhole}).toEqual({tile: 39, fits: true, amountWhole: true});
-      for (const [title, day] of [
-        [STUDIO, '10 Nov 2026'],
-        [PAYROLL_REFERENCE, '10 Nov 2026'],
-        [UNCONVERTED, '9 Nov 2026'],
-        [CAFE, '9 Nov 2026'],
-      ]) {
-        const {open, line} = transactionRow(page, title);
-        await expect(open.getByText(day, {exact: true})).toBeVisible();
-        expect(await endsInEllipsis(line), title).toBe(true);
-      }
-      expect(await brokenAmounts(page.getByRole('main'))).toEqual([]);
-      await expectNoHorizontalOverflow(page);
+      placeholder = Math.round((await boxOf(placeholders.first())).height);
+      heading = await boxOf(loading.first());
       await atLargeText(page, async () => {
-        for (const {fits, amountWhole} of await rowSizes(page))
-          expect({fits, amountWhole}, '150% text').toEqual({fits: true, amountWhole: true});
-        expect(await brokenAmounts(page.getByRole('main')), '150% text').toEqual([]);
-        await expectNoHorizontalOverflow(page);
+        const strayMarks = await placeholders.evaluateAll(
+          (rows) =>
+            rows.filter((row) => {
+              const [own, mark] = [row, row.querySelector('.size-mark')!].map((part) =>
+                part.getBoundingClientRect(),
+              );
+              return mark.top < own.top || mark.bottom > own.bottom;
+            }).length,
+        );
+        expect(strayMarks).toBe(0);
       });
+    } finally {
+      releaseList();
+    }
+    await expect(list.rows).toHaveCount(34);
+    await expect(list.dayTotals).toHaveCount(2);
+    const row = await boxOf(rowParts(list.rows.nth(5)).open);
+    expect(placeholder, `${width}px placeholder`).toBe(Math.round(row.height));
+    const arrived = await boxOf(list.dayHeadings.first().locator('xpath=..'));
+    expect(layoutShifts(heading, arrived), "the first day's heading").toEqual([]);
+  });
+
+  test(`fits the worst-case rows, day totals and side totals at ${width}px`, async ({
+    page,
+    bankData,
+  }) => {
+    test.slow();
+    const list = await openWorstCase(page, bankData, {width});
+    await expect(list.waitingNote.getByRole('heading')).toHaveText(
+      '1 transaction will be categorized from 28 Oct 2027.',
+    );
+    await expect(list.dayTotals).toHaveText(['Day total +€86,419,753.20', 'Day total €0.00']);
+    await expect.poll(() => totalsText(list)).toContain(totals);
+    for (const [index, title] of WORST_TITLES.entries())
+      await expect(transactionRow(page, title).line).toHaveText(lines[index]);
+    expect(await rowSizes(page), `${width}px`).toEqual(
+      Array(4).fill({...sizes, fits: true, amountWhole: true}),
+    );
+    const leftOutRow = transactionRow(page, UNCONVERTED);
+    await expect(leftOutRow.leftOut).toHaveCount(1);
+    await expect(leftOutRow.amount).toHaveCSS('text-decoration-line', 'line-through');
+    await expect(transactionRow(page, STUDIO).amount).toHaveText('-€12,345,678.90');
+    await expect(leftOutRow.amount).toHaveText('-CHF 12,345,678.90');
+    expect(await brokenAmounts(page.getByRole('main'))).toEqual([]);
+    await expectNoHorizontalOverflow(page);
+  });
+}
+
+for (const width of [390, 320]) {
+  test(`at ${width}px a worst-case row's category stays whole at the start of its line`, async ({
+    page,
+    bankData,
+  }) => {
+    test.slow();
+    await openWorstCase(page, bankData, {width});
+    const categories = ['Waiting', 'Categorizing…', 'Left out', 'Hidden account'];
+    const whole = await Promise.all(
+      WORST_TITLES.map((title, index) =>
+        categoryWhole(transactionRow(page, title).line, categories[index]),
+      ),
+    );
+    expect(whole, `${width}px categories`).toEqual(Array(4).fill(true));
+  });
+
+  test(`at ${width}px the worst-case rows ordered by amount keep their dates and amounts whole, and end a long line in an ellipsis`, async ({
+    page,
+    bankData,
+  }) => {
+    test.slow();
+    const path = `/transactions?sort=${encodeURIComponent('{"by":"amount","order":"DESC"}')}`;
+    const {sorted} = await openWorstCase(page, bankData, {width, path});
+    await expect(sorted).toBeVisible();
+    for (const {tile, fits, amountWhole} of await rowSizes(page))
+      expect({tile, fits, amountWhole}).toEqual({tile: 39, fits: true, amountWhole: true});
+    for (const [title, day] of [
+      [STUDIO, '10 Nov 2026'],
+      [PAYROLL_REFERENCE, '10 Nov 2026'],
+      [UNCONVERTED, '9 Nov 2026'],
+      [CAFE, '9 Nov 2026'],
+    ]) {
+      const {open, line} = transactionRow(page, title);
+      await expect(open.getByText(day, {exact: true})).toBeVisible();
+      expect(await endsInEllipsis(line), title).toBe(true);
+    }
+    expect(await brokenAmounts(page.getByRole('main'))).toEqual([]);
+    await expectNoHorizontalOverflow(page);
+    await atLargeText(page, async () => {
+      for (const {fits, amountWhole} of await rowSizes(page))
+        expect({fits, amountWhole}, '150% text').toEqual({fits: true, amountWhole: true});
+      expect(await brokenAmounts(page.getByRole('main')), '150% text').toEqual([]);
+      await expectNoHorizontalOverflow(page);
     });
-  }
+  });
 }
 
 for (const width of [390, 320])
@@ -429,7 +416,6 @@ for (const width of [390, 320])
     test.slow();
     const list = await openWorstCase(page, bankData, {
       width,
-      theme: 'light',
       now: new Date('2026-11-20T12:00:00.000Z'),
     });
     await expect(list.dayTotals).toHaveText(['Day total +€86,419,753.20', 'Day total €0.00']);

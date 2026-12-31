@@ -135,19 +135,6 @@ test('opens a row’s details beside the list in place of the totals, keeps them
   ).toEqual([]);
 });
 
-test('an older needsAttention link lists the uncategorized rows at their current address, and the Uncategorized chip removes the filter', async ({
-  page,
-  bankData,
-}) => {
-  const {list} = await uncategorizedHistory(page, bankData);
-  await openList(page, '/transactions?needsAttention=true');
-  await expect(page).toHaveURL(/[?&]uncategorized=true/);
-  await expect(page).not.toHaveURL(/needsAttention/);
-  await expect(list.rows).toHaveCount(3);
-  await filterChip(page, 'Uncategorized').click();
-  await expect(page).not.toHaveURL(/uncategorized/);
-});
-
 test('the uncategorized count under the search line lists the uncategorized rows', async ({
   page,
   bankData,

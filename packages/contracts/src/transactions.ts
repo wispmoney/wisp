@@ -59,8 +59,7 @@ export type BankTransactionCategorizationStatus = (typeof BANK_TRANSACTION_CATEG
 export const BANK_TRANSACTION_CATEGORIZATION_SOURCES = ['AI', 'HISTORY', 'MANUAL'] as const;
 export type BankTransactionCategorizationSource = (typeof BANK_TRANSACTION_CATEGORIZATION_SOURCES)[number];
 
-const BANK_TRANSACTION_FINANCIAL_EVENT_TYPES = ['CURRENCY_EXCHANGE'] as const;
-export type BankTransactionFinancialEventType = (typeof BANK_TRANSACTION_FINANCIAL_EVENT_TYPES)[number];
+export type BankTransactionFinancialEventType = 'CURRENCY_EXCHANGE';
 
 export type BankTransactionFinancialEventSource = 'RULE';
 
@@ -78,14 +77,7 @@ export type OwnTransferOverride = (typeof OWN_TRANSFER_OVERRIDES)[number];
  */
 export type BankTransactionBaseAmountMethod = 'SAME' | 'INSTRUCTED' | 'ECB' | 'FRANKFURTER';
 
-/** Filter-only value: transactions recognized as transfers between the owner's own accounts. */
-export const BANK_TRANSACTION_OWN_TRANSFER_FILTER = 'OWN_TRANSFER' as const;
-
-const BANK_TRANSACTION_FINANCIAL_EVENT_FILTER_VALUES = [
-	...BANK_TRANSACTION_FINANCIAL_EVENT_TYPES,
-	BANK_TRANSACTION_OWN_TRANSFER_FILTER,
-] as const;
-export type BankTransactionFinancialEventFilterValue = (typeof BANK_TRANSACTION_FINANCIAL_EVENT_FILTER_VALUES)[number];
+const BANK_TRANSACTION_OWN_TRANSFER_FILTER = 'OWN_TRANSFER' as const;
 
 /**
  * List and summary cash flows. Unlike the per-row treatment, refunds count as (negative) spending and payments to
@@ -236,7 +228,6 @@ export const BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS = [
 ] as const satisfies readonly BankTransactionCashFlowFilterValue[];
 export type BankTransactionInternalMovementKind = (typeof BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS)[number];
 
-const DATE_SORT_FIELD_OLDER_CLIENTS_SEND = 'bookingDate';
 /** Text of at most `max` characters, named `name` in the refusal; a character written with two UTF-16 units, or with a variation selector, counts once. */
 const limitedText = (name: string, max: number) =>
 	characterText(0, max, `${name} must contain at most ${max} characters.`);
@@ -250,8 +241,6 @@ const amountBound = z.string().regex(new RegExp(BANK_TRANSACTION_AMOUNT_FILTER_P
 export const bankTransactionFilterSchema = z.object({
 	/** By `date`, both ends included. */
 	date: dateRange.optional(),
-	/** Older clients' name for `date`. */
-	bookingDate: dateRange.optional(),
 	bankAccountIds: z.array(z.uuidv4()).optional(),
 	/** Only the rows of one import of the owner's; those bank sync took over since are no longer its rows. */
 	bankImportId: z.uuidv4().optional(),
@@ -259,8 +248,6 @@ export const bankTransactionFilterSchema = z.object({
 	search: searchText(BANK_TRANSACTION_SEARCH_MAX_LENGTH).optional(),
 	categories: z.array(z.enum(BANK_TRANSACTION_CATEGORY_FILTER_VALUES)).optional(),
 	categorySources: z.array(z.enum(BANK_TRANSACTION_CATEGORIZATION_SOURCES)).optional(),
-	/** Older links' name for the activity part of `cashFlows`. */
-	financialEventTypes: z.array(z.enum(BANK_TRANSACTION_FINANCIAL_EVENT_FILTER_VALUES)).optional(),
 	cashFlows: z.array(z.enum(BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES)).optional(),
 	baseAmount: z.enum(BANK_TRANSACTION_BASE_AMOUNT_FILTER_VALUES).optional(),
 	/**
@@ -284,8 +271,6 @@ export const bankTransactionFilterSchema = z.object({
 	incomeSource: limitedText('Income source', BANK_TRANSACTION_SEARCH_MAX_LENGTH).optional(),
 	/** Only the rows review counts count as `uncategorized`. */
 	uncategorized: z.literal(true).optional(),
-	/** Older links' name for `uncategorized`. */
-	needsAttention: z.literal(true).optional(),
 	/** Only the rows review counts count as `waiting`. */
 	waiting: z.literal(true).optional(),
 	/** Only the rows carrying any of these tags. */
@@ -310,11 +295,7 @@ export const bankTransactionsQuerySchema = bankTransactionTotalsQuerySchema.exte
 		.optional(),
 	sort: z
 		.object({
-			/** Older clients send `bookingDate` for `date`. */
-			by: z.preprocess(
-				(by) => (by === DATE_SORT_FIELD_OLDER_CLIENTS_SEND ? 'date' : by),
-				z.enum(BANK_TRANSACTION_SORT_FIELDS),
-			),
+			by: z.enum(BANK_TRANSACTION_SORT_FIELDS),
 			order: z.enum(SORT_ORDERS),
 		})
 		.optional(),
