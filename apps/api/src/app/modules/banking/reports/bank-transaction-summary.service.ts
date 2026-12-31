@@ -32,7 +32,7 @@ import {
 	type SpendingComparison,
 	type SpendingPace,
 } from '@wisp/contracts';
-import {Repository, SelectQueryBuilder} from 'typeorm';
+import {EntityManager, Repository, SelectQueryBuilder} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
 import {invalidRequest} from '@core/errors/wisp.error';
@@ -89,15 +89,7 @@ import {
 	periodLength,
 } from './calendar';
 import {knownDays} from './known-days';
-import {
-	type ComparedStarts,
-	type Report,
-	type ScopedReport,
-	averagedPeriods,
-	countWindow,
-	isKnown,
-	knownComparedStarts,
-} from './report-scope';
+import {type ComparedStarts, type Report, type ScopedReport, countWindow, isKnown} from './report-scope';
 import {
 	type PeriodKeys,
 	type ReportOwner,
@@ -168,13 +160,19 @@ export class BankTransactionSummaryService {
 		owner: ReportingOwner & ReportOwner,
 		{asOf, scope}: Scopable<HomeReadQuery>,
 	): Promise<ScopedSpendingPace> {
-		const report = await this.reportScopeService.scoped(owner, scope, asOf);
-		const {grid, start, end} = reportPeriod(scope, report.calendar, asOf, asOf);
-		const [{pace, stored, missingBaseAmount, oldest}, firstDate] = await Promise.all([
-			this.buildPace(owner, asOf, report, {grid, start}),
-			findFirstTransactionDate(this.bankTransactionRepository, owner.id, report.bankAccountIds),
-		]);
-		const period = {start, end};
+		const {report, grid, period, pace, stored, missingBaseAmount, oldest, firstDate} = await this.fromOneReading(
+			async (manager) => {
+				const report = await this.reportScopeService.scoped(owner, scope, asOf, manager);
+				const {grid, ...period} = reportPeriod(scope, report.calendar, asOf, asOf);
+				const built = await this.buildPace(owner, asOf, report, {grid, start: period.start}, manager);
+				const firstDate = await findFirstTransactionDate(
+					manager.getRepository(BankTransaction),
+					owner.id,
+					report.bankAccountIds,
+				);
+				return {report, grid, period, ...built, firstDate};
+			},
+		);
 		const known = isKnown(report.count(period), stored);
 		return {
 			...pace,
@@ -183,7 +181,7 @@ export class BankTransactionSummaryService {
 			...period,
 			firstDate,
 			excluded: {missingBaseAmount},
-			scope: report.describe(period, known ? oldest : (pace.usual?.periods[0] ?? start)),
+			scope: report.describe(period, known ? oldest : (pace.usual?.periods[0] ?? period.start)),
 		};
 	}
 
@@ -192,6 +190,7 @@ export class BankTransactionSummaryService {
 		asOf: string,
 		report: Report,
 		{grid, start}: {grid: PeriodGrid; start: string},
+		manager: EntityManager,
 	): Promise<{
 		pace: Omit<SpendingPace, 'usual'> &
 			Pick<ScopedSpendingPace, 'usual' | 'comparisons' | 'categories' | 'incomeDays'>;
@@ -202,7 +201,7 @@ export class BankTransactionSummaryService {
 		const {lastCoveredDay, coveredDays} = report;
 		const {through} = report.count({start, end: periodEndIn(grid, start)});
 		const to = through ?? addDays(start, -1);
-		const {rows, usual, compared, stored} = await this.readPeriods(owner.id, report, {grid, start, to});
+		const {rows, usual, compared, stored} = await this.readPeriods(owner.id, report, {grid, start, to}, manager);
 
 		const spending = new Map<string, Map<number, bigint>>();
 		const categories = new Map<BankTransactionCategoryFilterValue, Map<number, bigint>>();
@@ -351,12 +350,10 @@ export class BankTransactionSummaryService {
 		const {grid, start, end} = reportPeriod(scope, calendar, asOf, month ? monthStart(month, calendar) : asOf);
 		if (asOf < start)
 			throw invalidRequest([{field: 'month', rule: "The summary month can't start after the given date."}]);
-		const report = await this.reportScopeService.scoped(owner, scope, asOf);
-		const {summary, usual, comparisons, oldest, stored} = await this.buildSummary(
-			owner,
-			{grid, start, asOf},
-			report,
-		);
+		const {report, summary, usual, comparisons, oldest, stored} = await this.fromOneReading(async (manager) => {
+			const report = await this.reportScopeService.scoped(owner, scope, asOf, manager);
+			return {report, ...(await this.buildSummary(owner, {grid, start, asOf}, report, manager))};
+		});
 		const period = {start, end};
 		const scoped = {interval: grid.interval, ...period};
 		if (!isKnown(report.count(period), stored)) {
@@ -391,6 +388,7 @@ export class BankTransactionSummaryService {
 		owner: ReportingOwner,
 		{grid, start, asOf}: {grid: PeriodGrid; start: string; asOf: string},
 		report: Report,
+		manager: EntityManager,
 	): Promise<{
 		summary: BankTransactionSummary;
 		usual: string[];
@@ -412,7 +410,7 @@ export class BankTransactionSummaryService {
 			compared: comparedStarts,
 			stored,
 		} = through
-			? await this.readPeriods(accountId, report, {grid, start, to: through})
+			? await this.readPeriods(accountId, report, {grid, start, to: through}, manager)
 			: {rows: [], usual: [], compared: NOT_COMPARED, stored: false};
 
 		const daily = new Map<number, bigint>();
@@ -842,28 +840,26 @@ export class BankTransactionSummaryService {
 		return {categories, tags};
 	}
 
+	private fromOneReading<Answer>(read: (manager: EntityManager) => Promise<Answer>): Promise<Answer> {
+		return this.bankTransactionRepository.manager.transaction('REPEATABLE READ', read);
+	}
+
 	private async readPeriods(
 		accountId: string,
 		report: Report,
 		{grid, start, to}: {grid: PeriodGrid; start: string; to: string},
+		manager: EntityManager,
 	) {
-		const [periods, candidates] = await Promise.all([
-			this.reportScopeService.findUsualPeriods(accountId, report, grid, start),
-			this.reportScopeService.findComparedPeriods(accountId, report, grid, start),
-		]);
+		const usual = await this.reportScopeService.findUsualPeriods(accountId, report, grid, start, manager);
+		const compared = await this.reportScopeService.findComparedPeriods(accountId, report, grid, start, manager);
 		const rows = await this.findDayRows(
 			accountId,
-			oldestStart(start, periods, candidates),
+			oldestStart(start, usual, compared),
 			to,
 			report.bankAccountIds,
+			manager.getRepository(BankTransaction),
 		);
-		const stored = new Set(rows.map((row) => grid.startOf(row.date)));
-		return {
-			rows,
-			usual: averagedPeriods(report, grid, periods, stored),
-			compared: knownComparedStarts(report, grid, candidates, stored),
-			stored: stored.has(start),
-		};
+		return {rows, usual, compared, stored: rows.some((row) => grid.startOf(row.date) === start)};
 	}
 
 	// apps/api/docs/totals-and-reports.md, "Reports": a total and the rows it leaves out come from one statement, so they agree while amounts are being converted.
@@ -872,8 +868,9 @@ export class BankTransactionSummaryService {
 		from: string,
 		to: string,
 		bankAccountIds: Report['bankAccountIds'],
+		repository = this.bankTransactionRepository,
 	): Promise<DayRow[]> {
-		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds);
+		const query = createOwnerScopedQuery(repository, accountId, bankAccountIds);
 		applyBankTransactionFilters(query, {date: {from, to}});
 		return selectFlows(query)
 			.addSelect(
