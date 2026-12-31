@@ -119,7 +119,7 @@ const SPY_SEAMS = {
 		'SelectQueryBuilder',
 		'Redis',
 		'EmailService.send',
-		'Queue.getJobs',
+		'Queue',
 	],
 	loggers: ['Logger'],
 };

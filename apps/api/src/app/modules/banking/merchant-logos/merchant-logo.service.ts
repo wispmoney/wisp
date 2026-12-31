@@ -8,6 +8,7 @@ import {Brackets, DataSource, In, IsNull, LessThanOrEqual, Or, Repository} from 
 import {ConfigurationService} from '@core/config/config.service';
 import {rawQuery} from '@core/database/raw-query';
 import {safeErrorName} from '@core/errors/safe-error-name';
+import {addAccountJob} from '@core/queue/add-account-job';
 import {bootstrapJobScheduler} from '@core/queue/job-scheduler';
 
 import {BankConnection} from '../bank-connection.entity';
@@ -497,10 +498,12 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		const due = this.dueSiteChecks().select('DISTINCT merchant.accountId', 'accountId');
 		if (logoId) due.andWhere('logo.id = :logoId', {logoId});
 		for (const {accountId} of await due.getRawMany<{accountId: string}>())
-			await this.queue.add(
-				CHECK_MERCHANT_SITES_JOB,
-				{accountId},
-				{jobId: `sites-${accountId}`, removeOnComplete: true, removeOnFail: true},
+			await addAccountJob(this.dataSource.manager, accountId, () =>
+				this.queue.add(
+					CHECK_MERCHANT_SITES_JOB,
+					{accountId},
+					{jobId: `sites-${accountId}`, removeOnComplete: true, removeOnFail: true},
+				),
 			);
 	}
 
