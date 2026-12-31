@@ -150,13 +150,13 @@ import Reading from '../layouts/reading.astro';
   <p>
     To sort your transactions into categories, Wisp sends each new one's date, amount, currency,
     kind and text to an AI service. The other party's name, the place if your bank gives it, and
-    your bank's name and country go with it. So do earlier payments to the same payee or a similar
-    merchant, with their categories.
+    your bank's name and country go with it. So do earlier payments to the same payee with their
+    categories, and the name of a similar merchant with how many of its payments got each category.
   </p>
   <p>
     Wisp first removes the email addresses, IBANs, card numbers and phone numbers it recognizes in
-    the text, and cuts a web address down to the name of the site. Some ways of writing a number get
-    through. Wisp also sends any names in the text.
+    the text, and cuts a web address down to the name of the site. Some ways of writing a number or
+    a web address get through. Wisp also sends any names in the text.
   </p>
   <ProofLinks
     links={[
