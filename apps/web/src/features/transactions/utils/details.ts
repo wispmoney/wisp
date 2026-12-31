@@ -171,13 +171,19 @@ export function undoMessage(undo: UndoState) {
 }
 
 const leftAsIsMessage = (undo: UndoState) =>
-  isSaved(undo) && undo.leftAsIs > 0 ? `Saved. ${similarLeftAsIs(undo.leftAsIs)}` : null;
+  isSaved(undo) && undo.leftAsIs > 0
+    ? {
+        text: `Saved. ${similarLeftAsIs(undo.leftAsIs)}`,
+        spoken: `${updated(undo.updated)}. ${similarLeftAsIs(undo.leftAsIs)}`,
+      }
+    : null;
 
 const undoReason = (undo: UndoState) =>
   undo.kind === 'unknown' ? `${undoMessage(undo)} Press Undo again.` : undoMessage(undo);
 
 export type DetailsMessage = {
   text: string;
+  spoken: string;
   failed: boolean;
   refreshFailure: string | null;
 };
@@ -196,19 +202,21 @@ export function detailsMessage({
   const notRefreshed = refresh === 'failed' || refresh === 'retrying';
   const outcome = undo.kind === 'done' ? 'Undone.' : 'Saved.';
   const offline = !online && canUndo(undo);
+  const leftAsIs = leftAsIsMessage(undo);
   const text = offline
     ? 'Connect to the internet to undo.'
-    : (undoReason(undo) ?? leftAsIsMessage(undo) ?? (notRefreshed ? outcome : hint));
+    : (undoReason(undo) ?? leftAsIs?.text ?? (notRefreshed ? outcome : hint));
   if (text === null) return null;
   return {
     text,
+    spoken: text === leftAsIs?.text ? leftAsIs.spoken : text,
     failed: !offline && (undo.kind === 'failed' || undo.kind === 'unknown'),
     refreshFailure: notRefreshed ? "Couldn't refresh the rest." : null,
   };
 }
 
-export const messageText = ({text, refreshFailure}: DetailsMessage) =>
-  [text, refreshFailure].filter(Boolean).join(' ');
+export const spokenMessage = ({spoken, refreshFailure}: DetailsMessage) =>
+  [spoken, refreshFailure].filter(Boolean).join(' ');
 
 const EVERY_MONTH = Array.from({length: 12}, (_, month) =>
   formatBankTransactionDate(`2026-${String(month + 1).padStart(2, '0')}-28`),

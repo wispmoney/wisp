@@ -117,7 +117,9 @@ test('the message after saving counts the transactions that changed, not the one
   });
   expect(elsewhere.status()).toBe(200);
   await details.button('Update 2 transactions').click();
-  await expect(details.root.getByRole('status')).toHaveText('1 transaction updated');
+  await expect(details.root.getByRole('status')).toHaveText(
+    '1 transaction updated. 1 similar transaction stays as it was.',
+  );
 });
 
 test('while a lost correction is unconfirmed its ticked rows stay as sent, so the check finds all of it', async ({
