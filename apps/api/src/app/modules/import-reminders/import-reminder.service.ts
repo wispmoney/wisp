@@ -5,6 +5,9 @@ import {
 	IMPORT_REMINDER_ERROR_MESSAGES,
 	type ImportReminder,
 	STATEMENT_OUT_OF_DATE_DAYS,
+	endOfNumber,
+	maskIbans,
+	realAccountNames,
 } from '@wisp/contracts';
 import {Queue} from 'bullmq';
 import {randomBytes} from 'node:crypto';
@@ -21,8 +24,11 @@ import {dateInTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
 import {BankAccount} from '@modules/banking/bank-account.entity';
+import {accountBank} from '@modules/banking/bank-identity';
+import {maskedIban} from '@modules/banking/bank-text/iban';
 import {sqlHiddenAccount} from '@modules/banking/bank-transaction-row-rules';
 import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/banking-sync.constants';
+import {findListedBankAccounts} from '@modules/banking/connections/listed-bank-accounts';
 import {ownedBankAccountSql} from '@modules/banking/owned-rows-sql';
 
 import {
@@ -41,7 +47,6 @@ const SEND_MINUTE = 5;
 const RECENT_IMPORT_DAYS = 14;
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
-const IBAN = /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/;
 
 type ReminderRow = {
 	id: string;
@@ -53,11 +58,6 @@ type ReminderRow = {
 };
 
 type DueRow = Omit<ReminderRow, 'day' | 'unanswered'> & {
-	alias: string | null;
-	details: string | null;
-	name: string | null;
-	maskedIdentifier: string | null;
-	iban: string | null;
 	day: number;
 	token: string;
 	accountId: string;
@@ -79,12 +79,9 @@ export async function answerImportReminders(manager: EntityManager, bankAccountI
 		);
 }
 
-function accountName(row: DueRow): string {
-	const named = row.alias || row.details || row.name;
-	if (named && !IBAN.test(named.replace(/\s/g, '').toUpperCase())) return named;
-	const digits = (row.maskedIdentifier ?? row.iban ?? named ?? '').replace(/[^0-9A-Za-z]/g, '').slice(-4);
-	if (digits) return `Bank account ••${digits}`;
-	return 'your imported account';
+function nameInEmail(name: string): string {
+	const masked = maskIbans(name);
+	return masked === endOfNumber(name) ? `Bank account ${masked}` : masked;
 }
 
 // IANA: every time zone's day has ended by noon UTC the next day.
@@ -186,8 +183,7 @@ export class ImportReminderService implements OnModuleInit {
 		const due = await this.dataSource
 			.createQueryBuilder()
 			.select(
-				`a."id", a."alias", a."details", a."name", a."maskedIdentifier", a."iban",
-				${lastImportedAtSql('o."id"')},
+				`a."id", ${lastImportedAtSql('o."id"')},
 				a."importReminderDay" AS "day",
 				a."importReminderSentAt" AS "sentAt", a."importReminderToken" AS "token",
 				o."id" AS "accountId", o."email", o."timeZone"`,
@@ -213,6 +209,8 @@ export class ImportReminderService implements OnModuleInit {
 		for (const row of due) {
 			const today = dateInTimeZone(now, row.timeZone);
 			if (now.getTime() < quietUntil(row.lastImportedAt)) continue;
+			const account = (await this.namesInEmail(row.accountId)).get(row.id);
+			if (account === undefined) continue;
 			const {affected} = await this.dataSource
 				.createQueryBuilder()
 				.update(BankAccount)
@@ -232,7 +230,7 @@ export class ImportReminderService implements OnModuleInit {
 			try {
 				await addAccountJob(this.dataSource.manager, row.accountId, async () => {
 					await this.emailService.send(
-						this.reminderEmail(row),
+						this.reminderEmail(row, account),
 						row.accountId,
 						`import-reminder:${row.id}:${today}`,
 					);
@@ -266,6 +264,18 @@ export class ImportReminderService implements OnModuleInit {
 		return query.getRawMany<ReminderRow>();
 	}
 
+	private async namesInEmail(accountId: Account['id']): Promise<Map<string, string>> {
+		const accounts = await findListedBankAccounts(this.dataSource.manager, accountId);
+		return realAccountNames(
+			accounts.map((account) => ({
+				...account,
+				bankName: accountBank(account),
+				maskedIdentifier: maskedIban(account.iban),
+			})),
+			nameInEmail,
+		);
+	}
+
 	private toReminder(row: ReminderRow): ImportReminder {
 		const {id, day, unanswered, lastImportedAt} = row;
 		const now = this.clock.now();
@@ -282,7 +292,7 @@ export class ImportReminderService implements OnModuleInit {
 		};
 	}
 
-	private reminderEmail(row: DueRow) {
+	private reminderEmail(row: DueRow, account: string) {
 		const webBaseUrl = this.configurationService.get('WEB_BASE_URL');
 		return {
 			to: row.email,
@@ -291,7 +301,7 @@ export class ImportReminderService implements OnModuleInit {
 			unsubscribe: {url: createWebUrl(`${ONE_CLICK_PATH}/${row.token}`, webBaseUrl)},
 			context: {
 				subject: IMPORT_REMINDER_SUBJECT,
-				account: accountName(row),
+				account,
 				day: row.day,
 				importUrl: createWebUrl(IMPORT_PATH, webBaseUrl),
 				turnOffUrl: `${createWebUrl(REMINDER_OFF_PATH, webBaseUrl)}#${row.token}`,

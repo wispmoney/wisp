@@ -109,15 +109,6 @@ export function resolveBankTransactionDisplayTitle(transaction: {
   return withoutIbans(transaction.displayDescription || transaction.description || 'Transaction');
 }
 
-export function formatBankingWords(value: string) {
-  return value
-    .toLowerCase()
-    .split(/[_-]+/)
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(' ');
-}
-
 function isBankTransactionCategory(value: string): value is BankTransactionCategory {
   return (BANK_TRANSACTION_CATEGORIES as readonly string[]).includes(value);
 }

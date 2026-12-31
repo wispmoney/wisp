@@ -1,4 +1,9 @@
-import {type BankAccount, type BankConnection, type BankImportSummary} from '@wisp/contracts';
+import {
+  type BankAccount,
+  type BankConnection,
+  type BankImportSummary,
+  formatAccountType,
+} from '@wisp/contracts';
 import {type MouseEvent, type ReactNode, useState} from 'react';
 
 import {Button} from '@/components/core/button';
@@ -24,7 +29,6 @@ import {
 } from '@/features/banking/utils/account-freshness';
 import type {AccountEntry} from '@/features/banking/utils/account-groups';
 import {ADD_BALANCE} from '@/features/banking/utils/balance-copy';
-import {formatAccountType} from '@/features/banking/utils/bank-account-name';
 import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
 import {formatBankTransactionDate} from '@/features/banking/utils/formatters';
 import type {useBankImports} from '@/features/file-import/api/use-bank-imports';

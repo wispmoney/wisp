@@ -27,6 +27,7 @@ import {
   EXAMPLE_IBAN,
   OTHER_IBAN,
   camt053,
+  exampleNlIban,
   importStatements,
   nameBank,
   rabobankCardExport,
@@ -57,7 +58,7 @@ const CARD_EXPORT = statementFile(
 const holder = (account: TestBankAccountInput = {}): TestBankAccountInput => ({
   name: 'Example Holder',
   cashAccountType: 'CACC',
-  maskedIdentifier: 'NL** **** **** 4300',
+  iban: exampleNlIban(4300),
   transactions: [
     {amount: '-80.00', bookingDate: '2026-03-01', description: 'Example Market'},
     {amount: '-90.00', bookingDate: '2026-03-31', description: 'Example Market'},
@@ -111,7 +112,7 @@ test.describe('which account a statement is', () => {
         {
           ...savingsName,
           cashAccountType: 'SVGS',
-          maskedIdentifier: 'NL** **** **** 1234',
+          iban: exampleNlIban(1234),
         },
       ],
     });

@@ -294,7 +294,7 @@ describe('Test-mode bank data', () => {
 			accounts: [
 				{
 					alias: 'Household',
-					maskedIdentifier: 'NL** **** **** 4300',
+					iban: 'NL91ABNA0417164300',
 					transactions: [
 						{
 							amount: '-10.00',

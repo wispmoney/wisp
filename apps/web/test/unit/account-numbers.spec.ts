@@ -1,6 +1,7 @@
+import {realAccountName} from '@wisp/contracts';
 import {afterEach, expect, test} from 'vitest';
 
-import {accountName, realAccountName} from '../../src/features/banking/utils/bank-account-name';
+import {accountName} from '../../src/features/banking/utils/bank-account-name';
 import {resolveBankTransactionDisplayTitle} from '../../src/features/banking/utils/formatters';
 import {shownProposal} from '../../src/features/file-import/utils/layout-mapping';
 import {readDate} from '../../src/features/file-import/utils/written-dates';

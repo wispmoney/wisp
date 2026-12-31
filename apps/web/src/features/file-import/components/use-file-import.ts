@@ -1,12 +1,14 @@
 import {useQuery, useQueryClient} from '@tanstack/react-query';
-import type {
-  BankConnection,
-  BankImportCorrectedLayoutProposal,
-  BankImportDateFormat,
-  BankImportPreview,
-  BankImportSummary,
-  ConfirmBankImportLayoutProposalRequest,
-  CorrectBankImportLayoutProposalRequest,
+import {
+  type BankConnection,
+  type BankImportCorrectedLayoutProposal,
+  type BankImportDateFormat,
+  type BankImportPreview,
+  type BankImportSummary,
+  type ConfirmBankImportLayoutProposalRequest,
+  type CorrectBankImportLayoutProposalRequest,
+  realAccountName,
+  realAccountNames,
 } from '@wisp/contracts';
 import {useCallback, useRef, useState} from 'react';
 
@@ -16,7 +18,6 @@ import {
   bankConnectionsQueryOptions,
   readBankConnections,
 } from '@/features/banking/api/use-get-all-bank-connections';
-import {realAccountName, realAccountNames} from '@/features/banking/utils/bank-account-name';
 import {NO_SEARCH} from '@/features/banking/utils/bank-search';
 import {hasNoData} from '@/features/banking/utils/first-fetch';
 import {useAwaitedRead} from '@/hooks/use-awaited-read';
