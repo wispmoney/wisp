@@ -1,0 +1,422 @@
+import AxeBuilder from '@axe-core/playwright';
+import {type Page, expect, test} from '@playwright/test';
+import {readdirSync} from 'node:fs';
+
+const APP = 'https://app.wispmoney.com';
+const UMAMI_SCRIPT = 'https://cloud.umami.is/script.js';
+const UMAMI_COUNT = 'https://gateway.umami.is/api/send';
+const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'];
+const SCREENS = [
+  {width: 320, text: '100%'},
+  {width: 320, text: '150%'},
+  {width: 390, text: '100%'},
+  {width: 390, text: '150%'},
+  {width: 768, text: '100%'},
+  {width: 1000, text: '150%'},
+  {width: 1440, text: '100%'},
+  {width: 1440, text: '150%'},
+];
+
+const MISSING = '/no-such-page';
+const pages = readdirSync(`${import.meta.dirname}/../dist`, {recursive: true, encoding: 'utf8'})
+  .filter((file) => file.endsWith('.html'))
+  .map((file) => `/${file.replace(/(^|\/)index\.html$|\.html$/, '')}`)
+  .map((path) => (path === '/404' ? MISSING : path));
+
+async function expectAccessible(page: Page, state: string) {
+  const {violations} = await new AxeBuilder({page}).withTags(WCAG_AA).analyze();
+  const failing = violations.map(({id, nodes}) => ({
+    id,
+    targets: nodes.map(({target}) => target.join(' ')),
+  }));
+  expect(failing, `axe, ${state}`).toEqual([]);
+}
+
+const misfits = (page: Page) =>
+  page.evaluate(() => {
+    const seen = (query: string) =>
+      [...document.querySelectorAll<HTMLElement>(query)].filter((one) => one.checkVisibility());
+    const wordsOf = (element: Element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range;
+    };
+    const buttons = seen('[data-variant="primary"]').filter((button) => {
+      const {left, right} = button.getBoundingClientRect();
+      const words = wordsOf(button).getBoundingClientRect();
+      return words.left - left > 40 || right - words.right > 40;
+    });
+    const logos = seen('[data-testid="wordmark"]').filter((logo) => {
+      const picture = [...logo.children].find((one) => one.checkVisibility())!;
+      return logo.offsetWidth - picture.getBoundingClientRect().width > 1;
+    });
+    const addresses = seen('a[href^="mailto:"]').filter(
+      (link) => new Set([...wordsOf(link).getClientRects()].map(({top}) => top)).size > 1,
+    );
+    return [...buttons, ...logos, ...addresses].map((one) => one.outerHTML.slice(0, 80));
+  });
+
+async function countVisits(page: Page) {
+  const outside: string[] = [];
+  await page.route(
+    (url) => url.hostname !== 'localhost',
+    async (route) => {
+      const address = route.request().url();
+      outside.push(address);
+      if (address === UMAMI_SCRIPT)
+        return route.fulfill({
+          contentType: 'application/javascript',
+          body: `fetch('${UMAMI_COUNT}', {method: 'POST', body: document.currentScript.dataset.websiteId})`,
+        });
+      return route.fulfill({headers: {'access-control-allow-origin': '*'}, body: '{}'});
+    },
+  );
+  return outside;
+}
+
+test('serves the home page and the not-found page', () => {
+  expect(pages).toEqual(expect.arrayContaining(['/', MISSING]));
+});
+
+for (const path of pages) {
+  test(`${path} opens, counts the visit, links only to what exists and fits every screen`, async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    const problems: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !(path === MISSING && message.text().includes('404')))
+        problems.push(message.text());
+    });
+    page.on('pageerror', (error) => problems.push(error.message));
+    const outside = await countVisits(page);
+
+    const counted = page.waitForRequest(UMAMI_COUNT);
+    const response = await page.goto(path);
+    expect(response?.status()).toBe(path === MISSING ? 404 : 200);
+    expect((await counted).postData()).toBe('cc647b86-6024-4fcd-8217-76997898b822');
+    await page.waitForLoadState('networkidle');
+    expect(outside).toEqual([UMAMI_SCRIPT, UMAMI_COUNT]);
+
+    await expect(page).toHaveTitle(/Wisp/);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+    await expect(page.getByRole('heading', {level: 1})).toHaveCount(1);
+
+    const links = await page
+      .locator('a[href]')
+      .evaluateAll((all) => all.map((link) => (link as HTMLAnchorElement).href));
+    for (const link of new Set(links.filter((href) => href.startsWith(baseURL!)))) {
+      const target = await request.get(link);
+      const isThisPage = new URL(link).pathname === path;
+      expect(target.status(), link).toBe(isThisPage ? response?.status() : 200);
+      const id = decodeURIComponent(new URL(link).hash.slice(1));
+      if (id) expect(await target.text(), link).toContain(`id="${id}"`);
+    }
+    const linked = links.map((href) => new URL(href).pathname);
+    expect(
+      pages.filter((other) => other !== MISSING && !linked.includes(other)),
+      'pages the footer leaves out',
+    ).toEqual([]);
+
+    for (const {width, text} of SCREENS) {
+      await page.setViewportSize({width, height: 800});
+      await page.evaluate((size) => (document.documentElement.style.fontSize = size), text);
+      const room = await page.evaluate(() => {
+        const {clientWidth, scrollWidth} = document.documentElement;
+        const cut = [...document.querySelectorAll('body *')]
+          .filter((element) => element.checkVisibility({visibilityProperty: true}))
+          .filter((element) => {
+            const {left, right, width} = element.getBoundingClientRect();
+            return width > 0 && (left < -1 || right > clientWidth + 1);
+          })
+          .map((element) => element.outerHTML.slice(0, 80));
+        return {sideways: scrollWidth - clientWidth, cut};
+      });
+      expect(room, `${width}px, ${text} text`).toEqual({sideways: 0, cut: []});
+      expect(await misfits(page), `${width}px, ${text} text`).toEqual([]);
+      await expectAccessible(page, `${width}px, ${text} text`);
+    }
+    expect(problems).toEqual([]);
+  });
+}
+
+test('a short title shrinks to stay on one line, and breaks at full size where it would get too small', async ({
+  page,
+}) => {
+  await countVisits(page);
+  for (const {width, lines} of [
+    {width: 320, lines: 2},
+    {width: 360, lines: 1},
+    {width: 375, lines: 1},
+    {width: 390, lines: 1},
+    {width: 1000, lines: 1},
+  ]) {
+    await page.setViewportSize({width, height: 800});
+    await page.goto(MISSING);
+    const title = page.getByRole('heading', {level: 1, name: "This page doesn't exist"});
+    const shown = () =>
+      title.evaluate((element) => {
+        const heading = element as HTMLElement;
+        const {fontSize, lineHeight} = getComputedStyle(heading);
+        const words = getComputedStyle(heading.lastElementChild ?? heading).fontSize;
+        return {
+          lines: Math.round(heading.offsetHeight / parseFloat(lineHeight)),
+          isFullSize: words === fontSize,
+          isReadable: parseFloat(words) >= parseFloat(fontSize) * 0.85,
+        };
+      });
+    await expect
+      .poll(shown, `${width}px`)
+      .toEqual({lines, isFullSize: width !== 360 && width !== 375, isReadable: true});
+  }
+});
+
+test('the focus outline of every control clears its words', async ({page}) => {
+  await countVisits(page);
+  for (const path of pages) {
+    for (const width of [390, 1000]) {
+      await page.setViewportSize({width, height: 800});
+      await page.goto(path);
+      const touching = await page.locator('a[href], button:enabled').evaluateAll((controls) =>
+        (controls as HTMLElement[])
+          .filter((control) => {
+            control.closest<HTMLElement>('[popover]:not(:popover-open)')?.showPopover();
+            if (!control.checkVisibility()) return false;
+            control.focus({focusVisible: true} as FocusOptions);
+            const own = getComputedStyle(control);
+            const around = getComputedStyle(control, '::after');
+            const ring = own.outlineStyle === 'none' ? around : own;
+            const box = control.getBoundingClientRect();
+            const side = ring === own ? 0 : -parseFloat(around.left);
+            const inner = parseFloat(ring.outlineOffset);
+            const words = document.createRange();
+            words.selectNodeContents(control);
+            const {left, right} = words.getBoundingClientRect();
+            return (
+              ring.outlineStyle === 'none' ||
+              left - (box.left - side - inner) < 1 ||
+              box.right + side + inner - right < 1
+            );
+          })
+          .map((control) => control.outerHTML.slice(0, 90)),
+      );
+      expect(touching, `${path} at ${width}px`).toEqual([]);
+    }
+  }
+});
+
+test('on a phone the menu opens and closes by keyboard and by pressing outside it', async ({
+  page,
+}) => {
+  await countVisits(page);
+  await page.setViewportSize({width: 390, height: 800});
+  await page.goto('/');
+  await page.keyboard.press('Tab');
+  const skip = page.getByRole('link', {name: 'Skip to content'});
+  await expect(skip).toBeFocused();
+  await expect(skip).toBeInViewport();
+
+  const menu = page.getByRole('button', {name: 'Menu', exact: true});
+  const close = page.getByRole('button', {name: 'Close menu'});
+  const help = page.getByRole('navigation', {name: 'Menu'}).getByRole('link', {name: 'Help'});
+  await expect(help).toBeHidden();
+  await expect(menu.locator('.lucide-menu')).toBeVisible();
+  await menu.focus();
+  await page.keyboard.press('Enter');
+  await expect(help).toBeVisible();
+  await expect(close.locator('.lucide-x')).toBeVisible();
+  await expect(close.locator('.lucide-menu')).toBeHidden();
+  await page.keyboard.press('Tab');
+  await expect(help).toBeFocused();
+  await expectAccessible(page, 'menu open');
+  await page.keyboard.press('Escape');
+  await expect(help).toBeHidden();
+  await expect(menu).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(help).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(help).toBeHidden();
+  await expect(page.locator(':focus')).toBeInViewport();
+
+  await menu.click();
+  await expect(help).toBeVisible();
+  await close.click();
+  await expect(help).toBeHidden();
+  await menu.click();
+  await page.mouse.click(200, 700);
+  await expect(help).toBeHidden();
+  await expect(menu).toBeVisible();
+});
+
+for (const {width, reducedMotion} of [
+  {width: 390, reducedMotion: 'no-preference'},
+  {width: 390, reducedMotion: 'reduce'},
+  {width: 1000, reducedMotion: 'no-preference'},
+] as const) {
+  test(`on a touch screen ${width}px wide, reduced motion ${reducedMotion}, every control takes presses across 44px and answers them`, async ({
+    browser,
+    baseURL,
+  }) => {
+    const context = await browser.newContext({
+      baseURL,
+      hasTouch: true,
+      isMobile: true,
+      reducedMotion,
+      viewport: {width, height: 800},
+    });
+    const page = await context.newPage();
+    await countVisits(page);
+    for (const path of pages) {
+      await page.goto(path);
+      const controls = page.locator('a[href]:not(.site-skip):visible, button:enabled:visible');
+      for (const control of await controls.all()) {
+        await control.scrollIntoViewIfNeeded();
+        const reached = await control.evaluate((element) => {
+          const {left, top, width: across, height: down} = element.getBoundingClientRect();
+          const [x, y] = [left + across / 2, top + down / 2];
+          return [
+            [0, -21],
+            [0, 21],
+            [-21, 0],
+            [21, 0],
+          ].every(([right, below]) =>
+            element.contains(document.elementFromPoint(x + right!, y + below!)),
+          );
+        });
+        const name = `${path}: ${await control.evaluate((element) => element.outerHTML.slice(0, 90))}`;
+        expect(reached, name).toBe(true);
+        const {x, y, width: across, height: down} = (await control.boundingBox())!;
+        await page.mouse.move(x + across / 2, y + down / 2);
+        await page.mouse.down();
+        const isAnswered = () =>
+          control.evaluate((element) => {
+            const {scale, opacity} = getComputedStyle(element);
+            return Number(opacity) < 1 || Number(scale) < 1;
+          });
+        await expect.poll(isAnswered, name).toBe(true);
+        await page.mouse.move(1, 1);
+        await page.mouse.up();
+      }
+    }
+    await context.close();
+  });
+}
+
+test('the sign-up and Plus buttons say what is open', async ({page}, {project}) => {
+  await countVisits(page);
+  await page.goto('/');
+  const header = page.getByRole('banner');
+  await expect(header.getByRole('link', {name: 'Log in'})).toHaveAttribute('href', `${APP}/login`);
+  if (project.name === 'open') {
+    const signUp = header.getByRole('link', {name: 'Sign up free'});
+    await expect(signUp).toHaveAttribute('href', `${APP}/signup`);
+    const plus = page.getByRole('link', {name: 'Get Plus'});
+    await expect(plus).toHaveAttribute('href', `${APP}/signup`);
+  } else {
+    await expect(header.getByRole('button', {name: 'Opening soon'})).toBeDisabled();
+    await expect(page.getByRole('button', {name: 'Coming soon'})).toBeDisabled();
+    await expect(page.locator(`a[href^="${APP}/signup"]`)).toHaveCount(0);
+  }
+});
+
+test('the source tag and the referring site reach the sign-up page from any page', async ({page}, {
+  project,
+}) => {
+  test.skip(project.name !== 'open', 'a closed sign-up has no link');
+  await countVisits(page);
+  await page.goto(`${MISSING}?ref=example-newsletter`, {referer: 'https://news.example.com/post'});
+  const header = page.getByRole('banner');
+  await header.getByRole('link', {name: 'Wisp home'}).click();
+  await expect(page.getByRole('heading', {level: 1})).toHaveText('See where your money goes.');
+  await expect(header.getByRole('link', {name: 'Log in'})).toHaveAttribute(
+    'href',
+    `${APP}/login?ref=example-newsletter&referrer=news.example.com`,
+  );
+  const help = page.getByRole('contentinfo').getByRole('link', {name: 'Help'});
+  await expect(help).toHaveAttribute(
+    'href',
+    `${APP}/help?ref=example-newsletter&referrer=news.example.com`,
+  );
+  await expect(help).toHaveAttribute('rel', 'noreferrer');
+  const opened = page.waitForRequest(`${APP}/signup?**`);
+  await header.getByRole('link', {name: 'Sign up free'}).click();
+  const signUp = await opened;
+  expect(signUp.url()).toBe(`${APP}/signup?ref=example-newsletter&referrer=news.example.com`);
+  expect(signUp.headers().referer).toBeUndefined();
+});
+
+test('robots, the sitemap, the security contact and the font licences are served', async ({
+  request,
+}) => {
+  const read = async (path: string) => {
+    const response = await request.get(path);
+    expect(response.status(), path).toBe(200);
+    return response.text();
+  };
+  expect(await read('/robots.txt')).toContain('Sitemap: https://wispmoney.com/sitemap-index.xml');
+  expect(await read('/sitemap-index.xml')).toContain('https://wispmoney.com/sitemap-0.xml');
+  const listed = [...(await read('/sitemap-0.xml')).matchAll(/<loc>([^<]+)<\/loc>/g)].map(
+    ([, address]) => new URL(address!).pathname,
+  );
+  expect(listed.toSorted()).toEqual(pages.filter((path) => path !== MISSING).toSorted());
+
+  const security = await read('/.well-known/security.txt');
+  expect(security).toContain('Canonical: https://wispmoney.com/.well-known/security.txt');
+  expect(security).toMatch(/^Contact: https:\/\/github\.com\/wispmoney\/wisp\//m);
+  const expires = Date.parse(/^Expires: (.+)$/m.exec(security)![1]!);
+  expect(expires - Date.now()).toBeGreaterThan(30 * 24 * 60 * 60 * 1000);
+
+  expect(await read('/licenses/geist.txt')).toContain('SIL OPEN FONT LICENSE');
+  expect(await read('/licenses/newsreader.txt')).toContain('SIL OPEN FONT LICENSE');
+});
+
+test('a slash at the end of an address leads to the page, never to another site', async ({
+  request,
+  baseURL,
+}) => {
+  const answer = (path: string) => request.get(`${baseURL}${path}`, {maxRedirects: 0});
+  const slashed = await answer('/robots.txt/?ref=example-newsletter');
+  expect(slashed.status()).toBe(301);
+  expect(slashed.headers().location).toBe('/robots.txt?ref=example-newsletter');
+
+  for (const path of [
+    '/%5Cevil.example/',
+    '/%5C%5Cevil.example/',
+    '//evil.example/',
+    '/%2Fevil.example/',
+    '/%2F%5Cevil.example/',
+    '/%09/evil.example/',
+    '/%0D%0ALocation:%20https://evil.example/',
+    '/.%5Cevil.example/',
+    '/privacy%5C..%5C..%5Cevil.example/',
+  ]) {
+    const {location} = (await answer(path)).headers();
+    const leadsTo = new URL(location ?? '/', baseURL);
+    expect(leadsTo.origin, `${path} answers ${location}`).toBe(baseURL);
+    expect(location ?? '', path).not.toMatch(/[\\\s]|^\/\//);
+  }
+});
+
+test('every answer carries the security headers, and only built files are cached for good', async ({
+  page,
+  request,
+}) => {
+  await countVisits(page);
+  await page.goto('/');
+  const asset = await page.locator('link[rel="stylesheet"]').first().getAttribute('href');
+  for (const path of ['/', MISSING, asset!, '/robots.txt']) {
+    const headers = (await request.get(path)).headers();
+    expect(headers['content-security-policy'], path).toContain("default-src 'self'");
+    expect(headers['content-security-policy'], path).toContain("frame-ancestors 'none'");
+    expect(headers['x-content-type-options'], path).toBe('nosniff');
+    expect(headers['x-frame-options'], path).toBe('DENY');
+    expect(headers['referrer-policy'], path).toBe('strict-origin-when-cross-origin');
+    expect(headers['permissions-policy'], path).toContain('camera=()');
+    expect(headers['cache-control'], path).toBe(
+      path === asset ? 'public, max-age=31536000, immutable' : 'no-cache',
+    );
+  }
+});

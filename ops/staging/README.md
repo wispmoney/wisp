@@ -8,7 +8,7 @@ Staging is a separate copy of Wisp on its own machine, apart from the production
 - Compose project `wisp-staging`: its own PostgreSQL, Redis, Mailpit, API, web, volumes and networks
 - Compose project `wisp-staging-tailscale`: the Tailscale sidecar giving staging its own tailnet device, `wisp-staging`, on the same daemon. Staging deploys recreate it only when its pinned image changes.
 - Config, in `~/.config/wisp-staging/`: `ops/install.sh staging` puts the Compose files (`ops/staging/docker-compose.yml` as `staging.compose.yml`) and the refresh script there. Two env files are made by hand: `staging.env` with the secrets, the tailnet origin and the deployed image digests (Setting up), and `feed.env` with its keys (Database feed)
-- URLs: app `http://127.0.0.1:8119/` and `https://wisp-staging.<tailnet>.ts.net/`; Mailpit `http://127.0.0.1:8125/`, loopback only
+- URLs: app `http://127.0.0.1:8119/` and `https://wisp-staging.<tailnet>.ts.net/`; public site `http://127.0.0.1:8120/` and the same tailnet host on port 8443; Mailpit `http://127.0.0.1:8125/`, loopback only
 
 ## Setting up
 
@@ -43,6 +43,18 @@ Run these steps on a new machine as the staging user, from the repository root. 
 - The API container gets only the variables listed under its `environment:` in `ops/staging/docker-compose.yml`; there is no `env_file`. A new API setting reaches staging only through a line there.
 - What is deployed: the containers' `org.opencontainers.image.revision` labels (the deploy log prints them) and `http://127.0.0.1:8119/api/health`. The staging API is limited to one CPU.
 
+## Public site
+
+`wisp-deploy staging --site <tag>` deploys the site alone or beside the apps, and doesn't refresh the database. Until its first deploy staging runs no site, and every other command works without one. An unhealthy site goes back to its previous image.
+
+A machine whose tailnet device was started before the site existed needs the new port once, because the sidecar keeps the serve file it started with:
+
+```bash
+ops/install.sh staging
+~/.local/bin/wisp-deploy staging --site main
+DOCKER_HOST=unix://$XDG_RUNTIME_DIR/wisp-staging/docker.sock docker compose -f ~/.config/wisp-staging/tailscale.compose.yml up -d --force-recreate --wait tailscale
+```
+
 ## Signing in
 
 Sign in with a synthetic account, never a restored login: `POST /api/auth/signup` with a random `@example.test` address, read the code from Mailpit (`http://127.0.0.1:8125/api/v1/messages`), then `POST /api/auth/signup/verify` with the code and the same password; its reply sets the session cookie. Send `Origin` set to the configured web origin on every write. The session cookie is `Secure` (staging runs with `NODE_ENV=production`), so over loopback HTTP send it back by hand in a `Cookie` header. The next database refresh deletes the account.
@@ -67,7 +79,7 @@ Setting it up on both machines: [`docs/staging-feed.md`](../../docs/staging-feed
 
 ## Tailnet device
 
-The sidecar uses userspace networking and no capabilities. It serves HTTPS on 443 proxied to web over the `wisp-staging-tailscale` network, where it has the fixed address `10.213.47.2` that web's Nginx trusts for `X-Forwarded-For`, the address Caddy holds in production (`../README.md`, Network boundary). That network lives on the staging daemon, so the address does not collide with production's.
+The sidecar uses userspace networking and no capabilities. It serves HTTPS on 443 proxied to web, and on 8443 to the site, over the `wisp-staging-tailscale` network, where it has the fixed address `10.213.47.2` that web's Nginx trusts for `X-Forwarded-For`, the address Caddy holds in production (`../README.md`, Network boundary). That network lives on the staging daemon, so the address does not collide with production's.
 
 `STAGING_WEB_BASE_URL` in `staging.env` holds the tailnet origin (`https://wisp-staging.<tailnet>.ts.net`, no trailing slash). The API accepts one origin, so with it set, CORS, CSRF-checked requests and emailed links use the tailnet origin; the loopback URL still serves the app and health checks. Unset, the origin is `http://127.0.0.1:8119`. A changed value reaches the API when it is recreated: any deploy that changes an image does that through the database refresh, and `compose up -d --force-recreate api web` on the staging project does it without a deploy (web too, since its Nginx resolves the API address at startup).
 

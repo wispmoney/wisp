@@ -1,0 +1,37 @@
+---
+import {Wordmark} from '@/components/core/wordmark';
+import {SUPPORT_EMAIL} from '@/utils/support-email';
+
+import {HELP, LOG_IN, SOURCE_CODE} from '../addresses';
+
+const GROUPS = [
+  {title: 'Product', links: [LOG_IN]},
+  {title: 'Company', links: [SOURCE_CODE]},
+  {title: 'Support', links: [HELP, {name: SUPPORT_EMAIL, href: `mailto:${SUPPORT_EMAIL}`}]},
+];
+---
+
+<footer class='dark border-t border-rule bg-paper text-site-link text-ink'>
+  <div class='site-bound site-footer grid gap-6 py-16'>
+    <div class='max-wide:col-span-2'>
+      <Wordmark />
+    </div>
+    {GROUPS.map(({title, links}) => (
+      <section aria-label={title} class='min-w-0 last:max-wide:col-span-2'>
+        <h2 class='text-site-heading text-ink'>{title}</h2>
+        <ul class='mt-2 text-ink-quiet wide:pointer-fine:mt-site-footer-first'>
+          {links.map(({name, ...link}) => (
+            <li>
+              <a
+                class='site-link inline-flex min-h-touch min-w-touch items-center wrap-anywhere wide:min-w-0 wide:pointer-fine:min-h-site-footer-link'
+                {...link}
+              >
+                {name}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </div>
+</footer>

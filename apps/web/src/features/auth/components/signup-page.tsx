@@ -7,7 +7,7 @@ import type {FormMessageContent} from '@/components/core/form-message';
 import {StepForm, StepLinks, StepNote, StepPhrase} from '@/components/core/step-form';
 import {errorCode} from '@/utils/api';
 import {REFUSED, refuseField} from '@/utils/reauth';
-import type {SourceTagSearch} from '@/utils/source-tag';
+import {type SourceTagSearch, sourceTagOf} from '@/utils/source-tag';
 
 import {useSignUp} from '../api/use-signup';
 import {useAccessForm} from '../hooks/use-access-form';
@@ -21,7 +21,6 @@ const SIGN_UP_FAILED = "Couldn't create your account. Try again.";
 const PAUSED: FormMessageContent = {kind: 'warning', text: AUTH_ERROR_MESSAGES.sign_up_paused};
 
 export function SignUpPage({search}: {search: SourceTagSearch}) {
-  const {ref} = search;
   const typedEmail = useTypedEmail();
   const {signUp, isPending} = useSignUp();
   const [message, setMessage] = useState<FormMessageContent | null>(null);
@@ -98,7 +97,7 @@ export function SignUpPage({search}: {search: SourceTagSearch}) {
       >
         <p>
           Already have an account?{' '}
-          <InlineLink to='/login' search={ref === undefined ? {} : {ref}} data-testid='login-link'>
+          <InlineLink to='/login' search={sourceTagOf(search)} data-testid='login-link'>
             Log in
           </InlineLink>
         </p>

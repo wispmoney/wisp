@@ -129,7 +129,7 @@ const LANGUAGES = [
     comments: (file, text) =>
       blockComments(text, /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\/\*[\s\S]*?\*\//g),
   },
-  {files: /\.html$/, comments: (file, text) => blockComments(text, /<!--[\s\S]*?--!?>/g)},
+  {files: /\.(?:html|astro)$/, comments: (file, text) => blockComments(text, /<!--[\s\S]*?--!?>/g)},
   {
     files: /\.hbs$/,
     comments: (file, text) => blockComments(text, /<!--(?!\[if mso\]>)[\s\S]*?--!?>|\{\{![\s\S]*?\}\}/g),

@@ -7,6 +7,7 @@ source "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/test-helpers.sh"
 
 api_ref() { echo "ghcr.io/wispmoney/api@$(digest "api-$1")"; }
 web_ref() { echo "ghcr.io/wispmoney/web@$(digest "web-$1")"; }
+site_ref() { echo "ghcr.io/wispmoney/site@$(digest "site-$1")"; }
 postgres_pin() { echo "postgres:17.11@$(digest "postgres-$1")"; }
 redis_pin() { echo "redis:7.4.12@$(digest "redis-$1")"; }
 
@@ -124,12 +125,13 @@ case $1 in
             grep -qs "^$var=." "${envs[@]}" || { echo "required variable $var is missing a value" >&2; exit 1; }
         done
         # Compose: a command naming no service covers every service in the file.
-        ((${#services[@]})) || mapfile -t services < <(sed -nE 's/^  ([a-z]+):$/\1/p' "$file")
+        # Compose: a service with a profile is left out of that.
+        ((${#services[@]})) || mapfile -t services < <(sed -nE '/^  site:$/d; s/^  ([a-z]+):$/\1/p' "$file")
         pinned() { sed -nE "/^  $1:\$/,/image:/ s/^ +image: (.*)\$/\1/p" "$file"; }
         image_for() {
             local var
             case $1 in
-                api | web)
+                api | web | site)
                     var=WISP_${1^^}_IMAGE
                     grep -h "^$var=" "${envs[@]}" | tail -1 | cut -d= -f2-
                     ;;
@@ -156,6 +158,10 @@ case $1 in
                     fi
                 done
                 exit "$status"
+                ;;
+            rm)
+                event "compose rm ${services[*]}"
+                for service in "${services[@]}"; do rm -f -- "$FAKE/containers/$project-$service-1"; done
                 ;;
             *) exit 1 ;;
         esac
@@ -403,6 +409,74 @@ test_older_pair_replaces_a_stopped_release_and_never_starts_it() {
     expect_events_in_order "compose up api $(api_ref 1)" "compose up web $(web_ref 1)" 'health http://wisp.example.test/api/health'
     expect_no_event "$(api_ref 2)"
     expect_deployed "$(api_ref 1)" "$(web_ref 1)"
+}
+
+runs_a_site() {
+    echo 'SITE_HEALTH_URL=http://site.example.test/' >>"$SB/ops/targets/production.env"
+    cat >>"$SB/etc/production.compose.yml" <<'EOF'
+  site:
+    image: ${WISP_SITE_IMAGE:-ghcr.io/wispmoney/site:main}
+    profiles: [site]
+EOF
+}
+
+test_target_without_a_site_never_asks_for_its_image() {
+    publish api 2
+    publish site 1
+    deploy
+    expect_status 0
+    expect_no_event 'site'
+    expect_deployed "$(api_ref 2)" "$(web_ref 1)"
+
+    deploy --site "$RELEASE_TAG"
+    expect_status 1
+    expect_output 'production runs no site'
+    expect_no_event '^(pull|compose)'
+}
+
+test_apps_deploy_while_no_site_image_is_published() {
+    runs_a_site
+    publish api 2
+    deploy
+    expect_status 0
+    expect_no_event 'site'
+    expect_deployed "$(api_ref 2)" "$(web_ref 1)"
+
+    new_host
+    deploy
+    expect_status 0
+    expect_output 'first start: healthy'
+    expect_no_event 'site'
+}
+
+test_site_deploys_alone_and_an_unhealthy_one_is_rolled_back() {
+    runs_a_site
+    publish site 1 pr-1
+    publish site 2 pr-2
+    site_ref 2 >"$SB/fake/unhealthy"
+    deploy --site pr-2
+    expect_status 1
+    expect_events_in_order "compose up site $(site_ref 2)" 'compose rm site'
+    expect_output 'it is removed again'
+    expect_deployed "$(api_ref 1)" "$(web_ref 1)"
+
+    deploy --api main --web main --site pr-1
+    expect_status 0
+    expect_events_in_order 'pull ghcr.io/wispmoney/site:pr-1' "compose up site $(site_ref 1)" 'health http://site.example.test/'
+    expect_no_event '^(backup|compose up (api|web))'
+    expect_equal "$(grep '^WISP_SITE_IMAGE=' "$SB/state/deployed.env")" "WISP_SITE_IMAGE=$(site_ref 1)" 'site image line'
+
+    deploy --site pr-2
+    expect_status 1
+    expect_events_in_order "compose up site $(site_ref 2)" "compose up site $(site_ref 1)"
+    expect_output 'site rolled back to the previous image'
+    expect_equal "$(container site)" "$(site_ref 1)" 'running site image'
+
+    publish web 2
+    deploy --web "$RELEASE_TAG"
+    expect_status 0
+    expect_no_event 'compose .*site'
+    expect_equal "$(grep '^WISP_SITE_IMAGE=' "$SB/state/deployed.env")" "WISP_SITE_IMAGE=$(site_ref 1)" 'site image line'
 }
 
 run_tests deploy.sh

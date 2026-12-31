@@ -1,8 +1,8 @@
 # Wisp operations
 
-How Wisp's servers are run. The first four sections are for when something needs doing now. The rest describes each part of production and staging.
+How Wisp's servers are run. The first four sections are for when something needs doing now. The rest describes production and staging.
 
-CI builds an image of each app a commit changes and publishes `ghcr.io/wispmoney/{api,web}` tags for same-repo PRs and `main` (`docs/ci-and-images.md`). `ops/deploy.sh` deploys those images to production and staging.
+CI builds an image of each app a commit changes and publishes `ghcr.io/wispmoney/{api,web,site}` tags for same-repo PRs and `main` (`docs/ci-and-images.md`). `ops/deploy.sh` deploys them to production and staging; the site runs on staging only.
 
 ## What is running
 
@@ -229,7 +229,7 @@ Redis's default user has no password and full rights; the API uses it from the `
 
 ## Staging
 
-An isolated rootless Docker daemon (`wisp-staging-docker.service`) runs a separate copy of the stack on `http://127.0.0.1:8119/` and, through its own Tailscale sidecar, at `https://wisp-staging.<tailnet>.ts.net/` for testing on mobile devices. Deploy any API/web pair with one command; an omitted component keeps its current image:
+An isolated rootless Docker daemon (`wisp-staging-docker.service`) runs a separate copy of the stack on `http://127.0.0.1:8119/` and, through its own Tailscale sidecar, at `https://wisp-staging.<tailnet>.ts.net/` for testing on mobile devices. Deploy any API, web and site images together; an omitted one stays:
 
 ```bash
 ops/install.sh staging                         # after changing ops/

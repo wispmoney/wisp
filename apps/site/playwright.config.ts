@@ -1,0 +1,16 @@
+import {defineConfig, devices} from '@playwright/test';
+
+const served = (port: string | undefined, usual: number) => `http://localhost:${port ?? usual}`;
+
+export default defineConfig({
+  testDir: 'test',
+  timeout: 90_000,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [['list'], ['html', {open: 'never'}]] : 'list',
+  use: {...devices['Desktop Chrome'], trace: 'retain-on-failure'},
+  projects: [
+    {name: 'closed', use: {baseURL: served(process.env.SITE_CLOSED_PORT, 4321)}},
+    {name: 'open', use: {baseURL: served(process.env.SITE_OPEN_PORT, 4322)}},
+  ],
+});

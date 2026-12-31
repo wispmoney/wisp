@@ -64,6 +64,7 @@ check() {
 }
 check web '^((src|test)/.*\.tsx?|public/[^/]+\.js)$' '^(src|test)/.*\.(js|jsx|ts|tsx)$'
 check api '^((src|test|eslint-rules)|\.\./\.\./packages/contracts/src)/.*\.ts$' '^((src|test)/.*\.ts|eslint-rules/.*\.(js|ts)|\.\./\.\./packages/contracts/(src/.*\.ts|[^/]*\.json))$'
+check site '^$' '^(config|src|test)/.*\.(ts|tsx|astro)$'
 check_repository() {
 	local bin=$root/apps/web/node_modules/.bin file
 	local -a markdown=()

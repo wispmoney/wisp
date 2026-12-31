@@ -1,0 +1,57 @@
+---
+import geist from '@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url';
+
+import touchIcon from '../../../web/public/apple-touch-icon.png?url';
+import smallIcon from '../../../web/public/favicon-32.png?url';
+import favicon from '../../../web/public/favicon.svg?url';
+import preview from '../../../web/public/social-preview.png?url';
+import Footer from '../components/footer.astro';
+import Header from '../components/header.astro';
+import '../styles/site.css';
+
+type Props = {title: string; description: string; look: 'dark' | 'light'};
+const {title, description, look} = Astro.props;
+const address = new URL(Astro.url.pathname.replace(/(index)?\.html$/, ''), Astro.site);
+---
+
+<!doctype html>
+<html lang='en' class={look === 'dark' ? 'dark' : undefined}>
+  <head>
+    <meta charset='UTF-8' />
+    <meta name='viewport' content='width=device-width, initial-scale=1.0' />
+    <title>{title}</title>
+    <meta name='description' content={description} />
+    <meta name='robots' content='noindex' />
+    <link rel='canonical' href={address} />
+    <link rel='icon' type='image/svg+xml' href={favicon} />
+    <link rel='icon' type='image/png' sizes='32x32' href={smallIcon} />
+    <link rel='apple-touch-icon' sizes='180x180' href={touchIcon} />
+    <link rel='preload' href={geist} as='font' type='font/woff2' crossorigin />
+    <meta property='og:type' content='website' />
+    <meta property='og:title' content={title} />
+    <meta property='og:description' content={description} />
+    <meta property='og:url' content={address} />
+    <meta property='og:image' content={new URL(preview, Astro.site)} />
+    <meta property='og:image:alt' content='Wisp' />
+    <meta name='twitter:card' content='summary_large_image' />
+    <script
+      is:inline
+      defer
+      src='https://cloud.umami.is/script.js'
+      data-website-id='cc647b86-6024-4fcd-8217-76997898b822'
+    ></script>
+  </head>
+  <body class='flex min-h-dvh flex-col'>
+    <a href='#content' class='dark site-skip'>
+      Skip to content
+    </a>
+    <Header />
+    <main id='content' tabindex='-1' class='grow outline-none'>
+      <slot />
+    </main>
+    <Footer />
+    <script>
+      import '../source-tag';
+    </script>
+  </body>
+</html>

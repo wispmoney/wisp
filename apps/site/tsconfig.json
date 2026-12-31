@@ -1,0 +1,15 @@
+{
+  "extends": "astro/tsconfigs/strictest",
+  "include": [".astro/types.d.ts", "**/*"],
+  "exclude": ["dist"],
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "exactOptionalPropertyTypes": false,
+    "noPropertyAccessFromIndexSignature": false,
+    "paths": {
+      "@/*": ["../web/src/*"],
+      "@tanstack/react-router": ["./src/link.tsx"],
+      "react": ["./node_modules/@types/react"]
+    }
+  }
+}

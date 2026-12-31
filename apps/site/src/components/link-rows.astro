@@ -1,0 +1,22 @@
+---
+import {ChevronRight} from 'lucide-react';
+
+import type {SiteLink} from '../addresses';
+
+type Props = {links: SiteLink[]};
+const {links} = Astro.props;
+---
+
+<ul>
+  {links.map(({name, ...link}) => (
+    <li class='mb-0! border-b border-rule'>
+      <a
+        class='site-link flex min-h-14.5 items-center justify-between gap-4 text-site-row'
+        {...link}
+      >
+        {name}
+        <ChevronRight aria-hidden='true' className='size-4.5 shrink-0' />
+      </a>
+    </li>
+  ))}
+</ul>
