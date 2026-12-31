@@ -21,6 +21,7 @@ import {sqlFinancialEvent, sqlHiddenAccount, sqlInternalMovement, sqlPending} fr
 import type {BankTransaction} from '../bank-transaction.entity';
 import {MERCHANT_STATUSES} from '../merchant-logos/merchant.entity';
 import {ONE_OFF_JUMP} from '../recurring/recurring-series-detection';
+import type {RecurringSeriesService} from '../recurring/recurring-series.service';
 import type {Calendar} from '../reports/calendar';
 import type {Report} from '../reports/report-scope';
 
@@ -162,12 +163,28 @@ export function filterDates(filter: BankTransactionFilter | undefined) {
 	return filter?.date ?? filter?.bookingDate;
 }
 
+export type ResolvedTransactionFilter = Omit<BankTransactionFilter, 'recurringSeriesKey'> & {
+	recurringSeriesKey?: never;
+	recurringTransactionIds?: readonly string[];
+};
+
+export async function resolveTransactionFilter(
+	recurringSeriesService: Pick<RecurringSeriesService, 'findTransactionIds'>,
+	accountId: string,
+	{recurringSeriesKey, ...filter}: BankTransactionFilter = {},
+): Promise<ResolvedTransactionFilter> {
+	if (!recurringSeriesKey) return filter;
+	return {
+		...filter,
+		recurringTransactionIds: await recurringSeriesService.findTransactionIds(accountId, recurringSeriesKey),
+	};
+}
+
 export function applyBankTransactionFilters(
 	query: SelectQueryBuilder<BankTransaction>,
-	filter: BankTransactionFilter | undefined,
-	recurringTransactionIds?: readonly string[],
+	filter: ResolvedTransactionFilter | undefined,
 ): void {
-	if (recurringTransactionIds) query.andWhereInIds(recurringTransactionIds);
+	if (filter?.recurringTransactionIds) query.andWhereInIds(filter.recurringTransactionIds);
 	const date = filterDates(filter);
 	if (date?.from) query.andWhere('transaction.date >= :dateFrom', {dateFrom: date.from});
 	if (date?.to) query.andWhere('transaction.date <= :dateTo', {dateTo: date.to});
