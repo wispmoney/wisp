@@ -125,7 +125,7 @@ for (const path of pages) {
       const room = await page.evaluate(() => {
         const {clientWidth, scrollWidth} = document.documentElement;
         const cut = [...document.querySelectorAll('body *')]
-          .filter((element) => element.checkVisibility())
+          .filter((element) => element.checkVisibility({visibilityProperty: true}))
           .filter((element) => {
             const {left, right, width} = element.getBoundingClientRect();
             return width > 0 && (left < -1 || right > clientWidth + 1);
