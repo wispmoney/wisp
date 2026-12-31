@@ -1,11 +1,7 @@
-import type {BankAccount} from '@wisp/contracts';
+import {type BankAccount, realAccountNames} from '@wisp/contracts';
 import {expect, test} from 'vitest';
 
-import {
-  accountSubline,
-  besideName,
-  realAccountNames,
-} from '../../src/features/banking/utils/bank-account-name';
+import {accountSubline, besideName} from '../../src/features/banking/utils/bank-account-name';
 
 type Named = Parameters<typeof realAccountNames>[0][number];
 
@@ -17,7 +13,7 @@ const account = (id: string, fields: Partial<BankAccount> = {}): Named => ({
   cashAccountType: 'CACC',
   bankName: 'Example Bank',
   currency: 'EUR',
-  maskedIdentifier: 'NL91 •••• 4300',
+  maskedIdentifier: 'NL** **** **** 4300',
   ...fields,
 });
 
@@ -59,7 +55,7 @@ test('accounts with one name are told apart by the first details that differ, an
     'A. Example\u00a0· Current account',
     'A. Example\u00a0· Savings',
   ]);
-  expect(names(account('a'), account('b', {maskedIdentifier: 'NL20 •••• 1234'}))).toEqual([
+  expect(names(account('a'), account('b', {maskedIdentifier: 'NL** **** **** 1234'}))).toEqual([
     'A. Example\u00a0· ••4300',
     'A. Example\u00a0· ••1234',
   ]);
@@ -90,6 +86,8 @@ test('the line below an account’s name gives its type and last digits, except 
   expect(accountSubline(daily, 'Example Bank\u00a0· Daily\u00a0· ••4300')).toBe('Current account');
   expect(accountSubline(account('b', {name: null}))).toBe('••4300');
   expect(accountSubline(account('c', {alias: 'Daily · Current account'}))).toBe('••4300');
+  for (const name of ['NL91 ABNA 0417 1643 00', 'NL91ABNA0417164300'])
+    expect(accountSubline(account('d', {name}))).toBe('Current account');
   for (const name of ['Daily · EUR', 'Daily\u00a0· EUR'])
     expect(besideName(name, ['EUR', '••4300'])).toBe('••4300');
 });

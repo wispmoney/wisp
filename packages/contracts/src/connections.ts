@@ -182,6 +182,7 @@ export type BankAccount = {
 	currency: string;
 	cashAccountType: string | null;
 	usage: string | null;
+	/** The account's IBAN with all but its country and last four characters hidden; null for an account without one. */
 	maskedIdentifier: string | null;
 	currentBalanceAmount: string | null;
 	currentBalanceType: string | null;

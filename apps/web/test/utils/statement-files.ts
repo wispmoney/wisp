@@ -14,6 +14,12 @@ export const EXAMPLE_IBAN = 'NL91ABNA0417164300';
 export const OTHER_IBAN = 'DE89370400440532013000';
 export const THIRD_IBAN = 'FR1420041010050500013M02606';
 
+export function exampleNlIban(number: number) {
+  const bban = `ABNA${String(number).padStart(10, '0')}`;
+  const digits = `${bban}NL00`.replace(/[A-Z]/g, (letter) => String(letter.charCodeAt(0) - 55));
+  return `NL${String(98n - (BigInt(digits) % 97n)).padStart(2, '0')}${bban}`;
+}
+
 const AMSTERDAM_YEAR = new Intl.DateTimeFormat('en', {
   year: 'numeric',
   timeZone: 'Europe/Amsterdam',

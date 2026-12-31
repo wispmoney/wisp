@@ -1,8 +1,14 @@
 import type {Page} from '@playwright/test';
-import type {TestBankTransactionInput} from '@wisp/contracts';
+import type {
+  BankConnection,
+  TestBankTransactionInput,
+  UpdateBankAccountRequest,
+} from '@wisp/contracts';
 
 import {OCTOBER_NOW} from '../../data/home-bank-data.data';
 import {
+  API_URL,
+  APP_ORIGIN_HEADERS,
   accountsPage,
   expect,
   filterPanel,
@@ -15,6 +21,13 @@ import {
 } from '../../fixtures';
 import {atLargeText, expectLoaded} from '../../utils/layout';
 import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
+import {
+  EXAMPLE_IBAN,
+  camt053,
+  exampleNlIban,
+  importStatements,
+  statementFile,
+} from '../../utils/statement-files';
 import {openBankDetails} from '../../utils/transaction-details';
 import {filterChip} from '../../utils/transaction-filters';
 
@@ -63,11 +76,11 @@ test('an account has one name on Home, its row, the filter, its chip and its det
       account('Example Shop 3', {cashAccountType: 'CACC'}),
       account('Example Shop 4', {
         cashAccountType: 'SVGS',
-        maskedIdentifier: 'NL** **** **** 4300',
+        iban: exampleNlIban(4300),
       }),
       account('Example Shop 5', {
         cashAccountType: 'SVGS',
-        maskedIdentifier: 'NL** **** **** 4317',
+        iban: exampleNlIban(4317),
       }),
       account('Example Shop 6', {alias: 'Holidays'}),
     ],
@@ -105,7 +118,7 @@ test('an account keeps that name on Accounts, its panel, the question before rem
   bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 900});
-  const card = {name: HOLDER, bankName: 'Other Bank', maskedIdentifier: 'NL** **** **** 4317'};
+  const card = {name: HOLDER, bankName: 'Other Bank', iban: exampleNlIban(4317)};
   await bankData({
     statementFiles: true,
     accounts: [
@@ -113,7 +126,7 @@ test('an account keeps that name on Accounts, its panel, the question before rem
       {
         ...card,
         cashAccountType: 'SVGS',
-        maskedIdentifier: 'NL** **** **** 4300',
+        iban: exampleNlIban(4300),
         importedAt: '2026-10-01T10:00:00.000Z',
       },
     ],
@@ -142,6 +155,46 @@ test('an account keeps that name on Accounts, its panel, the question before rem
   const emails = page.getByRole('region', {name: 'Emails'});
   for (const name of [names.card, names.savings])
     await expect(emails.getByRole('switch', {name, exact: true})).toBeVisible();
+});
+
+test('accounts imported from statement files show their masked number once, and those given one name are told apart by its last digits', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  const {accounts: imported} = await importStatements(
+    page.request,
+    [EXAMPLE_IBAN, exampleNlIban(4317)].map((iban, index) =>
+      statementFile(
+        `statement-${index}.xml`,
+        camt053({iban, entries: [{amount: '-12.50', day: '2026-03-02', info: 'Example Shop'}]}),
+      ),
+    ),
+  );
+  await page.goto('/accounts');
+  const accounts = accountsPage(page);
+  const unnamed = accounts.account('NL91 ABNA 0417 1643 00');
+  await expect(unnamed).toBeVisible();
+  await expect(unnamed).not.toContainText('••4300');
+  await unnamed.click();
+  await expect(accounts.property('Number')).toHaveText('NL** **** **** 4300');
+
+  const connections = (await (
+    await page.request.get(`${API_URL}/bank-connections`)
+  ).json()) as BankConnection[];
+  for (const {id} of imported) {
+    const renamed = await page.request.patch(
+      `${API_URL}/bank-connections/${connections[0].id}/accounts/${id}`,
+      {
+        data: {alias: 'Current account'} satisfies UpdateBankAccountRequest,
+        headers: APP_ORIGIN_HEADERS,
+      },
+    );
+    expect(renamed.ok()).toBe(true);
+  }
+  await page.goto('/accounts');
+  for (const name of ['Current account · ••4300', 'Current account · ••4317'])
+    await expect(accounts.banks.getByText(name, {exact: true})).toBeVisible();
 });
 
 const cutChoices = (page: Page) =>

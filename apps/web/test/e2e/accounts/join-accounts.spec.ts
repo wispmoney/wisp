@@ -32,7 +32,7 @@ import {
   expectNoHorizontalOverflow,
   pageScroller,
 } from '../../utils/layout';
-import {EXAMPLE_IBAN} from '../../utils/statement-files';
+import {EXAMPLE_IBAN, exampleNlIban} from '../../utils/statement-files';
 import {toasts} from '../../utils/toasts';
 
 async function expectListCentred(dialog: Locator) {
@@ -67,13 +67,12 @@ async function bankWithImportedAccounts(
   const synced = await bankData({
     bankName: BANK,
     accounts: [
-      {name: 'K. Example', cashAccountType: 'CACC', maskedIdentifier: 'NL** **** **** 1234'},
-      {name: 'K. Example', cashAccountType: 'SVGS', maskedIdentifier: 'NL** **** **** 5678'},
+      {name: 'K. Example', cashAccountType: 'CACC', iban: exampleNlIban(1234)},
+      {name: 'K. Example', cashAccountType: 'SVGS', iban: exampleNlIban(5678)},
       {
         name: 'K. Example',
         cashAccountType: 'CARD',
         iban: EXAMPLE_IBAN,
-        maskedIdentifier: 'NL** **** **** 9012',
       },
     ],
   });
@@ -124,7 +123,7 @@ for (const width of [1440, 390]) {
       'Example CurrentImported · 21 transactions, 3 Jan – 31 Oct 2025',
     );
     await expect(entries.nth(0)).toContainText(
-      /Joins into.*K\. Example\s· CardSynced\s· ••9012\s· Same IBAN/,
+      /Joins into.*K\. Example\s· CardSynced\s· ••4300\s· Same IBAN/,
     );
     await expect(entries.nth(0).getByRole('checkbox')).toBeChecked();
     await expect(entries.nth(1)).toContainText(
@@ -369,7 +368,7 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({width, height: width > 640 ? 768 : 844});
     await bankData({
       bankName: BANK,
-      accounts: [{name: 'K. Example', maskedIdentifier: 'NL** **** **** 1234'}],
+      accounts: [{name: 'K. Example', iban: exampleNlIban(1234)}],
     });
     await importedAtBank(
       page,

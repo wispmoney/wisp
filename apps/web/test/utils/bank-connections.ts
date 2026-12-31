@@ -37,6 +37,7 @@ import {
   mockEmptyHome,
 } from './api-mocks';
 import {themeColour} from './panel-chart';
+import {exampleNlIban} from './statement-files';
 
 const BANK_CONNECTION_LINE =
   "Bank connection by Enable Banking Oy, an account information service provider registered with the Finnish Financial Supervisory Authority. Wisp can only read your accounts. It can't move money.";
@@ -66,7 +67,7 @@ export async function mockConnect(
       await bankData({
         bankName: CONNECTING_BANK.name,
         syncStatus: 'SUCCEEDED',
-        accounts: [{name: 'Example Holder', maskedIdentifier: '****4300'}],
+        accounts: [{name: 'Example Holder', iban: exampleNlIban(4300)}],
       });
     return fulfillRedirect(route, new URL(`/accounts?result=${answer}`, baseURL).toString());
   });

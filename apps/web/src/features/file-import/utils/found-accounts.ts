@@ -1,6 +1,11 @@
-import type {BankImportPreview, BankImportPreviewAccount, BankImportSummary} from '@wisp/contracts';
+import {
+  type BankImportPreview,
+  type BankImportPreviewAccount,
+  type BankImportSummary,
+  realAccountName,
+} from '@wisp/contracts';
 
-import {aliasOf, realAccountName} from '@/features/banking/utils/bank-account-name';
+import {aliasOf} from '@/features/banking/utils/bank-account-name';
 
 export function typedAlias(
   account: BankImportPreviewAccount,

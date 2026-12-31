@@ -30,6 +30,7 @@ import {
 } from '../../utils/layout';
 import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
 import {readSavedData} from '../../utils/saved-data';
+import {exampleNlIban} from '../../utils/statement-files';
 
 type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
@@ -79,7 +80,7 @@ async function demo(page: Page, bankData: BankData) {
       {
         name: 'Example Checking',
         cashAccountType: 'CACC',
-        maskedIdentifier: 'NL** **** **** 1234',
+        iban: exampleNlIban(1234),
         balance: '1234.56',
         transactions: [
           {
@@ -93,7 +94,7 @@ async function demo(page: Page, bankData: BankData) {
       {
         name: 'Example Savings',
         cashAccountType: 'SVGS',
-        maskedIdentifier: 'NL** **** **** 5678',
+        iban: exampleNlIban(5678),
         balance: '100.44',
       },
     ],
@@ -139,7 +140,7 @@ async function worstCase(page: Page, bankData: BankData) {
         cashAccountType: 'SVGS',
         currency: 'CHF',
         balance: '98765432.10',
-        maskedIdentifier: 'NL91ABNA0417164300',
+        iban: 'NL91ABNA0417164300',
       },
       {
         name: LONG_NAME,
@@ -177,7 +178,7 @@ async function worstCase(page: Page, bankData: BankData) {
       {
         name: 'K. Example',
         alias: 'Rekening courant Aleksandra Wiśniewska-Kowalczyk en Bartholomew Fitzgerald',
-        maskedIdentifier: LONG_IBAN,
+        iban: LONG_IBAN,
         transactionsFetchedThrough: day(400),
         transactions: [{amount: '-5.00', bookingDate: day(420)}],
       },
@@ -191,7 +192,6 @@ async function worstCase(page: Page, bankData: BankData) {
       {
         name: 'Gedeelde rekening',
         cashAccountType: 'CACC',
-        maskedIdentifier: LONG_IBAN,
         balance: '123456789012.34',
         transactionsFetchedThrough: day(400),
         transactions: [{amount: '12.00', bookingDate: day(420)}],

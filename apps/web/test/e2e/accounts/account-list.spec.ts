@@ -43,6 +43,7 @@ import {
 } from '../../utils/layout';
 import {coloursIn} from '../../utils/pixels';
 import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
+import {exampleNlIban} from '../../utils/statement-files';
 import {countAfterToasts} from '../../utils/toasts';
 
 const BANK = 'Example Bank';
@@ -54,13 +55,13 @@ const shortDay = (daysAgo: number) => shortDate(day(daysAgo));
 const checking: TestBankAccountInput = {
   name: 'Example Checking',
   cashAccountType: 'CACC',
-  maskedIdentifier: 'NL** **** **** 1234',
+  iban: exampleNlIban(1234),
   balance: '1234.56',
 };
 const savings: TestBankAccountInput = {
   name: 'Example Savings',
   cashAccountType: 'SVGS',
-  maskedIdentifier: 'NL** **** **** 5678',
+  iban: exampleNlIban(5678),
   balance: '100.44',
 };
 
