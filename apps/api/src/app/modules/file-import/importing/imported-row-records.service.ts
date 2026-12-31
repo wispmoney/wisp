@@ -391,7 +391,7 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 	): Promise<ListedPendingPayment[]> {
 		const {rows} = await rawQuery<ListedPendingPayment>(
 			manager,
-			`SELECT DISTINCT ON (listed."transactionId") t."id" AS "transactionId", t."amount"::text AS "amount",
+			`SELECT DISTINCT ON (listed."transactionId") t."amount"::text AS "amount",
 				listed."bookedOn", listed."balanceAfter", listed."importedAt"
 			FROM (${LISTED_PENDING_SQL}) listed
 			JOIN "bank_transactions" t ON t."id"::text = listed."transactionId"

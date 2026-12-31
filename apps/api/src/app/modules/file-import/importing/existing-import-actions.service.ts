@@ -118,6 +118,7 @@ export class ExistingImportActionsService {
 				const insertedTransactionIds: string[] = [];
 				if (current.importedTransactionId) {
 					await this.resolveImportedRowQuestion(manager, ownerId, record, current, request);
+					await this.fileAccountBalanceService.recompute(manager, ownerId, account.id);
 					return {record, insertedTransactionIds};
 				}
 				if (request.decision === 'duplicate') {

@@ -22,8 +22,9 @@ export type AccountRecordsCopy = {
 // apps/api/docs/totals-and-reports.md, "Balances over time": a payment the bank left pending is booked on the day a file lists it.
 export type PendingPaymentInFile = {transactionId: BankTransaction['id']; bookedOn: string};
 
-export type ListedPendingPayment = PendingPaymentInFile & {
+export type ListedPendingPayment = {
 	amount: string;
+	bookedOn: string;
 	balanceAfter: string | null;
 	importedAt: string;
 };

@@ -217,6 +217,43 @@ describe('What a removed bank leaves of each kind of balance it sent', () => {
 		expect(await balancesOn(agent, ['2020-09-30'])).toEqual({'2020-09-30': '900.00'});
 	});
 
+	it('leaves a payment that no file has booked out of a file’s balance, today and on the days before', async () => {
+		const {agent, bankAccountId} = await removedAfter({
+			...SUMMER,
+			booked: undefined,
+			pending: [['2020-09-30', '-20.00']],
+		});
+
+		await importStatement(agent, {opens: ['2020-09-01', '900.00'], closes: ['2020-09-29', '900.00'], rows: []});
+
+		expect(Number((await storedBankAccount(bankAccountId)).currentBalanceAmount)).toBe(900);
+		const expected = {'2020-09-29': '900.00', '2020-09-30': '900.00'};
+		expect(await balancesOn(agent, Object.keys(expected))).toEqual(expected);
+	});
+
+	it('takes a payment off today’s balance once the owner says a sync and a file both brought it', async () => {
+		const {agent, bankAccountId, sync, remove} = await connectedBank({iban: EXAMPLE_IBAN});
+		const today = async () => Number((await storedBankAccount(bankAccountId)).currentBalanceAmount);
+		await importFile(agent, fileWithRunningBalance(890, [['2020-09-28', 10]]));
+		const {body: imported} = await importStatement(agent, {
+			rows: [
+				['2020-09-29', '-20.00'],
+				['2020-10-01', '-20.00'],
+			],
+		});
+		await sync({on: '2020-10-01', payments: [['2020-09-30', '-20.00']], brings: 'an unreadable payment too'});
+		await remove().expect(204);
+		expect(await today()).toBe(840);
+
+		const [question] = await doubtfulRowsOf(agent, imported.id);
+		const [synced] = question.candidates;
+		await resolveRow(agent, imported.id, question.id, {decision: 'duplicate', transactionId: synced.id}).expect(
+			200,
+		);
+
+		expect(await today()).toBe(860);
+	});
+
 	it('takes the balance after the newest payment a file added when the bank has no stored periods', async () => {
 		const {agent, bankAccountId} = await removedAfter({
 			...SUMMER,

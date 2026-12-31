@@ -191,7 +191,10 @@ export class BalanceStory {
 
 	private onDayCounted(): Payment[] {
 		if (this.history.current?.source === 'removed') return this.payments;
-		return this.payments.map((payment) => ({...payment, day: payment.bookedOn ?? payment.day}));
+		return this.payments.flatMap((payment) => {
+			const day = payment.isPending ? payment.bookedOn : payment.day;
+			return day ? {...payment, day} : [];
+		});
 	}
 
 	private recompute(): this {

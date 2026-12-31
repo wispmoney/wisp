@@ -8,6 +8,7 @@ import {Account} from '@modules/account/account.entity';
 
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
+import {sqlPending} from '../bank-transaction-row-rules';
 import {BankTransaction} from '../bank-transaction.entity';
 import {BANK_CONNECTION_PROVIDERS} from '../banking-sync.constants';
 import {BalanceFromBankError} from '../errors/balance-from-bank.error';
@@ -254,9 +255,9 @@ export class FileAccountBalanceService {
 		anchor: BalanceAnchor,
 	): Promise<FileAccountBalance> {
 		const {id: bankAccountId} = account;
-		const isOfRemovedBank =
-			anchor.source === 'stated' && periodWithCurrent(readRemovedBankPeriods(account.removedBankPeriods));
-		const listed = isOfRemovedBank ? [] : await this.findListedPending(manager, ownerId, account);
+		const kept = readRemovedBankPeriods(account.removedBankPeriods);
+		const holdsPending = kept.length === 0 || (anchor.source === 'stated' && periodWithCurrent(kept));
+		const listed = holdsPending ? [] : await this.findListedPending(manager, ownerId, account);
 		const bookedSince = listed.filter(({bookedOn}) => bookedOn > anchor.date);
 		const lastBooked = bookedSince.reduce((last, {bookedOn}) => laterDate(last, bookedOn), anchor.date);
 		const {amount, reported} = (await manager
@@ -268,7 +269,7 @@ export class FileAccountBalanceService {
 			)
 			.addSelect(`to_char(GREATEST((:lastBooked)::date, MAX(t.bookingDate)), 'YYYY-MM-DD')`, 'reported')
 			.where('t.bankAccountId = :bankAccountId', {bankAccountId})
-			.andWhere('NOT t.id = ANY(:listed)', {listed: listed.map(({transactionId}) => transactionId)})
+			.andWhere(holdsPending ? 'TRUE' : `NOT ${sqlPending('t')}`)
 			.setParameters({
 				anchorAmount: sumOf([anchor.amount, ...bookedSince.map((payment) => payment.amount)]),
 				anchorDate: anchor.date,
