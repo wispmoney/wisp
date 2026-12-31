@@ -409,8 +409,8 @@ export const BANK_TRANSACTION_UNDO_ERROR_MESSAGES: Record<BankTransactionUndoErr
 export type BankTransactionCategoryFollowUp = {transactionId: string; category: BankTransactionCategory | null};
 
 /**
- * In the answer of a category save: how many of the sent `followUps` were left as they are because what would happen to
- * them changed since the preview. Absent when none were.
+ * In the answer of a category save: how many of the sent `followUps` the save left as they are, one that already holds
+ * the previewed category included. Absent when none were.
  */
 export type BankTransactionFollowUpsLeft = {leftAsIs?: number};
 
