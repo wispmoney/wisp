@@ -40,7 +40,7 @@ export class ExampleAccountService {
 		private readonly merchantLogos: MerchantLogoService,
 	) {}
 
-	async load(ownerId: Account['id'], lastDay: string): Promise<{transactionsAdded: number}> {
+	async load(ownerId: Account['id'], lastDay: string): Promise<void> {
 		const example = exampleAccount(lastDay);
 		const {writtenIds, pendingLogoIds} = await this.historyWriter.write(
 			ownerId,
@@ -70,7 +70,6 @@ export class ExampleAccountService {
 		await this.merchantLogos.enqueueLogosSafely(pendingLogoIds);
 		await this.derivedDataRefresh.refresh(ownerId, {kind: 'file-write', writtenIds});
 		await this.amountConversion.convertOwner(ownerId);
-		return {transactionsAdded: writtenIds.length};
 	}
 
 	private async addAccount(

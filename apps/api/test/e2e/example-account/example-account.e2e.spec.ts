@@ -25,6 +25,7 @@ import {addDays, daysBetween} from '@core/time/days';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {getMerchantKeyName} from '@modules/banking/categorization/bank-transaction-merchant-key';
 import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
+import {calendarGrid} from '@modules/banking/reports/calendar';
 import {ExampleAccountRefusedError} from '@modules/example-account/errors/example-account-refused.error';
 import {ExampleAccountService} from '@modules/example-account/example-account.service';
 
@@ -119,8 +120,17 @@ describe.each([
 				interval: 'day',
 			})
 		).periods;
-		const savings = connection.bankAccounts.find(({name}) => name === 'Savings')!;
-		expect(yearAgo.accounts.find(({id}) => id === savings.id)!.balance).toBe('4500.00');
+		const openings = {Everyday: 2_418_36, Savings: 4_000_00, 'Credit card': -386_20, 'Travel card': 84_50};
+		for (const [name, opening] of Object.entries(openings)) {
+			const {id} = connection.bankAccounts.find((account) => account.name === name)!;
+			const rows = transactions.filter(({bankAccountId}) => bankAccountId === id);
+			const total = (listed: ListedTransaction[]) =>
+				listed.reduce((sum, row) => sum + cents(row.amountInBaseCurrency!), opening);
+			expect(cents(current.get(id)!)).toBe(total(rows));
+			expect(cents(yearAgo.accounts.find((account) => account.id === id)!.balance!)).toBe(
+				total(rows.filter(({date}) => date === firstDay)),
+			);
+		}
 	});
 
 	it('has money left over in every whole month and compares the running one with the usual', async () => {
@@ -130,10 +140,11 @@ describe.each([
 
 		const pace = await reader.get<SpendingPace>(PACE, {asOf: today});
 		expect(cents(pace.usual!.byLastCoveredDay)).toBeGreaterThan(0);
-		for (const interval of ['week', 'month']) {
+		for (const interval of ['week', 'month', 'quarter'] as const) {
+			const {startOf} = calendarGrid(interval);
 			const spending = await reader.get<ScopedPeriodSpending>(PERIOD_SPENDING, {
 				interval,
-				period: interval === 'month' ? addDays(thisMonth, -1).slice(0, 8) + '01' : mondayBefore(today),
+				period: startOf(addDays(startOf(today), -1)),
 				asOf: today,
 			});
 			expect(spending.total.usual).not.toBeNull();
@@ -288,8 +299,3 @@ describe.each([
 		expect(page.total).toBe(transactions.length);
 	});
 });
-
-function mondayBefore(day: string): string {
-	const weekday = new Date(`${day}T00:00:00.000Z`).getUTCDay();
-	return addDays(day, -((weekday + 6) % 7) - 7);
-}

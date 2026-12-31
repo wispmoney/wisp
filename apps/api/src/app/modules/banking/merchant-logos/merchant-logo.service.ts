@@ -1,6 +1,7 @@
 import {InjectQueue} from '@nestjs/bullmq';
 import {Injectable, Logger, OnApplicationBootstrap} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
+import type {ExampleMerchant} from '@wisp/contracts';
 import {Queue} from 'bullmq';
 import {createHash} from 'node:crypto';
 import {Brackets, DataSource, EntityManager, In, IsNull, LessThanOrEqual, Or, Repository} from 'typeorm';
@@ -180,7 +181,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 	async addKnownMerchants(
 		manager: EntityManager,
 		accountId: string,
-		known: readonly {name: string; domain: string | null}[],
+		known: readonly ExampleMerchant[],
 	): Promise<MerchantLogo['id'][]> {
 		const domains = known.flatMap(({domain}) => domain ?? []).sort();
 		if (domains.length > 0)

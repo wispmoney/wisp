@@ -392,7 +392,7 @@ export const HABITS: readonly Habit[] = [
 
 export const SEASONS: JanuaryToDecember = [1, 0.99, 1, 1, 1.02, 1.1, 1.1, 1.15, 0.74, 0.71, 0.71, 1.06];
 
-export const RECENT: readonly (Payment & {daysAgo: number})[] = [
+export const PAID_DAYS_AGO: readonly (Payment & {daysAgo: number})[] = [
 	{
 		daysAgo: 0,
 		...card('EVERYDAY', 'Little Owl Coffee', 'EATING_OUT', 8_40, {tags: ['Friends'], note: 'Two flat whites'}),

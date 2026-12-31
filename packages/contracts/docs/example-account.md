@@ -9,7 +9,7 @@ Everything is invented except the known brands in `BRANDS`. Add no person, addre
 These keep their day of the month or their season, so they move through the year as `lastDay` does:
 
 - `MONTHLY`, `SALARY`, `INTEREST` and the moves between accounts: a day of the month.
-- The raise: the first April or May salary that has an earlier salary to compare with. It stays under the 5% that recurring detection calls a price change, so the risen bill is the only one.
+- The raise: the first April or May salary that has an earlier salary to compare with. It stays under what recurring detection calls a price change (`PRICE_CHANGE`), so the risen bill is the only one.
 - `SEASONS`: how dear each month's shopping and going out are, which with `OCCASIONS` makes summer the dearest season.
 - `OCCASIONS`: the two weekends away, the summer holiday, the tax refund and the December gifts. They happen only in the twelve whole months, so each is there once and none is half done on `lastDay`.
 
@@ -17,8 +17,8 @@ These keep their day of the month or their season, so they move through the year
 
 These are always equally recent:
 
-- `RECENT`: the newest payments, the three transactions to categorize, the refund and its purchase, the one-off purchases, freelance income, and the notes and tags outside the trips.
-- `LATE_BILL`: due two days before `lastDay` and not paid. Its earlier payments are on that day of the month.
+- `PAID_DAYS_AGO`: the newest payments, the three transactions to categorize, the refund and its purchase, the one-off purchases, freelance income, and the notes and tags outside the trips.
+- `LATE_BILL`: due shortly before `lastDay` and not paid. Its earlier payments are on that day of the month.
 - `RISEN_BILL`: the higher price is its latest payment.
 - `HABITS`: weekdays counted in weeks back from `lastDay`.
 

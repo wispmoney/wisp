@@ -16,7 +16,7 @@ import {
 	type MonthlyPayment,
 	OCCASIONS,
 	type Occasion,
-	RECENT,
+	PAID_DAYS_AGO,
 	RISEN_BILL,
 	SALARY,
 	SEASONS,
@@ -24,8 +24,6 @@ import {
 	WEEKDAYS,
 	inEuros,
 } from './ledger.js';
-
-export type {ExampleAccountKey};
 
 /** One transaction of the example account. Amounts are decimal strings, negative for money out. */
 export type ExampleTransaction = {
@@ -110,7 +108,7 @@ export function exampleAccount(lastDay: string): ExampleAccount {
 		...risenBill(months, lastDay),
 		...lateBill(months, lastDay),
 		...HABITS.flatMap((habit) => habitPurchases(habit, firstDay, lastDay)),
-		...RECENT.map(({daysAgo, ...payment}) => row({...payment, date: addDays(lastDay, -daysAgo)})),
+		...PAID_DAYS_AGO.map(({daysAgo, ...payment}) => row({...payment, date: addDays(lastDay, -daysAgo)})),
 		...months.slice(0, WHOLE_MONTHS).flatMap((month) => occasions(month)),
 	].filter(inYear);
 	const transfers = [
