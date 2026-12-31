@@ -4,6 +4,7 @@ import type {
   BankAccountJoinCandidate,
   BankConnection,
   BankConnectionAspsp,
+  BankLogo,
   BankTransaction,
   BankTransactionBreakdownPart,
   BankTransactionReviewCounts,
@@ -31,6 +32,7 @@ import type {
 } from '@wisp/contracts';
 
 import {fulfillJson, mockApi, mockBankConnections} from '../utils/api-mocks';
+import {bankLogoPath} from '../utils/bank-connections';
 import {createAccount} from './account.data';
 import {ofTwelveMonths} from './recurring.data';
 import {askedPeriod, reportScope} from './report-scope.data';
@@ -83,7 +85,7 @@ export const WIDE_LOGO =
 const bankWithLogo = ({aspspName, aspspCountry}: BankConnection): BankConnectionAspsp => ({
   name: aspspName,
   country: aspspCountry,
-  logoUrl: WIDE_LOGO,
+  logo: {metadataUrl: bankLogoPath(aspspName, aspspCountry)},
 });
 
 export async function mockSyntheticHome(
@@ -118,6 +120,7 @@ export async function mockSyntheticHome(
     '**/bank-connections/aspsps',
     (typeof connections === 'function' ? connections() : connections).map(bankWithLogo),
   );
+  await mockApi<BankLogo>(page, '**/bank-connections/aspsps/logos/**', {url: WIDE_LOGO});
   await mockApi<BankAccountJoinCandidate[]>(page, '**/bank-connections/join-candidates', []);
   await mockHomeHistory(page, history, {transactionsPerMonth});
 }

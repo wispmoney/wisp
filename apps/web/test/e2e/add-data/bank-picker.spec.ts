@@ -1,10 +1,5 @@
 import type {Page} from '@playwright/test';
-import {
-  BANK_LIST,
-  type BankConnectionAspsp,
-  type CreateBankRequest,
-  OTHER_BANK_EXPORT_STEPS,
-} from '@wisp/contracts';
+import {BANK_LIST, type CreateBankRequest, OTHER_BANK_EXPORT_STEPS} from '@wisp/contracts';
 
 import {
   API_URL,
@@ -15,7 +10,8 @@ import {
   statementImport,
   test,
 } from '../../fixtures';
-import {errorReply, holdRequests, loseReplies, mockApi, rateLimited} from '../../utils/api-mocks';
+import {errorReply, holdRequests, loseReplies, rateLimited} from '../../utils/api-mocks';
+import {mockBankLogos} from '../../utils/bank-connections';
 import {nextFrames} from '../../utils/bank-refresh';
 import {
   CHECKING,
@@ -69,7 +65,7 @@ test.describe('the bank picker in Add data', () => {
     freshAccount: _account,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
-    await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', [
+    await mockBankLogos(page, [
       {name: 'RABOBANK', country: 'NL', logoUrl: LOGO},
       {name: 'Revolut', country: 'LT', logoUrl: LOGO},
       {name: 'Knab', country: 'DE', logoUrl: LOGO},
