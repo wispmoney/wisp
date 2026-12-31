@@ -553,6 +553,31 @@ describe('What a removed bank leaves of each kind of balance it sent', () => {
 		expect(await balancesOn(agent, Object.keys(expected))).toEqual(expected);
 	});
 
+	it('takes the closing balance of a newer statement without an opening one once it books the payment that was pending', async () => {
+		const {agent, bankAccountId} = await removedAfter({...SUMMER, pending: [['2020-09-29', '-20.00']]});
+		await importFile(agent, fileWithRunningBalance(900, [['2020-10-02', -30]]));
+		const {currentBalanceAmount} = await storedBankAccount(bankAccountId);
+		expect(currentBalanceAmount).toBe('870.00000000');
+
+		const statement = statementOf(
+			{
+				closes: ['2020-10-02', '850.00'],
+				rows: [
+					['2020-10-02', '-30.00'],
+					['2020-10-02', '-20.00'],
+				],
+			},
+			{iban: EXAMPLE_IBAN, servicerBic: null},
+		);
+		await importFile(agent, Buffer.from(camt053([statement])));
+
+		expect(await storedBankAccount(bankAccountId)).toMatchObject({currentBalanceAmount: '850.00000000'});
+		expect(await balancesOn(agent, ['2020-09-30', '2020-10-02'])).toEqual({
+			'2020-09-30': '900.00',
+			'2020-10-02': '850.00',
+		});
+	});
+
 	it('counts a typed balance back over the days of a bank that never sent one', async () => {
 		const {agent, bankAccountId} = await removedAfter({...SUMMER, booked: undefined});
 

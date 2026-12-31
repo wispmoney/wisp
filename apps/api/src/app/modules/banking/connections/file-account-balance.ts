@@ -11,6 +11,7 @@ export type FileAnchor = {
 	amount: string;
 	importedAt?: string;
 	isComplete?: boolean;
+	bringsMore?: boolean;
 	addedSince?: string[];
 };
 
@@ -65,15 +66,17 @@ export function formatUnits(units: bigint): string {
 	return `${negative ? '-' : ''}${digits.slice(0, -SCALE)}.${digits.slice(-SCALE)}`;
 }
 
-// apps/api/docs/totals-and-reports.md, "What a removed bank leaves": of one day, a complete statement's closing balance beats a payment's running one, unless that one goes on from it.
+// apps/api/docs/totals-and-reports.md, "What a removed bank leaves": of one day, a complete statement's closing balance beats a payment's running one, unless that one goes on from it; without an opening balance it needs payments the running one lacks.
 export function newestFileAnchor(row: FileAnchor | null, statement: FileAnchor | null): FileAnchor | null {
 	if (!row || !statement) return row ?? statement;
 	if (row.date === statement.date) {
 		const {addedSince = [], ...running} = row;
+		const {bringsMore, ...closing} = statement;
+		const isTrusted = statement.isComplete || bringsMore;
 		const goesOn = toUnits(sumOf([statement.amount, ...addedSince])) === toUnits(row.amount);
-		if (row.importedAt && !goesOn && !statement.isComplete) return running;
+		if (row.importedAt && !goesOn && !isTrusted) return running;
 		return {
-			...(row.importedAt && goesOn ? running : statement),
+			...(row.importedAt && goesOn ? running : closing),
 			importedAt: laterDate(row.importedAt ?? '', statement.importedAt ?? ''),
 		};
 	}

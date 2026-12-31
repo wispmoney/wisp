@@ -8,6 +8,7 @@
     "src",
     "test",
     "config",
+    "scripts",
     "playwright.config.ts",
     "vite-env.d.ts",
     "../../packages/contracts/src"

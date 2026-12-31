@@ -1,5 +1,4 @@
 import {
-	BANK_TRANSACTION_OWN_TRANSFER_FILTER,
 	BANK_TRANSACTION_UNCATEGORIZED,
 	type BankTransactionCashFlowFilterValue,
 	type BankTransactionCategorizationStatus,
@@ -21,6 +20,7 @@ import {sqlFinancialEvent, sqlHiddenAccount, sqlInternalMovement, sqlPending} fr
 import type {BankTransaction} from '../bank-transaction.entity';
 import {MERCHANT_STATUSES} from '../merchant-logos/merchant.entity';
 import {ONE_OFF_JUMP} from '../recurring/recurring-series-detection';
+import type {RecurringSeriesService} from '../recurring/recurring-series.service';
 import type {Calendar} from '../reports/calendar';
 import type {Report} from '../reports/report-scope';
 
@@ -158,19 +158,30 @@ export async function findCategoriesSpentBefore(
 	return new Set(rows.map(({category}) => category));
 }
 
-export function filterDates(filter: BankTransactionFilter | undefined) {
-	return filter?.date ?? filter?.bookingDate;
+export type ResolvedTransactionFilter = Omit<BankTransactionFilter, 'recurringSeriesKey'> & {
+	recurringSeriesKey?: never;
+	recurringTransactionIds?: readonly string[];
+};
+
+export async function resolveTransactionFilter(
+	recurringSeriesService: Pick<RecurringSeriesService, 'findTransactionIds'>,
+	accountId: string,
+	{recurringSeriesKey, ...filter}: BankTransactionFilter = {},
+): Promise<ResolvedTransactionFilter> {
+	if (!recurringSeriesKey) return filter;
+	return {
+		...filter,
+		recurringTransactionIds: await recurringSeriesService.findTransactionIds(accountId, recurringSeriesKey),
+	};
 }
 
 export function applyBankTransactionFilters(
 	query: SelectQueryBuilder<BankTransaction>,
-	filter: BankTransactionFilter | undefined,
-	recurringTransactionIds?: readonly string[],
+	filter: ResolvedTransactionFilter | undefined,
 ): void {
-	if (recurringTransactionIds) query.andWhereInIds(recurringTransactionIds);
-	const date = filterDates(filter);
-	if (date?.from) query.andWhere('transaction.date >= :dateFrom', {dateFrom: date.from});
-	if (date?.to) query.andWhere('transaction.date <= :dateTo', {dateTo: date.to});
+	if (filter?.recurringTransactionIds) query.andWhereInIds(filter.recurringTransactionIds);
+	if (filter?.date?.from) query.andWhere('transaction.date >= :dateFrom', {dateFrom: filter.date.from});
+	if (filter?.date?.to) query.andWhere('transaction.date <= :dateTo', {dateTo: filter.date.to});
 	if (filter?.bankAccountIds && filter.bankAccountIds.length > 0) {
 		query.andWhere('bankAccount.id IN (:...bankAccountIds)', {
 			bankAccountIds: filter.bankAccountIds,
@@ -194,18 +205,6 @@ export function applyBankTransactionFilters(
 		});
 	}
 
-	const eventFilters = filter?.financialEventTypes ?? [];
-	const financialEventTypes = eventFilters.filter((value) => value !== BANK_TRANSACTION_OWN_TRANSFER_FILTER);
-	const activityConditions = [
-		...(financialEventTypes.length > 0 ? ['transaction.financialEventType IN (:...financialEventTypes)'] : []),
-		...(eventFilters.includes(BANK_TRANSACTION_OWN_TRANSFER_FILTER)
-			? ['transaction.ownTransferEvidence IS NOT NULL']
-			: []),
-	];
-	if (activityConditions.length > 0) {
-		query.andWhere(anyOf(activityConditions), {financialEventTypes});
-	}
-
 	if (filter?.cashFlows && filter.cashFlows.length > 0) {
 		query.andWhere(anyOf(filter.cashFlows.map((cashFlow) => CASH_FLOW_SQL[cashFlow])));
 	}
@@ -227,7 +226,7 @@ export function applyBankTransactionFilters(
 	if (filter?.incomeSource) {
 		query.andWhere(`${SQL_INCOME_SOURCE} = :incomeSource`, {incomeSource: filter.incomeSource});
 	}
-	if (filter?.uncategorized || filter?.needsAttention) {
+	if (filter?.uncategorized) {
 		query.andWhere(SQL_UNCATEGORIZED);
 	}
 	if (filter?.waiting) {

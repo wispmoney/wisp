@@ -1,5 +1,5 @@
 import {Wallet} from 'lucide-react';
-import {useState} from 'react';
+import {Fragment, useState} from 'react';
 
 import {Button, TextLink} from '@/components/core/button';
 import {Choice, ChoiceBones} from '@/components/core/choice';
@@ -116,7 +116,7 @@ export function AccountChooser({
               checked={ticked.includes(id)}
               mark={<AccountMark account={account} />}
               detail={[
-                <>
+                <Fragment key='bank'>
                   {bankName}
                   {bankName && freshness !== null && DOT}
                   {freshness === undefined ? (
@@ -124,7 +124,7 @@ export function AccountChooser({
                   ) : (
                     freshness
                   )}
-                </>,
+                </Fragment>,
               ]}
               onClick={() => toggle(id)}
             >

@@ -170,7 +170,7 @@ test.describe('refreshing banks while the app is used', () => {
       releaseFirstRefresh();
     }
     await reopenTab(page);
-    let readsBeforeSettle = Number.POSITIVE_INFINITY;
+    let readsBeforeSettle: number;
     try {
       await expect.poll(() => requests).toEqual([removing.connectionId, added.connectionId]);
       await accounts.account(ACCOUNT).click();
@@ -392,7 +392,7 @@ test.describe('refreshing banks while the app is used', () => {
       });
       await page.goto('/');
       const [firstId, secondId] = ids;
-      let readsBeforeRun = 0;
+      let readsBeforeRun: number;
       try {
         await expect.poll(() => requests).toEqual([firstId]);
         await expect.poll(() => reviewCountReads).toBe(1);

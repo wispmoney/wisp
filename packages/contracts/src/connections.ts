@@ -135,8 +135,6 @@ export type BankLogo = {url: string};
 export type BankConnectionAspsp = {
 	name: string;
 	country: string;
-	/** Original provider URL for older clients. New clients use `logo`. */
-	logoUrl?: string;
 	logo?: BankLogoReference;
 };
 

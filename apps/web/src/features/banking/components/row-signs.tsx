@@ -60,8 +60,8 @@ export function SignedTitle({name, transaction}: {name: string; transaction: Sig
   const signs = [
     pending && PENDING_SIGN,
     recurring && RECURRING_SIGN,
-    note && <NoteText>{note}</NoteText>,
-    tags.length > 0 && <TagLabels tags={tags} />,
+    note && <NoteText key='note'>{note}</NoteText>,
+    tags.length > 0 && <TagLabels key='tags' tags={tags} />,
   ].filter(Boolean);
   return (
     <span className='flex min-w-0 items-center gap-1.5'>

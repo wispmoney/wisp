@@ -40,9 +40,4 @@ export class EmailService {
 				: undefined,
 		);
 	}
-
-	async cancelPendingForAccount(accountId: string) {
-		const jobs = await this.emailQueue.getJobs(['waiting', 'delayed', 'completed', 'failed']);
-		await Promise.all(jobs.filter((job) => job.data.accountId === accountId).map((job) => job.remove()));
-	}
 }
