@@ -110,7 +110,7 @@ describe('newestFileAnchor', () => {
 
 	it('takes the running balance over a statement of that day without an opening balance, and the later day of two', () => {
 		const row = {...running, importedAt: EARLIER};
-		const statement = {...complete, isComplete: false, importedAt: EARLIER};
+		const statement = {...complete, isComplete: false, importedAt: LATER};
 
 		expect(newestFileAnchor(row, statement)).toEqual(row);
 		expect(newestFileAnchor({...row, date: '2026-12-01'}, complete)).toMatchObject({date: '2026-12-01'});

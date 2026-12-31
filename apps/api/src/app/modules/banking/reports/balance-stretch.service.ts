@@ -340,7 +340,10 @@ export class BalanceStretchService {
 			.addSelect('SUM(t.amount)::text', 'amount')
 			.where('t.bankAccountId = :bankAccountId', {bankAccountId})
 			.andWhere(ownedBankAccountSql(':ownerId', 't."bankAccountId"'), {ownerId})
-			.andWhere('t.bookingDate >= :from', {from})
+			.andWhere('(t.bookingDate >= :from OR t.id = ANY(:listed))', {
+				from,
+				listed: pendingInFiles.map(({transactionId}) => transactionId),
+			})
 			.groupBy('t.bookingDate')
 			.addGroupBy(pendingId)
 			.addGroupBy('t.importId IS NOT NULL')

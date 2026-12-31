@@ -71,9 +71,9 @@ export function newestFileAnchor(row: FileAnchor | null, statement: FileAnchor |
 	if (row.date === statement.date) {
 		const {addedSince = [], ...running} = row;
 		const goesOn = toUnits(sumOf([statement.amount, ...addedSince])) === toUnits(row.amount);
-		const isOfRow = row.importedAt && (goesOn || !statement.isComplete);
+		if (row.importedAt && !goesOn && !statement.isComplete) return running;
 		return {
-			...(isOfRow ? running : statement),
+			...(row.importedAt && goesOn ? running : statement),
 			importedAt: laterDate(row.importedAt ?? '', statement.importedAt ?? ''),
 		};
 	}

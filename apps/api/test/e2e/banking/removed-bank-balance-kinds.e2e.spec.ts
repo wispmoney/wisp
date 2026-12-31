@@ -217,6 +217,23 @@ describe('What a removed bank leaves of each kind of balance it sent', () => {
 		expect(await balancesOn(agent, ['2020-09-30'])).toEqual({'2020-09-30': '900.00'});
 	});
 
+	it('counts a pending payment from before the bank’s first covered day on the day a file books it', async () => {
+		const {agent, bankAccountId} = await removedAfter({
+			on: '2020-09-30',
+			pending: [['2020-09-29', '-20.00']],
+			booked: '900.00',
+			available: '880.00',
+		});
+		await importFile(agent, fileWithRunningBalance(900, [['2020-10-01', 5]]));
+		const entries = [{amount: '20.00', bookingDate: '2020-10-02', info: 'Example Shop'}];
+
+		await importFile(agent, Buffer.from(camt053([{iban: EXAMPLE_IBAN, entries}])));
+
+		expect(Number((await storedBankAccount(bankAccountId)).currentBalanceAmount)).toBe(885);
+		const expected = {'2020-10-01': '905.00', '2020-10-02': '885.00'};
+		expect(await balancesOn(agent, Object.keys(expected))).toEqual(expected);
+	});
+
 	it('leaves a payment that no file has booked out of a file’s balance, today and on the days before', async () => {
 		const {agent, bankAccountId} = await removedAfter({
 			...SUMMER,
