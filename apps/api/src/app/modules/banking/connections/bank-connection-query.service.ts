@@ -17,6 +17,7 @@ import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
 import {accountBank} from '../bank-identity';
 import {bankLogoReference} from '../bank-logos/bank-logo-reference';
+import {maskedIban} from '../bank-text/iban';
 import {
 	BANK_CONNECTION_PROVIDERS,
 	BANK_SYNC_STATUSES,
@@ -28,6 +29,7 @@ import {ownedBankAccountSql} from '../owned-rows-sql';
 import {BankAccountBalance} from '../sync/bank-account-balance.entity';
 import {BankSyncRun} from '../sync/bank-sync-run.entity';
 import {FileAccountBalanceService} from './file-account-balance.service';
+import {findListedBankAccounts} from './listed-bank-accounts';
 
 type ConvertedBalance = {amount: string; rateDate: string | null};
 
@@ -36,8 +38,6 @@ export class BankConnectionQueryService {
 	constructor(
 		@InjectRepository(BankConnection)
 		private readonly bankConnectionRepository: Repository<BankConnection>,
-		@InjectRepository(BankAccount)
-		private readonly bankAccountRepository: Repository<BankAccount>,
 		@InjectRepository(BankAccountBalance)
 		private readonly bankAccountBalanceRepository: Repository<BankAccountBalance>,
 		private readonly dataSource: DataSource,
@@ -60,15 +60,7 @@ export class BankConnectionQueryService {
 		}
 
 		const connectionIds = connections.map(({id}) => id);
-		const bankAccounts = await this.bankAccountRepository
-			.createQueryBuilder('bankAccount')
-			.innerJoin('bankAccount.bankConnection', 'bankConnection')
-			.addSelect('bankConnection.id')
-			.where('bankConnection.id IN (:...connectionIds)', {connectionIds})
-			.andWhere(ownedBankAccountSql(':accountId', '"bankAccount"."id"'), {accountId})
-			.orderBy('bankAccount.createdAt', 'ASC')
-			.getMany();
-		const providers = new Map(connections.map(({id, provider}) => [id, provider]));
+		const bankAccounts = await findListedBankAccounts(this.dataSource.manager, accountId);
 		const [
 			latestBalancesByAccountId,
 			convertedBalances,
@@ -87,7 +79,7 @@ export class BankConnectionQueryService {
 				accountId,
 				bankAccounts.map((bankAccount) => ({
 					...bankAccount,
-					provider: providers.get(bankAccount.bankConnection.id)!,
+					provider: bankAccount.bankConnection.provider,
 				})),
 			),
 			this.joinUndos.findUndoable(accountId),
@@ -241,7 +233,7 @@ export class BankConnectionQueryService {
 			currency: account.currency,
 			cashAccountType: account.cashAccountType,
 			usage: account.usage,
-			maskedIdentifier: account.maskedIdentifier,
+			maskedIdentifier: maskedIban(account.iban),
 			currentBalanceAmount: account.currentBalanceAmount,
 			currentBalanceType: account.currentBalanceType,
 			currentBalanceInBaseCurrency: convertedBalance?.amount ?? null,

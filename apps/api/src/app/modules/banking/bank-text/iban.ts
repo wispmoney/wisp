@@ -19,3 +19,8 @@ export function normalizeIban(value: string | null | undefined): string | null {
 	const iban = value?.replace(/\s+/g, '').toUpperCase();
 	return iban && isValidIban(iban) ? iban : null;
 }
+
+export function maskedIban(iban: string | null): string | null {
+	const number = iban?.replace(/\s+/g, '').toUpperCase();
+	return number ? `${number.slice(0, 2)}** **** **** ${number.slice(-4)}` : null;
+}

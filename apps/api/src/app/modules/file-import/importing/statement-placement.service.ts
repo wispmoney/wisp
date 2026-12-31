@@ -7,6 +7,7 @@ import {Account} from '@modules/account/account.entity';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {accountBank, differentBanks, fileAccountBank, fileBankAccountId} from '@modules/banking/bank-identity';
+import {maskedIban} from '@modules/banking/bank-text/iban';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/banking-sync.constants';
 import {fileAccountProviderId, fileIdentificationHash} from '@modules/banking/connections/file-connection';
@@ -639,7 +640,7 @@ function toAccountCandidate(account: BankAccount): BankImportAccountCandidate {
 		details: account.details,
 		alias: account.alias,
 		cashAccountType: account.cashAccountType,
-		maskedIdentifier: account.maskedIdentifier,
+		maskedIdentifier: maskedIban(account.iban),
 		currency: account.currency,
 		bankName: accountBank(account) ?? UNKNOWN_BANK,
 		imported: isFileAccount(account),

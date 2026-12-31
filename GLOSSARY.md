@@ -9,7 +9,7 @@ The one way a write to an owner's transaction history (a **sync**, an import, a 
 _Avoid_: import transaction, sync transaction, lock helper
 
 **Account name**:
-What Wisp calls an account wherever it appears: the owner's own name for it, else the best one its bank's data gives. A bank never stands in for the name of its account.
+What Wisp calls an account wherever it appears: the owner's own name for it, else the best one its bank's data gives. A bank never stands in for the name of its account. An email shortens a name that is an IBAN to its last digits.
 _Avoid_: bank account label, bank name (for an account)
 
 **Activated account**:

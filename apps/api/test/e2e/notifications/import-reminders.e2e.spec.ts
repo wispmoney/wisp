@@ -21,7 +21,7 @@ import {
 } from '@modules/import-reminders/import-reminder-queue.constants';
 import {IMPORT_REMINDER_SUBJECT} from '@modules/import-reminders/import-reminder.service';
 
-import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053} from '../../fixtures/statement-file.fixture';
+import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053, exampleNlIban} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e, getApp, webOrigin, withRequestLimitsE2e} from '../../setup/e2e.setup';
 import {expectInvalidField, uniqueEmail} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
@@ -205,6 +205,59 @@ Turn off this reminder ( ${turnOffUrl} ) Wisp's official addresses ( ${webOrigin
 		expect(await runAt(at('2027-06-05'), email)).toHaveLength(3);
 		expect(await runAt(at('2027-07-05'), email)).toHaveLength(4);
 		expect(await runAt(at('2027-08-05'), email)).toHaveLength(4);
+	}, 30_000);
+
+	it('names the account in its email as the app does: alone when no other account has the name, else with what tells them apart, and an IBAN only by its last digits', async () => {
+		await EmailUtils.clearEmails(MAILPIT_API_URL);
+		const importedAt = IMPORTED_AT.toISOString();
+		const [household, joint] = [exampleNlIban(1234), exampleNlIban(5678)];
+		const owner = await createOwner({
+			bankData: [
+				{
+					statementFiles: true,
+					accounts: [
+						{alias: 'Current account', bankName: 'Example Bank', currency: 'EUR', importedAt},
+						{alias: 'Current account', bankName: 'Example Bank', currency: 'USD', importedAt},
+						{alias: 'Household', iban: household, importedAt},
+						{alias: 'Household', iban: joint, importedAt},
+						{alias: 'Savings', bankName: 'Example Bank', importedAt},
+						{alias: 'Holidays', bankName: 'Example Bank', iban: EXAMPLE_IBAN, importedAt},
+						{name: 'NL91 ABNA 0417 1643 00', iban: EXAMPLE_IBAN, importedAt},
+						{name: 'DE89 3704 0044 0532 0130 00', iban: OTHER_EXAMPLE_IBAN, importedAt},
+						{
+							name: 'DE89 3704 0044 0532 0130 00',
+							iban: OTHER_EXAMPLE_IBAN,
+							currency: 'USD',
+							importedAt,
+						},
+						{alias: `Rent ${EXAMPLE_IBAN}`, importedAt},
+					],
+				},
+				{bankName: 'Other Bank', accounts: [{alias: 'Savings'}]},
+			],
+		});
+		for (const {bankAccountId} of (await listOf(owner.agent)).reminders)
+			await owner.agent.put(`/import-reminders/${bankAccountId}`).send({day: 5}).expect(200);
+
+		const sent = await runAt(at('2027-02-05'), owner.credentials.email);
+
+		const emails = await Promise.all(sent.map((message) => EmailUtils.wholeEmail(message, MAILPIT_API_URL)));
+		const named = emails.map(
+			({Text}) => /^Add a statement for (.+)$/m.exec(EmailUtils.normalizeEmailText(Text))?.[1],
+		);
+		expect(named.map((name) => name?.replaceAll('\u00a0', ' ')).sort()).toEqual([
+			'Bank account ••3000 · EUR',
+			'Bank account ••3000 · USD',
+			'Bank account ••4300',
+			'Current account · EUR',
+			'Current account · USD',
+			'Example Bank · Savings',
+			'Holidays',
+			'Household · ••1234',
+			'Household · ••5678',
+			'Rent ••4300',
+		]);
+		for (const {HTML, Text} of emails) expect(HTML + Text).not.toMatch(/0417|0532/);
 	}, 30_000);
 
 	it('sends no reminder to an owner who deletes the account while it is being queued', async () => {

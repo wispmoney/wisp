@@ -48,9 +48,6 @@ export class BankAccount {
 	@Column({type: 'varchar', length: 16, nullable: true})
 	usage: string | null;
 
-	@Column({type: 'varchar', length: 255, nullable: true})
-	maskedIdentifier: string | null;
-
 	@Column({type: 'varchar', length: 34, nullable: true})
 	iban: string | null;
 
