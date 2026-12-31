@@ -94,17 +94,56 @@ export function purchase(bookingDate: string, amount: string, shop: string): Tes
 
 export type BankDays = {
 	balance: string;
+	booked?: string;
 	covers: [from: string, through: string];
 	rows: Array<[day: string, amount: string, madeOn?: string]>;
 	reportedOn?: string;
 	removed?: boolean;
 	linkedAgain?: BankDays;
+	syncedBefore?: {on: string; booked: string};
+	laterBalance?: {on: string; amount: string};
 };
+
+async function storeBalance(
+	{id: bankAccountId, bankConnection}: BankAccount,
+	{on, type, amount, withoutPayments}: {on: string; type: string; amount: string; withoutPayments?: boolean},
+) {
+	const {balanceRows, syncRuns} = bankingRepositories();
+	const observedAt = new Date(`${on}T12:00:00Z`);
+	const failure = {kind: 'transactions', code: 'provider_failed', httpStatus: null, retryAfter: false} as const;
+	const run = await syncRuns.save({
+		bankConnection: {id: bankConnection.id},
+		status: withoutPayments ? 'PARTIAL' : 'SUCCEEDED',
+		failures: withoutPayments ? [{...failure, bankAccountId}] : null,
+		requestedTo: on,
+		startedAt: observedAt,
+		finishedAt: observedAt,
+	});
+	await balanceRows.insert({
+		bankAccountId,
+		bankSyncRunId: run.id,
+		balanceType: type,
+		amount,
+		currency: 'EUR',
+		observedAt,
+	});
+	return observedAt;
+}
 
 export async function linkBank(
 	agent: TestAgent,
 	iban: string,
-	{balance, covers: [from, through], rows, reportedOn = through, removed, linkedAgain}: BankDays,
+	{
+		balance,
+		booked,
+		covers: [from, through],
+		rows,
+		reportedOn = through,
+		removed,
+		linkedAgain,
+		syncedBefore,
+		laterBalance,
+	}: BankDays,
 ) {
 	const {connectionId} = await addBankAccount(
 		agent,
@@ -119,11 +158,34 @@ export async function linkBank(
 		},
 		{syncedAt: `${reportedOn}T12:00:00Z`, bankName: 'ABN AMRO'},
 	);
-	const synced = await bankingRepositories().accountRows.findOneByOrFail({bankConnection: {id: connectionId}});
+	const synced = await bankingRepositories().accountRows.findOneOrFail({
+		where: {bankConnection: {id: connectionId}},
+		relations: {bankConnection: true},
+	});
 	await bankingRepositories().transactionRows.update(
 		{bankAccountId: synced.id},
 		{createdAt: new Date(`${reportedOn}T12:00:00Z`)},
 	);
+	if (booked) {
+		const {balanceRows, syncRuns} = bankingRepositories();
+		const run = await syncRuns.findOneByOrFail({bankConnection: {id: connectionId}});
+		await balanceRows.insert({
+			bankAccountId: synced.id,
+			bankSyncRunId: run.id,
+			balanceType: 'CLBD',
+			amount: booked,
+			currency: 'EUR',
+			observedAt: new Date(`${reportedOn}T12:00:00Z`),
+		});
+	}
+	if (syncedBefore) await storeBalance(synced, {...syncedBefore, type: 'CLBD', amount: syncedBefore.booked});
+	if (laterBalance) {
+		const observedAt = await storeBalance(synced, {...laterBalance, type: 'ITAV', withoutPayments: true});
+		await bankingRepositories().accountRows.update(synced.id, {
+			currentBalanceAmount: laterBalance.amount,
+			balanceUpdatedAt: observedAt,
+		});
+	}
 	const [candidate] = await joinCandidates(agent);
 	if (candidate) {
 		const {importedAccountId, syncedAccountId} = candidate;
