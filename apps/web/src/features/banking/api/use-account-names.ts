@@ -1,10 +1,10 @@
 import {useQuery} from '@tanstack/react-query';
-import type {BankAccount} from '@wisp/contracts';
+import {type BankAccount, realAccountNames} from '@wisp/contracts';
 import {useCallback, useMemo} from 'react';
 
 import {areAmountsHidden} from '@/utils/hidden-amounts';
 
-import {accountName, accountNames, realAccountNames} from '../utils/bank-account-name';
+import {accountName, accountNames} from '../utils/bank-account-name';
 import type {ListNames} from '../utils/scope-notes';
 import {bankConnectionsQueryOptions} from './use-get-all-bank-connections';
 

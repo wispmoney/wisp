@@ -1,9 +1,14 @@
 import {useQuery} from '@tanstack/react-query';
-import type {BankAccount, BankConnection, BankImportSummary} from '@wisp/contracts';
+import {
+  type BankAccount,
+  type BankConnection,
+  type BankImportSummary,
+  realAccountNames,
+} from '@wisp/contracts';
 import {useMemo} from 'react';
 
 import {bankConnectionsQueryOptions} from '@/features/banking/api/use-get-all-bank-connections';
-import {accountNames, realAccountNames} from '@/features/banking/utils/bank-account-name';
+import {accountNames} from '@/features/banking/utils/bank-account-name';
 import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
 import {withoutAccountNumbers} from '@/utils/account-numbers';
 import {areAmountsHidden} from '@/utils/hidden-amounts';

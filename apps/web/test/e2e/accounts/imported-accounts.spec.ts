@@ -21,6 +21,7 @@ import {
   setTextSize,
 } from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
+import {exampleNlIban} from '../../utils/statement-files';
 
 const BANK = 'Example Bank';
 const LOGO_URL = 'https://enablebanking.com/brands/NL/Example-Bank/';
@@ -31,7 +32,7 @@ const shortDay = (daysAgo: number) => shortDate(day(daysAgo));
 const checking: TestBankAccountInput = {
   name: 'Example Checking',
   cashAccountType: 'CACC',
-  maskedIdentifier: 'NL** **** **** 1234',
+  iban: exampleNlIban(1234),
   balance: '1234.56',
 };
 

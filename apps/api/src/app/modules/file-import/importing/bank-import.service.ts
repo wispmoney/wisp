@@ -26,6 +26,7 @@ import {isUniqueViolation} from '@modules/account/account.service';
 import {endSetupWithData} from '@modules/account/first-setup';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankIdentity, accountBank, strongerBankIdentity} from '@modules/banking/bank-identity';
+import {maskedIban} from '@modules/banking/bank-text/iban';
 import {getBankTransactionDisplayDescription} from '@modules/banking/bank-transaction-display';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/banking-sync.constants';
@@ -341,7 +342,7 @@ export class BankImportService {
 				alias: account?.alias ?? null,
 				details: account?.details ?? null,
 				cashAccountType: account?.cashAccountType ?? null,
-				maskedIdentifier: account?.maskedIdentifier ?? null,
+				maskedIdentifier: maskedIban(account?.iban ?? null),
 				currency: rows.currency,
 				bankName: account ? accountBank(account) : fileBankName(rows, drop.learnedBanks),
 				imported: !synced,
