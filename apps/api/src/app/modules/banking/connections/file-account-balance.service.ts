@@ -192,7 +192,7 @@ export class FileAccountBalanceService {
 		const bringsMore =
 			!statement.isComplete &&
 			rowAnchor.importedAt !== undefined &&
-			(await this.hasPaymentsSince(manager, ownerId, bankAccountId, listed, {
+			(await this.hasPaymentsBroughtBetween(manager, ownerId, bankAccountId, listed, {
 				day,
 				after: rowAnchor.importedAt,
 				through: after,
@@ -203,7 +203,7 @@ export class FileAccountBalanceService {
 		);
 	}
 
-	private async hasPaymentsSince(
+	private async hasPaymentsBroughtBetween(
 		manager: EntityManager,
 		ownerId: Account['id'],
 		bankAccountId: BankAccount['id'],
