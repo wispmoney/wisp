@@ -208,6 +208,33 @@ test('robots, the sitemap, the security contact and the font licences are served
   expect(await read('/licenses/newsreader.txt')).toContain('SIL OPEN FONT LICENSE');
 });
 
+test('a slash at the end of an address leads to the page, never to another site', async ({
+  request,
+  baseURL,
+}) => {
+  const answer = (path: string) => request.get(`${baseURL}${path}`, {maxRedirects: 0});
+  const slashed = await answer('/robots.txt/?ref=example-newsletter');
+  expect(slashed.status()).toBe(301);
+  expect(slashed.headers().location).toBe('/robots.txt?ref=example-newsletter');
+
+  for (const path of [
+    '/%5Cevil.example/',
+    '/%5C%5Cevil.example/',
+    '//evil.example/',
+    '/%2Fevil.example/',
+    '/%2F%5Cevil.example/',
+    '/%09/evil.example/',
+    '/%0D%0ALocation:%20https://evil.example/',
+    '/.%5Cevil.example/',
+    '/privacy%5C..%5C..%5Cevil.example/',
+  ]) {
+    const {location} = (await answer(path)).headers();
+    const leadsTo = new URL(location ?? '/', baseURL);
+    expect(leadsTo.origin, `${path} answers ${location}`).toBe(baseURL);
+    expect(location ?? '', path).not.toMatch(/[\\\s]|^\/\//);
+  }
+});
+
 test('every answer carries the security headers, and only built files are cached for good', async ({
   page,
   request,
