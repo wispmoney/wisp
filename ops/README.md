@@ -48,7 +48,7 @@ The database is not rolled back, so nothing people saved is lost. But the older 
      git log -p --oneline <picked API commit>..<newest API commit> -- apps/api/src/app/core/database/migrations/
      ```
 
-   - If `DropAccountNames20261230100000` is in that list, the older API needs its column back. It was empty, so this loses nothing. If the pair you picked is already running, run this now, then log in to prove it worked: "healthy" doesn't. Otherwise do step 3 first and run this before step 4. Without the `DELETE`, the fixed release leaves the column in place.
+   - If `DropAccountNames20261230100000` is in that list, the older API needs its column back. It comes back blank: the names it held are only in dumps from before that release. If the pair you picked is already running, run this now, then log in to prove it worked: "healthy" doesn't. Otherwise do step 3 first and run this before step 4. Without the `DELETE`, the fixed release leaves the column in place.
 
      ```bash
      docker exec -i wisp-production-postgres-1 psql -U wisp -d wisp -v ON_ERROR_STOP=1 <<'SQL'
