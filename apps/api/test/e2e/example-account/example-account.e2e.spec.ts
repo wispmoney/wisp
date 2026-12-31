@@ -110,6 +110,17 @@ describe.each([
 		for (const {id, balance} of trend.periods.at(-1)!.accounts)
 			expect(cents(balance!)).toBe(cents(current.get(id)!));
 		expect(cents(trend.periods.at(-1)!.total!)).toBeGreaterThan(cents(trend.periods[0].total!));
+
+		const [yearAgo] = (
+			await reader.get<BankBalanceTrend>(BALANCE_TREND, {
+				from: firstDay,
+				to: firstDay,
+				asOf: today,
+				interval: 'day',
+			})
+		).periods;
+		const savings = connection.bankAccounts.find(({name}) => name === 'Savings')!;
+		expect(yearAgo.accounts.find(({id}) => id === savings.id)!.balance).toBe('4500.00');
 	});
 
 	it('has money left over in every whole month and compares the running one with the usual', async () => {
