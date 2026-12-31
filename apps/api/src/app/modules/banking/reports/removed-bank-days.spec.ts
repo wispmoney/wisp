@@ -615,6 +615,31 @@ describe('The balance of each day around a removed bank', () => {
 					.type(DEC_27, 700),
 			{[JUN_15]: 860, [SEP_29]: 900, [SEP_30]: 900, [DEC_10]: 700},
 		],
+		[
+			'the available balance fits a later statement by chance, but not an earlier one',
+			() =>
+				new BalanceStory()
+					.link({
+						from: '2020-06-02',
+						through: SEP_30,
+						available: 1045,
+						payments: [
+							{day: '2020-06-18', amount: 40},
+							{day: '2020-07-13', amount: -15},
+							{day: '2020-08-26', amount: 50},
+							{day: '2020-09-08', amount: -10},
+						],
+					})
+					.statement('2020-08-15', '2020-09-25', 1025, [
+						{day: '2020-08-26', amount: 50},
+						{day: '2020-09-08', amount: -10},
+						{day: '2020-09-25', amount: -31},
+					])
+					.remove()
+					.statement(OCT_1, OCT_1, 1014, [{day: OCT_1, amount: -15}])
+					.type(DEC_27, 1026),
+			{[JUN_15]: 1000, [JUL_20]: 1025, [SEP_30]: 1014, [DEC_10]: 1026},
+		],
 	])('is right on each day when %s', (_name, story, expected) => {
 		expect(balancesOn(story(), expected)).toEqual(expected);
 	});

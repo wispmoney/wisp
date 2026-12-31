@@ -189,7 +189,6 @@ function firstDayOfCurrent(
 	if (linkedFrom) return day > lastDay ? earlierDate(linkedFrom, day) : linkedFrom;
 	if (latestFrom) return day > lastDay ? day : latestFrom;
 	const isObserved = source === 'bank' || source === 'removed';
-	if (lastDay === '' || day === lastDay || (day > lastDay && isObserved) || (day < lastDay && source === 'stated'))
-		return day;
+	if (day === lastDay || (day > lastDay && isObserved) || (day < lastDay && source === 'stated')) return day;
 	return addDays(lastDay, 1);
 }
