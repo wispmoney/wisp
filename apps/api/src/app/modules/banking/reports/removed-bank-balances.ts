@@ -1,6 +1,7 @@
 import {addDays, earlierDate, laterDate} from '@core/time/days';
 
 import {formatUnits, toUnits} from '../connections/file-account-balance';
+import type {ShownBalances} from '../sync/last-account-sync.service';
 import {
 	type OwnBalance,
 	type RemovedBankPeriod,
@@ -55,14 +56,16 @@ export function ownBalance(
 
 export function periodsOnceRemoved(
 	history: AccountHistory,
-	own: {periods: readonly OwnPeriod[]; ofCurrentDay: OwnBalance | null; cameWithoutPayments: boolean},
+	own: {periods: readonly OwnPeriod[]; ofCurrentDay: OwnBalance | null; broughtBy: ShownBalances['broughtBy']},
 	removedAt: string,
 	payments: Payments,
 ): RemovedBankPeriod[] {
 	const {current, removed} = history;
 	const last = own.periods.at(-1);
-	const isNewOnLastDay = own.cameWithoutPayments && !isBalanceOf(last, current, own.ofCurrentDay);
-	const isAlone = current !== null && (current.day > (last?.through ?? '') || isNewOnLastDay);
+	const isNewOnLastDay = own.broughtBy === 'a sync without payments' && !isBalanceOf(last, current, own.ofCurrentDay);
+	const isAfterLastDay = current !== null && current.day > (last?.through ?? '');
+	const isAlone =
+		current !== null && ((isAfterLastDay && own.broughtBy !== 'the last sync with payments') || isNewOnLastDay);
 	const periods = own.periods.map(({available, ...period}): RemovedBankPeriod => {
 		const holdsCurrent = current !== null && !isAlone && period.through === last!.through;
 		const shownOn = (day: string) => onScreen(current!, payments)(day).units;

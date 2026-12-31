@@ -102,7 +102,7 @@ export class BalanceStretchService {
 			const imported = statements.filter(({bankAccountId}) => bankAccountId === account.id);
 			const history = await this.findHistory(manager, owner, account, imported);
 			const day = history.current?.day;
-			const shown = await this.lastAccountSync.findShownBalances(manager, owner.id, account, day);
+			const shown = await this.lastAccountSync.findShownBalances(manager, owner, account, day);
 			const synced = await this.lastAccountSync.findPeriodsToKeep(manager, owner.id, account);
 			const {complete, payments} = await this.withPayments(
 				manager,
@@ -119,7 +119,7 @@ export class BalanceStretchService {
 			const ofCurrentDay: OwnBalance | null =
 				booked === null ? null : {opening: booked, closing: booked, kind: 'booked'};
 			const current = shown.isInOwnCurrency ? complete.current : null;
-			const own = {periods, ofCurrentDay, cameWithoutPayments: shown.cameWithoutPayments};
+			const own = {periods, ofCurrentDay, broughtBy: shown.broughtBy};
 			found.set(account.id, periodsOnceRemoved({...complete, current}, own, account.readAt, payments));
 		}
 		return found;
@@ -340,7 +340,7 @@ export class BalanceStretchService {
 			.addSelect('SUM(t.amount)::text', 'amount')
 			.where('t.bankAccountId = :bankAccountId', {bankAccountId})
 			.andWhere(ownedBankAccountSql(':ownerId', 't."bankAccountId"'), {ownerId})
-			.andWhere('(t.bookingDate >= :from OR t.id = ANY(:listed))', {
+			.andWhere('(t.bookingDate >= :from OR (t.id = ANY(:listed) AND t.bookingDate IS NOT NULL))', {
 				from,
 				listed: pendingInFiles.map(({transactionId}) => transactionId),
 			})

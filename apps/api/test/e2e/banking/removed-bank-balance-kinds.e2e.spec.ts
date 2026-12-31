@@ -1,6 +1,8 @@
 import type {ScopedBankBalanceTrend} from '@wisp/contracts';
 import type TestAgent from 'supertest/lib/agent';
 
+import {dateInTimeZone} from '@core/time/app-time-zone';
+
 import {
 	EXAMPLE_IBAN,
 	OTHER_EXAMPLE_IBAN,
@@ -217,6 +219,29 @@ describe('What a removed bank leaves of each kind of balance it sent', () => {
 		expect(await balancesOn(agent, ['2020-09-30'])).toEqual({'2020-09-30': '900.00'});
 	});
 
+	it.each(['Europe/Amsterdam', 'UTC', 'Pacific/Auckland'])(
+		'keeps the booked balance a sync without payments brings near midnight, for an owner in %s',
+		async (timeZone) => {
+			const {agent, ownerId, bankAccountId, sync, remove} = await connectedBank({iban: EXAMPLE_IBAN, timeZone});
+			await sync({...SUMMER, available: '880.00', pending: [['2020-09-30', '-20.00']]});
+			await sync({
+				on: '2020-10-02',
+				at: '2020-10-02T23:30:00Z',
+				brings: 'only balances',
+				available: '830.00',
+				booked: '850.00',
+			});
+			await remove().expect(204);
+			const other = await linkBankTo({id: ownerId, agent}, OTHER_EXAMPLE_IBAN);
+			await other.sync({on: '2020-10-10', booked: '0.00'});
+			const day = dateInTimeZone(new Date('2020-10-02T23:30:00Z'), timeZone);
+
+			await enterBalance(agent, bankAccountId, '700.00');
+
+			expect(await balancesOn(agent, [day, '2020-09-29'])).toEqual({[day]: '850.00', '2020-09-29': '900.00'});
+		},
+	);
+
 	it('counts a pending payment from before the bank’s first covered day on the day a file books it', async () => {
 		const {agent, bankAccountId} = await removedAfter({
 			on: '2020-09-30',
@@ -231,6 +256,33 @@ describe('What a removed bank leaves of each kind of balance it sent', () => {
 
 		expect(Number((await storedBankAccount(bankAccountId)).currentBalanceAmount)).toBe(885);
 		const expected = {'2020-10-01': '905.00', '2020-10-02': '885.00'};
+		expect(await balancesOn(agent, Object.keys(expected))).toEqual(expected);
+	});
+
+	it('leaves a pending payment that has only a value date out of today’s balance and the days before, once files book it', async () => {
+		const {agent, bankAccountId, sync, remove} = await connectedBank({iban: EXAMPLE_IBAN});
+		await sync({
+			...SUMMER,
+			pending: [
+				['2020-09-30', '-20.00'],
+				['2020-09-30', '-30.00'],
+			],
+		});
+		await bankingRepositories().transactionRows.update(
+			{bankAccountId, amount: '-20.00'},
+			{bookingDate: null, valueDate: '2020-09-30'},
+		);
+		await remove().expect(204);
+		await importFile(agent, fileWithRunningBalance(900, [['2020-10-01', 5]]));
+		const entries = [
+			{amount: '20.00', bookingDate: '2020-10-02', info: 'Example Shop'},
+			{amount: '30.00', bookingDate: '2020-10-03', info: 'Example Shop'},
+		];
+
+		await importFile(agent, Buffer.from(camt053([{iban: EXAMPLE_IBAN, entries}])));
+
+		expect(Number((await storedBankAccount(bankAccountId)).currentBalanceAmount)).toBe(875);
+		const expected = {'2020-10-02': '905.00', '2020-10-03': '875.00'};
 		expect(await balancesOn(agent, Object.keys(expected))).toEqual(expected);
 	});
 

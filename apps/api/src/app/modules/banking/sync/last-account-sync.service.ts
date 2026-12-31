@@ -1,7 +1,7 @@
 import {Injectable} from '@nestjs/common';
 import type {EntityManager} from 'typeorm';
 
-import {APP_TIME_ZONE, dateInAppTimeZone} from '@core/time/app-time-zone';
+import {APP_TIME_ZONE, dateInTimeZone} from '@core/time/app-time-zone';
 import {addDays, earlierDate, laterDate} from '@core/time/days';
 import type {Account} from '@modules/account/account.entity';
 
@@ -16,6 +16,12 @@ import {type RemovedBankPeriod, periodsWithPayments} from './removed-bank-period
 type PeriodBalance = {amount: string; day: string; type: string; booked: boolean};
 
 export type SyncedPeriod = {from: string; through: string; balances: PeriodBalance[]};
+
+export type ShownBalances = {
+	isInOwnCurrency: boolean;
+	booked: string | null;
+	broughtBy: 'the last sync with payments' | 'a sync without payments' | null;
+};
 
 type AccountSync = {through: string; balances: BankAccountBalance[]};
 
@@ -87,10 +93,10 @@ export class LastAccountSyncService {
 
 	async findShownBalances(
 		manager: EntityManager,
-		ownerId: Account['id'],
+		{id: ownerId, timeZone}: Pick<Account, 'id' | 'timeZone'>,
 		account: SyncedAccount & {coveredThrough: string | null},
 		shownOn: string | undefined,
-	): Promise<{isInOwnCurrency: boolean; booked: string | null; cameWithoutPayments: boolean}> {
+	): Promise<ShownBalances> {
 		const balances = await this.findNewestBalances(manager, ownerId, account.id);
 		const complete = account.coveredThrough
 			? await this.findBefore(manager, {
@@ -101,12 +107,12 @@ export class LastAccountSyncService {
 			: null;
 		const [last] = complete?.balances ?? [];
 		const [newest] = balances;
-		const observedOn = balances.map(({observedAt}) => dateInAppTimeZone(observedAt)).at(0);
-		const own = observedOn ? periodBalances({through: observedOn, balances}, account) : [];
+		const observedOn = balances.map(({observedAt}) => dateInTimeZone(observedAt, timeZone)).at(0);
+		const own = observedOn ? periodBalances({through: observedOn, balances}, account, timeZone) : [];
 		return {
 			isInOwnCurrency: selectPreferredBalance(balances)?.currency === account.currency,
 			booked: own.find(({booked, day}) => booked && day === shownOn)?.amount ?? null,
-			cameWithoutPayments: Boolean(last && newest && newest.bankSyncRunId !== last.bankSyncRunId),
+			broughtBy: last && newest ? broughtBy(newest, last) : null,
 		};
 	}
 
@@ -184,6 +190,10 @@ export class LastAccountSyncService {
 	}
 }
 
+function broughtBy(newest: BankAccountBalance, last: BankAccountBalance): ShownBalances['broughtBy'] {
+	return newest.bankSyncRunId === last.bankSyncRunId ? 'the last sync with payments' : 'a sync without payments';
+}
+
 function withKindOf<T extends Pick<BankAccount, 'currency' | 'currentBalanceType'>>(
 	sync: AccountSync | null,
 	account: T,
@@ -195,6 +205,7 @@ function withKindOf<T extends Pick<BankAccount, 'currency' | 'currentBalanceType
 function periodBalances(
 	{through, balances}: AccountSync,
 	{currency, currentBalanceType}: Pick<BankAccount, 'currency' | 'currentBalanceType'>,
+	timeZone: string = APP_TIME_ZONE,
 ): PeriodBalance[] {
 	const own = balances.filter((balance) => balance.currency === currency);
 	const booked = selectPreferredBalance(own.filter(countsOnlyBookedPayments));
@@ -204,7 +215,7 @@ function periodBalances(
 		balance
 			? {
 					amount: balance.amount,
-					day: balanceDay(balance, through),
+					day: balanceDay(balance, through, timeZone),
 					type: balance.balanceType,
 					booked: countsOnlyBookedPayments(balance),
 				}
@@ -250,10 +261,11 @@ export function balanceDay(
 		referenceDate,
 	}: Pick<BankAccountBalance, 'balanceType' | 'lastChangeDateTime' | 'referenceDate'>,
 	syncedThrough: string,
+	timeZone: string = APP_TIME_ZONE,
 ): string {
 	const moment = balanceMoment(balanceType);
 	if (moment === 'opening') return addDays(earlierDate(referenceDate ?? syncedThrough, syncedThrough), -1);
-	const changedOn = lastChangeDateTime && dateInAppTimeZone(lastChangeDateTime);
+	const changedOn = lastChangeDateTime && dateInTimeZone(lastChangeDateTime, timeZone);
 	const told = moment === 'closing' ? (referenceDate ?? changedOn) : (changedOn ?? referenceDate);
 	return earlierDate(told ?? syncedThrough, syncedThrough);
 }

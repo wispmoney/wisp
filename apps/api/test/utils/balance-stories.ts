@@ -114,7 +114,14 @@ export class BalanceStory {
 		const ofCurrentDay = ofDay === null ? null : {opening: ofDay, closing: ofDay, kind: 'booked' as const};
 		const removed = periodsOnceRemoved(
 			this.history,
-			{periods, ofCurrentDay, cameWithoutPayments: Boolean(balanceOnly ?? failed)},
+			{
+				periods,
+				ofCurrentDay,
+				broughtBy:
+					(balanceOnly ?? failed)
+						? ('a sync without payments' as const)
+						: ('the last sync with payments' as const),
+			},
 			instant(this.step),
 			this.storedPayments(),
 		);

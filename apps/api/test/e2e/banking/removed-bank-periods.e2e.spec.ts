@@ -90,7 +90,7 @@ describe('What a removed bank leaves on an account that is kept', () => {
 		return {agent, ownerId, first, second};
 	}
 
-	it.each<{name: string; syncs: Sync[]}>([
+	it.each<{name: string; timeZone?: string; syncs: Sync[]}>([
 		{
 			name: 'payments are missing in a break',
 			syncs: [
@@ -127,8 +127,16 @@ describe('What a removed bank leaves on an account that is kept', () => {
 				{...SEPTEMBER, booked: '520.00', available: {amount: '500.00', type: 'CLAV'}},
 			],
 		},
-	])('leaves every earlier balance and missing day as it was, when $name', async ({syncs}) => {
-		const {agent, sync, remove} = await connectedBank();
+		{
+			name: 'the owner’s next day had begun at the last sync',
+			timeZone: 'Pacific/Auckland',
+			syncs: [
+				{...MARCH, available: '480.00', booked: '500.00'},
+				{...SEPTEMBER, available: '780.00', booked: '800.00'},
+			],
+		},
+	])('leaves every earlier balance and missing day as it was, when $name', async ({timeZone, syncs}) => {
+		const {agent, sync, remove} = await connectedBank({timeZone});
 		for (const each of syncs) await sync(each);
 		const read = async () => ({
 			balances: await balancesOn(agent, ['2020-02-05', '2020-03-01', '2020-06-01', '2020-09-06', '2020-09-10']),
