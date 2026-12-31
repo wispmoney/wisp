@@ -120,7 +120,7 @@ export const places = ({undo, close, amount, category, tags}: Details, first: Lo
 export async function messageFit({message, title}: Details) {
   const [text, name] = [await boxOf(message), await boxOf(title.locator('span'))];
   const {sideways} = await scrollPlace(message);
-  return {sideways, coversName: text.y + text.height > name.y};
+  return {sideways, coversName: text.y + text.height - name.y >= 1};
 }
 
 export async function dropConnectionAfter(page: Page, url: string) {
