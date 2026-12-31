@@ -9,7 +9,7 @@ import {IsNull} from 'typeorm';
 
 import {dateInTimeZone} from '@core/time/app-time-zone';
 
-import {camt053, statementOf} from '../../fixtures/statement-file.fixture';
+import {EXAMPLE_IBAN, camt053, ofx, statementOf} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e} from '../../setup/e2e.setup';
 import {expectValidationMessage} from '../../utils/auth-utils';
 import {
@@ -44,6 +44,9 @@ describe('Imported account balances', () => {
 		return (trend.body as BankBalanceTrend).periods.map(({end, total}) => [end, total]);
 	}
 
+	const backdateEnteredBalance = (accountId: string, statedBalanceDate: string) =>
+		importTables().bankAccounts.update({id: accountId}, {statedBalanceDate});
+
 	it('goes on from a statement’s closing balance when a later file of that day brings a payment and its running balance', async () => {
 		const {agent} = await createOwner();
 		const statement = statementOf({
@@ -62,6 +65,54 @@ describe('Imported account balances', () => {
 
 		await removeImport(agent, later.body.id);
 		expect(await balanceFields(accountId)).toMatchObject({currentBalanceAmount: '870.00000000'});
+	});
+
+	it('takes the closing balance of a newer statement without an opening one over an older running balance of its day once it brings another payment', async () => {
+		const {agent} = await createOwner();
+		const {body} = await importFile(agent, fileWithRunningBalance(534, [['2026-03-04', -7]]));
+		const [{id: accountId}] = (body as BankImportSummary).accounts;
+		const statementWith = (payments: string[]) => ofx(EXAMPLE_IBAN, {payments, balanceOn: '2026-03-04'});
+
+		await importFile(agent, statementWith(['2026-03-04']));
+
+		expect(await balanceFields(accountId)).toMatchObject({currentBalanceAmount: '527.00000000'});
+
+		const later = await importFile(agent, statementWith(['2026-03-04', '2026-03-04']));
+
+		expect(later.body).toMatchObject({rowsAdded: 1});
+		expect(await balanceFields(accountId)).toMatchObject({currentBalanceAmount: '520.00000000'});
+		expect(await marchBalances(agent)).toContainEqual(['2026-03-04', '520.00']);
+
+		await removeImport(agent, later.body.id);
+		expect(await balanceFields(accountId)).toMatchObject({currentBalanceAmount: '527.00000000'});
+	});
+
+	it('counts an entered balance from its own day on when a statement ends that day and a later file brings a payment', async () => {
+		const {id: ownerId, agent} = await createOwner();
+		const statement = statementOf({
+			opens: ['2026-03-01', '950.00'],
+			closes: ['2026-03-10', '900.00'],
+			rows: [
+				['2026-03-05', '-30.00'],
+				['2026-03-10', '-20.00'],
+			],
+		});
+		const {body} = await importFile(agent, Buffer.from(camt053([statement])));
+		const [{id: accountId}] = (body as BankImportSummary).accounts;
+		await setBalance(agent, (await fileConnection(ownerId))!.id, accountId, '700.00').expect(200);
+		await backdateEnteredBalance(accountId, '2026-03-10');
+
+		await importFile(agent, exampleStatement([{amount: '-10.00', bookingDate: '2026-03-20'}]));
+
+		expect(await balanceFields(accountId)).toMatchObject({currentBalanceAmount: '690.00000000'});
+		const days = Object.fromEntries(await marchBalances(agent));
+		expect(days).toMatchObject({
+			'2026-03-05': '920.00',
+			'2026-03-09': '920.00',
+			'2026-03-10': '700.00',
+			'2026-03-19': '700.00',
+			'2026-03-20': '690.00',
+		});
 	});
 
 	it("gives an imported-files account the last closing balance its statements state, which the balance trend's history follows through the last day they cover", async () => {
@@ -187,9 +238,6 @@ describe('Imported account balances', () => {
 			accountsWithoutBalance: [],
 		});
 	});
-
-	const backdateEnteredBalance = (accountId: string, statedBalanceDate: string) =>
-		importTables().bankAccounts.update({id: accountId}, {statedBalanceDate});
 
 	it('moves an entered balance by exactly the rows booked after the day it was entered, until a statement dated after it states one', async () => {
 		const {id: ownerId, agent} = await createOwner();
