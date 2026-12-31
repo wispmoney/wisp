@@ -143,7 +143,7 @@ for (const {device, use} of [
       await bulk.save.click();
 
       await expect(notice(page).root).toContainText(
-        '2 transactions changed to Eating out. 2 similar transactions stay as they were, because your choices changed.',
+        '2 transactions changed to Eating out. 2 similar transactions stay as they were.',
       );
       for (const [index, category] of [
         'Eating out',

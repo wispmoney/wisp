@@ -30,6 +30,7 @@ import {
   BAKERY,
   BREAKDOWN_URL,
   FOLLOWED,
+  LIST_URL,
   MANUAL,
   NOW,
   REFUSED,
@@ -118,14 +119,28 @@ for (const {name, viewport} of [
       const [first, second, third] = ids;
       await expect(details.update).toHaveAccessibleName('Update 2 transactions');
       await categorizeElsewhere(page, third, 'HEALTH');
+      let failing = true;
+      await rateLimited(page, LIST_URL, {when: () => failing});
 
       await details.update.click();
 
-      await expect(details.message).toHaveText(
-        'Saved. 1 similar transaction stays as it was, because your choices changed.',
-      );
+      const saved = /^Saved\. 1 similar transaction stays as it was/;
+      await expect(details.message).toHaveText(saved);
+      await expect(details.message).toContainText("Couldn't refresh the rest.");
       await expect(details.category).toContainText('Groceries');
-      expect(await messageFit(details)).toEqual({sideways: 0, coversName: false});
+      await atLargeText(page, async () => {
+        for (const width of [320, 1000]) {
+          await page.setViewportSize({width, height: 844});
+          await animationsSettled(details.root);
+          expect(await messageFit(details), `at ${width}px`).toEqual({
+            sideways: 0,
+            coversName: false,
+          });
+        }
+      });
+      failing = false;
+      await details.button('Try again').click();
+      await expect(details.message).toHaveText('Saved. 1 similar transaction stays as it was.');
       expect(await stored(page, [first, second])).toEqual([MANUAL, UNCATEGORIZED]);
       await details.undo.click();
       await expect(details.root.getByRole('status')).toHaveText('Change undone');

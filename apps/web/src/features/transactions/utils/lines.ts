@@ -10,7 +10,7 @@ import {formatMoney} from '@/utils/money';
 export const transactionCount = (count: number) => countLabel(count, 'transaction');
 
 export const similarLeftAsIs = (count: number) =>
-  `${countLabel(count, 'similar transaction')} ${count === 1 ? 'stays as it was' : 'stay as they were'}, because your choices changed.`;
+  `${countLabel(count, 'similar transaction')} ${count === 1 ? 'stays as it was' : 'stay as they were'}.`;
 
 export function dayTitle(day: string, today: Date) {
   if (!day) return 'No date';
