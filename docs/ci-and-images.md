@@ -33,9 +33,9 @@ Before a push, `.github/scripts/check-changed.sh` runs both apps' lint and forma
 
 Playwright's own `--shard` deals out equal numbers of tests, so a shard with many slow WebKit tests takes far longer than the rest. `apps/web/scripts/shard-specs.ts` therefore gives each shard whole spec files, in all their browsers, by the seconds in `apps/web/test/spec-times.json`: the slowest file first, each to the shard with the least so far. Every shard works out the same plan from the commit, so a rerun gets the same files.
 
-- A new spec needs no entry: every spec under `apps/web/test` except the unit tests and the catalogue is planned, and one without a time counts as a typical one. A new folder still needs a project in `apps/web/playwright.config.ts`.
+- A new spec needs no entry: every spec under `apps/web/test` except the unit tests is planned, and one without a time counts as a typical one. A new folder still needs a project in `apps/web/playwright.config.ts`.
 - A file can't be cut, so one that takes longer than a shard's average has to be split.
-- The `catalogue` project keeps Playwright's `--shard`, in a run and a blob report of its own: its tests are in parallel mode, so Playwright can cut its files.
+- An API-only change leaves the catalogue out of the plan, so its shards stay even too.
 
 When the slowest shard takes over 20% longer than the average, measure again. Shard reports are kept for one day, so take a run from today with both apps' tests, ideally several (pass one `merged-<run>.json` each; the times are averaged). In `apps/web`:
 

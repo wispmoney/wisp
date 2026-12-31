@@ -21,10 +21,6 @@ const report = (homeSeconds: number, retrySeconds: number[] = []) => ({
         },
       ],
     },
-    {
-      title: 'catalogue/layers.spec.ts',
-      specs: [{tests: [{results: [{duration: 9000}]}]}],
-    },
   ],
 });
 

@@ -24,7 +24,8 @@ export function shardSpecs(
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [shard, total] = process.argv[2].split('/').map(Number);
+  const [share, ...leftOut] = process.argv.slice(2);
+  const [shard, total] = share.split('/').map(Number);
   const root = `${import.meta.dirname}/..`;
   const times = JSON.parse(readFileSync(`${root}/test/spec-times.json`, 'utf8')) as Record<
     string,
@@ -32,7 +33,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   >;
   const specs = globSync('test/**/*.spec.ts', {
     cwd: root,
-    exclude: ['test/unit/**', 'test/catalogue/**'],
+    exclude: ['test/unit', ...leftOut].map((folder) => `${folder}/**`),
   });
   console.log(shardSpecs(specs, times, total)[shard - 1].join('\n'));
 }

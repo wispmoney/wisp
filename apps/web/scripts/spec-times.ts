@@ -22,7 +22,7 @@ export function specTimes(reports: Report[]) {
   const runs = new Map<string, number[]>();
   for (const {suites} of reports) {
     // Playwright: a JSON report's top-level suites are files, titled with their paths.
-    for (const suite of suites.filter(({title}) => !title.startsWith('catalogue/'))) {
+    for (const suite of suites) {
       const spec = `test/${suite.title}`;
       runs.set(spec, [...(runs.get(spec) ?? []), secondsOf(suite)]);
     }
