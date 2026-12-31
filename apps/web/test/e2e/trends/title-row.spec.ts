@@ -150,7 +150,7 @@ test("a long title whose font comes late keeps its lines and moves nothing below
   const title = page.getByRole('heading', {level: 1, name: 'Housing and utilities'});
   const periods = categoryPeriods(page);
   const places = () => Promise.all([title, periods].map(boxOf));
-  let before: Awaited<ReturnType<typeof places>> = [];
+  let before: Awaited<ReturnType<typeof places>>;
   try {
     await page.goto('/trends/categories/HOUSING_AND_UTILITIES', {waitUntil: 'commit'});
     await expect(periods).toBeVisible();
@@ -176,7 +176,7 @@ test('a title whose font comes late takes it when nothing moves', async ({page, 
   const release = await holdRequests(page, '**/newsreader-latin-opsz-normal*');
   const title = page.getByRole('heading', {level: 1, name: 'Trends'});
   const tabs = page.getByRole('tablist', {name: 'Show'});
-  let start = 0;
+  let start: number;
   try {
     await page.goto('/trends', {waitUntil: 'commit'});
     await expect(page.getByRole('button', {name: /^Period, /})).toBeVisible();
