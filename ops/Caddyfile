@@ -2,6 +2,12 @@
 	servers {
 		protocols h1 h2
 	}
+	# ops/README.md, "Logs": no log keeps the code in an unsubscribe address.
+	log {
+		format filter {
+			request>uri regexp /unsubscribe/[^/?]+ /unsubscribe/REDACTED
+		}
+	}
 }
 
 (hsts) {

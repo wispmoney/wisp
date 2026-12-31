@@ -34,6 +34,7 @@ export const IMPORT_REMINDER_SUBJECT = 'Time to add your bank statement';
 const reminderError = WispError.family(IMPORT_REMINDER_ERROR_MESSAGES);
 const IMPORT_PATH = '/import';
 const REMINDER_OFF_PATH = '/reminder-off';
+const ONE_CLICK_PATH = '/api/import-reminders/unsubscribe';
 const SEND_FROM_HOUR = 9;
 const SEND_MINUTE = 5;
 const RECENT_IMPORT_DAYS = 14;
@@ -284,6 +285,7 @@ export class ImportReminderService implements OnModuleInit {
 			to: row.email,
 			subject: IMPORT_REMINDER_SUBJECT,
 			template: 'import-reminder',
+			unsubscribe: {url: createWebUrl(`${ONE_CLICK_PATH}/${row.token}`, webBaseUrl)},
 			context: {
 				subject: IMPORT_REMINDER_SUBJECT,
 				account: accountName(row),

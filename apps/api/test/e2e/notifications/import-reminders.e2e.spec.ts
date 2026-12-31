@@ -17,7 +17,7 @@ import {
 import {IMPORT_REMINDER_SUBJECT} from '@modules/import-reminders/import-reminder.service';
 
 import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053} from '../../fixtures/statement-file.fixture';
-import {enableFileImportE2e, getApp, webOrigin} from '../../setup/e2e.setup';
+import {enableFileImportE2e, getApp, webOrigin, withRequestLimitsE2e} from '../../setup/e2e.setup';
 import {expectInvalidField, uniqueEmail} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 import {importFile} from '../../utils/import-utils';
@@ -262,4 +262,44 @@ Turn off this reminder ( ${turnOffUrl} ) Wisp's official addresses ( ${webOrigin
 		expect(await reminderOf(owner.agent, otherAccount)).toMatchObject({day: 5});
 		expect(await runAt(at('2027-03-05'), email)).toHaveLength(3);
 	}, 30_000);
+
+	it("turns the reminder off from the mail app's own unsubscribe button, whose request carries no login or origin", async () => {
+		await EmailUtils.clearEmails(MAILPIT_API_URL);
+		const owner = await ownerWithTwoAccounts();
+		await owner.agent.put(`/import-reminders/${owner.first}`).send({day: 5}).expect(200);
+		await owner.agent.put(`/import-reminders/${owner.second}`).send({day: 6}).expect(200);
+		const [email] = await runAt(at('2027-02-05'), owner.credentials.email);
+		const headers = await EmailUtils.headersOf(email, MAILPIT_API_URL);
+		expect(headers).toMatchObject({
+			'List-Unsubscribe-Post': ['List-Unsubscribe=One-Click'],
+			'Auto-Submitted': ['auto-generated'],
+			'X-Auto-Response-Suppress': ['OOF, AutoReply'],
+		});
+		const [, path] = headers['List-Unsubscribe'][0].match(
+			new RegExp(`^<${webOrigin()}/api(/import-reminders/unsubscribe/[A-Za-z0-9_-]{43})>$`),
+		)!;
+		const oneClick = (to: string) => request(httpServer).post(to).type('form').send('List-Unsubscribe=One-Click');
+
+		await request(httpServer).get(path).expect(404);
+		await oneClick(`/import-reminders/unsubscribe/${'A'.repeat(43)}`).expect(404);
+		expectInvalidField(await oneClick('/import-reminders/unsubscribe/not-a-code').expect(400), 'token');
+		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({day: 5});
+
+		const answer = await oneClick(path).expect(204);
+		expect(answer.headers['set-cookie']).toBeUndefined();
+		await oneClick(path).expect(204);
+		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({day: null});
+		expect(await reminderOf(owner.agent, owner.second)).toMatchObject({day: 6});
+	}, 30_000);
+
+	it(
+		'takes 300 one-click requests a minute from one mail provider address, then refuses',
+		() =>
+			withRequestLimitsE2e(async () => {
+				const oneClick = () => request(httpServer).post(`/import-reminders/unsubscribe/${'A'.repeat(43)}`);
+				for (let sent = 0; sent < 300; sent++) await oneClick().expect(404);
+				await oneClick().expect(429);
+			}),
+		30_000,
+	);
 });

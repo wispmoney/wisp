@@ -13,6 +13,7 @@ import {UuidPipe} from '@core/validation/uuid.pipe';
 import {ZodValidationPipe} from '@core/validation/zod-validation.pipe';
 import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
+import {MailProviderPost} from '@modules/auth/decorators/mail-provider-post.decorator';
 import {Public} from '@modules/auth/decorators/public.decorator';
 
 import {ImportReminderService} from '../import-reminder.service';
@@ -43,5 +44,16 @@ export class ImportReminderController {
 		@Body(new ZodValidationPipe(importReminderUnsubscribeSchema)) dto: ImportReminderUnsubscribe,
 	): Promise<void> {
 		await this.importReminderService.unsubscribe(dto.token);
+	}
+
+	@Public()
+	@MailProviderPost()
+	@Post('unsubscribe/:token')
+	@HttpCode(204)
+	@Throttle({default: {limit: 300, ttl: minutes(1)}})
+	async unsubscribeFromMailApp(
+		@Param(new ZodValidationPipe(importReminderUnsubscribeSchema)) {token}: ImportReminderUnsubscribe,
+	): Promise<void> {
+		await this.importReminderService.unsubscribe(token);
 	}
 }

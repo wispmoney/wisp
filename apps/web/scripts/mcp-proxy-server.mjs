@@ -35,6 +35,10 @@ const server = createServer((request, response) => {
     });
     return;
   }
+  if (request.method === 'POST' && request.url.startsWith('/import-reminders/unsubscribe/')) {
+    response.writeHead(204).end();
+    return;
+  }
   let body = '';
   request.on('data', (chunk) => (body += chunk));
   request.on('end', () => {
