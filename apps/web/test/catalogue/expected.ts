@@ -3436,8 +3436,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'link-button-content', both: {paddingLeft: 24, paddingRight: 24}},
     {
       sample: 'link-button-ink',
-      both: {height: 48, paddingLeft: 24, paddingRight: 24, borderRadius: '999px'},
-      wide: {height: 40, borderRadius: '8px'},
+      both: {width: 161.2, height: 48, paddingLeft: 24, paddingRight: 24, borderRadius: '999px'},
+      wide: {width: 157.9, height: 40, borderRadius: '8px'},
       ...paints(paint('backgroundColor', INK), paint('color', PAPER)),
     },
     {

@@ -840,7 +840,7 @@ function LinkRows() {
             Back to Home
           </ButtonLink>
         </div>
-        <div className='flex flex-wrap items-center justify-center gap-2 pt-6'>
+        <div className='pt-6'>
           <ButtonLink
             data-sample='link-button-ink'
             tone='ink'
@@ -850,6 +850,8 @@ function LinkRows() {
           >
             Sign up free
           </ButtonLink>
+        </div>
+        <div className='pt-6'>
           <ButtonLink
             data-sample='link-button-compact'
             tone='ink'
