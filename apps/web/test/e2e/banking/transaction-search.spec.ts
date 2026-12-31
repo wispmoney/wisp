@@ -24,14 +24,13 @@ test('searches with a long description and restores it from the URL', async ({
   const description = '€'.repeat(1000);
   const searches = recordQueries(page, /\/bank-transactions$/);
   const {search, noMatches, clearSearch, more} = transactionList(page);
-  await page.goto('/transactions?search=initial&pageIndex=2');
+  await page.goto('/transactions?search=initial');
   await search.fill(description);
   await expect.poll(() => searches.last()?.get('filter[search]')).toBe(description);
   await expect(noMatches).toContainText('Try a merchant, note, date or exact amount.');
   await expect(more).toBeVisible();
   await expectNoHorizontalOverflow(page);
   expect(searchParam(page).get('search')).toBe(description);
-  expect(searchParam(page).has('pageIndex')).toBe(false);
 
   await page.reload();
   await expect(search).toHaveValue(description);

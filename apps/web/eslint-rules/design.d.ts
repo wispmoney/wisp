@@ -8,6 +8,7 @@ declare const plugin: {
     values: Rule.RuleModule;
     restyle: Rule.RuleModule;
     scrollers: Rule.RuleModule;
+    themes: Rule.RuleModule;
   };
 };
 export default plugin;

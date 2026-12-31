@@ -23,13 +23,7 @@ export function BankMarkOf({bank}: {bank: ConnectingBank | null}) {
   const listed = supportedBanks?.find(
     ({name, country}) => name === bank?.name && country === bank.country,
   );
-  return (
-    <BankMark
-      size='way'
-      name={bank?.name ?? null}
-      artwork={listed && {logo: listed.logo, logoUrl: listed.logoUrl}}
-    />
-  );
+  return <BankMark size='way' name={bank?.name ?? null} artwork={listed} />;
 }
 
 export function Joined({bank}: {bank: ConnectingBank | null}) {

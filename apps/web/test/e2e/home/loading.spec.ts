@@ -1,5 +1,5 @@
 import type {Page, Request} from '@playwright/test';
-import type {BankConnectionAspsp, ErrorResponse} from '@wisp/contracts';
+import type {ErrorResponse} from '@wisp/contracts';
 
 import {HOME_NOW, paid, standingOutHome, waitingToCategorize} from '../../data/home-bank-data.data';
 import {WIDE_LOGO} from '../../data/home-history.data';
@@ -11,10 +11,10 @@ import {
   errorReply,
   fulfillJson,
   holdRequests,
-  mockApi,
   rateLimited,
   staggerHome,
 } from '../../utils/api-mocks';
+import {mockBankLogos} from '../../utils/bank-connections';
 import {nextFrames} from '../../utils/bank-refresh';
 import {boxOf, expectLoaded, layoutShifts, setTextSize, visibleText} from '../../utils/layout';
 import {movedPlaces, placedOn, recordPlaces} from '../../utils/placed';
@@ -135,9 +135,7 @@ for (const {width, text} of [
         },
       ],
     });
-    await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', [
-      {name: 'ING', country: 'NL', logoUrl: WIDE_LOGO},
-    ]);
+    await mockBankLogos(page, [{name: 'ING', country: 'NL', logoUrl: WIDE_LOGO}]);
     await page.setViewportSize({width, height: width > 500 ? 900 : 844});
     await recordShifts(page);
     await setTextSize(page, text);

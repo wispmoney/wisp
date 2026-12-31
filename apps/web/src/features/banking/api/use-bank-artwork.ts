@@ -10,7 +10,7 @@ import {useGetSupportedBanks} from './use-get-supported-banks';
 export type BankArtworkLookup = (
   name: string | null,
   connection?: BankConnection | null,
-) => Pick<BankConnectionAspsp, 'logo' | 'logoUrl'> | undefined;
+) => Pick<BankConnectionAspsp, 'logo'> | undefined;
 
 export function useBankArtwork(names: readonly (string | null)[]) {
   const logos: BankLogos = useBankLogos(true);
@@ -26,8 +26,7 @@ export function useBankArtwork(names: readonly (string | null)[]) {
     const connection = given && !isFileConnection(given) ? given : syncedNamed(name);
     if (connection) return logos[bankLogoKey(connection.aspspName, connection.aspspCountry)];
     const listed = listedBankNamed(name);
-    const match = listed && supportedBanks ? catalogMatch(listed, supportedBanks) : undefined;
-    return match && {logo: match.logo, logoUrl: match.logoUrl};
+    return listed && supportedBanks ? catalogMatch(listed, supportedBanks) : undefined;
   };
   return artwork;
 }

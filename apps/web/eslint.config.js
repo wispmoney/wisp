@@ -222,6 +222,18 @@ export const MAY_SCROLL_BY_THEMSELVES = {
   'shows a part inside a stand-in for the page': ['src/catalogue/**'],
 };
 
+const PICTURE_FOR_EACH_THEME = {
+  'the logo is a drawing with its own colours, the same size in both themes': [
+    'src/components/core/wordmark.tsx',
+    'src/components/core/brand-symbol.tsx',
+  ],
+};
+const READS_THE_THEME = {
+  'the setting shows which theme is chosen': [
+    'src/features/settings/components/theme-switcher.tsx',
+  ],
+};
+
 export default [
   ...compat.config({
     env: {browser: true, es2020: true},
@@ -291,6 +303,17 @@ export default [
     ignores: Object.values(MAY_SCROLL_BY_THEMSELVES).flat(),
     plugins: {design},
     rules: {'design/scrollers': 'error'},
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: Object.values(PICTURE_FOR_EACH_THEME).flat(),
+    plugins: {design},
+    rules: {'design/themes': 'error'},
+  },
+  {
+    files: Object.values(READS_THE_THEME).flat(),
+    plugins: {design},
+    rules: {'design/themes': ['error', {mayReadTheme: true}]},
   },
   {
     files: ['src/**/*.tsx'],

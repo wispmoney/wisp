@@ -1,6 +1,5 @@
 import type {Page} from '@playwright/test';
 import type {
-  BankLogo,
   TestBankAccountInput,
   TestBankDataRequest,
   TestBankDataResponse,
@@ -11,7 +10,7 @@ import {format, subDays} from 'date-fns';
 import {shortDate} from '../../../src/features/banking/utils/account-freshness';
 import {API_URL, APP_ORIGIN_HEADERS, accountsPage, addDataPage, expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {fulfillError, holdRequests, mockApi, mockBankRefresh} from '../../utils/api-mocks';
+import {fulfillError, holdRequests, mockBankRefresh} from '../../utils/api-mocks';
 import {mockBankLogos} from '../../utils/bank-connections';
 import {expectEscapeClears} from '../../utils/keyboard';
 import {
@@ -54,7 +53,6 @@ async function importedAccounts(page: Page, bankData: BankData, otherOld: string
     {name: 'ING', country: 'NL', logoUrl: ING_LOGO_URL},
     {name: BANK, country: 'NL', logoUrl: LOGO_URL},
   ]);
-  await mockApi<BankLogo>(page, `${API_URL}/bank-connections/aspsps/logos/**`, {url: LOGO_URL});
   await bankData({
     bankName: BANK,
     syncedAt: new Date(Date.now() - 150 * 60_000).toISOString(),
