@@ -27,6 +27,7 @@ const BANKS = finderBanks({
     GB: ['Mockbank of London'],
   },
   logoOf: (country, name) => (name === 'Mockbank' ? `/${country}.png` : undefined),
+  pictureOf: (logo) => logo,
   isLogoRemoved: () => false,
 });
 const named = (name: string) => BANKS.filter((bank) => bank.name === name);
@@ -78,6 +79,7 @@ test('without the sync list only the known banks are left, with no word on bank 
     known: [known('example', 'Example', 'NL')],
     syncList: {},
     logoOf: () => undefined,
+    pictureOf: (logo) => logo,
     isLogoRemoved: () => false,
   });
   expect(banks).toEqual([{name: 'Example', country: 'NL', guide: 'example', also: 'example'}]);
@@ -135,6 +137,12 @@ test('a typed country code means that country, not one whose name starts with it
     {code: 'LU', name: 'Luxembourg', own: []},
   ];
   const ready = toFind([{name: 'Moluna DK', country: null, listed: ['DK']}], countries);
+  const bank = (name: string, country: string) => ({name, country, guide: name});
+  const local = toFind([bank('Aarbank', 'DK'), bank('Zeitbank', 'DE')], countries);
+  expect(findBanks(local, {query: 'de', country: null}).map((one) => one.bank.name)).toEqual([
+    'Zeitbank',
+    'Aarbank',
+  ]);
   for (const [query, isListed] of [
     ['moluna', true],
     ['moluna dk', true],
@@ -147,14 +155,22 @@ test('a typed country code means that country, not one whose name starts with it
     expect(findBanks(ready, {query, country: null})[0]?.isListed, query).toBe(isListed);
 });
 
-test('a removed logo is gone under every name the bank has here or at the provider', () => {
+test('a removed logo is gone under every name the bank has here or at the provider, and wherever its picture is used', () => {
   for (const removed of ['Example', 'example (also old example)', 'Example Bank N.V.']) {
-    const [bank] = finderBanks({
+    const banks = finderBanks({
       known: [known('example', 'Example (also Old Example)', 'NL')],
-      syncList: {NL: ['EXAMPLE Bank N.V.']},
-      logoOf: () => '/logo.png',
+      syncList: {NL: ['EXAMPLE Bank N.V.', 'Mockbank'], AT: ['Former Name']},
+      logoOf: (country, name) => `/${country}/${name}.png`,
+      pictureOf: (logo) => (logo.includes('Mockbank') ? 'mock' : 'example'),
       isLogoRemoved: (name) => isLogoRemoved(name, [removed]),
     });
-    expect(bank?.logo, removed).toBeUndefined();
+    expect(
+      banks.map(({name, logo}) => [name, logo]),
+      removed,
+    ).toEqual([
+      ['Example (also Old Example)', undefined],
+      ['Mockbank', '/NL/Mockbank.png'],
+      ['Former Name', undefined],
+    ]);
   }
 });

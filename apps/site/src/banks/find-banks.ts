@@ -52,8 +52,9 @@ const isAnyCountry = ({bank}: Ready, country: string) =>
 function closeness({name, country, code}: Ready, query: string) {
   if (name === query) return 0;
   if (name.startsWith(query)) return 1;
-  if (code === query || ` ${country}`.includes(` ${query}`)) return 2;
-  return ` ${name}`.includes(` ${query}`) ? 3 : 4;
+  if (code === query) return 2;
+  if (` ${country}`.includes(` ${query}`)) return 3;
+  return ` ${name}`.includes(` ${query}`) ? 4 : 5;
 }
 
 const hasWord = ({text, code}: Ready, word: string) => text.includes(word) || code === word;
@@ -78,7 +79,7 @@ function placesOf(one: Ready, words: string[], places: readonly Place[]) {
 export function findBanks({banks, places}: FinderList, {query, country}: Asked): Found[] {
   const asked = folded(query.trim());
   const words = asked.split(/\s+/);
-  const levels: Found[][] = [[], [], [], [], []];
+  const levels: Found[][] = [[], [], [], [], [], []];
   for (const one of banks) {
     if (country !== null && !isAnyCountry(one, country)) continue;
     const typed = placesOf(one, words, places);

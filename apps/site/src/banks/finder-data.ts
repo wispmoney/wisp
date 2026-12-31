@@ -1,5 +1,6 @@
 import {BANK_LIST} from '@wisp/contracts';
 import {SYNC_LIST_SHOWN} from 'astro:env/server';
+import {createHash} from 'node:crypto';
 import {existsSync, readFileSync, readdirSync} from 'node:fs';
 import path from 'node:path';
 
@@ -18,10 +19,18 @@ function logoOf(country: string, name: string) {
   return file && `/guides/logos/${file}`;
 }
 
+const nameInFolder = (address: string) => address.replace('/guides/logos/', '');
+export const readLogo = (file: string) => readFileSync(`${FOLDER}/${file}`);
+const pictureOf = (address: string) =>
+  createHash('sha256')
+    .update(readLogo(nameInFolder(address)))
+    .digest('hex');
+
 export const FINDER_BANKS = finderBanks({
   known: BANK_LIST,
   syncList: SYNC_LIST_SHOWN ? syncList : {},
   logoOf,
+  pictureOf,
   isLogoRemoved: (name) => isLogoRemoved(name, removedLogos),
 });
 
@@ -38,6 +47,5 @@ export const FINDER_EXAMPLES = EXAMPLES.flatMap(
 export const logoOfTested = (id: string) => FINDER_BANKS.find(({guide}) => guide === id)?.logo;
 
 export const SHOWN_LOGOS = [...new Set(FINDER_BANKS.flatMap(({logo}) => logo ?? []))].map(
-  (address) => address.replace('/guides/logos/', ''),
+  nameInFolder,
 );
-export const readLogo = (file: string) => readFileSync(`${FOLDER}/${file}`);

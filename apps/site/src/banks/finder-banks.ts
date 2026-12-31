@@ -33,22 +33,42 @@ type Sources = {
   known: readonly KnownBank[];
   syncList: SyncList;
   logoOf: (country: string, name: string) => string | undefined;
+  pictureOf: (logo: string) => string;
   isLogoRemoved: (name: string) => boolean;
 };
 
-export function finderBanks({known, syncList, logoOf, isLogoRemoved}: Sources): FinderBank[] {
+export function finderBanks({
+  known,
+  syncList,
+  logoOf,
+  pictureOf,
+  isLogoRemoved,
+}: Sources): FinderBank[] {
   const shown = known.filter(({country}) => !isLeftOut(country));
-  const listed = Object.entries(syncList)
+  const all = Object.entries(syncList)
     .filter(([country]) => !isLeftOut(country))
     .flatMap(([country, names]) =>
       names.map((name): Listed => ({
         name,
         country,
-        logo: isLogoRemoved(name) ? undefined : logoOf(country, name),
+        logo: logoOf(country, name),
       })),
     );
   const isIn = (bank: KnownBank, entry: Listed) =>
     bank.country === null || bank.country === entry.country;
+  const withoutLogo = shown.filter((bank) => [bank.name, ...namesOf(bank)].some(isLogoRemoved));
+  const removedPictures = new Set(
+    all
+      .filter(
+        (entry) =>
+          isLogoRemoved(entry.name) ||
+          withoutLogo.some((bank) => isIn(bank, entry) && isSameBank(bank, entry.name)),
+      )
+      .flatMap(({logo}) => (logo ? pictureOf(logo) : [])),
+  );
+  const listed = all.map((entry) =>
+    entry.logo && removedPictures.has(pictureOf(entry.logo)) ? {...entry, logo: undefined} : entry,
+  );
   const itself = (bank: KnownBank) =>
     listed.filter((entry) => isIn(bank, entry) && isSameBank(bank, entry.name));
   const claimed = new Set(shown.flatMap(itself));
@@ -60,9 +80,7 @@ export function finderBanks({known, syncList, logoOf, isLogoRemoved}: Sources): 
     const names = new Set([...namesOf(bank), ...own.map(({name}) => name)]);
     names.delete(bank.name);
     names.delete(bankShortName(bank));
-    const logo = [bank.name, ...namesOf(bank)].some(isLogoRemoved)
-      ? undefined
-      : own.find((entry) => entry.logo)?.logo;
+    const logo = own.find((entry) => entry.logo)?.logo;
     return {
       name: bank.name,
       country: bank.country,
