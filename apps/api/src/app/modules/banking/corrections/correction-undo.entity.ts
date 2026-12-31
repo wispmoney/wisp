@@ -25,6 +25,9 @@ export class CorrectionUndo {
 	@Column({type: 'integer', default: 0})
 	changed: number;
 
+	@Column({type: 'integer', default: 0})
+	leftAsIs: number;
+
 	@Column({type: 'integer', nullable: true})
 	restored: number | null;
 

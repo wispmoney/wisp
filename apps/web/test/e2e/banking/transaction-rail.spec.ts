@@ -190,7 +190,7 @@ test('a category chosen for an uncategorized row in the rail, with its similar t
       id: ids[1],
       body: {
         category: 'GROCERIES',
-        applyToTransactionIds: [ids[4]],
+        followUps: [{transactionId: ids[4], category: 'GROCERIES'}],
         saveId: expect.any(String) as unknown,
       },
     },
@@ -741,7 +741,7 @@ test.describe('on a touch phone', () => {
       {
         transactionIds: [last],
         category: 'GROCERIES',
-        scope: 'SELECTED',
+        followUps: [],
         saveId: expect.any(String) as unknown,
       },
     ]);

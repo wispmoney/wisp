@@ -1,5 +1,5 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
-import type {BankTransactionUndoReference} from '@wisp/contracts';
+import type {BankTransactionBulkCategoryResult} from '@wisp/contracts';
 import {useEffect, useRef, useState} from 'react';
 
 import {notice} from '@/components/core/notice';
@@ -25,7 +25,7 @@ import {type BulkEdit, bulkOutcome, bulkRequest} from '../utils/bulk-edits';
 import {correctionFailure} from '../utils/details';
 import {UNDO_LAST_BULK_EDIT, useUndoBulkEdit} from './use-undo-bulk-edit';
 
-type BulkAnswer = {updated: number} & BankTransactionUndoReference;
+type BulkAnswer = BankTransactionBulkCategoryResult;
 
 export type BulkSave = ReturnType<typeof useBulkEdit>;
 
@@ -83,8 +83,8 @@ export function useBulkEdit({isSheetOpen, onSaved}: {isSheetOpen: boolean; onSav
     setFailed(false);
     setSending(edit);
     try {
-      const {updated, ...saved} = await sent;
-      const text = bulkOutcome(edit, updated);
+      const {updated, leftAsIs = 0, ...saved} = await sent;
+      const text = bulkOutcome(edit, updated, leftAsIs);
       const reference = undoReference(saved, updated);
       if (reference) {
         const undoable: UndoableBulkEdit = {
