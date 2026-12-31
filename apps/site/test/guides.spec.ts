@@ -150,9 +150,10 @@ test('every tested bank has a guide with its own title and all its steps, and no
       expect(text, bank.id).toContain(words);
     expect(text.includes('menu may differ'), bank.id).toBe(bank.exportSteps.unconfirmed === true);
     expect(text, bank.id).not.toContain('[object');
-    expect(/href="\/guides#finder"[^>]*>See whether your bank is listed</.test(text), bank.id).toBe(
-      project.name !== 'unlisted',
-    );
+    expect(
+      /href="\/guides#finder"[^>]*>(<[^>]*>)*See whether your bank is listed</.test(text),
+      bank.id,
+    ).toBe(project.name !== 'unlisted');
     titles.add(/<title>(.*?)<\/title>/.exec(text)![1]!);
   }
   expect(titles.size).toBe(TESTED.length);
