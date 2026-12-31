@@ -18,6 +18,7 @@ import {PersonalAccessTokenService} from '@core/personal-access-token/personal-a
 import {isTokenRequest} from '@core/personal-access-token/token-request';
 import {Account} from '@modules/account/account.entity';
 
+import {MAIL_PROVIDER_POST_KEY} from '../decorators/mail-provider-post.decorator';
 import {MCP_TOKEN_ONLY_KEY} from '../decorators/mcp-token-only.decorator';
 import {IS_PUBLIC_KEY} from '../decorators/public.decorator';
 import {SKIP_EMAIL_VERIFICATION_KEY} from '../decorators/skip-email-verification.decorator';
@@ -52,7 +53,8 @@ export class AuthGuard implements CanActivate {
 		if (mcpTokenOnly) throw tokenRefused();
 		const isPublic = this.flag(context, IS_PUBLIC_KEY);
 		if (isPublic) {
-			if (!SAFE_METHODS.has(request.method)) {
+			// apps/api/docs/auth-and-sessions.md, "Origin checks": a mail provider's post carries neither the web origin nor JSON.
+			if (!SAFE_METHODS.has(request.method) && !this.flag(context, MAIL_PROVIDER_POST_KEY)) {
 				this.assertWebOrigin(request);
 				// apps/api/docs/auth-and-sessions.md, "Origin checks": public writes need a JSON body, which forms can't send.
 				if (!request.is('application/json')) throw new UnsupportedMediaTypeException();
