@@ -1,11 +1,10 @@
 ---
 import {
-  AI_IN_PRIVACY,
   HELP_WITH_LOGIN,
-  PRIVACY,
   REPORT_A_PROBLEM,
   SECURITY_POLICY,
   SOURCE_CODE,
+  inPrivacyNotice,
   sourceFile,
 } from '../addresses';
 import LinkRows from '../components/link-rows.astro';
@@ -15,7 +14,7 @@ import Reading from '../layouts/reading.astro';
 
 <Reading
   title='Security'
-  description='Where Wisp keeps your data, how it is protected, what the AI service gets and how to report a problem.'
+  description='Where Wisp keeps your data, how Wisp protects it, what the AI service gets and how to report a problem.'
 >
   <p>
     Wisp can read your balances and transactions. It can't make a payment or move money. The links
@@ -32,30 +31,59 @@ import Reading from '../layouts/reading.astro';
 
   <h2>Where your data is kept</h2>
   <p>
-    Wisp runs at Hetzner, a German hosting company, and your data is stored there, in the EU. The AI
+    Wisp runs at Hetzner, a German hosting company, and stores your data there, in the EU. The AI
     service that sorts transactions works partly in the United States.
   </p>
+  <ProofLinks
+    links={[{name: 'Who else receives data', ...inPrivacyNotice('who-else-receives-data')}]}
+  />
+
   <p>
-    Every connection to Wisp is encrypted. The access your bank gives Wisp and the secret behind
-    two-factor authentication are encrypted before they are stored.
-  </p>
-  <p>
-    A backup is made every 6 hours, encrypted, and sent to separate storage in Finland. Backups are
-    deleted within 45 days. Once a month, a test restores the newest one to check that it works.
-  </p>
-  <p>
-    Each account can reach only its own data. An automated test asks for one account's data from
-    another account and expects a refusal every time.
+    Every connection to Wisp is encrypted. Wisp also encrypts the access your bank gives it and the
+    secret behind two-factor authentication before it stores them.
   </p>
   <ProofLinks
     links={[
-      {name: 'Privacy notice', ...PRIVACY},
-      {name: 'Encrypted connections', href: sourceFile('ops/Caddyfile')},
+      {name: 'Encrypted connections', href: sourceFile('ops/README.md#public-entry')},
       {
-        name: 'Encryption of stored access',
-        href: sourceFile('apps/api/src/app/core/crypto/aes-256-gcm.ts'),
+        name: 'Encryption of bank access',
+        href: sourceFile(
+          'apps/api/src/app/modules/banking/connections/banking-encryption.service.ts',
+        ),
       },
+      {
+        name: 'Where Wisp stores bank access',
+        href: sourceFile(
+          'apps/api/src/app/modules/banking/connections/bank-authorization.service.ts',
+        ),
+      },
+      {
+        name: 'Encryption of the two-factor secret',
+        href: sourceFile('apps/api/src/app/modules/account/two-factor.service.ts'),
+      },
+    ]}
+  />
+
+  <p>
+    Wisp makes a backup every 6 hours, encrypts it and sends it to separate storage in Finland. It
+    deletes backups within 45 days. Once a month, a test restores the newest one to check that it
+    works.
+  </p>
+  <ProofLinks
+    links={[
       {name: 'Backups', href: sourceFile('ops/README.md#backups')},
+      {name: 'Backup times', href: sourceFile('ops/systemd/wisp-backup.timer')},
+      {name: 'How long backups stay', ...inPrivacyNotice('how-long-data-stays')},
+      {name: 'Restore test', href: sourceFile('ops/README.md#restore-drill')},
+    ]}
+  />
+
+  <p>
+    Each account can reach only its own data. An automated test asks for one account's data from
+    another account and checks that none of it comes back.
+  </p>
+  <ProofLinks
+    links={[
       {
         name: 'Test between accounts',
         href: sourceFile('apps/api/test/e2e/security/cross-account.e2e.spec.ts'),
@@ -65,14 +93,39 @@ import Reading from '../layouts/reading.astro';
 
   <h2>Login and sessions</h2>
   <p>
-    Passwords, access tokens and backup codes are stored in a form that can't be turned back into
+    Wisp stores passwords, access tokens and backup codes in a form that can't be turned back into
     the original.
   </p>
+  <ProofLinks
+    links={[
+      {name: 'Passwords', href: sourceFile('apps/api/src/app/modules/account/account.service.ts')},
+      {
+        name: 'Access tokens',
+        href: sourceFile(
+          'apps/api/src/app/core/personal-access-token/personal-access-token.service.ts',
+        ),
+      },
+      {
+        name: 'Backup codes',
+        href: sourceFile('apps/api/src/app/modules/account/two-factor.service.ts'),
+      },
+    ]}
+  />
+
   <p>
     You can turn on two-factor authentication. Login then also asks for a code from an authenticator
     app. Wisp asks for your password again, and for that code, before you change your email address
     or password, create an access token, export all data or delete your Wisp account.
   </p>
+  <ProofLinks
+    links={[
+      {
+        name: 'Test of two-factor authentication',
+        href: sourceFile('apps/api/test/e2e/auth/two-factor.e2e.spec.ts'),
+      },
+    ]}
+  />
+
   <p>
     A session ends 30 days after its last use. In Login and security you see every device that is
     logged in, and can log it out. Changing your password logs out your other devices, and your
@@ -80,9 +133,14 @@ import Reading from '../layouts/reading.astro';
   </p>
   <ProofLinks
     links={[
+      {name: 'How long sessions stay', ...inPrivacyNotice('how-long-data-stays')},
       {
-        name: 'How login and sessions work',
-        href: sourceFile('apps/api/docs/auth-and-sessions.md'),
+        name: 'Test of the device list',
+        href: sourceFile('apps/api/test/e2e/auth/sessions.e2e.spec.ts'),
+      },
+      {
+        name: 'Test of a password change',
+        href: sourceFile('apps/api/test/e2e/auth/change-password.e2e.spec.ts'),
       },
       {name: 'If someone else may have logged in', ...HELP_WITH_LOGIN},
     ]}
@@ -90,22 +148,43 @@ import Reading from '../layouts/reading.astro';
 
   <h2>What the AI service gets</h2>
   <p>
-    To sort your transactions into categories, Wisp sends each new one's date, amount, currency and
-    text to an AI service. The other party's name and your bank's name and country go with it. So do
-    the categories you chose for that merchant before and earlier payments to the same payee. Email
-    addresses, web addresses, IBANs, phone numbers and card numbers are removed from the text first.
-    The AI service may not train its models on what it gets.
+    To sort your transactions into categories, Wisp sends each new one's date, amount, currency,
+    kind and text to an AI service. The other party's name, the place if your bank gives it, and
+    your bank's name and country go with it. So do earlier payments to the same payee or a similar
+    merchant, with their categories.
   </p>
   <p>
-    You can turn this off in Preferences. Finding merchants and reading the columns of unknown files
-    keep using the AI service.
+    Wisp first removes email addresses, IBANs and full card numbers from the text, and cuts a web
+    address down to the name of the site. It also removes phone numbers it recognizes, but some ways
+    of writing them get through. A person's name in the text is sent with it.
   </p>
   <ProofLinks
     links={[
-      {name: 'Everything the AI service gets', ...AI_IN_PRIVACY},
       {
-        name: 'How the text is cleaned',
-        href: sourceFile('apps/api/docs/categorization.md#input-privacy'),
+        name: 'What is sent',
+        href: sourceFile(
+          'apps/api/src/app/modules/banking/categorization/bank-transaction-categorization-input.schema.ts',
+        ),
+      },
+      {
+        name: 'How Wisp cleans the text',
+        href: sourceFile(
+          'apps/api/src/app/modules/banking/categorization/bank-transaction-categorization-input.ts',
+        ),
+      },
+    ]}
+  />
+
+  <p>
+    The AI service may not train its models on what it gets. You can turn off sorting by AI in
+    Preferences. Finding merchants and reading the columns of unknown files keep using the AI
+    service.
+  </p>
+  <ProofLinks
+    links={[
+      {
+        name: 'The AI service in the privacy notice',
+        ...inPrivacyNotice('what-goes-to-the-ai-service'),
       },
     ]}
   />

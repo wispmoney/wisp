@@ -6,6 +6,11 @@ const EUROS = new Intl.NumberFormat('en', {
 
 export const inEuros = (amount: number) => EUROS.format(amount);
 
+export const FREE = {
+  month: 0,
+  statementFiles: ['CSV', 'Excel', 'CAMT.053', 'MT940', 'OFX'],
+};
+
 export const PLUS = {
   month: 5.99,
   year: 59.99,

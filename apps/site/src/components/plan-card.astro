@@ -1,6 +1,8 @@
 ---
 import {Check} from 'lucide-react';
 
+import {IconInLine} from '@/components/core/icon-in-line';
+
 type Props = {name: string; price: string; per?: string; note: string; includes: string[]};
 const {name, price, per, note, includes} = Astro.props;
 ---
@@ -22,9 +24,9 @@ const {name, price, per, note, includes} = Astro.props;
   <ul class='my-6 space-y-2.5'>
     {includes.map((one) => (
       <li class='flex gap-2.5'>
-        <span class='icon-line'>
+        <IconInLine>
           <Check aria-hidden='true' className='size-4.5 shrink-0' />
-        </span>
+        </IconInLine>
         {one}
       </li>
     ))}

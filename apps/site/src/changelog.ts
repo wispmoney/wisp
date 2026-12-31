@@ -4,7 +4,7 @@ export const CHANGES: Change[] = [
   {
     day: '2026-12-31',
     title: 'A new design',
-    text: 'Every screen is new, on phones and desktop. Home compares this month with your usual spending, Trends covers any period, and Upcoming lists the bills and income of the next 30 days.',
+    text: 'Every screen is new, on phones and desktop. Home compares this month with your usual spending. Trends covers any period. Upcoming lists the bills and income of the next 30 days.',
     commit: '9b1b3c404c5f253f7ee1845d678596d5374d1f3c',
   },
   {
@@ -16,7 +16,7 @@ export const CHANGES: Change[] = [
   {
     day: '2026-12-24',
     title: 'More currencies in your totals',
-    text: 'Payments in currencies without a rate from the European Central Bank, such as the UAE dirham, are converted into your main currency too.',
+    text: 'Wisp also converts payments in currencies without a rate from the European Central Bank, such as the UAE dirham, into your main currency.',
     commit: '1c64696d551fe92db262295050c7c6d75cf9704e',
   },
   {
@@ -40,19 +40,19 @@ export const CHANGES: Change[] = [
   {
     day: '2026-12-05',
     title: 'Colours and totals for tags',
-    text: 'Give a tag a colour, see what you spent on it each month, and merge two tags into one.',
+    text: 'Give a tag a colour. See what you spent on it each month. Merge two tags into one.',
     commit: 'd3febdca1f183813d9acf906a9a099187d9f0abb',
   },
   {
     day: '2026-12-03',
     title: 'Notes, tags, export and two-factor authentication',
-    text: 'Add notes and tags to transactions, export all your data, protect your login with a code from an authenticator app, and get a monthly email reminder to add a newer statement.',
+    text: 'Add notes and tags to transactions. Export all your data. Protect your login with a code from an authenticator app. Get a monthly email reminder to add a newer statement.',
     commit: '52c153a1f6247210b0b71ce3013d0be2d94d4b1c',
   },
   {
     day: '2026-11-27',
     title: 'Rename, hide or delete an account',
-    text: 'Give an account your own name, or hide it from your lists and totals. An account from statement files can be deleted.',
+    text: 'Give an account your own name. Hide it from your lists and totals. Delete an account that came from statement files.',
     commit: '89efff1588c41ec8392de045bc7e629a8576ec09',
   },
   {

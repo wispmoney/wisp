@@ -2,9 +2,10 @@
 import {PlusButton, SignUpButton} from '../components/open-app';
 import PlanCard from '../components/plan-card.astro';
 import Reading from '../layouts/reading.astro';
-import {PLUS, inEuros} from '../prices';
+import {FREE, PLUS, inEuros} from '../prices';
 
 const {month, year, banksIncluded, furtherBank} = PLUS;
+const statementFiles = new Intl.ListFormat('en-GB').format(FREE.statementFiles);
 ---
 
 <Reading
@@ -16,12 +17,9 @@ const {month, year, banksIncluded, furtherBank} = PLUS;
     <div>
       <PlanCard
         name='Free'
-        price={inEuros(0)}
+        price={inEuros(FREE.month)}
         note='You add statement files from your bank.'
-        includes={[
-          'CSV, Excel, CAMT.053, MT940 and OFX files',
-          'Accounts, categories, Trends and Upcoming',
-        ]}
+        includes={[`${statementFiles} files`, 'Accounts, categories, Trends and Upcoming']}
       >
         <SignUpButton />
       </PlanCard>

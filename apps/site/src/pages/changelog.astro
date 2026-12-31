@@ -15,8 +15,8 @@ const DAY = new Intl.DateTimeFormat('en-GB', {dateStyle: 'long', timeZone: 'UTC'
         <time datetime={change.day} class='text-site-note text-ink-quiet'>
           {DAY.format(new Date(change.day))}
         </time>
-        <h2 class='mt-2 mb-2.5 text-site-change text-balance text-ink'>{change.title}</h2>
-        <p>{change.text}</p>
+        <h2 class='mt-3 mb-2.5 text-site-change text-balance text-ink'>{change.title}</h2>
+        <p class='mb-1.25'>{change.text}</p>
         <ReadMore
           href={commit(change.commit)}
           aria-label={`View change: ${change.title}`}

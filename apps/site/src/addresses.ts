@@ -23,11 +23,10 @@ export const commit = (id: string) => `${REPOSITORY}/commit/${id}`;
 export const LOG_IN: SiteLink = {name: 'Log in', href: `${APP_URL}/login`, ...TO_APP};
 export const HELP: SiteLink = {name: 'Help', href: `${APP_URL}/help`, ...TO_APP};
 
-export const PRIVACY = {href: `${APP_URL}/privacy`, ...TO_APP};
-export const AI_IN_PRIVACY = {
-  href: `${APP_URL}/privacy#what-goes-to-the-ai-service`,
+export const inPrivacyNotice = (section: string) => ({
+  href: `${APP_URL}/privacy#${section}`,
   ...TO_APP,
-};
+});
 export const HELP_WITH_LOGIN = {
   href: `${APP_URL}/help#someone-else-may-have-logged-in`,
   ...TO_APP,

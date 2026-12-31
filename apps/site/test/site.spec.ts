@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import {type Page, expect, test} from '@playwright/test';
+import {type Locator, type Page, expect, test} from '@playwright/test';
 import {existsSync, readFileSync, readdirSync} from 'node:fs';
 
 const APP = 'https://app.wispmoney.com';
@@ -60,6 +60,15 @@ const misfits = (page: Page) =>
     return [...buttons, ...logos, ...addresses].map((one) => one.outerHTML.slice(0, 80));
   });
 
+async function expectButton(
+  place: Page | Locator,
+  {isOpen, open, soon}: {isOpen: boolean; open: string; soon: string},
+) {
+  if (isOpen)
+    await expect(place.getByRole('link', {name: open})).toHaveAttribute('href', `${APP}/signup`);
+  else await expect(place.getByRole('button', {name: soon})).toBeDisabled();
+}
+
 async function countVisits(page: Page) {
   const outside: string[] = [];
   await page.route(
@@ -119,11 +128,14 @@ for (const path of pages) {
       const id = decodeURIComponent(new URL(link).hash.slice(1));
       if (id) expect(await target.text(), link).toContain(`id="${id}"`);
     }
-    const linked = links.map((href) => new URL(href).pathname);
+    const inFooter = await page
+      .getByRole('contentinfo')
+      .locator('a[href]')
+      .evaluateAll((all) => all.map((link) => (link as HTMLAnchorElement).pathname));
     expect(
-      pages.filter((other) => other !== path && !linked.includes(other)).toSorted(),
+      pages.filter((other) => !inFooter.includes(other)).toSorted(),
       'pages the footer leaves out',
-    ).toEqual([BUSY, MISSING].filter((other) => other !== path));
+    ).toEqual([BUSY, MISSING]);
 
     for (const {width, text} of SCREENS) {
       await page.setViewportSize({width, height: 800});
@@ -316,16 +328,12 @@ test('the sign-up and Plus buttons say what is open', async ({page}, {project}) 
   await page.goto('/');
   const header = page.getByRole('banner');
   await expect(header.getByRole('link', {name: 'Log in'})).toHaveAttribute('href', `${APP}/login`);
-  if (project.name === 'open') {
-    const signUp = header.getByRole('link', {name: 'Sign up free'});
-    await expect(signUp).toHaveAttribute('href', `${APP}/signup`);
-    const plus = page.getByRole('link', {name: 'Get Plus'});
-    await expect(plus).toHaveAttribute('href', `${APP}/signup`);
-  } else {
-    await expect(header.getByRole('button', {name: 'Opening soon'})).toBeDisabled();
-    await expect(page.getByRole('button', {name: 'Coming soon'})).toBeDisabled();
-    await expect(page.locator(`a[href^="${APP}/signup"]`)).toHaveCount(0);
-  }
+  const isOpen = project.name === 'open';
+  const signUp = {isOpen, open: 'Sign up free', soon: 'Opening soon'};
+  const getPlus = {isOpen, open: 'Get Plus', soon: 'Coming soon'};
+  await expectButton(header, signUp);
+  await expectButton(page, getPlus);
+  if (!isOpen) await expect(page.locator(`a[href^="${APP}/signup"]`)).toHaveCount(0);
 
   await page.goto('/pricing');
   const free = page.getByRole('region', {name: 'Free'});
@@ -336,26 +344,13 @@ test('the sign-up and Plus buttons say what is open', async ({page}, {project}) 
   await expect(plusPlan).toContainText(
     '3 banks included. Each further bank is €2 a month or €20 a year.',
   );
-  if (project.name === 'open') {
-    for (const [plan, name] of [
-      [free, 'Sign up free'],
-      [plusPlan, 'Get Plus'],
-    ] as const)
-      await expect(plan.getByRole('link', {name})).toHaveAttribute('href', `${APP}/signup`);
-  } else {
-    await expect(free.getByRole('button', {name: 'Opening soon'})).toBeDisabled();
-    await expect(plusPlan.getByRole('button', {name: 'Coming soon'})).toBeDisabled();
-  }
+  await expectButton(free, signUp);
+  await expectButton(plusPlan, getPlus);
 
   await page.goto(BUSY);
   const main = page.getByRole('main');
   await expect(main).toContainText('Try again in a few minutes.');
-  if (project.name === 'open')
-    await expect(main.getByRole('link', {name: 'Sign up free'})).toHaveAttribute(
-      'href',
-      `${APP}/signup`,
-    );
-  else await expect(main.getByRole('button', {name: 'Opening soon'})).toBeDisabled();
+  await expectButton(main, signUp);
 });
 
 test('the changelog runs from new to old, and every change has its date and its commit', async ({
@@ -386,31 +381,49 @@ test('the changelog runs from new to old, and every change has its date and its 
   }
 });
 
-test('every link to a proof in the source code leads to a file and heading that exist', async ({
+const slugs = (titles: Iterable<RegExpMatchArray>, separator: RegExp) =>
+  [...titles].map(({groups}) =>
+    groups!.title!.toLowerCase().replace(separator, '-').replace(/^-|-$/g, ''),
+  );
+
+function leadsNowhere(link: string) {
+  const {origin, pathname, hash} = new URL(link);
+  const isInApp = origin === APP;
+  const file = isInApp
+    ? `apps/web/src/routes${pathname}.tsx`
+    : link.replace(`${SOURCE}/blob/main/`, '').split('#')[0]!;
+  if (!existsSync(`${REPOSITORY}/${file}`)) return true;
+  if (!hash) return false;
+  const read = (path: string) => readFileSync(`${REPOSITORY}/${path}`, 'utf8');
+  const sections = isInApp
+    ? slugs(
+        read(`apps/web/src/features/support/components${pathname}-page.tsx`).matchAll(
+          /\b(?:title|question): (?<quote>['"])(?<title>.+?)\k<quote>/g,
+        ),
+        /[^a-z0-9]+/g,
+      )
+    : slugs(read(file).matchAll(/^#+ (?<title>.+)$/gm), /[^\w-]+/g);
+  return !sections.includes(hash.slice(1));
+}
+
+test('every link to a proof or into the app leads to a file, page and section that exist', async ({
   page,
 }) => {
   await countVisits(page);
-  const missing: string[] = [];
   for (const path of pages) {
     await page.goto(path);
-    const proofs = await page
-      .locator(`a[href^="${SOURCE}/blob/main/"]`)
+    const links = await page
+      .locator(`a:is([href^="${SOURCE}/blob/main/"], [href^="${APP}/"])`)
       .evaluateAll((all) => all.map((link) => (link as HTMLAnchorElement).href));
-    if (path === '/security') expect(proofs.length).toBeGreaterThan(5);
-    for (const proof of proofs) {
-      const [file, heading] = proof.replace(`${SOURCE}/blob/main/`, '').split('#');
-      const place = `${REPOSITORY}/${file}`;
-      const headings = () =>
-        [...readFileSync(place, 'utf8').matchAll(/^#+ (.+)$/gm)].map(([, words]) =>
-          words!
-            .toLowerCase()
-            .replace(/[^\w\s-]/g, '')
-            .replaceAll(' ', '-'),
-        );
-      if (!existsSync(place) || (heading && !headings().includes(heading))) missing.push(proof);
+    if (path === '/security') {
+      const proofs = links.filter((link) => link.startsWith(SOURCE));
+      expect(proofs.length).toBeGreaterThan(5);
+      expect(links.map((link) => new URL(link).pathname)).toEqual(
+        expect.arrayContaining(['/privacy', '/help']),
+      );
     }
+    expect(links.filter(leadsNowhere), path).toEqual([]);
   }
-  expect(missing).toEqual([]);
 });
 
 test('only the About page says who makes Wisp', async ({page}) => {
