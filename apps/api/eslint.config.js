@@ -86,7 +86,13 @@ const SLIDING_LIMIT_FILES = {
 	'the "address already has an account" notice': [`${MODULES}/auth/services/email-verifier.service.ts`],
 	'tries that a correct login gives back or clears': [`${MODULES}/auth/services/log-in-tries.service.ts`],
 	'emails counted only when one is about to be sent': [`${MODULES}/auth/services/email-limits.service.ts`],
+	'demo starts, given back when no demo starts': [`${MODULES}/demo/demo-start-limit.service.ts`],
 	'its provider': ['src/app/core/rate-limit/rate-limit.module.ts'],
+};
+const DEMO_GATE_EXCEPTIONS = {
+	'the one Claude client, which checks the account of each call': ['src/app/core/anthropic/claude-calls.service.ts'],
+	'the one mailer, which checks the account of each email': ['src/app/core/email/email-delivery.service.ts'],
+	'specs, which build doubles of both': ['src/app/**/*.spec.ts'],
 };
 const PARSERS = `${FILE_IMPORT}/parsers`;
 const LATER_PARSER_FOLDERS = {
@@ -279,11 +285,7 @@ module.exports = [
 	},
 	{
 		files: ['src/app/**/*.ts'],
-		ignores: [
-			'**/*.spec.ts',
-			'src/app/core/anthropic/claude-calls.service.ts',
-			'src/app/core/email/email.service.ts',
-		],
+		ignores: Object.values(DEMO_GATE_EXCEPTIONS).flat(),
 		rules: {'wisp/demo-gates': 'error'},
 	},
 	{

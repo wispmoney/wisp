@@ -1,29 +1,53 @@
 import {MailerService} from '@nestjs-modules/mailer';
-import {Job, Queue} from 'bullmq';
+import {Job} from 'bullmq';
 
-import {everyAccountIsReal} from '../../../../test/fixtures/demo-locks.fixture';
+import type {DemoLocks} from '@core/demo/demo-locks';
+
+import {configurationWith} from '../../../../test/fixtures/configuration.fixture';
+import {EmailDeliveryService} from './email-delivery.service';
 import {EmailProcessor} from './email.processor';
-import {EmailJobData, EmailService} from './email.service';
+import type {EmailJobData} from './email.service';
+
+const DEMO = 'demo-id';
+
+function processorWith(sendMail: jest.Mock): EmailProcessor {
+	const ensureRealAccount = (id: string) =>
+		id === DEMO ? Promise.reject(new Error('Needs a real account')) : Promise.resolve();
+	return new EmailProcessor(
+		new EmailDeliveryService(
+			{sendMail} as unknown as MailerService,
+			{ensureRealAccount} as unknown as DemoLocks,
+			configurationWith({OPERATOR_ALERT_EMAIL: 'operator@example.test'}),
+		),
+	);
+}
+
+const job = (data: object) => ({data}) as Job<EmailJobData>;
 
 describe('EmailProcessor', () => {
-	it('does not pass queue account metadata to the mailer', async () => {
-		const mailerService = {sendMail: jest.fn().mockResolvedValue(undefined)};
-		const processor = new EmailProcessor(
-			new EmailService({} as Queue, mailerService as unknown as MailerService, everyAccountIsReal()),
+	it('delivers an account’s email without its account ID', async () => {
+		const sendMail = jest.fn().mockResolvedValue(undefined);
+		await processorWith(sendMail).process(
+			job({to: 'account@test.com', subject: 'Subject', accountId: 'account-id'}),
 		);
-		const job = {
-			data: {
-				to: 'account@test.com',
-				subject: 'Subject',
-				accountId: 'account-id',
-			},
-		} as Job<EmailJobData>;
 
-		await processor.process(job);
+		expect(sendMail).toHaveBeenCalledWith(expect.objectContaining({to: 'account@test.com', subject: 'Subject'}));
+		expect(sendMail).not.toHaveBeenCalledWith(expect.objectContaining({accountId: 'account-id'}));
+	});
 
-		expect(mailerService.sendMail).toHaveBeenCalledWith(
-			expect.objectContaining({to: 'account@test.com', subject: 'Subject'}),
-		);
-		expect(mailerService.sendMail).not.toHaveBeenCalledWith(expect.objectContaining({accountId: 'account-id'}));
+	it('refuses a queued email about a demo', async () => {
+		const sendMail = jest.fn();
+		await expect(
+			processorWith(sendMail).process(job({to: 'user@example.com', subject: 'Subject', accountId: DEMO})),
+		).rejects.toThrow('Needs a real account');
+		expect(sendMail).not.toHaveBeenCalled();
+	});
+
+	it('delivers an email that names no account only to the operator', async () => {
+		const sendMail = jest.fn().mockResolvedValue(undefined);
+		await processorWith(sendMail).process(job({to: 'user@example.com', subject: 'Subject', text: 'Text'}));
+
+		expect(sendMail).toHaveBeenCalledTimes(1);
+		expect(sendMail).toHaveBeenCalledWith(expect.objectContaining({to: 'operator@example.test', text: 'Text'}));
 	});
 });

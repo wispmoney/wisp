@@ -19,7 +19,7 @@ export class OperatorSettings {
 	demoLimit: number;
 
 	@Column({type: 'timestamptz', nullable: true})
-	demoLastFullAt: Date | null;
+	demoFullSince: Date | null;
 
 	@UpdateDateColumn({type: 'timestamptz'})
 	updatedAt: Date;

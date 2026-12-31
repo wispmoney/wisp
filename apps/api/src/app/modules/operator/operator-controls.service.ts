@@ -51,7 +51,7 @@ export class OperatorControlsService {
 				await log(manager, operatorId, {control: 'demo_open', value: update.demoOpen ? 'open' : 'closed'});
 			}
 			if (update.demoLimit !== undefined) {
-				await manager.update(OperatorSettings, {id: 1}, {demoLimit: update.demoLimit, demoLastFullAt: null});
+				await manager.update(OperatorSettings, {id: 1}, {demoLimit: update.demoLimit});
 				await log(manager, operatorId, {control: 'demo_limit', value: String(update.demoLimit)});
 			}
 		});

@@ -1,6 +1,6 @@
 import {Injectable} from '@nestjs/common';
 import {InjectDataSource} from '@nestjs/typeorm';
-import {DEMO_ERROR_MESSAGES, DEMO_REFUSED_CODE} from '@wisp/contracts';
+import {type AccountUpdateRequest, DEMO_ERROR_MESSAGES, DEMO_REFUSED_CODE} from '@wisp/contracts';
 import type {Request} from 'express';
 import {DataSource} from 'typeorm';
 
@@ -9,7 +9,7 @@ import {Account} from '@modules/account/account.entity';
 import {IS_DEMO, isDemo} from '@modules/account/demo-account';
 
 const demoError = WispError.family(DEMO_ERROR_MESSAGES);
-export const needsRealAccount = () => demoError(403, DEMO_REFUSED_CODE);
+const needsRealAccount = () => demoError(403, DEMO_REFUSED_CODE);
 
 const READS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -54,6 +54,10 @@ export function ensureOpenToDemo(account: Account, request: Request): void {
 	if (!isDemo(account) || READS.has(request.method)) return;
 	const {path} = request.route as {path: string};
 	if (!DEMO_CHANGES.has(`${request.method} ${path}`)) throw needsRealAccount();
+}
+
+export function ensureDemoMaySave(account: Account, {aiCategorizationEnabled}: AccountUpdateRequest): void {
+	if (isDemo(account) && aiCategorizationEnabled) throw needsRealAccount();
 }
 
 export function emailOf({email}: Pick<Account, 'email'>): string {

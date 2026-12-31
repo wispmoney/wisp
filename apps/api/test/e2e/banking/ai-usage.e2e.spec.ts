@@ -1,4 +1,4 @@
-import type {Message, MessageCreateParamsNonStreaming} from '@anthropic-ai/sdk/resources/messages';
+import {type Message, type MessageCreateParamsNonStreaming, Messages} from '@anthropic-ai/sdk/resources/messages';
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
 import type {AiCallKind} from '@wisp/contracts';
@@ -7,7 +7,6 @@ import TestAgent from 'supertest/lib/agent';
 import {Repository} from 'typeorm';
 
 import {AiUsageRecord} from '@core/anthropic/ai-usage-record.entity';
-import {ClaudeCalls} from '@core/anthropic/claude-calls.service';
 import {BANK_TRANSACTION_CATEGORIZATION_QUEUE} from '@modules/banking/categorization/categorization-queue.constants';
 import {BraveWebSearchClient} from '@modules/banking/categorization/providers/brave-web-search.client';
 import {LogoDevClient} from '@modules/banking/merchant-logos/logo-dev.client';
@@ -133,6 +132,12 @@ const mapperCreate = jest.fn(async () => ({
 	content: [{type: 'text', text: JSON.stringify(LAYOUT_ANSWER)}],
 }));
 
+jest.spyOn(Messages.prototype, 'create').mockImplementation(((request: MessageCreateParamsNonStreaming) =>
+	request.system === LAYOUT_MAPPER_INSTRUCTIONS ? mapperCreate() : create(request)) as never);
+jest.spyOn(BraveWebSearchClient.prototype, 'search').mockResolvedValue(SEARCH_RESULTS);
+jest.spyOn(LogoDevClient.prototype, 'findLogo').mockResolvedValue({status: 'none'});
+jest.spyOn(MerchantSiteFetcher.prototype, 'fetch').mockRejectedValue(new Error('Synthetic offline site'));
+
 describe('AI usage records', () => {
 	jest.setTimeout(30_000);
 
@@ -142,15 +147,6 @@ describe('AI usage records', () => {
 	beforeAll(() => {
 		app = getApp();
 		records = app.get<Repository<AiUsageRecord>>(getRepositoryToken(AiUsageRecord));
-		(app.get(ClaudeCalls) as unknown as {client: unknown}).client = {
-			messages: {
-				create: (request: MessageCreateParamsNonStreaming) =>
-					request.system === LAYOUT_MAPPER_INSTRUCTIONS ? mapperCreate() : create(request),
-			},
-		};
-		jest.spyOn(BraveWebSearchClient.prototype, 'search').mockResolvedValue(SEARCH_RESULTS);
-		jest.spyOn(app.get(LogoDevClient), 'findLogo').mockResolvedValue({status: 'none'});
-		jest.spyOn(MerchantSiteFetcher.prototype, 'fetch').mockRejectedValue(new Error('Synthetic offline site'));
 	});
 
 	beforeEach(() => {

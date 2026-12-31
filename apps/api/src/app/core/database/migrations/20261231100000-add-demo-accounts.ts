@@ -25,7 +25,7 @@ export class AddDemoAccounts20261231100000 implements MigrationInterface {
 				`ALTER TABLE "operator_settings"
 					ADD COLUMN IF NOT EXISTS "demoOpen" boolean NOT NULL DEFAULT false,
 					ADD COLUMN IF NOT EXISTS "demoLimit" integer NOT NULL DEFAULT 2000,
-					ADD COLUMN IF NOT EXISTS "demoLastFullAt" TIMESTAMP WITH TIME ZONE`,
+					ADD COLUMN IF NOT EXISTS "demoFullSince" TIMESTAMP WITH TIME ZONE`,
 			);
 		}
 	}
@@ -36,7 +36,7 @@ export class AddDemoAccounts20261231100000 implements MigrationInterface {
 				`ALTER TABLE "operator_settings"
 					DROP COLUMN IF EXISTS "demoOpen",
 					DROP COLUMN IF EXISTS "demoLimit",
-					DROP COLUMN IF EXISTS "demoLastFullAt"`,
+					DROP COLUMN IF EXISTS "demoFullSince"`,
 			);
 		}
 		if (await queryRunner.hasTable('accounts')) {

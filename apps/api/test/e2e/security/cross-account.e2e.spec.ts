@@ -476,6 +476,11 @@ describe('Cross-account access', () => {
 		return {sent, response, text: `${JSON.stringify(response.headers)}\n${(response.body as Buffer).toString()}`};
 	}
 
+	function leaksIn(sent: object, text: string): string[] {
+		const asked = JSON.stringify(sent);
+		return leakMarkers.filter((marker) => !asked.includes(marker) && text.includes(marker));
+	}
+
 	it('lists every route the app registers, and only those', () => {
 		const registered = registeredRoutes(app).map(({method, path}) => `${method} ${path}`);
 		const listed = new Set(CROSS_ACCOUNT_CALLS.map(({route}) => route));
@@ -503,13 +508,12 @@ describe('Cross-account access', () => {
 		'%i. %s answers another owner without the owner’s data',
 		async (_index, _route, call) => {
 			const {sent, response, text} = await sendAsOther(call);
-			const asked = JSON.stringify(sent);
 
 			const readable = /json|text/.test(String(response.headers['content-type']));
 			expect(`${response.status} ${readable ? (response.body as Buffer).toString().slice(0, 300) : ''}`).toMatch(
 				new RegExp(`^${call.status} `),
 			);
-			expect(leakMarkers.filter((marker) => !asked.includes(marker) && text.includes(marker))).toEqual([]);
+			expect(leaksIn(sent, text)).toEqual([]);
 		},
 	);
 
@@ -521,9 +525,8 @@ describe('Cross-account access', () => {
 			for (const call of CROSS_ACCOUNT_CALLS) {
 				if ((await agent.get('/accounts/me')).status === 401) ({agent} = await startDemo());
 				const {sent, response, text} = await send(call, agent);
-				const asked = JSON.stringify(sent);
-				const leaked = leakMarkers.some((marker) => !asked.includes(marker) && text.includes(marker));
-				if (leaked || response.status >= 500) wrong.push(`${call.route} ${response.status}`);
+				if (leaksIn(sent, text).length > 0 || response.status >= 500)
+					wrong.push(`${call.route} ${response.status}`);
 			}
 			expect(wrong).toEqual([]);
 		} finally {

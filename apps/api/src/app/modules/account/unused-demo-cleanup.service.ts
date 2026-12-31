@@ -16,8 +16,9 @@ import {
 } from './account-cleanup-queue.constants';
 import {AccountDeletionService} from './account-deletion.service';
 import {Account} from './account.entity';
+import {USE_IS_SAVED_EVERY_MS} from './demo-account';
 
-const UNUSED_DEMO_MS = 60 * 60 * 1000;
+const UNUSED_DEMO_MS = 60 * 60 * 1000 + USE_IS_SAVED_EVERY_MS;
 const CHECK_EVERY_MS = 5 * 60 * 1000;
 
 @Injectable()

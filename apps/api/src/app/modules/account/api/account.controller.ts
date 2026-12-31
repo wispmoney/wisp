@@ -8,7 +8,7 @@ import {
 	passwordReauthRequestSchema,
 } from '@wisp/contracts';
 
-import {needsRealAccount} from '@core/demo/demo-locks';
+import {ensureDemoMaySave} from '@core/demo/demo-locks';
 import {Clock} from '@core/time/clock';
 import {ZodValidationPipe} from '@core/validation/zod-validation.pipe';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
@@ -45,18 +45,12 @@ export class AccountController {
 
 	@Patch('me')
 	async update(
-		@Body(new ZodValidationPipe(accountUpdateRequestSchema))
-		{
-			timeZone,
-			aiCategorizationEnabled,
-			monthStartDay,
-			setupDone,
-			statementBankId,
-			importReminderStep,
-		}: AccountUpdateRequest,
+		@Body(new ZodValidationPipe(accountUpdateRequestSchema)) update: AccountUpdateRequest,
 		@CurrentAccount() account: Account,
 	): Promise<AccountResponse> {
-		if (aiCategorizationEnabled && isDemo(account)) throw needsRealAccount();
+		ensureDemoMaySave(account, update);
+		const {timeZone, aiCategorizationEnabled, monthStartDay, setupDone, statementBankId, importReminderStep} =
+			update;
 		const updates = {
 			...(timeZone !== undefined && {timeZone}),
 			...(aiCategorizationEnabled !== undefined && {aiCategorizationEnabled}),

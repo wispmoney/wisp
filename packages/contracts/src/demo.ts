@@ -21,7 +21,7 @@ export type DemoStart = {outcome: 'started' | 'logged_in' | 'busy' | 'closed'};
 /** Why a demo was refused something (403): only a real account may do it. */
 export const DEMO_REFUSED_CODE = 'needs_real_account';
 
-export const DEMO_ERROR_COPY: Record<typeof DEMO_REFUSED_CODE, ErrorCopy> = {
+const DEMO_ERROR_COPY: Record<typeof DEMO_REFUSED_CODE, ErrorCopy> = {
 	needs_real_account: {
 		title: 'This needs a real account',
 		description: 'The demo leaves it out. Sign up to use it.',

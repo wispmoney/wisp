@@ -1,8 +1,10 @@
+import {getQueueToken} from '@nestjs/bullmq';
+import {Queue} from 'bullmq';
 import {DataSource} from 'typeorm';
 
 import {OperatorSettings} from '@core/operator-settings/operator-settings.entity';
-import {DEFAULT_WINDOW, SIGN_UP_DAY_WINDOW, SIGN_UP_HOUR_WINDOW} from '@core/rate-limit/rate-limit.module';
-import {Clock} from '@core/time/clock';
+import {EMAIL_QUEUE} from '@core/queue/queue.constants';
+import {DEFAULT_WINDOW} from '@core/rate-limit/rate-limit.module';
 import {DEMOS_FULL_ALERT_SUBJECT} from '@modules/demo/demo.service';
 
 import {
@@ -24,20 +26,23 @@ import {
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 import {runJob} from '../../utils/job-utils';
 import {signedInOperator} from '../../utils/operator-utils';
-import {waitFor} from '../../utils/wait-utils';
+import {createOwner} from '../../utils/owner';
+import {type TestClock, stopClockAt} from '../../utils/test-clock';
+import {waitFor, waitForLocks} from '../../utils/wait-utils';
 
 enableOperatorAlertsE2e();
 
-const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * 60 * 1000;
+const HOURLY = ['started', 'started', 'started', 'started', 'started', 'busy'];
 
 describe('Limits of the demo', () => {
 	jest.setTimeout(120_000);
 
-	let now: Date;
+	let clock: TestClock;
 
 	beforeEach(async () => {
-		now = new Date('2027-05-19T12:00:00.000Z');
-		jest.spyOn(getApp().get(Clock), 'now').mockImplementation(() => now);
+		clock = stopClockAt('2027-05-19T12:00:00.000Z');
+		await emailQueue().clean(0, 0, 'completed');
 		await EmailUtils.clearEmails(MAILPIT_API_URL);
 	});
 
@@ -47,12 +52,13 @@ describe('Limits of the demo', () => {
 		await closeDemo();
 	});
 
-	const pass = (minutes: number) => (now = new Date(now.getTime() + minutes * MINUTE_MS));
+	const emailQueue = () => getApp().get<Queue>(getQueueToken(EMAIL_QUEUE));
 	const start = async () => (await visitor().post('/demo').send({}).expect(200)).body.outcome as string;
-	const startTimes = async (times: number) => {
-		const outcomes: string[] = [];
-		while (outcomes.length < times) outcomes.push(await start());
-		return outcomes;
+	const outcomes = async (times: number, send = start) => {
+		await endRequestWindowsE2e(DEFAULT_WINDOW);
+		const answered: string[] = [];
+		while (answered.length < times) answered.push(await send());
+		return answered;
 	};
 	const alerts = async (count: number) =>
 		waitFor(
@@ -74,61 +80,109 @@ describe('Limits of the demo', () => {
 		expect(await demoIds()).toHaveLength(1);
 	});
 
-	it('answers busy to the sixth start from one address in an hour and to the twenty-first in a day', async () => {
+	it('refuses a start that was sent before the operator closed the demo and reaches its place after', async () => {
 		await openDemo();
+		const dataSource = getApp().get(DataSource);
+		const closing = dataSource.createQueryRunner();
+		await closing.startTransaction();
+		try {
+			await closing.manager.update(OperatorSettings, {id: 1}, {demoOpen: false});
+			const outcome = start();
+			await waitForLocks(dataSource, 1);
+			await closing.commitTransaction();
+			expect(await outcome).toBe('closed');
+		} finally {
+			await closing.release();
+		}
+		expect(await demoIds()).toEqual([]);
+	});
+
+	it('answers busy to the sixth demo from one address in an hour and to the twenty-first in a day', async () => {
+		await openDemo();
+		let hours = 0;
+		const realNow = Date.now.bind(Date);
+		jest.spyOn(Date, 'now').mockImplementation(() => realNow() + hours * HOUR_MS);
 		await withRequestLimitsE2e(async () => {
-			const hourly = ['started', 'started', 'started', 'started', 'started', 'busy'];
-			for (let hour = 0; hour < 3; hour++) {
-				await endRequestWindowsE2e(DEFAULT_WINDOW, SIGN_UP_HOUR_WINDOW);
-				expect(await startTimes(6)).toEqual(hourly);
-			}
-			await endRequestWindowsE2e(DEFAULT_WINDOW, SIGN_UP_HOUR_WINDOW);
-			expect(await startTimes(5)).toEqual(hourly.slice(0, 5));
-			await endRequestWindowsE2e(DEFAULT_WINDOW, SIGN_UP_HOUR_WINDOW);
-			expect(await start()).toBe('busy');
+			for (; hours < 3; hours++) expect(await outcomes(6)).toEqual(HOURLY);
+			expect(await outcomes(5)).toEqual(HOURLY.slice(0, 5));
+			hours++;
+			expect(await outcomes(1)).toEqual(['busy']);
 			expect(await demoIds()).toHaveLength(20);
 
-			await endRequestWindowsE2e(DEFAULT_WINDOW, SIGN_UP_HOUR_WINDOW, SIGN_UP_DAY_WINDOW);
-			expect(await start()).toBe('started');
+			hours = 25;
+			expect(await outcomes(1)).toEqual(['started']);
 		});
 	});
 
-	it('answers busy at the limit with one alert for as long as it stays full, and starts again once it is raised or demos are deleted', async () => {
+	it('counts only starts that made a demo towards the limit of an address', async () => {
+		const owner = await createOwner();
+		await withRequestLimitsE2e(async () => {
+			expect(await outcomes(6)).toEqual(Array(6).fill('closed'));
+			await openDemo();
+			const fromAccount = async () =>
+				(await owner.agent.post('/demo').send({}).expect(200)).body.outcome as string;
+			expect(await outcomes(6, fromAccount)).toEqual(Array(6).fill('logged_in'));
+			await openDemo(0);
+			expect(await outcomes(6)).toEqual(Array(6).fill('busy'));
+			await openDemo();
+			failNextLoad();
+			await visitor().post('/demo').send({}).expect(500);
+
+			expect(await outcomes(6)).toEqual(HOURLY);
+		});
+	});
+
+	it('answers busy to any request past ten a minute', async () => {
+		await withRequestLimitsE2e(async () => {
+			expect(await outcomes(11)).toEqual([...Array(10).fill('closed'), 'busy']);
+		});
+	});
+
+	it('answers busy at the limit with one alert until a place frees, and one more once it is full again', async () => {
 		await openDemo(1);
 		const {agent} = await startDemo();
-		const signedIn = await signedInOperator(getApp());
+		const {agent: operator} = await signedInOperator(getApp());
+		const demosAlive = async () => (await operator.get('/operator/settings').expect(200)).body.demosAlive;
 		await EmailUtils.clearEmails(MAILPIT_API_URL);
 
 		expect(await Promise.all([start(), start(), start()])).toEqual(['busy', 'busy', 'busy']);
-		pass(50);
-		await agent.get('/accounts/me').expect(200);
-		expect(await start()).toBe('busy');
-		pass(50);
-		expect(await start()).toBe('busy');
+		for (let refused = 0; refused < 2; refused++) {
+			clock.pass(90);
+			expect(await start()).toBe('busy');
+		}
 		expect((await alerts(1)).map(({Subject}) => Subject)).toEqual([DEMOS_FULL_ALERT_SUBJECT]);
 
-		await signedIn.agent.patch('/operator/settings').send({demoLimit: 2}).expect(200);
-		expect(await start()).toBe('started');
-		expect(await start()).toBe('busy');
+		await agent.delete('/accounts/me').send({}).expect(204);
+		clock.pass(1);
+		expect(await outcomes(3)).toEqual(['started', 'busy', 'busy']);
 		expect(await alerts(2)).toHaveLength(2);
 
-		pass(60);
-		expect((await signedIn.agent.get('/operator/settings').expect(200)).body.demosAlive).toBe(2);
-		await runJob(DELETE_UNUSED_DEMOS);
-		expect((await signedIn.agent.get('/operator/settings').expect(200)).body.demosAlive).toBe(0);
-		expect(await Promise.all([start(), start(), start()])).toEqual(
-			expect.arrayContaining(['started', 'started', 'busy']),
-		);
+		await operator.patch('/operator/settings').send({demoLimit: 2}).expect(200);
+		clock.pass(1);
+		expect(await outcomes(3)).toEqual(['started', 'busy', 'busy']);
 		expect(await alerts(3)).toHaveLength(3);
+
+		clock.pass(62);
+		expect(await demosAlive()).toBe(2);
+		await runJob(DELETE_UNUSED_DEMOS);
+		expect(await demosAlive()).toBe(0);
+		expect((await Promise.all([start(), start(), start()])).sort()).toEqual(['busy', 'started', 'started']);
+		expect(await alerts(4)).toHaveLength(4);
+	});
+
+	it('sends the alert at the next refusal when it could not be queued before', async () => {
+		await openDemo(0);
+		jest.spyOn(emailQueue(), 'add').mockRejectedValueOnce(new Error('Synthetic Redis failure'));
+		expect(await start()).toBe('busy');
+		expect(await alerts(0)).toEqual([]);
+		clock.pass(5);
+		expect(await outcomes(2)).toEqual(['busy', 'busy']);
+		expect(await alerts(1)).toHaveLength(1);
 	});
 
 	it('gives the place back when the data cannot be loaded', async () => {
 		await openDemo(1);
-		const dataSource = getApp().get(DataSource);
-		const takesPlace = dataSource.transaction.bind(dataSource);
-		jest.spyOn(dataSource, 'transaction')
-			.mockImplementationOnce(takesPlace as DataSource['transaction'])
-			.mockRejectedValueOnce(new Error('Synthetic failure'));
+		failNextLoad();
 		const agent = visitor();
 		await agent.post('/demo').send({}).expect(500);
 		await agent.get('/accounts/me').expect(401);
@@ -136,3 +190,11 @@ describe('Limits of the demo', () => {
 		expect(await start()).toBe('started');
 	});
 });
+
+function failNextLoad(): void {
+	const dataSource = getApp().get(DataSource);
+	const takesPlace = dataSource.transaction.bind(dataSource);
+	jest.spyOn(dataSource, 'transaction')
+		.mockImplementationOnce(takesPlace as DataSource['transaction'])
+		.mockRejectedValueOnce(new Error('Synthetic failure'));
+}

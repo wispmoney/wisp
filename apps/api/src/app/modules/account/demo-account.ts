@@ -4,7 +4,7 @@ import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
 
 import {Account} from './account.entity';
 
-const USE_IS_SAVED_EVERY_MS = 60_000;
+export const USE_IS_SAVED_EVERY_MS = 60_000;
 
 export const IS_DEMO = {demoLastUsedAt: Not(IsNull())};
 

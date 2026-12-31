@@ -18,7 +18,7 @@ async function setDemo(settings: Partial<OperatorSettings>): Promise<void> {
 }
 
 export async function openDemo(demoLimit = 2000): Promise<void> {
-	await setDemo({demoOpen: true, demoLimit, demoLastFullAt: null});
+	await setDemo({demoOpen: true, demoLimit, demoFullSince: null});
 }
 
 export async function closeDemo(): Promise<void> {

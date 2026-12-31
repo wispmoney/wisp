@@ -7,6 +7,7 @@ import {DataSource} from 'typeorm';
 import {OperatorAlertService} from '@core/operator-alert/operator-alert.service';
 import {OperatorSettings} from '@core/operator-settings/operator-settings.entity';
 import {OperatorSettingsService} from '@core/operator-settings/operator-settings.service';
+import {clientAddress} from '@core/rate-limit/counted-client';
 import {APP_TIME_ZONE, dateInTimeZone, supportedTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 import {AccountDeletionService} from '@modules/account/account-deletion.service';
@@ -16,8 +17,12 @@ import {AfterAnswerService} from '@modules/auth/services/after-answer.service';
 import {AuthService} from '@modules/auth/services/auth.service';
 import {ExampleAccountService} from '@modules/example-account/example-account.service';
 
-const FULL_EPISODE_ENDS_AFTER_MS = 60 * 60 * 1000;
+import {DemoStartLimitService} from './demo-start-limit.service';
+
 export const DEMOS_FULL_ALERT_SUBJECT = 'Wisp: the demo is full';
+
+type Place =
+	{outcome: 'closed'} | {outcome: 'busy'; demoLimit: number; fullSince: Date} | {outcome: 'placed'; demo: Account};
 
 @Injectable()
 export class DemoService {
@@ -29,6 +34,7 @@ export class DemoService {
 		private readonly exampleAccount: ExampleAccountService,
 		private readonly accountDeletion: AccountDeletionService,
 		private readonly authService: AuthService,
+		private readonly startLimit: DemoStartLimitService,
 		private readonly clock: Clock,
 	) {}
 
@@ -36,8 +42,25 @@ export class DemoService {
 		if (!(await this.operatorSettings.get()).demoOpen) return {outcome: 'closed'};
 		if (request.isAuthenticated() && !leavesAccount) return {outcome: 'logged_in'};
 
-		const demo = await this.takePlace(supportedTimeZone(timeZone) ?? APP_TIME_ZONE);
-		if (!demo) return {outcome: 'busy'};
+		const taken = await this.startLimit.take(clientAddress(request));
+		if (!taken) return {outcome: 'busy'};
+		let outcome: DemoStart['outcome'] | undefined;
+		try {
+			outcome = await this.startInPlace(supportedTimeZone(timeZone) ?? APP_TIME_ZONE, request);
+			return {outcome};
+		} finally {
+			if (outcome !== 'started') await taken.giveBack();
+		}
+	}
+
+	private async startInPlace(timeZone: string, request: Request): Promise<DemoStart['outcome']> {
+		const place = await this.takePlace(timeZone);
+		if (place.outcome === 'closed') return 'closed';
+		if (place.outcome === 'busy') {
+			this.alertFull(place.demoLimit, place.fullSince);
+			return 'busy';
+		}
+		const {demo} = place;
 		try {
 			await this.exampleAccount.load(demo.id, dateInTimeZone(this.clock.now(), demo.timeZone));
 			await this.authService.startDemoSession(demo, request);
@@ -45,25 +68,24 @@ export class DemoService {
 			await this.accountDeletion.remove(demo, {farewell: false});
 			throw error;
 		}
-		return {outcome: 'started'};
+		return 'started';
 	}
 
-	private async takePlace(timeZone: string): Promise<Account | null> {
+	private async takePlace(timeZone: string): Promise<Place> {
 		const now = this.clock.now();
 		return this.dataSource.transaction(async (manager) => {
-			const {demoLimit, demoLastFullAt} = await manager.findOneOrFail(OperatorSettings, {
+			const {demoOpen, demoLimit, demoFullSince} = await manager.findOneOrFail(OperatorSettings, {
 				where: {id: 1},
 				lock: {mode: 'pessimistic_write'},
 			});
+			if (!demoOpen) return {outcome: 'closed'};
 			const accounts = manager.getRepository(Account);
 			if ((await accounts.countBy(IS_DEMO)) >= demoLimit) {
-				await manager.update(OperatorSettings, {id: 1}, {demoLastFullAt: now});
-				const isSameEpisode =
-					demoLastFullAt && now.getTime() - demoLastFullAt.getTime() < FULL_EPISODE_ENDS_AFTER_MS;
-				if (!isSameEpisode) this.alertFull(demoLimit, now);
-				return null;
+				if (!demoFullSince) await manager.update(OperatorSettings, {id: 1}, {demoFullSince: now});
+				return {outcome: 'busy', demoLimit, fullSince: demoFullSince ?? now};
 			}
-			return accounts.save(
+			if (demoFullSince) await manager.update(OperatorSettings, {id: 1}, {demoFullSince: null});
+			const demo = await accounts.save(
 				accounts.create({
 					email: null,
 					password: null,
@@ -76,12 +98,13 @@ export class DemoService {
 					timeZone,
 				}),
 			);
+			return {outcome: 'placed', demo};
 		});
 	}
 
-	private alertFull(demoLimit: number, now: Date): void {
+	private alertFull(demoLimit: number, fullSince: Date): void {
 		const alert = {
-			kind: `demos-full-${now.toISOString()}`,
+			kind: `demos-full-${fullSince.toISOString()}`,
 			subject: DEMOS_FULL_ALERT_SUBJECT,
 			text: [
 				`The number of demos reached the limit of ${demoLimit}.`,
@@ -89,7 +112,7 @@ export class DemoService {
 			].join('\n'),
 		};
 		this.afterAnswer.run('the alert about the full demo', async () => {
-			await this.operatorAlerts.send(alert, now);
+			await this.operatorAlerts.send(alert, fullSince);
 		});
 	}
 }

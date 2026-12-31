@@ -65,7 +65,7 @@ The days an owner's data has come in for, per account. The newest one is the acc
 _Avoid_: freshness, sync range, data gap
 
 **Demo account**:
-An account a visitor gets without signing up, filled with the **example account** and deleted after an hour without use. It does everything a real account does except call the AI, reach a bank, import a file, change its login or send email.
+An account a visitor gets without signing up, filled with the **example account**, to try Wisp for a short while.
 _Avoid_: guest account, trial account, sandbox
 
 **Derived-data refresh**:

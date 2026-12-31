@@ -3,8 +3,12 @@ import Redis from 'ioredis';
 import TestAgent from 'supertest/lib/agent';
 import {DataSource} from 'typeorm';
 
+import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
+import {rawQuery} from '@core/database/raw-query';
 import {REDIS} from '@core/redis/redis.constants';
-import {Clock} from '@core/time/clock';
+import {AccountTally} from '@modules/account/account-tally.entity';
+import {Account} from '@modules/account/account.entity';
+import {SignUpDay} from '@modules/auth/sign-up/sign-up-day.entity';
 
 import {getApp} from '../../setup/e2e.setup';
 import {DELETE_UNUSED_DEMOS, closeDemo, demoIds, openDemo, removeDemos, startDemo} from '../../utils/demo-utils';
@@ -12,23 +16,24 @@ import {runJob} from '../../utils/job-utils';
 import {signedInOperator} from '../../utils/operator-utils';
 import {LIST} from '../../utils/report-utils';
 import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
+import {type TestClock, stopClockAt} from '../../utils/test-clock';
 import {PUSH_KEYS} from '../security/cross-account-routes';
 
-const MINUTE_MS = 60_000;
+const START = '2027-05-19T12:00:00.000Z';
+const SECOND = 1 / 60;
 
 describe('The end of a demo', () => {
 	jest.setTimeout(60_000);
 
 	let dataSource: DataSource;
-	let now: Date;
+	let clock: TestClock;
 
 	beforeAll(() => {
 		dataSource = getApp().get(DataSource);
 	});
 
 	beforeEach(async () => {
-		now = new Date('2027-05-19T12:00:00.000Z');
-		jest.spyOn(getApp().get(Clock), 'now').mockImplementation(() => now);
+		clock = stopClockAt(START);
 		await openDemo();
 	});
 
@@ -38,10 +43,9 @@ describe('The end of a demo', () => {
 		await closeDemo();
 	});
 
-	const pass = (minutes: number) => (now = new Date(now.getTime() + minutes * MINUTE_MS));
-
 	async function everyTable(): Promise<() => Promise<Record<string, unknown>>> {
-		const tables: {name: string}[] = await dataSource.query(
+		const {rows: tables} = await rawQuery<{name: string}>(
+			dataSource.manager,
 			`SELECT table_name AS name FROM information_schema.tables
 			WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1`,
 		);
@@ -84,26 +88,26 @@ describe('The end of a demo', () => {
 		const before = await fingerprint();
 
 		const {agent: left, id: leftId} = await startDemo();
+		clock.pass(50 * SECOND);
 		await changeEverything(left);
 		expect(await fingerprint()).not.toEqual(before);
 		expect(await keysNaming(leftId)).not.toEqual([]);
 
-		pass(59);
+		clock.pass(60 - SECOND);
 		await runJob(DELETE_UNUSED_DEMOS);
 		expect((await demoIds()).sort()).toEqual([usedId, leftId].sort());
 
 		await used.get('/accounts/me').expect(200);
-		pass(1);
+		clock.pass(1 + SECOND);
 		await runJob(DELETE_UNUSED_DEMOS);
 		expect(await demoIds()).toEqual([usedId]);
 		await left.get('/accounts/me').expect(401);
 		await used.get('/accounts/me').expect(200);
 		expect(await keysNaming(leftId)).toEqual([]);
 
-		await dataSource.query(`UPDATE accounts SET "demoLastUsedAt" = $1 WHERE id = $2`, [
-			new Date('2027-05-19T12:00:00.000Z'),
-			usedId,
-		]);
+		await dataSource
+			.getRepository(Account)
+			.update({id: usedId}, {...KEEP_UPDATED_AT, demoLastUsedAt: new Date(START)});
 		expect(await fingerprint()).toEqual(before);
 	});
 
@@ -119,8 +123,8 @@ describe('The end of a demo', () => {
 		const counts = async () => {
 			const stats = (await operator.get('/operator/stats').expect(200)).body as OperatorStats;
 			const banks = (await operator.get('/operator/banks').expect(200)).body as object;
-			const signUps: unknown[] = await dataSource.query('SELECT * FROM sign_up_days ORDER BY day');
-			const tallies: unknown[] = await dataSource.query('SELECT * FROM account_tallies ORDER BY id');
+			const signUps = await dataSource.getRepository(SignUpDay).find({order: {day: 'ASC'}});
+			const tallies = await dataSource.getRepository(AccountTally).find({order: {id: 'ASC'}});
 			return {stats, banks, signUps, tallies};
 		};
 		const before = await counts();
@@ -128,7 +132,7 @@ describe('The end of a demo', () => {
 		await changeEverything(agent);
 		expect(await counts()).toEqual(before);
 
-		pass(60);
+		clock.pass(61);
 		await runJob(DELETE_UNUSED_DEMOS);
 		expect(await demoIds()).toEqual([]);
 		expect(await counts()).toEqual({...before, stats: {...before.stats, asOf: expect.any(String)}});

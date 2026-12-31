@@ -4,19 +4,21 @@ import request from 'supertest';
 import TestAgent from 'supertest/lib/agent';
 
 import {REDIS} from '@core/redis/redis.constants';
-import {Clock} from '@core/time/clock';
 
 import {getApp, getSessionCookie, webOrigin} from '../../setup/e2e.setup';
 import {closeDemo, demoIds, openDemo, removeDemos, startDemo, visitor} from '../../utils/demo-utils';
 import {createOwner} from '../../utils/owner';
 import {holdRedisCommand, sessionKeyPrefix} from '../../utils/redis-hold';
 import {LIST, reportReader} from '../../utils/report-utils';
+import {type TestClock, stopClockAt} from '../../utils/test-clock';
 
 const TODAY = '2027-05-19';
 
 describe('Starting a demo', () => {
+	let clock: TestClock;
+
 	beforeEach(async () => {
-		jest.spyOn(getApp().get(Clock), 'now').mockReturnValue(new Date(`${TODAY}T12:00:00.000Z`));
+		clock = stopClockAt(`${TODAY}T12:00:00.000Z`);
 		await openDemo();
 	});
 
@@ -47,7 +49,6 @@ describe('Starting a demo', () => {
 		await first.patch(`/bank-transactions/${row.id}/note`).send({note: 'Only in this demo'}).expect(200);
 		expect((await newestRows(first)).map(({note}) => note)).toContain('Only in this demo');
 		expect((await newestRows(second)).map(({note}) => note)).not.toContain('Only in this demo');
-		await second.patch(`/bank-transactions/${row.id}/note`).send({note: 'Not mine'}).expect(404);
 		expect((await first.get('/accounts/me').expect(200)).body.setupDoneAt).toBe(me.setupDoneAt);
 	});
 
@@ -55,7 +56,7 @@ describe('Starting a demo', () => {
 		['Pacific/Auckland', '2027-05-20'],
 		['Not/A_Zone', TODAY],
 	])('ends the data on the visitor’s own day, with the time zone %s', async (timeZone, lastDay) => {
-		jest.spyOn(getApp().get(Clock), 'now').mockReturnValue(new Date(`${TODAY}T13:00:00.000Z`));
+		clock.pass(60);
 		const {agent} = await startDemo({timeZone});
 		expect((await newestRows(agent, lastDay))[0].date).toBe(lastDay);
 	});

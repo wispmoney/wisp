@@ -3,20 +3,19 @@ import {MailerService} from '@nestjs-modules/mailer';
 import {getQueueToken} from '@nestjs/bullmq';
 import {DEMO_ERROR_MESSAGES} from '@wisp/contracts';
 import {Queue} from 'bullmq';
-import TestAgent from 'supertest/lib/agent';
 import {DataSource, Not} from 'typeorm';
 
 import {ClaudeCalls} from '@core/anthropic/claude-calls.service';
 import {DEMO_CHANGES} from '@core/demo/demo-locks';
 import {EmailService} from '@core/email/email.service';
 import {EMAIL_QUEUE} from '@core/queue/queue.constants';
-import {Clock} from '@core/time/clock';
 import {ACCOUNT_CLEANUP_QUEUE, CLEAN_UP_INACTIVE_ACCOUNTS_JOB} from '@modules/account/account-cleanup-queue.constants';
 import {Account} from '@modules/account/account.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {LogoDevClient} from '@modules/banking/merchant-logos/logo-dev.client';
 import {
 	CHECK_MERCHANT_SITES_JOB,
+	IDENTIFY_MERCHANTS_JOB,
 	MERCHANT_LOGO_QUEUE,
 	RECONCILE_MERCHANT_LOGOS_JOB,
 } from '@modules/banking/merchant-logos/merchant-logo-queue.constants';
@@ -34,11 +33,13 @@ import {HOURLY_SWEEP, categorizeJob} from '../../utils/ai-categorization';
 import {DELETE_UNUSED_DEMOS, closeDemo, openDemo, removeDemos, startDemo} from '../../utils/demo-utils';
 import {runJob, waitForIdleQueue} from '../../utils/job-utils';
 import {registeredRoutes} from '../../utils/registered-routes';
+import {stopClockAt} from '../../utils/test-clock';
 
 enableAiCategorizationE2e();
 enableMerchantLogosE2e();
 enableFileImportMapperE2e();
 
+const THREE_YEARS_MS = 3 * 366 * 24 * 60 * 60 * 1000;
 const ID = '00000000-0000-4000-8000-000000000000';
 const REFUSAL = {statusCode: 403, code: 'needs_real_account', message: DEMO_ERROR_MESSAGES.needs_real_account};
 
@@ -84,39 +85,41 @@ const LOCKED_CHANGES: Record<string, string[]> = {
 	'the test data': ['post /test-data/bank-connections'],
 };
 
+const askClaude = jest.spyOn(Messages.prototype, 'create').mockRejectedValue(new Error('Synthetic model'));
+const sendMail = jest.spyOn(MailerService.prototype, 'sendMail').mockResolvedValue(undefined as never);
+jest.spyOn(LogoDevClient.prototype, 'findLogo').mockResolvedValue({status: 'none'});
+jest.spyOn(MerchantSiteFetcher.prototype, 'fetch').mockRejectedValue(new Error('Synthetic offline site'));
+
 describe('What a demo may not do', () => {
 	jest.setTimeout(60_000);
 
-	let agent: TestAgent;
-	let demoId: string;
 	let dataSource: DataSource;
-	let askClaude: jest.SpyInstance;
-	let sendMail: jest.SpyInstance;
 
-	beforeAll(async () => {
+	beforeAll(() => {
 		dataSource = getApp().get(DataSource);
-		jest.spyOn(getApp().get(LogoDevClient), 'findLogo').mockResolvedValue({status: 'none'});
-		jest.spyOn(MerchantSiteFetcher.prototype, 'fetch').mockRejectedValue(new Error('Synthetic offline site'));
-		askClaude = jest.spyOn(Messages.prototype, 'create').mockRejectedValue(new Error('Synthetic model'));
-		sendMail = jest.spyOn(getApp().get(MailerService), 'sendMail').mockResolvedValue(undefined as never);
-		await openDemo();
-		({agent, id: demoId} = await startDemo());
 	});
 
-	afterAll(async () => {
-		jest.restoreAllMocks();
+	beforeEach(async () => {
+		askClaude.mockClear();
+		sendMail.mockClear();
+		await openDemo();
+	});
+
+	afterEach(async () => {
 		await removeDemos();
 		await closeDemo();
 	});
 
-	it.each(Object.entries(LOCKED_CHANGES).flatMap(([what, routes]) => routes.map((route) => [what, route] as const)))(
-		'refuses %s, saying it needs a real account: %s',
-		async (_, route) => {
+	afterAll(() => jest.restoreAllMocks());
+
+	it.each(Object.entries(LOCKED_CHANGES))('refuses %s, saying it needs a real account', async (_, routes) => {
+		const {agent} = await startDemo();
+		for (const route of routes) {
 			const [method, path] = route.split(' ') as ['post' | 'put' | 'patch' | 'delete', string];
-			const {body} = await agent[method](path.replace(/:\w+/g, ID)).send({}).expect(403);
-			expect(body).toEqual(REFUSAL);
-		},
-	);
+			const {status, body} = await agent[method](path.replace(/:\w+/g, ID)).send({});
+			expect({route, status, body}).toEqual({route, status: 403, body: REFUSAL});
+		}
+	});
 
 	it('has decided every change a logged-in person can make', () => {
 		const changes = registeredRoutes(getApp())
@@ -128,6 +131,7 @@ describe('What a demo may not do', () => {
 	});
 
 	it('refuses turning AI on while other settings are saved', async () => {
+		const {agent} = await startDemo();
 		expect((await agent.patch('/accounts/me').send({aiCategorizationEnabled: true}).expect(403)).body).toEqual(
 			REFUSAL,
 		);
@@ -136,6 +140,7 @@ describe('What a demo may not do', () => {
 	});
 
 	it('refuses any call to the AI for a demo, whatever asks for it', async () => {
+		const {id: demoId} = await startDemo();
 		const request = {model: 'test-model', max_tokens: 1, messages: []};
 		const call = {kind: 'example', items: 1, timeoutMs: 1000};
 		await expect(
@@ -147,6 +152,7 @@ describe('What a demo may not do', () => {
 	});
 
 	it('asks the AI nothing about a demo’s rows and merchants, also with its AI setting forced on', async () => {
+		const {id: demoId} = await startDemo();
 		await dataSource.getRepository(Account).update({id: demoId}, {aiCategorizationEnabled: true});
 		const [row] = await dataSource
 			.getRepository(BankTransaction)
@@ -164,24 +170,51 @@ describe('What a demo may not do', () => {
 
 		await runJob({...categorizeJob([row.id]), attempts: 1}).catch(() => undefined);
 		await runJob(HOURLY_SWEEP);
-		await runJob({queue: MERCHANT_LOGO_QUEUE, job: RECONCILE_MERCHANT_LOGOS_JOB});
 		await runJob({queue: MERCHANT_LOGO_QUEUE, job: CHECK_MERCHANT_SITES_JOB, data: {accountId: demoId}});
 		await waitForIdleQueue(MERCHANT_LOGO_QUEUE);
 
 		expect(askClaude).not.toHaveBeenCalled();
 	});
 
+	it('leaves a demo out of the hourly work on merchants', async () => {
+		const {id: demoId} = await startDemo();
+		const merchants = dataSource.getRepository(Merchant);
+		const [removed, pending, checked] = await merchants.find({
+			where: {accountId: demoId, status: 'IDENTIFIED'},
+			take: 3,
+		});
+		await merchants.delete({id: removed.id});
+		await merchants.update({id: pending.id}, {status: 'PENDING'});
+		await dataSource
+			.getRepository(MerchantLogo)
+			.update({id: checked.logoId!}, {status: 'READY', siteTextVersion: 'read'});
+		const stored = () => merchants.find({where: {accountId: demoId}, order: {id: 'ASC'}});
+		const before = await stored();
+		const add = jest.spyOn(getApp().get<Queue>(getQueueToken(MERCHANT_LOGO_QUEUE)), 'add');
+
+		await runJob({queue: MERCHANT_LOGO_QUEUE, job: RECONCILE_MERCHANT_LOGOS_JOB});
+		await waitForIdleQueue(MERCHANT_LOGO_QUEUE);
+
+		const asked = add.mock.calls.filter(([name]) =>
+			[IDENTIFY_MERCHANTS_JOB, CHECK_MERCHANT_SITES_JOB].includes(name as string),
+		);
+		add.mockRestore();
+		expect(asked).toEqual([]);
+		expect(await stored()).toEqual(before);
+	});
+
 	it('refuses any email about a demo, and sends none from its start to its end', async () => {
+		const {id: demoId} = await startDemo();
 		const emails = getApp().get(EmailService);
 		const options = {to: 'user@example.com', subject: 'Example', text: 'Example'};
 		await expect(emails.send(options, demoId)).rejects.toMatchObject({code: 'needs_real_account'});
 		await expect(emails.deliverNow(options, demoId)).rejects.toMatchObject({code: 'needs_real_account'});
 
 		expect(sendMail).not.toHaveBeenCalled();
-		const inThreeYears = new Date(Date.now() + 3 * 366 * 24 * 60 * 60 * 1000);
-		jest.spyOn(getApp().get(Clock), 'now').mockReturnValue(inThreeYears);
+		const clock = stopClockAt(new Date(Date.now() + THREE_YEARS_MS).toISOString());
 		await runJob({queue: ACCOUNT_CLEANUP_QUEUE, job: CLEAN_UP_INACTIVE_ACCOUNTS_JOB});
 		await runJob(DELETE_UNUSED_DEMOS);
+		clock.restore();
 
 		expect(await dataSource.getRepository(Account).existsBy({id: demoId})).toBe(false);
 		expect(await getApp().get<Queue>(getQueueToken(EMAIL_QUEUE)).getJobCountByTypes('waiting', 'delayed')).toBe(0);

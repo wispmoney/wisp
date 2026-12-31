@@ -55,3 +55,23 @@ export const used = [csvLayoutColumnCount, checkedDate];
 		}),
 	]);
 }, 60_000);
+
+describe('the check for demo accounts', () => {
+	const client = "import Anthropic from '@anthropic-ai/sdk';\n\nexport const client = new Anthropic();\n";
+	const mailer = "import {MailerService} from '@nestjs-modules/mailer';\n\nexport const mailer = MailerService;\n";
+
+	it.each([
+		['refuses a Claude client in a feature', 'src/app/modules/account/account.service.ts', client, 1],
+		['refuses the mailer in a feature', 'src/app/modules/account/account.service.ts', mailer, 1],
+		['refuses the mailer in the email queue', 'src/app/core/email/email.service.ts', mailer, 1],
+		['allows the one Claude client', 'src/app/core/anthropic/claude-calls.service.ts', client, 0],
+		['allows the one mailer', 'src/app/core/email/email-delivery.service.ts', mailer, 0],
+		['allows both in a spec', 'src/app/core/email/email.service.spec.ts', `${mailer}${client}`, 0],
+	])(
+		'%s',
+		(_, file, code, reports) => {
+			expect(lint(file, code).filter(({ruleId}) => ruleId === 'wisp/demo-gates')).toHaveLength(reports);
+		},
+		60_000,
+	);
+});

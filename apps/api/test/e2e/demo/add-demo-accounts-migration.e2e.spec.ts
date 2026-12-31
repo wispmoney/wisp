@@ -1,12 +1,14 @@
 import {DataSource, QueryRunner} from 'typeorm';
 
+import {rawQuery} from '@core/database/raw-query';
+
 import {getApp} from '../../setup/e2e.setup';
 import {createOwner} from '../../utils/owner';
 import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 
 const MIGRATION_NAME = 'AddDemoAccounts20261231100000';
 const TABLES = ['accounts', 'operator_settings'];
-const ADDED = ['demoLastUsedAt', 'demoOpen', 'demoLimit', 'demoLastFullAt'];
+const ADDED = ['demoLastUsedAt', 'demoOpen', 'demoLimit', 'demoFullSince'];
 
 const DEMO = {
 	demoLastUsedAt: '2027-05-19T12:00:00Z',
@@ -34,14 +36,16 @@ describe('AddDemoAccounts migration', () => {
 		getApp()
 			.get(DataSource)
 			.migrations.find(({name}) => name === MIGRATION_NAME)!;
+	const read = async <Row>(sql: string, parameters: unknown[] = []) =>
+		(await rawQuery<Row>(runner.manager, sql, parameters)).rows;
 	const schema = () =>
-		runner.query(
+		read<{is_nullable: string}>(
 			`SELECT table_name, column_name, data_type, is_nullable, column_default FROM information_schema.columns
 			WHERE table_name = ANY($1) AND column_name = ANY($2) ORDER BY 1, 2`,
 			[TABLES, [...ADDED, 'email', 'password']],
 		);
 	const constraint = () =>
-		runner.query(`SELECT pg_get_constraintdef(oid) AS rule FROM pg_constraint WHERE conname = 'chk_accounts_demo'`);
+		read(`SELECT pg_get_constraintdef(oid) AS rule FROM pg_constraint WHERE conname = 'chk_accounts_demo'`);
 
 	async function isStored(account: Record<string, unknown>): Promise<boolean> {
 		await runner.query('SAVEPOINT account');
@@ -69,14 +73,14 @@ describe('AddDemoAccounts migration', () => {
 
 		await migration().down(runner);
 		expect(await constraint()).toEqual([]);
-		expect((await schema()).map((column: {is_nullable: string}) => column.is_nullable)).toEqual(['NO', 'NO']);
+		expect((await schema()).map((column) => column.is_nullable)).toEqual(['NO', 'NO']);
 		await migration().up(runner);
 		await migration().up(runner);
 
 		expect(await schema()).toEqual(fromEntities);
 		expect(await constraint()).toEqual(ruleFromEntities);
 		expect(await fingerprint()).toEqual(before);
-		expect(await runner.query('SELECT "demoOpen", "demoLimit" FROM operator_settings')).toEqual([
+		expect(await read('SELECT "demoOpen", "demoLimit" FROM operator_settings')).toEqual([
 			{demoOpen: false, demoLimit: 2000},
 		]);
 	});
