@@ -58,6 +58,19 @@ const archiveRow = (
 	entryReference: string,
 	balanceAfterAmount: string,
 ) => ({bookingDate, valueDate, amount, entryReference, balanceAfterAmount});
+
+export function fileWithRunningBalance(opening: number, rows: Array<[day: string, amount: number]>): Buffer {
+	const decimal = (amount: number) => amount.toFixed(2).replace('.', ',');
+	let balance = opening;
+	const lines = rows.map(([day, amount]) => {
+		const before = balance;
+		balance += amount;
+		const date = day.replaceAll('-', '');
+		return ['417164300', 'EUR', date, decimal(before), decimal(balance), date, decimal(amount), 'Example Shop'];
+	});
+	return Buffer.from(lines.map((columns) => columns.join('\t')).join('\r\n'));
+}
+
 export const ARCHIVE_ROWS = [
 	archiveRow('2026-03-02', '2026-03-01', '-12.50000000', '6061000000000001', '987.50000000'),
 	archiveRow('2026-03-02', '2026-03-02', '-850.00000000', '6061000000000002', '137.50000000'),

@@ -183,6 +183,7 @@ describe('The imported-files connection', () => {
 			bankAccountIds: [keptId],
 			createdBankAccountIds: [],
 			closingBalances: sharedBefore.closingBalances.filter(({bankAccountId}) => bankAccountId === keptId),
+			accountLastDays: sharedBefore.accountLastDays.filter(({bankAccountId}) => bankAccountId === keptId),
 			statementGaps: [],
 		});
 		expect(
