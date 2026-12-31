@@ -20,7 +20,7 @@ A mocked spec is a UI integration test, not full-stack coverage: report it separ
 
 Tests sign up their own accounts and can run in parallel. CI runs one worker per shard, as two slowed tests without saving time. Tests share Mailpit, which `EmailUtils` reads by recipient and never empties. A test must not change stack-wide state (operator settings, the sign-up limit); mock it instead.
 
-Playwright deals tests to the shards by count, in path order, and cuts a file only between tests in parallel mode. Many slow tests in one folder therefore fill one shard: when a shard nears its limit, compare the shards' times and move a slow group to the folder of a quicker one.
+CI divides whole spec files over its shards by measured time: `docs/ci-and-images.md`, "Dividing the browser tests".
 
 ## Choosing what to run locally
 
@@ -90,7 +90,7 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 - Check stays-in-place at phone width when the measured part, or anything beside or above it, sizes per phone (`max-sm:`, `pointer-coarse:`).
 - Phone screenshots are viewport shots: `fullPage` paints the dock mid-list.
 - Wait out open animations with `animationsSettled` (`test/utils/layout.ts`) before screenshots or measuring; a mid-fade dialog looks transparent. `boxOf` waits by itself for a page that slides in: Playwright scrolls to an element that still moves when a test taps or clicks it, so a place measured before that press would be wrong. Check the computed `backgroundColor`/`opacity` at rest before changing styles.
-- Theme: set it with `storeTheme` and assert the rendered theme with `expectTheme` (`test/utils/layout.ts`); ESLint rejects an emulated scheme, a hand-written `vite-ui-theme` write or an edit of the page's theme class outside the theme's own specs. Change an open page's theme in Settings.
+- Theme: set it with `storeTheme` and assert it with `expectTheme` (`test/utils/layout.ts`). Only colour and contrast tests run in both themes. ESLint rejects an emulated scheme, a `vite-ui-theme` write or theme class edit outside the theme's own specs. Change an open page's theme in Settings.
 - The Transactions filters are drafts until **Show N transactions** applies them; Escape leaves without applying. `filterPanel(page).open(...)` and `.close()` in `test/parts/filter-panel.ts` open a filter and apply the drafts on either layout.
 
 ## Merchant logo rendering

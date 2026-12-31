@@ -1,10 +1,5 @@
 import type {Page} from '@playwright/test';
-import {
-  BANK_LIST,
-  type BankConnectionAspsp,
-  type CreateBankRequest,
-  OTHER_BANK_EXPORT_STEPS,
-} from '@wisp/contracts';
+import {BANK_LIST, type CreateBankRequest, OTHER_BANK_EXPORT_STEPS} from '@wisp/contracts';
 
 import {
   API_URL,
@@ -15,7 +10,8 @@ import {
   statementImport,
   test,
 } from '../../fixtures';
-import {errorReply, holdRequests, loseReplies, mockApi, rateLimited} from '../../utils/api-mocks';
+import {errorReply, holdRequests, loseReplies, rateLimited} from '../../utils/api-mocks';
+import {mockBankLogos} from '../../utils/bank-connections';
 import {nextFrames} from '../../utils/bank-refresh';
 import {
   CHECKING,
@@ -69,7 +65,7 @@ test.describe('the bank picker in Add data', () => {
     freshAccount: _account,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
-    await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', [
+    await mockBankLogos(page, [
       {name: 'RABOBANK', country: 'NL', logoUrl: LOGO},
       {name: 'Revolut', country: 'LT', logoUrl: LOGO},
       {name: 'Knab', country: 'DE', logoUrl: LOGO},
@@ -515,6 +511,7 @@ test.describe('the bank picker in Add data', () => {
       times: 1,
       body: {statusCode: 500, message: 'Server error'},
     });
+    const fail = await holdRequests(page, `${API_URL}/bank-imports/bank-requests`, {times: 1});
     const sheet = await openPicker(page);
 
     await sheet.getByRole('option', {name: 'Another bank'}).click();
@@ -553,15 +550,6 @@ test.describe('the bank picker in Add data', () => {
     await expect(country).toBeFocused();
     const fileTypes = sheet.getByRole('group', {name: 'Files it lets you download'});
 
-    const name = sheet.getByLabel('Bank name');
-    await name.press('Enter');
-    await expect(addDataPage(page).alert).toContainText("Couldn't send this. Try again.");
-    await expect(name).toBeFocused();
-    expect(await countAfterToasts(page, toasts(page))).toBe(0);
-    await fileTypes.getByRole('checkbox', {name: 'Excel'}).click();
-    await fileTypes.getByRole('checkbox', {name: 'CSV'}).click();
-
-    const again = sheet.getByRole('button', {name: 'Try again'});
     const still = [sheet.getByRole('heading', {level: 1}), addDataPage(page).back];
     const places = async () => {
       const boxes = [];
@@ -572,14 +560,35 @@ test.describe('the bank picker in Add data', () => {
       return boxes;
     };
     const before = await places();
+    const sending = sheet.getByRole('button', {name: 'Sending…'});
+    const name = sheet.getByLabel('Bank name');
+    await name.press('Enter');
+    let firstSend: typeof before;
+    try {
+      await sending.waitFor();
+      firstSend = await places();
+    } finally {
+      fail();
+    }
+    await expect(addDataPage(page).alert).toContainText("Couldn't send this. Try again.");
+    const failure = await places();
+    await expect(name).toBeFocused();
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
+    await fileTypes.getByRole('checkbox', {name: 'Excel'}).click();
+    await fileTypes.getByRole('checkbox', {name: 'CSV'}).click();
+
+    const again = sheet.getByRole('button', {name: 'Try again'});
     await again.click();
     try {
-      await expect(sheet.getByRole('button', {name: 'Sending…'})).toBeFocused();
+      await expect(sending).toBeFocused();
       await expect(addDataPage(page).back).toHaveAttribute('aria-disabled', 'true');
       await expect(fileTypes.getByRole('checkbox', {disabled: false})).toHaveCount(0);
       await country.press('Enter');
       await expect(country).toBeFocused();
-      expect(layoutShifts(before, await places())).toEqual([]);
+      const shown = {firstSend, failure, secondSend: await places()};
+      expect(layoutShifts({firstSend: before, failure: before, secondSend: before}, shown)).toEqual(
+        [],
+      );
     } finally {
       release();
     }

@@ -10,7 +10,7 @@ import type {
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {API_URL, addDataPage, expect, statementImport, test} from '../../fixtures';
 import {holdRequests, mockApi, mockBankConnections} from '../../utils/api-mocks';
-import {routeMockedBankApp} from '../../utils/bank-connections';
+import {bankLogoPath, routeMockedBankApp} from '../../utils/bank-connections';
 import {
   TODAY,
   created,
@@ -188,7 +188,7 @@ test.describe('which account a statement is', () => {
   }) => {
     await mockApi<BankLogo>(page, '**/bank-connections/aspsps/logos/**', {url: LOGO});
     await mockApi<BankConnectionAspsp[]>(page, `${API_URL}/bank-connections/aspsps`, [
-      {name: 'Commerzbank', country: 'DE', logoUrl: LOGO},
+      {name: 'Commerzbank', country: 'DE', logo: {metadataUrl: bankLogoPath('Commerzbank', 'DE')}},
     ]);
     const {files, question} = await askWhichAccount(page, bankData);
     await expect(

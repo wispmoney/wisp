@@ -8,34 +8,40 @@ const TITLE = 'What happens with your data';
 const SOURCE_CODE = 'https://github.com/wispmoney/wisp';
 
 const POINTS = [
-  [
-    'What Wisp saves',
-    "Your transactions, accounts and balances. It doesn't keep the files you import, and it never has your bank password.",
-  ],
-  ["Where it's stored", 'In the EU.'],
-  [
-    'What an AI service does',
-    <>
-      <p>
-        It sorts transactions into categories, partly in the United States. Email addresses, IBANs
-        and card numbers are removed first, but a name in a payment&apos;s text is sent with it. The
-        service doesn&apos;t train its models on your data. You can turn categorizing off in{' '}
-        <SettingsLink to='/settings/preferences'>Preferences</SettingsLink>.
-      </p>
-      <p className='mt-2'>
-        Finding merchants and reading unknown files still use AI. For a merchant it gets no amounts
-        or dates. From a file it gets the column headings and a few rows with the contents masked.
-      </p>
-    </>,
-  ],
-  [
-    'How to take it or delete it',
-    <>
-      You can export your data and delete your account yourself in{' '}
-      <SettingsLink to='/settings/data'>Settings</SettingsLink>. Backups are deleted within 45 days.
-    </>,
-  ],
-] as const;
+  {
+    title: 'What Wisp saves',
+    text: "Your transactions, accounts and balances. It doesn't keep the files you import, and it never has your bank password.",
+  },
+  {title: "Where it's stored", text: 'In the EU.'},
+  {
+    title: 'What an AI service does',
+    text: (
+      <>
+        <p>
+          It sorts transactions into categories, partly in the United States. Email addresses, IBANs
+          and card numbers are removed first, but a name in a payment&apos;s text is sent with it.
+          The service doesn&apos;t train its models on your data. You can turn categorizing off in{' '}
+          <SettingsLink to='/settings/preferences'>Preferences</SettingsLink>.
+        </p>
+        <p className='mt-2'>
+          Finding merchants and reading unknown files still use AI. For a merchant it gets no
+          amounts or dates. From a file it gets the column headings and a few rows with the contents
+          masked.
+        </p>
+      </>
+    ),
+  },
+  {
+    title: 'How to take it or delete it',
+    text: (
+      <>
+        You can export your data and delete your account yourself in{' '}
+        <SettingsLink to='/settings/data'>Settings</SettingsLink>. Backups are deleted within 45
+        days.
+      </>
+    ),
+  },
+];
 
 function SettingsLink({
   to,
@@ -77,7 +83,7 @@ export function YourData({
       )}
       <Layer open={open} title={TITLE} opener={() => opener.current} onClose={() => setOpen(false)}>
         <dl className='divide-y divide-rule font-text text-copy text-pretty text-ink-soft [&_dd]:mt-1 [&_dt]:text-nav-title [&_dt]:text-balance [&_dt]:text-ink [&>div]:py-3.25'>
-          {POINTS.map(([title, text]) => (
+          {POINTS.map(({title, text}) => (
             <div key={title}>
               <dt>{title}</dt>
               <dd>{text}</dd>

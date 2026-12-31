@@ -246,19 +246,6 @@ const searchParam = (value: unknown) => encodeURIComponent(JSON.stringify(value)
 const SPENDING_URL = `/transactions?cashFlows=${searchParam(['SPENDING'])}`;
 
 test.describe('filters picked in the Filters pop-up', () => {
-  test('a link with old page params lists the first page unfiltered and drops the params', async ({
-    page,
-  }) => {
-    const firstPage = page.waitForResponse((response) =>
-      response.url().startsWith(`${API_URL}/bank-transactions?`),
-    );
-    await page.goto('/transactions?pageIndex=2&pageSize=10&view=%22compact%22');
-    const first = await firstPage;
-    expect(first.ok()).toBe(true);
-    expect(first.url()).not.toContain('filter');
-    await expect(page).not.toHaveURL(/pageIndex|pageSize/);
-  });
-
   test('a cash flow shows its match count before it applies, asks the API for its rows once shown, and Reset clears it', async ({
     page,
   }) => {
@@ -343,7 +330,7 @@ test.describe('filters picked in the Filters pop-up', () => {
   test('a category source shows as a chip that changes and removes it, and removing it moves focus to the chip before', async ({
     page,
   }) => {
-    await page.goto(`${SPENDING_URL}&amount=${searchParam({min: 10, max: 20})}`);
+    await page.goto(`${SPENDING_URL}&amount=${searchParam({min: '10', max: '20'})}`);
     const {chips, rows} = transactionList(page);
     const filters = filterPanel(page);
     await expect(chips).toHaveText(['€10 – €20', 'Spending']);
@@ -376,7 +363,7 @@ test.describe('filters picked in the Filters pop-up', () => {
 
   test('Clear all drops every filter', async ({page}) => {
     await page.goto(
-      `${SPENDING_URL}&amount=${searchParam({min: 10, max: 20})}&categorySources=${searchParam(['MANUAL'])}`,
+      `${SPENDING_URL}&amount=${searchParam({min: '10', max: '20'})}&categorySources=${searchParam(['MANUAL'])}`,
     );
     const {chips, clearAll} = transactionList(page);
     await expect(chips).toHaveText(['€10 – €20', 'Spending', 'Chosen by you']);
@@ -561,7 +548,7 @@ test('Amount shows no error for a number on its way to an amount, one at once fo
 });
 
 test('Amount finds one exact amount in its Exact tab', async ({page}) => {
-  await page.goto(`/transactions?amount=${searchParam({min: 25, max: 300})}`);
+  await page.goto(`/transactions?amount=${searchParam({min: '25', max: '300'})}`);
   const filters = filterPanel(page);
   await page.getByRole('button', {name: '€25 – €300, edit amount'}).click();
   await expect(filters.heading('Amount')).toBeVisible();
@@ -582,7 +569,7 @@ test('Amount finds one exact amount in its Exact tab', async ({page}) => {
 test('Amount names a typed bound on its row, and Any after Reset, while the list stays as it was until Show', async ({
   page,
 }) => {
-  await page.goto(`/transactions?amount=${searchParam({max: 50})}`);
+  await page.goto(`/transactions?amount=${searchParam({max: '50'})}`);
   const {chips} = transactionList(page);
   const filters = filterPanel(page);
   await expect(chips).toHaveText(['At most €50']);

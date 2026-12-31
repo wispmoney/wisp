@@ -60,7 +60,6 @@ import {
 	SQL_MERCHANT_GROUP,
 	applyBankTransactionFilters,
 	createOwnerScopedQuery,
-	filterDates,
 	limitToReportAccounts,
 	resolveTransactionFilter,
 } from './bank-transaction-filters';
@@ -99,7 +98,7 @@ export class BankTransactionService {
 	): Promise<ScopedBankTransactionsResponse> {
 		const {id: accountId} = owner;
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
-		const {dates, scope: described} = listedDays(report, scope, filterDates(filter) ?? {}, asOf);
+		const {dates, scope: described} = listedDays(report, scope, filter?.date ?? {}, asOf);
 		const page = dates
 			? await this.findAll(accountId, {...query, filter: {...filter, date: dates}}, report.bankAccountIds)
 			: {transactions: [], total: 0};

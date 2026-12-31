@@ -7,7 +7,7 @@ import {bankQueryKeys} from './query-keys';
 import {bankConnectionsQueryOptions} from './use-get-all-bank-connections';
 import {useGetSupportedBanks} from './use-get-supported-banks';
 
-export type BankLogos = Record<string, Pick<BankConnectionAspsp, 'logoUrl' | 'logo'>>;
+export type BankLogos = Record<string, Pick<BankConnectionAspsp, 'logo'>>;
 
 const connectedBankLogosQueryOptions = queryOptions<BankLogos>({
   queryKey: bankQueryKeys.connectedBankLogos,
@@ -39,8 +39,7 @@ export const useBankLogos = (enabled: boolean) => {
     const logos: BankLogos = {};
     for (const bank of supportedBanks ?? []) {
       const key = bankLogoKey(bank.name, bank.country);
-      if ((bank.logo || bank.logoUrl) && connected.has(key))
-        logos[key] = {logo: bank.logo, logoUrl: bank.logoUrl};
+      if (bank.logo && connected.has(key)) logos[key] = {logo: bank.logo};
     }
     for (const connection of connections) {
       if (connection.logo)

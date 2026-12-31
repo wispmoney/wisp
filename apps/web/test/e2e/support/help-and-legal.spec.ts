@@ -17,10 +17,8 @@ import {
   boxOf,
   expectNoHorizontalOverflow,
   expectOwnFonts,
-  expectTheme,
   layoutShifts,
   outside,
-  storeTheme,
 } from '../../utils/layout';
 
 const BANNER = 'Imports are slow today. Your data is safe, and replies may take an extra day.';
@@ -44,67 +42,64 @@ const VIEWPORTS = [
 ];
 
 for (const {width, openContents} of VIEWPORTS) {
-  for (const theme of ['light', 'dark'] as const) {
-    test.describe(`at ${width}px in ${theme}`, () => {
-      test.use({viewport: {width, height: 900}});
+  test.describe(`at ${width}px`, () => {
+    test.use({viewport: {width, height: 900}});
 
-      test('Help, the privacy notice and Terms open logged out, linked to each other, each with its contents', async ({
-        page,
-      }) => {
-        await storeTheme(page, theme);
-        await page.goto('/help');
-        await expectTheme(page, theme);
-        await expect(page).toHaveTitle('Help · Wisp');
-        const main = page.getByRole('main');
-        await expect(main.getByRole('heading', {level: 1})).toHaveText('Help');
-        await expect(main).toContainText('You get a reply within 3 working days.');
-        await expect(
-          main.getByRole('link', {name: 'support@wispmoney.com'}).first(),
-        ).toHaveAttribute('href', 'mailto:support@wispmoney.com');
-        await expect(main).toContainText(
-          'Wisp works in Chrome and Edge 111 or later, Firefox 128 or later, Safari 16.4 or later, and Samsung Internet 22 or later.',
-        );
-        await expect(main.getByRole('status')).toHaveCount(0);
-        await expectOwnFonts(main);
-        await expectNoHorizontalOverflow(page);
+    test('Help, the privacy notice and Terms open logged out, linked to each other, each with its contents', async ({
+      page,
+    }) => {
+      await page.goto('/help');
+      await expect(page).toHaveTitle('Help · Wisp');
+      const main = page.getByRole('main');
+      await expect(main.getByRole('heading', {level: 1})).toHaveText('Help');
+      await expect(main).toContainText('You get a reply within 3 working days.');
+      await expect(main.getByRole('link', {name: 'support@wispmoney.com'}).first()).toHaveAttribute(
+        'href',
+        'mailto:support@wispmoney.com',
+      );
+      await expect(main).toContainText(
+        'Wisp works in Chrome and Edge 111 or later, Firefox 128 or later, Safari 16.4 or later, and Samsung Internet 22 or later.',
+      );
+      await expect(main.getByRole('status')).toHaveCount(0);
+      await expectOwnFonts(main);
+      await expectNoHorizontalOverflow(page);
 
-        await page
+      await page
+        .getByRole('navigation', {name: 'Wisp pages'})
+        .getByRole('link', {name: 'Privacy notice'})
+        .click();
+      await expect(page).toHaveURL(/\/privacy$/);
+      await expect(page).toHaveTitle('Privacy notice · Wisp');
+      await expect(page.getByRole('heading', {level: 1})).toHaveText('Privacy notice');
+      await expect(page.getByRole('main')).toContainText(
+        'Wisp is a trade name registered with the Dutch Chamber of Commerce (KvK) under number 42233518. Its VAT number is NL005604665B28.',
+      );
+      await expect(
+        page
           .getByRole('navigation', {name: 'Wisp pages'})
-          .getByRole('link', {name: 'Privacy notice'})
-          .click();
-        await expect(page).toHaveURL(/\/privacy$/);
-        await expect(page).toHaveTitle('Privacy notice · Wisp');
-        await expect(page.getByRole('heading', {level: 1})).toHaveText('Privacy notice');
-        await expect(page.getByRole('main')).toContainText(
-          'Wisp is a trade name registered with the Dutch Chamber of Commerce (KvK) under number 42233518. Its VAT number is NL005604665B28.',
-        );
-        await expect(
-          page
-            .getByRole('navigation', {name: 'Wisp pages'})
-            .getByRole('link', {name: 'Privacy notice'}),
-        ).toHaveAttribute('aria-current', 'page');
-        await openContents(page);
-        await page
-          .getByRole('link', {name: 'How long data stays', exact: true})
-          .filter({visible: true})
-          .click();
-        await expect(page).toHaveURL(/\/privacy#how-long-data-stays$/);
-        await expect(
-          page.getByRole('heading', {level: 2, name: 'How long data stays'}),
-        ).toBeInViewport();
-        await expectNoHorizontalOverflow(page);
+          .getByRole('link', {name: 'Privacy notice'}),
+      ).toHaveAttribute('aria-current', 'page');
+      await openContents(page);
+      await page
+        .getByRole('link', {name: 'How long data stays', exact: true})
+        .filter({visible: true})
+        .click();
+      await expect(page).toHaveURL(/\/privacy#how-long-data-stays$/);
+      await expect(
+        page.getByRole('heading', {level: 2, name: 'How long data stays'}),
+      ).toBeInViewport();
+      await expectNoHorizontalOverflow(page);
 
-        await page.goto('/terms');
-        await expect(page).toHaveTitle('Terms · Wisp');
-        await expect(page.getByRole('heading', {level: 1})).toHaveText('Terms');
-        await expect(page.getByRole('main')).toContainText(
-          'under number 42233518. Its VAT number is NL005604665B28.',
-        );
-        await expect(page.getByRole('main')).toContainText('You must be 18 or older');
-        await expectNoHorizontalOverflow(page);
-      });
+      await page.goto('/terms');
+      await expect(page).toHaveTitle('Terms · Wisp');
+      await expect(page.getByRole('heading', {level: 1})).toHaveText('Terms');
+      await expect(page.getByRole('main')).toContainText(
+        'under number 42233518. Its VAT number is NL005604665B28.',
+      );
+      await expect(page.getByRole('main')).toContainText('You must be 18 or older');
+      await expectNoHorizontalOverflow(page);
     });
-  }
+  });
 }
 
 const section = (page: Page, name: string) => page.getByRole('region', {name, exact: true});

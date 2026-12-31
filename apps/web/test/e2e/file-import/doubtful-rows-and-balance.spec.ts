@@ -732,7 +732,7 @@ test.describe('a row a later bank sync sent too, against a mocked API', () => {
       return end.y - top.y;
     };
     const {root} = addDataPage(page);
-    let before = 0;
+    let before: number;
     try {
       await expect(page.getByText('Loading your import…')).toBeVisible();
       await expect(done).toHaveCount(0);

@@ -20,7 +20,7 @@ const SIZES = {
 } as const;
 
 export type BankMarkSize = keyof typeof SIZES;
-export type BankArtwork = Pick<BankConnectionAspsp, 'logoUrl' | 'logo'>;
+export type BankArtwork = Pick<BankConnectionAspsp, 'logo'>;
 
 type BankMarkProps = {name: string | null; artwork?: BankArtwork; size?: BankMarkSize};
 
@@ -58,7 +58,7 @@ function NamedBankMark({
   });
 
   const [failed, setFailed] = useState<string>();
-  const src = logo?.url ?? (metadataUrl ? undefined : artwork?.logoUrl);
+  const src = logo?.url;
   const url = src && (src.startsWith('/') ? `${import.meta.env.VITE_API_URL}${src}` : src);
   const initials = bankInitials(name);
   return (

@@ -437,7 +437,7 @@ test('returns to the installed app after bank authorization', async ({
   bankData,
 }) => {
   await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', [
-    {name: BANK, country: 'NL', logoUrl: 'https://enablebanking.com/brands/NL/Example-Bank/'},
+    {name: BANK, country: 'NL'},
   ]);
   await page.goto('/accounts');
   const authorizationUrl = 'https://bank.example.test/mock-bank-authorization';
