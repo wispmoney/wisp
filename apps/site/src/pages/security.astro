@@ -154,9 +154,9 @@ import Reading from '../layouts/reading.astro';
     merchant, with their categories.
   </p>
   <p>
-    Wisp first removes email addresses, IBANs and full card numbers from the text, and cuts a web
-    address down to the name of the site. It also removes phone numbers it recognizes, but some ways
-    of writing them get through. A person's name in the text is sent with it.
+    Wisp first removes the email addresses, IBANs, card numbers and phone numbers it recognizes in
+    the text, and cuts a web address down to the name of the site. Some ways of writing a number get
+    through. Wisp also sends any names in the text.
   </p>
   <ProofLinks
     links={[
@@ -176,7 +176,7 @@ import Reading from '../layouts/reading.astro';
   />
 
   <p>
-    The AI service may not train its models on what it gets. You can turn off sorting by AI in
+    The AI service may not train its models on what it gets. You can turn off AI categorization in
     Preferences. Finding merchants and reading the columns of unknown files keep using the AI
     service.
   </p>

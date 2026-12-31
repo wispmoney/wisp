@@ -136,12 +136,14 @@ const SECTIONS: DocumentSection[] = [
         </p>
         <ul>
           <li>
-            Categorizing sends each new transaction&apos;s date, amount, currency, description, the
-            other party&apos;s name and the payment reference, with the bank&apos;s name and
-            country, the categories you chose before for the same merchant and earlier payments to
-            the same payee. Email addresses, web addresses, IBANs, phone and card numbers are
-            removed from the text first. Wisp never adds your own name, email address or IBAN. If
-            the text of a payment contains your name, it is sent with that text.
+            Categorizing sends each new transaction&apos;s date, amount, currency, kind,
+            description, the other party&apos;s name and the payment reference, with the place if
+            your bank gives it, the bank&apos;s name and country, the categories you chose before
+            for the same merchant and earlier payments to the same payee or a similar merchant. Wisp
+            first removes the email addresses, IBANs, card numbers and phone numbers it recognizes
+            in the text, and cuts a web address down to the name of the site. Some ways of writing a
+            number get through. Wisp never adds your own name, email address or IBAN. If the text of
+            a payment contains your name, it is sent with that text.
           </li>
           <li>
             Finding merchants and their logos sends the merchant names and locations from your
