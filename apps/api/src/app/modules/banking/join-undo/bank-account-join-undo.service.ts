@@ -6,12 +6,13 @@ import {
 import {createHash} from 'node:crypto';
 import {DataSource, EntityManager, IsNull, LessThanOrEqual, Not} from 'typeorm';
 
+import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
 import {rawQuery} from '@core/database/raw-query';
 import {safeErrorName} from '@core/errors/safe-error-name';
 import {Clock} from '@core/time/clock';
 import type {Account} from '@modules/account/account.entity';
 
-import type {BankAccount} from '../bank-account.entity';
+import {BankAccount} from '../bank-account.entity';
 import {BankAccountKeptApart} from '../connections/bank-account-kept-apart.entity';
 import {REFERENCE_KEPT_MS, lockOwnerCorrections, undoWindowEnded} from '../corrections/correction-records';
 import {DerivedDataRefreshService} from '../derived-data-refresh.service';
@@ -22,8 +23,10 @@ import {
 	copySeriesDecisions,
 	restoreSeriesDecisions,
 } from '../recurring/recurring-series-decisions';
+import {readRemovedBankPeriods, withoutPeriods} from '../sync/removed-bank-periods';
 import {AccountHistoryWrite, AccountHistoryWriterService} from '../transactions/account-history-writer.service';
 import {AccountRecordsCopy, ImportedRowRecords, ImportedRowRecordsRegistry} from '../transactions/imported-row-records';
+import {updateOwnedAccount} from '../update-owned-account';
 import {BankAccountJoinUndoRow} from './bank-account-join-undo-row.entity';
 import {BankAccountJoinUndo, JoinedRowsBefore} from './bank-account-join-undo.entity';
 import {JoinUndoRefusedError} from './join-undo-refused.error';
@@ -198,6 +201,7 @@ export class BankAccountJoinUndoService {
 					throw new JoinUndoRefusedError('undo_changed');
 
 				await restore(manager, records, ownerId, undo.id, before, fileConnection.id);
+				await takeBackRemovedBankPeriods(manager, ownerId, undo.syncedBankAccountId, before.account);
 				await manager
 					.createQueryBuilder()
 					.insert()
@@ -342,6 +346,27 @@ async function joinedAccountFingerprint(
 	);
 	const imports = await records.fingerprintAccountRecords(manager, ownerId, importRecords);
 	return createHash('sha256').update(`${transactions}|${imports}`).digest('hex');
+}
+
+async function takeBackRemovedBankPeriods(
+	manager: EntityManager,
+	ownerId: Account['id'],
+	syncedBankAccountId: BankAccount['id'],
+	imported: JoinedRowsBefore['account'],
+): Promise<void> {
+	const added = readRemovedBankPeriods(imported.removedBankPeriods);
+	if (added.length === 0) return;
+	const accounts = manager.getRepository(BankAccount);
+	const owned = {id: syncedBankAccountId, bankConnection: {accountId: ownerId}};
+	const synced = await accounts.findOneOrFail({
+		select: {id: true, removedBankPeriods: true},
+		where: owned,
+	});
+	const left = withoutPeriods(readRemovedBankPeriods(synced.removedBankPeriods), added);
+	await updateOwnedAccount(manager, ownerId, syncedBankAccountId, {
+		...KEEP_UPDATED_AT,
+		removedBankPeriods: left.length > 0 ? left : null,
+	});
 }
 
 function restoredTransactionSql(column: string, undoId: string): string {

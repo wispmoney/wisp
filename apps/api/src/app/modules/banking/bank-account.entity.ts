@@ -11,6 +11,7 @@ import {
 
 import {BankConnection} from './bank-connection.entity';
 import type {BankIdentity} from './bank-identity';
+import type {RemovedBankPeriod} from './sync/removed-bank-periods';
 
 @Entity('bank_accounts')
 @Index('idx_bank_accounts_connection_identification_hash', ['bankConnection', 'identificationHash'])
@@ -88,6 +89,9 @@ export class BankAccount {
 
 	@Column({type: 'date', nullable: true})
 	syncCoveredThrough: string | null;
+
+	@Column({type: 'jsonb', nullable: true})
+	removedBankPeriods: RemovedBankPeriod[] | null;
 
 	@Column({type: 'smallint', nullable: true})
 	importReminderDay: number | null;
