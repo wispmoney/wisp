@@ -68,7 +68,6 @@ export type OperatorStats = {
 export const SUPPORT_BANNER_MAX_LENGTH = 500;
 /** Highest daily sign-up limit the operator can set. */
 export const SIGN_UP_DAILY_LIMIT_MAX = 100_000;
-/** Highest number of demos at once the operator can set. */
 const DEMO_LIMIT_MAX = 100_000;
 
 /** `GET /operator/settings`, and the reply to `PATCH /operator/settings`. */

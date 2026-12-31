@@ -56,6 +56,24 @@ export const used = [csvLayoutColumnCount, checkedDate];
 	]);
 }, 60_000);
 
+describe('the check for request limits', () => {
+	const limiter = `import {SlidingWindowLimiter} from '@core/rate-limit/sliding-window-limiter';
+
+export const limiter = SlidingWindowLimiter;
+`;
+
+	it.each([
+		['refuses the sliding limiter in a feature', 'src/app/modules/demo/demo.service.ts', 1],
+		['allows it for demo starts', 'src/app/modules/demo/demo-start-limit.service.ts', 0],
+	])(
+		'%s',
+		(_, file, reports) => {
+			expect(lint(file, limiter).filter(({ruleId}) => ruleId === 'wisp/request-limits')).toHaveLength(reports);
+		},
+		60_000,
+	);
+});
+
 describe('the check for demo accounts', () => {
 	const client = "import Anthropic from '@anthropic-ai/sdk';\n\nexport const client = new Anthropic();\n";
 	const mailer = "import {MailerService} from '@nestjs-modules/mailer';\n\nexport const mailer = MailerService;\n";

@@ -112,13 +112,13 @@ describe('What a demo may not do', () => {
 
 	afterAll(() => jest.restoreAllMocks());
 
-	it.each(Object.entries(LOCKED_CHANGES))('refuses %s, saying it needs a real account', async (_, routes) => {
+	it.each(
+		Object.entries(LOCKED_CHANGES).flatMap(([change, routes]) => routes.map((route) => [change, route] as const)),
+	)('refuses %s, saying it needs a real account: %s', async (_, route) => {
 		const {agent} = await startDemo();
-		for (const route of routes) {
-			const [method, path] = route.split(' ') as ['post' | 'put' | 'patch' | 'delete', string];
-			const {status, body} = await agent[method](path.replace(/:\w+/g, ID)).send({});
-			expect({route, status, body}).toEqual({route, status: 403, body: REFUSAL});
-		}
+		const [method, path] = route.split(' ') as ['post' | 'put' | 'patch' | 'delete', string];
+		const {status, body} = await agent[method](path.replace(/:\w+/g, ID)).send({});
+		expect({status, body}).toEqual({status: 403, body: REFUSAL});
 	});
 
 	it('has decided every change a logged-in person can make', () => {

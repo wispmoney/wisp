@@ -24,6 +24,7 @@ import {
 	visitor,
 } from '../../utils/demo-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+import {listenOnLoopback} from '../../utils/http-server';
 import {runJob} from '../../utils/job-utils';
 import {signedInOperator} from '../../utils/operator-utils';
 import {createOwner} from '../../utils/owner';
@@ -39,6 +40,8 @@ describe('Limits of the demo', () => {
 	jest.setTimeout(120_000);
 
 	let clock: TestClock;
+
+	beforeAll(listenOnLoopback);
 
 	beforeEach(async () => {
 		clock = stopClockAt('2027-05-19T12:00:00.000Z');
@@ -138,7 +141,7 @@ describe('Limits of the demo', () => {
 		});
 	});
 
-	it('answers busy at the limit with one alert until a place frees, and one more once it is full again', async () => {
+	it('answers busy at the limit with one alert until a place frees or the limit is set, and one more at the next refusal', async () => {
 		await openDemo(1);
 		const {agent} = await startDemo();
 		const {agent: operator} = await signedInOperator(getApp());
@@ -162,12 +165,18 @@ describe('Limits of the demo', () => {
 		expect(await outcomes(3)).toEqual(['started', 'busy', 'busy']);
 		expect(await alerts(3)).toHaveLength(3);
 
+		await operator.patch('/operator/settings').send({demoLimit: 3}).expect(200);
+		await operator.patch('/operator/settings').send({demoLimit: 2}).expect(200);
+		clock.pass(1);
+		expect(await outcomes(2)).toEqual(['busy', 'busy']);
+		expect(await alerts(4)).toHaveLength(4);
+
 		clock.pass(62);
 		expect(await demosAlive()).toBe(2);
 		await runJob(DELETE_UNUSED_DEMOS);
 		expect(await demosAlive()).toBe(0);
 		expect((await Promise.all([start(), start(), start()])).sort()).toEqual(['busy', 'started', 'started']);
-		expect(await alerts(4)).toHaveLength(4);
+		expect(await alerts(5)).toHaveLength(5);
 	});
 
 	it('sends the alert at the next refusal when it could not be queued before', async () => {
