@@ -11,7 +11,7 @@ const {links} = Astro.props;
   {links.map(({name, ...link}) => (
     <li class='mb-0! border-b border-rule'>
       <a
-        class='focus-inside focus-ring flex min-h-14.5 items-center justify-between gap-4 rounded-focus text-site-link hover:text-action'
+        class='site-pressed flex min-h-14.5 items-center justify-between gap-4 text-site-row hover:text-action'
         {...link}
       >
         {name}

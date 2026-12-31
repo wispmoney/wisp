@@ -1,19 +1,17 @@
 ---
-import {Menu} from 'lucide-react';
-
-import {IconButton} from '@/components/core/icon-button';
 import {Wordmark} from '@/components/core/wordmark';
 
 import {HEADER_LINKS, LOG_IN} from '../addresses';
+import {MenuButton} from './menu-button';
 import {SignUpButton} from './open-app';
 
 const {name: logIn, ...toLogIn} = LOG_IN;
 ---
 
-<header class='dark @container/site-header bg-paper text-ink'>
+<header class='dark @container/site-header bg-paper text-site-nav text-ink'>
   <div class='site-bound flex h-site-header items-center gap-x-site-gap'>
     <Wordmark size='compact' />
-    <nav aria-label='Wisp pages' class='ml-6 flex gap-x-8 max-wide:hidden'>
+    <nav aria-label='Wisp pages' class='ml-6 flex gap-x-8 text-ink-quiet max-wide:hidden'>
       {HEADER_LINKS.map(({name, ...link}) => (
         <a class='site-link inline-flex min-h-control items-center' {...link}>
           {name}
@@ -28,12 +26,7 @@ const {name: logIn, ...toLogIn} = LOG_IN;
         {logIn}
       </a>
       <SignUpButton size='compact' />
-      <IconButton
-        label='Menu'
-        icon={<Menu aria-hidden='true' />}
-        popoverTarget='site-menu'
-        className='-mr-site-menu-edge wide:hidden'
-      />
+      <MenuButton />
     </div>
   </div>
   <nav
@@ -46,9 +39,13 @@ const {name: logIn, ...toLogIn} = LOG_IN;
       {logIn}
     </a>
     {HEADER_LINKS.map(({name, ...link}) => (
-      <a class='site-link site-menu-link flex' {...link}>
+      <a class='site-link site-menu-link flex text-ink-quiet' {...link}>
         {name}
       </a>
     ))}
   </nav>
 </header>
+
+<script>
+  import '../menu';
+</script>

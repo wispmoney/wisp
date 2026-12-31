@@ -25,7 +25,7 @@ export function Wordmark({
     <Link
       to='/'
       aria-label='Wisp home'
-      className='hit-area shrink-0 press rounded-focus transition-[scale] duration-press focus-inside hit-side'
+      className='hit-area flex w-fit shrink-0 press rounded-focus transition-[scale] duration-press focus-inside hit-side'
       data-testid='wordmark'
       {...props}
     >

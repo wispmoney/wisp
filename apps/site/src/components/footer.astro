@@ -11,20 +11,20 @@ const GROUPS = [
 ];
 ---
 
-<footer class='dark border-t border-rule bg-paper text-ink'>
-  <div class='site-bound grid grid-cols-2 gap-6 py-16 wide:grid-cols-5'>
-    <div class='col-span-2 text-site-link text-ink-quiet'>
+<footer class='dark border-t border-rule bg-paper text-site-link text-ink'>
+  <div class='site-bound site-footer grid gap-6 py-16'>
+    <div class='text-ink-quiet max-wide:col-span-2'>
       <Wordmark />
       <p class='mt-4'>Made by one developer in the Netherlands</p>
     </div>
     {GROUPS.map(({title, links}) => (
       <section aria-label={title} class='min-w-0 last:max-wide:col-span-2'>
-        <h2 class='text-site-link text-ink'>{title}</h2>
-        <ul class='mt-2'>
+        <h2 class='text-site-heading text-ink'>{title}</h2>
+        <ul class='mt-2 text-ink-quiet'>
           {links.map(({name, ...link}) => (
             <li>
               <a
-                class='site-link inline-flex min-h-control min-w-control items-center wrap-anywhere wide:min-h-8 wide:min-w-0'
+                class='site-link inline-flex min-h-touch min-w-touch items-center wrap-anywhere wide:min-w-0 wide:pointer-fine:min-h-8'
                 {...link}
               >
                 {name}

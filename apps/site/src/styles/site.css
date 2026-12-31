@@ -21,19 +21,37 @@
   --spacing-site-home-room: clamp(3.375rem, 9vw, 8rem);
   --spacing-site-headline: 12ch;
   --spacing-site-intro: 34rem;
+  --text-site-nav: 0.935rem;
+  --text-site-nav--line-height: 1.5;
+  --text-site-nav--letter-spacing: var(--text-nav--letter-spacing);
+  --text-site-nav--font-weight: 510;
   --text-site-link: 0.935rem;
   --text-site-link--line-height: 1.5;
-  --text-site-link--font-weight: 510;
+  --text-site-link--letter-spacing: var(--text-link--letter-spacing);
+  --text-site-link--font-weight: 400;
+  --text-site-heading: 0.935rem;
+  --text-site-heading--line-height: 1.5;
+  --text-site-heading--letter-spacing: var(--text-link--letter-spacing);
+  --text-site-heading--font-weight: 560;
   --text-site-title: clamp(2.55rem, 1.6rem + 4.2vw, 4.5rem);
   --text-site-title--line-height: 1.04;
   --text-site-title--letter-spacing: -0.045em;
   --text-site-title--font-weight: 450;
+  --text-site-reading-title: 2.55rem;
+  --text-site-reading-title--line-height: 1.04;
+  --text-site-reading-title--letter-spacing: -0.045em;
+  --text-site-reading-title--font-weight: 450;
   --text-site-section: clamp(1.95rem, 2.7vw, 2.45rem);
   --text-site-section--line-height: 1.15;
   --text-site-section--letter-spacing: -0.035em;
   --text-site-section--font-weight: 450;
   --text-site-reading: 1.075rem;
   --text-site-reading--line-height: 1.69;
+  --text-site-reading--letter-spacing: var(--text-copy--letter-spacing);
+  --text-site-row: 1.075rem;
+  --text-site-row--line-height: 1.5;
+  --text-site-row--letter-spacing: var(--text-copy--letter-spacing);
+  --text-site-row--font-weight: 450;
 }
 
 @custom-variant narrow-text {
@@ -42,9 +60,20 @@
   }
 }
 
+@custom-variant menu-open {
+  header:has(:popover-open) & {
+    @slot;
+  }
+}
+
 @layer base {
   html {
     scroll-padding-block: var(--spacing-focus-room);
+  }
+  @media (width > 600px) {
+    :root {
+      --text-site-reading-title: clamp(2.9rem, 5vw, 4.7rem);
+    }
   }
   @media (width >= 1000px) {
     :root {
@@ -59,8 +88,19 @@
   margin-inline: auto;
 }
 
+@utility site-pressed {
+  @apply hit-area press rounded-focus transition-[color,scale,opacity] duration-press focus-inside;
+}
+
 @utility site-link {
-  @apply rounded-focus text-site-link text-ink-quiet focus-ring hover:text-ink;
+  @apply site-pressed hit-side hover:text-ink;
+}
+
+@utility site-footer {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  @variant wide {
+    grid-template-columns: 2fr 1fr 1fr minmax(max-content, 1fr);
+  }
 }
 
 @utility site-menu {
@@ -76,7 +116,7 @@
 }
 
 @utility site-skip {
-  @apply rounded-focus bg-ink px-4 py-2 text-site-link text-paper focus-ring;
+  @apply rounded-focus bg-ink px-4 py-2 text-site-nav text-paper focus-ring;
   position: absolute;
   inset: 0.5rem auto auto 0.5rem;
   z-index: 1;
@@ -90,7 +130,7 @@
   padding-block: var(--spacing-site-reading-top) var(--spacing-site-reading-bottom);
   @apply text-site-reading text-pretty wrap-anywhere text-ink-soft;
   h1 {
-    @apply font-display text-site-title text-balance text-ink;
+    @apply font-display text-site-reading-title text-balance text-ink;
     margin-bottom: 1.875rem;
   }
   h2 {

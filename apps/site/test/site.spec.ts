@@ -32,6 +32,30 @@ async function expectAccessible(page: Page, state: string) {
   expect(failing, `axe, ${state}`).toEqual([]);
 }
 
+const misfits = (page: Page) =>
+  page.evaluate(() => {
+    const seen = (query: string) =>
+      [...document.querySelectorAll<HTMLElement>(query)].filter((one) => one.checkVisibility());
+    const wordsOf = (element: Element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range;
+    };
+    const buttons = seen('[data-variant="primary"]').filter((button) => {
+      const {left, right} = button.getBoundingClientRect();
+      const words = wordsOf(button).getBoundingClientRect();
+      return words.left - left > 40 || right - words.right > 40;
+    });
+    const logos = seen('[data-testid="wordmark"]').filter((logo) => {
+      const picture = [...logo.children].find((one) => one.checkVisibility())!;
+      return logo.offsetWidth - picture.getBoundingClientRect().width > 1;
+    });
+    const addresses = seen('a[href^="mailto:"]').filter(
+      (link) => new Set([...wordsOf(link).getClientRects()].map(({top}) => top)).size > 1,
+    );
+    return [...buttons, ...logos, ...addresses].map((one) => one.outerHTML.slice(0, 80));
+  });
+
 async function countVisits(page: Page) {
   const outside: string[] = [];
   await page.route(
@@ -110,6 +134,7 @@ for (const path of pages) {
         return {sideways: scrollWidth - clientWidth, cut};
       });
       expect(room, `${width}px, ${text} text`).toEqual({sideways: 0, cut: []});
+      expect(await misfits(page), `${width}px, ${text} text`).toEqual([]);
       await expectAccessible(page, `${width}px, ${text} text`);
     }
     expect(problems).toEqual([]);
@@ -127,12 +152,16 @@ test('on a phone the menu opens and closes by keyboard and by pressing outside i
   await expect(skip).toBeFocused();
   await expect(skip).toBeInViewport();
 
-  const menu = page.getByRole('button', {name: 'Menu'});
+  const menu = page.getByRole('button', {name: 'Menu', exact: true});
+  const close = page.getByRole('button', {name: 'Close menu'});
   const help = page.getByRole('navigation', {name: 'Menu'}).getByRole('link', {name: 'Help'});
   await expect(help).toBeHidden();
+  await expect(menu.locator('.lucide-menu')).toBeVisible();
   await menu.focus();
   await page.keyboard.press('Enter');
   await expect(help).toBeVisible();
+  await expect(close.locator('.lucide-x')).toBeVisible();
+  await expect(close.locator('.lucide-menu')).toBeHidden();
   await page.keyboard.press('Tab');
   await expect(help).toBeFocused();
   await expectAccessible(page, 'menu open');
@@ -140,11 +169,66 @@ test('on a phone the menu opens and closes by keyboard and by pressing outside i
   await expect(help).toBeHidden();
   await expect(menu).toBeFocused();
 
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(help).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(help).toBeHidden();
+  await expect(page.locator(':focus')).toBeInViewport();
+
   await menu.click();
   await expect(help).toBeVisible();
+  await close.click();
+  await expect(help).toBeHidden();
+  await menu.click();
   await page.mouse.click(200, 700);
   await expect(help).toBeHidden();
+  await expect(menu).toBeVisible();
 });
+
+for (const width of [390, 1000]) {
+  test(`on a touch screen ${width}px wide every control takes presses across 44px and answers them`, async ({
+    browser,
+    baseURL,
+  }) => {
+    const context = await browser.newContext({
+      baseURL,
+      hasTouch: true,
+      isMobile: true,
+      viewport: {width, height: 800},
+    });
+    const page = await context.newPage();
+    await countVisits(page);
+    for (const path of pages) {
+      await page.goto(path);
+      const controls = page.locator('a[href]:not(.site-skip):visible, button:enabled:visible');
+      for (const control of await controls.all()) {
+        await control.scrollIntoViewIfNeeded();
+        const reached = await control.evaluate((element) => {
+          const {left, top, width: across, height: down} = element.getBoundingClientRect();
+          const [x, y] = [left + across / 2, top + down / 2];
+          return [
+            [0, -21],
+            [0, 21],
+            [-21, 0],
+            [21, 0],
+          ].every(([right, below]) =>
+            element.contains(document.elementFromPoint(x + right!, y + below!)),
+          );
+        });
+        const name = `${path}: ${await control.evaluate((element) => element.outerHTML.slice(0, 90))}`;
+        expect(reached, name).toBe(true);
+        const {x, y, width: across, height: down} = (await control.boundingBox())!;
+        await page.mouse.move(x + across / 2, y + down / 2);
+        await page.mouse.down();
+        await expect(control, name).toHaveCSS('scale', '0.97');
+        await page.mouse.move(1, 1);
+        await page.mouse.up();
+      }
+    }
+    await context.close();
+  });
+}
 
 test('the sign-up and Plus buttons say what is open', async ({page}, {project}) => {
   await countVisits(page);
@@ -176,6 +260,12 @@ test('the source tag and the referring site reach the sign-up page from any page
     'href',
     `${APP}/login?ref=example-newsletter&referrer=news.example.com`,
   );
+  const help = page.getByRole('contentinfo').getByRole('link', {name: 'Help'});
+  await expect(help).toHaveAttribute(
+    'href',
+    `${APP}/help?ref=example-newsletter&referrer=news.example.com`,
+  );
+  await expect(help).toHaveAttribute('rel', 'noreferrer');
   const opened = page.waitForRequest(`${APP}/signup?**`);
   await header.getByRole('link', {name: 'Sign up free'}).click();
   const signUp = await opened;

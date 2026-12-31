@@ -226,6 +226,7 @@ export function ButtonLink({
         PRESSABLE,
         LINK_FILLS[tone],
         WIDTHS[width],
+        width === 'content' && 'w-fit',
         SIZES[size],
         className,
       )}
