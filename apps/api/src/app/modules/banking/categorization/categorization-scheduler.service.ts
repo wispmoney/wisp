@@ -1,6 +1,7 @@
 import {InjectQueue} from '@nestjs/bullmq';
 import {Injectable, Logger, OnApplicationBootstrap} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
+import type {BankTransactionCategoryFollowUp} from '@wisp/contracts';
 import {Queue} from 'bullmq';
 import {createHash} from 'node:crypto';
 import {In, Repository, UpdateQueryBuilder} from 'typeorm';
@@ -41,7 +42,7 @@ export type BankTransactionCategorizationJobData = {
 export type ManualCategoryFollowUpJobData = {
 	accountId: string;
 	merchantKey: string;
-	transactionIds: string[];
+	followUps: BankTransactionCategoryFollowUp[];
 	undoId?: string;
 };
 export type BankTransactionCategorizationQueueData =

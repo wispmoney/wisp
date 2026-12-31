@@ -44,7 +44,11 @@ describe('BankTransactionCategorizationProcessor', () => {
 			service as unknown as ManualCategoryService,
 			service as unknown as CategorizationScheduler,
 		);
-		const followUp = {accountId: 'account-1', merchantKey: 'EXPENSE:example shop', transactionIds: ['sibling-1']};
+		const followUp = {
+			accountId: 'account-1',
+			merchantKey: 'EXPENSE:example shop',
+			followUps: [{transactionId: 'sibling-1', category: 'TRAVEL'}],
+		};
 
 		await processor.process({
 			name: APPLY_MANUAL_CATEGORY_TO_MERCHANT_JOB,

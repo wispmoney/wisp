@@ -35,12 +35,10 @@ export function whereManualCategoryFollowUpCandidates<T extends UnjoinedBankTran
 		accountId,
 		merchantKey,
 		followUp,
-		transactionIds,
 	}: {
 		accountId: string;
 		merchantKey: string;
 		followUp: ManualCategoryFollowUp;
-		transactionIds?: readonly string[];
 	},
 ): T {
 	query.where('"merchantKey" = :merchantKey', {merchantKey});
@@ -49,9 +47,6 @@ export function whereManualCategoryFollowUpCandidates<T extends UnjoinedBankTran
 		query.andWhere(APPLY_CANDIDATE_SQL, {followUpCategory: followUp.category});
 	} else {
 		query.andWhere(RECHECK_CANDIDATE_SQL);
-	}
-	if (transactionIds) {
-		query.andWhere('id IN (:...followUpTransactionIds)', {followUpTransactionIds: transactionIds});
 	}
 	return query;
 }
@@ -68,12 +63,10 @@ export function whereBulkCategoryFollowUpCandidates<T extends UnjoinedBankTransa
 		accountId,
 		followUps: {category, applyMerchantKeys, recheckMerchantKeys},
 		selectedIds,
-		transactionIds,
 	}: {
 		accountId: string;
 		followUps: BulkCategoryFollowUps;
 		selectedIds: readonly string[];
-		transactionIds?: readonly string[];
 	},
 ): T {
 	const apply =
@@ -90,11 +83,6 @@ export function whereBulkCategoryFollowUpCandidates<T extends UnjoinedBankTransa
 	whereFollowUpWritable(query, accountId);
 	// PostgreSQL: at most 65,535 bind parameters per query.
 	query.andWhere('NOT (id = ANY(:selectedIds))', {selectedIds});
-	if (transactionIds) {
-		query.andWhere(transactionIds.length > 0 ? 'id IN (:...followUpTransactionIds)' : 'FALSE', {
-			followUpTransactionIds: transactionIds,
-		});
-	}
 	return query;
 }
 
