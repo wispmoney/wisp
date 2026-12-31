@@ -703,7 +703,6 @@ jobs:
                       -v "$GITHUB_WORKSPACE/apps/api/rendered-emails:/emails" \
                       "$IMAGE" node dist/scripts/render-emails.js /emails
 
-            # docs/ci-and-images.md, "What each job covers": the catalogue is sharded on its own.
             - name: Run E2E tests
               env:
                   PLAYWRIGHT_IMAGE: ${{ steps.playwright.outputs.image }}
@@ -726,14 +725,16 @@ jobs:
                           -e VITE_EMAIL_UI_URL=http://localhost:8025 \
                           -e PLAYWRIGHT_BLOB_OUTPUT_FILE="blob-report/$report-$SHARD.zip" \
                           "$PLAYWRIGHT_IMAGE" \
-                          npx playwright test --shard="$SHARD/$SHARD_TOTAL" --reporter=list,blob "$@"
+                          npx playwright test --reporter=list,blob "$@"
                   }
+                  planned=$(node scripts/shard-specs.ts "$SHARD/$SHARD_TOTAL")
+                  mapfile -t specs <<<"$planned"
                   status=0
                   if [[ $WEB_CHANGED == true ]]; then
-                      run_share catalogue --project=catalogue || status=$?
-                      run_share others --grep-invert='^ ?catalogue ' || status=$?
+                      run_share catalogue --project=catalogue --shard="$SHARD/$SHARD_TOTAL" || status=$?
+                      run_share others "${specs[@]}" || status=$?
                   else
-                      run_share others --project=chromium --project=emails || status=$?
+                      run_share others --project=chromium --project=emails "${specs[@]}" || status=$?
                   fi
                   exit "$status"
 
