@@ -438,7 +438,7 @@ describe('Bank transaction filters', () => {
 		);
 	});
 
-	it('filters the list, its totals and its day totals by the amount in the reporting currency', async () => {
+	it('filters the list, its totals and its day totals by the amount in the reporting currency, ignoring filter names it does not know', async () => {
 		const may = (day: number) => `2026-05-${String(day).padStart(2, '0')}`;
 		const {agent, bankData} = await ownerWith(
 			bankRow(may(1), '-5.00'),
@@ -458,10 +458,11 @@ describe('Bank transaction filters', () => {
 		const between = {min: '10', max: '70'};
 		expect(await idsFor(between)).toEqual(sorted(ten, fifty, converted));
 
-		const totals = await agent
-			.get(TOTALS)
-			.query({filter: {amount: between}})
-			.expect(200);
+		const withUnknownNames = {serch: 'Example Shop', amount: {...between, minimum: '100'}};
+		const listed = await list(agent, {filter: withUnknownNames, pagination: {pageSize: 100}});
+		expect(listed.transactions.map(({id}) => id).sort()).toEqual(sorted(ten, fifty, converted));
+
+		const totals = await agent.get(TOTALS).query({filter: withUnknownNames}).expect(200);
 		expect(totals.body).toMatchObject({
 			count: 3,
 			spending: '130.00',

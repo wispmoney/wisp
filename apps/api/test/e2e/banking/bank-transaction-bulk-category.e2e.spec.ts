@@ -1,4 +1,5 @@
 import {randomUUID} from 'node:crypto';
+import type TestAgent from 'supertest/lib/agent';
 import {DataSource} from 'typeorm';
 
 import {getApp} from '../../setup/e2e.setup';
@@ -17,6 +18,16 @@ const EXAMPLE_SHOP = named('Example Shop');
 
 const PREVIEW_PATH = '/bank-transactions/bulk-category/preview';
 const UPDATE_PATH = '/bank-transactions/bulk-category';
+
+const bulkCategory = (agent: TestAgent, body: object) => agent.patch(UPDATE_PATH).send(body);
+const EVERY_BULK_REQUEST = [
+	(agent: TestAgent, body: object) => agent.post(PREVIEW_PATH).send(body),
+	bulkCategory,
+	(agent: TestAgent, body: object) => agent.patch('/bank-transactions/bulk-tag').send(body),
+	(agent: TestAgent, body: object) => agent.patch('/bank-transactions/bulk-left-out-of-totals').send(body),
+];
+
+const bulkRequestBody = (filter: object) => ({filter, category: 'EATING_OUT', scope: 'ALL', leftOutOfTotals: true});
 
 describe('Bulk category', () => {
 	type Seed = Awaited<ReturnType<typeof seed>>;
@@ -71,7 +82,7 @@ describe('Bulk category', () => {
 		};
 	}
 
-	it('previews the other rows from the selected payees that changing all would move, without saving anything', async () => {
+	it('previews the other rows from the selected payees that changing all would move, and selects every row with an empty filter, without saving anything', async () => {
 		const {agent, rows, selection, snapshot} = await seed();
 		const before = await snapshot();
 
@@ -104,6 +115,8 @@ describe('Bulk category', () => {
 				expect.objectContaining({id: rows.cafeOther, action: 'APPLY', appliedCategory: 'EATING_OUT'}),
 			],
 		});
+		const everyRow = await agent.post(PREVIEW_PATH).send({filter: {}, category: 'EATING_OUT'}).expect(200);
+		expect(everyRow.body).toMatchObject({selected: 10, total: 0});
 		expect(await snapshot()).toEqual(before);
 	});
 
@@ -314,7 +327,7 @@ describe('Bulk category', () => {
 		expect(preview.body).toMatchObject({selected: 3, total: 1});
 	});
 
-	it.each([
+	it.each<[string, object, RegExp, typeof EVERY_BULK_REQUEST?]>([
 		['an empty selection', {transactionIds: [], category: 'EATING_OUT', scope: 'ALL'}, /transactionIds/],
 		[
 			'ids that are not ids',
@@ -334,10 +347,50 @@ describe('Bulk category', () => {
 			{filter: {categories: ['NOT_A_CATEGORY']}, category: 'EATING_OUT', scope: 'ALL'},
 			/categories/,
 		],
-	])('rejects %s', async (_, body, message) => {
+		['an unknown filter name', bulkRequestBody({serch: 'Example Cafe'}), /^filter: .*"serch"/, EVERY_BULK_REQUEST],
+		[
+			'an unknown filter name beside a known one',
+			bulkRequestBody({search: 'Example Cafe', categorys: ['SHOPPING']}),
+			/^filter: .*"categorys"/,
+			EVERY_BULK_REQUEST,
+		],
+		[
+			'an unknown filter name holding null',
+			bulkRequestBody({serch: null}),
+			/^filter: .*"serch"/,
+			EVERY_BULK_REQUEST,
+		],
+		[
+			'an unknown date bound',
+			bulkRequestBody({date: {form: '2026-09-10'}}),
+			/^filter\.date: .*"form"/,
+			EVERY_BULK_REQUEST,
+		],
+		[
+			'an unknown date bound holding null',
+			bulkRequestBody({date: {form: null}}),
+			/^filter\.date: .*"form"/,
+			EVERY_BULK_REQUEST,
+		],
+		[
+			'an unknown amount bound',
+			bulkRequestBody({amount: {minimum: '5'}}),
+			/^filter\.amount: .*"minimum"/,
+			EVERY_BULK_REQUEST,
+		],
+	])('rejects %s', async (_, body, message, requests = [bulkCategory]) => {
 		const {agent, snapshot} = await seed();
-		const before = await snapshot();
-		expectValidationMessage(await agent.patch(UPDATE_PATH).send(body).expect(400), message);
-		expect(await snapshot()).toEqual(before);
+		const {body: tag} = await agent.post('/tags').send({name: 'Trip'}).expect(201);
+		const listed = async () =>
+			(
+				await agent
+					.get('/bank-transactions')
+					.query({pagination: {pageSize: 100}})
+					.expect(200)
+			).body as unknown;
+		const before = {rows: await snapshot(), list: await listed()};
+		for (const request of requests)
+			expectValidationMessage(await request(agent, {tagId: tag.id, ...body}).expect(400), message);
+		expect({rows: await snapshot(), list: await listed()}).toEqual(before);
 	});
 });
