@@ -970,11 +970,16 @@ export const BANK_LIST: readonly Bank[] = [
 	},
 ];
 
-/** How to download a file at a bank the list does not name. */
-export const OTHER_BANK_EXPORT_STEPS: readonly string[] = [
+/** How to reach the download at any bank, up to the choice of the file. */
+export const FIND_EXPORT_STEPS: readonly string[] = [
 	"Log in on your bank's website and open your account's transactions.",
 	'Look for "Download" or "Export", usually above the list.',
 	'Choose the longest period your bank allows.',
+];
+
+/** How to download a file at a bank the list does not name. */
+export const OTHER_BANK_EXPORT_STEPS: readonly string[] = [
+	...FIND_EXPORT_STEPS,
 	"Choose CAMT.053, MT940 or OFX if you can. CSV and Excel work too. PDF doesn't.",
 ];
 

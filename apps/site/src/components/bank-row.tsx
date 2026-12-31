@@ -34,65 +34,72 @@ export const AnswerHeads = ({sync, soon}: {sync: RowAnswers['sync']; soon: boole
   </div>
 );
 
-export function BankRow({name, place, logo, sync, guide}: BankRowProps) {
-  return (
-    <li data-sync={sync} className='finder-row border-t border-rule py-2.5'>
-      <div className='flex min-w-0 items-center gap-3.5'>
-        <BankMarkFace name={name ?? ''} src={logo} size='way' />
-        <div className='min-w-0'>
-          <p className='text-row wrap-anywhere text-ink'>{name ?? 'Another bank'}</p>
-          <p className='text-detail text-ink-quiet'>{place}</p>
-        </div>
-      </div>
-      {sync !== 'hidden' && (
-        <Answer label={SYNC}>
-          {sync === 'listed' ? (
-            <span className='inline-flex items-center gap-1.5 text-link text-positive'>
-              <Check aria-hidden className='size-4 shrink-0 icon-stroke' />
-              Listed
-            </span>
-          ) : (
-            <span className='text-link text-ink-quiet'>Not listed</span>
-          )}
-        </Answer>
-      )}
-      <Answer label={FILES} links>
-        {guide ? (
-          <TextLink to={`/guides/${guide}`} aria-label={`View guide for ${name}`}>
-            View guide
-          </TextLink>
-        ) : (
-          <TextLink to='/guides/any#files'>{ANY_FILE}</TextLink>
-        )}
-      </Answer>
-    </li>
-  );
-}
+type FrameProps = {
+  sync: RowAnswers['sync'];
+  mark: ReactNode;
+  name: ReactNode;
+  place: ReactNode;
+  answer: ReactNode;
+  files: ReactNode;
+};
 
-export const WaitingRow = ({sync}: Pick<RowAnswers, 'sync'>) => (
+const Frame = ({sync, mark, name, place, answer, files}: FrameProps) => (
   <li data-sync={sync} className='finder-row border-t border-rule py-2.5'>
     <div className='flex min-w-0 items-center gap-3.5'>
-      <LineBone className='size-way-mark' />
+      {mark}
       <div className='min-w-0'>
-        <p className='text-row'>
-          <WordsBone>Name of a bank</WordsBone>
-        </p>
-        <p className='text-detail'>
-          <WordsBone>Its country</WordsBone>
-        </p>
+        <p className='text-row wrap-anywhere text-ink'>{name}</p>
+        <p className='text-detail text-ink-quiet'>{place}</p>
       </div>
     </div>
-    {sync !== 'hidden' && (
-      <Answer label={SYNC}>
-        <span className='text-link'>
-          <WordsBone>Not listed</WordsBone>
-        </span>
-      </Answer>
-    )}
+    {sync !== 'hidden' && <Answer label={SYNC}>{answer}</Answer>}
     <Answer label={FILES} links>
-      <span className='text-link'>
-        <WordsBone>View guide</WordsBone>
-      </span>
+      {files}
     </Answer>
   </li>
+);
+
+export const BankRow = ({name, place, logo, sync, guide}: BankRowProps) => (
+  <Frame
+    sync={sync}
+    mark={<BankMarkFace name={name ?? ''} src={logo} size='way' />}
+    name={name ?? 'Another bank'}
+    place={place}
+    answer={
+      sync === 'listed' ? (
+        <span className='inline-flex items-center gap-1.5 text-link text-positive'>
+          <Check aria-hidden className='size-4 shrink-0 icon-stroke' />
+          Listed
+        </span>
+      ) : (
+        <span className='text-link text-ink-quiet'>Not listed</span>
+      )
+    }
+    files={
+      guide ? (
+        <TextLink to={`/guides/${guide}`} aria-label={`View guide for ${name}`}>
+          View guide
+        </TextLink>
+      ) : (
+        <TextLink to='/guides/any#files'>{ANY_FILE}</TextLink>
+      )
+    }
+  />
+);
+
+const WaitingAnswer = ({children}: {children: string}) => (
+  <span className='text-link'>
+    <WordsBone>{children}</WordsBone>
+  </span>
+);
+
+export const WaitingRow = ({sync}: Pick<RowAnswers, 'sync'>) => (
+  <Frame
+    sync={sync}
+    mark={<LineBone className='size-way-mark' />}
+    name={<WordsBone>Name of a bank</WordsBone>}
+    place={<WordsBone>Its country</WordsBone>}
+    answer={<WaitingAnswer>Not listed</WaitingAnswer>}
+    files={<WaitingAnswer>View guide</WaitingAnswer>}
+  />
 );

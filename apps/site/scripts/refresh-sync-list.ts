@@ -1,4 +1,4 @@
-import {mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {mkdirSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {z} from 'zod';
 
@@ -42,6 +42,11 @@ export async function refreshSyncList({answer, folder, removed}: Refresh): Promi
   if (!parsed.success)
     throw new Error(`The answer is not a list of banks: ${z.prettifyError(parsed.error)}`);
   const banks = parsed.data.filter(({country}) => !isLeftOut(country));
+  const unknown = removed.filter((one) => !banks.some(({name}) => isLogoRemoved(name, [one])));
+  if (unknown.length > 0)
+    throw new Error(
+      `No bank in the answer is called ${unknown.join(', ')}. Write the names in removed-logos.json as the provider does, or its logo comes back.`,
+    );
   const list: Record<string, string[]> = {};
   for (const {name, country} of banks) (list[country] ??= []).push(name);
   for (const names of Object.values(list)) names.sort((a, b) => a.localeCompare(b, 'en'));
@@ -55,17 +60,22 @@ export async function refreshSyncList({answer, folder, removed}: Refresh): Promi
       withoutLogo.push(`${country} ${name}`);
       continue;
     }
-    logos.set(`${folder}/logos/${logoFile(country, name)}.${read.extension}`, read.picture);
+    logos.set(`${logoFile(country, name)}.${read.extension}`, read.picture);
   }
 
-  rmSync(`${folder}/logos`, {recursive: true, force: true});
-  mkdirSync(folder, {recursive: true});
+  const next = `${folder}/next`;
+  rmSync(next, {recursive: true, force: true});
+  mkdirSync(`${next}/logos`, {recursive: true});
   for (const [file, picture] of logos) {
-    mkdirSync(path.dirname(file), {recursive: true});
-    writeFileSync(file, picture);
+    mkdirSync(path.dirname(`${next}/logos/${file}`), {recursive: true});
+    writeFileSync(`${next}/logos/${file}`, picture);
   }
   const sorted = Object.fromEntries(Object.entries(list).sort(([a], [b]) => a.localeCompare(b)));
-  writeFileSync(`${folder}/sync-list.json`, `${JSON.stringify(sorted, null, 2)}\n`);
+  writeFileSync(`${next}/sync-list.json`, `${JSON.stringify(sorted, null, 2)}\n`);
+  rmSync(`${folder}/logos`, {recursive: true, force: true});
+  renameSync(`${next}/logos`, `${folder}/logos`);
+  renameSync(`${next}/sync-list.json`, `${folder}/sync-list.json`);
+  rmSync(next, {recursive: true});
   return withoutLogo;
 }
 

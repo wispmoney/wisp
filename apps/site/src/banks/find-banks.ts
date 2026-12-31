@@ -10,19 +10,21 @@ type Ready = {
   text: string;
   country: string;
   code: string;
-  places: string;
 };
+type Place = {code: string; words: string};
+export type FinderList = {banks: readonly Ready[]; places: readonly Place[]};
+export type Found = {bank: FinderBank; isListed: boolean};
 type Asked = {query: string; country: string | null};
 
 export function toFind(
   banks: readonly FinderBank[],
   countries: readonly FinderCountry[],
-): readonly Ready[] {
+): FinderList {
   const byCode = new Map(
     countries.map(({code, name, own}) => [code, folded([name, ...own].join(' '))]),
   );
-  const everywhere = ['', ...byCode.values(), ...[...byCode.keys()].map(folded)].join(' ');
-  return banks
+  const places = [...byCode].map(([code, names]) => ({code, words: ` ${names} ${folded(code)}`}));
+  const ready = banks
     .map((bank) => {
       const country = byCode.get(bank.country ?? '') ?? '';
       return {
@@ -30,7 +32,6 @@ export function toFind(
         name: folded(bank.name.split(' (')[0]!),
         country,
         code: folded(bank.country ?? ''),
-        places: bank.country === null ? everywhere : '',
         text: folded([bank.name, bank.also, country].join(' ')),
       };
     })
@@ -40,6 +41,7 @@ export function toFind(
         order(left.name, right.name) ||
         order(left.country, right.country),
     );
+  return {banks: ready, places};
 }
 
 const order = (left: string, right: string) => Number(left > right) - Number(left < right);
@@ -54,17 +56,34 @@ function closeness({name, country, code}: Ready, query: string) {
   return ` ${name}`.includes(` ${query}`) ? 3 : 4;
 }
 
-const hasWord = ({text, code, places}: Ready, word: string) =>
-  text.includes(word) || code === word || places.includes(` ${word}`);
+const hasWord = ({text, code}: Ready, word: string) => text.includes(word) || code === word;
 
-export function findBanks(ready: readonly Ready[], {query, country}: Asked): FinderBank[] {
+function placesOf(one: Ready, words: string[], places: readonly Place[]) {
+  const rest = words.filter((word) => !hasWord(one, word));
+  if (one.bank.country !== null) return rest.length === 0 ? [] : undefined;
+  if (rest.length === 0) return [];
+  const named = places.filter((place) => rest.every((word) => place.words.includes(` ${word}`)));
+  return named.length === 0 ? undefined : named.map(({code}) => code);
+}
+
+export function findBanks({banks, places}: FinderList, {query, country}: Asked): Found[] {
   const asked = folded(query.trim());
   const words = asked.split(/\s+/);
-  const levels: FinderBank[][] = [[], [], [], [], []];
-  for (const one of ready) {
+  const levels: Found[][] = [[], [], [], [], []];
+  for (const one of banks) {
     if (country !== null && !isAnyCountry(one, country)) continue;
-    if (!words.every((word) => hasWord(one, word))) continue;
-    levels[closeness(one, asked)]!.push(one.bank);
+    const typed = placesOf(one, words, places);
+    if (!typed) continue;
+    const wanted = country === null ? typed : [country];
+    levels[closeness(one, asked)]!.push({
+      bank: one.bank,
+      isListed: isListedIn(one.bank, wanted),
+    });
   }
   return levels.flat();
 }
+
+export const isListedIn = ({listed = []}: FinderBank, countries: readonly string[]) =>
+  countries.length === 0
+    ? listed.length > 0
+    : countries.some((country) => listed.includes(country));

@@ -1,5 +1,5 @@
 import {type APIRequestContext, type Page, expect, test} from '@playwright/test';
-import {BANK_LIST, OTHER_BANK_EXPORT_STEPS, bankShortName} from '@wisp/contracts';
+import {BANK_LIST, FIND_EXPORT_STEPS, bankShortName} from '@wisp/contracts';
 
 import syncList from '../src/banks/sync-list.json' with {type: 'json'};
 import {countVisits} from './count-visits';
@@ -153,6 +153,7 @@ test('while the list loads the finder says so, and a failed list can be tried ag
 });
 
 test('every tested bank has a guide with its own title and all its steps, and no other bank has one', async ({
+  page,
   request,
 }, {project}) => {
   const showsSync = await readsSyncList(request);
@@ -160,25 +161,31 @@ test('every tested bank has a guide with its own title and all its steps, and no
   for (const bank of TESTED) {
     const response = await request.get(`/guides/${bank.id}`);
     expect(response.status(), bank.id).toBe(200);
-    const text = (await response.text())
-      .replace(/<!--.*?-->/gs, '')
-      .replaceAll('&quot;', '"')
-      .replace(/&#x27;|&#39;/g, "'")
-      .replaceAll('&gt;', '>')
-      .replaceAll('&amp;', '&');
+    const {title, text, toFinder} = await page.evaluate(
+      (html) => {
+        const guide = new DOMParser().parseFromString(html, 'text/html');
+        const links = [...guide.querySelectorAll('a[href="/guides#finder"]')];
+        return {
+          title: guide.title,
+          text: guide.querySelector('main')!.textContent,
+          toFinder: links.map((link) => link.textContent.trim()),
+        };
+      },
+      await response.text(),
+    );
     const {website = [], app = [], either = [], unstated = [], file} = bank.exportSteps;
     const own = [...website, ...app, ...either, ...unstated];
-    const steps = bank.exportSteps.unconfirmed ? OTHER_BANK_EXPORT_STEPS : own;
+    const steps = bank.exportSteps.unconfirmed ? FIND_EXPORT_STEPS : own;
     for (const words of [...steps, file, bankShortName(bank)])
       expect(text, bank.id).toContain(words);
+    expect(text.includes(`Choose this file: ${file}.`), bank.id).toBe(
+      bank.exportSteps.unconfirmed === true,
+    );
     expect(text.includes('menu may differ'), bank.id).toBe(bank.exportSteps.unconfirmed === true);
     expect(text, bank.id).not.toContain('[object');
-    expect(
-      /href="\/guides#finder"[^>]*>(<[^>]*>)*See whether your bank is listed</.test(text),
-      bank.id,
-    ).toBe(showsSync);
+    expect(toFinder, bank.id).toEqual(showsSync ? ['See whether your bank is listed'] : []);
     expect(text.includes('Plus costs €5.99 a month.'), bank.id).toBe(project.name === 'open');
-    titles.add(/<title>(.*?)<\/title>/.exec(text)![1]!);
+    titles.add(title);
   }
   expect(titles.size).toBe(TESTED.length);
 

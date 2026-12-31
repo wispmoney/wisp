@@ -91,7 +91,9 @@ test('finds banks by every word of the name, the country in English and its own 
   ];
   const ready = toFind(BANKS, countries);
   const found = (query: string, country: string | null = null) =>
-    findBanks(ready, {query, country}).map((bank) => `${bank.name} ${bank.country}`);
+    findBanks(ready, {query, country}).map(({bank}) => `${bank.name} ${bank.country}`);
+  const answers = (query: string, country: string | null = null) =>
+    findBanks(ready, {query, country}).map(({isListed}) => isListed);
 
   expect(found('mockbank')).toEqual(['Mockbank AT', 'Mockbank NL']);
   expect(found('bank mock österreich')).toEqual(['Mockbank AT']);
@@ -108,6 +110,14 @@ test('finds banks by every word of the name, the country in English and its own 
   ]);
   for (const query of ['traveller nl', 'traveller netherlands', 'Österreich traveller'])
     expect(found(query), query).toEqual(['Traveller null']);
+  expect(answers('traveller')).toEqual([true]);
+  for (const [name, isListed] of [
+    ['Netherlands', true],
+    ['Germany', false],
+  ] as const)
+    expect(answers(`traveller ${name}`), name).toEqual([isListed]);
+  expect(answers('traveller', 'DE')).toEqual([false]);
+  expect(found('traveller nederland deutschland')).toEqual([]);
   expect(found('example bank nl')).toEqual(['Example (also Old Example) NL']);
   expect(found('Nederland')).toEqual(found('nl'));
   expect(found('netherl')).toEqual(found('nl'));

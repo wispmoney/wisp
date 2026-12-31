@@ -1,10 +1,5 @@
 ---
-import {
-  type Bank,
-  type BankExportPlace,
-  OTHER_BANK_EXPORT_STEPS,
-  bankShortName,
-} from '@wisp/contracts';
+import {type Bank, type BankExportPlace, FIND_EXPORT_STEPS, bankShortName} from '@wisp/contracts';
 import {BANK_SYNC_LIVE, SYNC_LIST_SHOWN} from 'astro:env/server';
 import {ArrowDownToLine} from 'lucide-react';
 
@@ -36,7 +31,7 @@ const FORMAT_NAMES: Partial<Record<Bank['formats'][number], string>> = {
 const {bank} = Astro.props;
 const {file, address, unconfirmed} = bank.exportSteps;
 const known: Partial<Record<BankExportPlace, readonly string[]>> = unconfirmed
-  ? {unstated: OTHER_BANK_EXPORT_STEPS}
+  ? {unstated: [...FIND_EXPORT_STEPS, `Choose this file: ${file}.`]}
   : bank.exportSteps;
 const name = bankShortName(bank);
 const place = placeName(bank.country);

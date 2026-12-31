@@ -8,7 +8,7 @@ import {NoMatches} from '@/components/core/no-matches';
 import {SelectBarWaiting} from '@/components/core/select-bar';
 import {cn} from '@/utils/cn';
 
-import {type FinderCountry, findBanks, toFind} from '../banks/find-banks';
+import {type FinderCountry, findBanks, isListedIn, toFind} from '../banks/find-banks';
 import type {FinderBank} from '../banks/finder-banks';
 import {AnswerHeads, BankRow, WaitingRow} from './bank-row';
 import {EverywhereMark} from './everywhere-mark';
@@ -48,14 +48,11 @@ export function BankFinder({examples, countries, showsSync, syncComesSoon}: Bank
     () => (ready && isSearching ? findBanks(ready, {query, country}) : undefined),
     [ready, isSearching, query, country],
   );
-  const shown = isSearching ? found : examples;
+  const shown = isSearching
+    ? found
+    : examples.map((bank) => ({bank, isListed: isListedIn(bank, [])}));
   const pages = Math.ceil((shown?.length ?? 0) / ROWS);
   const syncShown = showsSync ? 'not-listed' : 'hidden';
-  const syncOf = ({listed = []}: FinderBank) => {
-    if (!showsSync) return 'hidden';
-    const isListed = country === null ? listed.length > 0 : listed.includes(country);
-    return isListed ? 'listed' : 'not-listed';
-  };
   const placeOf = (code: string | null) =>
     countries.find((one) => one.code === code)?.name ?? 'Any country';
   const search = (next: string) => {
@@ -143,14 +140,14 @@ export function BankFinder({examples, countries, showsSync, syncComesSoon}: Bank
             )}
             <AnswerHeads sync={syncShown} soon={syncComesSoon} />
             <ul>
-              {shown.slice(page * ROWS, (page + 1) * ROWS).map((bank) => (
+              {shown.slice(page * ROWS, (page + 1) * ROWS).map(({bank, isListed}) => (
                 <BankRow
                   key={`${bank.country} ${bank.name}`}
                   name={bank.name}
                   place={placeOf(bank.country)}
                   logo={bank.logo}
                   guide={bank.guide}
-                  sync={syncOf(bank)}
+                  sync={showsSync && isListed ? 'listed' : syncShown}
                 />
               ))}
               {shown.length === 0 && (

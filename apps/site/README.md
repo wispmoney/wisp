@@ -43,7 +43,7 @@ The bank sync answer comes from `src/banks/sync-list.json`: bank names by countr
 
 - `node --env-file=<file> scripts/refresh-sync-list.ts` saves it with its logos, in a `logos` folder beside it, from an env file that holds `SYNCI_TOKEN`. It has not run against the real service, whose answer may have another shape; it then stops before it changes anything. Review the result in a PR. CI and the site never call the provider.
 - If the provider objects to the list being shown, build with `SYNC_LIST_SHOWN=false`: the answer, the names only that list has and all logos are gone from the site.
-- When a bank asks for its logo to be removed, add its name to `src/banks/removed-logos.json`, as the site or the provider writes it. The logo is gone from the next build in every country, and a refresh doesn't bring it back. The bank then shows its initials.
+- When a bank asks for its logo to be removed, add its name to `src/banks/removed-logos.json`, as `src/banks/sync-list.json` writes it. The logo is gone from the next build in every country, and a refresh doesn't bring it back: it stops when the provider has no bank of that name. The bank then shows its initials.
 
 ## Tests
 

@@ -12,6 +12,7 @@ const SCREENS = [
   {width: 390, text: '100%'},
   {width: 390, text: '150%'},
   {width: 768, text: '100%'},
+  {width: 768, text: '150%'},
   {width: 1000, text: '150%'},
   {width: 1440, text: '100%'},
   {width: 1440, text: '150%'},
