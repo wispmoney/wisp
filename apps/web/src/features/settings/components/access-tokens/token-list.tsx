@@ -1,34 +1,38 @@
 import type {PersonalAccessToken} from '@wisp/contracts';
 import {differenceInCalendarDays, isPast, isToday, isYesterday} from 'date-fns';
 import {KeyRound} from 'lucide-react';
-import {type MouseEvent, useRef, useState} from 'react';
+import {useRef} from 'react';
 
 import {Button} from '@/components/core/button';
-import {FailedLoad} from '@/components/core/failed-load';
+import {EmptyText} from '@/components/core/empty-text';
+import {FailedLoad, FailedLoadRoom} from '@/components/core/failed-load';
+import {HoldRoom} from '@/components/core/hold-room';
 import {WordBone} from '@/components/core/line-bone';
 import {Mark} from '@/components/core/mark';
 import {PropertyGroup} from '@/components/core/property-row';
 import {Row} from '@/components/core/row';
-import {RowBones} from '@/components/core/row-bones';
+import {type BoneRows, RowBones} from '@/components/core/row-bones';
 import {RowList} from '@/components/core/row-list';
+import {shortDate} from '@/features/banking/utils/account-freshness';
 import type {Failure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
-import {canTakeFocusBack} from '@/utils/is-shown';
+import {DOT} from '@/utils/dotted';
 
-import {formatDay} from '../../utils/format-settings-date';
+import {useRowQuestion} from '../use-row-question';
 import {RevokeTokenDialog} from './revoke-token-dialog';
 import {useOpenCreateToken} from './use-open-create-token';
 
 const EXPIRES_SOON_DAYS = 14;
-const NO_TOKENS = 'No access tokens yet.';
-const TOKEN_WORDS = [{title: 'Example integration', detail: 'Last used yesterday'}];
+const LOAD_FAILED = "Couldn't load access tokens";
+const NO_TOKENS = 'No access tokens yet';
+const TOKEN_WORDS: BoneRows = [{title: 'Example integration', detail: 'Last used yesterday'}];
 
 function lastUse(lastUsedAt: string | null) {
   if (!lastUsedAt) return 'Never used';
   const date = new Date(lastUsedAt);
   if (isToday(date)) return 'Last used today';
   if (isYesterday(date)) return 'Last used yesterday';
-  return `Last used ${formatDay(date)}`;
+  return `Last used ${shortDate(lastUsedAt)}`;
 }
 
 function TokenState({token: {lastUsedAt, expiresAt}}: {token: PersonalAccessToken}) {
@@ -38,9 +42,9 @@ function TokenState({token: {lastUsedAt, expiresAt}}: {token: PersonalAccessToke
   return (
     <>
       <span className={cn(isSoon && 'max-wide:hidden')}>{lastUse(lastUsedAt)}</span>
-      <span className='max-wide:hidden'>{'\u00a0· '}</span>
+      <span className='max-wide:hidden'>{DOT}</span>
       <span className={cn(!isSoon && 'max-wide:hidden', isPast(date) && 'text-negative')}>
-        {isPast(date) ? 'Expired' : `Expires ${formatDay(date)}`}
+        {isPast(date) ? 'Expired' : `Expires ${shortDate(expiresAt)}`}
       </span>
     </>
   );
@@ -56,90 +60,72 @@ export function TokenList({
   failure: Failure | undefined;
 }) {
   const openCreate = useOpenCreateToken();
-  const list = useRef<HTMLUListElement>(null);
   const create = useRef<HTMLButtonElement>(null);
-  const opener = useRef<{element: HTMLElement; nth: number}>(null);
-  const [asked, setAsked] = useState<PersonalAccessToken>();
-  const [asks, setAsks] = useState(false);
-
-  const ask = (event: MouseEvent<HTMLButtonElement>, token: PersonalAccessToken, nth: number) => {
-    opener.current = {element: event.currentTarget, nth};
-    setAsked(token);
-    setAsks(true);
-  };
-  const returnTo = () => {
-    if (canTakeFocusBack(opener.current?.element)) return opener.current.element;
-    const rows = [...(list.current?.querySelectorAll('button') ?? [])];
-    return rows[Math.min(opener.current?.nth ?? 0, rows.length - 1)] ?? create.current;
-  };
+  const {list, asked, ask, dialog} = useRowQuestion<PersonalAccessToken>(create);
 
   const content = () => {
-    if (!tokens && failure)
-      return <FailedLoad title="Couldn't load access tokens" failure={failure} />;
+    if (!tokens && failure) return <FailedLoad size='line' title={LOAD_FAILED} failure={failure} />;
     if (!tokens)
       return (
         <div role='status'>
           <span className='sr-only'>Loading access tokens</span>
           {size === 0 ? (
-            <p className='text-copy'>
-              <WordBone words={NO_TOKENS} />
-            </p>
+            <EmptyText title={<WordBone words={NO_TOKENS} />} />
           ) : (
             <RowBones look='wrapped' rows={TOKEN_WORDS} count={size} />
           )}
         </div>
       );
-    return (
-      <>
-        {tokens.length === 0 ? (
-          <p className='text-copy text-balance text-ink-quiet'>{NO_TOKENS}</p>
-        ) : (
-          <RowList ref={list}>
-            {tokens.map((token, index) => (
-              <li key={token.id}>
-                <Row
-                  look='wrapped'
-                  leading={<Mark icon={<KeyRound />} />}
-                  title={
-                    <>
-                      <span className='sr-only'>Revoke </span>
-                      {token.name}
-                    </>
-                  }
-                  detail={<TokenState token={token} />}
-                  onClick={(event) => ask(event, token, index)}
-                />
-              </li>
-            ))}
-          </RowList>
-        )}
-        {failure && (
-          <FailedLoad size='line' title="Couldn't refresh access tokens" failure={failure} />
-        )}
-      </>
+    return tokens.length === 0 ? (
+      <EmptyText title={NO_TOKENS} />
+    ) : (
+      <RowList ref={list}>
+        {tokens.map((token, index) => (
+          <li key={token.id}>
+            <Row
+              look='wrapped'
+              leading={<Mark icon={<KeyRound />} />}
+              title={
+                <>
+                  <span className='sr-only'>Delete </span>
+                  {token.name}
+                </>
+              }
+              detail={<TokenState token={token} />}
+              onClick={(event) => ask(event, token, index)}
+            />
+          </li>
+        ))}
+      </RowList>
     );
   };
   return (
     <>
       <PropertyGroup
         title='Access tokens'
-        detail="Connect an AI tool to ask about your spending. It can read everything in your account, but can't change anything."
+        detail="An AI tool can read your accounts, transactions and tags, but can't change anything."
         action={
           <Button ref={create} variant='text' onClick={(event) => openCreate(event)}>
             New token
           </Button>
         }
       >
-        {content()}
+        <HoldRoom
+          room={[
+            <RowBones
+              key='rows'
+              still
+              look='wrapped'
+              rows={TOKEN_WORDS}
+              count={Math.max(size, 1)}
+            />,
+            <FailedLoadRoom key='failed' title={LOAD_FAILED} />,
+          ]}
+        >
+          {content()}
+        </HoldRoom>
       </PropertyGroup>
-      {asked && (
-        <RevokeTokenDialog
-          token={asked}
-          open={asks}
-          onClose={() => setAsks(false)}
-          returnTo={returnTo}
-        />
-      )}
+      {asked && <RevokeTokenDialog token={asked} {...dialog} />}
     </>
   );
 }

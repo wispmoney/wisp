@@ -101,7 +101,11 @@ Two prices that each keep a rhythm at the same time are two series: a phone plan
 
 **Varying** (`variableAmounts`). The median and range of the last `RECENT_PAYMENTS`. A bill is higher than usual when its latest payment is more than `HIGHER_THAN_USUAL` above every other recent one, with at least `MIN_USUAL_PAYMENTS` to compare with.
 
-**Per month.** The shown amount spread over the rhythm. In a month with a payment, a varying monthly series costs what that payment was. There is no monthly cost until every payment is converted to the reporting currency.
+**Per year.** The shown amount times the payments in a year.
+
+**Per month.** A twelfth of that, whatever was paid this month.
+
+Neither is known until every payment is converted.
 
 ## When the next payment is due
 
@@ -111,7 +115,7 @@ Weekly and four-weekly payments are due a cycle after the last one, others on th
 - An early payment belongs to the month it was due: paid on 30 June, a bill of the 1st is July's (`paymentMonth`).
 - When the payment days split into two equal halves more than `SAME_BILLING_DAY_MAX_SPREAD_DAYS` apart, with at least two payments each, the billing day has moved to the latest payment's half.
 
-After its due date a series is late, and `GRACE_DAYS` later it has ended (`atDate`). A later payment is a restart: active again, also when hidden.
+After its due date a series is late, and `GRACE_DAYS` later, chosen from measured late payments, it has ended (`atDate`). A later payment is a restart: active again, also when hidden.
 
 None is due in the account's missing days; one not ended before them moves past them (`outsideMissingDays`): it may be paid. A stopped bill stays listed one cycle longer at most.
 

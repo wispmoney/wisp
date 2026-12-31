@@ -2,9 +2,13 @@ import {Link, type LinkComponentProps} from '@tanstack/react-router';
 import {LoaderCircle} from 'lucide-react';
 import type {ComponentProps, MouseEvent, ReactNode} from 'react';
 
+import {useIgnoresPressBegunWhile} from '@/hooks/use-press-while-locked';
 import {cn} from '@/utils/cn';
 
+import {MoneyWords} from './figure';
+import {IconInLine} from './icon-in-line';
 import {
+  IN_SENTENCE,
   LIST_LOOK,
   NOTE_LOOK,
   PRESSABLE,
@@ -18,10 +22,13 @@ import {
 const LABEL_ALIGN = {
   primary: 'justify-items-center',
   negative: 'justify-items-center',
-  soft: 'justify-items-start',
+  quiet: 'justify-items-center',
+  soft: 'justify-items-center',
+  period: 'justify-items-start',
   note: 'justify-items-start',
   text: 'justify-items-start',
   inline: 'justify-items-start',
+  sentence: 'justify-items-start',
   header: 'justify-items-center',
   field: 'justify-items-center',
 } as const;
@@ -30,20 +37,32 @@ const FILLED = cn(
   'focus-outside flex min-h-input w-full justify-center gap-2.5 rounded-action px-4 py-button-room text-center text-button text-balance text-on-action',
   'enabled:not-aria-disabled:hover:brightness-93 [a&]:hover:brightness-93 disabled:opacity-50',
   'aria-disabled:not-aria-busy:opacity-50 [&_svg]:size-4.5',
+  'forced-edge',
 );
+
+const SOFT = cn(
+  'focus-inside min-h-control gap-soft-gap rounded-action bg-surface px-3.25 text-control text-ink',
+  'wide:border-(length:--spacing-hairline) wide:border-rule wide:bg-paper wide:[--hit-border:var(--spacing-hairline)] wide:enabled:not-aria-disabled:hover:text-action',
+  'disabled:opacity-50 aria-disabled:not-aria-busy:opacity-50 [&_svg]:size-soft-glyph',
+);
+
+const SENTENCE_LOOK =
+  'hit-area hit-words rounded-focus text-action underline decoration-action/25 underline-offset-3 focus-ring focus-inside hover:decoration-action active:bg-tint';
 
 const VARIANTS = {
   primary: cn(FILLED, 'bg-action'),
   negative: cn(FILLED, 'bg-negative [--press-opacity:var(--press-opacity-readable)]'),
-  soft: cn(
-    'focus-inside min-h-control gap-soft-gap rounded-action bg-surface px-3.25 text-control text-ink',
-    'wide:border-(length:--spacing-hairline) wide:border-rule wide:bg-paper wide:[--hit-border:var(--spacing-hairline)] wide:enabled:not-aria-disabled:hover:text-action',
-    'disabled:opacity-50 aria-disabled:not-aria-busy:opacity-50 [&_svg]:size-soft-glyph',
+  quiet: cn(FILLED, 'bg-surface text-ink [--press-opacity:var(--press-opacity-readable)]'),
+  soft: cn(SOFT, 'forced-edge'),
+  period: cn(
+    SOFT,
+    'max-wide:min-w-control max-wide:justify-center max-wide:bg-transparent max-wide:px-1.5 max-wide:py-1 max-wide:[&>.icon-line]:hidden',
   ),
   field: cn(
     'focus-inside min-h-field min-w-field justify-center rounded-field bg-surface text-scope text-ink wide:gap-2.25 wide:px-4',
     'data-active:bg-tint data-active:text-action enabled:not-aria-disabled:hover:text-action disabled:opacity-50',
     'aria-disabled:not-aria-busy:opacity-50 [&_svg]:size-glyph',
+    'forced-edge',
   ),
   text: TEXT_VARIANT,
   note: cn(
@@ -52,10 +71,12 @@ const VARIANTS = {
     'min-h-link gap-1.5 text-left text-meta [&_svg]:size-4',
   ),
   inline: cn(
-    'focus-inside -mx-1.5 min-h-inline-action gap-link-gap rounded-focus px-1.5 text-link leading-snug text-action underline-offset-3',
+    'focus-inside -mx-1.5 min-h-inline-action gap-link-gap rounded-focus px-1.5 leading-snug text-action underline-offset-3',
+    IN_SENTENCE,
     TEXT_STATES,
     'focus-ring [&_svg]:size-4',
   ),
+  sentence: cn(SENTENCE_LOOK, 'text-[length:inherit] tracking-[inherit]'),
   header: cn(
     'focus-inside min-h-control gap-link-gap rounded-focus px-2.5 text-link text-action underline-offset-3 [&_svg]:size-4',
     'wide:min-h-layer-button wide:text-control aria-expanded:bg-tint',
@@ -80,14 +101,27 @@ const WAITS_AT = {
     'after:w-ring-gap after:min-w-ring-room after:grow',
   ),
 } as const;
-const TEXT_HEIGHTS = {row: TEXT_ROOM, line: 'min-h-6'} as const;
+const TEXT_HEIGHTS = {
+  row: TEXT_ROOM,
+  line: 'min-h-6',
+  filled:
+    'mx-0 min-h-input w-full justify-center gap-2.5 px-4 py-button-room text-center text-button text-balance [&_svg]:size-4.5',
+} as const;
 const TONES = {
   action: undefined,
   quiet: 'text-ink-quiet',
   negative: 'text-negative',
   ink: 'text-ink aria-disabled:not-aria-busy:text-ink aria-disabled:opacity-50',
 } as const;
-const BLEEDS = {both: undefined, start: 'mr-0', end: 'ml-0', words: '-mx-0.75 px-0.75'} as const;
+const BLEEDS = {
+  both: undefined,
+  start: 'mr-0',
+  end: 'ml-0',
+  words: cn(
+    '-mx-0.75 min-h-0 px-0.75 leading-[inherit] max-wide:hit-touch [&>.icon-line:last-child]:-mr-1',
+    IN_SENTENCE,
+  ),
+} as const;
 type FilledWidth = {width?: keyof typeof WIDTHS};
 
 const TEXT_LINK = cn(
@@ -103,17 +137,38 @@ const LINK_LOOKS = {
   quiet: QUIET_LOOK,
 } as const;
 
+type LinkText = string | readonly (string | number)[];
+type LinkWordsProps = {trailingIcon?: ReactNode; children: LinkText};
+
+export function LinkWords({trailingIcon, children}: LinkWordsProps) {
+  const words = [children].flat().join('');
+  const lastWord = trailingIcon ? words.lastIndexOf(' ') + 1 : words.length;
+  return (
+    <span className='min-w-0 font-text'>
+      <MoneyWords size='link'>{words.slice(0, lastWord)}</MoneyWords>
+      {trailingIcon && (
+        <span className='whitespace-nowrap [&_svg]:icon-level [&_svg]:ml-link-gap'>
+          <MoneyWords size='link'>{words.slice(lastWord)}</MoneyWords>
+          {trailingIcon}
+        </span>
+      )}
+    </span>
+  );
+}
+
 export function TextLink({
   look = 'action',
   height = 'row',
   className,
+  icon,
+  trailingIcon,
   children,
   ...props
 }: Omit<LinkComponentProps<'a'>, 'children'> & {
   look?: keyof typeof LINK_LOOKS;
+  icon?: ReactNode;
   height?: keyof typeof LINK_HEIGHTS;
-  children: ReactNode;
-}) {
+} & LinkWordsProps) {
   return (
     <Link
       data-variant={look === 'action' ? 'text' : undefined}
@@ -125,7 +180,8 @@ export function TextLink({
       )}
       {...props}
     >
-      <span className='flex min-w-0 items-center [gap:inherit]'>{children}</span>
+      <IconInLine>{icon}</IconInLine>
+      <LinkWords trailingIcon={trailingIcon}>{children}</LinkWords>
     </Link>
   );
 }
@@ -161,17 +217,16 @@ export function ButtonLink({
       )}
       {...props}
     >
-      {icon}
+      <IconInLine>{icon}</IconInLine>
       <span className='min-w-0 wrap-anywhere'>{children}</span>
-      {trailingIcon}
+      <IconInLine>{trailingIcon}</IconInLine>
     </Link>
   );
 }
 
 const INLINE_LINK = {
   'data-variant': 'inline',
-  className:
-    'hit-area hit-words rounded-focus text-action underline decoration-action/25 underline-offset-3 focus-ring focus-inside hover:decoration-action active:bg-tint',
+  className: SENTENCE_LOOK,
 } as const;
 
 export function InlineLink({
@@ -202,19 +257,11 @@ export function InlineAnchor({
   );
 }
 
-export function LinkEnd({icon, children}: {icon: ReactNode; children: ReactNode}) {
-  return (
-    <span className='whitespace-nowrap [&_svg]:ml-link-gap [&_svg]:inline [&_svg]:align-[-0.19em]'>
-      {children}
-      {icon}
-    </span>
-  );
-}
-
-export type ButtonVariant = keyof typeof VARIANTS;
+type ButtonVariant = keyof typeof VARIANTS;
 
 type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
   icon?: ReactNode;
+  iconClassName?: string;
   trailingIcon?: ReactNode;
   busy?: boolean;
   busyLabel?: string;
@@ -223,7 +270,7 @@ type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
   children: ReactNode;
 } & (
     | ({
-        variant?: 'primary' | 'negative';
+        variant?: 'primary' | 'negative' | 'quiet';
         waitsAt?: undefined;
         bleeds?: undefined;
         height?: undefined;
@@ -236,13 +283,13 @@ type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
         width?: undefined;
         waitsAt?: keyof typeof WAITS_AT;
         bleeds?: keyof typeof BLEEDS;
-        height?: 'row' | 'line';
+        height?: keyof typeof TEXT_HEIGHTS;
         labelLook?: undefined;
         whyOff?: undefined;
         tone?: keyof typeof TONES;
       }
     | {
-        variant: Exclude<ButtonVariant, 'primary' | 'negative' | 'text'>;
+        variant: Exclude<ButtonVariant, 'primary' | 'negative' | 'quiet' | 'text'>;
         width?: undefined;
         waitsAt?: undefined;
         bleeds?: undefined;
@@ -259,6 +306,7 @@ const STACKED = 'col-start-1 row-start-1';
 export function Button({
   variant = 'primary',
   icon,
+  iconClassName,
   trailingIcon,
   busy = false,
   busyLabel,
@@ -280,6 +328,8 @@ export function Button({
 }: ButtonProps) {
   const reason = busy ? undefined : whyOff;
   const isOff = disabled || reason !== undefined;
+  const isUnavailable = isOff || busy || locked || String(props['aria-disabled']) === 'true';
+  const ignoresLockedPress = useIgnoresPressBegunWhile(isUnavailable);
   const waitingLabel = busyLabel || undefined;
   const retries = failed === true && !busy && !locked && !isOff;
   const spinner = <LoaderCircle aria-hidden className='motion-safe:animate-spin' />;
@@ -289,7 +339,7 @@ export function Button({
         aria-hidden={busy || undefined}
         className={cn('flex items-center [gap:inherit]', busy && 'opacity-0')}
       >
-        {icon}
+        <IconInLine className={iconClassName}>{icon}</IconInLine>
         {children}
       </span>
       {busy && (
@@ -304,13 +354,17 @@ export function Button({
       )}
     </>
   );
+  const textAlign = bleeds === 'end' ? 'justify-items-end' : LABEL_ALIGN[variant];
+  const align = height === 'filled' ? 'justify-items-center' : textAlign;
   const stacked = (
     <>
-      {busy && icon ? spinner : icon}
+      <IconInLine className={busy ? undefined : iconClassName}>
+        {busy && icon ? spinner : icon}
+      </IconInLine>
       <span
         className={cn(
           'relative grid min-w-0 items-center',
-          LABEL_ALIGN[variant],
+          align,
           (variant === 'primary' || variant === 'negative') && 'wrap-anywhere',
         )}
       >
@@ -329,7 +383,7 @@ export function Button({
             className={cn(
               STACKED,
               !busy && 'opacity-0',
-              variant === 'inline' && 'whitespace-nowrap',
+              (variant === 'inline' || variant === 'sentence') && 'whitespace-nowrap',
             )}
           >
             {waitingLabel}
@@ -344,9 +398,7 @@ export function Button({
           </span>
         )}
         {busy && !icon && waitingLabel === undefined && (
-          <span className={cn('absolute inset-0 grid items-center', LABEL_ALIGN[variant])}>
-            {spinner}
-          </span>
+          <span className='absolute inset-0 grid place-items-center'>{spinner}</span>
         )}
       </span>
     </>
@@ -371,10 +423,11 @@ export function Button({
         BLEEDS[bleeds],
         className,
       )}
+      {...ignoresLockedPress}
       {...props}
     >
       {waitsAt ? inPlace : stacked}
-      {trailingIcon}
+      <IconInLine>{trailingIcon}</IconInLine>
     </button>
   );
 }

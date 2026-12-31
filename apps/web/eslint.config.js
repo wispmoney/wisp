@@ -11,6 +11,7 @@ import apiErrorText from './eslint-rules/api-error-text.js';
 import copy from './eslint-rules/copy.js';
 import design from './eslint-rules/design.js';
 import layers from './eslint-rules/layers.js';
+import money from './eslint-rules/money.js';
 import playwright, {SEED_IMPORTS, SPEC_LINES} from './eslint-rules/playwright.js';
 import queries from './eslint-rules/queries.js';
 
@@ -25,6 +26,8 @@ export const PART_IMPORTS = {
   merchants: ['reporting-currency'],
   'add-data': ['file-import'],
   notifications: ['file-import', 'install'],
+  'quick-search': ['transactions', 'merchants', 'add-data'],
+  'to-do': ['add-data', 'file-import', 'install', 'notifications'],
 };
 
 const NO_ACTIVE_ELEMENT = {
@@ -64,7 +67,16 @@ const NO_STORAGE_GLOBALS = STORAGE_AREAS.map((name) => ({name, message: BROWSER_
 const NO_STORAGE_PROPERTIES = ['window', 'globalThis', 'self'].flatMap((object) =>
   STORAGE_AREAS.map((property) => ({object, property, message: BROWSER_STORAGE})),
 );
+const STEPS_BACK_UNSEEN =
+  'Go back through the router\'s history: a failed save waits for the steps back asked for there (apps/web/docs/frontend-conventions.md, "Feedback: one message per event").';
+const SAMPLES_WITH_STEPS_OF_THEIR_OWN = ['src/catalogue/interactive.tsx'];
+const NO_BROWSER_HISTORY = {name: 'history', message: STEPS_BACK_UNSEEN};
 const SOURCE_SYNTAX = [
+  {
+    selector:
+      "MemberExpression[property.name=/^(back|forward|go)$/][object.property.name='history'][object.object.name=/^(window|globalThis|self)$/]",
+    message: STEPS_BACK_UNSEEN,
+  },
   {
     selector: "JSXAttribute[name.name='shouldScaleBackground']",
     message:
@@ -77,6 +89,20 @@ const SOURCE_SYNTAX = [
       'Mutations never retry or queue for replay: keep the defaults in `src/query-client.ts`.',
   },
 ];
+const MONEY_WRITTEN_ELSEWHERE = {
+  'src/utils/money.ts': 'the formatters',
+  'src/utils/format-currency.ts': 'the formatters',
+  'src/catalogue/**': 'sample data in the shape the API sends',
+};
+const NEVER_HOLDS_IBAN = {
+  Account: "the person's own name",
+  Bank: 'a bank in the list Wisp ships',
+  BankConnectionAspsp: "a bank in the provider's list",
+  ErrorCopy: "Wisp's own words",
+  PersonalAccessToken: 'a name the person gives a token',
+  Session: 'a browser and a device',
+  Tag: 'a name the person gives a tag',
+};
 const TEST_CALL = /^(test|it|describe)$/;
 const NO_STILL_TEST_NAME = {
   selector: `:matches(CallExpression[callee.name=${TEST_CALL}], CallExpression[callee.object.name=${TEST_CALL}], CallExpression[callee.object.object.name=${TEST_CALL}]) > :matches(Literal.arguments:first-child[value=/^still\\s/i], TemplateLiteral.arguments:first-child[quasis.0.value.raw=/^still\\s/i])`,
@@ -103,7 +129,7 @@ const THEME_HELPERS =
 const THEME_MECHANISM_FILES = ['test/utils/layout.ts', 'test/e2e/settings/theme.spec.ts'];
 
 const SHARED_WITH_API_ERRORS = {
-  'the short wait any failure may name (docs/wording.md)': ['Try again in a moment.'],
+  'the short wait, where waiting helps (docs/wording.md)': ['Try again in a moment.'],
 };
 
 export const THEME_SYNTAX = [
@@ -141,9 +167,7 @@ const TEST_ID_REASONS = {
   'a hidden file input, which has no role': ['bank-import-file-input'],
   'a decorative part a layout check measures': [
     'bank-import-account-tile',
-    'bank-logo',
     'bank-step-skeleton',
-    'bank-wordmark',
     'category-icon',
     'account-bank-logo',
     'accounts-header-total',
@@ -167,6 +191,15 @@ const SEEDED_EMAILS = [
     'utf8',
   ).matchAll(/_EMAIL = '([^']+)'/g),
 ].map(([, email]) => email);
+
+export const MAY_SCROLL_BY_THEMSELVES = {
+  'draws the fades itself': [
+    ...['scroll-area', 'menu', 'popup-content', 'tabs'].map(
+      (name) => `src/components/core/${name}.tsx`,
+    ),
+  ],
+  'shows a part inside a stand-in for the page': ['src/catalogue/**'],
+};
 
 export default [
   ...compat.config({
@@ -196,7 +229,7 @@ export default [
     parserOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',
-      project: ['./tsconfig.app.json', './tsconfig.node.json'],
+      project: ['./tsconfig.app.json', './tsconfig.test.json', './tsconfig.node.json'],
       tsconfigRootDir: __dirname,
     },
     rules: {
@@ -228,7 +261,8 @@ export default [
     rules: {
       'design/tokens': 'error',
       'design/bans': 'error',
-      'no-restricted-globals': ['error', ...NO_STORAGE_GLOBALS],
+      'design/values': 'error',
+      'no-restricted-globals': ['error', NO_BROWSER_HISTORY, ...NO_STORAGE_GLOBALS],
       'no-restricted-properties': [
         'error',
         NO_ACTIVE_ELEMENT,
@@ -241,9 +275,9 @@ export default [
   },
   {
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/routeTree.gen.ts', 'src/components/ui/**'],
+    ignores: Object.values(MAY_SCROLL_BY_THEMSELVES).flat(),
     plugins: {design},
-    rules: {'design/values': 'error'},
+    rules: {'design/scrollers': 'error'},
   },
   {
     files: ['src/**/*.tsx'],
@@ -258,6 +292,15 @@ export default [
     rules: {
       'layers/imports': ['error', {partImports: PART_IMPORTS}],
       'queries/shared-options': 'error',
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: Object.keys(MONEY_WRITTEN_ELSEWHERE),
+    plugins: {money},
+    rules: {
+      'money/formatters': 'error',
+      'money/personal-text': ['error', {neverHoldsIban: NEVER_HOLDS_IBAN}],
     },
   },
   {
@@ -291,9 +334,13 @@ export default [
     },
   },
   {
+    files: SAMPLES_WITH_STEPS_OF_THEIR_OWN,
+    rules: {'no-restricted-globals': ['error', ...NO_STORAGE_GLOBALS]},
+  },
+  {
     files: ['src/utils/storage.ts', 'src/utils/offline-storage.ts'],
     rules: {
-      'no-restricted-globals': 'off',
+      'no-restricted-globals': ['error', NO_BROWSER_HISTORY],
       'no-restricted-properties': [
         'error',
         NO_ACTIVE_ELEMENT,

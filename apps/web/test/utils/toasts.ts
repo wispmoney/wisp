@@ -5,6 +5,9 @@ import {boxOf, dragFingerDown} from './layout';
 export const toasts = (page: Page) =>
   page.locator('[data-notice]:not([hidden], [data-ending-style])');
 
+export const shownAndWaitingToasts = (page: Page) =>
+  page.locator('[data-notice]:not([data-ending-style])');
+
 /**
  * React: may render a message after the change that raised it. Playwright: a retrying `toHaveCount` would wait an extra
  * message out.

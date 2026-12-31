@@ -2,27 +2,18 @@ import type {Page} from '@playwright/test';
 
 type Focused = {key: string; name: string; faults: string[]} | null;
 
-type Outlines = {part: string; olderPart: string};
-
-const wispOutlines = (page: Page) =>
-  page.evaluate((): Outlines => {
+const wispOutline = (page: Page) =>
+  page.evaluate(() => {
     const probe = document.createElement('span');
+    probe.style.outline = 'var(--focus-width) solid var(--color-action)';
     document.body.append(probe);
-    const drawnAs = (width: string, colour: string) => {
-      probe.style.outline = `${width} solid var(${colour})`;
-      const {outlineStyle, outlineWidth, outlineColor} = getComputedStyle(probe);
-      return `${outlineStyle} ${outlineWidth} ${outlineColor}`;
-    };
-    const outlines = {
-      part: drawnAs('var(--focus-width)', '--color-action'),
-      olderPart: drawnAs('2px', '--color-ring'),
-    };
+    const {outlineStyle, outlineWidth, outlineColor} = getComputedStyle(probe);
     probe.remove();
-    return outlines;
+    return `${outlineStyle} ${outlineWidth} ${outlineColor}`;
   });
 
-const focused = (page: Page, wisps: Outlines) =>
-  page.evaluate(async (outlines): Promise<Focused> => {
+const focused = (page: Page, wispOutlined: string) =>
+  page.evaluate(async (outline): Promise<Focused> => {
     const element = document.activeElement as HTMLElement | null;
     if (!element || element === document.body) return null;
     // WebKit: scrolls to a focused control in a later frame.
@@ -84,8 +75,7 @@ const focused = (page: Page, wisps: Outlines) =>
       ...ringOf(owner, '::after'),
     ]);
 
-    const isWisps = ({owner, drawn}: Ring) =>
-      drawn === outlines[owner.matches('.focus-visible\\:outline-ring') ? 'olderPart' : 'part'];
+    const isWisps = ({drawn}: Ring) => drawn === outline;
 
     const SCROLLBAR = '[class~="group/bar"]';
     const covers = (over: Element) => {
@@ -163,19 +153,29 @@ const focused = (page: Page, wisps: Outlines) =>
       name,
       faults: rings.length === 0 ? ['no outline'] : faults,
     };
-  }, wisps);
+  }, wispOutlined);
+
+// Browsers: an element that ignores the pointer is left out of elementsFromPoint.
+const reachAll = (page: Page) =>
+  page.addStyleTag({content: '* { pointer-events: auto !important; }'});
+
+export async function focusedOutlineFaults(page: Page) {
+  const reachable = await reachAll(page);
+  const now = await focused(page, await wispOutline(page));
+  await reachable.evaluate((style) => (style as HTMLElement).remove());
+  return now?.faults;
+}
 
 export async function outlineFaults(page: Page, stops: number) {
-  // Browsers: an element that ignores the pointer is left out of elementsFromPoint.
-  const reachable = await page.addStyleTag({content: '* { pointer-events: auto !important; }'});
-  const outlines = await wispOutlines(page);
+  const reachable = await reachAll(page);
+  const outline = await wispOutline(page);
   const everSeen = new Set<string>();
   const faults = new Set<string>();
   for (const key of ['Tab', 'Shift+Tab']) {
     const seen = new Set<string>();
     for (let presses = 0; presses < stops; presses += 1) {
       await page.keyboard.press(key);
-      const now = await focused(page, outlines);
+      const now = await focused(page, outline);
       if (!now) {
         if (seen.size > 0) break;
         continue;

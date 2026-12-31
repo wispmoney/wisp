@@ -11,9 +11,9 @@ which confirming the email opens; nothing else opens it by itself.
 - **Where it leads back to.** The page a person came from is kept in the history entry, and with the bank while they are away at it. Once an import has started, leaving goes there, never back into the steps. An address opened by itself leads to Home.
 - **Leaving cancels nothing.** The steps stay mounted after first use (`src/features/add-data/components/add-data-provider.tsx`): an upload and working out the columns run on, their outcome arrives as a notice with a way back, and Add data offers it first as **Continue**, a refused file too. Without one, **Continue** opens the file step of the bank picked last, which the account keeps until the next import, so it is there on another device as well.
 - **One import at a time.** An earlier import opened from Import history or Settings is looked at beside the one in progress and never replaces it.
-- **Importing off.** Import statements is absent, and an import address leads back. Without bank sync, Connect a bank still shows, and its step says that bank sync isn't available yet.
+- **Importing off.** **Add a statement** is absent, and an import address leads back. Without bank sync, Connect a bank still shows, and its step says that bank sync isn't available yet.
 
-**Add a statement** on empty pages and **Import a (newer) file** on Accounts open the first step. `/import`, for links in emails, leads there too.
+**Add a statement** on empty pages and **Add a (newer) statement** on Accounts open the first step. `/import`, for links in emails, leads there too.
 No copy calls import a fallback or assumes a bank is connected.
 
 - **Find your bank.** The same list as for connecting a bank
@@ -32,7 +32,7 @@ No copy calls import a fallback or assumes a bank is connected.
   the bank's own help doesn't say. The app's steps come first below 1000 px, the website's from there on, and
   the other way is folded. A bank imported before has its steps folded too.
 - **Drop area.** Touch screens below 1000 px and phone-width windows (`useIsMobile`) get **Choose file** instead. On touch, a bank
-  whose app isn't known to export says that its website usually can. Any extension is accepted, since banks name exports oddly. Files dragged
+  whose app isn't known to export says that its website usually can. There **Email me a link for my computer** sends the owner that bank's file step: the main button when the bank gives the file only on its website, a quiet one otherwise. The link keeps its step through login (`src/routes/add-data.tsx`), since the computer has no page to go back to. Any extension is accepted, since banks name exports oddly. Files dragged
   over any signed-in page show a full-column overlay while Add data is closed and no import runs.
 - **Check before you import.** Every drop is read first (`POST /bank-imports/preview`) and imported
   only from this step, one block per account it goes to. A name changed there is saved as the
@@ -47,30 +47,32 @@ No copy calls import a fallback or assumes a bank is connected.
   again under that id, which the API saves once (`src/features/file-import/api/use-import-files.ts`). Until the API
   answers about saving, the check says it may have gone through.
 - **Waiting steps.** Check before you import, the account question and the columns survive leaving, with what was typed
-  and chosen. **Continue**, **Add a statement** and **Import a file** reopen them; **Import statements** starts over.
+  and chosen. **Continue** and the buttons on empty pages and Accounts reopen them; **Add a statement** on the start page starts over.
 - **First run.** From the empty Home and in the first setup, the summary shows once the account list has the new accounts, with the filled Home
-  behind it. The notice comes only after leaving.
+  behind it. The notice comes only after leaving. The first Home after it (`src/utils/first-home.ts`) says what was imported, and adds that it is sorted into categories once that is true. Leaving Home or a reload ends it.
 - **Reading and refusals.** A step stays while its files are read, also after an answer about the account or the columns, and so does a failure, whose button shows the wait. A drop is all or nothing, so whatever stops it
   shows in the drop area's place: what happened, what was kept and one next step. With several files it names the one
   refused and says the others can go without it.
   All its words come from `src/features/file-import/utils/refusal-copy.ts`; the API's own refusals are worded in
   `@wisp/contracts`. An empty file and a drop over `BANK_IMPORT_DROP_LIMITS` are refused before uploading.
-- **Summary.** Asks for one missing balance; the others are entered on Accounts. Rows the bank never sent, on
-  days bank sync is final for, sit in a fold, never in the attention tone. Add per row or per group, never all at once. Only the summary shows
-  rows a later sync removed. **Your matches** and a new account's reminder get a second before the summary shows, then a place with room.
+- **Summary.** Asks for one missing balance; the others are entered on Accounts. **Your matches** and a new account's reminder get a second before the summary shows, then a place with room.
+- **Transactions the bank never sent** (`src/features/file-import/components/never-sent-step.tsx`), on days bank sync is final for. The summary has a row for them, never in the attention tone, that opens their own page; the ones a later sync removed have another. Nothing is ticked at first: Wisp can't tell a bank's gap from a payment that never happened.
 - **Account question.** Back leads to the files, still chosen.
-- **Possible duplicates** (`src/features/file-import/components/duplicates-step.tsx`). One question at a time, each
+- **Possible duplicates** (`src/features/file-import/components/duplicates-step.tsx`). Asked even with a single match, because deciding alone could lose a payment or count it twice. One question at a time, each
   with its own address; answers live in memory until the last page saves them for good, one at a time, so
-  the last summary the API returns is the newest.
-- **Imports list.** In Settings › Your data (every import), and in an account's panel for the
+  the last summary the API returns is the newest. While an answer's match is gone, that page stays
+  open until the question is answered again.
+- **Imports list.** In Settings › Your data (every import), and in an account's details for the
   imports that wrote to it. Removing an import, or a connection it wrote to, deletes the import, so
-  it leaves the list.
+  it leaves the list. Your data keeps the group, with the failure in it, while the list can't be
+  loaded, whatever the reason; it is away, and so is "Imports" in search, only once Wisp has heard that
+  file import is off, which it remembers while it asks again (`src/features/file-import/api/use-bank-imports.ts`).
 - **Check the columns.** A layout's bank is one of the owner's own banks, or
   **Other** with a "Bank name" input. An answer counts only while the step it was asked from is current.
-  **Not right** ignores a failed discard, since the proposal expires within the hour.
+  A date question's answer is sent as a correction.
 - **Change columns.** The first proposal's
   account line counts whenever no column holds the account.
 - **Imported files.** An imported account sits under its bank on Accounts (Unknown bank when its
-  statements named none; the panel's Bank picker changes it) and runs to its own last covered day.
-  After 35 days a bank of only imported accounts shows a warning and asks for a newer file; beside sync
-  the date stays muted.
+  statements named none; the Bank step of its details changes it) and runs to its own last covered day.
+  After 35 days each old account has its own line under a bank without sync, which asks for a newer
+  statement; beside sync its row says how far it runs, muted, and asks for nothing.

@@ -6,17 +6,20 @@ import {Fold} from '@/components/core/fold';
 import {GroupHeading} from '@/components/core/group-heading';
 import {WordBone} from '@/components/core/line-bone';
 import {RowBones} from '@/components/core/row-bones';
-import {Total} from '@/components/core/total';
+import {Total, TotalBone} from '@/components/core/total';
 import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
 import {formatAmount, isCounted, signed} from '@/features/banking/utils/recurring-format';
 import {pastSeries} from '@/features/banking/utils/recurring-month';
+import {formatCount} from '@/utils/count';
+import {dayLabelSeenFrom} from '@/utils/day-labels';
+import {DOT} from '@/utils/dotted';
+import {groupBy} from '@/utils/group-by';
 import {formatMoney, toCents} from '@/utils/money';
 
 import {paidSince} from '../utils/cancelling';
 import {type Hint, priceHint} from '../utils/price-hint';
-import {groupBy} from '../utils/schedule';
-import {leftOutLine, shortDay} from '../utils/words';
+import {leftOutLine} from '../utils/words';
 import {PaymentGroup} from './payment-group';
 import {SeriesRow, type SeriesRows} from './series-row';
 
@@ -33,10 +36,11 @@ const byCost = (series: RecurringSeries[]) =>
 function endOf(series: RecurringSeries, today: string): FittingTexts {
   const rhythm = RECURRING_CADENCE_LABELS[series.cadence];
   const {cancellation, lastDate} = series;
-  if (!cancellation) return [{text: `${rhythm} · last paid ${shortDay(lastDate, today)}`}];
-  const day = shortDay(cancellation.on, today);
+  if (!cancellation)
+    return [{text: `${rhythm}${DOT}last paid ${dayLabelSeenFrom(lastDate, today)}`}];
+  const day = dayLabelSeenFrom(cancellation.on, today);
   return [
-    {text: `${rhythm} · you cancelled this on ${day}`},
+    {text: `${rhythm}${DOT}you cancelled this on ${day}`},
     {text: `You cancelled this on ${day}`},
     {text: `Cancelled ${day}`},
   ];
@@ -44,8 +48,10 @@ function endOf(series: RecurringSeries, today: string): FittingTexts {
 
 function paidAgain(series: RecurringSeries, today: string): Hint | null {
   const since = paidSince(series);
-  if (since.length === 0) return null;
-  return {text: `Paid again ${shortDay(since[since.length - 1].date, today)}`, tone: 'attention'};
+  const latest = since[since.length - 1];
+  return latest
+    ? {text: `Paid again ${dayLabelSeenFrom(latest.date, today)}`, tone: 'attention'}
+    : null;
 }
 
 export function PastRow({
@@ -81,9 +87,9 @@ function Costs({total, children}: {total: ReactNode; children: ReactNode}) {
 
 export function AllPaymentsBones() {
   return (
-    <div role='status' aria-label='Loading recurring payments' aria-busy>
+    <div role='status' aria-label='Loading your bills and income' aria-busy>
       <div aria-hidden className='flex flex-col gap-4'>
-        <Costs total={<Total amount={null} currency='EUR' />}>
+        <Costs total={<TotalBone />}>
           <WordBone className='w-32' />
         </Costs>
         {[3, 2, 2].map((count, index) => (
@@ -120,7 +126,7 @@ export function AllPayments({
 
   const row = (series: RecurringSeries) => {
     const {cadence, currency, monthlyEquivalent, nextExpectedDate} = series;
-    const next = shortDay(nextExpectedDate, today);
+    const next = dayLabelSeenFrom(nextExpectedDate, today);
     const showsEach =
       monthlyEquivalent !== null && (cadence !== 'MONTHLY' || currency !== baseCurrency);
     const each: Hint | null = showsEach ? {text: `${formatAmount(series)} each`} : null;
@@ -130,7 +136,7 @@ export function AllPayments({
         rows={rows}
         series={series}
         wrappingDetail={[
-          {text: `${RECURRING_CADENCE_LABELS[cadence]} · next ${next}`},
+          {text: `${RECURRING_CADENCE_LABELS[cadence]}${DOT}next ${next}`},
           {text: `Next ${next}`},
         ]}
         amount={signed(
@@ -153,8 +159,8 @@ export function AllPayments({
           )
         }
       >
-        <p>{money(billsTotal * 12)} a year</p>
-        {unconverted > 0 && <p className='text-balance'>{leftOutLine(unconverted)}</p>}
+        <p>{money(toCents(expenses.yearlyTotal))} a year</p>
+        {unconverted > 0 && <p className='text-pretty'>{leftOutLine(unconverted)}</p>}
       </Costs>
       {categories.map(([key, series]) => (
         <PaymentGroup key={key} title={categoryLabel(key)} value={`${money(sum(series))} a month`}>
@@ -168,7 +174,7 @@ export function AllPayments({
       )}
       {ended.length > 0 && (
         <div>
-          <Fold name='ended' title={`${ended.length} ended`}>
+          <Fold name='ended' title={`${formatCount(ended.length)} ended`}>
             <ul aria-label='Ended' className='pb-4'>
               {ended.map((series) => (
                 <PastRow key={series.key} series={series} today={today} rows={rows} />

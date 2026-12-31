@@ -58,13 +58,14 @@ export function AddFirstData({page}: {page: keyof typeof WORDS}) {
             {offersImport ? (
               <Button
                 width='content'
+                data-return-fallback
                 icon={<FileUp aria-hidden />}
                 onClick={(event) => (bankId ? openBankFile(bankId, event) : openImport(event))}
               >
                 {bankId ? addYourFile(bankId) : 'Add a statement'}
               </Button>
             ) : (
-              <Button width='content' onClick={openMenu}>
+              <Button width='content' data-return-fallback onClick={openMenu}>
                 Add data
               </Button>
             )}
@@ -81,7 +82,7 @@ export function AddFirstData({page}: {page: keyof typeof WORDS}) {
             </span>
           </div>
           {offersImport && canDrop && (
-            <p className='mt-2.5 text-detail text-balance text-ink-quiet'>
+            <p className='mt-2.5 text-detail text-pretty text-ink-quiet'>
               Already have the file? Drop it anywhere on this page.
             </p>
           )}
@@ -89,7 +90,7 @@ export function AddFirstData({page}: {page: keyof typeof WORDS}) {
         </>
       }
     >
-      {`Add ${offersImport ? 'a statement file' : 'data'} ${rest}`}
+      {`Add ${offersImport ? 'a statement' : 'data'} ${rest}`}
     </BandMessage>
   );
 }

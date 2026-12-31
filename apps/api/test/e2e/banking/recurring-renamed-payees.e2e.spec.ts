@@ -145,14 +145,14 @@ describe('Recurring series of a renamed payee', () => {
 					key,
 					amountKind: 'VARIABLE',
 					typicalAmount: usual,
-					monthlyEquivalent: '50.00',
+					monthlyEquivalent: usual,
 					transactionCount: ids.length,
 					nextExpectedDate: continuedDue,
 					status: 'ACTIVE',
 					hidden: false,
 				}),
 			]);
-			expect(continued.monthlyTotal).toBe('50.00');
+			expect(continued.monthlyTotal).toBe(usual);
 			expect((await owner.expenses(continuedDue)).monthlyTotal).toBe(usual);
 			expect(await owner.drill(key)).toEqual([...ids].sort());
 

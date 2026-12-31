@@ -9,14 +9,16 @@ type Controller = {importDropped: (files: File[]) => void};
 test('two drops before the page renders read one of them, the first', () => {
   const reads: string[][] = [];
   class HttpError extends Error {}
+  const api = {
+    api: {get: () => new Promise(() => undefined)},
+    HttpError,
+    NetworkError: class extends HttpError {},
+    SessionChangedError: class extends Error {},
+    isAuthError: () => false,
+  };
   const {renderHook} = createHookHarness({
-    '@/utils/api': {
-      api: {get: () => new Promise(() => undefined)},
-      HttpError,
-      NetworkError: class extends HttpError {},
-      SessionChangedError: class extends Error {},
-      isAuthError: () => false,
-    },
+    '@/utils/api': api,
+    './api': api,
     '../api/use-import-files': {
       useImportFiles: () => ({importFiles: () => new Promise(() => undefined)}),
     },
@@ -32,7 +34,6 @@ test('two drops before the page renders read one of them, the first', () => {
       useProposeLayout: () => ({proposeLayout: () => new Promise(() => undefined)}),
       useConfirmLayout: () => ({confirmLayout: () => new Promise(() => undefined)}),
       useCorrectLayout: () => ({correctLayout: () => new Promise(() => undefined)}),
-      useRejectLayout: () => ({rejectLayout: () => new Promise(() => undefined)}),
     },
   });
   const controller = renderHook<Controller>(

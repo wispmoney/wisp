@@ -19,7 +19,7 @@ curl -fsS http://127.0.0.1:8080/api/health            # the API, through the web
 
 Production deploys itself. `:release` moves to the newest green `main` every night, and `wisp-deploy-production.timer` deploys it within minutes. To release `main` at once, run the `Release` workflow: Actions → Release → Run workflow on `main`, or `gh workflow run release.yml --ref main`.
 
-If the new images fail their health checks, `deploy.sh` puts the previous ones back. It never rolls back database migrations.
+If the new images fail their health checks, `deploy.sh` puts the previous ones back. It never rolls back database migrations. If the failed release dropped something the previous API reads, the site then reports healthy while nobody can log in: see step 2 of the next section at once.
 
 Deploying staging is under Staging below.
 
@@ -41,15 +41,26 @@ The database is not rolled back, so nothing people saved is lost. But the older 
 2. Check that going back helps:
 
    - If that release damaged the data, stop here and follow Restoring by hand in [`docs/backups.md`](../docs/backups.md). It starts the pair you picked on a restored database.
-   - If the pair you picked is the one running, going back changes nothing. Go to step 6.
-   - Otherwise, read in a checkout every migration that ran after that pair. The newest API commit is on the last `deploying` line, even if that release was rolled back.
+   - Read in a checkout every migration that ran after the pair you picked, also when that pair is already running. The newest API commit is on the last `deploying` line, even if that release was rolled back.
 
      ```bash
      git fetch
      git log -p --oneline <picked API commit>..<newest API commit> -- apps/api/src/app/core/database/migrations/
      ```
 
-     If one drops, renames or changes the meaning of something the older API uses, don't go back. Go to step 6.
+   - If `DropAccountNames20261230100000` is in that list, the older API needs its column back. It was empty, so this loses nothing. If the pair you picked is already running, run this now, then log in to prove it worked: "healthy" doesn't. Otherwise do step 3 first and run this before step 4. Without the `DELETE`, the fixed release leaves the column in place.
+
+     ```bash
+     docker exec -i wisp-production-postgres-1 psql -U wisp -d wisp -v ON_ERROR_STOP=1 <<'SQL'
+     BEGIN;
+     ALTER TABLE "accounts" ADD COLUMN IF NOT EXISTS "name" varchar(255) NOT NULL DEFAULT '';
+     DELETE FROM "migrations" WHERE "name" = 'DropAccountNames20261230100000';
+     COMMIT;
+     SQL
+     ```
+
+   - If any other migration in the list drops, renames or changes the meaning of something the older API uses, don't go back. Go to step 6.
+   - If the pair you picked is the one running, there is nothing to deploy. Go to step 6.
 
 3. Turn the deploy timer off. While it is on, it deploys `:release` again within minutes. Stopping it isn't enough, because a stopped timer starts again when the server restarts.
 

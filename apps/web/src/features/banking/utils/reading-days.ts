@@ -1,3 +1,4 @@
+import {daysBetween} from '@/utils/calendar-days';
 import {type FigureText, longestOf, smallCents} from '@/utils/figure-text';
 
 export type ReadingDay = {
@@ -6,6 +7,7 @@ export type ReadingDay = {
   known: boolean;
   through: number | null;
   only: number | null;
+  hasNothing?: boolean;
   compared: number | null;
   lacksRate?: boolean;
   unknownAccounts?: string;
@@ -58,6 +60,23 @@ export function lastCoveredPeriod(
     ...(covered ?? {...day, from: startOf(carriedFrom), isRunning: false}),
     date: carriedFrom,
   };
+}
+
+export const lastCovered = <Day extends ReadingDay>(days: readonly Day[]): Day | undefined =>
+  days.filter(({carriedFrom}) => !carriedFrom).pop();
+
+export const coveredPoints = (days: readonly ReadingDay[]) =>
+  days.filter(({known, carriedFrom}) => known && !carriedFrom);
+
+export function placesOf(days: readonly ReadingDay[], startOf: (date: string) => string) {
+  let periods = -1;
+  return days.map(({date, carriedFrom}, index) => {
+    const next = days[index + 1];
+    const [start, rest] = [startOf(date), next && startOf(next.date)];
+    const isSplit = index > 0 && !carriedFrom && next?.carriedFrom && start === rest;
+    if (!isSplit) return ++periods;
+    return periods + daysBetween(start, date).length / daysBetween(start, next.date).length;
+  });
 }
 
 export function longestFigure(

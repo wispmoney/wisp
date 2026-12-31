@@ -3,11 +3,11 @@ import {useCallback, useSyncExternalStore} from 'react';
 
 import {StateLine} from '@/components/core/state-line';
 import {isBankData} from '@/features/banking/api/invalidate-bank-derived-data';
+import {isSavedBankData} from '@/features/banking/api/saved-bank-data';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {momentLabel} from '@/utils/day-labels';
 import {lastRefreshOf} from '@/utils/last-refresh';
-import {isSavedBankData} from '@/utils/offline-storage';
 
 const shownWithFigures = (cache: QueryCache) =>
   cache.getAll().filter((query) => query.getObserversCount() > 0 && query.state.data !== undefined);

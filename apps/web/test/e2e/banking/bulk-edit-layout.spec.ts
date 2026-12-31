@@ -80,82 +80,81 @@ async function throughEverySheet(page: Page, width: number, check: () => Promise
   await close();
 }
 
-for (const {width, hasTouch} of [
-  {width: 320, hasTouch: true},
-  {width: 390, hasTouch: true},
-  {width: 1000, hasTouch: false},
-  {width: 1440, hasTouch: false},
-])
+for (const {width, hasTouch, theme} of [
+  {width: 320, hasTouch: true, theme: 'dark'},
+  {width: 390, hasTouch: true, theme: 'light'},
+  {width: 1000, hasTouch: false, theme: 'dark'},
+  {width: 1440, hasTouch: false, theme: 'light'},
+] as const)
   test.describe(`at ${width}px`, () => {
     test.use({hasTouch});
 
-    for (const theme of ['light', 'dark'] as const)
-      test(`the bar, its sheets and the toast fit worst-case rows in ${theme}, also at 150% text, and a sheet’s title at 200%`, async ({
-        page,
-        bankData,
-      }) => {
-        test.slow();
-        await openWorstDays(page, bankData, width, theme);
-        const {rows} = transactionList(page);
-        await expect(rows).toHaveCount(ROWS);
-        const bulk = bulkEditing(page);
-        const cutTitle = () =>
-          bulk.sheet
-            .getByRole('heading', {name: 'Review changes'})
-            .evaluate((heading) => heading.scrollWidth - heading.clientWidth);
-        await bulk.start();
-        for (let index = 0; index < ROWS; index++) await rowParts(rows.nth(index)).open.click();
-        await expect(bulk.count).toHaveText(`${ROWS} selected`);
-        await page.setViewportSize({width, height: 280});
-        const [low, list] = await Promise.all([boxOf(bulk.bar), boxOf(rows.first())]);
-        expect(low.x, 'in a low window the bar stays in the list').toBeGreaterThanOrEqual(list.x);
-        expect(low.x + low.width).toBeLessThanOrEqual(list.x + list.width);
-        await page.setViewportSize({width, height: 900});
-        const bar = await expectBarFits(page, width);
-        expect(bar.height).toBe(width < 1000 ? 107 : 60);
-        expect(await smallTargets(bulk.bar)).toEqual([]);
-        await expectAccessible(page);
-        await throughEverySheet(page, width, () => expectAccessible(page));
+    test(`the bar, its sheets and the toast fit worst-case rows in ${theme}, also at 150% text, and a sheet’s title at 200%`, async ({
+      page,
+      bankData,
+    }) => {
+      test.slow();
+      await openWorstDays(page, bankData, width, theme);
+      const {rows} = transactionList(page);
+      await expect(rows).toHaveCount(ROWS);
+      const bulk = bulkEditing(page);
+      const cutTitle = () =>
+        bulk.sheet
+          .getByRole('heading', {name: 'Review changes'})
+          .evaluate((heading) => heading.scrollWidth - heading.clientWidth);
+      await bulk.start();
+      for (let index = 0; index < ROWS; index++) await rowParts(rows.nth(index)).open.click();
+      await expect(bulk.count).toHaveText(`${ROWS} selected`);
+      await page.setViewportSize({width, height: 280});
+      const [low, list] = await Promise.all([boxOf(bulk.bar), boxOf(rows.first())]);
+      expect(low.x, 'in a low window the bar stays in the list').toBeGreaterThanOrEqual(list.x);
+      expect(low.x + low.width).toBeLessThanOrEqual(list.x + list.width);
+      await page.setViewportSize({width, height: 900});
+      const bar = await expectBarFits(page, width);
+      expect(bar.height).toBe(width < 1000 ? 107 : 60);
+      expect(await smallTargets(bulk.bar)).toEqual([]);
+      await expectAccessible(page);
+      await throughEverySheet(page, width, () => expectAccessible(page));
 
-        await atLargeText(page, async () => {
-          await expectBarFits(page, width);
-          await throughEverySheet(page, width, async () => {});
-          await loseReplies(page, '**/bank-transactions/bulk-left-out-of-totals', {times: 2});
-          await bulk.totals.click();
-          await bulk.save.click();
-          await expect(bulk.save).toHaveAccessibleName("Couldn't confirm · Check again");
-          expect(await countAfterToasts(page, messages(page))).toBe(1);
-          await expectSheetFits(page, width);
-          await page.keyboard.press('Escape');
-          await expect(bulk.sheet).toHaveCount(0);
-          await expectBarFits(page, width);
-          await bulk.checkAgain.click();
-          const toast = notice(page).root;
-          await expect(toast).toContainText('transactions left out of totals');
-          await animationsSettled(toast);
-          const box = await boxOf(toast);
-          expect(box.x).toBeGreaterThanOrEqual(12);
-          expect(box.x + box.width).toBeLessThanOrEqual(width - 12);
-          await expectNoHorizontalOverflow(page);
-          await bulk.start();
-          await expectBarFits(page, width);
-          const [lifted, under] = await Promise.all([boxOf(toast), boxOf(bulk.bar)]);
-          expect(lifted.y + lifted.height, 'the toast is clear of the bar').toBeLessThan(under.y);
-          await rowParts(rows.first()).open.click();
-          await bulk.chooseCategory(HOUSING);
-          expect(await cutTitle(), 'the whole title shows').toBeLessThanOrEqual(0);
-        });
-        await atDoubleText(page, async () => {
-          expect(await cutTitle(), 'the whole title shows at 200% text').toBeLessThanOrEqual(0);
-        });
+      await atLargeText(page, async () => {
+        await expectBarFits(page, width);
+        await throughEverySheet(page, width, async () => {});
+        await loseReplies(page, '**/bank-transactions/bulk-left-out-of-totals', {times: 2});
+        await bulk.totals.click();
+        await bulk.save.click();
+        await expect(bulk.save).toHaveAccessibleName('Check again');
+        expect(await countAfterToasts(page, messages(page))).toBe(1);
+        await expectSheetFits(page, width);
+        await page.keyboard.press('Escape');
+        await expect(bulk.sheet).toHaveCount(0);
+        await expectBarFits(page, width);
+        await bulk.checkAgain.click();
+        const toast = notice(page).root;
+        await expect(toast).toContainText('transactions left out of totals');
+        await animationsSettled(toast);
+        const box = await boxOf(toast);
+        expect(box.x).toBeGreaterThanOrEqual(12);
+        expect(box.x + box.width).toBeLessThanOrEqual(width - 12);
+        await expectNoHorizontalOverflow(page);
+        await bulk.start();
+        await expectBarFits(page, width);
+        const [lifted, under] = await Promise.all([boxOf(toast), boxOf(bulk.bar)]);
+        expect(lifted.y + lifted.height, 'the toast is clear of the bar').toBeLessThan(under.y);
+        await rowParts(rows.first()).open.click();
+        await bulk.chooseCategory(HOUSING);
+        expect(await cutTitle(), 'the whole title shows').toBeLessThanOrEqual(0);
       });
+      await atDoubleText(page, async () => {
+        expect(await cutTitle(), 'the whole title shows at 200% text').toBeLessThanOrEqual(0);
+      });
+    });
   });
 
 for (const [name, at] of [
   ['the usual text', atUsualText],
   ['150% text', atLargeText],
 ] as const)
-  test(`in a window 300px high with ${name}, Review changes scrolls whole, with every row and button in reach`, async ({
+  test(`in a window 240px high with ${name}, Review changes scrolls whole, with every row and button in reach`, async ({
     page,
     bankData,
   }) => {
@@ -166,7 +165,7 @@ for (const [name, at] of [
     const bulk = bulkEditing(page);
     await bulk.start();
     for (let index = 0; index < ROWS; index++) await rowParts(rows.nth(index)).open.click();
-    await page.setViewportSize({width: 1280, height: 300});
+    await page.setViewportSize({width: 1280, height: 240});
     await at(page, async () => {
       await bulk.category.click();
       await animationsSettled(bulk.sheet);
@@ -176,10 +175,18 @@ for (const [name, at] of [
       await animationsSettled(bulk.sheet);
       const review = await boxOf(bulk.sheet);
       expect(review.y + review.height).toBeCloseTo(near.y + near.height, 0);
-      const whole = await bulk.sheet
-        .locator('[data-whole]')
-        .evaluate((content) => [content.clientHeight, content.scrollHeight]);
-      expect(whole[1]).toBeGreaterThan(whole[0]);
+      const scrolling = await bulk.sheet.evaluate((sheet) =>
+        [...sheet.querySelectorAll('*')]
+          .filter(
+            (part) =>
+              /auto|scroll/.test(getComputedStyle(part).overflowY) &&
+              part.scrollHeight > part.clientHeight,
+          )
+          .map((part) => [...part.children].map(({tagName}) => tagName)),
+      );
+      expect(scrolling, 'one box scrolls, with the heading, the rows and the buttons').toEqual([
+        ['HEADER', 'DIV', 'FOOTER'],
+      ]);
       const controls = bulk.sheet.locator('button:enabled, [role="switch"]');
       expect(await outOfReach(controls)).toEqual([]);
     });

@@ -7,63 +7,51 @@ import {Account} from '@modules/account/account.entity';
 
 import {
 	HOME_ACCOUNTS_ACCOUNT_EMAIL,
-	HOME_ACCOUNTS_ACCOUNT_NAME,
 	HOME_ACCOUNTS_ACCOUNT_PASSWORD,
 	HOME_ACCOUNT_EMAIL,
-	HOME_ACCOUNT_NAME,
 	HOME_ACCOUNT_PASSWORD,
 	RECURRING_ACCOUNT_EMAIL,
-	RECURRING_ACCOUNT_NAME,
 	RECURRING_ACCOUNT_PASSWORD,
 	SESSION_TEST_ACCOUNT_EMAIL,
-	SESSION_TEST_ACCOUNT_NAME,
 	SESSION_TEST_ACCOUNT_PASSWORD,
 	UNVERIFIED_ACCOUNT_EMAIL,
-	UNVERIFIED_ACCOUNT_NAME,
 	UNVERIFIED_ACCOUNT_PASSWORD,
 	VERIFIED_ACCOUNT_EMAIL,
-	VERIFIED_ACCOUNT_NAME,
 	VERIFIED_ACCOUNT_PASSWORD,
 } from './seed.constants';
 
 export const SEEDED_ACCOUNTS = [
 	[
-		VERIFIED_ACCOUNT_NAME,
 		VERIFIED_ACCOUNT_EMAIL,
 		VERIFIED_ACCOUNT_PASSWORD,
 		'$argon2id$v=19$m=65536,t=3,p=4$zL9p4FX/WVKC3KB20Wix7A$fwNQzdfk+6yau6OCpiTfSQoTUJAl+/wk5GgngMZVWxg',
 		true,
 	],
 	[
-		UNVERIFIED_ACCOUNT_NAME,
 		UNVERIFIED_ACCOUNT_EMAIL,
 		UNVERIFIED_ACCOUNT_PASSWORD,
 		'$argon2id$v=19$m=65536,t=3,p=4$4o/GsLe5xjBlJ45q25WcvA$vVKhCERKVaPOxgKQjdT2CVOUMxCFE+itP25cW52CdVA',
 		false,
 	],
 	[
-		SESSION_TEST_ACCOUNT_NAME,
 		SESSION_TEST_ACCOUNT_EMAIL,
 		SESSION_TEST_ACCOUNT_PASSWORD,
 		'$argon2id$v=19$m=65536,t=3,p=4$71eB+/s3fYxYPZfAUIOEAg$H3/wNEX7hZUzlVncbfkn05t5ZkQ1yFZj7+LKatOTBZ0',
 		true,
 	],
 	[
-		RECURRING_ACCOUNT_NAME,
 		RECURRING_ACCOUNT_EMAIL,
 		RECURRING_ACCOUNT_PASSWORD,
 		'$argon2id$v=19$m=65536,t=3,p=4$+vzRmAHxI2g4XGCqH9e/UQ$Zkh/2njJTxDVVoZoaFAIUlglw0DV9597/eAnYSRqYTE',
 		true,
 	],
 	[
-		HOME_ACCOUNT_NAME,
 		HOME_ACCOUNT_EMAIL,
 		HOME_ACCOUNT_PASSWORD,
 		'$argon2id$v=19$m=65536,t=3,p=4$6gS4i/Gp+/eGSF0CORe12A$I3bcnlHsmLYG1H4Ir5sjpZQexiHo01YEJHnnvISyq4U',
 		true,
 	],
 	[
-		HOME_ACCOUNTS_ACCOUNT_NAME,
 		HOME_ACCOUNTS_ACCOUNT_EMAIL,
 		HOME_ACCOUNTS_ACCOUNT_PASSWORD,
 		'$argon2id$v=19$m=65536,t=3,p=4$G/HMf6nrUuIWH59Dgz5i3g$wjprKqTmxUhYE4hUSWOOgtODa5hWVePJrPDhZg065XY',
@@ -75,8 +63,8 @@ export async function seedAccounts(app: INestApplicationContext) {
 	const accountRepository = app.get<Repository<Account>>(getRepositoryToken(Account));
 	const bankSyncEnabled = app.get(ConfigurationService).get('BANK_SYNC_DEFAULT');
 
-	const accounts = SEEDED_ACCOUNTS.map(([name, email, , passwordHash, isEmailVerified]) =>
-		accountRepository.create({name, email, password: passwordHash, isEmailVerified, bankSyncEnabled}),
+	const accounts = SEEDED_ACCOUNTS.map(([email, , passwordHash, isEmailVerified]) =>
+		accountRepository.create({email, password: passwordHash, isEmailVerified, bankSyncEnabled}),
 	);
 	await accountRepository.save(accounts);
 }

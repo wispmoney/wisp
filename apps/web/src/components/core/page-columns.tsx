@@ -5,6 +5,7 @@ import {useScrolledAbove} from '@/hooks/use-scrolled-above';
 import {cn} from '@/utils/cn';
 
 import {GroupTop} from './group-top';
+import {PHONE_ROW, TITLE_ROW} from './page-look';
 import {useWide} from './use-wide';
 
 type PageColumnsProps = {
@@ -38,25 +39,12 @@ export function PageFrame({phoneRow, className, children, ...props}: PageFramePr
 }
 
 function PhoneRow({children}: {children: ReactNode}) {
-  const [marker, stuck] = useScrolledAbove();
   return (
-    <>
-      <div
-        ref={marker}
-        aria-hidden
-        className='relative -top-2.75 flow-root max-md:top-0 max-md:-mb-px max-md:h-px'
-      />
-      <PhoneFrameTop>
-        <div
-          data-testid='page-title-row'
-          data-frame-row=''
-          data-stuck={stuck || undefined}
-          className='flex items-center gap-x-2 bg-paper px-edge max-md:mx-auto max-md:max-w-page max-md:min-w-0 max-md:flex-1 max-md:flex-wrap max-sm:gap-x-1 wide:hidden md:-mx-edge'
-        >
-          {children}
-        </div>
-      </PhoneFrameTop>
-    </>
+    <PhoneFrameTop>
+      <div data-testid='page-title-row' data-frame-row='' className={PHONE_ROW}>
+        {children}
+      </div>
+    </PhoneFrameTop>
   );
 }
 
@@ -69,7 +57,7 @@ export function TitleRow({ref, children}: {ref?: Ref<HTMLElement>; children: Rea
         ref={ref}
         data-testid='page-title-row'
         data-stuck={stuck || undefined}
-        className='pinned-paper top-0 z-20 flex items-center gap-2 border-b border-transparent transition-colors duration-change data-stuck:border-rule short:top-auto'
+        className={TITLE_ROW}
       >
         {children}
       </header>

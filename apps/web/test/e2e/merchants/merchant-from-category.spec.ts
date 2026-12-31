@@ -7,9 +7,11 @@ import {
   burgerPayment,
   fetchedToday,
 } from '../../data/merchant-bank-data.data';
-import {expect, merchantPanel, test} from '../../fixtures';
+import {expect, merchantPanel, test, transactionDetails} from '../../fixtures';
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
+import {mostLayersDuring} from '../../utils/layer-frames';
 import {
+  allOf,
   animationsSettled,
   atLargeText,
   atUsualText,
@@ -53,11 +55,13 @@ const wordsOutsideCells = (table: Locator) =>
       range.selectNodeContents(cell);
       return {row: cell.parentElement, text: cell.textContent, box: range.getBoundingClientRect()};
     });
+    // Safari: rounds a font's height up, so the boxes of two lines one below the other share a pixel.
+    const isOnLineOf = (a: DOMRect, b: DOMRect) => {
+      const middle = (a.top + a.bottom) / 2;
+      return middle > b.top && middle < b.bottom;
+    };
     const isOver = (a: DOMRect, b: DOMRect) =>
-      a.left < b.right - 0.5 &&
-      b.left < a.right - 0.5 &&
-      a.top < b.bottom - 0.5 &&
-      b.top < a.bottom - 0.5;
+      a.left < b.right - 0.5 && b.left < a.right - 0.5 && (isOnLineOf(a, b) || isOnLineOf(b, a));
     return words
       .filter(
         ({row, box}, index) =>
@@ -88,11 +92,9 @@ async function openByLink(page: Page) {
 }
 
 async function openAndGoBack(page: Page, opened: Locator) {
-  const leftPage = page.getByRole('region', {name: 'Top merchants', includeHidden: true});
-  await expect(leftPage).toHaveCount(1);
   await opened.click();
-  await expect(page).toHaveURL(/\/transactions\?.*transactionId=/);
-  await expect(leftPage).toHaveCount(0);
+  await expect(page).toHaveURL(/\/trends\/categories\/.*open=transaction\./);
+  await expect(transactionDetails(page).amount).toBeVisible();
   await page.goBack();
   await expect(opened).toBeFocused();
 }
@@ -121,7 +123,7 @@ for (const width of [390, 999, 1280]) {
     }
   });
 
-  test(`at ${width}px a transaction opened from the merchant is returned to by Back, in the same place`, async ({
+  test(`at ${width}px a transaction opened from the merchant takes its place, and Back returns to it in the same place`, async ({
     page,
   }) => {
     await page.setViewportSize({width, height: 700});
@@ -131,7 +133,7 @@ for (const width of [390, 999, 1280]) {
     await wheelTo(details.root, opened);
     await animationsSettled(details.root);
     const place = await boxOf(opened);
-    await openAndGoBack(page, opened);
+    expect(await mostLayersDuring(page, () => openAndGoBack(page, opened))).toBe(1);
     await animationsSettled(details.root);
     expect(layoutShifts(place, await boxOf(opened))).toEqual([]);
     await expect(details.interval('Year')).toHaveAttribute('aria-selected', 'true');
@@ -142,7 +144,7 @@ for (const width of [390, 999, 1280]) {
 }
 
 for (const width of [390, 1280]) {
-  test(`at ${width}px Back puts a transaction of a grown list where it was pressed, with the statement names folded again`, async ({
+  test(`at ${width}px Back puts a transaction of a grown list where it was pressed, with the statement names open as they were`, async ({
     page,
     bankData,
   }) => {
@@ -165,7 +167,7 @@ for (const width of [390, 1280]) {
     const place = await boxOf(opened);
     await openAndGoBack(page, opened);
     await animationsSettled(details.root);
-    await expect(details.names).toHaveCount(0);
+    await expect(details.names).toHaveCount(4);
     expect((await boxOf(opened)).y).toBeCloseTo(place.y, 0);
   });
 }
@@ -177,7 +179,7 @@ test('Back to a list that starts over after a reload keeps the place, with the f
   const details = await openByLink(page);
   await wheelTo(details.root, details.rows.nth(19));
   await details.rows.nth(17).click();
-  await expect(page).toHaveURL(/\/transactions\?.*transactionId=/);
+  await expect(page).toHaveURL(/open=transaction\./);
   await page.reload();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.goBack();
@@ -216,30 +218,36 @@ test('a window that crosses 1000 px keeps the merchant open with its interval, a
   await expect(row).toBeFocused();
 });
 
-test('a merchant opened by its link is there at once, and closing it stays on the category', async ({
-  page,
-}) => {
-  const id = await merchantIdOf(page, BURGER);
-  await page.goto('/upcoming');
-  await page.goto(`${CATEGORY}&merchant=${id}`);
-  const details = merchantPanel(page);
-  await expect(details.name(BURGER)).toBeVisible();
-  await details.close.click();
-  await expect(details.root).toHaveCount(0);
-  await expect(page).toHaveURL(CATEGORY);
-  await expect(merchantRow(page)).toBeFocused();
-  await page.goBack();
-  await expect(page).toHaveURL('/upcoming');
-  await page.goForward();
+for (const width of [390, 1280]) {
+  test(`at ${width}px a merchant opened by its link is there before the list, and closing it stays on the category and puts the focus on its row once that is listed`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 844});
+    const id = await merchantIdOf(page, BURGER);
+    await page.goto('/upcoming');
+    const list = await holdRequests(page, /\/merchants\?/);
+    await page.goto(`${CATEGORY}&merchant=${id}`);
+    const details = merchantPanel(page);
+    await expect(details.name(BURGER)).toBeVisible();
+    await details.close.click();
+    await expect(details.root).toHaveCount(0);
+    await expect(page).toHaveURL(CATEGORY);
+    await expect(merchantRow(page)).toHaveCount(0);
+    list();
+    await expect(merchantRow(page)).toBeFocused();
+    await page.goBack();
+    await expect(page).toHaveURL('/upcoming');
+    await page.goForward();
 
-  await merchantRow(page).click();
-  await expect(details.name(BURGER)).toBeVisible();
-  await page.reload();
-  await expect(details.name(BURGER)).toBeVisible();
-  await details.close.click();
-  await expect(details.root).toHaveCount(0);
-  await expect(page).toHaveURL(CATEGORY);
-});
+    await merchantRow(page).click();
+    await expect(details.name(BURGER)).toBeVisible();
+    await page.reload();
+    await expect(details.name(BURGER)).toBeVisible();
+    await details.close.click();
+    await expect(details.root).toHaveCount(0);
+    await expect(page).toHaveURL(CATEGORY);
+  });
+}
 
 for (const width of [390, 1280]) {
   test(`at ${width}px a merchant’s link opens it over a period without data, and over a category that failed to load`, async ({
@@ -252,7 +260,7 @@ for (const width of [390, 1280]) {
       `/trends/categories/EATING_OUT?interval=month&period=2026-07-01&merchant=${merchant}`,
     );
     await expect(details.name(BURGER)).toBeVisible();
-    await expect(page.getByText('No data for July 2026')).toBeAttached();
+    await expect(page.getByText('No data this far back')).toBeAttached();
     await rateLimited(page, /\/bank-transactions\/breakdown\?/, {
       body: {statusCode: 429, message: 'Too Many Requests'},
     });
@@ -284,13 +292,13 @@ for (const width of [320, 390, 1000]) {
       try {
         await expect(details.root.getByRole('status', {name: 'Loading merchant'})).toBeVisible();
         await animationsSettled(details.root);
-        const waiting = (await Promise.all((await labels.all()).map(boxOf))).map(({y}) => y);
+        const waiting = (await Promise.all((await allOf(labels)).map(boxOf))).map(({y}) => y);
         const firstRow = details.root.locator('[data-bone-row]').first();
         const rowAwaited = await boxOf(firstRow);
         releaseMerchant();
         await expect(details.name(BURGER)).toBeVisible();
         expect(layoutShifts(rowAwaited, await boxOf(firstRow))).toEqual([]);
-        const shown = (await Promise.all((await labels.all()).map(boxOf))).map(({y}) => y);
+        const shown = (await Promise.all((await allOf(labels)).map(boxOf))).map(({y}) => y);
         expect(layoutShifts(waiting, shown)).toEqual([]);
 
         const parts = async () => ({
@@ -320,7 +328,7 @@ for (const width of [320, 390, 1000]) {
         details.root.getByRole('group', {name: 'Merchant', exact: true}),
       );
       const parts = details.root.locator('dt, dd, h2, h3, a, button').filter({visible: true});
-      const ends = (await Promise.all((await parts.all()).map(boxOf))).map(
+      const ends = (await Promise.all((await allOf(parts)).map(boxOf))).map(
         (box) => box.x + box.width,
       );
       expect(Math.max(...ends)).toBeLessThanOrEqual(x + room);
@@ -396,6 +404,8 @@ for (const [width, size, atSize, income] of [
         await expect(details.chart).toBeVisible();
         await animationsSettled(details.root);
         await wheelTo(details.root, details.interval('Week'), 200);
+        // Playwright: a click first scrolls its target clear of the scroll padding, which a mouse doesn't.
+        await details.interval('Week').click({trial: true});
         const byMonth = await places();
         for (const interval of ['Week', 'Year', 'Month'] as const) {
           await details.interval(interval).click();

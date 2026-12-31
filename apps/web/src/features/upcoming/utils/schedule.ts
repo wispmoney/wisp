@@ -15,6 +15,7 @@ import {
   monthItems,
 } from '@/features/banking/utils/recurring-month';
 import {daysAfter} from '@/utils/day-labels';
+import {groupBy} from '@/utils/group-by';
 import {shiftMonth} from '@/utils/month';
 
 import {paidSince} from './cancelling';
@@ -23,7 +24,7 @@ import {windowOf} from './window';
 
 const MONTHS_AHEAD = 12;
 
-export type LaterMonth = {month: string; items: MonthItem[]; cents: number | null};
+type LaterMonth = {month: string; items: MonthItem[]; cents: number | null};
 
 export type KindSchedule = {
   paidSince: RecurringSeries[];
@@ -39,16 +40,10 @@ export type KindSchedule = {
 
 export type Schedule = Record<RecurringSeriesDirection, KindSchedule>;
 
-export const KINDS = ['EXPENSE', 'INCOME'] as const satisfies readonly RecurringSeriesDirection[];
+const KINDS = ['EXPENSE', 'INCOME'] as const satisfies readonly RecurringSeriesDirection[];
 
 export const sumCents = (items: readonly MonthItem[]) =>
   items.reduce((total, {cents}) => total + (cents ?? 0), 0);
-
-export function groupBy<T>(items: readonly T[], keyOf: (item: T) => string) {
-  const groups = new Map<string, T[]>();
-  for (const item of items) groups.set(keyOf(item), [...(groups.get(keyOf(item)) ?? []), item]);
-  return groups;
-}
 
 const nextPayment = (series: RecurringSeries): MonthItem => ({
   id: `${series.key}-later-${series.nextExpectedDate}`,
@@ -58,8 +53,7 @@ const nextPayment = (series: RecurringSeries): MonthItem => ({
   cents: null,
 });
 
-export const isRare = ({cadence}: RecurringSeries) =>
-  cadence === 'QUARTERLY' || cadence === 'YEARLY';
+const isRare = ({cadence}: RecurringSeries) => cadence === 'QUARTERLY' || cadence === 'YEARLY';
 
 function laterItems(lists: RecurringSeriesLists, expected: MonthItem[], after: string) {
   const {month} = lists.expenses.thisMonth;

@@ -43,10 +43,9 @@
     ],
     [
       'p',
-      'Supported browsers are Chrome and Edge 111 or later, Firefox 128 or later, Safari 16.4 or later, and Samsung Internet 22 or later.',
-      'margin:0 0 0.75rem',
+      'Update it, or use one of these: Chrome and Edge 111 or later, Firefox 128 or later, Safari 16.4 or later, and Samsung Internet 22 or later.',
+      'margin:0;' + ink,
     ],
-    ['p', 'Update this browser, or switch to one of these.', 'margin:0;' + ink],
   ];
   for (var j = 0; j < lines.length; j++) {
     var line = document.createElement(lines[j][0]);
@@ -55,6 +54,8 @@
     message.appendChild(line);
   }
 
+  var opening = document.getElementById('opening');
+  if (opening) opening.parentNode.removeChild(opening);
   var root = document.getElementById('root');
   root.parentNode.replaceChild(screen, root);
 

@@ -180,7 +180,7 @@ test('a copied text says so for a moment; a browser that refuses gets a line to 
     Clipboard.prototype.writeText = () => Promise.reject(new Error('refused'));
   });
   await recordAlerts(page);
-  const refused = "Couldn't copy. Select it and copy it by hand.";
+  const refused = "Couldn't copy. Select it and copy it yourself.";
   await part.getByRole('button', {name: 'Copy token'}).click();
   await expect(part.getByRole('alert')).toHaveText(refused);
   await part.getByRole('button', {name: 'Copy token'}).click();
@@ -240,14 +240,14 @@ for (const [name, viewport, standsAt] of [
       await pickDay();
       await expect(reminder).toHaveAccessibleName('Reminder 1 day before');
       await expect(reminder).toHaveAccessibleDescription(
-        "Couldn't confirm it. Check if it worked.",
+        "Couldn't confirm it. Check it before you try again.",
       );
       await expect(reminder).toBeFocused();
       await still();
       await pickDay();
       await expect(reminder).toHaveAccessibleName('Reminder 3 days before');
       await expect(reminder).not.toHaveAccessibleDescription(/Couldn't/);
-      expect(await alerts(page)).toEqual(["Couldn't confirm it. Check if it worked."]);
+      expect(await alerts(page)).toEqual(["Couldn't confirm it. Check it before you try again."]);
     });
 
     test('a field and a button that fail in an open sheet say it in place, once, and work on the next try', async ({
@@ -259,7 +259,7 @@ for (const [name, viewport, standsAt] of [
       await field.fill('Holiday account');
       await save.click();
       await expect(save).toHaveAttribute('aria-disabled', 'true');
-      await expect(field).toHaveAccessibleDescription("Can't reach Wisp. Try again later.");
+      await expect(field).toHaveAccessibleDescription("Can't reach Wisp. Try again in a moment.");
       await expect(field).toHaveValue('Holiday account');
       await expect(save).toHaveAccessibleName('Try again');
       await expect(save).toBeFocused();
@@ -283,7 +283,7 @@ for (const [name, viewport, standsAt] of [
       await reconnect.click();
       await expect(reconnect).toHaveAccessibleName('Try again');
       await expect(sample(page, 'fails-line').getByRole('alert')).toHaveText(
-        'Too many requests. Wait 45 seconds.',
+        'Too many requests. Try again in 45 seconds.',
       );
       await expect(reconnect).toBeFocused();
       await still();
@@ -292,9 +292,9 @@ for (const [name, viewport, standsAt] of [
       await still();
 
       expect(await alerts(page)).toEqual([
-        "Can't reach Wisp. Try again later.",
+        "Can't reach Wisp. Try again in a moment.",
         "Couldn't save the place. Try again.",
-        'Too many requests. Wait 45 seconds.',
+        'Too many requests. Try again in 45 seconds.',
       ]);
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
     });
@@ -309,13 +309,13 @@ for (const [name, viewport, standsAt] of [
       await page.keyboard.press('Escape');
       await expect(layer(page)).toHaveCount(0);
       await expect(toasts(page)).toHaveText(
-        "Can't reach Wisp, so your change wasn't confirmed. Check whether it went through before you try again.",
+        "Can't reach Wisp, so the change may not be saved. Check it before you try again.",
       );
       await sample(page, 'fails-open').click();
       await sample(page, 'fails-button').click();
       await page.keyboard.press('Escape');
       await expect(layer(page)).toHaveCount(0);
-      await expect(toasts(page)).toHaveText('Too many requestsTry again in about 45 seconds.');
+      await expect(toasts(page)).toHaveText('Too many requestsTry again in 45 seconds.');
       await sample(page, 'fails-open').click();
       await expect(layer(page).getByRole('button', {name: 'Try again'})).toHaveCount(0);
     });
@@ -327,7 +327,7 @@ for (const [name, viewport, standsAt] of [
       const opener = sample(page, 'confirm-open');
       await opener.focus();
       await page.keyboard.press('Enter');
-      const dialog = page.getByRole('alertdialog', {name: 'Remove Everyday account?'});
+      const dialog = page.getByRole('alertdialog', {name: 'Delete Everyday account?'});
       await animationsSettled(dialog);
       const box = await boxOf(dialog);
       expect(standsAt(box)).toBeCloseTo(standsAt({y: 0, height: viewport.height}), 0);
@@ -342,24 +342,24 @@ for (const [name, viewport, standsAt] of [
 
       await password.press('Enter');
       const confirm = dialog.locator('button[type=submit]');
-      await expect(confirm).toHaveAccessibleName('Removing…');
+      await expect(confirm).toHaveAccessibleName('Deleting…');
       await password.press('Enter');
       const other = await boxOf(dialog.getByRole('radio', {name: 'Keep accounts and history'}));
       await page.mouse.click(other.x + 40, other.y + other.height / 2);
       await expect(choice).toBeChecked();
       await expect(confirm).toHaveAccessibleName('Try again');
-      expect(await alerts(page)).toEqual(["Couldn't remove Everyday account. Try again."]);
+      expect(await alerts(page)).toEqual(["Couldn't delete Everyday account. Try again."]);
       await expect(password).toHaveValue('example-password');
       expect(layoutShifts(before, await places(dialog))).toEqual([]);
       await expect(sample(page, 'confirm-sent')).toHaveText('Sent 1 times');
 
       await tabTo(confirm);
       await page.keyboard.press('Enter');
-      await expect(confirm).toHaveAccessibleName('Removing…');
+      await expect(confirm).toHaveAccessibleName('Deleting…');
       await expect(confirm).toBeFocused();
       await expect(dialog).toHaveCount(0);
       await expect(opener).toBeFocused();
-      await expect(page.getByText('Everyday account removed')).toBeVisible();
+      await expect(page.getByText('Everyday account deleted')).toBeVisible();
       await expect(sample(page, 'confirm-sent')).toHaveText('Sent 2 times');
 
       await opener.click();
@@ -371,7 +371,7 @@ for (const [name, viewport, standsAt] of [
     }) => {
       await openCatalogue(page);
       await sample(page, 'confirm-open').click();
-      const dialog = page.getByRole('alertdialog', {name: 'Remove Everyday account?'});
+      const dialog = page.getByRole('alertdialog', {name: 'Delete Everyday account?'});
       await animationsSettled(dialog);
       const password = dialog.getByLabel('Password', {exact: true});
       const before = await places(dialog);
@@ -400,7 +400,7 @@ for (const [name, viewport, standsAt] of [
         await openCatalogue(page);
         const opener = sample(page, 'confirm-open');
         await opener.click();
-        const dialog = page.getByRole('alertdialog', {name: 'Remove Everyday account?'});
+        const dialog = page.getByRole('alertdialog', {name: 'Delete Everyday account?'});
         await animationsSettled(dialog);
         await leave(page);
         await expect(dialog).toHaveCount(0);
@@ -409,12 +409,12 @@ for (const [name, viewport, standsAt] of [
 
         await opener.click();
         await animationsSettled(dialog);
-        await dialog.getByRole('button', {name: 'Remove account'}).click();
+        await dialog.getByRole('button', {name: 'Delete account'}).click();
         await leave(page);
         await expect(dialog).toHaveCount(0);
-        await expect(toasts(page)).toHaveText("Couldn't remove Everyday account. Try again.");
+        await expect(toasts(page)).toHaveText("Couldn't delete Everyday account. Try again.");
         await opener.click();
-        await expect(dialog.getByRole('button', {name: 'Remove account'})).toBeVisible();
+        await expect(dialog.getByRole('button', {name: 'Delete account'})).toBeVisible();
         await expect(dialog.getByRole('alert')).toHaveText('');
       });
 
@@ -423,10 +423,15 @@ for (const [name, viewport, standsAt] of [
     }) => {
       await openCatalogue(page);
       await sample(page, 'revoke-open').click();
-      const revoke = page.getByRole('alertdialog', {name: 'Revoke Example token?'});
+      const revoke = page.getByRole('alertdialog', {name: 'Delete Example token?'});
       await animationsSettled(revoke);
+      const sizeOf = async (name: string) => {
+        const {y, width, height} = await boxOf(revoke.getByRole('button', {name}));
+        return {y, width, height};
+      };
+      expect(await sizeOf('Cancel')).toEqual(await sizeOf('Delete token'));
       const before = await places(revoke);
-      await revoke.getByRole('button', {name: 'Revoke token'}).click();
+      await revoke.getByRole('button', {name: 'Delete token'}).click();
       await expect(revoke.getByRole('button', {name: 'Close'})).toBeVisible();
       expect(layoutShifts(before, await places(revoke))).toEqual([]);
       await expect(revoke.getByRole('button', {name: 'Cancel'})).toBeVisible();
@@ -475,7 +480,7 @@ for (const [name, viewport, standsAt] of [
       await page.keyboard.press('End');
       await page.keyboard.press('Enter');
       await expect(layer(page)).toHaveCount(0);
-      await expect(field).toHaveAccessibleName('Works for Until you revoke it');
+      await expect(field).toHaveAccessibleName('Works for Until you delete it');
       await expect(field).toBeFocused();
     });
 
@@ -498,7 +503,7 @@ for (const [name, viewport, standsAt] of [
       const open = await boxOf(layer(page));
 
       await search.fill('zzz');
-      await expect(layer(page).getByText('No matching currency.', {exact: false})).toBeVisible();
+      await expect(layer(page).getByText('No currency called "zzz"')).toBeVisible();
       expect((await boxOf(layer(page))).height).toBeCloseTo(open.height, 0);
       await page.keyboard.press('Escape');
       await expect(search).toHaveValue('');
@@ -508,14 +513,14 @@ for (const [name, viewport, standsAt] of [
       await expect(search).toHaveValue('');
       await expect(search).toBeFocused();
       await search.fill('dollar');
-      await layer(page).getByRole('option', {name: 'USD US Dollar'}).click();
+      await layer(page).getByRole('option', {name: 'USD US Dollar', exact: true}).click();
 
       await expect(field).toHaveAccessibleName('Main currency Saving…');
       expect(layoutShifts(before, await places(part))).toEqual([]);
       await expect(field).toBeFocused();
       await page.keyboard.press('Enter');
       await expect(layer(page)).toHaveCount(0);
-      await expect(field).toHaveAccessibleName('Main currency USD US Dollar');
+      await expect(field).toHaveAccessibleName('Main currency USD');
       await expect(field).toBeFocused();
     });
 
@@ -541,7 +546,7 @@ for (const [name, viewport, standsAt] of [
         ['select-field-loading', 'Loading banks'],
         ['select-field-failed', "Couldn't load the banks"],
         ['select-field-offline', "Couldn't load the banks"],
-        ['select-field-none', 'No other tags yet.'],
+        ['select-field-none', 'No other tags yet'],
       ]) {
         await sample(page, name).getByRole('button').click();
         await expect(layer(page).getByText(says).first()).toBeAttached();
@@ -610,16 +615,19 @@ for (const width of [320, 330])
       await page.locator('[data-option]', {hasText: '3 days before'}).click();
       await expect(reminder).toHaveAccessibleName('Reminder Saving…');
       await still();
-      await layer(page).getByRole('switch', {name: 'Hide from lists'}).click();
       await sample(page, 'fails-name-save').click();
       await layer(page).getByLabel('Place').press('Enter');
       await sample(page, 'fails-button').click();
-      await expect(layer(page).getByText('Too many requests. Wait 59 minutes.')).toHaveCount(6);
+      const wait = 'Too many requests. Try again in 59 minutes.';
+      await expect(reminder).toHaveAccessibleDescription(wait);
+      await expect(layer(page).getByLabel('Name')).toHaveAccessibleDescription(wait);
+      await expect(layer(page).getByLabel('Place')).toHaveAccessibleDescription(wait);
+      await expect(sample(page, 'fails-line').getByRole('alert')).toHaveText(wait);
       await still();
     });
   });
 
-test('a short value and two dates are shown whole at 320px and a failure keeps its icon beside its first word, also at 150% text', async ({
+test('a short value and two dates are shown whole at 320px and a failure keeps its icon beside its first word and its lines under each other, also at 150% text', async ({
   page,
 }) => {
   await page.setViewportSize(PHONE);
@@ -635,10 +643,16 @@ test('a short value and two dates are shown whole at 320px and a failure keeps i
       word.setStart(words, 0);
       word.setEnd(words, words.textContent!.indexOf(' '));
       const text = word.getBoundingClientRect();
-      return text.left >= icon.right && text.top < icon.bottom;
+      const all = document.createRange();
+      all.selectNodeContents(words);
+      const starts = [...all.getClientRects()].map(({left}) => Math.round(left - text.left));
+      return {
+        isBeside: text.left >= icon.right && text.top < icon.bottom,
+        starts: [...new Set(starts)],
+      };
     });
   const check = async () => {
-    expect(await iconBesideWord()).toBe(true);
+    expect(await iconBesideWord()).toEqual({isBeside: true, starts: [0]});
     const [shown, needed] = await value.evaluate((one) => [one.clientWidth, one.scrollWidth]);
     expect(shown).toBeGreaterThanOrEqual(needed);
     const [from, to] = [await boxOf(range.getByLabel('From')), await boxOf(range.getByLabel('To'))];
@@ -700,7 +714,7 @@ test('a confirmation stays above the on-screen keyboard, its field and buttons i
   await page.setViewportSize({width: 390, height: 844});
   await openCatalogue(page);
   await sample(page, 'confirm-open').click();
-  const dialog = page.getByRole('alertdialog', {name: 'Remove Everyday account?'});
+  const dialog = page.getByRole('alertdialog', {name: 'Delete Everyday account?'});
   await animationsSettled(dialog);
   const password = dialog.getByLabel('Password', {exact: true});
   await password.focus();
@@ -759,4 +773,28 @@ for (const opener of ['fails-open', 'confirm-open', 'failed-confirm-open'])
     await sample(page, opener).click();
     await animationsSettled(layer(page));
     await expectAccessible(page);
+  });
+
+for (const width of [1000, 1440])
+  test(`a list opened from a field is as wide as the field, below and above it, at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await openCatalogue(page);
+    for (const [name, block] of [
+      ['', 'start'],
+      ['-long', 'end'],
+    ] as const) {
+      const field = sample(page, `select-field${name}`).getByRole('button').first();
+      await field.evaluate((element, place) => element.scrollIntoView({block: place}), block);
+      const {x, y, width: wide} = await boxOf(field);
+      await field.click();
+      await animationsSettled(layer(page));
+      const list = await boxOf(layer(page));
+      expect(list.y > y, block).toBe(block === 'start');
+      expect(list.x, block).toBeCloseTo(x, 0);
+      expect(list.width, block).toBeCloseTo(wide, 0);
+      await page.keyboard.press('Escape');
+      await expect(layer(page)).toHaveCount(0);
+    }
   });

@@ -1,15 +1,15 @@
 import {useQuery, useQueryClient} from '@tanstack/react-query';
 import {useNavigate, useRouter} from '@tanstack/react-router';
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {useEffect, useEffectEvent, useMemo, useRef, useState} from 'react';
 
-import {DetailsRail} from '@/components/shared/details-rail';
-import {AppBodyLayout} from '@/components/shared/layout/app-body';
-import {LoadingBar} from '@/components/shared/loading-bar';
-import {MessagePlace} from '@/components/shared/message-place';
+import {FailedLoad} from '@/components/core/failed-load';
+import {PageColumns, PageFrame, UnderTitleRow} from '@/components/core/page-columns';
+import {SidePlace} from '@/components/core/side-place';
+import {useWide} from '@/components/core/use-wide';
+import {LoneMessage, MessageAbove} from '@/components/shared/lone-message';
 import {Outline} from '@/components/shared/outline';
 import {usePageContent} from '@/components/shared/page-status';
 import {WaitingPage} from '@/components/shared/waiting-message';
-import {Drawer, DrawerContent, DrawerDescription, DrawerTitle} from '@/components/ui/drawer';
 import {AddFirstData} from '@/features/add-data/components/add-first-data';
 import {type ConnectResult, useAddData} from '@/features/add-data/use-add-data';
 import {usePageState} from '@/features/add-data/use-page-state';
@@ -18,13 +18,21 @@ import {
   bankConnectionsQueryOptions,
   useGetAllBankConnections,
 } from '@/features/banking/api/use-get-all-bank-connections';
-import {FirstFetchFailedMessage} from '@/features/banking/components/first-fetch-failed';
-import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
-import {attentionCount, coveredThroughOf} from '@/features/banking/utils/account-freshness';
-import {groupAccounts, importedBesideSync} from '@/features/banking/utils/account-groups';
-import {isConnectedBank, isFileConnection} from '@/features/banking/utils/bank-sync-status';
-import {failedFirstFetch, isArriving} from '@/features/banking/utils/first-fetch';
-import {outlineLookOf, withoutCurrency} from '@/features/banking/utils/page-state';
+import {AllHiddenMessage} from '@/features/banking/components/all-hidden-message';
+import {
+  FirstFetchFailedMessage,
+  SaysFirstFetchFailed,
+} from '@/features/banking/components/first-fetch-failed';
+import {
+  FirstFetchMessage,
+  SaysFirstFetchLate,
+} from '@/features/banking/components/first-fetch-message';
+import {accountCoverage, banksInNeed} from '@/features/banking/utils/account-freshness';
+import {groupAccounts} from '@/features/banking/utils/account-groups';
+import type {BalanceRange} from '@/features/banking/utils/balance-range';
+import {isConnectedBank, newestSyncedConnection} from '@/features/banking/utils/bank-sync-status';
+import {failedFirstFetch, hasAnswered} from '@/features/banking/utils/first-fetch';
+import {isMessageAlone, withoutCurrency} from '@/features/banking/utils/page-state';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {
   asksForCurrency,
@@ -36,28 +44,36 @@ import {
   ReportingCurrencySetup,
 } from '@/features/reporting-currency/components/reporting-currency-setup';
 import {useCurrencyNote} from '@/features/reporting-currency/hooks/use-currency-note';
-import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
-import {useHasRail} from '@/hooks/use-has-rail';
+import {useChangePage} from '@/hooks/use-change-page';
+import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useIsInTime} from '@/hooks/use-is-in-time';
+import {useKnownSize} from '@/hooks/use-known-size';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
 import {usePickedDay} from '@/hooks/use-picked-day';
 import {useScrolledAbove} from '@/hooks/use-scrolled-above';
-import {entryKey, keepInPlace, keepRowInView} from '@/utils/page-scroller';
-import {savedDataStatus} from '@/utils/query-status';
+import {withoutOpener} from '@/hooks/use-shown-entry';
+import {entryKey} from '@/utils/page-scroller';
 
 import {joinCandidatesQueryOptions, useJoinCandidates} from '../api/use-join-candidates';
-import {ownerBanks} from '../utils/account-labels';
-import type {BalanceRange} from '../utils/balance-range';
-import {JoinDialog} from './account-join-dialog';
-import {AccountPanel, type AccountPanelProps} from './account-panel';
-import {AccountsBones, AccountsHeader, AccountsList} from './accounts-list';
-
-const accountRowOf = (id: string) =>
-  document.querySelector<HTMLElement>(`[data-testid="account-row-${CSS.escape(id)}"]`);
+import {useJoinReview} from '../hooks/use-join-review';
+import {useJoinedInto} from '../hooks/use-joined-into';
+import {useOpenedAccount} from '../hooks/use-opened-account';
+import {accountMix} from '../utils/account-mix';
+import {shownAccounts} from '../utils/missing-total';
+import {MoneyMix, MoneyMixBones} from './account-mix';
+import {AccountsBones, AccountsList} from './accounts-list';
+import {AccountsTitle} from './accounts-title';
+import {JoinQuestion} from './join-question';
 
 type AccountsPageProps = {
-  search: {result?: ConnectResult; accountId?: string; range?: BalanceRange; day?: string};
+  search: {
+    result?: ConnectResult;
+    accountId?: string;
+    join?: string;
+    range?: Exclude<BalanceRange, '1y'>;
+    day?: string;
+  };
 };
 
 export function AccountsPage(props: AccountsPageProps) {
@@ -68,25 +84,32 @@ export function AccountsPage(props: AccountsPageProps) {
   );
 }
 
-function Accounts({search: {result, accountId, range = '1y', day}}: AccountsPageProps) {
+function Accounts({search}: AccountsPageProps) {
+  const {result, accountId, join: joinFor, day} = search;
+  const range: BalanceRange = search.range ?? '1y';
   const navigate = useNavigate({from: '/accounts/'});
+  const changePage = useChangePage<'/accounts/'>();
   const router = useRouter();
   const queryClient = useQueryClient();
   const {bankConnections, ...query} = useGetAllBankConnections();
-  const {isPending, isError} = savedDataStatus({...query, data: bankConnections});
+  const failure = useHeldFailure({...query, data: bankConnections});
+  const isError = failure !== undefined;
+  const isPending = !bankConnections && !isError;
   const imports = useBankImports();
   const importOn = imports.state === 'on';
   const addData = useAddData();
   const now = useNow();
   const today = useLocalDate();
-  const {data: coverage, isLoading: isCoverageLoading} = useQuery(dataCoverageQueryOptions(today));
-  const awaitsCoverage = useIsInTime(isCoverageLoading ? today : null) && isCoverageLoading;
-  const hasRail = useHasRail();
+  const coverage = useQuery(dataCoverageQueryOptions(today));
+  const awaitsCoverage = useIsInTime(coverage.isLoading ? today : null) && coverage.isLoading;
+  const wide = useWide();
   const {connectReturned, bankSync} = addData;
+  const [holdsImportRoom] = useState(!addData.isImportOff);
   const connections = useMemo(() => bankConnections ?? [], [bankConnections]);
   const pairs = useJoinCandidates(bankSync);
   const candidates = useMemo(() => pairs ?? [], [pairs]);
-  const [joinFor, setJoinFor] = useState<string | null>(null);
+  const {review, leaveReview, reviewOpener} = useJoinReview(joinFor);
+  const askToJoin = useEffectEvent(review);
 
   const handled = useRef<typeof result>(undefined);
   useEffect(() => {
@@ -109,15 +132,13 @@ function Accounts({search: {result, accountId, range = '1y', day}}: AccountsPage
           queryClient.fetchQuery({...bankConnectionsQueryOptions, staleTime: 0}),
         ])
           .then(([open, latest]) => {
-            const newest = latest
-              .filter((connection) => !isFileConnection(connection))
-              .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+            const newest = newestSyncedConnection(latest);
             if (
               isHere() &&
               newest &&
               open.some(({syncedConnectionId}) => syncedConnectionId === newest.id)
             )
-              setJoinFor(newest.id);
+              void askToJoin(newest.id);
             else tell();
           })
           .catch(tell);
@@ -134,14 +155,13 @@ function Accounts({search: {result, accountId, range = '1y', day}}: AccountsPage
   const {groups, hidden, total: sum} = groupAccounts(connections, now, bankSync);
   const total = isRead ? sum : null;
   const isBlank = isRead && groups.length === 0 && hidden.length === 0;
-  const isAwaited =
-    connections.some(isArriving) &&
-    entries.every(
-      ({account, connection}) => isArriving(connection) && account.currentBalanceAmount === null,
-    );
+  const hasReceived = entries.some(
+    ({account, connection}) => hasAnswered(connection) || account.currentBalanceAmount !== null,
+  );
   const state = usePageState({
     ...currency,
-    hasData: isRead ? !isBlank && !isAwaited : undefined,
+    now,
+    hasData: isRead ? hasReceived : undefined,
   });
   const waits = isPending || (isRead && state.is === 'unread');
   const recalculating = state.is === 'recalculating';
@@ -149,146 +169,152 @@ function Accounts({search: {result, accountId, range = '1y', day}}: AccountsPage
   const failed = connections.filter((one) => isConnectedBank(one) && failedFirstFetch(one));
   const isFailureNamed =
     failed.length > 0 && ['data', 'bankFailed'].includes(withoutCurrency(state).is);
-  const isOutline = isFirstFetch || (isBlank && !waits);
-  usePageContent(isRead && !waits && !isOutline && !recalculating);
-  const failure = isFailureNamed && <FirstFetchFailedMessage connections={failed} isInAccounts />;
+  const isLate = state.is === 'firstFetch' && state.isLate;
+  const isSaidByBanks = bankSync && (isLate || state.is === 'bankFailed');
+  const isMainMessage =
+    !waits && (isMessageAlone(state) || (isBlank && !isFirstFetch)) && !isSaidByBanks;
+  const isAlone = isMainMessage && isBlank;
+  const isOutline = isFirstFetch && (waits || !isLate);
+  const isAsking = Boolean(currency.settings && asksForCurrency(currency.settings));
+  usePageContent(
+    isRead &&
+      !waits &&
+      (!isMainMessage || isAsking) &&
+      !isAlone &&
+      !isOutline &&
+      !isLate &&
+      !recalculating,
+  );
+  const bankFailure = isFailureNamed && !bankSync && (
+    <FirstFetchFailedMessage page='accounts' connections={failed} now={now} />
+  );
   const message = () => {
-    if (waits) return undefined;
-    if (state.is === 'firstFetch') return <FirstFetchMessage connections={state.connections} />;
-    if (isBlank) return isFailureNamed ? failure : <AddFirstData page='accounts' />;
+    if (waits || isSaidByBanks) return undefined;
+    if (state.is === 'firstFetch')
+      return <FirstFetchMessage page='accounts' connections={state.connections} now={now} />;
+    if (state.is === 'bankFailed') return bankFailure;
+    if (state.is === 'allHidden') return <AllHiddenMessage page='accounts' />;
+    if (isBlank && isFailureNamed) return bankFailure;
+    if (isBlank || state.is === 'nothing') return <AddFirstData page='accounts' />;
     if (recalculating) return <RecalculatingTotals currency={state.currency} />;
-    if (currency.settings && asksForCurrency(currency.settings)) return <ReportingCurrencySetup />;
+    if (isAsking) return <ReportingCurrencySetup />;
     return currencyNote && <CurrencyNote {...currencyNote} />;
   };
-  const entry = accountId ? entries.find(({account}) => account.id === accountId) : undefined;
+  const joinedInto = useJoinedInto(accountId, connections);
+  const shownId = joinedInto === null ? undefined : (joinedInto ?? accountId);
   const panelOpen = !!accountId && !isPending && !isError;
   const [totalFigure, pastTotal] = useScrolledAbove(48);
-  const closeAccount = () => {
-    const {search} = router.state.location;
-    if (!accountId || search.accountId !== accountId) return;
-    keepRowInView('main [data-testid^="account-row-"]', accountRowOf(accountId));
-    void navigate({
-      search: (prev) => ({...prev, accountId: undefined}),
-      replace: true,
-      resetScroll: false,
-    }).then(() => {
-      accountRowOf(accountId)?.focus({preventScroll: true});
-    });
-  };
-  const [sheetRef, closeTopmost] = useEscapeToTopmost(closeAccount);
-  const coveredThrough = (id: string) => coveredThroughOf(coverage, id);
+  const [detailsHost, setDetailsHost] = useState<HTMLDivElement | null>(null);
+  const openAccount = useOpenedAccount(accountId, detailsHost);
   const pickedDay = usePickedDay(day);
   const onRange = (next: BalanceRange) =>
-    void navigate({
+    void changePage({
       search: (prev) => ({...prev, range: next === '1y' ? undefined : next, day: undefined}),
+      state: withoutOpener,
       replace: true,
       resetScroll: false,
     });
+
+  const isMixRead = isRead && !waits && !isOutline && !recalculating && !isAsking;
+  const mix = isMixRead ? accountMix(shownAccounts(connections)) : null;
+  const mixRows = mix ? mix.counted.length + mix.left.length : 0;
+  const mixSize = useKnownSize('accountMix', isMixRead ? mixRows : undefined);
+  const sharesSize = useKnownSize('accountShares', mix ? Number(mix.hasShares) : undefined);
+  const moneyMix = () => {
+    if (waits)
+      return mixSize !== 0 && <MoneyMixBones count={mixSize ?? 2} hasShares={sharesSize !== 0} />;
+    return mix && <MoneyMix mix={mix} onOpen={(id) => openAccount(id, 'mix')} />;
+  };
+
+  const besideList = wide && moneyMix();
+
   const line = {range, onRange, pickedDay};
 
-  const joinConnection = connections.find(({id}) => id === joinFor) ?? null;
-  const panelProps: Omit<AccountPanelProps, 'pinClose' | 'renderTitle'> = {
-    entry,
-    banks: ownerBanks(connections),
-    coveredThrough: entry ? coveredThrough(entry.account.id) : undefined,
-    besideSync: !!entry && importedBesideSync(entry.account, connections),
-    imports: imports.data,
-    importOn,
-    bankSync,
-    now,
-    onImport: addData.openImport,
-    onOpenImport: (summary, event) => addData.showImport({kind: 'summary', summary}, event),
-    onClose: closeAccount,
+  const joinConnection = connections.find(({id}) => id === joinFor);
+  const joinCandidates = bankSync
+    ? candidates.filter(({syncedConnectionId}) => syncedConnectionId === joinFor)
+    : [];
+  const joinOpen = joinConnection !== undefined && joinCandidates.length > 0;
+  const sideLabel = () => {
+    if (joinOpen) return 'Joining accounts';
+    return panelOpen ? 'Account details' : undefined;
+  };
+  const title = (
+    <AccountsTitle
+      attention={banksInNeed(connections, now, bankSync)}
+      total={total}
+      showTotal={pastTotal}
+    />
+  );
+  const list = () => {
+    if (failure) return <FailedLoad size='page' title="Couldn't load accounts" failure={failure} />;
+    if (isOutline)
+      return (
+        <Outline>
+          <AccountsBones {...line} />
+        </Outline>
+      );
+    return (
+      <AccountsList
+        isAsking={isAsking}
+        recalculating={recalculating}
+        bankFailure={state.is !== 'bankFailed' && bankFailure}
+        hasNothingYet={!hasReceived}
+        connections={connections}
+        isPending={waits}
+        awaitsCoverage={awaitsCoverage}
+        coveredFrom={(account) => accountCoverage(coverage, account).coveredFrom}
+        coveredThrough={(account) => accountCoverage(coverage, account).coveredThrough}
+        bankSync={bankSync}
+        now={now}
+        openId={panelOpen ? shownId : undefined}
+        onOpen={openAccount}
+        onImport={importOn ? addData.openImport : undefined}
+        holdsImportRoom={holdsImportRoom}
+        candidates={bankSync ? candidates : []}
+        onReview={(connectionId) => void review(connectionId)}
+        line={line}
+        totalRef={totalFigure}
+        mix={!wide && !addData.awaitsImportAnswer && moneyMix()}
+      />
+    );
   };
 
   return (
     <>
-      <LoadingBar isPending={isPending} />
-      <AppBodyLayout>
-        <div data-testid='accounts-page'>
-          <AccountsHeader
-            attention={attentionCount(connections, now, bankSync)}
-            total={total}
-            showTotal={pastTotal}
-          />
-          <div className='mt-4 grid grid-cols-1'>
-            <MessagePlace className='pb-8'>{message()}</MessagePlace>
-            {isOutline ? (
-              <Outline look={outlineLookOf(state)}>
-                <AccountsBones {...line} />
-              </Outline>
-            ) : (
-              <AccountsList
-                waitsForMessage={!currency.isCurrencyKnown}
-                recalculating={recalculating}
-                failure={failure}
-                connections={connections}
-                isPending={waits}
-                awaitsCoverage={awaitsCoverage}
-                isError={isError}
-                error={query.error}
-                onRetry={() => query.refetch()}
-                coveredThrough={coveredThrough}
-                bankSync={bankSync}
-                now={now}
-                openId={panelOpen ? accountId : undefined}
-                onOpen={(id) => {
-                  const row = accountRowOf(id);
-                  if (row) keepInPlace(row);
-                  void navigate({
-                    search: (prev) => ({...prev, accountId: id}),
-                    replace: true,
-                    resetScroll: false,
-                  });
-                }}
-                onImport={importOn ? addData.openImport : undefined}
-                candidates={bankSync ? candidates : []}
-                onReview={setJoinFor}
-                line={line}
-                totalRef={totalFigure}
+      <PageFrame className='mb-6' phoneRow={!wide && title}>
+        <PageColumns
+          main={
+            <UnderTitleRow title={title}>
+              {isMainMessage ? (
+                <LoneMessage>{message()}</LoneMessage>
+              ) : (
+                <MessageAbove>{message()}</MessageAbove>
+              )}
+              {isFailureNamed && bankSync && <SaysFirstFetchFailed connections={failed} />}
+              {isLate && bankSync && <SaysFirstFetchLate connections={state.connections} />}
+              {!isAlone && list()}
+            </UnderTitleRow>
+          }
+          side={
+            wide &&
+            (panelOpen || joinOpen || besideList) && (
+              <SidePlace
+                list={besideList}
+                panel={{ref: setDetailsHost, isOpen: panelOpen || joinOpen}}
               />
-            )}
-          </div>
-        </div>
-      </AppBodyLayout>
-      {panelOpen && hasRail && (
-        <DetailsRail label='Account details' onClose={closeAccount}>
-          <AccountPanel {...panelProps} pinClose />
-        </DetailsRail>
-      )}
-      {!hasRail && (
-        <Drawer open={panelOpen} onOpenChange={(open) => !open && closeAccount()}>
-          <DrawerContent
-            ref={sheetRef}
-            onEscapeKeyDown={closeTopmost}
-            data-testid='account-sheet'
-            className='max-h-[90dvh] gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)]'
-          >
-            <DrawerDescription className='sr-only'>
-              The account&apos;s balance, details, transactions and imports
-            </DrawerDescription>
-            {panelOpen && (
-              <AccountPanel
-                {...panelProps}
-                pinClose={false}
-                renderTitle={(title) =>
-                  entry ? <DrawerTitle asChild>{title}</DrawerTitle> : title
-                }
-              />
-            )}
-            {panelOpen && !entry && <DrawerTitle className='sr-only'>Account</DrawerTitle>}
-          </DrawerContent>
-        </Drawer>
-      )}
-      <JoinDialog
-        open={
-          !!joinConnection &&
-          candidates.some(({syncedConnectionId}) => syncedConnectionId === joinFor)
-        }
-        onOpenChange={(open) => !open && setJoinFor(null)}
+            )
+          }
+          sideLabel={sideLabel()}
+        />
+      </PageFrame>
+      <JoinQuestion
         connection={joinConnection}
-        candidates={candidates.filter(({syncedConnectionId}) => syncedConnectionId === joinFor)}
+        candidates={joinCandidates}
         connections={connections}
+        panel={detailsHost}
+        opener={() => reviewOpener(joinConnection?.bankAccounts.map(({id}) => id) ?? [])}
+        onClose={leaveReview}
       />
     </>
   );

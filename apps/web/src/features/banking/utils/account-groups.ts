@@ -1,6 +1,8 @@
 import {type BankAccount, type BankConnection, bankNameKey} from '@wisp/contracts';
 
-import {connectionProblem} from './account-freshness';
+import {toCents} from '@/utils/money';
+
+import {connectionProblems} from './account-freshness';
 import {isFileConnection} from './bank-sync-status';
 
 export type AccountEntry = {account: BankAccount; connection: BankConnection};
@@ -14,12 +16,7 @@ export type BankGroup = {
   total: Money | null;
 };
 
-export function groupAccounts(
-  connections: BankConnection[],
-  now: number,
-  bankSync: boolean,
-  {showHidden = false}: {showHidden?: boolean} = {},
-) {
+export function groupAccounts(connections: BankConnection[], now: number, bankSync: boolean) {
   const all = connections.flatMap((connection) =>
     connection.bankAccounts.map((account) => ({account, connection})),
   );
@@ -45,14 +42,14 @@ export function groupAccounts(
     (a, b) => Number(isFileConnection(a.connection)) - Number(isFileConnection(b.connection)),
   );
   for (const entry of syncedFirst) {
-    if (entry.account.isHidden && !showHidden) continue;
+    if (entry.account.isHidden) continue;
     const group = isFileConnection(entry.connection)
       ? importedGroup(banks, unknown, entry.account)
       : banks.find(({key}) => key === entry.connection.id)!;
     group.accounts.push(entry);
   }
   const troubled = (group: BankGroup) =>
-    !!group.connection && !!connectionProblem(group.connection, now, bankSync);
+    !!group.connection && connectionProblems(group.connection, now, bankSync).length > 0;
   const groups = [...banks, unknown]
     .filter((group) => group.accounts.length > 0 || troubled(group))
     .sort((a, b) => Number(troubled(b)) - Number(troubled(a)))
@@ -103,39 +100,46 @@ export function accountBalance(account: BankAccount): Money | null {
   return {amount: Number(primary.amount), currency: primary.currency};
 }
 
-const cents = (value: number) => Math.round(value * 100);
-
 function oneCurrencyTotal(entries: AccountEntry[]): Money | null {
-  const balances = entries
-    .filter(({account}) => !account.isHidden)
-    .flatMap(({account}) => accountBalance(account) ?? []);
-  if (balances.length === 0) return null;
-  const [{currency}] = balances;
+  const balances = entries.flatMap(({account}) => accountBalance(account) ?? []);
+  const [first] = balances;
+  if (!first) return null;
+  const {currency} = first;
   if (balances.some((balance) => balance.currency !== currency)) return null;
-  return {amount: balances.reduce((sum, {amount}) => sum + cents(amount), 0) / 100, currency};
+  return {amount: balances.reduce((sum, {amount}) => sum + toCents(amount), 0) / 100, currency};
+}
+
+function centsIn(currency: string, account: BankAccount) {
+  const balance = accountBalance(account);
+  if (!balance) return null;
+  if (balance.amount === 0) return 0;
+  if (balance.currency === currency) return toCents(balance.amount);
+  const converted = account.currentBalanceInBaseCurrency;
+  return converted ? toCents(converted) : null;
+}
+
+export function centsInTotal(entries: AccountEntry[]) {
+  const balances = entries.map(({account}) => accountBalance(account));
+  const known = balances.filter((balance) => balance !== null);
+  const [first] = known;
+  if (!first) return null;
+  const moneyIn = [...new Set(known.flatMap(({amount, currency}) => (amount ? currency : [])))];
+  const main = entries.find((_, index) => balances[index]?.amount)?.connection.baseCurrency;
+  const currency = moneyIn.length > 1 ? main : (moneyIn[0] ?? first.currency);
+  if (!currency) return null;
+  return {
+    currency,
+    balances: entries.map((entry) => ({entry, cents: centsIn(currency, entry.account)})),
+  };
 }
 
 export function accountsTotal(entries: AccountEntry[]): Money | null {
-  const known = entries.flatMap(({account, connection}) => {
-    const balance = accountBalance(account);
-    return balance ? [{...balance, account, base: connection.baseCurrency}] : [];
-  });
-  if (known.length === 0) return null;
-  const counted = known.filter(({amount}) => amount !== 0);
-  if (counted.length === 0) return {amount: 0, currency: known[0].currency};
-  const [{currency: first, base}] = counted;
-  if (counted.every(({currency}) => currency === first))
-    return {
-      amount: counted.reduce((sum, {amount}) => sum + cents(amount), 0) / 100,
-      currency: first,
-    };
-  if (!base) return null;
+  const counted = centsInTotal(entries.filter(({account}) => accountBalance(account)));
+  if (!counted) return null;
   let sum = 0;
-  for (const balance of counted) {
-    if (balance.currency === base) sum += cents(balance.amount);
-    else if (balance.account.currentBalanceInBaseCurrency)
-      sum += cents(Number(balance.account.currentBalanceInBaseCurrency));
-    else return null;
+  for (const {cents} of counted.balances) {
+    if (cents === null) return null;
+    sum += cents;
   }
-  return {amount: sum / 100, currency: base};
+  return {amount: sum / 100, currency: counted.currency};
 }

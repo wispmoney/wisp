@@ -5,6 +5,7 @@ import {DataSource, EntityManager, IsNull, Not, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {rawQuery} from '@core/database/raw-query';
+import {transactionWithDeadlockRetry} from '@core/database/transaction-with-deadlock-retry';
 import {EmailService} from '@core/email/email.service';
 import {PersonalAccessToken} from '@core/personal-access-token/personal-access-token.entity';
 import {REDIS} from '@core/redis/redis.constants';
@@ -75,7 +76,7 @@ export class AccountDeletionService {
 		const withSession = await connectionsWithSession(this.bankConnectionRepository, accountId);
 		const unconfirmed = await this.consentRevocationService.revokeSessions(withSession);
 
-		const savedSince = await this.dataSource.transaction(async (manager) => {
+		const savedSince = await transactionWithDeadlockRetry(this.dataSource, async (manager) => {
 			await lockAccount(manager, accountId);
 			const provider = BANK_CONNECTION_PROVIDERS.ENABLE_BANKING;
 			await this.pendingProviderDeletes.record(manager, provider, 'session', unconfirmed);

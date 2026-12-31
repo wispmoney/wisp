@@ -1,6 +1,6 @@
 import type {CSSProperties} from 'react';
 
-import {getCurrencyFormatter} from './format-currency';
+import {amountParts} from './format-currency';
 
 export type FigureText = {text: string; cents?: number};
 
@@ -29,7 +29,6 @@ export const longestOf = (figures: FigureText[]) =>
   });
 
 export function smallCents(amount: number, currency: string): FigureText {
-  const formatter = getCurrencyFormatter(currency);
-  const decimals = formatter.resolvedOptions().maximumFractionDigits ?? 0;
-  return {text: formatter.format(amount), cents: decimals};
+  const {whole, cents, after} = amountParts(amount, currency);
+  return {text: whole + cents + after, cents: Math.max(0, cents.length - 1)};
 }

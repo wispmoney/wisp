@@ -1,11 +1,6 @@
-import type {Page} from '@playwright/test';
-import type {
-  BankTransactionCategoryImpact,
-  BankTransactionsResponse,
-  ErrorResponse,
-} from '@wisp/contracts';
+import type {BankTransactionCategoryImpact, ErrorResponse} from '@wisp/contracts';
 
-import {expect, test, transactionDetails, transactionList} from '../../fixtures';
+import {expect, merchantDetails, test, transactionDetails, transactionList} from '../../fixtures';
 import {
   TOO_MANY_REQUESTS,
   aiReply,
@@ -15,7 +10,7 @@ import {
   rateLimited,
 } from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
-import {tabTo} from '../../utils/keyboard';
+import {expectEscapeClears, tabTo} from '../../utils/keyboard';
 import {
   animationsSettled,
   atLargeText,
@@ -23,6 +18,7 @@ import {
   boxOf,
   expectNoHorizontalOverflow,
   isInScroller,
+  isLineAbove,
   layoutShifts,
   pastTheCover,
   scrollUnderFinger,
@@ -66,11 +62,18 @@ for (const {name, viewport} of [
     }) => {
       const {ids, writes, details} = await openFirst(page, bankData);
       const [first, second, third] = ids;
-      await chooseCategory(page, 'Groceries');
+      await expect(details.category).toHaveText('CategoryChoose a category');
+      await details.category.click();
+      await expect(details.categoryReason).toHaveText(
+        "Couldn't be categorized. Choose a category.",
+      );
+      await details.option('Groceries').click();
       await expect(details.similar).toHaveAccessibleName('2 similar transactions');
-      await expect(details.similar.getByRole('checkbox', {checked: false})).toHaveCount(2);
+      await expect(details.similar.getByRole('checkbox', {name: /€/, checked: false})).toHaveCount(
+        2,
+      );
       await expect(details.update).toHaveAccessibleName('Update 1 transaction');
-      await expect(details.effect).toHaveAccessibleName('December 2026 · All visible accounts');
+      await expect(details.effect).toHaveAccessibleName('December 2026 · All accounts');
       for (const heading of [details.similar, details.effect])
         await expect(heading.getByRole('heading')).toHaveCSS('font-family', /^"?Geist/);
       await expect(details.effect).toContainText(
@@ -110,12 +113,19 @@ for (const {name, viewport} of [
       try {
         await details.undo.click();
         await expect(details.category).toHaveAttribute('aria-disabled', 'true');
+        await expect(details.undo.locator('svg')).toBeVisible();
         expect(layoutShifts(before, await places())).toEqual([]);
       } finally {
         release();
       }
       await expect(details.root.getByRole('status')).toHaveText('Change undone');
-      await expect(details.category).toHaveText('UndoneChoose category');
+      await expect(details.category).toHaveText('UndoneChoose a category');
+      expect(
+        layoutShifts(
+          before.slice(1),
+          await Promise.all([details.category, details.tags].map(boxOf)),
+        ),
+      ).toEqual([]);
       await expect(details.undo).toBeHidden();
       expect(await stored(page, ids.slice(0, 3))).toEqual([
         UNCATEGORIZED,
@@ -126,9 +136,10 @@ for (const {name, viewport} of [
   });
 }
 
-test('from scrolled details, the categories open with the chosen one in sight', async ({
+test('from scrolled details, the categories open with the chosen one in sight, scroll by finger and wheel, and Escape clears the search, then leads back', async ({
   page,
   bankData,
+  browserName,
 }) => {
   await page.setViewportSize({width: 390, height: 500});
   await bankData({
@@ -152,6 +163,26 @@ test('from scrolled details, the categories open with the chosen one in sight', 
   await details.button('Back').click();
   await details.category.press('Enter');
   await expect(chosen).toBeInViewport({ratio: 0.9});
+  const [first, last] = [
+    details.root.getByRole('option').first(),
+    details.root.getByRole('option').last(),
+  ];
+  await animationsSettled(details.root);
+  await expect(async () => {
+    await scrollUnderFinger(page, await boxOf(details.root), browserName);
+    expect(await isInScroller(last)).toBe(true);
+  }).toPass();
+  await last.hover();
+  await expect(async () => {
+    await page.mouse.wheel(0, -300);
+    expect(await isInScroller(first)).toBe(true);
+  }).toPass();
+  await details.findCategory.fill('groc');
+  await expectEscapeClears(details.findCategory);
+  await expect(details.step).toHaveText('Category');
+  await page.keyboard.press('Escape');
+  await expect(details.step).toHaveText('Transaction');
+  await expect(details.category).toBeFocused();
 });
 
 for (const viewport of [
@@ -226,8 +257,9 @@ for (const {width, at, text} of [
   test(`at ${text} text on a ${width}px phone, the review shows the date, the categories and the similar transactions whole`, async ({
     page,
     bankData,
+    browserName,
   }) => {
-    await page.setViewportSize({width, height: 844});
+    await page.setViewportSize({width, height: 600});
     const {details} = await openFirst(page, bankData);
     await chooseCategory(page, 'Groceries');
     await expect(details.similar).toBeVisible();
@@ -256,6 +288,14 @@ for (const {width, at, text} of [
       );
       expect(broken).toHaveLength(0);
       await expectNoHorizontalOverflow(page);
+      const last = details.similar.getByRole('checkbox').last();
+      await expect(async () => {
+        const area = await boxOf(details.root);
+        const {y} = await boxOf(details.root.locator('footer'));
+        await scrollUnderFinger(page, {...area, height: y - area.y}, browserName);
+        expect(await isInScroller(last)).toBe(true);
+      }).toPass();
+      await expect(details.update).toBeInViewport({ratio: 1});
     });
   });
 
@@ -386,16 +426,15 @@ test('a refused correction keeps the draft, says once that nothing changed, and 
   await animationsSettled(details.root);
   const place = await boxOf(details.button('Update 2 transactions'));
   await details.button('Update 2 transactions').click();
-  await expect(details.root.getByRole('alert')).toHaveText(
-    "Couldn't save the change. Nothing was changed.",
-  );
+  await expect(details.alert).toHaveText("Couldn't save the change. Nothing was changed.");
   expect(await countAfterToasts(page, toasts(page))).toBe(0);
   await expect(details.step).toHaveText('Review changes');
   await expect(details.similar.getByRole('checkbox', {name: /-€8\.10/})).toBeChecked();
   expect(await stored(page, ids.slice(0, 2))).toEqual([UNCATEGORIZED, UNCATEGORIZED]);
 
-  const retry = details.button("Couldn't save · Try again");
+  const retry = details.button('Try again');
   expect(layoutShifts(place, await boxOf(retry))).toEqual([]);
+  expect(await isLineAbove(details.alert, retry)).toBe(true);
   await retry.click();
   await expect(details.undo).toBeVisible();
   expect(await stored(page, ids.slice(0, 2))).toEqual([MANUAL, FOLLOWED]);
@@ -459,7 +498,8 @@ for (const {when, bookingDate} of [
     });
     await chooseCategory(page, 'Groceries');
     await expect(details.update).toBeVisible();
-    await expect(details.effect).toHaveCount(0);
+    await expect(details.effect).toContainText('€');
+    await expect(details.effect.getByText('becomes').filter({visible: true})).toHaveCount(0);
     expect(asked.filter((from) => from && from > '2026-12-10')).toEqual([]);
   });
 
@@ -532,11 +572,22 @@ test("an older copy of the month's spending is held back until it is read again,
   await expect(details.effect).toContainText('€74.80 becomes €62.40');
 });
 
-test('until the similar transactions load, a correction offers Try again and saves nothing', async ({
+test('until the similar transactions load, a correction saves nothing, whether it is closed or they fail, and offers Try again', async ({
   page,
   bankData,
 }) => {
   const {ids, writes, details} = await openFirst(page, bankData);
+  const release = await holdRequests(page, impactUrl(ids[0]), {times: 1});
+  try {
+    await chooseCategory(page, 'Eating out');
+    await expect.poll(() => release.held.length).toBe(1);
+    await expect(details.update).toHaveCount(0);
+    await details.close.click();
+    await expect(details.root).toBeHidden();
+  } finally {
+    release();
+  }
+  await row(page, '-€12.40').open.click();
   let failing = true;
   await errorReply(page, impactUrl(ids[0]), {
     body: {statusCode: 500, message: 'Internal server error'},
@@ -563,7 +614,7 @@ test('a correction that sends similar transactions back to automatic categorizat
     fulfillJson<BankTransactionCategoryImpact>(route, {
       action: 'RECHECK',
       category: null,
-      total: 640,
+      total: 1234,
       transactions: ids.slice(1, 3).map((id, index) => ({
         id,
         date: '2026-12-05',
@@ -582,24 +633,14 @@ test('a correction that sends similar transactions back to automatic categorizat
     }),
   );
   await chooseCategory(page, 'Eating out');
-  await expect(details.similar).toContainText('Tick the ones to categorize again automatically.');
-  await expect(details.root.getByText('Showing the newest 2 of 640.')).toBeVisible();
+  await expect(details.similar).toContainText('Tick the ones the AI should categorize again.');
+  await expect(details.root.getByText('Showing the newest 2 of 1,234.')).toBeVisible();
+  await expect(
+    details.similar.getByRole('checkbox', {name: 'The 2 shown in Groceries'}),
+  ).toBeVisible();
 });
 
-function recordMerchantPages(page: Page) {
-  const pages: Promise<string[]>[] = [];
-  page.on('response', (response) => {
-    if (new URL(response.url()).searchParams.has('filter[merchantGroup]'))
-      pages.push(
-        response
-          .json()
-          .then(({transactions}: BankTransactionsResponse) => transactions.map(({id}) => id)),
-      );
-  });
-  return pages;
-}
-
-test('merchant history lists every transaction at the merchant with its signs, loads more under a finger, and opens one', async ({
+test('the Merchant step lists every transaction at the merchant with its signs, loads more under a finger, and opens one', async ({
   page,
   bankData,
   browserName,
@@ -625,22 +666,18 @@ test('merchant history lists every transaction at the merchant with its signs, l
   await page.goto('/transactions');
   await row(page, '-€45.00').open.click();
   const details = transactionDetails(page);
-  await expect(details.merchantHistory).toContainText('45 transactions');
-  const ids = bankAccounts[0].transactionIds;
-  const pages = recordMerchantPages(page);
-  await details.merchantHistory.click();
-  await expect(details.step).toHaveText('Merchant history');
-  await expect(details.history).toHaveCount(30);
+  await expect(details.merchant).toContainText('45 transactions');
+  await details.merchant.click();
+  await expect(details.step).toHaveText('Merchant');
+  const merchant = merchantDetails(details.root);
   await expect(async () => {
     await scrollUnderFinger(page, await boxOf(details.root), browserName);
-    await expect(details.history).toHaveCount(45, {timeout: 1000});
+    await expect(merchant.rows).toHaveCount(45, {timeout: 1000});
   }).toPass();
-  const listed = (await Promise.all(pages)).flat();
-  expect(listed).toHaveLength(45);
-  expect(new Set(listed)).toEqual(new Set(ids));
+  expect(new Set(await merchant.ids())).toEqual(new Set(bankAccounts[0].transactionIds));
 
-  const first = details.history.filter({hasText: '-€1.00'}).getByRole('button');
-  await expect(first).toHaveAccessibleName(/^1 Oct 2026 , note: Half each, tagged Example trip /);
+  const first = merchant.rows.filter({hasText: '-€1.00'});
+  await expect(first).toHaveAccessibleName(/note: Half each, tagged Example trip/);
   await expect(
     first.locator('[data-sign=note], [data-sign=tags]').filter({visible: true}),
   ).toHaveCount(2);

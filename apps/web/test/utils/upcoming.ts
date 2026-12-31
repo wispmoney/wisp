@@ -1,7 +1,8 @@
 import type {Locator, Page} from '@playwright/test';
+import type {BankTransactionRecurring} from '@wisp/contracts';
 
-import {expect} from '../fixtures';
-import {animationsSettled, isInScroller, placeSettled} from './layout';
+import {API_URL, expect} from '../fixtures';
+import {allOf, animationsSettled, isInScroller, placeSettled} from './layout';
 
 export const row = (scope: Page | Locator, name: string) =>
   scope.locator('li[data-series-key]').filter({hasText: name});
@@ -22,10 +23,11 @@ export const doneThisMonth = (page: Page) =>
 export const calendar = (page: Page) => page.getByRole('group', {name: 'Payment days'});
 export const calendarDay = (page: Page, date: string) =>
   calendar(page).locator(`[data-day="${date}"]`);
+const SERIES_NAME = /^Recurring (payment|income)$/;
 export const detail = (page: Page) =>
   page
-    .getByRole('dialog', {name: 'Recurring payment', exact: true})
-    .or(page.getByRole('complementary', {name: 'Recurring payment', exact: true}))
+    .getByRole('dialog', {name: SERIES_NAME})
+    .or(page.getByRole('complementary', {name: SERIES_NAME}))
     .filter({has: page.getByRole('button', {name: 'Close', exact: true})});
 export const amount = (page: Page) => detail(page).getByRole('paragraph').nth(1);
 export const closeButton = (page: Page) =>
@@ -44,13 +46,13 @@ export async function backToAll(page: Page) {
 export async function closeDetails(page: Page) {
   await closeButton(page).click();
   await expect(detail(page)).toBeHidden();
-  await expect(page).not.toHaveURL(/[?&]series=/);
+  await expect(page).not.toHaveURL(/[?&](series=|open=recurring)/);
 }
 
 export const properties = (page: Page) =>
   detail(page).locator('[data-facts] dl').filter({visible: true});
 export const hideSwitch = (page: Page) =>
-  detail(page).getByRole('switch', {name: 'Hide from recurring bills and totals'});
+  detail(page).getByRole('switch', {name: 'Hide from recurring'});
 export const cancelSwitch = (page: Page) =>
   detail(page).getByRole('switch', {name: 'I cancelled this'});
 export const paymentChart = (page: Page) =>
@@ -71,6 +73,16 @@ export async function wheelTo(over: Locator, target: Locator, by = 400) {
     if (!isThere) await page.mouse.wheel(0, by);
     await expect(target).toBeInViewport({ratio: 0.9, timeout: 200});
   }).toPass({intervals: [100]});
+  // Browsers: a press focuses its target, which scrolls it clear of the scroller's edge first.
+  // WebKit: stops up to a pixel short of that edge, so the press would still scroll without the extra pixel.
+  await target.evaluate((element: HTMLElement) => {
+    const {scrollMarginTop, scrollMarginBottom} = getComputedStyle(element);
+    element.style.scrollMarginTop = `calc(${scrollMarginTop} + 1px)`;
+    element.style.scrollMarginBottom = `calc(${scrollMarginBottom} + 1px)`;
+    element.scrollIntoView({block: 'nearest', behavior: 'instant'});
+    element.style.removeProperty('scroll-margin-top');
+    element.style.removeProperty('scroll-margin-bottom');
+  });
   await placeSettled(target);
 }
 
@@ -78,7 +90,7 @@ async function openRow(listed: Locator, name: string) {
   const page = listed.page();
   await listed.getByRole('button').first().click();
   await expect(detail(page)).toContainText(name);
-  await expect(page).toHaveURL(/[?&]series=[0-9a-f]{32}/);
+  await expect(page).toHaveURL(/[?&](series=|open=recurring\.)[0-9a-f]{32}/);
 }
 
 export const openListedSeries = (page: Page, name: string) =>
@@ -92,7 +104,7 @@ export async function openSeries(page: Page, name: string) {
 }
 
 export async function expectPropertiesOnOneLine(page: Page) {
-  for (const property of await properties(page).all()) {
+  for (const property of await allOf(properties(page))) {
     const lines = await property.evaluate((element) =>
       [...element.children].map((part) => {
         const tops: number[] = [];
@@ -117,4 +129,17 @@ export async function expectPropertiesOnOneLine(page: Page) {
       {lines: 1, cut: false},
     ]);
   }
+}
+
+export async function openedPaymentPath(
+  page: Page,
+  seriesPaymentId: string,
+  transactionId: string,
+  asOf: string,
+) {
+  const response = await page.request.get(
+    `${API_URL}/bank-transactions/${seriesPaymentId}/recurring?asOf=${asOf}`,
+  );
+  const {key} = (await response.json()) as BankTransactionRecurring;
+  return `/upcoming?series=${key}&payment=${transactionId}`;
 }

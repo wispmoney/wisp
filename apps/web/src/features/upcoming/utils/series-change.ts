@@ -5,6 +5,8 @@ import type {
   RecurringSeriesHiddenUpdate,
 } from '@wisp/contracts';
 
+import {withoutIbans} from '@/utils/account-numbers';
+
 type Cancelled = {on: string; answered: string[]};
 
 type Values = {hidden: boolean; linked: boolean; cancelled: Cancelled | null};
@@ -23,18 +25,17 @@ type Definition<Kind extends ChangeKind> = {
   failed: (series: RecurringSeries, isOn: boolean) => string;
 };
 
-const previousNameOf = ({continuation}: RecurringSeries) => continuation?.previousName ?? '';
+const previousNameOf = ({continuation}: RecurringSeries) =>
+  withoutIbans(continuation?.previousName ?? '');
 
 const DEFINITIONS: {[K in ChangeKind]: Definition<K>} = {
   hidden: {
     path: 'hidden',
     body: (hidden) => ({hidden}) satisfies RecurringSeriesHiddenUpdate,
     isOn: (hidden) => hidden,
-    saved: (_, isOn) => (isOn ? 'Hidden from recurring payments.' : 'Counted as recurring again.'),
+    saved: (_, isOn) => (isOn ? 'Hidden from recurring' : 'Shown in recurring again'),
     failed: (_, isOn) =>
-      isOn
-        ? "Couldn't hide this recurring payment. Try again."
-        : "Couldn't count this as recurring again. Try again.",
+      isOn ? "Couldn't hide it. Try again." : "Couldn't show it again. Try again.",
   },
   linked: {
     path: 'continuation',
@@ -42,12 +43,12 @@ const DEFINITIONS: {[K in ChangeKind]: Definition<K>} = {
     isOn: (linked) => linked,
     saved: (series, isOn) =>
       isOn
-        ? `Linked with ${previousNameOf(series)} again.`
-        : `Unlinked from ${previousNameOf(series)}.`,
+        ? `Counted with ${previousNameOf(series)} again`
+        : `Kept apart from ${previousNameOf(series)}`,
     failed: (series, isOn) =>
       isOn
-        ? `Couldn't link with ${previousNameOf(series)}. Try again.`
-        : `Couldn't unlink from ${previousNameOf(series)}. Try again.`,
+        ? `Couldn't count it with ${previousNameOf(series)}. Try again.`
+        : `Couldn't keep it apart from ${previousNameOf(series)}. Try again.`,
   },
   cancelled: {
     path: 'cancelled',
@@ -57,12 +58,12 @@ const DEFINITIONS: {[K in ChangeKind]: Definition<K>} = {
         answered: cancelled?.answered,
       }) satisfies RecurringSeriesCancelledUpdate,
     isOn: (cancelled) => cancelled !== null,
-    saved: ({name}, isOn) =>
-      isOn ? `${name} is marked as cancelled.` : `${name} is no longer marked as cancelled.`,
+    saved: (series, isOn) =>
+      `${withoutIbans(series.name)} is ${isOn ? '' : 'no longer '}marked as cancelled`,
     failed: (_, isOn) =>
       isOn
         ? "Couldn't mark this as cancelled. Try again."
-        : "Couldn't take back the cancellation. Try again.",
+        : "Couldn't mark this as going on. Try again.",
   },
 };
 

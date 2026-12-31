@@ -25,12 +25,27 @@ export async function skipClock(page: Page, time: number | string) {
   await page.clock.fastForward(time);
 }
 
+export async function pauseInstalledClock(page: Page) {
+  await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1_000));
+}
+
 /** TanStack Query: waits seconds between the tries of a read that fails. Needs an installed clock. */
 export async function pastTheRetries(page: Page, failure: Locator) {
   await expect
     .poll(async () => {
-      await page.clock.fastForward(2_000);
+      await skipClock(page, 2_000);
       return failure.count();
     })
     .toBe(1);
+}
+
+export async function expectLockedOnPausedClock(
+  page: Page,
+  control: Locator,
+  attribute: 'aria-busy' | 'aria-disabled',
+) {
+  for (let step = 0; step < 15; step++) {
+    await page.clock.runFor(20);
+    await expect(control).toHaveAttribute(attribute, 'true');
+  }
 }

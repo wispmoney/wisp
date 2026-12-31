@@ -2,6 +2,7 @@ import {ArrowLeft, LoaderCircle, X} from 'lucide-react';
 import {type ReactNode, useId, useLayoutEffect, useRef, useState} from 'react';
 
 import {cn} from '@/utils/cn';
+import {PAGE_SCROLLER} from '@/utils/page-scroller';
 
 import {Button} from './button';
 import {HoldRoom} from './hold-room';
@@ -9,8 +10,11 @@ import {IconButton} from './icon-button';
 import {marksPageFoot, marksWhatFootCovers} from './page-marks';
 import {Ribbon} from './ribbon';
 import {ScrollArea} from './scroll-area';
+import {ScrollEdge} from './scroll-edge';
+import {type StepRibbon, stepColumns} from './step-look';
 import {StepMovement} from './step-movement';
-import {useMeasured, widthOf} from './use-measured';
+import {useLineFit} from './use-line-fit';
+import {useMeasured} from './use-measured';
 import {useWide} from './use-wide';
 import {Wordmark} from './wordmark';
 
@@ -18,7 +22,7 @@ export function StepSheet({top, children}: {top?: ReactNode; children: ReactNode
   return (
     <div className='relative overflow-x-clip bg-paper'>
       <div className='step-frame font-text text-ink'>
-        {top && <header className='step-top'>{top}</header>}
+        {top && <header className='pinned-paper step-top'>{top}</header>}
         {children}
       </div>
     </div>
@@ -48,111 +52,125 @@ export function StepFrame({
   quiet,
   children,
 }: StepFrameProps) {
+  const main = useRef<HTMLElement>(null);
   const wide = useWide();
   return (
-    <ScrollArea
-      label={label}
-      isPage
-      className='h-dvh bg-paper'
-      viewportClassName='scroll-pt-step-top scroll-pb-step-foot overscroll-auto'
-    >
-      <main>
-        <StepSheet
-          top={
-            <>
-              {skip ? (
-                <Wordmark />
-              ) : (
-                <Button
-                  variant='text'
-                  tone='ink'
-                  icon={<ArrowLeft aria-hidden />}
-                  locked={locked}
-                  onClick={leave.onLeave}
-                >
-                  {leave.label}
-                </Button>
-              )}
-              <span className='flex items-center gap-4'>
-                {wide && quiet}
-                {skip && (
-                  <Button variant='text' busy={skip.busy} onClick={skip.onSkip}>
-                    {skip.label}
+    <div className='relative'>
+      <ScrollArea
+        label={label}
+        isPage
+        className='h-dvh bg-paper'
+        viewportClassName='scroll-pt-step-top scroll-pb-step-foot overscroll-auto'
+      >
+        <main ref={main}>
+          <StepSheet
+            top={
+              <>
+                {skip ? (
+                  <Wordmark />
+                ) : (
+                  <Button
+                    variant='text'
+                    tone='ink'
+                    icon={<ArrowLeft aria-hidden />}
+                    locked={locked}
+                    onClick={leave.onLeave}
+                  >
+                    {leave.label}
                   </Button>
                 )}
-                {!skip && onClose && (
-                  <IconButton
-                    variant='soft'
-                    label='Close'
-                    icon={<X />}
-                    locked={locked}
-                    onClick={onClose}
-                  />
-                )}
-              </span>
-            </>
-          }
-        >
-          <StepMovement step={step} place={place} className='flex flex-1 flex-col'>
-            {children}
-          </StepMovement>
-          {!wide && quiet && (
-            <footer ref={marksPageFoot} className='step-quiet'>
-              {quiet}
-            </footer>
-          )}
-        </StepSheet>
-      </main>
-    </ScrollArea>
+                <span className='flex items-center gap-4'>
+                  {wide && quiet}
+                  {skip && (
+                    <Button variant='text' busy={skip.busy} onClick={skip.onSkip}>
+                      {skip.label}
+                    </Button>
+                  )}
+                  {!skip && onClose && (
+                    <IconButton
+                      variant='soft'
+                      label='Close'
+                      icon={<X />}
+                      locked={locked}
+                      onClick={onClose}
+                    />
+                  )}
+                </span>
+              </>
+            }
+          >
+            <StepMovement isInAddress step={step} place={place} className='flex flex-1 flex-col'>
+              {children}
+            </StepMovement>
+            {!wide && quiet && (
+              <footer ref={marksPageFoot} className='step-quiet'>
+                {quiet}
+              </footer>
+            )}
+          </StepSheet>
+        </main>
+      </ScrollArea>
+      <ScrollEdge scrollerOf={() => main.current?.closest<HTMLElement>(PAGE_SCROLLER) ?? null} />
+    </div>
   );
 }
 
-const TITLE =
+export const STEP_TITLE =
   'relative font-display text-step-title text-balance wrap-anywhere outline-none wide:-mr-8';
-const INTRO = 'mt-2.25 max-w-message text-copy text-balance wrap-anywhere text-ink-quiet';
+const INTRO = 'mt-2.25 max-w-message text-copy text-pretty wrap-anywhere text-ink-quiet';
 
-function TitleWords({children}: {children: string}) {
-  const line = useRef<HTMLSpanElement>(null);
-  const [scale, setScale] = useState(1);
-  const [endFits, setEndFits] = useState(true);
-  const words = children.split(' ');
-  const end = words.slice(-2).join(' ');
-  const alwaysLeavesOneAlone = words.length < 4;
-  const measured = alwaysLeavesOneAlone ? children : end;
+const TITLE_TRACKING = 'tracking-(--text-step-title--letter-spacing)';
+
+function useLeavesOneAlone(words: string[]) {
+  const before = useRef<HTMLSpanElement>(null);
+  const [leavesOneAlone, setLeavesOneAlone] = useState(false);
+  const written = (part: string) => ({
+    'data-words': part,
+    className: 'after:content-[attr(data-words)]',
+  });
   useMeasured(
-    line,
-    measured,
-    (element) => [...element.children],
-    (element, [copy]) => {
-      const fits = widthOf(element) / widthOf(copy);
-      setEndFits(fits >= 1);
-      const least = parseFloat(
-        getComputedStyle(element).getPropertyValue('--step-title-least-scale'),
-      );
-      const shrinks = alwaysLeavesOneAlone && fits < 1 && fits >= least;
-      setScale(shrinks ? Math.floor(fits * 1000) / 1000 : 1);
+    before,
+    words.join(' '),
+    (element) => [element.parentElement!],
+    (element) => {
+      const lastLine = [...element.getClientRects()].pop()!;
+      const lastWord = element.nextElementSibling!.getBoundingClientRect();
+      setLeavesOneAlone(lastWord.top > lastLine.top + 1);
     },
   );
+  const copy = (
+    <span aria-hidden className={cn('invisible absolute inset-x-0 top-0', TITLE_TRACKING)}>
+      <span ref={before} {...written(`${words.slice(0, -1).join(' ')} `)} />
+      <span {...written(words[words.length - 1] ?? '')} />
+    </span>
+  );
+  return {leavesOneAlone, copy};
+}
+
+function TitleWords({children}: {children: string}) {
+  const words = children.split(/\s/);
+  const [end] = /\S+\s\S+$/.exec(children) ?? [children];
+  const alwaysLeavesOneAlone = words.length < 4;
+  const fit = useLineFit(alwaysLeavesOneAlone ? children : end);
+  const {leavesOneAlone, copy} = useLeavesOneAlone(words);
+  const scale = alwaysLeavesOneAlone ? fit.scale : 1;
   return (
     <>
-      <span ref={line} aria-hidden className='invisible absolute inset-0 overflow-hidden'>
-        <span
-          data-title={measured}
-          className='absolute whitespace-nowrap after:content-[attr(data-title)]'
-        />
-      </span>
+      {fit.copy}
+      {copy}
       <span
         className={cn(
-          'tracking-(--text-step-title--letter-spacing)',
-          scale < 1 && 'whitespace-nowrap',
+          TITLE_TRACKING,
+          alwaysLeavesOneAlone && fit.staysOnLine && 'whitespace-nowrap',
         )}
         style={scale < 1 ? {fontSize: `${scale}em`} : undefined}
       >
-        {alwaysLeavesOneAlone || !endFits ? (
+        {alwaysLeavesOneAlone || !leavesOneAlone || !fit.fits ? (
           children
         ) : (
           <>
-            {words.slice(0, -2).join(' ')} <span className='inline-block'>{end}</span>
+            {children.slice(0, -end.length)}
+            <span className='inline-block'>{end}</span>
           </>
         )}
       </span>
@@ -190,7 +208,7 @@ type StepPageProps = {
   title: string;
   kicker?: string;
   art?: ReactNode;
-  ribbon?: 'weave' | 'edge' | 'room';
+  ribbon?: StepRibbon;
   isRibbonTall?: boolean;
   hidesRibbon?: boolean;
   intro?: ReactNode;
@@ -203,6 +221,29 @@ type StepPageProps = {
   children?: ReactNode;
   'data-testid'?: string;
 };
+
+export function RibbonPlace({
+  ribbon,
+  isTall = false,
+  isHidden = false,
+}: {
+  ribbon: StepRibbon;
+  isTall?: boolean;
+  isHidden?: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        'step-ribbon',
+        isTall && 'step-ribbon-tall',
+        ribbon !== 'sweep' && 'step-ribbon-gives-way',
+      )}
+      data-hidden={isHidden || undefined}
+    >
+      {ribbon !== 'room' && <Ribbon look={ribbon} />}
+    </div>
+  );
+}
 
 export function StepPage({
   title,
@@ -235,35 +276,16 @@ export function StepPage({
     </div>
   );
   return (
-    <div
-      ref={page}
-      className={cn(
-        'step-columns',
-        ribbon && ribbon !== 'weave' && 'step-ends',
-        holdsFoot && 'step-holds-foot',
-      )}
-      {...props}
-    >
+    <div ref={page} className={cn(stepColumns(ribbon), holdsFoot && 'step-holds-foot')} {...props}>
       <div ref={tellsLeadHeight} className='step-lead'>
-        {ribbon && (
-          <div
-            className={cn(
-              'step-ribbon',
-              isRibbonTall && 'step-ribbon-tall',
-              ribbon !== 'weave' && 'step-ribbon-gives-way',
-            )}
-            data-hidden={hidesRibbon || undefined}
-          >
-            {ribbon !== 'room' && <Ribbon look={ribbon} />}
-          </div>
-        )}
+        {ribbon && <RibbonPlace ribbon={ribbon} isTall={isRibbonTall} isHidden={hidesRibbon} />}
         <div className={cn(arrives && ARRIVES)}>
           {art && <div className='step-art'>{art}</div>}
           {kicker && <p className='mb-3 text-fold text-action'>{kicker}</p>}
           <HoldRoom
             room={room.map((words) => (
               <>
-                <div className={TITLE}>
+                <div className={STEP_TITLE}>
                   <TitleWords>{words.title}</TitleWords>
                 </div>
                 <div className={INTRO}>{words.intro}</div>
@@ -274,7 +296,7 @@ export function StepPage({
               ref={heading}
               tabIndex={-1}
               aria-describedby={cn(intro && introId, !intro && side && sideId) || undefined}
-              className={TITLE}
+              className={STEP_TITLE}
             >
               <TitleWords>{title}</TitleWords>
             </h1>
@@ -316,7 +338,7 @@ export function StepPoint({
       </span>
       <div className='min-w-0'>
         <h2 className='text-nav-title text-ink'>{title}</h2>
-        <p className='mt-1 max-w-message text-copy text-balance text-ink-quiet'>{children}</p>
+        <p className='mt-1 max-w-message text-copy text-pretty text-ink-quiet'>{children}</p>
       </div>
     </div>
   );
@@ -327,7 +349,7 @@ type StepHintProps = {id?: string; children: ReactNode} & (
   | {icon?: undefined; working: true; keepsRoomFor?: ReactNode}
 );
 
-const HINT = 'flex gap-2 pb-3.5 font-text text-copy text-balance text-ink-soft';
+const HINT = 'flex gap-2 pb-3.5 font-text text-copy text-pretty text-ink-soft';
 
 export function StepHint({id, icon, working = false, keepsRoomFor, children}: StepHintProps) {
   const mark = working ? <LoaderCircle aria-hidden className='motion-safe:animate-spin' /> : icon;

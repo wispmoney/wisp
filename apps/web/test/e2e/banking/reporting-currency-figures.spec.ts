@@ -16,7 +16,15 @@ import {
   standingOutHome,
 } from '../../data/home-bank-data.data';
 import {TODAY, shopRow} from '../../data/test-bank-data.data';
-import {accountsPage, expect, home, test, transactionList, transactionRow} from '../../fixtures';
+import {
+  accountsPage,
+  expect,
+  home,
+  test,
+  toDo,
+  transactionList,
+  transactionRow,
+} from '../../fixtures';
 import {errorReply, fulfillJson, holdRequests, worstCaseReply} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {skipClock} from '../../utils/clock';
@@ -112,7 +120,7 @@ test.describe('Home and Trends figures while the main currency changes', () => {
     await expect(home(page).spending).toBeHidden();
     await expect(month).toBeHidden();
     await setup.getByRole('button', {name: 'Save'}).click();
-    await page.getByRole('dialog').getByRole('option', {name: 'GBP · British Pound'}).click();
+    await page.getByRole('dialog').getByRole('option', {name: 'GBP British Pound'}).click();
     await setup.getByRole('button', {name: 'Use GBP'}).click();
 
     await expect(page.getByRole('heading', {name: 'Recalculating totals in GBP'})).toBeVisible();
@@ -311,8 +319,8 @@ test.describe('Home and Trends figures while the main currency changes', () => {
     await expect(standsOut).toBeVisible();
     await expect(standsOut).not.toContainText('Example Gym');
     await expect(page.getByText(/^Couldn't load/)).toHaveCount(0);
-    await expect(home(page).section('Needs you')).toContainText('3 uncategorized');
-    await expect(home(page).section('Coming up')).toContainText('Example Mobile');
+    await expect(toDo(page).button).toHaveAccessibleName('To do, 1 open');
+    await expect(home(page).section('Upcoming')).toContainText('Example Mobile');
     await expect(home(page).section('Latest transactions')).toContainText('Example Gym');
   });
 
@@ -405,7 +413,7 @@ test.describe('Home and Trends figures while the main currency changes', () => {
     await expect(top.getByRole('listitem')).toHaveCount(0);
 
     await open('/upcoming', '/recurring-series?');
-    await expect(page.getByLabel('Loading recurring payments')).toBeVisible();
+    await expect(page.getByLabel('Loading your bills and income')).toBeVisible();
     await expect(page.getByText(/^Paid in /)).toBeHidden();
 
     await open('/trends?period=2026-10-01&by=merchant', '/merchants/ranking?');

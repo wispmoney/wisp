@@ -11,12 +11,17 @@ type SectionHeadingProps = {
   note?: ReactNode;
   action?: ReactNode;
   id?: string;
+  stands?: boolean;
 };
 
-export function SectionHeading({title, note, action, id}: SectionHeadingProps) {
+export function SectionHeading({title, note, action, id, stands}: SectionHeadingProps) {
   const heading = (
     <div className={cn('max-w-full min-w-0', LINE)}>
-      <h2 id={id} className={cn('my-1.5 min-w-0 wrap-break-word', HEADING)}>
+      <h2
+        data-stands={stands || undefined}
+        id={id}
+        className={cn('my-1.5 min-w-0 wrap-break-word', HEADING)}
+      >
         {title}
       </h2>
     </div>
@@ -31,7 +36,7 @@ export function SectionHeading({title, note, action, id}: SectionHeadingProps) {
       ) : (
         heading
       )}
-      {action && <span className={cn('-mr-0.75 max-w-full shrink-0', LINE)}>{action}</span>}
+      {action && <span className={cn('-mr-heading-pull max-w-full shrink-0', LINE)}>{action}</span>}
     </div>
   );
 }

@@ -25,12 +25,14 @@ import {
   settingsDialog,
   sidebar,
   test,
+  toDo,
   transactionList,
 } from '../../fixtures';
 import {fulfillJson, holdRequests, mockApi, worstCaseReply} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {skipClock} from '../../utils/clock';
 import {
+  allOf,
   atLargeText,
   atUsualText,
   boxOf,
@@ -38,9 +40,11 @@ import {
   layoutShifts,
   setTextSize,
 } from '../../utils/layout';
+import {openingFrame, saveAccountOnDevice} from '../../utils/opening';
 import {placedOn, recordPlaces} from '../../utils/placed';
 import {waitForOfflineShell} from '../../utils/saved-data';
 import {categoryRows, spentFigure} from '../../utils/trends';
+import {LOGIN_PAGE} from '../../utils/url';
 
 type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
@@ -219,7 +223,7 @@ test.describe('saved Home', () => {
       await expectLoaded(page);
       const check = async () => {
         const inHeader = async () => {
-          const controls = await header.getByRole('link').or(header.getByRole('button')).all();
+          const controls = await allOf(header.getByRole('link').or(header.getByRole('button')));
           return Promise.all([header, ...controls].map(boxOf));
         };
         const before = await inHeader();
@@ -227,7 +231,7 @@ test.describe('saved Home', () => {
         await context.setOffline(true);
         const status = offlineStatus(page).filter({visible: true});
         await expect(status).toHaveText(
-          /^Offline · updated \d+ [A-Z][a-z]{2}, \d\d:\d\d · Can't save changes$/,
+          /^Offline\s· updated \d+\s[A-Z][a-z]{2},\s\d\d:\d\d\s· Can't save changes$/,
         );
         const [time, reason] = await Promise.all(
           [/^updated /, "Can't save changes"].map((part) => boxOf(status.getByText(part).last())),
@@ -460,7 +464,7 @@ test('a first visit checks the session once, loads only the figures of the serif
 
   try {
     await page.goto('/');
-    for (const font of [/inter-latin-wght/, /newsreader-figures/])
+    for (const font of [/geist-latin-wght/, /newsreader-figures/])
       await expect.poll(() => requested(font), `${font} starts before Home shows`).toBe(1);
     expect(requested(/newsreader-latin/), 'the whole serif waits for Home').toBe(0);
     showHome();
@@ -492,22 +496,19 @@ test('when the connection drops while Home first loads, each section that has no
   await page.clock.setFixedTime(HOME_NOW);
   let answer = (route: Route) => route.abort();
   const releases = await Promise.all(
-    [
-      '**/bank-transactions/review-counts',
-      '**/bank-transactions/stands-out?**',
-      '**/recurring-series?**',
-      '**/bank-transactions?**',
-    ].map((url) => holdRequests(page, url, {then: (route) => answer(route)})),
+    ['**/bank-transactions/stands-out?**', '**/recurring-series?**', '**/bank-transactions?**'].map(
+      (url) => holdRequests(page, url, {then: (route) => answer(route)}),
+    ),
   );
   try {
     await page.goto('/');
     await expect(home(page).figure).toHaveText('€1,200.00');
-    await expect.poll(() => releases.filter(({held}) => held.length > 0).length).toBe(4);
+    await expect.poll(() => releases.filter(({held}) => held.length > 0).length).toBe(3);
     await context.setOffline(true);
   } finally {
     releases.forEach((release) => release());
   }
-  for (const name of ['Needs you', 'Stands out this month', 'Coming up', 'Latest transactions'])
+  for (const name of ['Stands out this month', 'Upcoming', 'Latest transactions'])
     await expect(home(page).section(name)).toContainText("You're offline");
 
   const latest = home(page).section('Latest transactions');
@@ -535,11 +536,6 @@ test('when the connection drops while Home first loads, each section that has no
 });
 
 for (const {section, first, later} of [
-  {
-    section: 'Needs you',
-    first: '**/bank-transactions/review-counts',
-    later: ['**/bank-connections', '**/bank-imports', '**/import-reminders'],
-  },
   {
     section: 'Stands out this month',
     first: '**/bank-transactions/stands-out?**',
@@ -627,7 +623,7 @@ test('logout removes saved Home data and prevents an offline reload from reopeni
     )
     .toBe(true);
   await settingsDialog(page).logOut();
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(LOGIN_PAGE);
   await page.clock.runFor(1100);
   expect(await readCache(page)).toBe(null);
   expect(await rowCounts()).toEqual([]);
@@ -635,4 +631,42 @@ test('logout removes saved Home data and prevents an offline reload from reopeni
   await page.goto('/trends?period=2026-09-01');
   await expect(page.getByRole('heading', {name: "Can't reach Wisp"})).toBeVisible();
   await expect(spentFigure(page, 'September 2026')).toHaveCount(0);
+});
+
+test('the saved app draws the frame offline', async ({page, context, freshAccount: _account}) => {
+  await saveAccountOnDevice(page);
+  await waitForOfflineShell(page);
+  await page.addInitScript(() => {
+    new MutationObserver((_changes, watch) => {
+      if (!document.querySelector('#opening [data-part=nav]')) return;
+      watch.disconnect();
+      document.documentElement.dataset.sawFrame = '';
+    }).observe(document, {childList: true, subtree: true});
+  });
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator('html[data-saw-frame]')).toBeAttached();
+  await expect(sidebar(page).navigation).toBeVisible();
+  await expect(openingFrame(page).frame).toHaveCount(0);
+});
+
+test('To do opened offline before its closed tasks were ever read says so, and fills in once the device is back online', async ({
+  page,
+  context,
+  bankData,
+}) => {
+  test.setTimeout(30_000);
+  await bankData(homeBankData());
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/accounts');
+  await expectLoaded(page);
+  await waitForOfflineShell(page);
+  await context.setOffline(true);
+  await page.getByRole('link', {name: 'Home', exact: true}).click();
+  const {rows, open, panel} = toDo(page);
+  await open();
+  await expect(panel).toContainText("You're offline");
+  await expect(panel.getByRole('button', {name: 'Try again'})).toBeVisible();
+  await context.setOffline(false);
+  await expect(rows).toHaveText([/^3 uncategorized/]);
 });

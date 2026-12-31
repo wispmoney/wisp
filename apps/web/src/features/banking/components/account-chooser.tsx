@@ -1,22 +1,25 @@
-import {Landmark} from 'lucide-react';
+import {Wallet} from 'lucide-react';
 import {useState} from 'react';
 
 import {Button, TextLink} from '@/components/core/button';
 import {Choice, ChoiceBones} from '@/components/core/choice';
 import {FailedLoad} from '@/components/core/failed-load';
-import {Layer} from '@/components/core/layer';
+import {Layer, type LayerProps} from '@/components/core/layer';
 import {WordBone} from '@/components/core/line-bone';
 import {StateBlock} from '@/components/core/state-block';
 import {WidestLabel} from '@/components/core/widest-label';
 import type {Failure} from '@/hooks/use-held-failure';
+import {formatCount} from '@/utils/count';
+import {countLabel} from '@/utils/count-label';
+import {DOT} from '@/utils/dotted';
 
-import {countOf} from '../utils/count-of';
 import type {ReportAccount} from '../utils/report-account';
 import {AccountMark} from './account-mark';
 
 type AccountChooserProps = {
   open: boolean;
-  opener: HTMLElement | null;
+  opener: LayerProps['opener'];
+  startsAtOpener?: boolean;
   onClose: () => void;
   accounts: ReportAccount[] | undefined;
   failure?: Failure;
@@ -27,6 +30,7 @@ type AccountChooserProps = {
 export function AccountChooser({
   open,
   opener,
+  startsAtOpener,
   onClose,
   accounts,
   failure,
@@ -50,6 +54,7 @@ export function AccountChooser({
       open={open}
       title='Accounts'
       opener={opener}
+      startsAtOpener={startsAtOpener}
       onClose={onClose}
       footer={
         <Button
@@ -59,7 +64,7 @@ export function AccountChooser({
             onClose();
           }}
         >
-          {isEvery ? 'Show all accounts' : `Show ${countOf(ticked.length, 'account', 'accounts')}`}
+          {isEvery ? 'Show all accounts' : `Show ${countLabel(ticked.length, 'account')}`}
         </Button>
       }
     >
@@ -71,7 +76,7 @@ export function AccountChooser({
       {!failure && accounts?.length === 0 && (
         <StateBlock
           size='section'
-          icon={<Landmark />}
+          icon={<Wallet />}
           title='No accounts to choose from'
           detail="Hidden accounts aren't in reports. You can show them again in Accounts."
           action={<TextLink to='/accounts'>Open Accounts</TextLink>}
@@ -83,7 +88,11 @@ export function AccountChooser({
             role={accounts && 'status'}
             className='mr-auto text-detail text-ink-quiet tabular-nums'
           >
-            {accounts ? `${ticked.length} of ${listed.length}` : <WordBone className='w-10' />}
+            {accounts ? (
+              `${formatCount(ticked.length)} of ${formatCount(listed.length)}`
+            ) : (
+              <WordBone className='w-10' />
+            )}
           </p>
           <Button
             variant='text'
@@ -106,7 +115,17 @@ export function AccountChooser({
               many
               checked={ticked.includes(id)}
               mark={<AccountMark account={account} />}
-              detail={[bankName ? `${bankName} · ${freshness}` : freshness]}
+              detail={[
+                <>
+                  {bankName}
+                  {bankName && freshness !== null && DOT}
+                  {freshness === undefined ? (
+                    <WordBone words='Imported · up to 30 Sep' />
+                  ) : (
+                    freshness
+                  )}
+                </>,
+              ]}
               onClick={() => toggle(id)}
             >
               {name}

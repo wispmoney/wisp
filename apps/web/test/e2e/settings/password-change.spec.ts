@@ -7,7 +7,7 @@ import {
   expect,
   home,
   loginForm,
-  securitySettings,
+  loginSettings,
   settingsDialog,
   test,
 } from '../../fixtures';
@@ -18,8 +18,8 @@ import {countAfterToasts, toasts} from '../../utils/toasts';
 
 test.describe('Account Settings: Password change', () => {
   test.beforeEach(async ({page, freshAccount: _account}) => {
-    await page.goto('/settings/security');
-    await expect(securitySettings(page).changePassword).toBeVisible();
+    await page.goto('/settings/login');
+    await expect(loginSettings(page).changePassword).toBeVisible();
   });
 
   test('changes the password, also when the form is closed and opened again meanwhile, and closes the form', async ({
@@ -27,7 +27,7 @@ test.describe('Account Settings: Password change', () => {
     freshAccount,
   }) => {
     const newPassword = 'newSecurePassword123';
-    const security = securitySettings(page);
+    const security = loginSettings(page);
     const changePasswordButton = security.changePassword;
     const lastChanged = `Last changed ${format(new Date(), 'd MMM yyyy')}`;
     await expect(changePasswordButton).toHaveAccessibleName(`Password ${lastChanged}`);
@@ -52,7 +52,7 @@ test.describe('Account Settings: Password change', () => {
       release();
     }
     await expect(form).toBeHidden();
-    await expect(page.getByText('Password changed.')).toBeVisible();
+    await expect(page.getByText('Password changed')).toBeVisible();
     await expect(changePasswordButton).toBeFocused();
     await expect(changePasswordButton).toHaveAccessibleName(`Password ${lastChanged}`);
 
@@ -68,14 +68,14 @@ test.describe('Account Settings: Password change', () => {
     page,
     freshAccount,
   }) => {
-    const security = securitySettings(page);
+    const security = loginSettings(page);
     const wrong = 'That password is wrong. Enter your current password.';
     await security.changePasswordTo('example-wrong-password', 'newSecurePassword123');
     await expectAskedAgain(security.currentPassword, wrong);
 
     await security.currentPassword.fill(freshAccount.password);
     await security.confirmPassword.click();
-    await expect(page.getByText('Password changed.')).toBeVisible();
+    await expect(page.getByText('Password changed')).toBeVisible();
   });
 
   test.describe('Validation errors', () => {
@@ -84,25 +84,26 @@ test.describe('Account Settings: Password change', () => {
         name: 'empty current password',
         current: '',
         next: 'newSecurePassword123',
-        error: 'Please enter your current password.',
+        error: 'Enter your current password.',
       },
       {
         name: 'empty new password',
         current: null,
         next: '',
-        error: 'Please enter your new password.',
+        error: 'Enter your new password.',
       },
       {
         name: 'new password being too short',
         current: null,
         next: '123',
-        error: 'Too short. Must be at least 8 characters.',
+        error: 'Use at least 8 characters.',
       },
     ] as const) {
       test(`should show error for ${name}`, async ({page, freshAccount}) => {
-        await securitySettings(page).changePasswordTo(current ?? freshAccount.password, next);
-        await expect(page.getByText(error)).toBeVisible();
-        expect(await countAfterToasts(page, page.getByText(error))).toBe(1);
+        await loginSettings(page).changePasswordTo(current ?? freshAccount.password, next);
+        const problem = page.getByRole('alert').filter({hasText: error});
+        await expect(problem).toBeVisible();
+        expect(await countAfterToasts(page, problem)).toBe(1);
       });
     }
   });
@@ -133,17 +134,17 @@ test('says before it is done that it logs out other devices and ends access toke
     client.post('/mcp', {data: {jsonrpc: '2.0', id: 1, method: 'tools/list', params: {}}});
   expect((await listTools()).status()).toBe(200);
 
-  await page.goto('/settings/security');
-  const security = securitySettings(page);
+  await page.goto('/settings/login');
+  const security = loginSettings(page);
   await expect(security.devices).toHaveCount(2);
   await security.changePassword.click();
   await expect(security.passwordForm).toContainText(
-    'Changing your password logs out your other devices and ends your access tokens.',
+    'This logs out your other devices, and your access tokens stop working.',
   );
   await security.currentPassword.fill(freshAccount.password);
   await security.newPassword.fill('another-example-password');
   await security.confirmPassword.click();
-  await expect(page.getByText('Password changed.')).toBeVisible();
+  await expect(page.getByText('Password changed')).toBeVisible();
   await expect(security.devices).toHaveCount(1);
   expect((await device.get('/accounts/me')).status()).toBe(401);
   expect((await listTools()).status()).toBe(401);
@@ -158,11 +159,8 @@ test.describe('a password change that fails', () => {
       body: {statusCode: 500, message: 'Internal server error'},
     });
     const message = "Couldn't change your password. Try again.";
-    await page.goto('/settings/security');
-    await securitySettings(page).changePasswordTo(
-      freshAccount.password,
-      'another-example-password',
-    );
+    await page.goto('/settings/login');
+    await loginSettings(page).changePasswordTo(freshAccount.password, 'another-example-password');
     const form = page.getByRole('dialog', {name: 'Change password', exact: true});
     await expect(form.getByRole('alert').filter({hasText: /./})).toHaveText(message);
     expect(await countAfterToasts(page, page.getByText(message))).toBe(1);

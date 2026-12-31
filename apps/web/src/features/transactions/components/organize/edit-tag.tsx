@@ -1,18 +1,20 @@
 import type {TagWithCount} from '@wisp/contracts';
-import {Merge, Trash2} from 'lucide-react';
-import {useState} from 'react';
+import {Merge, ReceiptText, Trash2} from 'lucide-react';
+import {useRef, useState} from 'react';
 
-import {Button} from '@/components/core/button';
+import {Button, TextLink} from '@/components/core/button';
 import {useWide} from '@/components/core/use-wide';
 import {useTagChanging, useUpdateTag} from '@/features/banking/api/use-notes-and-tags';
 
+import {transactionCount} from '../../utils/lines';
 import {useOrganizeForm} from './organize-form';
 import {StepFoot} from './step-foot';
 import {type TagDraft, TagFields} from './tag-fields';
+import {useReturnToLink} from './use-return-to-link';
 import {useTagFailure} from './use-tag-failure';
 import {useTagWrite} from './use-tag-write';
 
-const SAVE_FAILED = "Couldn't save the tag. Try again.";
+const SAVE_FAILED = "Couldn't save the tag";
 
 const draftOf = ({name, color}: TagWithCount): TagDraft => ({name, color});
 
@@ -30,7 +32,9 @@ function useDraft(tag: TagWithCount, busy: boolean) {
 }
 
 export function EditTag({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean}) {
-  const {goTo, toTags} = useOrganizeForm();
+  const {goTo, toTags, leaveBy} = useOrganizeForm();
+  const ways = useRef<HTMLDivElement>(null);
+  useReturnToLink(ways);
   const wide = useWide();
   const {saved, draft, setDraft} = useDraft(tag, useTagChanging(tag.id));
   const failure = useTagFailure(SAVE_FAILED, draft);
@@ -62,7 +66,18 @@ export function EditTag({tag, hasOthers}: {tag: TagWithCount; hasOthers: boolean
         onColor={(color) => setDraft({...draft, color})}
         onSubmit={() => void save()}
       />
-      <div className='mt-4 flex flex-col items-start border-t border-rule pt-1'>
+      <div ref={ways} className='mt-4 flex flex-col items-start border-t border-rule pt-1'>
+        {tag.transactionCount > 0 && (
+          <TextLink
+            to='/transactions'
+            search={{tagIds: [tag.id]}}
+            data-opens='transactions'
+            icon={<ReceiptText aria-hidden />}
+            onClick={({currentTarget}) => leaveBy(currentTarget)}
+          >
+            See {transactionCount(tag.transactionCount)}
+          </TextLink>
+        )}
         {hasOthers && (
           <Button
             variant='text'

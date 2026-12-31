@@ -7,10 +7,12 @@ import {HoldRoom} from '@/components/core/hold-room';
 import {WordBone} from '@/components/core/line-bone';
 import {cn} from '@/utils/cn';
 import {longDayLabel} from '@/utils/day-labels';
+import {areAmountsHidden, unlessHidden} from '@/utils/hidden-amounts';
 import {centsMoney} from '@/utils/money';
 
 import type {Against} from '../utils/against';
 import type {ReadingDay} from '../utils/reading-days';
+import {type MissingRuns, joinedInside, missingOn} from '../utils/scope-notes';
 import {LONGEST_RANGE_IN_A_YEAR} from '../utils/shown-period';
 import {
   ROOM_CENTS,
@@ -21,37 +23,41 @@ import {
   spendingDays,
 } from '../utils/spending-days';
 import {type Uncompared, uncomparedIn} from '../utils/uncompared';
-import {NewAccounts} from './new-accounts';
+import {CoverNote} from './cover-note';
 
 export type AccountStarts = ReportScope['newAccounts'];
 type Names = (id: string) => string;
 
 export const DELTA =
-  '-mt-1 flex min-h-control flex-wrap items-center justify-between gap-x-4 font-text text-delta text-ink-quiet tabular-nums wide:-mt-2 wide:justify-start';
+  '-mt-1 flex min-h-control flex-wrap content-start items-baseline justify-between gap-x-4 pt-line-in-control font-text text-delta text-ink-quiet tabular-nums wide:-mt-2 wide:justify-start';
 
 type DeltaRoomProps = {
   today: string;
   room: ScopedSpendingPace[];
+  missingRooms: MissingRuns[];
   startedAccounts: AccountStarts;
   currency: string;
   names: Names;
   against: Against;
+  isBalance?: boolean;
 };
 
-export const DeltaBone = () => (
+export const DeltaBone = ({isBalance = false}: {isBalance?: boolean}) => (
   <>
     <WordBone className='w-44' />
-    <WordBone className='w-26' />
+    {!isBalance && <WordBone className='w-26' />}
   </>
 );
 
 export function DeltaRoom({
   today,
   room,
+  missingRooms,
   startedAccounts,
   currency,
   names,
   against,
+  isBalance = false,
   children,
   ...data
 }: DeltaRoomProps & {children?: ReactNode; 'data-testid'?: string}) {
@@ -64,12 +70,16 @@ export function DeltaRoom({
     () =>
       room.flatMap((of) => {
         const {counted, comparison} = spendingDays(of, {against: value, today});
-        return counted ? [{...counted, uncompared: uncomparedIn(comparison, of.scope, names)}] : [];
+        return counted ? [{...counted, uncompared: uncomparedIn(comparison, of.scope)}] : [];
       }),
-    [room, value, today, names],
+    [room, value, today],
   );
   const upTo = (cents: number): Compared => ({compared: cents, through: 2 * cents});
   const tooLittle: Compared = {compared: null, through: 0, uncompared: 'too-little-history'};
+  const startedThen = distinct(room.flatMap(({scope}) => joinedInside(scope)));
+  const uncomparedRooms = missingRooms
+    .flatMap((missingDays) => [{missingDays}, {missingDays, newAccounts: startedThen}])
+    .map((uncompared): Compared => ({compared: null, through: 0, uncompared}));
   const roomNamed = (name: string, title = name) => ({
     ...against,
     name,
@@ -79,16 +89,29 @@ export function DeltaRoom({
   const ofPeriod = roomNamed(against.name, against.title);
   const ofRange = roomNamed(LONGEST_RANGE_IN_A_YEAR);
   const widest = [
-    ...[upTo(ROOM_CENTS), tooLittle, ...counted].map((one) => ({...one, against: ofPeriod})),
+    ...[upTo(ROOM_CENTS), tooLittle, ...counted, ...uncomparedRooms].map((one) => ({
+      ...one,
+      against: ofPeriod,
+    })),
     ...[upTo(ROOM_CENTS), tooLittle].map((one) => ({...one, against: ofRange})),
   ];
   return (
     <HoldRoom
-      room={widest.map((one, i) => (
-        <div key={i} className={DELTA}>
-          <Comparison isDrawn {...one} {...{newAccounts, currency, names}} />
-        </div>
-      ))}
+      room={[
+        ...widest.map((one, i) => (
+          <div key={i} className={DELTA}>
+            <Comparison isDrawn {...one} {...{isBalance, newAccounts, currency, names}} />
+          </div>
+        )),
+        ...distinctRuns([
+          ...missingRooms.flat(),
+          ...room.flatMap((of) => of.scope.missingDays),
+        ]).map(([key, run]) => (
+          <div key={key} className={DELTA}>
+            <CoverNote missingDays={[run]} names={names} />
+          </div>
+        )),
+      ]}
     >
       <p {...data} className={DELTA}>
         {children}
@@ -101,18 +124,21 @@ type SpendingDeltaProps = DeltaRoomProps & {
   pace: ScopedSpendingPace | undefined;
   reading: SpendingDays | undefined;
   day: ReadingDay | undefined;
-  noData: string;
 };
 
-export function SpendingDelta({pace, reading, day, noData, ...room}: SpendingDeltaProps) {
+export function SpendingDelta({pace, reading, day, ...room}: SpendingDeltaProps) {
   const {against, names} = room;
   const words = () => {
     if (!pace || !reading) return <DeltaBone />;
-    if (!day || !reading.counted) return noData;
-    if (!day.known) return `No data for ${longDayLabel(day.date)}`;
+    if (!day || !reading.counted) return null;
+    if (!day.known) {
+      const days = missingOn(pace.scope.missingDays, day.date);
+      if (days.length > 0) return <CoverNote missingDays={days} on={day.date} names={names} />;
+      return `No data for ${longDayLabel(day.date)}`;
+    }
     return (
       <Comparison
-        uncompared={uncomparedIn(reading.comparison, pace.scope, names)}
+        uncompared={uncomparedIn(reading.comparison, pace.scope)}
         compared={day.compared}
         through={day.through}
         newAccounts={newAccountsOf(pace, against.value)}
@@ -131,6 +157,10 @@ export function SpendingDelta({pace, reading, day, noData, ...room}: SpendingDel
   );
 }
 
+const distinctRuns = (runs: MissingRuns) => [
+  ...new Map(runs.map((run) => [Object.values(run).join(' '), run])),
+];
+
 const distinct = (accounts: AccountStarts) => [
   ...new Map(accounts.map((account) => [account.bankAccountId, account])).values(),
 ];
@@ -145,9 +175,13 @@ const SENTENCES = {
   'no-balance': 'No balance known for',
 } as const;
 
-function wordsAround(why: Uncompared): [before: string, after?: string] {
-  if (typeof why === 'string') return [SENTENCES[why]];
-  return [SENTENCES.failed, 'missingDays' in why ? `. ${why.missingDays}` : `, ${why.missingRate}`];
+function wordsAround(why: Uncompared, names: Names): {before: string; after?: ReactNode} {
+  if (typeof why === 'string') return {before: SENTENCES[why]};
+  if ('missingRate' in why) return {before: SENTENCES.failed, after: why.missingRate};
+  return {
+    before: SENTENCES.failed,
+    after: <CoverNote names={names} {...why} />,
+  };
 }
 
 export function Comparison({
@@ -161,7 +195,7 @@ export function Comparison({
   wholePeriod,
   isDrawn = false,
   moreIsGood = false,
-  joins,
+  isBalance = false,
 }: Compared & {
   newAccounts: AccountStarts;
   currency: string | null;
@@ -170,14 +204,22 @@ export function Comparison({
   wholePeriod?: number;
   isDrawn?: boolean;
   moreIsGood?: boolean;
-  joins?: 'on';
+  isBalance?: boolean;
 }) {
   const other = choice ?? name;
   const isUnsettled =
     uncompared === 'waiting' || uncompared === 'failed' || uncompared === 'only-the-total';
-  const joined = !isUnsettled && newAccounts.length > 0 && (
-    <span className='basis-full'>
-      <NewAccounts accounts={newAccounts} names={names} />
+  const saysOwnAccounts = typeof uncompared === 'object' && 'missingDays' in uncompared;
+  const joined = !isUnsettled && !saysOwnAccounts && newAccounts.length > 0 && (
+    <span
+      className={cn(
+        'basis-full',
+        choice &&
+          newAccounts.length > 1 &&
+          '[--hit-shift:var(--spacing-below-press)] [&_button]:z-1',
+      )}
+    >
+      <CoverNote newAccounts={newAccounts} names={names} />
     </span>
   );
   const isCompared = !uncompared && compared !== null && through !== null && currency !== null;
@@ -188,43 +230,52 @@ export function Comparison({
   const same = exact === 0 ? 'Same' : 'About the same';
   const more = difference > 0;
   const Trend = more ? TrendingUp : TrendingDown;
-  const [before, after] = isCompared
-    ? [[difference === 0 ? 'as' : 'than', joins].filter(Boolean).join(' ')]
-    : wordsAround(uncompared ?? 'too-little-history');
+  const {before, after = null} = isCompared
+    ? {before: `${difference === 0 ? 'as' : 'than'}${isBalance ? ' on' : ''}`}
+    : wordsAround(uncompared ?? 'too-little-history', names);
   return (
     <>
       <span
         className={cn(
-          isCompared && 'inline-flex max-w-full flex-wrap items-center gap-x-1',
+          isCompared && 'inline-flex max-w-full flex-wrap items-baseline gap-x-1',
           difference !== 0 && (more === moreIsGood ? 'text-positive' : 'text-negative'),
         )}
       >
         {isCompared && (
-          <span className='inline-flex min-w-0 items-center gap-1 [--figure-beside:--spacing(5)]'>
-            {difference !== 0 && <Trend aria-hidden className='size-3.75 shrink-0 icon-stroke' />}
+          <span className='inline-flex min-w-0 items-baseline gap-1 [--figure-beside:--spacing(5)]'>
+            {difference !== 0 && (
+              <Trend aria-hidden className='size-3.75 shrink-0 self-center icon-stroke' />
+            )}
             <b className='min-w-0 font-semibold'>
               <MoneyWords size='delta'>
                 {difference === 0
                   ? same
-                  : `${centsMoney(Math.abs(difference), currency)} ${more ? 'more' : 'less'}`}
+                  : unlessHidden(
+                      `${centsMoney(Math.abs(difference), currency)} ${more ? 'more' : 'less'}`,
+                      more ? 'More' : 'Less',
+                    )}
               </MoneyWords>
             </b>
           </span>
         )}{' '}
         <span className='text-ink-quiet'>
           {before} {other}
-          {after}
         </span>
       </span>{' '}
-      {isCompared && (
-        <span className='inline-flex items-center gap-1.5'>
-          {isDrawn && <i aria-hidden className='w-4.25 border-t-2 border-dashed border-usual' />}
+      {after && <span>{after}</span>}
+      {isCompared && !isBalance && (isDrawn || !areAmountsHidden()) && (
+        <span className='inline-flex items-baseline gap-1.5'>
+          {isDrawn && (
+            <i aria-hidden className='w-4.25 self-center border-t-2 border-dashed border-usual' />
+          )}
           <span>
-            <MoneyWords size='delta'>{`${title} ${centsMoney(compared, currency)}`}</MoneyWords>
+            <MoneyWords size='delta'>
+              {unlessHidden(`${title} ${centsMoney(compared, currency)}`, title)}
+            </MoneyWords>
           </span>
         </span>
       )}
-      {uncompared === 'waiting' && <WordBone className='w-26' />} {joined}
+      {!isBalance && uncompared === 'waiting' && <WordBone className='w-26' />} {joined}
     </>
   );
 }

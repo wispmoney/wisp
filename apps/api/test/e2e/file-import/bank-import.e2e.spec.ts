@@ -593,7 +593,7 @@ describe('Bank imports', () => {
 			status: 422,
 			code: 'layout_unknown',
 			message:
-				"This file's layout isn't known yet. Try another export format from your bank, such as CAMT.053 or MT940. Nothing was imported.",
+				'This file is new to Wisp. Try another export format from your bank, such as CAMT.053 or MT940. Nothing was imported.',
 			file: 2,
 		},
 		{
@@ -637,7 +637,7 @@ describe('Bank imports', () => {
 			status: 422,
 			code: 'parse_failed',
 			message:
-				"This file couldn't be read. It may be incomplete or protected with a password. Download it again from your bank. Nothing was imported.",
+				"Couldn't read this file. It may be incomplete or protected with a password. Download it again from your bank. Nothing was imported.",
 			file: 1,
 		},
 		{

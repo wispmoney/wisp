@@ -1,7 +1,8 @@
 import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
 import {expect, test, transactionDetails, transactionList} from '../../fixtures';
-import {boxOf, pageScroller} from '../../utils/layout';
+import {atTextSize, boxOf, linesOf, pageScroller} from '../../utils/layout';
+import {chooseCategory} from '../../utils/transaction-details';
 
 type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
@@ -61,6 +62,7 @@ test('links the other side of an exchange both ways', async ({page, bankData}) =
   await expect(details.root.getByText('In totals', {exact: true})).toHaveCount(0);
   await expect(details.inTotals).toHaveCount(0);
   await expect(details.otherSide).toHaveText('Other sideDollars · +$92.00');
+  await expect(details.otherSide.locator('bdi')).toHaveText('Dollars');
   const scroller = pageScroller(page);
   await expect(transactionList(page).rows.first()).toBeVisible();
   await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
@@ -68,12 +70,56 @@ test('links the other side of an exchange both ways', async ({page, bankData}) =
   expect(listTop).toBeGreaterThan(0);
   await details.otherSide.click();
 
-  await expect(page).toHaveURL(new RegExp(`transactionId=${incoming}`));
+  await expect(page).toHaveURL(new RegExp(`open=transaction.${incoming}`));
   await expect(details.amount).toContainText('92');
   expect(await scroller.evaluate((element) => element.scrollTop)).toBe(listTop);
   await expect(details.otherSide).toHaveText('Other sideTravel · -€80.00');
   await details.otherSide.click();
   await expect(page).toHaveURL(new RegExp(`transactionId=${outgoing}`));
+});
+
+for (const text of [150, 200])
+  test(`at ${text}% text, no line of an exchange starts with the dot between two facts`, async ({
+    page,
+    bankData,
+  }) => {
+    const {outgoing} = await createExchanges(bankData);
+    await page.goto(`/transactions?transactionId=${outgoing}`);
+    const details = transactionDetails(page);
+    await expect(details.facts).toContainText('16 Aug 2026');
+    await expect(details.otherSide).toHaveText('Other sideDollars · +$92.00');
+    const starts: string[] = [];
+    await atTextSize(page, text, async () => {
+      for (const width of [250, 270, 290, 310, 330, 350, 370, 390]) {
+        await page.setViewportSize({width, height: 844});
+        for (const line of [details.facts, details.otherSide])
+          starts.push(...(await linesOf(line)).map((words) => words[0]));
+      }
+    });
+    expect(starts).not.toContain('·');
+  });
+
+test('an exchange whose category was set by hand shows it, and the category can be changed', async ({
+  page,
+  bankData,
+}) => {
+  const {bankAccounts} = await bankData({
+    accounts: [
+      {
+        transactions: [
+          {...exchangeLeg('-80.00', '2026-08-16'), category: 'TRAVEL', categorySource: 'MANUAL'},
+        ],
+      },
+      {currency: 'USD', transactions: [exchangeLeg('92.00', '2026-08-16', 'USD')]},
+    ],
+  });
+  await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
+  const details = transactionDetails(page);
+  await expect(details.field('Type')).toContainText('Currency exchange');
+  await expect(details.category).toHaveText('CategoryTravel');
+  await chooseCategory(page, 'Services');
+  await details.update.click();
+  await expect(details.category).toContainText('Services');
 });
 
 test('says when the other side is not matched', async ({page, bankData}) => {

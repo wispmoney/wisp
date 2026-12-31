@@ -30,5 +30,5 @@ test('the old-browser message names the same supported browsers', () => {
     path.resolve(import.meta.dirname, '../../public/browser-check.js'),
     'utf8',
   );
-  expect(script).toContain(`Supported browsers are ${SUPPORTED_BROWSERS}.`);
+  expect(script).toContain(`Update it, or use one of these: ${SUPPORTED_BROWSERS}.`);
 });

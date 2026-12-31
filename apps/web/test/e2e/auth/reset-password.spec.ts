@@ -7,7 +7,7 @@ import {
   expect,
   home,
   loginForm,
-  profileSettings,
+  preferencesSettings,
   sidebar,
   test,
 } from '../../fixtures';
@@ -88,21 +88,19 @@ test.describe('Password Reset', () => {
       await expectVerifyForm(page);
 
       await resetPassword(page).setNewPassword(OTHER_PASSWORD);
-      await expect(page.getByRole('heading', {name: 'Password reset successful'})).toBeFocused();
+      await expect(page.getByRole('heading', {name: 'Your password was changed'})).toBeFocused();
       await expect(
-        page.getByText(
-          'Every device was logged out, and your access tokens no longer work. Log in with your new password.',
-        ),
+        page.getByText('Every device was logged out, and your access tokens stopped working.'),
       ).toBeVisible();
 
-      await page.getByRole('link', {name: 'Go to log in'}).click();
+      await page.getByRole('link', {name: 'Log in'}).click();
       await expect(page).toHaveURL('/login');
       await expect(loginForm(page).email).toBeVisible();
       await loginForm(page).logIn(account.email, OTHER_PASSWORD);
       await home(page).arrived();
       await sidebar(page).settings.click();
-      await expect(page).toHaveURL(/\/settings\/profile$/);
-      await expect(profileSettings(page).email).toBeVisible();
+      await expect(page).toHaveURL(/\/settings\/preferences$/);
+      await expect(preferencesSettings(page).timeZone).toBeVisible();
     });
   });
 
@@ -115,8 +113,8 @@ test.describe('Password Reset', () => {
       await home(page).arrived();
       expect(page.url()).not.toContain('/reset-password');
       await sidebar(page).settings.click();
-      await expect(page).toHaveURL(/\/settings\/profile$/);
-      await expect(profileSettings(page).email).toBeVisible();
+      await expect(page).toHaveURL(/\/settings\/preferences$/);
+      await expect(preferencesSettings(page).timeZone).toBeVisible();
     });
   });
 
@@ -171,7 +169,10 @@ test.describe('Password Reset', () => {
       const url = '**/auth/reset-password/request';
       await rateLimited(page, url, {times: 1});
       await resend.press('Enter');
-      await expectSaidOnce(page, failureAtButton(page, 'Too many requests. Wait 30 seconds.'));
+      await expectSaidOnce(
+        page,
+        failureAtButton(page, 'Too many requests. Try again in 30 seconds.'),
+      );
       await loseConnection(page, url, {times: 1});
       await resend.press('Enter');
       await expectSaidOnce(page, failureAtButton(page, "Couldn't send the link. Try again."));
@@ -219,10 +220,12 @@ test.describe('Password Reset', () => {
       await expectVerifyForm(page);
 
       await resetPassword(page).setNewPassword('');
-      await expect(page.getByText('Required')).toBeVisible();
+      await expect(page.getByText('Enter your new password.')).toBeVisible();
 
       await resetPassword(page).setNewPassword('123');
-      await expect(page.getByText('Too short. Must be at least 8 characters.')).toBeVisible();
+      await expect(
+        page.getByRole('alert').filter({hasText: 'Use at least 8 characters.'}),
+      ).toBeVisible();
     });
   });
 
@@ -241,9 +244,6 @@ test.describe('Password Reset', () => {
       await resetPassword(page).setNewPassword(OTHER_PASSWORD);
       await expect(
         page.getByRole('heading', {name: "This link doesn't work or has expired"}),
-      ).toBeVisible();
-      await expect(
-        page.getByText('Ask for a new password reset link to choose another password.'),
       ).toBeVisible();
       await page.getByRole('link', {name: 'Request a new link'}).click();
       await expectRequestForm(page);

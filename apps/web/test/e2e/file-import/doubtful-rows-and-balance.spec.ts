@@ -21,10 +21,23 @@ import {
   statementImport,
   test,
 } from '../../fixtures';
-import {errorReply, holdRequests, mockBankConnections, rateLimited} from '../../utils/api-mocks';
+import {
+  errorReply,
+  holdRequests,
+  loseReplies,
+  mockBankConnections,
+  rateLimited,
+} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
 import {TODAY, importSummary, mockFileImport} from '../../utils/file-import';
-import {animationsSettled, boxOf, expectTheme, setTextSize, storeTheme} from '../../utils/layout';
+import {
+  allOf,
+  animationsSettled,
+  boxOf,
+  expectTheme,
+  setTextSize,
+  storeTheme,
+} from '../../utils/layout';
 import {
   EXAMPLE_IBAN,
   OTHER_IBAN,
@@ -162,12 +175,12 @@ test.describe('possible duplicates and balances', () => {
     await expect(review.inFile).toContainText('1 Oct');
     await expect(page.getByText(SYNCED_LINE)).toBeVisible();
     await expect(page.getByRole('radiogroup')).toHaveAccessibleName(
-      'Which payment is Example Grocer?',
+      'Which transaction is Example Grocer?',
     );
     await expect(review.matches).toHaveCount(2);
-    for (const match of await review.matches.all()) await expect(match).not.toBeChecked();
+    for (const match of await allOf(review.matches)) await expect(match).not.toBeChecked();
     await expect(review.match('Example Grocer Outlet')).toHaveAccessibleDescription(
-      /[-−]€23\.40 · 3 Oct · 2 days later/,
+      /[-−]€23\.40\s· 3 Oct\s· 2 days later/,
     );
     await expect(review.previous).toBeDisabled();
     await expect(review.same).toBeDisabled();
@@ -194,7 +207,7 @@ test.describe('possible duplicates and balances', () => {
     await expect(review.place).toHaveText('2 of 2');
     await expect(review.onlyMatch).toContainText('Example Refund');
     await expect(review.onlyMatch).toContainText('€12.00');
-    await expect(review.onlyMatch).toContainText(/2 Oct · same day$/);
+    await expect(review.onlyMatch).toContainText(/2 Oct\s· same day$/);
     await expect(review.matches).toHaveCount(0);
     await expect(review.same).toBeEnabled();
 
@@ -235,13 +248,13 @@ test.describe('possible duplicates and balances', () => {
     await expect(review.saving).toHaveAccessibleDescription(
       'Check your answers before you save them.',
     );
-    await expect(review.answers).toHaveText([/Added separately$/, /Added separately$/]);
+    await expect(review.answers).toHaveText([/Add separately$/, /Add separately$/]);
 
     await review.answers.first().getByRole('button').click();
     await expect(review.place).toHaveText('1 of 2');
     await review.match('Example Grocer Outlet').click();
     await review.same.click();
-    await expect(review.answers).toHaveText([/Already in Wisp$/, /Added separately$/]);
+    await expect(review.answers).toHaveText([/Already in Wisp$/, /Add separately$/]);
     await expect(review.save).toHaveAccessibleName('Save 2 answers');
     expect(resolves).toEqual([]);
 
@@ -268,8 +281,8 @@ test.describe('possible duplicates and balances', () => {
       await expect(review.matchesFold).toHaveAttribute('aria-expanded', 'false');
       await review.matchesFold.click();
       await expect(review.decided).toHaveText([
-        /^Example Grocer1 Oct · Matched to Example Grocer Outlet on 3 Oct-€23.40$/,
-        /^Example Refund2 Oct · Kept as its own transaction€12.00$/,
+        /^Example Grocer1 Oct\s· Matched to Example Grocer Outlet on 3 Oct-€23.40$/,
+        /^Example Refund2 Oct\s· Kept as its own transaction€12.00$/,
       ]);
     };
     await expectMatches();
@@ -308,8 +321,8 @@ test.describe('possible duplicates and balances', () => {
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await expect(review.answers).toHaveText([
       /^Example Refund.*Not saved$/,
-      /Added separately$/,
-      /Added separately$/,
+      /Add separately$/,
+      /Add separately$/,
     ]);
 
     await review.save.click();
@@ -422,9 +435,7 @@ test.describe('possible duplicates and balances', () => {
     await expect(accounts.account(ACCOUNT)).toContainText('€1,250.40');
     await accounts.account(ACCOUNT).click();
     await expect(accounts.panel).toContainText('€1,250.40');
-    await expect(
-      accounts.panel.getByRole('button', {name: `Edit balance of ${ACCOUNT}`}),
-    ).toBeVisible();
+    await expect(accounts.edit('Balance')).toContainText(/Entered \d/);
   });
 
   test('an amount that is no balance is refused under the field, which stays ready to correct', async ({
@@ -480,11 +491,50 @@ test.describe('possible duplicates and balances', () => {
       body: {statusCode: 500, message: 'Internal server error'},
     });
     await save.click();
-    await expect(field).toHaveAccessibleDescription("Couldn't save the balance. Try again.");
+    await expect(field).toHaveAccessibleDescription(
+      "Couldn't confirm it. Check it before you try again.",
+    );
     await expect(save).toHaveAccessibleName('Try again');
     await expect(save).toBeFocused();
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await page.unroute(balance);
+    await save.click();
+    await expect(save).toHaveAccessibleName('Saved');
+  });
+
+  async function loseBalanceAnswer(page: Page, {arrives}: {arrives: boolean}) {
+    const {prompt, field} = await importWithoutBalance(page);
+    const save = prompt.getByRole('button');
+    const lost = await loseReplies(page, `${API_URL}/bank-connections/*/accounts/*/balance`, {
+      arrives,
+      times: 1,
+    });
+    await field.fill('1250,4');
+    await save.click();
+    await expect.poll(() => lost.length).toBe(1);
+    return {field, save};
+  }
+
+  test('a balance whose save got no answer shows as saved once the account has it', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const {field, save} = await loseBalanceAnswer(page, {arrives: true});
+    await expect(save).toHaveAccessibleName('Saved');
+    await expect(field).toHaveValue('1250,4');
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
+  });
+
+  test('a balance whose save got no answer is to be checked, and can be tried again, while the account has none', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const {field, save} = await loseBalanceAnswer(page, {arrives: false});
+    await expect(field).toHaveAccessibleDescription(
+      "Couldn't confirm it. Check it before you try again.",
+    );
+    await expect(save).toHaveAccessibleName('Try again');
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await save.click();
     await expect(save).toHaveAccessibleName('Saved');
   });
@@ -495,7 +545,7 @@ test.describe('possible duplicates and balances', () => {
   }) => {
     const {files} = await importWithoutBalance(page);
     const reminder = files.reminder;
-    const day = files.sheet.getByRole('button', {name: /^Day of the month/});
+    const day = files.reminderDay;
     await expect(reminder).not.toBeChecked();
     await expect(reminder).toHaveAccessibleDescription('By email, off');
     await expect(day).toBeHidden();
@@ -514,16 +564,15 @@ test.describe('possible duplicates and balances', () => {
     await reminder.click();
     await expect(reminder).toBeChecked();
     await expect(reminder).toHaveAccessibleDescription(/^Next email on \d+ [A-Z][a-z]+$/);
-    await expect(day).toHaveAccessibleName('Day of the month Day 1');
-    await day.click();
-    await page.getByRole('menuitemradio', {name: 'Day 17', exact: true}).click();
+    await expect(day).toHaveAccessibleName('Send on the 1st');
+    await files.pickReminderDay('17th');
     await expect(reminder).toHaveAccessibleDescription(/^Next email on 17 /);
-    await expect(day).toHaveAccessibleName('Day of the month Day 17');
+    await expect(day).toHaveAccessibleName('Send on the 17th');
     expect((await boxOf(files.done)).y).toBeCloseTo(doneAt.y, 0);
 
     await page.reload();
     await expect(reminder).toBeChecked();
-    await expect(day).toHaveAccessibleName('Day of the month Day 17');
+    await expect(day).toHaveAccessibleName('Send on the 17th');
     await reminder.click();
     await expect(reminder).toHaveAccessibleDescription('By email, off');
     await expect(day).toBeHidden();
@@ -577,7 +626,7 @@ test.describe('a row a later bank sync sent too, against a mocked API', () => {
     await expect(page.getByRole('heading', {name: 'Your bank also sent'})).toBeVisible();
     await expect(review.separate).toHaveText("No, it's another one");
     await review.separate.click();
-    await expect(review.answers).toHaveText([/Kept both$/]);
+    await expect(review.answers).toHaveText([/Keep both$/]);
     await page.goBack();
     await review.same.click();
     await review.save.click();
@@ -674,7 +723,7 @@ test.describe('a row a later bank sync sent too, against a mocked API', () => {
     await page.goto('/settings/data');
     await page
       .getByRole('region', {name: 'Imports'})
-      .getByRole('button', {name: /files? ·/})
+      .getByRole('button', {name: /files?\s·/})
       .click();
     const {done} = statementImport(page);
     const pageLength = async () => {

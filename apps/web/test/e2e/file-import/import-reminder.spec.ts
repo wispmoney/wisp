@@ -97,7 +97,7 @@ test.describe('the monthly reminder on an import, against a mocked API', () => {
     await mockFileImport(page, {imports: [summary]});
     await page.goto(`/add-data?step=summary&import=${summary.id}`);
     const files = statementImport(page);
-    const day = files.sheet.getByRole('button', {name: /^Day of the month/});
+    const day = files.reminderDay;
     await expect(files.reminder).not.toBeChecked();
     await expect(files.reminder).toHaveAccessibleDescription('By email, on for 1 of 2 accounts');
     await expect(day).toBeHidden();
@@ -107,8 +107,8 @@ test.describe('the monthly reminder on an import, against a mocked API', () => {
     await expect(files.reminder).toHaveAccessibleDescription('Next email on 5 December');
     expect(saves).toEqual([{id: OTHER_FILE_ACCOUNT_ID, day: 5}]);
 
-    await day.click();
-    await page.getByRole('menuitemradio', {name: 'Day 17', exact: true}).click();
+    await expect(day).toHaveAccessibleName('Send on the 5th');
+    await files.pickReminderDay('17th');
     await expect(files.reminder).toHaveAccessibleDescription('Next email on 17 December');
     await files.reminder.click();
     await expect(files.reminder).toHaveAccessibleDescription('By email, off');
@@ -137,8 +137,8 @@ test.describe('the monthly reminder on an import, against a mocked API', () => {
     await setTextSize(page, '150%');
     await page.goto(`/add-data?step=summary&import=${summary.id}`);
     const files = statementImport(page);
-    const day = files.sheet.getByRole('button', {name: /^Day of the month/});
-    await expect(day).toHaveAccessibleName(/Different days$/);
+    const day = files.reminderDay;
+    await expect(day).toHaveAccessibleName('Send on different days');
     await expect(files.reminder).toHaveAccessibleDescription('Next email on 5 December');
     await animationsSettled(files.sheet);
     const accountsAt = async () => {
@@ -147,12 +147,9 @@ test.describe('the monthly reminder on an import, against a mocked API', () => {
     };
     const before = await accountsAt();
 
-    await day.click();
-    await page.getByRole('button', {name: 'Day 17', exact: true}).click();
-    await expect(files.sheet.getByRole('alert')).toContainText([
-      "Couldn't save the reminder. Try again.",
-    ]);
-    await expect(day).toHaveAccessibleName(/Day 17$/);
+    await files.pickReminderDay('17th');
+    await expect(files.alert).toContainText(["Couldn't save the reminder. Try again."]);
+    await expect(day).toHaveAccessibleName('Send on the 17th');
     await expect(files.reminder).toBeChecked();
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     expect(await accountsAt()).toBeCloseTo(before, 0);

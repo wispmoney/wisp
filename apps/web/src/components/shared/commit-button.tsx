@@ -1,6 +1,7 @@
-import type {ReactNode} from 'react';
+import type {ComponentProps, ReactNode} from 'react';
 
 import {Button} from '@/components/core/button';
+import {FailureAboveButton, type FailureInPlace} from '@/components/core/gives-way';
 import {useIsOnline} from '@/hooks/use-connection';
 import {cn} from '@/utils/cn';
 import {offlineReason} from '@/utils/offline-reason';
@@ -10,7 +11,7 @@ const CONNECT_TO = {
   check: 'check whether this change was saved',
   send: 'send the link',
   export: 'export your data',
-  delete: 'delete your account',
+  delete: 'delete your Wisp account',
   create: 'create an access token',
 } as const;
 
@@ -20,11 +21,14 @@ export function CommitButton({
   busy,
   busyLabel = 'Saving…',
   disabled = false,
+  locked,
   status,
   failure,
   negative = false,
   type,
+  form,
   className,
+  other,
   onClick,
 }: {
   children: ReactNode;
@@ -32,11 +36,14 @@ export function CommitButton({
   busy: boolean;
   busyLabel?: string;
   disabled?: boolean;
+  locked?: boolean;
   status?: string | null;
   failure: string | null;
   negative?: boolean;
   type?: 'submit';
+  form?: string;
   className?: string;
+  other?: {label: string; onSelect: () => void};
   onClick?: () => void;
 }) {
   const offline = !useIsOnline() && !busy;
@@ -45,19 +52,26 @@ export function CommitButton({
     return busy ? (status ?? busyLabel) : null;
   };
   return (
-    <div className={cn('@container relative w-full', className)}>
+    <div className={cn('@container relative grid w-full grid-cols-1 gap-2', className)}>
       <Button
         type={type}
+        form={form}
         variant={negative ? 'negative' : 'primary'}
         labelLook='long'
         whyOff={offline ? offlineReason(action) : undefined}
         busy={busy}
         busyLabel={busyLabel}
         disabled={disabled}
+        locked={locked}
         onClick={onClick}
       >
         {children}
       </Button>
+      {other && (
+        <Button variant='quiet' labelLook='long' onClick={other.onSelect}>
+          {other.label}
+        </Button>
+      )}
       <p role='status' className='sr-only'>
         {announced()}
       </p>
@@ -66,6 +80,25 @@ export function CommitButton({
           {failure}
         </p>
       )}
+    </div>
+  );
+}
+
+export function CommitUnderFailure({
+  failure,
+  again = 'Try again',
+  children,
+  ...button
+}: Omit<ComponentProps<typeof CommitButton>, 'failure'> & {
+  failure: FailureInPlace;
+  again?: string;
+}) {
+  return (
+    <div className='grid w-full grid-cols-1 gap-2'>
+      <FailureAboveButton failure={failure} />
+      <CommitButton failure={null} {...button}>
+        {failure.text === undefined ? children : again}
+      </CommitButton>
     </div>
   );
 }

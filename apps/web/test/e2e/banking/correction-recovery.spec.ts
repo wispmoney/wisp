@@ -35,8 +35,8 @@ test.use({serviceWorkers: 'block', viewport: {width: 1280, height: 900}});
 
 const MINUTE = 60_000;
 const NO_LONGER_UNDOABLE = "This change can't be undone any more.";
-const UNCONFIRMED = "Can't reach Wisp to check whether the change was saved.";
-const UNCONFIRMED_IN_CATEGORIZE = "Couldn't confirm whether the change was saved";
+const UNCONFIRMED = "Couldn't confirm the change was saved.";
+const UNCONFIRMED_IN_CATEGORIZE = "Couldn't confirm the change was saved";
 const BEFORE = [UNCATEGORIZED, UNCATEGORIZED];
 
 const sendAgain = (page: Page, request: Request) =>
@@ -76,8 +76,8 @@ test('while Wisp cannot confirm a lost correction it only offers to check again,
   await loseConnection(page, correctionUrl(ids[0]), {when: () => failing});
   const lost = await loseReplies(page, correctionUrl(ids[0]), {times: 1});
   await loseConnection(page, '**/health', {when: () => !wispAnswers});
-  const alert = details.root.getByRole('alert');
-  const check = details.button("Couldn't confirm · Check again");
+  const alert = details.alert;
+  const check = details.button('Check again');
   await details.button('Update 2 transactions').click();
   await expect(alert).toHaveText(UNCONFIRMED);
   expect(await countAfterToasts(page, alert)).toBe(1);
@@ -127,7 +127,7 @@ test('while a lost correction is unconfirmed its ticked rows stay as sent, so th
   const {ids, details} = await reviewWithSecondTicked(page, bankData);
   await loseReplies(page, correctionUrl(ids[0]), {times: 2});
   await details.button('Update 2 transactions').click();
-  const check = details.button("Couldn't confirm · Check again");
+  const check = details.button('Check again');
   await expect(check).toBeVisible();
   const similar = details.similar.getByRole('checkbox', {name: /-€8\.10/});
   const {x, y, height} = await boxOf(similar);
@@ -153,7 +153,7 @@ test('a correction found saved after a newer one took its Undo says how many tra
   const {ids, details} = await reviewWithSecondTicked(page, bankData);
   await loseReplies(page, correctionUrl(ids[0]), {times: 2});
   await details.button('Update 2 transactions').click();
-  const check = details.button("Couldn't confirm · Check again");
+  const check = details.button('Check again');
   await expect(check).toBeVisible();
   const newer = await page.request.patch(`${API_URL}/bank-transactions/${ids[3]}/category`, {
     headers: APP_ORIGIN_HEADERS,
@@ -219,7 +219,7 @@ test('Undo goes an hour after the change was saved, also when Wisp confirmed it 
   await loseConnection(page, correctionUrl(first), {when: () => failing});
   await loseReplies(page, correctionUrl(first), {times: 1});
   await details.update.click();
-  const check = details.button("Couldn't confirm · Check again");
+  const check = details.button('Check again');
   await expect(check).toBeVisible();
   await skipClock(page, 30 * MINUTE);
   failing = false;
@@ -268,7 +268,7 @@ test('in Categorize, leaving an unconfirmed save says so, and the merchant can b
   await expect(walk.merchant('Example Bakery')).toBeVisible();
   await walk.category('Groceries').click();
   await expect(walk.root.getByRole('alert')).toHaveText(
-    "Couldn't confirm whether the change was saved. Try again.",
+    "Couldn't confirm the change was saved. Try again.",
   );
   await walk.skip.click();
   await expect(walk.merchant('Example Hardware')).toBeVisible();

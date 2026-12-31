@@ -3,6 +3,7 @@ import {useCallback, useEffect, useRef} from 'react';
 
 import {canTakeFocusBack, isShown} from '@/utils/is-shown';
 import {entryKey} from '@/utils/page-scroller';
+import {untilMovedOn} from '@/utils/return-focus';
 
 export type Opener = {currentTarget: EventTarget | null};
 type Remembered = {name: string; nth: number};
@@ -11,7 +12,11 @@ type Move = {fromLocation?: ParsedLocation; toLocation: ParsedLocation};
 const WAIT_MS = 3000;
 const PRESSED = 'button, a[href]';
 const nameOf = (element: Element) =>
-  (element.getAttribute('aria-label') ?? element.textContent).trim();
+  (
+    element.getAttribute('data-returns-as') ??
+    element.getAttribute('aria-label') ??
+    element.textContent
+  ).trim();
 const namedAlike = (name: string) =>
   [...document.querySelectorAll<HTMLElement>(PRESSED)].filter(
     (element) => isShown(element) && nameOf(element) === name,
@@ -61,24 +66,19 @@ export function useReturnFocus(fallback: string, returnsToOpener: (move: Move) =
 function focusOnceShown({name, nth}: Remembered, fallback: string) {
   const attempt = (isLast: boolean) => {
     const alike = namedAlike(name);
-    const target = alike[nth] ?? (isLast ? (alike[0] ?? namedAlike(fallback)[0]) : undefined);
+    const instead = () =>
+      alike[0] ??
+      namedAlike(fallback)[0] ??
+      document.querySelector<HTMLElement>('main [data-return-fallback]');
+    const target = alike[nth] ?? (isLast ? instead() : undefined);
     target?.focus({preventScroll: true});
-    return target !== undefined;
+    return Boolean(target);
   };
   if (attempt(false)) return undefined;
-  const observer = new MutationObserver(() => attempt(false) && stop());
   const timer = window.setTimeout(() => {
     attempt(true);
     stop();
   }, WAIT_MS);
-  const stop = () => {
-    window.clearTimeout(timer);
-    observer.disconnect();
-    document.removeEventListener('focusin', stop);
-    document.removeEventListener('pointerdown', stop);
-  };
-  observer.observe(document.body, {childList: true, subtree: true});
-  document.addEventListener('focusin', stop);
-  document.addEventListener('pointerdown', stop);
+  const stop = untilMovedOn(() => attempt(false), {onStop: () => window.clearTimeout(timer)});
   return stop;
 }

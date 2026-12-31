@@ -11,8 +11,10 @@ import {
 } from '../../fixtures';
 import {resetLinkFor} from '../../utils/access-pages';
 import {holdRequests, loseConnection, rateLimited, worstCaseReply} from '../../utils/api-mocks';
+import {LONG_EMAIL, expectLongEmailFits} from '../../utils/broken-words';
 import {EmailUtils} from '../../utils/email-utils';
 import {
+  allOf,
   animationsSettled,
   boxOf,
   expectLoaded,
@@ -63,7 +65,7 @@ const PAGES: [name: string, open: Open, controlsBesideAt?: number[]][] = [
   ['Check your email', (page) => requestReset(page, EmailUtils.uniqueAddress())],
   ['Choose a new password', (page) => page.goto(RESET_LINK)],
   [
-    'Password reset successful',
+    'Your password was changed',
     async (page, request) => {
       const {email} = await createVerifiedAccount(request);
       await requestReset(page, email);
@@ -85,6 +87,21 @@ const PAGES: [name: string, open: Open, controlsBesideAt?: number[]][] = [
   ],
   ["This link doesn't work", (page) => page.goto('/reminder-off')],
 ];
+const PAGES_WITH_ADDRESS: [where: string, name: string, open: (page: Page) => Promise<unknown>][] =
+  [
+    [
+      'where a code is asked for',
+      'Check your email',
+      (page) => page.goto(withSearchParams('/verify-email', {email: LONG_EMAIL, code: '123456'})),
+    ],
+    ['after asking for a reset link', 'Check your email', (page) => requestReset(page, LONG_EMAIL)],
+    [
+      'above a new password',
+      'Choose a new password',
+      (page) =>
+        page.goto(withSearchParams('/reset-password', {token: UNKNOWN_TOKEN, email: LONG_EMAIL})),
+    ],
+  ];
 const FIRST_CONTROL = '.step-body :is([data-field], button, a)';
 
 const wordsAlone = (page: Page) =>
@@ -118,7 +135,7 @@ async function formPlaces(page: Page) {
   await animationsSettled(page.locator('main'));
   const parts = [
     page.locator('h1'),
-    ...(await form.locator('[data-field]').all()),
+    ...(await allOf(form.locator('[data-field]'))),
     form.locator('button[type=submit]'),
     page.locator('.page-lines').last(),
   ];
@@ -133,6 +150,16 @@ async function formPlaces(page: Page) {
 test.describe('Pages for people who are not logged in', () => {
   // Playwright: page.route never sees what a service worker serves.
   test.use({serviceWorkers: 'block'});
+
+  for (const [where, name, open] of PAGES_WITH_ADDRESS)
+    test(`at 320px a long email address ${where} stays inside the page and breaks before its domain`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width: 320, height: HEIGHT});
+      await open(page);
+      await settled(page, name);
+      await expectLongEmailFits(page, page.locator('main'));
+    });
 
   test('every title and first control starts at one height, with no word alone and Help in the top row', async ({
     page,
@@ -287,7 +314,7 @@ test.describe('Pages for people who are not logged in', () => {
       const signUp = signupForm(page);
       const signUpAtRest = await formPlaces(page);
       await signUp.signUp({email: EMAIL, password: '123'});
-      await expect(page.getByText('Too short. Must be at least 8 characters.')).toBeVisible();
+      await expect(page.getByText('Use at least 8 characters.')).toBeVisible();
       expect(layoutShifts(signUpAtRest, await formPlaces(page))).toEqual([]);
       await signUp.signUp({email: 'someone@yopmail.com'});
       await expect(page.getByText("That's a disposable address.")).toBeVisible();
@@ -313,9 +340,9 @@ test.describe('Pages for people who are not logged in', () => {
     const {email, password, submit} = loginForm(page);
     const [, , , atRest] = await formPlaces(page);
     await loginForm(page).submitWith(EMAIL, '123');
-    const problem = page.getByRole('alert').filter({hasText: 'Too short.'});
+    const problem = page.getByRole('alert').filter({hasText: 'Use at least 8 characters.'});
     await expect(problem).toBeVisible();
-    await expect(password).toHaveAccessibleDescription('Too short. Must be at least 8 characters.');
+    await expect(password).toHaveAccessibleDescription('Use at least 8 characters.');
     await expectLoaded(page);
     expect((await boxOf(problem)).y).toBeGreaterThan((await boxOf(password)).y);
     expect((await boxOf(submit)).y).toBeGreaterThan(atRest.top);
@@ -343,18 +370,9 @@ test.describe('Pages for people who are not logged in', () => {
     await setTextSize(page, '150%');
     await page.goto('/signup');
     const form = signupForm(page);
-    const {email, password, submit} = form;
+    const {email} = form;
     const atRest = await formPlaces(page);
-    await form.signUp({email: 'someone@yopmail.com', password: '123'});
-    const short = page.getByText('Too short. Must be at least 8 characters.');
-    await expect(short).toBeVisible();
-    const tooShort = await formPlaces(page);
-    expect(tooShort[2].top).toBeGreaterThan(atRest[2].top);
-    await password.fill(PASSWORD);
-    await expect(short).toBeHidden();
-    expect(layoutShifts(tooShort, await formPlaces(page))).toEqual([]);
-
-    await submit.click();
+    await form.signUp({email: 'someone@yopmail.com', password: PASSWORD});
     const disposable = page.getByText("That's a disposable address.");
     await expect(disposable).toBeVisible();
     const refused = await formPlaces(page);
@@ -364,12 +382,12 @@ test.describe('Pages for people who are not logged in', () => {
     expect(layoutShifts(refused, await formPlaces(page))).toEqual([]);
   });
 
-  for (const [width, text] of [
-    [390, '100%'],
-    [1440, '100%'],
-    [320, '150%'],
-  ] satisfies [number, string][])
-    test(`a refused code keeps its room at a backup code, a new press and a second refusal, at ${width}px and ${text} text`, async ({
+  for (const {width, text, lines, takesRoom} of [
+    {width: 390, text: '100%', lines: 'one line', takesRoom: false},
+    {width: 1440, text: '100%', lines: 'one line', takesRoom: false},
+    {width: 320, text: '150%', lines: 'two lines', takesRoom: true},
+  ])
+    test(`a refused code of ${lines} keeps its room at a backup code, a new press and a second refusal, at ${width}px and ${text} text`, async ({
       page,
       request,
     }) => {
@@ -387,7 +405,9 @@ test.describe('Pages for people who are not logged in', () => {
       await expect(refused).toBeVisible();
       await expectLoaded(page);
       const refusedAt = await places();
-      expect(refusedAt[0].y).toBeGreaterThan(atRest[0].y);
+      const moved = refusedAt.map(({y}, at) => y - atRest[at].y);
+      expect(moved.map((by) => by > 0.05)).toEqual([takesRoom, takesRoom]);
+      expect(moved.filter((by) => by < -0.05)).toEqual([]);
 
       for (const kind of ['Use a backup code', 'Use your authenticator app']) {
         await page.getByRole('button', {name: kind}).click();
@@ -417,7 +437,7 @@ test.describe('Pages for people who are not logged in', () => {
   test('at 320px with large text a refused resend keeps its room at the next press and when the email is sent', async ({
     page,
   }) => {
-    await page.setViewportSize({width: 320, height: HEIGHT});
+    await page.setViewportSize({width: 320, height: 1000});
     await setTextSize(page, '150%');
     await requestReset(page, EmailUtils.uniqueAddress());
     await settled(page, 'Check your email');

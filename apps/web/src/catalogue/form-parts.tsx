@@ -20,6 +20,7 @@ import {
 import {FieldPair} from '@/components/core/field-pair';
 import {FormMessage, type FormMessageContent} from '@/components/core/form-message';
 import {
+  FailureAboveButton,
   type FailureInPlace,
   FailureWidth,
   FailureWords,
@@ -35,6 +36,7 @@ import {CountryFlag} from '@/features/banking/components/country-flag';
 import {BannerText} from '@/features/support/components/support-banner';
 import {useFailureReport} from '@/hooks/use-failure-report';
 import {HttpError, NetworkError} from '@/utils/api';
+import {currencyOptions} from '@/utils/currency-options';
 import {offlineReason} from '@/utils/offline-reason';
 
 import {Chapter, ForcedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
@@ -46,7 +48,7 @@ const answered = () => new Promise((resolve) => setTimeout(resolve, 800));
 const serverError = new HttpError(500, 'Unavailable');
 
 const WRONG_PASSWORD = AUTH_ERROR_MESSAGES.invalid_password;
-const WRONG_CODE = "That code didn't work. Enter a new one.";
+const WRONG_CODE = AUTH_ERROR_MESSAGES.two_factor_invalid;
 const WRONG_LIFETIME = 'Choose 30 days or 90 days.';
 const WRONG_AMOUNTS = 'The lowest amount is above the highest.';
 const NO_ANSWER = 'Choose what happens to the history.';
@@ -228,11 +230,16 @@ function FieldParts() {
       </Specimen>
       <Specimen state='The words of a problem, and the hidden copy that measures their width'>
         <span data-sample='failure-words' className='text-detail text-negative'>
-          <FailureWords text='Required' />
+          <FailureWords text='Fill this in.' />
         </span>
         <span data-sample='failure-width' className='relative block h-5 text-detail'>
-          <FailureWidth text='Required' />
+          <FailureWidth text='Fill this in.' />
         </span>
+      </Specimen>
+      <Specimen state='A failure above the button that failed'>
+        <div data-sample='failure-above-button'>
+          <FailureAboveButton failure={{text: SAVE_FAILED, room: [SAVE_FAILED]}} />
+        </div>
       </Specimen>
       <Specimen state='Password, its hint beside the label'>
         <div data-sample='password-hint-beside'>
@@ -253,7 +260,7 @@ function FieldParts() {
               </TextLink>
             }
             autoComplete='current-password'
-            failure={{text: 'Required'}}
+            failure={{text: 'Fill this in.'}}
           />
         </div>
       </Specimen>
@@ -279,6 +286,15 @@ function FieldParts() {
             defaultValue='example-password'
           />
         </Forced>
+      </Specimen>
+      <Specimen state='Password, filled in by the browser'>
+        <ForcedWithin data-sample='password-filled' parts='input' force='filled'>
+          <PasswordField
+            label='Password'
+            autoComplete='current-password'
+            defaultValue='example-password'
+          />
+        </ForcedWithin>
       </Specimen>
       <Specimen state='Password, refused'>
         <div data-sample='password-error'>
@@ -541,36 +557,40 @@ const LIFETIMES = [
   {value: '30', label: '30 days'},
   {value: '90', label: '90 days'},
   {value: '365', label: '1 year'},
-  {value: 'never', label: 'Until you revoke it', startsGroup: true},
+  {value: 'never', label: 'Until you delete it', startsGroup: true},
 ];
 const REMINDER_DAYS = [
   {value: '0', label: 'The same day'},
   {value: '1', label: '1 day before'},
   {value: '3', label: '3 days before'},
 ];
-const CURRENCIES = [
-  ...['EUR Euro', 'GBP British Pound'].map((label) => ({label, group: 'Your accounts'})),
-  ...[
-    'AUD Australian Dollar',
-    'CAD Canadian Dollar',
-    'CHF Swiss Franc',
-    'CZK Czech Koruna',
-    'DKK Danish Krone',
-    'HUF Hungarian Forint',
-    'JPY Japanese Yen',
-    'NOK Norwegian Krone',
-    'PLN Polish Zloty',
-    'SEK Swedish Krona',
-    'USD US Dollar',
-  ].map((label) => ({label, group: 'Other currencies'})),
-].map((currency) => ({...currency, value: currency.label.slice(0, 3)}));
+const CURRENCIES = currencyOptions({
+  options: [
+    'EUR',
+    'GBP',
+    'AUD',
+    'CAD',
+    'CHF',
+    'CZK',
+    'DKK',
+    'HUF',
+    'JPY',
+    'NOK',
+    'PLN',
+    'SEK',
+    'USD',
+    'AED',
+  ],
+  connectedCurrencies: ['EUR', 'GBP'],
+});
 const COUNTRIES = [
   {value: 'NL', label: 'Netherlands', mark: <CountryFlag code='NL' />},
   {value: 'FI', label: 'Finland', mark: <CountryFlag code='FI' />},
 ];
 const CURRENCY_SEARCH = {
   label: 'Search by code or name',
-  noMatch: 'No matching currency. Clear the search to see them all.',
+  what: 'currency',
+  help: 'Try its name or its code, such as EUR.',
 };
 const SAVE_FAILED = "Couldn't save. Try again.";
 
@@ -580,7 +600,7 @@ function ShortSelect() {
     <div data-sample='select-field'>
       <SelectField
         label='Works for'
-        hint='You can revoke it earlier.'
+        hint='You can delete it earlier.'
         value={lifetime}
         onValueChange={setLifetime}
         options={LIFETIMES}
@@ -716,7 +736,7 @@ function SelectParts() {
             value={null}
             onValueChange={nothing}
             options={[]}
-            search={{label: 'Find a bank', noMatch: '', state: {loading: 'Loading banks'}}}
+            search={{label: 'Find a bank', what: 'bank', state: {loading: 'Loading banks'}}}
           />
         </div>
       </Specimen>
@@ -730,7 +750,7 @@ function SelectParts() {
             options={[]}
             search={{
               label: 'Find a bank',
-              noMatch: '',
+              what: 'bank',
               state: {
                 failed: "Couldn't load the banks",
                 failure: {error: serverError, retry: answered},
@@ -749,7 +769,7 @@ function SelectParts() {
             options={[]}
             search={{
               label: 'Find a bank',
-              noMatch: '',
+              what: 'bank',
               state: {
                 failed: "Couldn't load the banks",
                 failure: {error: new NetworkError(), retry: answered},
@@ -768,8 +788,8 @@ function SelectParts() {
             options={[]}
             search={{
               label: 'Find a tag',
-              noMatch: 'No matching tags.',
-              empty: 'No other tags yet.',
+              what: 'tag',
+              empty: 'No other tags yet',
             }}
           />
         </div>
@@ -832,7 +852,7 @@ function SelectParts() {
             value='NL'
             onValueChange={nothing}
             options={COUNTRIES}
-            search={{label: 'Search countries', noMatch: (name) => `No country called "${name}"`}}
+            search={{label: 'Search countries', what: 'country'}}
           />
         </div>
       </Specimen>
@@ -869,11 +889,12 @@ function TextSelect() {
   );
 }
 
+const REREAD_FAILED = "Couldn't read your file again. Try again.";
 const REMOVAL: ChoiceRow<'keep' | 'delete'>[] = [
   {
     value: 'keep',
     title: 'Keep accounts and history',
-    detail: 'Syncing stops. You can add statement files.',
+    detail: 'Syncing stops. You can add statements.',
   },
   {
     value: 'delete',
@@ -925,6 +946,21 @@ function ChoiceParts() {
           />
         </div>
       </Specimen>
+      <Specimen state='A line of help'>
+        <div data-sample='choice-rows-hint'>
+          <ChoiceRows
+            label='Is 03/04/2026 3 April or 4 March?'
+            rows={[
+              {value: 'month', title: '3 April 2026'},
+              {value: 'salary', title: '4 March 2026'},
+            ]}
+            value={plain}
+            onValueChange={setPlain}
+            hint="If you're not sure, check your bank's statement."
+            failure={{text: undefined, room: [REREAD_FAILED]}}
+          />
+        </div>
+      </Specimen>
       <Specimen state='With a mark, long text'>
         <div data-sample='choice-rows-mark'>
           <ChoiceRows label='Account' rows={ACCOUNTS} value={account} onValueChange={setAccount} />
@@ -953,6 +989,17 @@ function ChoiceParts() {
             rows={REMOVAL}
             value='delete'
             busy
+            onValueChange={nothing}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='Until its accounts are read'>
+        <div data-sample='choice-rows-locked'>
+          <ChoiceRows
+            label='Accounts, being read'
+            rows={REMOVAL}
+            value='keep'
+            locked
             onValueChange={nothing}
           />
         </div>
@@ -1031,7 +1078,7 @@ function MessageParts() {
           <FormMessage
             message={{
               kind: 'failure',
-              title: "This link doesn't work anymore",
+              title: "This link doesn't work any more",
               text: 'It works for one hour. Ask for a new one.',
               action: <Button variant='text'>Send a new link</Button>,
             }}
@@ -1201,7 +1248,7 @@ function FailingSheet({title, sample, error}: {title: string; sample: string; er
   );
 }
 
-const REMOVE_FAILED = "Couldn't remove Everyday account. Try again.";
+const REMOVE_FAILED = "Couldn't delete Everyday account. Try again.";
 const HIDE_INSTEAD_FAILED = "Couldn't hide Everyday account. Try again.";
 
 function RemovalContent({
@@ -1257,7 +1304,7 @@ function ConfirmationDemo() {
           changeOpen(true);
         }}
       >
-        Remove account
+        Delete account
       </Button>
       <p data-sample='confirm-sent' className='pt-2 font-text text-detail text-ink-quiet'>
         {`Sent ${sent} times`}
@@ -1267,19 +1314,18 @@ function ConfirmationDemo() {
         onOpenChange={changeOpen}
         returnTo={() => opener}
         negative
-        title='Remove Everyday account?'
-        detail='Choose what happens to its transactions.'
-        note='Shared imports stay.'
-        confirm='Remove account'
+        title='Delete Everyday account?'
+        detail='Shared imports stay. Choose what happens to its transactions.'
+        confirm='Delete account'
         busy={remove.busy}
-        busyLabel='Removing…'
+        busyLabel='Deleting…'
         failure={remove.inPlace}
         onConfirm={async () => {
           hide.giveWay();
           setSent(sent + 1);
           if (!(await remove.run())) return;
           setOpen(false);
-          notice('Everyday account removed');
+          notice('Everyday account deleted');
         }}
         other={{
           label: 'Hide it instead',
@@ -1300,22 +1346,22 @@ function ConfirmationDemo() {
 
 function RevokeDemo() {
   const [open, setOpen] = useState(false);
-  const revoke = useFailsOnce("Couldn't revoke the token. Try again.", serverError, open);
+  const revoke = useFailsOnce("Couldn't delete the token. Try again.", serverError, open);
   return (
     <>
       <Button data-sample='revoke-open' variant='soft' onClick={() => setOpen(true)}>
-        Revoke token
+        Delete token
       </Button>
       <Dialog
         open={open}
         onOpenChange={setOpen}
         negative
-        title='Revoke Example token?'
+        title='Delete Example token?'
         detail='Apps that use it stop working at once.'
-        confirm='Revoke token'
+        confirm='Delete token'
         cancelWhileBusy='Close'
         busy={revoke.busy}
-        busyLabel='Revoking…'
+        busyLabel='Deleting…'
         failure={revoke.inPlace}
         onConfirm={async () => {
           if (await revoke.run()) setOpen(false);
@@ -1426,16 +1472,15 @@ function FailedConfirmation() {
   return (
     <>
       <Button data-sample='failed-confirm-open' variant='soft' onClick={() => setOpen(true)}>
-        Remove savings
+        Delete savings
       </Button>
       <Dialog
         open={open}
         onOpenChange={setOpen}
         negative
-        title='Remove Savings account?'
-        detail='Syncing stops.'
-        note='You can hide it instead.'
-        confirm='Remove account'
+        title='Delete Savings account?'
+        detail='Syncing stops. You can hide it instead.'
+        confirm='Delete account'
         failure={refusal(SAVE_FAILED, true)}
         onConfirm={nothing}
         other={{label: 'Hide it instead', busyLabel: 'Hiding…', busy: false, onSelect: nothing}}
@@ -1491,6 +1536,20 @@ export function FormParts() {
               label='Hide from lists'
               detail='And from every total'
               failure={refusal(SAVE_FAILED, true)}
+              checked={false}
+              onCheckedChange={nothing}
+            />
+          </Specimen>
+          <Specimen state='A switch on its own, with room for every reason'>
+            <Switch
+              data-sample='switch-failure-room'
+              label='Hide from lists'
+              detail='And from every total'
+              failure={refusal(
+                "Couldn't confirm that this was saved. Check it before you try again.",
+                false,
+              )}
+              holdsFailureRoom
               checked={false}
               onCheckedChange={nothing}
             />

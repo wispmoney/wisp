@@ -14,7 +14,7 @@ export const OPERATOR_ERROR_COPY: Record<OperatorErrorCode, ErrorCopy> = {
 	},
 	operator_two_factor_off: {
 		title: 'Two-factor authentication is off',
-		description: 'Turn it on in Settings › Security to open the stats page.',
+		description: 'Turn it on in Settings › Login and security to open the stats page.',
 	},
 	operator_two_factor_session: {
 		title: 'Log in again with your code',
@@ -118,7 +118,7 @@ export type OperatorChanges = {
 export type AiCallKind =
 	'CATEGORIZE' | 'CATEGORIZE_AFTER_LOOKUP' | 'MERCHANT_IDENTIFICATION' | 'MERCHANT_SITE_CHECK' | 'COLUMN_MAPPER';
 
-export type OperatorAiSpendByKind = {
+type OperatorAiSpendByKind = {
 	kind: AiCallKind;
 	calls: number;
 	/** USD at list price; calls without a list price add nothing. */

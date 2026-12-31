@@ -1,4 +1,5 @@
-import {centsMoney, formatWholeMoney} from '@/utils/money';
+import {formatCount} from '@/utils/count';
+import {centsMoney} from '@/utils/money';
 
 import type {ChartLink} from './chart-link';
 
@@ -32,12 +33,14 @@ const STATE_WORDS = {
 export type Known = Exclude<PeriodBar, {state: 'no-data'}>;
 export const isKnown = (bar: PeriodBar): bar is Known => bar.state !== 'no-data';
 
+export type LinkLabel = string | {of: (bar: Known) => string; room: readonly string[]};
+
 export type BarsLook = {
   series: readonly [BarSeries] | readonly [BarSeries, BarSeries];
   usual?: {label: string; cents: number | null};
   beside?: readonly BesideBars[];
   currency: string | null;
-  linkLabel?: string;
+  linkLabel?: LinkLabel;
   by: keyof typeof PERIODS;
 };
 
@@ -54,7 +57,10 @@ export type FiguresOfBar = {
 };
 
 export const wordsOf = (value: number, currency: string | null) =>
-  currency === null ? formatWholeMoney(value, null) : centsMoney(value, currency);
+  currency === null ? formatCount(value) : centsMoney(value, currency);
+
+export const valuesBySeries = ({values}: Known, series: readonly BarSeries[]) =>
+  series.flatMap((one, i) => values.slice(i, i + 1).map((value) => ({series: one, value})));
 
 export function figuresOf(
   bar: PeriodBar | undefined,
@@ -62,29 +68,14 @@ export function figuresOf(
 ) {
   if (!bar || !isKnown(bar)) return [];
   return [
-    ...bar.values.map((value, i) => ({label: series[i].label, value})),
-    ...beside.map(({label, values}) => ({label, value: values[at]})),
+    ...valuesBySeries(bar, series).map(({series: {label}, value}) => ({label, value})),
+    ...beside.flatMap(({label, values}) =>
+      values.slice(at, at + 1).map((value) => ({label, value})),
+    ),
   ].map(({label, value}) => ({label, words: wordsOf(value, currency)}));
 }
 
 export const nameBesideFigures = (bar: PeriodBar) => (hasMissingDays(bar) ? bar.name : nameOf(bar));
-export const namesByWidth = (bars: readonly PeriodBar[]) => [
-  ...new Set(bars.map((bar) => nameBesideFigures(bar).replace(/\d/g, '0'))),
-];
-
-export const longestFigures = (
-  bars: readonly Known[],
-  {series, beside, currency}: Omit<FiguresOfBar, 'at'>,
-) =>
-  [
-    ...series.map(({label}, i) => ({label, values: bars.map(({values}) => values[i])})),
-    ...beside,
-  ].map(({label, values}) => ({
-    label,
-    longest: [...new Set([Math.min(...values), Math.max(...values)].filter(Number.isFinite))].map(
-      (value) => wordsOf(value, currency),
-    ),
-  }));
 
 export type BarPart = 'tip' | 'head' | 'foot' | 'open' | 'stripe' | 'between';
 

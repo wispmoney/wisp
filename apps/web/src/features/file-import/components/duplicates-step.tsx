@@ -6,6 +6,7 @@ import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {RowBones} from '@/components/core/row-bones';
 import {StateBlock} from '@/components/core/state-block';
+import {LoadingLabel} from '@/components/shared/loading';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 
 import {
@@ -20,7 +21,7 @@ import {
   placeInRest,
   questionAfter,
 } from '../utils/duplicate-answers';
-import {DuplicateQuestion} from './duplicate-question';
+import {DuplicateQuestion, LoadingDuplicate} from './duplicate-question';
 import {ImportFrame} from './import-frame';
 import {SaveAnswers} from './save-answers';
 import {useKnownAccounts} from './use-known-accounts';
@@ -60,17 +61,19 @@ export function DuplicatesStep({
     </Button>
   );
 
+  const opensAnswers = at > summary.rowsDoubtful;
+  if (!rows && !failure && !opensAnswers) return <LoadingDuplicate onLater={leave} />;
   if (!rows)
     return (
       <ImportFrame
-        title='Is this the same payment?'
+        title={opensAnswers ? 'Save your answers' : 'Is this the same transaction?'}
         body={
           failure ? (
             <FailedLoad title="Couldn't load the possible duplicates" failure={failure} />
           ) : (
             <div role='status'>
-              <span className='sr-only'>Loading possible duplicates…</span>
-              <RowBones count={2} />
+              <LoadingLabel>Loading possible duplicates…</LoadingLabel>
+              <RowBones look='wrapped' marked={false} count={2} />
             </div>
           )
         }

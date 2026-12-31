@@ -1,8 +1,9 @@
 import {datedRangeLabel, dayLabel} from '@/utils/day-labels';
+import {centsMoney} from '@/utils/money';
 
-import type {LineRoom, LongestLink} from '../components/reading-line';
+import type {LineRoom, LongestLink} from '../components/day-line';
 import {type ReadingDay, sampleDay} from './reading-days';
-import type {Calendar} from './shown-period';
+import {type Calendar, soFar} from './shown-period';
 import {ROOM_CENTS} from './spending-days';
 
 export const POINT_TABLES = {
@@ -11,7 +12,7 @@ export const POINT_TABLES = {
   month: 'Month by month',
 } as const;
 
-export const LONGEST_DAY: LongestLink[] = [{day: sampleDay('2025-09-28', {only: ROOM_CENTS})}];
+export const LONGEST_DAY: [LongestLink] = [{day: sampleDay('2025-09-28', {only: ROOM_CENTS})}];
 const LONGEST_WEEK = sampleDay('2025-01-03', {from: '2024-12-28'});
 const LONGEST_MONTH_OVER_TWO = sampleDay('2025-01-27', {from: '2024-12-28', isRunning: true});
 const longestMonths = ({today, startDay}: Calendar) => {
@@ -28,7 +29,7 @@ export const transactionsIn =
   (today: string) =>
   ({from, date, isRunning}: ReadingDay) => {
     const span = from ? datedRangeLabel(from, date, today) : dayLabel(date);
-    return `Transactions, ${span}${isRunning ? ' so far' : ''}`;
+    return `Transactions, ${span}${soFar({isRunning})}`;
   };
 
 function roomOf(spans: ReadingDay[], {today}: Calendar) {
@@ -46,3 +47,8 @@ export const reportLineRoom = (calendar: Calendar): LineRoom => ({
   longest: [...LONGEST_DAY, ...roomOf([LONGEST_WEEK, ...longestMonths(calendar)], calendar)],
   tableTitles: Object.values(POINT_TABLES),
 });
+
+export function onlyDay({day, only}: LongestLink, currency: string) {
+  if (only || day.only === null) return only?.(day) ?? '';
+  return `On ${dayLabel(day.date)}: ${centsMoney(day.only, currency)}`;
+}

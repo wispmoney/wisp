@@ -1,9 +1,8 @@
-import {BANK_LIST, type Bank, bankNameKey, bankShortName} from '@wisp/contracts';
+import {BANK_LIST, type Bank, bankShortName, showsSameBank} from '@wisp/contracts';
 
 export function listedBankNamed(name: string): Bank | undefined {
-  const key = bankNameKey(name);
   return BANK_LIST.find(
-    (bank) => bankNameKey(bank.name) === key || bankNameKey(bankShortName(bank)) === key,
+    (bank) => showsSameBank(bank.name, name) || showsSameBank(bankShortName(bank), name),
   );
 }
 
@@ -15,6 +14,6 @@ export function catalogMatch<T extends CatalogBank>(
 ): T | undefined {
   const country = bank.country ?? bank.logoCountry;
   if (!country) return undefined;
-  const name = bankNameKey(bankShortName(bank));
-  return catalog.find((entry) => entry.country === country && bankNameKey(entry.name) === name);
+  const name = bankShortName(bank);
+  return catalog.find((entry) => entry.country === country && showsSameBank(entry.name, name));
 }

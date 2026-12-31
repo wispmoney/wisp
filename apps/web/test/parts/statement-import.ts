@@ -1,16 +1,16 @@
-import type {Locator, Page} from '@playwright/test';
+import {type Locator, type Page, expect} from '@playwright/test';
 
-import {addDataPage} from './add-data-page';
-import {sidebar} from './sidebar';
+import {addDataPage, openStatementStep, reopenStatementStep} from './add-data-page';
 
 type DroppedFile = {name: string; content: string | number[]};
 
 export function statementImport(page: Page) {
   const addData = addDataPage(page);
-  const {root: sheet, importStatements, goesOn} = addData;
+  const {root: sheet} = addData;
   const importButton = sheet.getByRole('button', {
     name: /^Import ([\d,]+ transactions?|this file|these files)$/,
   });
+  const reminderDay = sheet.getByRole('button', {name: /^(Send on |Saving…)/});
   return {
     sheet,
     leave: () => addData.leave(),
@@ -21,7 +21,7 @@ export function statementImport(page: Page) {
     importButton,
     importing: sheet.getByRole('button', {name: 'Importing…'}),
     done: sheet.getByRole('button', {name: /^(Go to Home|Back to .+)$/}),
-    alert: sheet.getByRole('alert'),
+    alert: addData.alert,
     fileRows: sheet.getByRole('button', {name: /^Transactions in th(is file|ese files)/}),
     importedRows: sheet.getByRole('button', {name: /^Imported transactions/}),
     rowList: {
@@ -42,21 +42,35 @@ export function statementImport(page: Page) {
       .getByRole('listitem')
       .filter({has: page.getByRole('textbox', {name: /^Account name/})}),
     balance: sheet.getByRole('form', {name: 'Balance today'}),
-    reminder: sheet.getByRole('switch', {name: 'Remind me every month to add the next file'}),
+    reminder: sheet.getByRole('switch', {name: 'Remind me every month to add the next statement'}),
+    reminderDay,
+    async pickReminderDay(name: string) {
+      await reminderDay.click();
+      const days = page.getByRole('dialog', {name: 'Day of the month'});
+      await days.getByRole('radio', {name, exact: true}).click();
+    },
     wentTo: sheet.getByRole('list', {name: 'Went to'}).getByRole('listitem'),
-    neverSent: (list: 'Rows not added' | 'Removed transactions') => {
-      const rows = sheet.getByRole('list', {name: list});
-      return {rows, groups: rows.getByRole('listitem').filter({has: page.getByRole('list')})};
+    neverSent: {
+      way: sheet.getByRole('button', {name: /^[\d,]+ transactions? (not added|removed)/}),
+      heading: sheet.getByRole('heading', {
+        name: /^[\d,]+ transactions? (not added|removed)$/,
+      }),
+      rows: sheet
+        .getByRole('list', {name: /^[\d,]+ transactions? (not added|removed)$/})
+        .getByRole('listitem'),
+      tick: (name: string | RegExp) => sheet.getByRole('checkbox', {name}),
+      add: sheet.getByRole('button', {
+        name: /^(Add( back)? [\d,]+ transactions?|Adding( back)?…|Tick a transaction first)$/,
+      }),
+      again: sheet.getByRole('button', {name: 'Try again', exact: true}),
     },
     async open() {
-      await sidebar(page).addData.click();
-      await importStatements.click();
+      await openStatementStep(page);
       await sheet.getByRole('option', {name: 'Another bank'}).click();
       await sheet.getByRole('heading', {name: 'Get your file from your bank'}).waitFor();
     },
     async reopen() {
-      await sidebar(page).addData.click();
-      await goesOn.click();
+      await reopenStatementStep(page);
     },
     async confirm() {
       await importButton.click();
@@ -70,6 +84,15 @@ export function statementImport(page: Page) {
           );
         return data;
       }, files);
+      const takesFiles = () =>
+        target.evaluate((element) => {
+          const over = new DragEvent('dragover', {bubbles: true, cancelable: true});
+          const dataTransfer = {types: ['Files'], dropEffect: 'none'};
+          Object.defineProperty(over, 'dataTransfer', {value: dataTransfer});
+          element.dispatchEvent(over);
+          return dataTransfer.dropEffect;
+        });
+      await expect.poll(takesFiles).toBe('copy');
       await target.dispatchEvent('dragenter', {dataTransfer: transfer});
       await page.getByText('Drop to import').waitFor();
       await target.dispatchEvent('dragover', {dataTransfer: transfer});

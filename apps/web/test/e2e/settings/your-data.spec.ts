@@ -1,5 +1,10 @@
-import type {Page} from '@playwright/test';
-import type {BankTransactionReviewCounts, LatestDataExportResponse} from '@wisp/contracts';
+import type {Locator, Page, Route} from '@playwright/test';
+import type {
+  AiAllowance,
+  BankTransactionReviewCounts,
+  ErrorResponse,
+  LatestDataExportResponse,
+} from '@wisp/contracts';
 import {readFile} from 'node:fs/promises';
 
 import {HOME_REVIEW_COUNTS} from '../../data/home-history.data';
@@ -7,11 +12,25 @@ import {
   API_URL,
   APP_ORIGIN_HEADERS,
   expect,
+  openQuickSearch,
+  quickSearch,
   settingsDialog,
+  sidebar,
+  statementImport,
   test,
   transactionsMenu,
 } from '../../fixtures';
-import {errorReply, fulfillError, holdRequests, mockApi} from '../../utils/api-mocks';
+import {
+  FILE_IMPORT_OFF,
+  TOO_MANY_REQUESTS,
+  errorReply,
+  fulfillError,
+  fulfillJson,
+  holdRequests,
+  mockApi,
+  mockFileImportOff,
+  rateLimited,
+} from '../../utils/api-mocks';
 import {pastTheRetries} from '../../utils/clock';
 import {chooseByKeyboard} from '../../utils/keyboard';
 import {boxOf, setTextSize} from '../../utils/layout';
@@ -44,9 +63,15 @@ function statement() {
   );
 }
 
+const statementUpload = () => ({
+  name: 'statement.xml',
+  mimeType: 'application/xml',
+  buffer: statement(),
+});
+
 async function importPayments(page: Page) {
   const response = await page.request.post(`${API_URL}/bank-imports`, {
-    multipart: {files: {name: 'statement.xml', mimeType: 'application/xml', buffer: statement()}},
+    multipart: {files: statementUpload()},
     headers: APP_ORIGIN_HEADERS,
   });
   expect(response.status()).toBe(201);
@@ -181,9 +206,9 @@ test.describe('Your data', () => {
         said: "You're offline. Connect to the internet to export your data.",
       },
       {
-        name: 'Delete account',
+        name: 'Delete Wisp account',
         off: 'Offline · Connect to delete',
-        said: "You're offline. Connect to the internet to delete your account.",
+        said: "You're offline. Connect to the internet to delete your Wisp account.",
       },
     ]) {
       await settingsDialog(page).root.getByRole('button', {name, exact: true}).click();
@@ -227,6 +252,158 @@ test.describe('Your data', () => {
     await expect(download).toBeEnabled();
   });
 
+  const tryAgain = (imports: Locator) => imports.getByRole('button', {name: 'Try again'}).click();
+  const serverError = {
+    why: 'an error',
+    offline: false,
+    fail: (route: Route) => fulfillError(route, 500),
+    recover: tryAgain,
+  };
+  const refusal = {
+    why: 'too many requests',
+    offline: false,
+    fail: (route: Route) => fulfillJson<ErrorResponse>(route, TOO_MANY_REQUESTS, 429),
+    recover: tryAgain,
+  };
+  const offline = {
+    why: 'a lost connection',
+    offline: true,
+    fail: (route: Route) => route.abort('internetdisconnected'),
+    recover: (imports: Locator) => imports.page().context().setOffline(false),
+  };
+  for (const {width, text, cause} of [
+    {width: 320, text: '100%', cause: serverError},
+    {width: 390, text: '100%', cause: serverError},
+    {width: 1440, text: '100%', cause: serverError},
+    {width: 390, text: '100%', cause: refusal},
+    {width: 390, text: '150%', cause: refusal},
+    {width: 1280, text: '100%', cause: refusal},
+    {width: 390, text: '100%', cause: offline},
+    {width: 1280, text: '100%', cause: offline},
+  ])
+    test(`at ${width}px and ${text} text, Delete Wisp account keeps its place while the export and the imports load, when ${cause.why} means they cannot load, and once the imports are in`, async ({
+      page,
+      context,
+      freshAccount: _account,
+    }) => {
+      test.setTimeout(30_000);
+      await page.setViewportSize({width, height: 844});
+      await setTextSize(page, text);
+      await importPayments(page);
+      const {root} = settingsDialog(page);
+      const remove = root.getByRole('button', {name: 'Delete Wisp account'});
+      const imports = root.getByRole('region', {name: 'Imports', exact: true});
+      const reads = [`${API_URL}/data-exports/latest`, `${API_URL}/bank-imports`];
+      const releases = await Promise.all(
+        reads.map((url) => holdRequests(page, url, {then: cause.fail})),
+      );
+      await page.goto('/settings/data');
+      await expect(imports.getByText('Loading imports')).toBeAttached();
+      const place = await boxOf(remove);
+      await context.setOffline(cause.offline);
+      releases.forEach((release) => release());
+      await expect(imports.getByRole('alert')).toContainText("Couldn't load your imports", {
+        timeout: 15_000,
+      });
+      await expect(root.getByRole('alert')).toHaveCount(2);
+      expect(await boxOf(remove), 'failed').toEqual(place);
+
+      for (const url of reads) await page.unroute(url);
+      await cause.recover(imports);
+      await expect(imports.getByRole('listitem')).toHaveCount(1);
+      expect(await boxOf(remove), 'loaded').toEqual(place);
+    });
+
+  test('"imports" finds Your data when too many requests or a lost connection keep the imports away, and the page says so', async ({
+    page,
+    context,
+    freshAccount: _account,
+  }) => {
+    const {field, pages} = quickSearch(page);
+    const imports = page.getByRole('region', {name: 'Imports', exact: true});
+    const openImports = async () => {
+      await field.fill('imports');
+      await expect(pages.getByRole('link')).toHaveText(/Your data/);
+      await pages.getByRole('link').click();
+      await expect(imports.getByRole('alert')).toContainText("Couldn't load your imports");
+    };
+    const release = await holdRequests(page, `${API_URL}/bank-imports`, {
+      then: (route) => route.abort('internetdisconnected'),
+    });
+    try {
+      await page.goto('/settings/data');
+      await expect(imports.getByText('Loading imports')).toBeAttached();
+      await sidebar(page).navigation.getByRole('link', {name: 'Home'}).click();
+      await openQuickSearch(page);
+      await context.setOffline(true);
+    } finally {
+      release();
+    }
+    await openImports();
+    await context.setOffline(false);
+
+    await page.unroute(`${API_URL}/bank-imports`);
+    await rateLimited(page, `${API_URL}/bank-imports`);
+    const answered = page.waitForResponse(`${API_URL}/bank-imports`);
+    await page.goto('/');
+    await answered;
+    await openQuickSearch(page);
+    await openImports();
+  });
+
+  test('after too many requests for the imports, Add a statement still reads a file', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await rateLimited(page, `${API_URL}/bank-imports`);
+    await page.goto('/settings/data');
+    const imports = page.getByRole('region', {name: 'Imports', exact: true});
+    await expect(imports.getByRole('alert')).toContainText("Couldn't load your imports");
+    await imports.getByRole('button', {name: 'Add a statement'}).click();
+    const files = statementImport(page);
+    await files.sheet.getByRole('option', {name: 'Another bank'}).click();
+    await files.fileInput.setInputFiles(statementUpload());
+    await expect(files.checkHeading).toBeVisible();
+  });
+
+  test('with file import switched off, Imports stays away while Wisp asks again and offline', async ({
+    page,
+    context,
+    freshAccount: _account,
+  }) => {
+    const {root} = settingsDialog(page);
+    const remove = root.getByRole('button', {name: 'Delete Wisp account'});
+    const imports = root.getByRole('region', {name: 'Imports', exact: true});
+    const {navigation} = sidebar(page);
+    const comeBack = async () => {
+      await navigation.getByRole('link', {name: 'Home'}).click();
+      await expect(remove).toHaveCount(0);
+      await page.goBack();
+      await expect(remove).toBeVisible();
+    };
+    await mockFileImportOff(page, API_URL);
+    await page.goto('/settings/data');
+    await expect(remove).toBeVisible();
+    await expect(imports).toHaveCount(0);
+    const place = await boxOf(remove);
+
+    const release = await holdRequests(page, `${API_URL}/bank-imports`, {
+      then: (route) => fulfillJson<ErrorResponse>(route, FILE_IMPORT_OFF, 404),
+    });
+    try {
+      const asked = page.waitForRequest(`${API_URL}/bank-imports`);
+      await comeBack();
+      await asked;
+      await expect(imports).toHaveCount(0);
+      expect(await boxOf(remove)).toEqual(place);
+    } finally {
+      release();
+    }
+    await context.setOffline(true);
+    await comeBack();
+    await expect(imports).toHaveCount(0);
+  });
+
   test('an export that could not be prepared says so and can be started again', async ({
     page,
     freshAccount: _account,
@@ -247,7 +424,16 @@ test.describe('Your data', () => {
     await expect(exported.getByRole('button', {name: 'Export all data'})).toBeEnabled();
   });
 
-  test('the AI categorization switch shows the AI allowance under it while on, turns off at once, and the choice stays after a reload', async ({
+  const belowAiSwitch = async (page: Page) =>
+    page
+      .getByRole('switch', {name: /Categorize with AI/})
+      .evaluate(
+        (above, below) =>
+          Math.round(below.getBoundingClientRect().y - above.getBoundingClientRect().y),
+        await page.getByRole('radio', {name: 'Dark'}).elementHandle(),
+      );
+
+  test('the AI categorization switch shows the AI allowance under it while on, turns off at once with nothing below it moving, and the choice stays after a reload', async ({
     page,
     freshAccount: _account,
   }) => {
@@ -255,55 +441,96 @@ test.describe('Your data', () => {
     // apps/web/docs/env-boundaries.md, "E2E stack": AI categorization is off.
     await mockApi<BankTransactionReviewCounts>(page, '**/bank-transactions/review-counts', {
       ...HOME_REVIEW_COUNTS,
-      waiting: 2000,
+      waiting: 987_654,
       waitingUntil: '2026-12-05',
       waitingLast: '2027-01-13',
     });
-    await page.goto('/settings/categorization');
+    await mockApi<AiAllowance>(page, '**/accounts/me/ai-allowance', {
+      left: 987_654,
+      max: 1_000_000,
+      dailyRefill: 25_000,
+    });
+    await page.goto('/settings/preferences');
     const aiSwitch = page.getByRole('switch', {name: /Categorize with AI/});
     await expect(aiSwitch).toBeChecked();
     const settings = settingsDialog(page).root;
     await expect(aiSwitch).toHaveAccessibleDescription(
       'The AI chooses a category for new transactions.',
     );
-    await expect(settings).toContainText(
-      '20,000 of 20,000 transactions left. It refills by 100 a day.',
-    );
-    await settings.getByRole('link', {name: '2,000 waiting'}).click();
+    await expect(
+      settings.getByText(
+        'The AI can categorize 987,654 more. Every day 25,000 are added, up to 1,000,000. 987,654 waiting',
+        {exact: true},
+      ),
+    ).toBeVisible();
+    const inEveryView = async () => {
+      const below: number[] = [];
+      for (const size of [
+        {width: 1480, height: 682},
+        {width: 600, height: 844},
+        {width: 390, height: 844},
+      ]) {
+        await page.setViewportSize(size);
+        await expect(aiSwitch).toBeInViewport({ratio: 1});
+        below.push(await belowAiSwitch(page));
+      }
+      return below;
+    };
+    const whileOn = await inEveryView();
+    const heightOn = (await boxOf(aiSwitch)).height;
+    await settings.getByRole('link', {name: '987,654 waiting'}).click();
     await expect(page).toHaveURL(/\/transactions\?waiting=true/);
     await expect(filterChip(page, 'Waiting')).toBeVisible();
     await page.goBack();
 
-    await settings.getByText('Categorize with AI', {exact: true}).click();
-    await expect(aiSwitch).not.toBeChecked();
+    const save = await holdRequests(page, `${API_URL}/accounts/me`, {method: 'PATCH'});
+    try {
+      await settings.getByText('Categorize with AI', {exact: true}).click();
+      await expect(aiSwitch).not.toBeChecked();
+      await expect(aiSwitch).toHaveAccessibleDescription('Saving…');
+      expect(await belowAiSwitch(page)).toBe(whileOn[2]);
+      expect((await boxOf(aiSwitch)).height).toBe(heightOn);
+    } finally {
+      save();
+    }
     await expect(aiSwitch).toHaveAccessibleDescription(
       'Off. New transactions stay uncategorized until you choose their category.',
     );
     await expect(settings.getByRole('link', {name: /waiting$/})).toHaveCount(0);
+    expect(await inEveryView()).toEqual(whileOn);
+    expect((await boxOf(aiSwitch)).height).toBeGreaterThan(heightOn);
     expect(await pageScrollsSideways(page)).toBe(false);
 
     await page.reload();
     await expect(page.getByRole('switch', {name: /Categorize with AI/})).not.toBeChecked();
+    await expect.poll(() => belowAiSwitch(page)).toBe(whileOn[2]);
     await page.getByRole('switch', {name: /Categorize with AI/}).click();
     await expect(page.getByRole('switch', {name: /Categorize with AI/})).toBeChecked();
   });
 
-  test('a failed change of the AI categorization switch goes back and says so, offline it says why it is off, and the allowance keeps its room while it loads and can be loaded again', async ({
+  test('a failed change of the AI categorization switch goes back and says so, offline it says why it is off, and nothing under the allowance moves while the switch saves or the allowance loads, fails and is loaded again', async ({
     page,
     freshAccount: _account,
   }) => {
     const ALLOWANCE = `${API_URL}/accounts/me/ai-allowance`;
+    const FULL = 'The AI can categorize 20,000 more. Once you use some, 100 are added every day.';
     await mockApi<BankTransactionReviewCounts>(page, '**/bank-transactions/review-counts', {
       ...HOME_REVIEW_COUNTS,
       waiting: 2000,
     });
     await page.setViewportSize({width: 320, height: 852});
     await setTextSize(page, '150%');
-    await page.goto('/settings/categorization');
+    await page.goto('/settings/preferences');
     const settings = settingsDialog(page).root;
     const aiSwitch = page.getByRole('switch', {name: /Categorize with AI/});
     const waiting = settings.getByRole('link', {name: '2,000 waiting'});
-    await expect(settings).toContainText('It refills by 100 a day.');
+    await expect(settings).toContainText(FULL);
+    await expect(waiting).toBeVisible();
+    for (const width of [500, 480, 460, 440, 420, 320]) {
+      await page.setViewportSize({width, height: 852});
+      expect(await waiting.evaluate((link) => link.getClientRects().length)).toBe(1);
+    }
+    const loaded = await belowAiSwitch(page);
     const refuse = await holdRequests(page, `${API_URL}/accounts/me`, {
       method: 'PATCH',
       then: (route) => fulfillError(route, 500),
@@ -311,7 +538,8 @@ test.describe('Your data', () => {
     try {
       await aiSwitch.click();
       await expect(aiSwitch).toHaveAccessibleDescription('Saving…');
-      await expect(settings).toContainText('It refills by 100 a day.');
+      await expect(settings).toContainText(FULL);
+      expect(await belowAiSwitch(page)).toBe(loaded);
     } finally {
       refuse();
     }
@@ -319,29 +547,36 @@ test.describe('Your data', () => {
       "Couldn't save the setting. Try again.",
     );
     await expect(aiSwitch).toBeChecked();
+    expect(await belowAiSwitch(page)).toBe(loaded);
     await page.context().setOffline(true);
     await expect(aiSwitch).toBeDisabled();
     await expect(settings).toContainText(/Offline\s· Connect to save/);
+    expect(await belowAiSwitch(page)).toBe(loaded);
     await page.context().setOffline(false);
     await expect(aiSwitch).toBeEnabled();
 
-    const loaded = await boxOf(waiting);
     const release = await holdRequests(page, ALLOWANCE, {
       then: (route) => fulfillError(route, 500),
     });
+    const releaseCounts = await holdRequests(page, '**/bank-transactions/review-counts');
     try {
       await page.evaluate(() => localStorage.clear());
       await page.clock.install({time: Date.now() + 25 * 60 * 60 * 1000});
       await page.reload();
-      await expect(settings.getByText('Loading your allowance')).toHaveCount(1);
-      await expect(waiting).toBeVisible();
-      expect(await boxOf(waiting)).toEqual(loaded);
+      await expect(settings.getByText('Loading your AI allowance')).toHaveCount(1);
+      expect(await belowAiSwitch(page)).toBe(loaded);
     } finally {
       release();
+      releaseCounts();
     }
-    await pastTheRetries(page, settings.getByText("Couldn't load your allowance"));
-    await page.unroute(ALLOWANCE);
+    await pastTheRetries(page, settings.getByText("Couldn't load your AI allowance"));
+    await expect(waiting).toBeVisible();
+    expect(await belowAiSwitch(page)).toBe(loaded);
+    await mockApi<AiAllowance>(page, ALLOWANCE, {left: 18_250, max: 20_000, dailyRefill: 100});
     await settings.getByRole('button', {name: 'Try again'}).click();
-    await expect(settings).toContainText('It refills by 100 a day.');
+    await expect(settings).toContainText(
+      'The AI can categorize 18,250 more. Every day 100 are added, up to 20,000.',
+    );
+    expect(await belowAiSwitch(page)).toBe(loaded);
   });
 });

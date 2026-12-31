@@ -34,9 +34,6 @@ const bank = (transactions: TestBankDataRequest['accounts'][number]['transaction
   syncedAt: '2026-11-05T11:00:00.000Z',
   accounts: [{transactionsFetchedThrough: '2026-11-05', transactions}],
 });
-const BEFORE_THE_GAP = ['2026-04', '2026-05', '2026-06'].map((month) =>
-  paid(`${month}-01`, '-900.00', 'Example Housing', 'HOUSING_AND_UTILITIES'),
-);
 const HISTORY = bank([
   ...['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'].flatMap((month) => [
     paid(`${month}-01`, '-900.00', 'Example Housing', 'HOUSING_AND_UTILITIES'),
@@ -146,7 +143,7 @@ test("pointing at a day reads it with everything in the chart's section, and onl
   await page.mouse.move(...(await across(page, 8)));
   await expect(figure).toHaveText('€1,097.00');
   await expect(dayPin).toHaveText('8 Oct');
-  await expect(onlyDay).toHaveText('Only 8 Oct, €70.00');
+  await expect(onlyDay).toHaveText('On 8 Oct: €70.00');
   await expect(flow('Income')).toHaveText('Income€0.00');
   await expect(flow('Left over')).toHaveText('Left over by then-€1,097.00');
   await nextFrames(page);
@@ -167,7 +164,7 @@ test("pointing at a day reads it with everything in the chart's section, and onl
   await page.mouse.move(...(await across(page, 12)));
   await expect(flow('Income')).toHaveText('Income€2,500.00');
   await onlyDay.hover();
-  await expect(onlyDay).toHaveText('Only 8 Oct, €70.00');
+  await expect(onlyDay).toHaveText('On 8 Oct: €70.00');
 });
 
 test("the transactions follow the picked day: that day's first, with their dates standing out, and a day without any says so", async ({
@@ -194,6 +191,10 @@ test("the transactions follow the picked day: that day's first, with their dates
   await pressKeys(page, 8, 9);
   await expect(home(page).latest).toHaveAccessibleName('Up to 9 Oct');
   await expect(nothingThatDay(page)).toBeVisible();
+  await expect(
+    home(page).spending.getByText('Nothing spent on 9 Oct', {exact: true}),
+  ).toBeVisible();
+  await expect(home(page).onlyDay).toHaveCount(0);
 });
 
 const datesOf = (page: Page) =>
@@ -218,8 +219,8 @@ test('the transactions are those of the period alone, and All and each payment o
   await page.goto('/?interval=custom&period=2026-10-08&to=2026-10-10');
   await expect.poll(() => datesOf(page)).toEqual(['10 Oct', '8 Oct', '8 Oct']);
   await page.goto('/?interval=custom&period=2026-10-09&to=2026-10-09');
-  await expect(home(page).latest).toContainText('No transactions in this period.');
-  await expect(section('By category')).toContainText('No spending in this period.');
+  await expect(home(page).latest).toContainText('No transactions in this period');
+  await expect(section('By category')).toContainText('No spending in this period');
   expect(await all.getAttribute('href')).toContain(`date=${day('2026-10-09', '2026-10-09')}`);
 });
 
@@ -252,10 +253,10 @@ test('after days without payments, Latest transactions keeps its place while oth
   await bankData(HISTORY);
   await page.goto('/?interval=custom&period=2026-10-09&to=2026-10-09');
   const {latest, previousPeriod} = home(page);
-  await expect(latest).toContainText('No transactions in this period.');
+  await expect(latest).toContainText('No transactions in this period');
   await expectLoaded(page.getByRole('main'));
   for (const {open, shown} of [
-    {open: () => page.reload(), shown: 'No transactions in this period.'},
+    {open: () => page.reload(), shown: 'No transactions in this period'},
     {open: () => previousPeriod.click(), shown: 'Example Store'},
   ]) {
     await page.evaluate(() => localStorage.removeItem('wisp-offline-cache'));
@@ -363,9 +364,9 @@ test('a Settings address opened afresh on a wide screen shows its section, and l
   bankData,
 }) => {
   await bankData(HISTORY);
-  await page.goto('/settings/profile');
+  await page.goto('/settings/preferences');
   const settings = settingsDialog(page);
-  await expect(settings.title('Profile')).toBeVisible();
+  await expect(settings.title('Preferences')).toBeVisible();
   await settings.close.click();
   await expect(home(page).figure).toHaveText('€11.00');
 });
@@ -505,7 +506,7 @@ for (const width of [390, 1440])
     await expect(home(page).latest).toHaveAccessibleName('Latest transactions');
     await expectLoaded(page.getByRole('main'));
     const steady = () =>
-      Promise.all([balance, section('Coming up')].map((part) => part.textContent()));
+      Promise.all([balance, section('Upcoming')].map((part) => part.textContent()));
     const before = await steady();
     const more = section('By category').getByRole('link', {name: / more/});
     for (const {choose, spent, range, address, title} of [
@@ -551,38 +552,6 @@ for (const width of [390, 1440])
     await expect(more).toHaveAttribute('href', '/trends?interval=year&period=2026-01-01');
     await expect(more).toHaveText('3 more-€23.00');
   });
-
-test('a period before the data starts and one inside a gap say so, hold no categories, and both arrows lead on to the data', async ({
-  page,
-  bankData,
-}) => {
-  const {accounts} = HISTORY;
-  await bankData({
-    ...HISTORY,
-    accounts: [
-      {...accounts[0], transactionsFetchedThrough: '2026-06-30', transactions: BEFORE_THE_GAP},
-      {transactionsFetchedThrough: '2026-11-05', transactions: OCTOBER},
-    ],
-  });
-  await page.goto('/?period=2025-06-01');
-  const {delta, figure, nextPeriod, periodButton, previousPeriod, section} = home(page);
-  await expect(delta).toHaveText('No data for June 2025');
-  await expect(section('By category')).toContainText('Your data starts on 1 April 2026.');
-  await expect(home(page).latest).toContainText('Your data starts on 1 April 2026.');
-  await expect(previousPeriod).toBeDisabled();
-  await nextPeriod.click();
-  await expect(periodButton).toHaveAccessibleName('Period, July 2025');
-
-  await page.goto('/?period=2026-08-01');
-  await expect(delta).toHaveText('No data for August 2026');
-  await expect(section('By category')).toContainText("Your data doesn't cover these days.");
-  await expect(home(page).latest).toContainText("Your data doesn't cover these days.");
-  await expect(categoryRows(page)).toHaveCount(0);
-  await expect(previousPeriod).toBeEnabled();
-  await nextPeriod.click();
-  await nextPeriod.click();
-  await expect(figure).toHaveText('€1,126.00');
-});
 
 async function sectionTops(page: Page) {
   const main = page.getByRole('main');
@@ -671,7 +640,7 @@ test('a month with income alone says there is no spending by category', async ({
 }) => {
   await bankData(bank([paid('2026-11-02', '500.00', 'Example Employer', 'INCOME')]));
   await page.goto('/');
-  await expect(home(page).section('By category')).toContainText('No spending in this period.');
+  await expect(home(page).section('By category')).toContainText('No spending in this period');
 });
 
 for (const {width, text} of [
@@ -768,10 +737,10 @@ for (const {width, text} of [
     await expect(countedDays).toHaveText('1 – 5 Nov');
     await expectLoaded(main);
     await page.goto('/?period=2026-09-01');
-    await expect(section('By category')).toContainText('No spending in this period.');
+    await expect(section('By category')).toContainText('No spending in this period');
     await expectLoaded(main);
     await page.reload();
-    await expect(section('By category')).toContainText('No spending in this period.');
+    await expect(section('By category')).toContainText('No spending in this period');
     const september = await sectionTops(page);
     await nextPeriod.click();
     await expect(countedDays).toHaveText('1 – 31 Oct');

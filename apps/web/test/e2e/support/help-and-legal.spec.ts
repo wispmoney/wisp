@@ -410,8 +410,13 @@ test('from 1000px the list of sections stays in view, down to its last entry in 
 });
 
 for (const {width, isTouch, passes, open} of [
-  {width: 390, isTouch: true, passes: ['Security'], open: (link: Locator) => link.tap()},
-  {width: 390, isTouch: false, passes: ['Security'], open: (link: Locator) => link.press('Enter')},
+  {width: 390, isTouch: true, passes: ['Login and security'], open: (link: Locator) => link.tap()},
+  {
+    width: 390,
+    isTouch: false,
+    passes: ['Login and security'],
+    open: (link: Locator) => link.press('Enter'),
+  },
   {width: 1440, isTouch: false, passes: [], open: (link: Locator) => link.press('Enter')},
 ])
   test.describe(`at ${width}px by ${isTouch ? 'touch' : 'keyboard'}`, () => {
@@ -554,7 +559,7 @@ test('a support banner the operator set shows atop the Settings sections and on 
   freshAccount: _account,
 }) => {
   await mockBanner(page, BANNER);
-  await page.goto('/settings/profile');
+  await page.goto('/settings/preferences');
   await expect(settingsDialog(page).root.getByRole('status').filter({hasText: BANNER})).toHaveText(
     BANNER,
   );
@@ -575,8 +580,8 @@ test.describe('on a phone', () => {
     const banner = page.getByRole('status').filter({hasText: BANNER});
     await expect(banner).toHaveText(BANNER);
     const bannerBox = (await banner.boundingBox())!;
-    const firstGroup = (await sections.getByRole('list', {name: 'Account'}).boundingBox())!;
-    expect(bannerBox.y + bannerBox.height).toBeLessThanOrEqual(firstGroup.y);
+    const list = (await sections.getByRole('list').first().boundingBox())!;
+    expect(bannerBox.y + bannerBox.height).toBeLessThanOrEqual(list.y);
     await expectNoHorizontalOverflow(page);
   });
 });

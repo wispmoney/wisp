@@ -1,10 +1,11 @@
 import type {Page} from '@playwright/test';
 
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
-import {expect, test} from '../../fixtures';
-import {rateLimited} from '../../utils/api-mocks';
+import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
+import {rateLimited, transformBankConnections} from '../../utils/api-mocks';
 import {skipClock} from '../../utils/clock';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
+import type {BankData} from '../../utils/transaction-correction';
 import {
   allRecurring,
   calendarDay,
@@ -57,10 +58,10 @@ test('lists the quarterly and yearly bills due within a year under Later, soones
 
   const listed = (name: string) => section(page, name).getByRole('listitem');
   await expect(listed('December')).toHaveText(
-    /^Example WaterQuarterly · 1 Dec€30\.00€10\.00 a month$/,
+    /^Example WaterQuarterly\s· 1 Dec€30\.00€10\.00 a month$/,
   );
   await expect(listed('March 2027')).toHaveText(
-    /^Example InsuranceYearly · 10 Mar.*€120\.00€10\.00 a month$/,
+    /^Example InsuranceYearly\s· 10 Mar.*€120\.00€10\.00 a month$/,
   );
   await listed('December').getByRole('button').click();
   await expect(detail(page)).toContainText('Example Water');
@@ -118,9 +119,7 @@ test('shows a payment with no converted amount at its own price and leaves it ou
   await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
   await page.goto('/upcoming');
   await expect(doneThisMonth(page)).toHaveText('Paid in October€30.00');
-  await expect(
-    page.getByText('3 more are left out of the figures until their payments are converted.'),
-  ).toBeVisible();
+  await expect(page.getByText("3 more aren't counted yet.")).toBeVisible();
   await expect(calendarDay(page, '2026-10-27')).toHaveAccessibleName(/\$9\.99, 1 not counted yet$/);
   await expect(row(section(page, 'Tuesday 27 October'), 'Example App Store')).toContainText(
     '$9.99',
@@ -136,7 +135,7 @@ test('shows a payment with no converted amount at its own price and leaves it ou
   await expect(row(page, 'Example Cloud').filter({hasText: 'Paid 8 Oct'})).toContainText('$90.00');
   await showAllRecurring(page);
   await expect(section(page, 'Entertainment')).toContainText('€30.00 a month');
-  await expect(costOf(page)).toContainText('4 more are left out of the figures');
+  await expect(costOf(page)).toContainText("4 more aren't counted yet");
 });
 
 for (const width of [1280, 390]) {
@@ -223,6 +222,58 @@ for (const {when, crossMidnight} of [
   });
 }
 
+const once = fetchedThrough(
+  AS_OF,
+  payments('Example Shop', 'SHOPPING', [['2026-10-01', '-12.00']]),
+);
+for (const {when, prepare, says} of [
+  {
+    when: 'nothing recurring is found',
+    prepare: (_: Page, bankData: BankData) => bankData(once),
+    says: 'No bills or recurring income yet',
+  },
+  {
+    when: 'all accounts are hidden',
+    prepare: async (page: Page, bankData: BankData) => {
+      const {connectionId, bankAccounts} = await bankData(once);
+      const account = `${API_URL}/bank-connections/${connectionId}/accounts/${bankAccounts[0].id}`;
+      await page.request.patch(account, {headers: APP_ORIGIN_HEADERS, data: {isHidden: true}});
+    },
+    says: 'All your accounts are hidden',
+  },
+  {
+    when: 'a new bank is late with its first transactions',
+    prepare: async (page: Page, bankData: BankData) => {
+      await bankData({bankName: 'Example Bank', accounts: [{}]});
+      await transformBankConnections(page, (all) =>
+        all.map((one) => ({
+          ...one,
+          createdAt: '2026-01-01T09:00:00Z',
+          lastSyncedAt: null,
+          lastSuccessfulSyncAt: null,
+          syncStatus: 'RUNNING',
+        })),
+      );
+    },
+    says: 'No transactions from Example Bank yet',
+  },
+  {when: 'there is no data', prepare: async () => {}, says: 'No bills found yet'},
+])
+  for (const width of [390, 1440])
+    test(`at ${width} px, the address of all recurring shows only the message while ${when}`, async ({
+      page,
+      bankData,
+    }) => {
+      await page.setViewportSize({width, height: 844});
+      await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
+      await prepare(page, bankData);
+      await page.goto('/upcoming?view=all');
+      await expect(page.getByRole('main').getByText(says, {exact: true}).first()).toBeVisible();
+      await expect(page).toHaveURL('/upcoming');
+      await expect(allRecurring(page)).toHaveCount(0);
+      await expect(page.getByRole('group', {name: 'Payment days'})).toHaveCount(0);
+    });
+
 test('says so when nothing recurring is found and when loading fails', async ({page, bankData}) => {
   await bankData(
     fetchedThrough(AS_OF, payments('Example Shop', 'SHOPPING', [['2026-10-01', '-12.00']])),
@@ -230,9 +281,9 @@ test('says so when nothing recurring is found and when loading fails', async ({p
   await page.setViewportSize({width: 390, height: 844});
   await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
   await page.goto('/upcoming');
-  await expect(page.getByText('No recurring payments found yet')).toBeVisible();
+  await expect(page.getByText('No bills or recurring income yet')).toBeVisible();
   await expect(
-    page.getByText('A yearly payment of the same amount counts after two', {exact: false}),
+    page.getByText('They show up here once Wisp has seen them repeat, usually after three times.'),
   ).toBeVisible();
   await expectNoHorizontalOverflow(page);
 
@@ -240,8 +291,8 @@ test('says so when nothing recurring is found and when loading fails', async ({p
     body: {statusCode: 429, message: 'ThrottlerException: Too Many Requests'},
   });
   await page.reload();
-  await expect(page.getByText("Couldn't load recurring payments")).toBeVisible();
+  await expect(page.getByText("Couldn't load your bills and income")).toBeVisible();
   await page.unroute('**/recurring-series?**');
   await page.getByRole('button', {name: 'Try again'}).click();
-  await expect(page.getByText('No recurring payments found yet')).toBeVisible();
+  await expect(page.getByText('No bills or recurring income yet')).toBeVisible();
 });

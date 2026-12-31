@@ -224,6 +224,47 @@ test('scrolling loads fifty more at a time down to the oldest day, with a pendin
   ).toBeVisible();
 });
 
+for (const width of [390, 1440])
+  test(`at ${width}px, End pressed again and again reaches the oldest row`, async ({
+    page,
+    bankData,
+  }) => {
+    const transactions = Array.from({length: 400}, (_, index) => shopRow(index, '2026-11-08'));
+    await bankData({accounts: [{transactions}]});
+    await page.setViewportSize({width, height: 844});
+    await page.goto('/transactions');
+    const {rows} = transactionList(page);
+    await expect(rows).toHaveCount(50);
+    await rows.first().getByRole('button').focus();
+    await expect(async () => {
+      for (let press = 0; press < 20; press++) await page.keyboard.press('End');
+      await expect(rows).toHaveCount(400, {timeout: 300});
+    }).toPass({intervals: [0]});
+  });
+
+test('while the loaded rows are read again, the end of the list shows that more are coming', async ({
+  page,
+  context,
+  bankData,
+}) => {
+  const {list} = await groupedHistory(page, bankData);
+  const more = page.locator('[data-list-end] [data-bone-row]').first();
+  await expect(list.rows).toHaveCount(50);
+  const release = await holdRequests(page, LIST);
+  try {
+    await page.clock.setFixedTime(new Date(TODAY).getTime() + 5 * 60_000);
+    for (const isOffline of [true, false]) await context.setOffline(isOffline);
+    await expect.poll(() => release.held.length).toBe(1);
+    await list.rows.first().getByRole('button').focus();
+    await page.keyboard.press('End');
+    await expect(more).toBeInViewport();
+  } finally {
+    release();
+  }
+  await expect(list.rows).toHaveCount(100);
+  await expect(more).toHaveCount(0);
+});
+
 test('a row from a later page opens its details, and both name its account by the bank’s detail', async ({
   page,
   bankData,
@@ -236,7 +277,7 @@ test('a row from a later page opens its details, and both name its account by th
   try {
     await row(110).open.click();
     await expect(details.heading('Example Shop 111')).toBeVisible();
-    await expect(details.facts).toHaveText(/ · Joint savings$/);
+    await expect(details.facts).toHaveText(/\s· Joint savings$/);
   } finally {
     release();
   }
@@ -496,10 +537,8 @@ test('names the rows a total leaves out without an amount in the reporting curre
   const allDates = 'In this view Spending €370.00 Income €0.00 Left over -€370.00 40 transactions';
   await expect
     .poll(() => visibleText(list.totals))
-    .toBe(`${allDates} · 3 transactions aren't included in EUR totals`);
-  await expect(list.missingAmounts).toHaveAccessibleName(
-    "3 transactions aren't included in EUR totals",
-  );
+    .toBe(`${allDates} · 3 transactions aren't in EUR totals`);
+  await expect(list.missingAmounts).toHaveAccessibleName("3 transactions aren't in EUR totals");
 
   const release = await holdRequests(page, TOTALS);
   try {
@@ -519,7 +558,7 @@ test('names the rows a total leaves out without an amount in the reporting curre
   await expect
     .poll(() => visibleText(list.totals))
     .toBe(
-      "In this view Spending €10.00 Income €0.00 Left over -€10.00 2 transactions · 1 transaction isn't included in EUR totals",
+      "In this view Spending €10.00 Income €0.00 Left over -€10.00 2 transactions · 1 transaction isn't in EUR totals",
     );
   expect(requests.totals.last()?.get('filter[date][from]')).toBe('2026-11-01');
   expect(requests.totals.last()?.get('filter[date][to]')).toBe('2026-11-10');
@@ -558,9 +597,7 @@ test('the note on the rows a total leaves out lists them under the other filters
   await expect(list.missingAmounts).toHaveCount(0);
   await filterChip(page, 'Not in EUR totals').click();
   await expect(page).not.toHaveURL(/baseAmount/);
-  await expect(list.totalsCount).toHaveText(
-    "2 transactions · 1 transaction isn't included in EUR totals",
-  );
+  await expect(list.totalsCount).toHaveText("2 transactions · 1 transaction isn't in EUR totals");
 });
 
 test('a later page that fails keeps the loaded rows and offers Try again at the end, which loads that page with no row twice or missed', async ({
@@ -634,7 +671,7 @@ test('a filter whose list fails after another list loaded keeps its failure and 
   await expect(alert).toHaveCount(0);
 });
 
-test('when the totals fail to load, the list shows and the totals beside it stay blank', async ({
+test('when the totals fail to load, the list shows and the totals beside it say so', async ({
   page,
   bankData,
 }) => {
@@ -649,19 +686,19 @@ test('when the totals fail to load, the list shows and the totals beside it stay
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions');
   await expect(list.rows.first()).toBeVisible();
-  await expect.poll(() => failed, {timeout: 15_000}).toBeGreaterThan(1);
-  await expect(list.totals).toBeVisible();
+  await expect.poll(() => failed, {timeout: 15_000}).toBeGreaterThan(3);
+  await expect(list.totals.getByRole('alert')).toContainText("Couldn't load the totals");
   await expect(list.totals).not.toContainText('€');
   await expect(list.totalsCount).toHaveCount(0);
   await expect(list.summary).toHaveCount(0);
   await expect(rowParts(list.rows.first()).open).toBeVisible();
 });
 
-for (const {width, isNoteUnderList} of [
-  {width: 320, isNoteUnderList: true},
-  {width: 390, isNoteUnderList: true},
-  {width: 1000, isNoteUnderList: false},
-  {width: 1440, isNoteUnderList: false},
+for (const {width, isNoteUnderList, alertsBeside} of [
+  {width: 320, isNoteUnderList: true, alertsBeside: 0},
+  {width: 390, isNoteUnderList: true, alertsBeside: 0},
+  {width: 1000, isNoteUnderList: false, alertsBeside: 1},
+  {width: 1440, isNoteUnderList: false, alertsBeside: 1},
 ])
   test(`at ${width}px, with 100% and 150% text, a filter's totals load, fail and come on Try again without moving Categorize or a row, with a large payment on a later page and one left out of them`, async ({
     page,
@@ -685,7 +722,7 @@ for (const {width, isNoteUnderList} of [
     await page.clock.setFixedTime(TODAY);
     const {rows, summary, categorize, totals, missingAmounts} = transactionList(page);
     const main = page.getByRole('main');
-    const failure = page.getByRole('alert').filter({hasText: "Couldn't load the totals."});
+    const failure = page.getByRole('alert').filter({hasText: "Couldn't load the totals"});
     const places = () => Promise.all([categorize, rows.first()].map(boxOf));
     for (const size of ['100%', '150%']) {
       await setTextSize(page, size);
@@ -703,6 +740,9 @@ for (const {width, isNoteUnderList} of [
         firstAnswer();
       }
       await expect(failure).toBeVisible();
+      await expect(failure).toHaveCount(1);
+      await expect(totals.getByRole('alert')).toHaveCount(alertsBeside);
+      await expect(totals.getByText('Spending')).toHaveCount(0);
       expect(layoutShifts(loading, await places())).toEqual([]);
       failing = false;
       const secondAnswer = await holdRequests(page, TOTALS);

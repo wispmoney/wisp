@@ -2,10 +2,12 @@ import {format} from 'date-fns';
 import {CircleAlert} from 'lucide-react';
 import {type KeyboardEvent, type ReactNode, useRef, useState} from 'react';
 
+import {weekday} from '@/utils/calendar-days';
 import {cn} from '@/utils/cn';
-import {daysAfter, daysBetween} from '@/utils/day-labels';
 import {parseCalendarDate} from '@/utils/month';
 
+import {WAITING_SHAPE} from './bone-look';
+import {type CalendarRows, calendarWeeks, weekHeight} from './calendar-weeks';
 import {FittingText, type FittingTexts} from './fitting-text';
 import {type AmountLength, type DayAmount, useAmountLength} from './use-amount-length';
 import {useWide} from './use-wide';
@@ -22,7 +24,6 @@ export type PaymentDay = {
   spoken: string;
   isLate?: boolean;
 };
-export type CalendarRows = {late: readonly string[]; high?: readonly string[]};
 
 type PaymentCalendarProps = {
   label: string;
@@ -38,16 +39,13 @@ type PaymentCalendarProps = {
 };
 
 const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const weekday = (day: string) => (parseCalendarDate(day).getDay() + 6) % 7;
-const mondayOf = (day: string) => daysAfter(day, -weekday(day));
-const weekFrom = (monday: string) => daysBetween(monday, daysAfter(monday, WEEK.length - 1));
 const MOST_MARKS = {wide: 3, compact: 2} as const;
 
 const DAY =
   'group/day relative flex min-w-0 flex-col items-center rounded-row font-text tabular-nums transition-[background-color,color,scale,opacity] duration-press press focus-ring disabled:cursor-default';
 
 const FILLS = {
-  waits: 'bg-surface motion-safe:animate-breathe [&>*]:invisible',
+  waits: cn('bg-surface [&>*]:invisible', WAITING_SHAPE),
   empty: 'text-ink-soft',
   due: 'justify-between bg-(--day-fill) text-ink focus-inside [--day-fill:var(--color-surface)] data-lit:[--day-fill:var(--color-day-lit)]',
   quiet:
@@ -68,7 +66,7 @@ const LOW_ROW_REACH = {
   last: 'low-day-reach pointer-coarse:before:top-0',
 } as const;
 
-const TODAY = 'text-action group-aria-pressed/day:text-on-action';
+const TODAY = 'text-ink group-aria-pressed/day:text-on-action';
 
 function LateIcon() {
   return (
@@ -163,17 +161,10 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
   const box = useRef<HTMLDivElement>(null);
   const [focused, setFocused] = useState<string>();
 
-  const thisWeek = mondayOf(today);
-  const mondays = daysBetween(thisWeek, to).filter((day) => weekday(day) === 0);
-  const lateWeeks = rows.late.map(mondayOf).filter((monday) => monday < thisWeek);
-  const earlier = look === 'wide' ? [...new Set(lateWeeks)].sort() : [];
-  const weeks = [...earlier, ...mondays].map(weekFrom);
+  const {weeks, lowWeeks} = calendarWeeks({rows, to, today, isWide: look === 'wide'});
   const isLate = (day: string) =>
     day < today && (waits ? rows.late.includes(day) : payments.has(day));
   const isShown = (day: string) => (day >= today && day <= to) || isLate(day);
-  const lowWeeks = [weeks[0], weeks[weeks.length - 1]].filter(
-    (week) => rows.high && !week.some((day) => rows.high!.includes(day)),
-  );
   const lowEndOf = (week: string[]) => {
     if (!lowWeeks.includes(week)) return undefined;
     return week === weeks[0] ? 'first' : 'last';
@@ -185,11 +176,6 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
     .filter((day) => !inLowWeek(day))
     .flatMap((day) => payments.get(day)!.kinds.flatMap(({amount}) => amount ?? []));
   const {ruler, hasRoom, length} = useAmountLength(whole, look, amounts);
-  const heightOf = (week: string[]) => {
-    if (lowWeeks.includes(week)) return 'var(--spacing-day-low)';
-    return hasRoom ? 'var(--spacing-day-full)' : 'var(--spacing-day)';
-  };
-
   const tabStop =
     [focused, chosen].find((day) => day && pressable.includes(day)) ??
     pressable.find((day) => day >= today) ??
@@ -198,9 +184,11 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
   const inWeek = (day: string, step: 1 | -1) => {
     const weekOf = (one: string) => Math.floor(days.indexOf(one) / WEEK.length);
     const ahead = pressable.filter((one) => (weekOf(one) - weekOf(day)) * step > 0);
-    const week = ahead.length > 0 && weekOf(ahead[step > 0 ? 0 : ahead.length - 1]);
+    const [nearest] = step > 0 ? ahead : ahead.slice(-1);
     const apart = (one: string) => Math.abs(weekday(one) - weekday(day));
-    return ahead.filter((one) => weekOf(one) === week).sort((a, b) => apart(a) - apart(b))[0];
+    return ahead
+      .filter((one) => nearest && weekOf(one) === weekOf(nearest))
+      .sort((a, b) => apart(a) - apart(b))[0];
   };
 
   const move = (event: KeyboardEvent, day: string) => {
@@ -310,22 +298,17 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
 
   return (
     <div ref={whole} className='relative font-text'>
-      <div
-        aria-hidden
-        className='grid grid-cols-7 gap-day-gap py-1.5 text-center text-tick text-ink-quiet wide:pb-3'
-      >
-        {WEEK.map((name, index) => (
-          <span key={name} data-day-room={index === 0 || undefined} className='truncate'>
-            {name}
-          </span>
-        ))}
-      </div>
+      <WeekDays />
       <div
         ref={box}
         role='group'
         aria-label={label}
         aria-busy={waits || undefined}
-        style={{gridTemplateRows: weeks.map(heightOf).join(' ')}}
+        style={{
+          gridTemplateRows: weeks
+            .map((week) => weekHeight(lowWeeks.includes(week), hasRoom))
+            .join(' '),
+        }}
         className='grid grid-cols-7 gap-day-gap text-center max-wide:[--spacing-cell-mark:var(--spacing-day-mark)]'
       >
         {weeks.flatMap((week) => week.map((day) => cell(day, lowEndOf(week))))}
@@ -346,6 +329,22 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
           </span>
         ))}
       </span>
+    </div>
+  );
+}
+
+export function WeekDays() {
+  return (
+    <div
+      aria-hidden
+      data-stands
+      className='grid grid-cols-7 gap-day-gap py-1.5 text-center text-tick text-ink-quiet wide:pb-3'
+    >
+      {WEEK.map((name, index) => (
+        <span key={name} data-day-room={index === 0 || undefined} className='truncate'>
+          {name}
+        </span>
+      ))}
     </div>
   );
 }

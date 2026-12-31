@@ -1,9 +1,7 @@
 import type {Locator, Page} from '@playwright/test';
-import type {BankConnectionAspsp} from '@wisp/contracts';
 
 import {HOME_NOW, homeBankData} from '../../data/home-bank-data.data';
-import {expect, home, settingsDialog, sidebar, test} from '../../fixtures';
-import {mockApi} from '../../utils/api-mocks';
+import {expect, settingsDialog, test, toDo} from '../../fixtures';
 import {nextFrames} from '../../utils/bank-refresh';
 import {installPrompts, offerInstall, offerInstallNow} from '../../utils/install-offer';
 import {
@@ -25,13 +23,7 @@ const ANDROID_EDGE =
 const SAMSUNG_INTERNET =
   'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/29.0 Chrome/136.0.0.0 Mobile Safari/537.36';
 
-const STEPS = 'Add Wisp to your Home Screen';
-
-const needRows = (page: Page) =>
-  page
-    .getByRole('main')
-    .getByRole('region', {name: 'Needs you', exact: true})
-    .getByRole('listitem');
+const STEPS = 'Add Wisp to your home screen';
 
 async function expectStepsWhole(page: Page, steps: Locator) {
   for (const width of [320, 390]) {
@@ -58,16 +50,17 @@ test.describe('Installing Wisp on an iPhone', () => {
     viewport: {width: 390, height: 844},
   });
 
-  test("Home offers it once, last under Needs you, with the browser's steps, and Close hides it for good", async ({
+  test("To do offers it last, with the browser's steps, and closing it hides it for good", async ({
     page,
   }) => {
     await page.goto('/');
 
-    const rows = needRows(page);
+    const {rows, open, button, panel} = toDo(page);
+    await open();
     await expect(rows.first()).toContainText('3 uncategorized');
     const card = rows.nth(1);
-    await expect(card).toContainText('Add Wisp to your Home Screen');
-    await card.getByRole('button', {name: 'Add'}).click();
+    await expect(card).toContainText('Add Wisp to your home screen');
+    await card.getByRole('button', {name: STEPS, exact: true}).click();
     const steps = page.getByRole('dialog', {name: STEPS});
     await expect(steps.getByRole('listitem')).toHaveText([
       "1Tap Share. If you don't see it, tap the three dots beside the address first.",
@@ -78,26 +71,24 @@ test.describe('Installing Wisp on an iPhone', () => {
     await expectStepsWhole(page, steps);
     await steps.getByRole('button', {name: 'Close', exact: true}).click();
     await expect(steps).toBeHidden();
-    await expect(card.getByRole('button', {name: 'Add'})).toBeFocused();
+    await expect(button).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(steps).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(steps).toBeHidden();
-    await expect(card.getByRole('button', {name: 'Add'})).toBeFocused();
-    await expect(card).toContainText('Add Wisp to your Home Screen');
+    await expect(card).toContainText('Add Wisp to your home screen');
 
-    await card.getByRole('button', {name: 'Close'}).press('Enter');
-    await expect(page.getByRole('main').locator(':focus')).toHaveCount(1);
-    await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
+    const saved = page.waitForResponse('**/closed-tasks');
+    await card.getByRole('button', {name: /^Close task: /}).press('Enter');
+    await expect(rows).toHaveText([/^3 uncategorized/]);
+    await expect(panel.locator(':focus')).toHaveCount(1);
+    await saved;
     await page.reload();
-    await expect(rows.first()).toContainText('3 uncategorized');
-    await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
+    await open();
+    await expect(rows).toHaveText([/^3 uncategorized/]);
   });
 
-  test('Appearance opens the steps over Settings, and closing them any way leaves Settings open', async ({
+  test('Preferences opens the steps over Settings, and closing them any way leaves Settings open', async ({
     page,
   }) => {
-    await page.goto('/settings/appearance');
+    await page.goto('/settings/preferences');
     const install = page.getByRole('button', {name: 'Install Wisp'});
     const steps = page.getByRole('dialog', {name: STEPS});
     for (const close of [
@@ -132,7 +123,7 @@ test.describe('Installing Wisp on an iPhone', () => {
     await expect(steps).toBeHidden();
     await expect(settingsDialog(page).root).toBeVisible();
 
-    await page.setViewportSize({width: 1180, height: 820});
+    await page.setViewportSize({width: 1180, height: 1000});
     // Base UI: hides the page behind an open layer from assistive technology.
     const behind = (role: 'navigation' | 'button' | 'heading', name: string) =>
       settingsDialog(page).root.getByRole(role, {name, includeHidden: true});
@@ -144,52 +135,26 @@ test.describe('Installing Wisp on an iPhone', () => {
     await install.click();
     await expect(steps).toBeVisible();
     expect(layoutShifts(before, await places())).toEqual([]);
-    const heading = await boxOf(behind('heading', 'Appearance'));
+    const heading = await boxOf(behind('heading', 'Preferences'));
     await page.mouse.click(heading.x + 5, heading.y + 5);
     await expect(steps).toBeHidden();
     await expect(install).toBeFocused();
     await install.click();
     await expect(steps.getByRole('listitem')).toHaveCount(3);
-    await expect(page).toHaveURL(/\/settings\/appearance$/);
+    await expect(page).toHaveURL(/\/settings\/preferences$/);
   });
 
-  test('Closing it in another tab of the browser hides it here too, also while this tab was on another page', async ({
-    page,
-  }) => {
-    await page.goto('/');
-    await expect(needRows(page).nth(1)).toContainText('Add Wisp to your Home Screen');
-
-    await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', []);
-    await home(page).phoneBalance.click();
-    await expect(page).toHaveURL(/\/accounts$/);
-    await page.evaluate(() => localStorage.setItem('wisp-install-card-dismissed', '1'));
-    await sidebar(page).link('Home').click();
-    await expect(needRows(page).first()).toContainText('3 uncategorized');
-    await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
-    await page.evaluate(() => localStorage.removeItem('wisp-install-card-dismissed'));
-    await page.reload();
-    await expect(needRows(page).nth(1)).toContainText('Add Wisp to your Home Screen');
-
-    await page.evaluate(() => {
-      localStorage.setItem('wisp-install-card-dismissed', '1');
-      window.dispatchEvent(
-        new StorageEvent('storage', {key: 'wisp-install-card-dismissed', newValue: '1'}),
-      );
-    });
-    await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
-  });
-
-  test('neither Home nor Appearance offers it when Wisp runs from the Home Screen', async ({
+  test('neither To do nor Preferences offers it when Wisp runs from the Home Screen', async ({
     page,
   }) => {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'standalone', {value: true});
     });
     await page.goto('/');
-    await expect(needRows(page).first()).toContainText('3 uncategorized');
-    await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
+    await toDo(page).open();
+    await expect(toDo(page).rows).toHaveText([/^3 uncategorized/]);
 
-    await page.goto('/settings/appearance');
+    await page.goto('/settings/preferences');
     await expect(page.getByRole('radio', {name: 'System'})).toBeVisible();
     await expect(page.getByRole('button', {name: 'Install Wisp'})).toHaveCount(0);
   });
@@ -206,7 +171,9 @@ test.describe('Installing Wisp on Android', () => {
     page,
   }) => {
     await page.goto('/');
-    const add = needRows(page).nth(1).getByRole('button', {name: 'Add'});
+    const {rows, open} = toDo(page);
+    const add = rows.nth(1).getByRole('button', {name: STEPS, exact: true});
+    await open();
     await add.click();
     const steps = page.getByRole('dialog', {name: STEPS});
     await expect(steps.getByRole('listitem')).toHaveText([
@@ -222,6 +189,7 @@ test.describe('Installing Wisp on Android', () => {
     await steps.getByRole('button', {name: 'Close', exact: true}).click();
     await expect(steps).toBeHidden();
 
+    await open();
     await add.click();
     await expect.poll(() => installPrompts(page)).toEqual(['prompt']);
     await expect(steps).toBeHidden();
@@ -233,12 +201,13 @@ test.describe('Installing Wisp on Android', () => {
     await offerInstall(page);
     await page.goto('/');
 
-    const card = needRows(page).nth(1);
-    await expect(card).toContainText('Add Wisp to your Home Screen');
-    await card.getByRole('button', {name: 'Add'}).click();
+    await toDo(page).open();
+    const card = toDo(page).rows.nth(1);
+    await expect(card).toContainText('Add Wisp to your home screen');
+    await card.getByRole('button', {name: STEPS, exact: true}).click();
     await expect.poll(() => installPrompts(page)).toEqual(['prompt']);
     // Chrome: its prompt opens once per event.
-    await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
+    await expect(toDo(page).rows).toHaveText([/^3 uncategorized/]);
   });
 });
 
@@ -253,7 +222,8 @@ test.describe('Installing Wisp from Samsung Internet', () => {
     await offerInstall(page);
     await page.goto('/');
 
-    await needRows(page).nth(1).getByRole('button', {name: 'Add'}).click();
+    await toDo(page).open();
+    await toDo(page).rows.nth(1).getByRole('button', {name: STEPS, exact: true}).click();
     await expect(page.getByRole('dialog', {name: STEPS})).toContainText(
       'Open Wisp in Chrome, log in there and install it.',
     );
@@ -268,13 +238,14 @@ test.describe('Adding Wisp from an Android browser that may only make a shortcut
     viewport: {width: 390, height: 844},
   });
 
-  test('Home and the steps promise its own icon and nothing about the address bar', async ({
+  test('To do and the steps promise its own icon and nothing about the address bar', async ({
     page,
   }) => {
     await page.goto('/');
-    const card = needRows(page).nth(1);
+    await toDo(page).open();
+    const card = toDo(page).rows.nth(1);
     await expect(card).toContainText('Opens from its own icon');
-    await card.getByRole('button', {name: 'Add'}).click();
+    await card.getByRole('button', {name: STEPS, exact: true}).click();
     await expect(page.getByRole('dialog', {name: STEPS}).getByRole('listitem')).toHaveCount(2);
     await expect(page.getByText(/address bar/)).toHaveCount(0);
   });

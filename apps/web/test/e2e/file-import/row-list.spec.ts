@@ -1,3 +1,4 @@
+import type {Locator} from '@playwright/test';
 import type {BankTransactionsResponse} from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
@@ -75,6 +76,15 @@ const STATEMENTS = [
   ),
 ];
 
+async function expectNoMarks(rows: Locator) {
+  await expect(rows.locator('svg, img')).toHaveCount(0);
+  const [row, name] = [
+    await boxOf(rows.first()),
+    await boxOf(rows.first().getByText('Example Cafe')),
+  ];
+  expect(name.x).toBe(row.x);
+}
+
 test('the rows of chosen files are found by name, date and amount before importing, and Back leads to the check with the search kept and nothing of it saved', async ({
   page,
   bankData,
@@ -97,6 +107,8 @@ test('the rows of chosen files are found by name, date and amount before importi
     'Example Market',
     'Example Employer',
   ]);
+  await animationsSettled(files.sheet);
+  await expectNoMarks(rows);
   for (const [text, row] of [
     ['market', /Example Market.*Already in Wisp/],
     ['10-06-2026', /Example Shop.*Possible duplicate/],
@@ -107,7 +119,7 @@ test('the rows of chosen files are found by name, date and amount before importi
     await expect(rows).toHaveText([row]);
   }
   await search.fill('no such shop');
-  await expect(files.sheet.getByText('No matching transactions')).toBeVisible();
+  await expect(files.sheet.getByText('No matches for "no such shop"')).toBeVisible();
   await expect(files.importButton).toHaveAccessibleName('Import 3 transactions');
   await files.sheet.getByRole('button', {name: 'Clear search'}).last().click();
   await expect(search).toBeFocused();
@@ -145,6 +157,7 @@ test('the transactions an import added are found by name, date and amount from i
   await expect(heading).toBeFocused();
   await expect(count).toHaveText('3 transactions');
   await expect(rows).toContainText(['Example Cafe', 'Example Kiosk', 'Example Employer']);
+  await expect(rows.first().locator('svg')).toHaveCount(1);
   for (const [text, name] of [
     ['kiosk', 'Example Kiosk'],
     ['20 July 2026', 'Example Cafe'],
@@ -155,7 +168,17 @@ test('the transactions an import added are found by name, date and amount from i
     await expect(rows).toContainText([name]);
   }
   await search.fill('market');
-  await expect(files.sheet.getByText('No matching transactions')).toBeVisible();
+  const noMatches = files.sheet.getByText(/^No matches for/);
+  await expect(noMatches).toHaveText('No matches for "market"');
+  const release = await holdRequests(page, '**/bank-transactions?**');
+  try {
+    await search.fill('employer');
+    await expect.poll(() => release.held.length).toBe(1);
+    await expect(noMatches).toHaveText('No matches for "market"');
+  } finally {
+    release();
+  }
+  await expect(rows).toContainText(['Example Employer']);
   await files.back.click();
   await expect(files.importedRows).toBeFocused();
 });
@@ -245,7 +268,7 @@ test.describe('a drop of 20,000 rows, against a mocked API', () => {
     });
 });
 
-test('the transactions of an import load as they are scrolled, after a refused page and a reload too, and say when they cannot be searched offline', async ({
+test('the transactions of an import load as they are scrolled, after a refused page and a reload too, scroll alone from 1000px, and say when they cannot be searched offline', async ({
   page,
   freshAccount: _account,
 }) => {
@@ -276,7 +299,7 @@ test('the transactions of an import load as they are scrolled, after a refused p
   await expect(rows).toHaveCount(50);
   await wheelIntoView(page, rows.nth(49));
   const tryAgain = files.sheet.getByRole('button', {name: 'Try again'});
-  await expect(tryAgain).toBeVisible();
+  await expect(files.alert).toContainText("Couldn't load more transactions.");
   later.failing = false;
   await tryAgain.click();
   await expect(rows).toHaveCount(60);
@@ -292,6 +315,20 @@ test('the transactions of an import load as they are scrolled, after a refused p
   await page.reload();
   await expect(count).toHaveText('60 transactions');
   await expect(rows.first()).toContainText('Example Shop 1');
+
+  await page.setViewportSize({width: 1280, height: 640});
+  const list = files.sheet.getByRole('group', {name: 'Imported transactions'});
+  const hidden = (part: Locator) => part.evaluate((box) => box.scrollHeight - box.clientHeight);
+  await expect
+    .poll(() => hidden(files.sheet), 'the page is no taller than its window')
+    .toBeLessThanOrEqual(0);
+  expect(await hidden(list)).toBeGreaterThan(0);
+  await rows.first().hover();
+  await page.mouse.wheel(0, 300);
+  await expect.poll(() => list.evaluate((box) => box.scrollTop)).toBe(300);
+  await expect(search).toBeInViewport({ratio: 1});
+  await page.setViewportSize({width: 390, height: 844});
+
   await search.fill('shop 60');
   await expect(rows).toContainText(['Example Shop 60']);
 

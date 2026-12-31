@@ -18,6 +18,7 @@ import {
   routeBankConnectionsApi,
 } from '../../utils/api-mocks';
 import {
+  allOf,
   animationsSettled,
   atDoubleText,
   atLargeText,
@@ -169,14 +170,14 @@ test('says in the filters when bank accounts cannot be loaded and how long to wa
   const filters = await filterPanel(page).open('Account');
   const alert = filters.getByRole('alert');
   await expect(alert.getByRole('heading')).toHaveText("Couldn't load bank accounts");
-  await expect(alert).toContainText('Too many requests. Try again in about 30 seconds.');
+  await expect(alert).toContainText('Too many requests. Try again in 30 seconds.');
   expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
 
   const releaseRefetch = await holdRequests(page, `${API_URL}/bank-connections`);
   try {
     await refocus(page);
     await expect.poll(() => releaseRefetch.held.length).toBe(1);
-    await expect(alert).toContainText('Too many requests. Try again in about 30 seconds.');
+    await expect(alert).toContainText('Too many requests. Try again in 30 seconds.');
 
     available = true;
     await filters.getByRole('button', {name: 'Try again'}).press('Enter');
@@ -498,19 +499,19 @@ test('filters by where a category came from, one source at a time, and its chip 
   await open('Category source');
   await expect(root.locator('[aria-pressed]')).toHaveText([
     'Suggested by AI',
-    'From your history',
-    'Manual',
+    'Based on your choices',
+    'Chosen by you',
   ]);
-  await choice('Manual').click();
+  await choice('Chosen by you').click();
   await close();
   expect(sourcesIn(page)).toEqual(['MANUAL']);
   await expect(list.rows).toHaveCount(1);
   await expect(shop.root).toBeVisible();
   await expect(salary.root).toBeHidden();
 
-  await page.getByRole('button', {name: 'Manual, edit category source'}).click();
-  await choice('Manual').click();
-  await choice('From your history').click();
+  await page.getByRole('button', {name: 'Chosen by you, edit category source'}).click();
+  await choice('Chosen by you').click();
+  await choice('Based on your choices').click();
   await close();
   expect(sourcesIn(page)).toEqual(['HISTORY']);
   await expect(list.rows).toHaveCount(1);
@@ -518,7 +519,7 @@ test('filters by where a category came from, one source at a time, and its chip 
   await expect(shop.root).toBeHidden();
 
   await expect(list.clearAll).toHaveCount(0);
-  await filterChip(page, 'From your history').click();
+  await filterChip(page, 'Based on your choices').click();
   await expect(page).not.toHaveURL(/categorySources=/);
   expect(new URL(page.url()).searchParams.has('categories')).toBe(false);
   await expect(salary.root).toBeVisible();
@@ -547,7 +548,7 @@ test.describe('on a phone', () => {
       'TagsAny',
       'Category sourceAny',
     ]);
-    for (const facet of await sheet.facets.all())
+    for (const facet of await allOf(sheet.facets))
       expect((await boxOf(facet)).height).toBeGreaterThanOrEqual(44);
     await expect(sheet.show).toHaveText('Show 4 transactions');
     await sheet.open('Type');
@@ -616,18 +617,18 @@ test.describe('on a phone', () => {
     );
     const sheet = filterPanel(page);
     await sheet.open('Category source');
-    await sheet.choice('Manual').click();
-    await expect(sheet.choice('Manual')).toHaveAttribute('aria-pressed', 'true');
+    await sheet.choice('Chosen by you').click();
+    await expect(sheet.choice('Chosen by you')).toHaveAttribute('aria-pressed', 'true');
     await animationsSettled(sheet.root);
     await expect(sheet.reset).toBeInViewport();
     expect(await sheet.reset.evaluate(inScroller)).toBe(false);
     await sheet.reset.click();
-    await expect(sheet.choice('Manual')).toHaveAttribute('aria-pressed', 'false');
+    await expect(sheet.choice('Chosen by you')).toHaveAttribute('aria-pressed', 'false');
     await sheet.back.click();
     await expect(sheet.facet('Category source')).toHaveText('Category sourceAny');
     await expect(sheet.facet('Category')).toHaveText('CategoryGroceries +1');
     await sheet.open('Category source');
-    await sheet.choice('Manual').click();
+    await sheet.choice('Chosen by you').click();
     await sheet.close();
     expect(sourcesIn(page)).toEqual(['MANUAL']);
     expect(categoriesIn(page)).toEqual(['GROCERIES', 'SHOPPING']);
@@ -650,7 +651,7 @@ test.describe('on a phone', () => {
     await sheet.reset.click();
     await sheet.close();
     await expect(page).not.toHaveURL(/[?&]date=/);
-    await expect(transactionList(page).chips).toHaveText(['Groceries +1', 'Manual']);
+    await expect(transactionList(page).chips).toHaveText(['Groceries +1', 'Chosen by you']);
   });
 
   test('Reset on the list of filters clears every pick, and only what is picked after it applies', async ({

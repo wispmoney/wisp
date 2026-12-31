@@ -250,7 +250,7 @@ test("Categorize shows a merchant's mark once its category is known, in that cat
   await expect(mark).toHaveCSS('background-color', await themeColour(page, 'category-groceries'));
 });
 
-test('Merchant history shows a logo its merchant got after the list loaded', async ({
+test('the Merchant step shows a logo its merchant got after the list loaded', async ({
   page,
   bankData,
 }) => {
@@ -268,8 +268,8 @@ test('Merchant history shows a logo its merchant got after the list loaded', asy
   try {
     await row.open.click();
     const details = transactionDetails(page);
-    await details.merchantHistory.click();
-    await expect(details.step).toHaveText('Merchant history');
+    await details.merchant.click();
+    await expect(details.step).toHaveText('Merchant');
     await expectLogo(identityMark(page), logo);
   } finally {
     release();
@@ -455,7 +455,7 @@ for (const {width, rowSize, identitySize, expectCategoryCell} of [
         expectLogosLoaded(images, LOGO, BROKEN_LOGO);
       });
 
-      test("a transfer's other side opens in its details in place, so Back leads to the list and Forward to the other side", async ({
+      test("a transfer's other side opens as a step, so Back leads to the transfer and then the list, and Forward to the other side", async ({
         page,
       }) => {
         const {allUrl, transfer} = await openAllTransactions(page);
@@ -464,8 +464,13 @@ for (const {width, rowSize, identitySize, expectCategoryCell} of [
         await details.otherSide.click();
         await expect(details.heading('Example Savings top-up')).toBeVisible();
         await page.goBack();
+        await expect(details.heading('Example Savings top-up')).toHaveCount(0);
+        await expect(details.otherSide).toBeVisible();
+        await page.goBack();
         await expect(details.root).toBeHidden();
         await expect(page).toHaveURL(allUrl);
+        await page.goForward();
+        await expect(details.otherSide).toBeVisible();
         await page.goForward();
         await expect(details.heading('Example Savings top-up')).toBeVisible();
         await details.close.click();
@@ -482,6 +487,8 @@ for (const {width, rowSize, identitySize, expectCategoryCell} of [
         await transfer.open.click();
         await details.otherSide.click();
         const reopenTopUp = async () => {
+          await page.goForward();
+          await expect(details.otherSide).toBeVisible();
           await page.goForward();
           await expect(details.heading('Example Savings top-up')).toBeVisible();
         };
@@ -589,7 +596,7 @@ for (const {width, rowSize, identitySize, expectCategoryCell} of [
         await expectTheme(page, theme);
         const upcoming = page
           .getByRole('main')
-          .getByRole('region', {name: 'Coming up', exact: true})
+          .getByRole('region', {name: 'Upcoming', exact: true})
           .getByRole('listitem')
           .filter({hasText: 'Example Stream'});
         const streamLogo = rowParts(upcoming).tile.locator('img');

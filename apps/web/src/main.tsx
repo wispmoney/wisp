@@ -1,15 +1,16 @@
 import '@fontsource-variable/geist';
-import '@fontsource-variable/inter';
 import '@fontsource-variable/newsreader/opsz.css';
 import {onlineManager} from '@tanstack/react-query';
 import {PersistQueryClientProvider} from '@tanstack/react-query-persist-client';
 import {CatchBoundary} from '@tanstack/react-router';
 import {isModuleNotFoundError} from '@tanstack/router-core';
+import type {Account} from '@wisp/contracts';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 
 import {BrokenApp} from '@/components/shared/layout/broken-page';
 import {SecureConnectionRequired} from '@/components/shared/layout/secure-connection-required';
+import {isSavedBankData, savedBankRoots} from '@/features/banking/api/saved-bank-data';
 import {watchMonthStart} from '@/features/banking/api/watch-month-start';
 import {CURRENT_ACCOUNT_KEY, currentAccountQuery} from '@/hooks/use-current-account';
 import {ThemeProvider} from '@/providers/theme.provider';
@@ -17,15 +18,24 @@ import {ThemeProvider} from '@/providers/theme.provider';
 import {App} from './app';
 import './assets/fonts/fonts.css';
 import './index.css';
-import {queryClient, signOutHere} from './query-client';
-import {router} from './router';
+import {connectPages, queryClient, signOutHere} from './query-client';
+import {router, shownAddress} from './router';
 import {HttpError, finishLogoutOnRestoredPage, leavePage} from './utils/api';
+import {ignoreDoublePresses} from './utils/double-press';
 import {drawUnderAndroidGestureBar} from './utils/edge-to-edge';
 import {keepInstallPrompt} from './utils/installed-app';
 import {clearSavedCopies, createOfflinePersistence, hasSavedAccount} from './utils/offline-storage';
+import {rememberPagesBefore} from './utils/page-before';
 import {registerOfflineShellOnceLoaded} from './utils/register-offline-shell';
-import {startFont, withinPageWait} from './utils/start-font';
+import {startFont, withinPageWait, withinTitleWait} from './utils/start-font';
 import './utils/zod-messages';
+
+connectPages({router, shownAddress});
+
+rememberPagesBefore(
+  router,
+  () => queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY)?.id,
+);
 
 let leaveAttempt: BeforeUnloadEvent | undefined;
 
@@ -57,19 +67,11 @@ window.addEventListener('pageshow', (event) => {
   location.reload();
 });
 
+ignoreDoublePresses();
 drawUnderAndroidGestureBar();
 
-const PAGES_WITHOUT_INTER = [
-  '/transactions',
-  '/login',
-  '/signup',
-  '/verify-email',
-  '/reset-password',
-  '/reminder-off',
-  '/help',
-  '/privacy',
-  '/terms',
-];
+const isSavedOnDevice = () =>
+  'serviceWorker' in navigator && navigator.serviceWorker.controller !== null;
 
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('No root element found');
@@ -89,9 +91,13 @@ if (!('locks' in navigator)) {
   );
 } else {
   watchMonthStart(queryClient);
-  const persistOptions = createOfflinePersistence(queryClient, signOutHere);
+  const persistOptions = createOfflinePersistence(queryClient, {
+    signOut: signOutHere,
+    savedBankRoots,
+    isSavedBankData,
+  });
   keepInstallPrompt();
-  void import('./utils/monitoring').then(({startMonitoring}) => startMonitoring());
+  void import('./utils/monitoring').then(({startMonitoring}) => startMonitoring(router));
 
   const appRoot = (
     <ThemeProvider storageKey='vite-ui-theme'>
@@ -103,7 +109,6 @@ if (!('locks' in navigator)) {
     </ThemeProvider>
   );
   const {pathname} = router.state.location;
-  if (!PAGES_WITHOUT_INTER.includes(pathname)) void startFont('Inter Variable');
   const [initialRoutes] = router.getMatchedRoutes(pathname);
   const loadInitialPage = () => {
     if (pathname === '/') void startFont('Newsreader Figures');
@@ -111,7 +116,13 @@ if (!('locks' in navigator)) {
     return Promise.all([
       ...initialRoutes.map(async (route) => router.loadRouteChunk(route)),
       withinPageWait(startFont('Geist Variable')),
-    ]).catch(() => undefined);
+    ])
+      .then(() =>
+        pathname !== '/' && isSavedOnDevice()
+          ? withinTitleWait(startFont('Newsreader Variable'))
+          : undefined,
+      )
+      .catch(() => undefined);
   };
   const loadInitialPageAndCheckSessionAgain = async () => {
     queryClient.removeQueries({queryKey: CURRENT_ACCOUNT_KEY, exact: true});

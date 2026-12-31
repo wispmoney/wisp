@@ -7,7 +7,7 @@ import {
   expect,
   home,
   loginForm,
-  profileSettings,
+  preferencesSettings,
   sidebar,
   signupForm,
   test,
@@ -17,6 +17,7 @@ import {expectSaidOnce, expectUnrecognizedFailures} from '../../utils/access-pag
 import {expectAccessible} from '../../utils/accessibility';
 import {errorReply} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
+import {LOGIN_PAGE} from '../../utils/url';
 
 test.describe('Signup on a touch screen', () => {
   test.use({hasTouch: true, isMobile: true});
@@ -103,8 +104,8 @@ test.describe('Signup', () => {
       await addDataPage(page).skip.click();
       await home(page).arrived();
       await sidebar(page).settings.click();
-      await expect(page).toHaveURL(/\/settings\/profile$/);
-      await expect(profileSettings(page).email).toBeVisible();
+      await expect(page).toHaveURL(/\/settings\/preferences$/);
+      await expect(preferencesSettings(page).timeZone).toBeVisible();
     });
 
     test('confirms from the emailed link with the sign-up password and lands on home', async ({
@@ -127,20 +128,20 @@ test.describe('Signup', () => {
       await addDataPage(page).skip.click();
       await home(page).arrived();
       await sidebar(page).settings.click();
-      await expect(page).toHaveURL(/\/settings\/profile$/);
-      await expect(profileSettings(page).email).toBeVisible();
+      await expect(page).toHaveURL(/\/settings\/preferences$/);
+      await expect(preferencesSettings(page).timeZone).toBeVisible();
 
       await page.goto(verificationLink);
       await home(page).arrived();
       await sidebar(page).settings.click();
-      await expect(page).toHaveURL(/\/settings\/profile$/);
-      await expect(profileSettings(page).email).toBeVisible();
-      await expect(page.getByText('Your email has already been verified.')).toBeVisible();
+      await expect(page).toHaveURL(/\/settings\/preferences$/);
+      await expect(preferencesSettings(page).timeZone).toBeVisible();
+      await expect(page.getByText('Your email is already confirmed.')).toBeVisible();
     });
 
     test('should redirect to login on link click', async ({page}) => {
       await signupForm(page).logIn.click();
-      expect(page.url()).toContain('/login');
+      await expect(page).toHaveURL(LOGIN_PAGE);
     });
   });
 
@@ -196,8 +197,8 @@ test.describe('Signup', () => {
       await page.goto('/signup');
       await home(page).arrived();
       await sidebar(page).settings.click();
-      await expect(page).toHaveURL(/\/settings\/profile$/);
-      await expect(profileSettings(page).email).toBeVisible();
+      await expect(page).toHaveURL(/\/settings\/preferences$/);
+      await expect(preferencesSettings(page).timeZone).toBeVisible();
 
       expect(page.url()).not.toContain('/signup');
     });
@@ -230,7 +231,8 @@ test.describe('Signup', () => {
 
     test('should show a required error for each empty field', async ({page}) => {
       await signupForm(page).submit.click();
-      await expect(page.getByText('Required')).toHaveCount(2);
+      await expect(page.getByText('Enter your email address.')).toBeVisible();
+      await expect(page.getByText('Enter your password.')).toBeVisible();
     });
 
     for (const {name, field, value, error} of [
@@ -238,7 +240,7 @@ test.describe('Signup', () => {
         name: 'password too short',
         field: 'password',
         value: '123',
-        error: 'Too short. Must be at least 8 characters.',
+        error: 'Use at least 8 characters.',
       },
       {
         name: 'password too long',
@@ -250,7 +252,7 @@ test.describe('Signup', () => {
         name: 'invalid email format',
         field: 'email',
         value: 'invalid-email',
-        error: 'Please enter a valid email address.',
+        error: 'Enter an email address, such as user@example.com.',
       },
     ] as const) {
       test(`should show error for ${name}`, async ({page}) => {

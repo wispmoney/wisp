@@ -18,7 +18,9 @@ import {
   transactionsMenu,
 } from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
+import {expectEscapeClears} from '../../utils/keyboard';
 import {
+  allOf,
   animationsSettled,
   atLargeText,
   atUsualText,
@@ -337,7 +339,7 @@ for (const width of [320, 390, 1000, 1440])
       await expect(facet('Category source')).not.toHaveText('Category sourceAny');
       await at(page, async () => {
         expect(layoutShifts(empty, await heights(facets))).toEqual([]);
-        for (const row of await facets.all()) expect(await outside(row, '*')).toEqual([]);
+        for (const row of await allOf(facets)) expect(await outside(row, '*')).toEqual([]);
       });
     }
   });
@@ -421,7 +423,7 @@ test('with a touch keyboard over the lower part of a tablet, the merchants searc
   await expect(layer.facet('Merchant')).toHaveText('MerchantExample Shop 1');
 });
 
-test('Escape goes back from an open filter to the row that opened it, then closes the pop-up and leaves the list as it was', async ({
+test('Escape clears the search in an open filter, goes back to the row that opened it, then closes the pop-up and leaves the list as it was', async ({
   page,
   bankData,
 }) => {
@@ -429,6 +431,10 @@ test('Escape goes back from an open filter to the row that opened it, then close
   await openHistory(page);
   const layer = await openLayer(page);
   await layer.open('Category');
+  const search = layer.root.getByRole('combobox', {name: 'Find category'});
+  await search.fill('home');
+  await expectEscapeClears(search);
+  await expect(layer.heading('Category')).toBeVisible();
   await layer.option('Home improvement').click();
   await page.keyboard.press('Escape');
   await expect(layer.heading('Filters')).toBeVisible();
@@ -472,7 +478,7 @@ for (const width of [1440, 1000, 390, 320])
       'Largest in first',
     ]);
     const pane = await edgesOf(sort.root);
-    for (const order of await sort.orders.all()) {
+    for (const order of await allOf(sort.orders)) {
       const box = await edgesOf(order);
       expect(box.top).toBeGreaterThanOrEqual(pane.top);
       expect(box.bottom).toBeLessThanOrEqual(pane.bottom);
@@ -520,13 +526,13 @@ test('the pop-up’s layout holds as its filters open: a centred title, even opt
   expect(second.y - first.y).toBeCloseTo(third.y - second.y, 1);
 
   await layer.open('Category source');
-  await layer.choice('From your history').click();
+  await layer.choice('Based on your choices').click();
   await layer.back.click();
   const source = layer.facet('Category source');
-  await expect(source).toHaveText('Category sourceFrom your history');
+  await expect(source).toHaveText('Category sourceBased on your choices');
   expect(
     await source
-      .getByText('From your history')
+      .getByText('Based on your choices')
       .evaluate((element) => element.scrollWidth <= element.clientWidth),
   ).toBe(true);
 
@@ -754,7 +760,7 @@ test('shows every filter in force as a removable chip, Home drills included, and
     'One merchant',
     'Groceries +2',
     'Uncategorized',
-    'Categorization failed',
+    "Couldn't be categorized",
     'Not in EUR totals',
     'One recurring payment',
     'Example Employer',

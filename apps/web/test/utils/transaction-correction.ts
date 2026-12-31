@@ -8,7 +8,7 @@ import type {
 
 import {API_URL, expect, rowParts, transactionDetails, transactionList} from '../fixtures';
 import {loseConnection, loseReplies} from './api-mocks';
-import {boxOf, scrollPlace} from './layout';
+import {animationsSettled, boxOf, scrollPlace} from './layout';
 import {recordSavedCategoryWrites} from './transaction-category';
 import {chooseCategory} from './transaction-details';
 
@@ -71,6 +71,7 @@ export async function openFirst(
   await row(page, '-€12.40').open.click();
   const details = transactionDetails(page);
   await expect(details.amount).toHaveText('-€12.40');
+  await animationsSettled(details.root);
   return {ids, writes, details};
 }
 
@@ -109,7 +110,7 @@ export const places = ({undo, close, amount, category, tags}: Details, first: Lo
   Promise.all([first, close, amount, category, tags].map(boxOf));
 
 export async function messageFit({message, title}: Details) {
-  const [text, name] = [await boxOf(message), await boxOf(title)];
+  const [text, name] = [await boxOf(message), await boxOf(title.locator('span'))];
   const {sideways} = await scrollPlace(message);
   return {sideways, coversName: text.y + text.height > name.y};
 }

@@ -4,6 +4,7 @@ import type {BankTransactionOwnTransferUpdate} from '@wisp/contracts';
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {recordAnnouncements} from '../../utils/accessibility';
 import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {tabTo} from '../../utils/keyboard';
 import {
   animationsSettled,
@@ -69,6 +70,8 @@ test('a correction made while Undo is still reading the transaction back stays',
     await details.update.click();
     await expect(details.button(/Saving…/)).toHaveAttribute('aria-busy', 'true');
     await expect(details.root.getByRole('status').filter({hasText: 'Saving…'})).toHaveCount(1);
+    for (const tick of await details.similar.getByRole('checkbox').all())
+      await expect(tick).toBeDisabled();
     expect(await stored(page, ids.slice(0, 1))).toEqual([UNCATEGORIZED]);
     expect(sent).toEqual([]);
   } finally {
@@ -89,7 +92,7 @@ for (const {outcome, prepare, text, afterRefresh, category} of [
     prepare: () => Promise.resolve(),
     text: 'Undone.',
     afterRefresh: {message: [], announced: 'Change undone'},
-    category: 'Choose category',
+    category: 'Choose a category',
   },
   {
     outcome: 'that it left alone a transaction changed since',
@@ -103,7 +106,7 @@ for (const {outcome, prepare, text, afterRefresh, category} of [
       message: ['Undone, except 1 transaction that changed since.'],
       announced: 'Undone, except 1 transaction that changed since.',
     },
-    category: 'Choose category',
+    category: 'Choose a category',
   },
   {
     outcome: "that the change can't be undone any more",
@@ -164,6 +167,11 @@ for (const viewport of [
     await wheelDown(page, await boxOf(details.root));
     await expect.poll(() => isInScroller(details.root.getByRole('definition').last())).toBe(true);
     await expect.poll(() => isInScroller(details.title)).toBe(false);
+    await expect(async () => {
+      const wheeled = await places(details);
+      await nextFrames(page);
+      expect(layoutShifts(wheeled, await places(details))).toEqual([]);
+    }).toPass();
     const place = await places(details);
     await errorReply(page, UNDO_URL, EXPIRED);
     await errorReply(page, UNDO_URL, {...REFUSED, times: 1});
@@ -261,7 +269,7 @@ test('when only the answer to Undo is lost, Wisp says it is unsure, and Undo aga
   await expect(details.message).toHaveText("Couldn't confirm the undo. Press Undo again.");
   await details.undo.click();
   await expect(details.root.getByRole('status')).toHaveText('Change undone');
-  await expect(details.category).toContainText('Choose category');
+  await expect(details.category).toContainText('Choose a category');
   expect(await stored(page, ids.slice(0, 2))).toEqual([UNCATEGORIZED, UNCATEGORIZED]);
 });
 
@@ -293,7 +301,7 @@ for (const category of ['Entertainment', 'Housing and utilities'])
     await atLargeText(page, async () => {
       const update = await boxOf(details.update);
       await details.update.click();
-      const retry = details.button("Couldn't save · Try again");
+      const retry = details.button('Try again');
       await expect(retry).toBeVisible();
       expect(layoutShifts(update, await boxOf(retry))).toEqual([]);
 

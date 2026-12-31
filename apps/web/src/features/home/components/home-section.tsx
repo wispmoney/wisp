@@ -30,7 +30,7 @@ export function LoadingSection({part, count, height, withYear, ...heading}: Sect
   const loads = !useIsOutline();
   if (count === 0) return null;
   return (
-    <HomeSection part={part} {...heading}>
+    <HomeSection part={part} stands {...heading}>
       <div aria-busy={loads || undefined}>
         {loads && <LoadingLabel>{`Loading ${HOME_SECTIONS[part].toLowerCase()}`}</LoadingLabel>}
         <GreyRows part={part} count={count} height={height} withYear={withYear} />
@@ -40,7 +40,7 @@ export function LoadingSection({part, count, height, withYear, ...heading}: Sect
 }
 
 export function SectionNote({children}: {children: ReactNode}) {
-  return <p className='py-3 font-text text-detail text-balance text-ink-quiet'>{children}</p>;
+  return <p className='py-3 font-text text-detail text-pretty text-ink-quiet'>{children}</p>;
 }
 
 type FailedProps = {

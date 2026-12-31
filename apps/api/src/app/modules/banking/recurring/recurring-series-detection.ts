@@ -47,9 +47,7 @@ export type UndatedRecurringSeries = {
 	currency: string;
 	typicalAmount: string;
 	latestAmount: string;
-	usualMonthlyEquivalent: bigint | null;
 	usualBaseAmount: bigint | null;
-	paidMonthlyEquivalent: bigint | null;
 	amountRange: RecurringAmountRange | null;
 	recentPayments: RecurringPayment[];
 	higherThanUsual: boolean;
@@ -73,6 +71,7 @@ export type DetectedRecurringSeries = UndatedRecurringSeries & {
 	status: RecurringSeriesStatus;
 	flags: RecurringSeriesFlag[];
 	monthlyEquivalent: bigint | null;
+	yearlyEquivalent: bigint | null;
 };
 
 type CadenceRule = {
@@ -81,7 +80,7 @@ type CadenceRule = {
 	nominalDays: number;
 	toleranceDays: number;
 	months: number;
-	monthlyRatio: readonly [bigint, bigint];
+	paymentsPerYear: bigint;
 	minCount: number;
 	allowsVariable: boolean;
 };
@@ -93,7 +92,7 @@ const CADENCE_RULES: readonly CadenceRule[] = [
 		nominalDays: 7,
 		toleranceDays: 2,
 		months: 0,
-		monthlyRatio: [52n, 12n],
+		paymentsPerYear: 52n,
 		minCount: 3,
 		allowsVariable: false,
 	},
@@ -103,7 +102,7 @@ const CADENCE_RULES: readonly CadenceRule[] = [
 		nominalDays: 28,
 		toleranceDays: 3,
 		months: 0,
-		monthlyRatio: [13n, 12n],
+		paymentsPerYear: 13n,
 		minCount: 4,
 		allowsVariable: true,
 	},
@@ -113,7 +112,7 @@ const CADENCE_RULES: readonly CadenceRule[] = [
 		nominalDays: 30.44,
 		toleranceDays: 6,
 		months: 1,
-		monthlyRatio: [1n, 1n],
+		paymentsPerYear: 12n,
 		minCount: 3,
 		allowsVariable: true,
 	},
@@ -123,7 +122,7 @@ const CADENCE_RULES: readonly CadenceRule[] = [
 		nominalDays: 91.31,
 		toleranceDays: 12,
 		months: 3,
-		monthlyRatio: [1n, 3n],
+		paymentsPerYear: 4n,
 		minCount: 3,
 		allowsVariable: true,
 	},
@@ -133,7 +132,7 @@ const CADENCE_RULES: readonly CadenceRule[] = [
 		nominalDays: 365.25,
 		toleranceDays: 20,
 		months: 12,
-		monthlyRatio: [1n, 12n],
+		paymentsPerYear: 1n,
 		minCount: 2,
 		allowsVariable: true,
 	},
@@ -173,6 +172,15 @@ const PERSON_TRANSFER_CATEGORIES: ReadonlySet<string> = new Set<BankTransactionC
 	'TRANSFER_IN',
 ]);
 
+function usualCosts({
+	usualBaseAmount,
+	cadence,
+}: UndatedRecurringSeries): Pick<DetectedRecurringSeries, 'monthlyEquivalent' | 'yearlyEquivalent'> {
+	if (usualBaseAmount === null) return {monthlyEquivalent: null, yearlyEquivalent: null};
+	const yearlyEquivalent = usualBaseAmount * cadenceRule(cadence).paymentsPerYear;
+	return {monthlyEquivalent: divideRounded(yearlyEquivalent, 12n), yearlyEquivalent};
+}
+
 // apps/api/docs/recurring-detection.md, "When the next payment is due": a series is late after its due date and ended
 // after GRACE_DAYS more.
 export function atDate(entry: UndatedRecurringSeries, today: string, isCancelled = false): DetectedRecurringSeries {
@@ -181,13 +189,12 @@ export function atDate(entry: UndatedRecurringSeries, today: string, isCancelled
 	const flags: RecurringSeriesFlag[] = [];
 	if (status === 'ACTIVE' && today > entry.nextExpectedDate) flags.push('LATE');
 	if (status === 'ACTIVE' && entry.higherThanUsual) flags.push('HIGHER_THAN_USUAL');
-	const paidThisMonth = entry.paidMonthlyEquivalent !== null && entry.lastDate.slice(0, 7) === today.slice(0, 7);
 	return {
 		...entry,
 		status,
 		flags,
 		priceChange: status === 'ACTIVE' ? entry.priceChange : null,
-		monthlyEquivalent: paidThisMonth ? entry.paidMonthlyEquivalent : entry.usualMonthlyEquivalent,
+		...usualCosts(entry),
 	};
 }
 
@@ -1137,14 +1144,8 @@ function buildSeries(
 			? BANK_TRANSACTION_DIRECTIONS.INCOME
 			: BANK_TRANSACTION_DIRECTIONS.EXPENSE;
 	const converted = rows.every((row) => row.baseAmountCents !== null);
-	const perMonth = (perPayment: bigint) => {
-		const [numerator, denominator] = rule.monthlyRatio;
-		return divideRounded(perPayment * numerator, denominator);
-	};
 	const amounts =
-		amountKind === 'FIXED'
-			? fixedAmounts(rows, converted, perMonth)
-			: variableAmounts(priceRows, rule, direction, converted, perMonth);
+		amountKind === 'FIXED' ? fixedAmounts(rows, converted) : variableAmounts(priceRows, direction, converted);
 
 	return {
 		key: seriesKey(first.merchantKey, first.currency, first.id),
@@ -1174,9 +1175,7 @@ function buildSeries(
 type SeriesAmounts = Pick<
 	UndatedRecurringSeries,
 	| 'typicalAmount'
-	| 'usualMonthlyEquivalent'
 	| 'usualBaseAmount'
-	| 'paidMonthlyEquivalent'
 	| 'amountRange'
 	| 'recentPayments'
 	| 'higherThanUsual'
@@ -1184,17 +1183,11 @@ type SeriesAmounts = Pick<
 	| 'priceHistory'
 >;
 
-function fixedAmounts(
-	rows: readonly RecurringCandidate[],
-	converted: boolean,
-	perMonth: (perPayment: bigint) => bigint,
-): SeriesAmounts {
+function fixedAmounts(rows: readonly RecurringCandidate[], converted: boolean): SeriesAmounts {
 	const shown = shownPayment(rows);
 	return {
 		typicalAmount: formatCents(shown.amountCents),
-		usualMonthlyEquivalent: converted ? perMonth(shown.baseAmountCents!) : null,
 		usualBaseAmount: converted ? shown.baseAmountCents : null,
-		paidMonthlyEquivalent: null,
 		amountRange: null,
 		recentPayments: [],
 		higherThanUsual: false,
@@ -1207,22 +1200,17 @@ function fixedAmounts(
 // payments.
 function variableAmounts(
 	rows: readonly RecurringCandidate[],
-	rule: CadenceRule,
 	direction: BankTransactionDirection,
 	converted: boolean,
-	perMonth: (perPayment: bigint) => bigint,
 ): SeriesAmounts {
 	const recent = rows.slice(-RECENT_PAYMENTS);
 	const amounts = recent.map(({amountCents}) => amountCents);
 	const latest = recent[recent.length - 1];
 	const before = amounts.slice(0, -1);
 	const highestBefore = before.length ? maxCents(before) : 0n;
-	const usualBaseAmount = converted ? medianCents(recent.map(({baseAmountCents}) => baseAmountCents!)) : null;
 	return {
 		typicalAmount: formatCents(medianCents(amounts)),
-		usualMonthlyEquivalent: usualBaseAmount === null ? null : perMonth(usualBaseAmount),
-		usualBaseAmount,
-		paidMonthlyEquivalent: converted && rule.cadence === 'MONTHLY' ? latest.baseAmountCents : null,
+		usualBaseAmount: converted ? medianCents(recent.map(({baseAmountCents}) => baseAmountCents!)) : null,
 		amountRange: {
 			low: formatCents(amounts.reduce((low, amount) => (amount < low ? amount : low))),
 			high: formatCents(maxCents(amounts)),

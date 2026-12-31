@@ -1,15 +1,19 @@
-import type {ScopedSpendingPace, SpendingComparison} from '@wisp/contracts';
+import type {
+  BankTransactionCashFlowFilterValue,
+  ScopedSpendingPace,
+  SpendingComparison,
+} from '@wisp/contracts';
 import {differenceInCalendarDays, parseISO, subYears} from 'date-fns';
 
 import type {ReadingDays} from '@/features/banking/utils/reading-days';
-import {hasEndedWhole, spendingDays} from '@/features/banking/utils/spending-days';
+import {daysWithout, hasEndedWhole, spendingDays} from '@/features/banking/utils/spending-days';
 import {toCents} from '@/utils/money';
 
 export type Flow = 'income' | 'left-over';
 
 type InAndOut = {income: number; spending: number};
 
-export type FlowDays = ReadingDays & {comparedWhole: number | undefined};
+type FlowDays = ReadingDays & {comparedWhole: number | undefined};
 
 type Amounts = {
   flow: Flow;
@@ -19,10 +23,19 @@ type Amounts = {
   today: string;
 };
 
+const FLOWS: Record<Flow, BankTransactionCashFlowFilterValue[]> = {
+  income: ['INCOME'],
+  'left-over': ['INCOME', 'SPENDING'],
+};
+
 function amountsByDay({daily, incomeDays}: ScopedSpendingPace, flow: Flow) {
-  const amounts = daily.map(({spending}) => (flow === 'income' ? 0 : 0 - toCents(spending)));
-  for (const {day, income} of incomeDays) amounts[day - 1] += toCents(income);
-  return amounts;
+  const incomeOn = new Map<number, number>();
+  for (const {day, income} of incomeDays)
+    incomeOn.set(day, (incomeOn.get(day) ?? 0) + toCents(income));
+  return daily.map(
+    ({spending}, index) =>
+      (incomeOn.get(index + 1) ?? 0) - (flow === 'income' ? 0 : toCents(spending)),
+  );
 }
 
 const amountOf = (flow: Flow, {income, spending}: InAndOut) =>
@@ -47,6 +60,7 @@ export function flowDays(
 ): FlowDays {
   const {days, counted, comparison} = spendingDays(pace, {against, today});
   const amounts = amountsByDay(pace, flow);
+  const isEmpty = daysWithout(pace, FLOWS[flow]);
   const through = addedUp(amounts);
   const before = earlier && addedUp(amountsByDay(earlier, flow));
   const isWhole = hasEndedWhole(pace, today);
@@ -55,24 +69,25 @@ export function flowDays(
       return usual && index === pace.daily.length - 1 ? amountOf(flow, usual) : null;
     if (!earlier || !before || before.length === 0) return null;
     const last = before.length - 1;
-    if (isWhole && index === pace.daily.length - 1) return before[last];
+    if (isWhole && index === pace.daily.length - 1) return before[last] ?? null;
     const sameDay =
       pace.interval === 'year'
         ? differenceInCalendarDays(subYears(parseISO(date), 1), parseISO(earlier.start))
         : index;
-    return before[Math.min(sameDay, last)];
+    return before[Math.min(sameDay, last)] ?? null;
   };
-  const read = days.map(({date, known}, index) => ({
+  const read = days.map(({date, known, only}, index) => ({
     date,
     known,
-    through: known ? through[index] : null,
-    only: known ? amounts[index] : null,
-    compared: known && comparison === 'compared' ? comparedOn(index, date) : null,
+    through: known ? (through[index] ?? null) : null,
+    only: only === null ? null : (amounts[index] ?? null),
+    hasNothing: only !== null && isEmpty(index + 1),
+    compared: only !== null && comparison === 'compared' ? comparedOn(index, date) : null,
   }));
   const other = against === 'usual' ? usual : earlier && inAndOutOf(earlier);
   return {
     days: read,
-    counted: counted && read[counted.day - 1],
+    counted: counted && (read[counted.day - 1] ?? null),
     comparison,
     comparedWhole: other ? wholeOf(flow, other) : undefined,
   };

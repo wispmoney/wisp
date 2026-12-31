@@ -1,4 +1,4 @@
-import {Check, ChevronRight, LoaderCircle} from 'lucide-react';
+import {Check, ChevronRight, LoaderCircle, Minus} from 'lucide-react';
 import type {ComponentProps, ReactNode} from 'react';
 
 import {cn} from '@/utils/cn';
@@ -9,18 +9,27 @@ import {LineBone} from './line-bone';
 export const CHOICE =
   'row-surface flex min-h-choice w-full items-center gap-3 py-1.5 text-left font-text text-choice text-ink outline-none [--fill-inset:var(--inset-choice)] [--fill-radius:var(--radius-choice)] disabled:opacity-50';
 
-export function Tick({checked}: {checked: boolean}) {
+export function Tick({
+  checked,
+  mixed = false,
+  at = 'end',
+}: {
+  checked: boolean;
+  mixed?: boolean;
+  at?: 'start' | 'end';
+}) {
   return (
     <span
       aria-hidden
       data-tick
       className={cn(
-        'ml-auto grid size-check shrink-0 place-items-center rounded-check transition-colors duration-press forced-colors:border forced-colors:border-forced-edge',
-        checked ? 'bg-action text-on-action' : 'inset-ring inset-ring-ink-quiet',
+        at === 'end' && 'ml-auto',
+        'grid size-check shrink-0 place-items-center rounded-check transition-colors duration-press forced-colors:border forced-colors:border-forced-edge',
+        checked || mixed ? 'bg-action text-on-action' : 'inset-ring inset-ring-ink-quiet',
         '[&_svg]:size-check-glyph [&_svg]:icon-stroke',
       )}
     >
-      {checked && <Check />}
+      {mixed ? <Minus /> : checked && <Check />}
     </span>
   );
 }
@@ -151,12 +160,12 @@ export function ChoiceEnd({
 
 type Outcome = 'saving' | 'failed';
 
-function ChoiceDetail({lines, outcome}: {lines: readonly string[]; outcome?: Outcome}) {
+function ChoiceDetail({lines, outcome}: {lines: readonly ReactNode[]; outcome?: Outcome}) {
   return (
     <span className='grid text-detail text-ink-quiet *:col-start-1 *:row-start-1'>
       <span className={cn(outcome && 'invisible')}>
-        {lines.map((line) => (
-          <span key={line} className='block'>
+        {lines.map((line, index) => (
+          <span key={index} className='block'>
             {line}
           </span>
         ))}
@@ -170,7 +179,7 @@ function ChoiceDetail({lines, outcome}: {lines: readonly string[]; outcome?: Out
 }
 
 type ChoiceLines =
-  | {detail: readonly [string, ...string[]]; outcome?: Outcome}
+  | {detail: readonly [ReactNode, ...ReactNode[]]; outcome?: Outcome}
   | {detail?: undefined; outcome?: undefined};
 
 type ChoiceProps = Omit<ComponentProps<'button'>, 'children'> &

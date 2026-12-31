@@ -7,6 +7,7 @@ import {
   QueryClient,
   type QueryKey,
 } from '@tanstack/react-query';
+import type {RegisteredRouter} from '@tanstack/react-router';
 import type {Account} from '@wisp/contracts';
 
 import {CURRENT_ACCOUNT_KEY, wasSavedSessionShown} from '@/hooks/use-current-account';
@@ -22,14 +23,13 @@ import {
   reportRateLimit,
   reportSessionExpired,
 } from '@/utils/api';
-import {forgetConnectingBank} from '@/utils/connecting-bank';
 import {trackRefreshes} from '@/utils/last-refresh';
 import {dropSavedData, isAccountQuery} from '@/utils/offline-storage';
-import {forgetReturnPage, keepPageForLogin, keepTabAccount} from '@/utils/return-page';
+import {pageLanded} from '@/utils/page-changes';
+import {forgetReturnPage, keepPageForLogin} from '@/utils/return-page';
 import {OFFLINE_LIMIT_MS, loadedThisPage} from '@/utils/saved-data';
+import {forgetTabVisit, noteTabAccount} from '@/utils/tab-account';
 import {confirmSaved} from '@/utils/vibration';
-
-import {router} from './router';
 
 declare module '@tanstack/react-query' {
   interface Register {
@@ -37,10 +37,20 @@ declare module '@tanstack/react-query' {
   }
 }
 
-const noteTabAccount = (account: Account) =>
-  keepTabAccount(account.isEmailVerified ? account.id : null);
+type Pages = {router: RegisteredRouter; shownAddress: () => string};
+let connected: Pages | undefined;
+
+export function connectPages(pages: Pages) {
+  connected = pages;
+}
+
+function pages() {
+  if (!connected) throw new Error('connectPages comes before the first request');
+  return connected;
+}
 
 function changeAccount(account: Account | null) {
+  const {router} = pages();
   changeSession(!!account);
   void queryClient.cancelQueries();
   dropSavedData(queryClient, account);
@@ -56,25 +66,27 @@ function changeAccount(account: Account | null) {
 
 function rememberPageShown() {
   const account = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
-  if (account) noteTabAccount(account);
-  keepPageForLogin(router.state.location);
+  const isOfAnother = !!account && noteTabAccount(account).isAnother;
+  keepPageForLogin({href: isOfAnother ? '/' : pages().shownAddress()});
+}
+
+export function startAfreshForAnother(account: Account) {
+  if (noteTabAccount(account).isAnother)
+    void pages().router.navigate({to: '/', replace: true, ignoreBlocker: true});
 }
 
 export function signIn(account: Account) {
-  forgetReturnPage();
   noteTabAccount(account);
+  forgetReturnPage();
   changeAccount(account);
   announceAccountChange(account.id);
 }
 
 export function signOutHere({expired = false} = {}) {
   if (expired) rememberPageShown();
-  else {
-    forgetReturnPage();
-    forgetConnectingBank();
-  }
+  else forgetTabVisit();
   changeAccount(null);
-  void router.navigate({to: '/login', replace: expired});
+  void pages().router.navigate({to: '/login', replace: expired});
 }
 
 export function signOut({expired = false} = {}) {
@@ -93,6 +105,7 @@ const handleAuthError = (error: Error) => {
   if (error instanceof SessionExpiredError) {
     if (!isSignedOut()) signOut({expired: true});
   } else if (error instanceof EmailNotVerifiedError) {
+    const {router} = pages();
     queryClient.setQueryData<Account | null>(
       CURRENT_ACCOUNT_KEY,
       (account) => account && {...account, isEmailVerified: false},
@@ -132,16 +145,18 @@ const handleQueryError = (error: Error, query: Query<unknown, unknown, unknown, 
 const handleQuerySuccess = (data: unknown, query: Query<unknown, unknown, unknown, QueryKey>) => {
   if (!isAccountQuery(query)) return;
   const account = data as Account;
-  noteTabAccount(account);
-  if (router.options.context.isAuthenticated !== false) return;
-  router.update({
-    context: {
-      ...router.options.context,
-      isAuthenticated: true,
-      isEmailVerified: account.isEmailVerified,
-    },
-  });
-  void router.invalidate();
+  const {router} = pages();
+  if (router.options.context.isAuthenticated === false) {
+    router.update({
+      context: {
+        ...router.options.context,
+        isAuthenticated: true,
+        isEmailVerified: account.isEmailVerified,
+      },
+    });
+    void router.invalidate();
+  }
+  startAfreshForAnother(account);
 };
 
 // apps/web/docs/frontend-conventions.md, "Feedback: one message per event": an awaited rate-limited read gets the
@@ -181,6 +196,7 @@ export const queryClient = new WispQueryClient({
   queryCache,
   mutationCache: new MutationCache({
     onError: handleAuthError,
+    onSettled: pageLanded,
     onSuccess: (_answer, _sent, _before, {meta}) => {
       if (meta?.savesChange) confirmSaved();
     },

@@ -1,19 +1,75 @@
 import {Tabs as BaseTabs} from '@base-ui/react/tabs';
-import {CircleAlert} from 'lucide-react';
-import {type ReactNode, useLayoutEffect, useRef} from 'react';
+import {ChevronDown} from 'lucide-react';
+import {
+  type ComponentProps,
+  type FocusEvent,
+  type ReactNode,
+  type SyntheticEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import {cn} from '@/utils/cn';
+
+import {EdgeFades} from './edge-fades';
+import {OptionsMenu, type ShortOption} from './select';
 
 type TabsProps = {
   label: string;
   value: string;
   onValueChange: (value: string) => void;
-  wraps?: boolean;
-  items: ({value: string; label: string; alert?: string; spokenLabel?: string} & {
+  items: readonly ({value: string; label: string; spokenLabel?: string} & {
     [data: `data-${string}`]: string;
   })[];
   children?: ReactNode;
 };
+
+type MoreTabs = {label: string; title: string; options: readonly ShortOption[]};
+
+const MORE = 'more';
+const TAB =
+  'hit-area min-h-segment min-w-touch press rounded-segment px-segment-side text-segment whitespace-nowrap text-ink-quiet transition-[color,scale,opacity] duration-press focus-inside hover:text-ink-soft data-active:text-ink';
+
+const isInside = ({currentTarget, target}: SyntheticEvent) =>
+  currentTarget.contains(target as Node);
+
+// Base UI: a menu's button takes a tab stop of its own, and a tab list has one for all its tabs.
+const TabThatOpens = ({tabIndex: _own, ...props}: ComponentProps<typeof BaseTabs.Tab>) => (
+  <BaseTabs.Tab {...props} className={TAB} />
+);
+
+function MoreTab({
+  label,
+  title,
+  options,
+  value,
+  onValueChange,
+}: MoreTabs & Pick<TabsProps, 'value' | 'onValueChange'>) {
+  const [open, setOpen] = useState(false);
+  const chosen = options.find((option) => option.value === value);
+  return (
+    <OptionsMenu
+      title={title}
+      value={chosen?.value ?? null}
+      onValueChange={onValueChange}
+      options={options}
+      open={open}
+      onOpenChange={setOpen}
+      trigger={
+        <TabThatOpens
+          value={chosen?.value ?? MORE}
+          aria-label={chosen ? `${chosen.label}, ${title.toLowerCase()}` : title}
+        >
+          <span className='inline-flex items-center gap-1'>
+            {chosen?.label ?? label}
+            <ChevronDown aria-hidden className='size-check icon-stroke' />
+          </span>
+        </TabThatOpens>
+      }
+    />
+  );
+}
 
 export const Tabs = (props: TabsProps) => <TabRow {...props} />;
 
@@ -21,80 +77,79 @@ function TabRow({
   label,
   value,
   onValueChange,
-  wraps,
   scrolls,
   items,
+  more,
   children,
-}: TabsProps & {scrolls?: boolean}) {
-  const pairsUp = !wraps && !scrolls && items.length === 4;
+}: TabsProps & {scrolls?: boolean; more?: MoreTabs}) {
   return (
     <BaseTabs.Root
       value={value}
-      onValueChange={(next: string) => onValueChange(next)}
-      className={cn(pairsUp && '@container', scrolls && 'w-max min-w-full')}
+      onValueChange={(next: string) => next !== MORE && onValueChange(next)}
+      className={cn(scrolls && 'w-max pr-px')}
     >
       <BaseTabs.List
         aria-label={label}
+        onKeyDown={(event) => {
+          if (!isInside(event)) event.preventBaseUIHandler();
+        }}
         className={cn(
-          'relative isolate grid rounded-tabs bg-surface p-0.75 font-text',
-          wraps
-            ? 'grid-cols-[repeat(auto-fit,minmax(var(--container-tab),1fr))] pointer-coarse:gap-y-control-gap'
-            : 'grid-flow-col',
-          !wraps && (scrolls ? 'auto-cols-auto *:px-3.5' : 'auto-cols-[1fr]'),
-          pairsUp &&
-            '@max-four-tabs:grid-flow-row @max-four-tabs:grid-cols-2 pointer-coarse:gap-y-control-gap',
+          'relative isolate -mx-segment-side flex w-fit gap-0.5 font-text pointer-coarse:my-[calc(var(--spacing-segment-gap)/2)] pointer-coarse:gap-y-segment-gap',
+          !scrolls && 'flex-wrap',
         )}
       >
-        {items.map(({value: tab, label: name, alert, spokenLabel, ...data}) => (
-          <BaseTabs.Tab
-            key={tab}
-            value={tab}
-            aria-label={alert ? `${name}, ${alert}` : spokenLabel}
-            {...data}
-            className='hit-area min-h-control press rounded-segment px-0.5 text-center text-segment text-balance text-ink-quiet transition-[color,scale,opacity] duration-press focus-inside hover:text-ink-soft data-active:text-ink'
-          >
-            <span className='relative'>
-              {alert && (
-                <CircleAlert
-                  aria-hidden
-                  className='absolute inset-y-0 right-full my-auto mr-1 size-4 icon-stroke text-attention'
-                />
-              )}
-              {name}
-            </span>
+        {items.map(({value: tab, label: name, spokenLabel, ...data}) => (
+          <BaseTabs.Tab key={tab} value={tab} aria-label={spokenLabel} {...data} className={TAB}>
+            <span>{name}</span>
           </BaseTabs.Tab>
         ))}
-        <BaseTabs.Indicator className='absolute top-0 left-0 -z-1 h-(--active-tab-height) w-(--active-tab-width) translate-x-(--active-tab-left) translate-y-(--active-tab-top) rounded-segment bg-paper shadow-tab transition-[translate,width] duration-change ease-settle forced-colors:border forced-colors:border-forced-edge' />
+        {more && <MoreTab {...more} value={value} onValueChange={onValueChange} />}
+        <BaseTabs.Indicator
+          data-tab-pill=''
+          className='absolute top-0 left-0 -z-1 h-(--active-tab-height) w-(--active-tab-width) translate-x-(--active-tab-left) translate-y-(--active-tab-top) rounded-segment bg-label-ground transition-[translate,width] duration-change ease-settle forced-colors:border forced-colors:border-forced-edge'
+        />
       </BaseTabs.List>
       {children}
     </BaseTabs.Root>
   );
 }
 
-export function TabStrip(props: Omit<TabsProps, 'wraps' | 'children'>) {
+const showFocused = (event: FocusEvent<HTMLElement>) => {
+  const {target} = event;
+  if (isInside(event) && target.matches(':focus-visible'))
+    target.scrollIntoView({block: 'nearest', inline: 'nearest'});
+};
+
+export function TabStrip(props: Omit<TabsProps, 'children'> & {more?: MoreTabs}) {
   const strip = useRef<HTMLDivElement>(null);
   const {value, items} = props;
   useLayoutEffect(() => {
     const area = strip.current!;
     const chosen = area.querySelector('[role=tab][aria-selected=true]');
     if (!chosen) return;
-    const [tab, room] = [chosen, area].map((one) => one.getBoundingClientRect());
+    const tab = chosen.getBoundingClientRect();
+    const room = area.getBoundingClientRect();
     area.scrollLeft += tab.left + tab.width / 2 - (room.left + room.width / 2);
   }, [value, items.length]);
   return (
-    <div
-      ref={strip}
-      className='scroll-px-edge [scrollbar-width:none] overflow-x-auto overscroll-x-contain max-wide:-mx-edge max-wide:px-edge pointer-coarse:-my-1 pointer-coarse:py-1'
-    >
-      <TabRow scrolls {...props} />
+    <div className='relative isolate max-wide:-mx-edge wide:-mx-segment-side'>
+      <div
+        ref={strip}
+        onFocus={showFocused}
+        className='scroll-px-fade-room [scrollbar-width:none] overflow-x-auto overscroll-x-contain max-wide:px-edge wide:px-segment-side'
+      >
+        <TabRow scrolls {...props} />
+      </div>
+      <EdgeFades scroller={strip} />
     </div>
   );
 }
 
 export const TabsBone = () => (
-  <div aria-hidden className='rounded-tabs bg-surface p-0.75'>
-    <div className='min-h-control' />
-  </div>
+  <div
+    aria-hidden
+    className='h-segment-line w-48 max-w-full rounded-segment bg-surface pointer-coarse:my-[calc(var(--spacing-segment-gap)/2)]'
+  />
 );
 
 export function TabPanel({

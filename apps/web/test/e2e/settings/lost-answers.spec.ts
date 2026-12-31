@@ -1,27 +1,24 @@
 import type {Locator, Page} from '@playwright/test';
-import {
-  AUTH_ERROR_MESSAGES,
-  type Account,
-  type PersonalAccessTokenCreateRequest,
-} from '@wisp/contracts';
+import {type Account, type PersonalAccessTokenCreateRequest} from '@wisp/contracts';
 
 import {
   API_URL,
   APP_ORIGIN_HEADERS,
   expect,
-  profileSettings,
-  securitySettings,
+  loginSettings,
+  monthStart,
   settingsDialog,
   test,
 } from '../../fixtures';
 import {errorReply, holdRequests, loseReplies} from '../../utils/api-mocks';
+import {allOf} from '../../utils/layout';
 import {OTHER_DEVICE, logInOnOtherDevice} from '../../utils/other-device';
 import {toasts} from '../../utils/toasts';
-import {enterAuthenticatorCode} from '../../utils/two-factor';
+import {enterAuthenticatorCode, expectOnlyDone, turnOnThroughApi} from '../../utils/two-factor';
 
 test.use({serviceWorkers: 'block'});
 
-const UNCONFIRMED = "Couldn't confirm it. Check if it worked.";
+const UNCONFIRMED = "Couldn't confirm it. Check it before you try again.";
 const button = (scope: Page | Locator, name: string) =>
   scope.getByRole('button', {name, exact: true});
 const reason = (form: Locator) => form.getByRole('alert').filter({hasText: /./});
@@ -41,80 +38,95 @@ test('an access token whose answer got lost is in the list', async ({page, fresh
   await form.getByLabel('Name', {exact: true}).fill('Example tool');
   await form.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
   await sendAndLose(page, form, 'Create token', `${API_URL}/personal-access-tokens`, 'POST');
-  await button(form, 'Cancel').click();
-  await expect(page.getByRole('button', {name: /^Revoke Example tool/})).toBeVisible();
+  await button(form, 'Close').click();
+  await expect(page.getByRole('button', {name: /^Delete Example tool/})).toBeVisible();
 });
 
 test('two-factor authentication whose answer got lost shows as on, and starting again says what to do about the backup codes', async ({
   page,
   freshAccount,
 }) => {
-  await page.goto('/settings/security');
-  await securitySettings(page).twoFactor.click();
-  const form = settingsDialog(page).form('Two-factor setup');
+  await page.goto('/settings/login');
+  await loginSettings(page).twoFactor.click();
+  const form = settingsDialog(page).form('Two-factor authentication');
   const password = form.getByLabel('Current password', {exact: true});
   await password.fill(freshAccount.password);
   await button(form, 'Continue').click();
   await enterAuthenticatorCode(form);
   await sendAndLose(page, form, 'Turn on', `${API_URL}/auth/two-factor/enable`, 'POST');
 
-  const isOn = `${AUTH_ERROR_MESSAGES.two_factor_already_on} Without backup codes, turn it off, then on again.`;
   await button(form, 'Try again').click();
-  await expect(reason(form)).toHaveText(isOn);
-  await button(form, 'Cancel').click();
+  await expectOnlyDone(form);
+  await button(form, 'Done').click();
   await expect(form).toBeHidden();
   await page.goForward();
   await password.fill(freshAccount.password);
   await button(form, 'Continue').click();
-  await expect(reason(form)).toHaveText(isOn);
-  await button(form, 'Cancel').click();
-  await expect(securitySettings(page).twoFactor).toHaveAccessibleName('Two-factor On');
+  await expectOnlyDone(form);
+  await button(form, 'Done').click();
+  await expect(loginSettings(page).twoFactor).toHaveAccessibleName('Two-factor authentication On');
 });
 
-test('a name whose answer got lost shows, and the old name can be saved again', async ({
+test('a two-factor setup whose answer got lost leaves Settings showing that another window turned it on', async ({
   page,
   freshAccount,
 }) => {
-  await page.goto('/settings/profile');
-  const {changeName, nameForm, nameInput, saveName, name} = profileSettings(page);
-  await changeName.click();
-  await nameInput.fill('Example Name');
-  await sendAndLose(page, nameForm, 'Save', `${API_URL}/accounts/me`, 'PATCH');
-  await expect(page.getByText('Example Name', {exact: true}).first()).toBeVisible();
-
-  await nameInput.fill(freshAccount.name);
-  await saveName.click();
-  await expect(nameForm).toBeHidden();
-  await expect(name).toContainText(freshAccount.name);
-  const account = (await (await page.request.get(`${API_URL}/accounts/me`)).json()) as Account;
-  expect(account.name).toBe(freshAccount.name);
+  await page.goto('/settings/login');
+  const {twoFactor} = loginSettings(page);
+  await twoFactor.click();
+  const form = settingsDialog(page).form('Two-factor authentication');
+  await form.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
+  await turnOnThroughApi(page.request, freshAccount.password);
+  await sendAndLose(page, form, 'Continue', `${API_URL}/auth/two-factor/setup`, 'POST');
+  await button(form, 'Close').click();
+  await expect(twoFactor).toHaveAccessibleName('Two-factor authentication On');
 });
 
-test('a name read after a lost answer, and slower than the next save, leaves the newly saved name', async ({
+test('a month start whose answer got lost is kept, and the old day can be saved again', async ({
   page,
   freshAccount: _account,
 }) => {
-  await page.goto('/settings/profile');
-  const {changeName, nameForm, nameInput, saveName, name} = profileSettings(page);
+  await page.goto('/settings/preferences');
+  const {row, sheet, day, save} = monthStart(page);
+  const savedDay = async () =>
+    ((await (await page.request.get(`${API_URL}/accounts/me`)).json()) as Account).monthStartDay;
+  await row.click();
+  await day('10th').click();
+  await sendAndLose(page, sheet, 'Save', `${API_URL}/accounts/me`, 'PATCH');
+  expect(await savedDay()).toBe(10);
+
+  await day('1st').click();
+  await save.click();
+  await expect(sheet).toBeHidden();
+  await expect(row).toContainText('1st');
+  expect(await savedDay()).toBe(1);
+});
+
+test('a month start read after a lost answer, and slower than the next save, leaves the newly saved day', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  await page.goto('/settings/preferences');
+  const {row, sheet, day, save} = monthStart(page);
   const reads = `${API_URL}/accounts/me*`;
   const release = await holdRequests(page, reads, {method: 'GET', serverFirst: true, times: 1});
   try {
-    await changeName.click();
-    await nameInput.fill('Example Name');
-    await sendAndLose(page, nameForm, 'Save', `${API_URL}/accounts/me`, 'PATCH');
+    await row.click();
+    await day('10th').click();
+    await sendAndLose(page, sheet, 'Save', `${API_URL}/accounts/me`, 'PATCH');
     await expect.poll(() => release.held.length).toBe(1);
-    await nameInput.fill('Example Second');
-    await saveName.click();
-    await expect(nameForm).toBeHidden();
+    await day('25th').click();
+    await save.click();
+    await expect(sheet).toBeHidden();
   } finally {
     release();
   }
   await release.held[0].response();
 
-  await changeName.click();
-  await expect(nameInput).toHaveValue('Example Second');
-  await button(nameForm, 'Cancel').click();
-  await expect(name).toContainText('Example Second');
+  await row.click();
+  await expect(day('25th')).toBeChecked();
+  await button(sheet, 'Close').click();
+  await expect(row).toContainText('25th');
 });
 
 test('a new password whose answer got lost takes the other devices off the list', async ({
@@ -123,20 +135,20 @@ test('a new password whose answer got lost takes the other devices off the list'
   freshAccount,
 }) => {
   await logInOnOtherDevice(playwright, freshAccount);
-  await page.goto('/settings/security');
-  const otherDevice = securitySettings(page).otherDevices.filter({hasText: OTHER_DEVICE});
+  await page.goto('/settings/login');
+  const otherDevice = loginSettings(page).otherDevices.filter({hasText: OTHER_DEVICE});
   await expect(otherDevice).toHaveCount(1);
-  await securitySettings(page).changePassword.click();
+  await loginSettings(page).changePassword.click();
   const form = settingsDialog(page).form('Change password');
   await form.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
   await form.getByLabel('New password', {exact: true}).fill('another-example-password');
   await sendAndLose(page, form, 'Change password', `${API_URL}/auth/change-password`, 'POST');
-  await button(form, 'Cancel').click();
+  await button(form, 'Close').click();
   await expect(form).toBeHidden();
   await expect(otherDevice).toHaveCount(0);
 });
 
-test('a new password whose answer got lost leaves no ended token in a list first opened while it was sent', async ({
+test('a new password whose answer got lost leaves no ended token in a list read again while it was sent', async ({
   page,
   freshAccount,
 }) => {
@@ -149,6 +161,9 @@ test('a new password whose answer got lost leaves no ended token in a list first
     headers: APP_ORIGIN_HEADERS,
   });
   expect(created.status()).toBe(201);
+  const firstRead = page.waitForResponse(tokens);
+  await page.goto('/settings/login');
+  await firstRead;
   const releaseRead = await holdRequests(page, tokens, {
     method: 'GET',
     serverFirst: true,
@@ -162,17 +177,16 @@ test('a new password whose answer got lost leaves no ended token in a list first
     },
   });
   try {
-    await page.goto('/settings/security');
-    await securitySettings(page).changePassword.click();
+    await loginSettings(page).changePassword.click();
     const settings = settingsDialog(page);
     const form = settings.form('Change password');
     await form.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
     await form.getByLabel('New password', {exact: true}).fill('another-example-password');
     await button(form, 'Change password').click();
     await expect.poll(() => releaseSave.held.length).toBe(1);
-    expect(releaseRead.held).toHaveLength(0);
     await page.keyboard.press('Escape');
-    await settings.section('Integrations').click();
+    expect(releaseRead.held).toHaveLength(0);
+    await settings.section('Connected apps').click();
     await expect.poll(() => releaseRead.held.length).toBe(1);
     releaseSave();
     await expect(toasts(page)).toBeVisible();
@@ -180,8 +194,8 @@ test('a new password whose answer got lost leaves no ended token in a list first
     releaseSave();
     releaseRead();
   }
-  await expect(page.getByText('No access tokens yet.', {exact: true})).toBeVisible();
-  await expect(page.getByRole('button', {name: /^Revoke Example tool/})).toHaveCount(0);
+  await expect(page.getByText('No access tokens yet', {exact: true})).toBeVisible();
+  await expect(page.getByRole('button', {name: /^Delete Example tool/})).toHaveCount(0);
 });
 
 for (const {title, path, open, field, url, submit, choose} of [
@@ -206,7 +220,7 @@ for (const {title, path, open, field, url, submit, choose} of [
     await button(page, open).click();
     const form = settingsDialog(page).form(title);
     await form.getByLabel(field, {exact: true}).fill('Example');
-    for (const password of await form.getByLabel('Current password', {exact: true}).all())
+    for (const password of await allOf(form.getByLabel('Current password', {exact: true})))
       await password.fill(freshAccount.password);
     await errorReply(page, url, {method: 'POST'});
     await button(form, submit).click();

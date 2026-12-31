@@ -230,23 +230,26 @@ export class BankAccountJoinUndoService {
 	}
 
 	async findUndoable(ownerId: Account['id']): Promise<Map<string, BankAccountJoinUndoResponse>> {
+		const now = this.clock.now().getTime();
 		const undos = await this.dataSource
 			.getRepository(BankAccountJoinUndo)
 			.createQueryBuilder('undo')
 			.select(['undo.id', 'undo.importedBankAccountId', 'undo.syncedBankAccountId', 'undo.createdAt'])
 			.where('undo.accountId = :ownerId', {ownerId})
 			.andWhere('undo.fingerprint IS NOT NULL AND undo.createdAt > :since', {
-				since: new Date(this.clock.now().getTime() - BANK_TRANSACTION_UNDO_WINDOW_MS),
+				since: new Date(now - BANK_TRANSACTION_UNDO_WINDOW_MS),
 			})
 			.orderBy('undo.createdAt', 'DESC')
 			.getMany();
 		const newest = new Map<string, BankAccountJoinUndoResponse>();
 		for (const undo of undos) {
 			if (newest.has(undo.syncedBankAccountId)) continue;
+			const undoableUntil = undo.createdAt.getTime() + BANK_TRANSACTION_UNDO_WINDOW_MS;
 			newest.set(undo.syncedBankAccountId, {
 				undoId: undo.id,
 				importedAccountId: undo.importedBankAccountId,
-				undoableUntil: new Date(undo.createdAt.getTime() + BANK_TRANSACTION_UNDO_WINDOW_MS).toISOString(),
+				undoableUntil: new Date(undoableUntil).toISOString(),
+				undoableForMs: undoableUntil - now,
 			});
 		}
 		return newest;

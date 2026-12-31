@@ -16,7 +16,15 @@ import {
   transactionList,
   transactionsMenu,
 } from '../../fixtures';
-import {errorReply, holdRequests, mockApi, rateLimited} from '../../utils/api-mocks';
+import {
+  errorReply,
+  holdRequests,
+  mockApi,
+  rateLimited,
+  transformBankConnections,
+} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
+import {pauseInstalledClock} from '../../utils/clock';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 import {openHistory, openLayer} from '../../utils/transaction-filters';
@@ -85,11 +93,49 @@ for (const [screen, viewport] of Object.entries({
     failing = false;
     await context.setOffline(false);
     await expect(root.getByRole('option')).toHaveText(['Example Bakery']);
-    await search.fill('');
+    await root.getByRole('button', {name: 'Clear search', exact: true}).click();
+    await expect(search).toHaveValue('');
+    await expect(search).toBeFocused();
     await expect(root.getByRole('option')).toHaveText(['Example Bakery', 'Example Bookshop']);
     await search.fill('nothing');
-    await expect(root.getByText('No matching merchant')).toBeVisible();
+    await expect(root.getByText('No merchant called "nothing"')).toBeVisible();
+    await root.getByRole('button', {name: 'Clear search', exact: true}).last().click();
+    await expect(search).toHaveValue('');
+    await expect(search).toBeFocused();
+    await expect(root.getByRole('option')).toHaveText(['Example Bakery', 'Example Bookshop']);
     expect(await heights.evaluate((seen) => [...seen])).toHaveLength(1);
+  });
+
+for (const [screen, viewport] of Object.entries({
+  phone: {width: 390, height: 844},
+  desktop: {width: 1440, height: 900},
+}))
+  test(`on a ${screen}, Tags with two tags is as tall as Category, also while a name is typed`, async ({
+    page,
+    bankData,
+  }) => {
+    const tags = [
+      {name: 'Example trip', color: 'blue' as const},
+      {name: 'Example town', color: 'teal' as const},
+    ];
+    await bankData({
+      accounts: [{transactions: [{...paying('Example Bakery', '-5.00'), tags}]}],
+    });
+    await openHistory(page, viewport);
+    const layer = await openLayer(page);
+    await layer.open('Category');
+    await animationsSettled(layer.root);
+    const {height} = await boxOf(layer.root);
+    await layer.open('Tags');
+    await expect(layer.root.getByRole('option')).toHaveCount(2);
+    await animationsSettled(layer.root);
+    const heights = await watchHeights(layer.root);
+    const search = layer.root.getByRole('combobox', {name: 'Find tag'});
+    await search.fill('trip');
+    await expect(layer.root.getByRole('option')).toHaveCount(1);
+    await search.fill('nothing');
+    await expect(layer.root.getByText('No tag called "nothing"')).toBeVisible();
+    expect(await heights.evaluate((seen) => [...seen])).toEqual([Math.round(height)]);
   });
 
 for (const more of [0, 8])
@@ -250,8 +296,9 @@ test('with the merchants and the chosen one both refused, Try again loads both',
   await expect(root.getByRole('option', {selected: true})).toHaveText(['Example Payer']);
 });
 
-test('a chosen merchant that is gone leaves the others to choose from', async ({
+test('a chosen merchant that is gone leaves the others to choose from, also while it is asked for again', async ({
   page,
+  context,
   bankData,
 }) => {
   await bankData({accounts: [{transactions: [paying('Example Payer', '1200.00')]}]});
@@ -259,6 +306,15 @@ test('a chosen merchant that is gone leaves the others to choose from', async ({
   const root = await filterPanel(page).open('Merchant');
   await expect(root.getByRole('option')).toHaveText(['Example Payer']);
   await expect(root.getByRole('alert')).toHaveCount(0);
+  const release = await holdRequests(page, `**/merchants/${GONE_MERCHANT}`);
+  try {
+    for (const isOffline of [true, false]) await context.setOffline(isOffline);
+    await expect.poll(() => release.held.length).toBeGreaterThan(0);
+    await nextFrames(page);
+    await expect(root.getByRole('option')).toHaveText(['Example Payer'], {timeout: 1});
+  } finally {
+    release();
+  }
 });
 
 for (const reducedMotion of ['no-preference', 'reduce'] as const)
@@ -280,12 +336,13 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const)
     const button = await boxOf(sort.more);
     await sort.more.click();
     const before = await place(menu);
-    await sort.item.dblclick();
+    await sort.item.click({clickCount: 3});
     const movement = await sort.root
       .locator('[data-step]')
       .evaluate((step) => getComputedStyle(step).animationName);
-    expect(movement).toBe({'no-preference': 'enter', reduce: 'none'}[reducedMotion]);
+    expect(movement).toBe({'no-preference': 'in-from-right', reduce: 'none'}[reducedMotion]);
     await expect(sort.heading).toBeFocused();
+    await expect(page).not.toHaveURL(/sort/);
     expect(layoutShifts(before, await place(sort.root))).toEqual([]);
     await back.click();
     await expect(sort.item).toBeFocused();
@@ -360,7 +417,32 @@ test('on a computer the three-dots menu goes by arrow keys, Shift+Tab in Sort by
   await expect(back).toBeFocused();
 });
 
-test('a window made narrower keeps the open three-dots menu, its arrow keys and the way back from Sort by', async ({
+test('in a low window the last option of the three-dots menu is clear of the fade while End is still held down', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({accounts: [{transactions: history()}]});
+  await openHistory(page, {width: 1440, height: 280});
+  const sort = sortMenu(page);
+  const {menu, tags} = transactionsMenu(page);
+  await sort.more.focus();
+  await page.keyboard.press('Enter');
+  await expect(menu.getByRole('heading')).toBeFocused();
+  await animationsSettled(menu);
+  const fade = menu.locator('[data-edge-fade=bottom][data-on]');
+  await expect(fade).toHaveCount(1);
+  // WebKit: reports a scroll frames after it happened, so here the report never comes.
+  await page.evaluate(() =>
+    window.addEventListener('scroll', (event) => event.stopImmediatePropagation(), true),
+  );
+  await page.keyboard.down('End');
+  await expect(tags).toBeFocused();
+  await expect(tags).toBeInViewport({ratio: 1});
+  await expect(fade).toHaveCount(0);
+  await page.keyboard.up('End');
+});
+
+test('a window made narrower and wide again keeps the open three-dots menu, its arrow keys and the way back from Sort by', async ({
   page,
   bankData,
 }) => {
@@ -385,6 +467,40 @@ test('a window made narrower keeps the open three-dots menu, its arrow keys and 
 test.describe('on a phone', () => {
   test.use({viewport: {width: 390, height: 844}, hasTouch: true});
 
+  test('a category reached with Tab is in sight when the key is let go, also when its list was scrolled meanwhile', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({accounts: [{transactions: history()}]});
+    await openHistory(page, {width: 390, height: 500});
+    const {root, facet} = await openLayer(page);
+    await facet('Category').click();
+    await animationsSettled(root);
+    const options = root.getByRole('option');
+    await options.nth(12).focus();
+    await page.keyboard.down('Tab');
+    await expect(options.nth(13)).toBeFocused();
+    await options.nth(12).hover();
+    await page.mouse.wheel(0, -2000);
+    await expect(options.nth(13)).not.toBeInViewport();
+    await page.keyboard.up('Tab');
+    await expect(options.nth(13)).toBeInViewport({ratio: 1});
+  });
+
+  test('two quick taps on Back go one step back', async ({page, bankData}) => {
+    await bankData({accounts: [{transactions: history()}]});
+    await openHistory(page, {width: 390, height: 844});
+    const {facet, heading, back} = await openLayer(page);
+    for (const title of ['Category', 'Merchant']) {
+      await facet(title).click();
+      await expect(heading(title)).toBeVisible();
+      await animationsSettled(page.locator('[data-step]').first());
+      await back.dblclick();
+      await expect(facet(title)).toBeFocused();
+      await expect(heading('Filters')).toBeVisible();
+    }
+  });
+
   test('one tap on an option counts while its step still slides in, in Filters and in a transaction’s details', async ({
     page,
     bankData,
@@ -394,7 +510,7 @@ test.describe('on a phone', () => {
     await page.addStyleTag({content: '[data-step] { animation-duration: 5s !important; }'});
     const tapWhileSliding = async (option: Locator) => {
       const {x, y, width, height} = await boxOf(option);
-      const slides = page.locator('[data-step]').first();
+      const slides = page.locator('[data-step]').last();
       expect(await slides.evaluate((step) => step.getAnimations().length)).toBeGreaterThan(0);
       await page.touchscreen.tap(x + width / 2, y + height / 2);
     };
@@ -409,8 +525,41 @@ test.describe('on a phone', () => {
     const filters = filterPanel(page);
     await filters.trigger.tap();
     await filters.facet('Category').tap();
-    await tapWhileSliding(filters.option('Eating out'));
-    await expect(filters.option('Eating out')).toHaveAttribute('aria-selected', 'true');
+    await tapWhileSliding(filters.option('Groceries'));
+    await expect(filters.option('Groceries')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('a second tap 150 ms after the one that opened a step chooses nothing there, and a tap on another option right after it counts', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({accounts: [{transactions: history()}]});
+    await openHistory(page, {width: 390, height: 844});
+    const filters = filterPanel(page);
+    await filters.trigger.tap();
+    await animationsSettled(filters.root);
+    const middleOf = async (control: Locator) => {
+      const {x, y, width, height} = await boxOf(control);
+      return {x: x + width / 2, y: y + height / 2};
+    };
+    const spot = await middleOf(filters.facet('Category'));
+
+    await pauseInstalledClock(page);
+    await page.touchscreen.tap(spot.x, spot.y);
+    await expect(filters.option('Groceries')).toBeVisible();
+    const underFinger = await page.evaluate(
+      ({x, y}) => document.elementFromPoint(x, y)?.closest('[role="option"]')?.textContent,
+      spot,
+    );
+    expect(underFinger).toBeTruthy();
+    expect(underFinger).not.toContain('Groceries');
+    await page.clock.runFor(150);
+    await page.touchscreen.tap(spot.x, spot.y);
+    const other = await middleOf(filters.option('Groceries'));
+    await page.touchscreen.tap(other.x, other.y);
+    await page.clock.resume();
+
+    await expect(filters.root.getByRole('option', {selected: true})).toHaveText(/^Groceries/);
   });
 
   test('Sort by is a step of the three-dots menu: Back, Escape and a press outside return to its row, and an order closes the sheet', async ({
@@ -466,4 +615,44 @@ test('a link with twenty categories takes one more in Filters, and the list show
   await expect(layer.show).toHaveText('Show 1 transaction');
   await layer.close();
   await expect(transactionList(page).rows).toHaveCount(1);
+});
+
+test('while a merchant search waits, no match still names the search it belongs to', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({accounts: [{transactions: [paying('Example Bakery', '-5.00')]}]});
+  await openHistory(page);
+  const root = await filterPanel(page).open('Merchant');
+  const search = root.getByRole('combobox', {name: 'Find merchant'});
+  const noMatch = root.getByText(/^No merchant called/);
+  await search.fill('nothing');
+  await expect(noMatch).toHaveText('No merchant called "nothing"');
+  const release = await holdRequests(page, MERCHANTS);
+  try {
+    await search.fill('bakery');
+    await expect.poll(() => release.held.length).toBe(1);
+    await expect(noMatch).toHaveText('No merchant called "nothing"');
+  } finally {
+    release();
+  }
+  await expect(root.getByRole('option')).toHaveText(['Example Bakery']);
+  await expect(noMatch).toHaveCount(0);
+});
+
+test('Account opened from its chip says so when no account is left to choose', async ({
+  page,
+  bankData,
+}) => {
+  const {bankAccounts} = await bankData({accounts: [{transactions: history()}]});
+  await transformBankConnections(page, (connections) =>
+    connections.map((connection) => ({
+      ...connection,
+      bankAccounts: connection.bankAccounts.map((account) => ({...account, isActive: false})),
+    })),
+  );
+  const chosen = new URLSearchParams({bankAccountIds: JSON.stringify([bankAccounts[0].id])});
+  await openHistory(page, undefined, `?${chosen}`);
+  await page.getByRole('button', {name: /, edit Account$/i}).click();
+  await expect(filterPanel(page).root).toContainText('No accounts to choose');
 });

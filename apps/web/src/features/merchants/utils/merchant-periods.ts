@@ -2,7 +2,6 @@ import type {CashFlowInterval, MerchantGroup, ScopedMerchantGroupPeriod} from '@
 import {format, parseISO} from 'date-fns';
 
 import type {BarSeries, BarState, PeriodBar} from '@/components/charts/period-bar';
-import {categoryColour} from '@/features/banking/utils/bank-transaction-category-meta';
 import {periodDrill} from '@/features/banking/utils/drill-links';
 import {monthsAfter} from '@/features/banking/utils/owner-months';
 import {MONTHS_IN, periodAround} from '@/features/banking/utils/report-period';
@@ -31,13 +30,18 @@ export function periodsWindow(interval: MerchantInterval, {today, startDay}: Cal
   return {from: first, to: today};
 }
 
+export const openingInterval = ({lastDate}: Pick<MerchantGroup, 'lastDate'>, calendar: Calendar) =>
+  (['month', 'year'] as const).find(
+    (interval) => lastDate !== null && lastDate >= periodsWindow(interval, calendar).from,
+  );
+
 export const SPENT = {label: 'Spent', tone: 'out'} as const satisfies BarSeries;
 const RECEIVED = {label: 'Received', tone: 'in'} as const satisfies BarSeries;
 
 export function periodSeries(merchant: MerchantGroup): [BarSeries] | [BarSeries, BarSeries] {
   if (receivesOnly(merchant)) return [RECEIVED];
   if (toCents(merchant.received) > 0) return [SPENT, RECEIVED];
-  return [{...SPENT, colour: categoryColour(merchant.mainCategory)}];
+  return [SPENT];
 }
 
 export function periodBars(
@@ -70,5 +74,9 @@ export function periodTotal(merchant: MerchantGroup, period: ScopedMerchantGroup
   if (spent === null || received === null) return {text: '—', isIncome: false, verb: 'No data'};
   const isIncome = receivesOnly(merchant) || (toCents(spent) <= 0 && toCents(received) > 0);
   const text = formatMoney(isIncome ? received : spent, merchant.baseCurrency);
-  return {text: isIncome ? `+${text}` : text, isIncome, verb: isIncome ? 'Received' : 'Spent'};
+  return {
+    text: isIncome ? `+${text}` : text,
+    isIncome,
+    verb: isIncome ? 'Received' : 'Spent',
+  };
 }

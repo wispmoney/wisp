@@ -18,11 +18,15 @@ _Avoid_: active user, onboarded
 
 **AI allowance**:
 How many of an account's transactions the AI may categorize: it holds a maximum and refills a little each day. Transactions past it **wait**.
-_Avoid_: quota, credits
+_Avoid_: quota, credits, AI limit
 
 **AI categorization**:
-The owner's switch for sending new transactions to the AI to be categorized. With it off, they stay **uncategorized**.
+The owner's switch in Preferences for sending new transactions to the AI to be categorized. With it off, they stay **uncategorized**.
 _Avoid_: AI switch, smart categories
+
+**AI service**:
+The outside company whose AI sorts transactions, finds merchants and reads unknown files. Only the privacy notice names it.
+_Avoid_: AI provider
 
 **AI usage record**:
 What one billed model call cost: its account, kind, model, token counts and price, with no transaction, merchant or file content.
@@ -40,6 +44,10 @@ _Avoid_: institution key, bank code
 An account's permission to connect banks and have them **synced**. An account without it imports statement files.
 _Avoid_: live sync tier, banking enabled, integration
 
+**Bill**:
+A **recurring payment**, in the lists and totals of what is still to pay. Recurring income is never a bill.
+_Avoid_: subscription, expense
+
 **Cancelled bill**:
 A bill the owner said they cancelled, with "I cancelled this".
 _Avoid_: cancelled subscription, terminated bill, stopped, unsubscribed, deleted
@@ -47,6 +55,10 @@ _Avoid_: cancelled subscription, terminated bill, stopped, unsubscribed, deleted
 **Common covered day**:
 The earliest of the last covered days of the accounts a report counts, where every report stops. An **out-of-date account** doesn't hold it back.
 _Avoid_: cut-off date, sync date
+
+**Connected apps**:
+The Settings page where an owner lets an AI tool read their Wisp account, with an access token.
+_Avoid_: Integrations
 
 **Data coverage**:
 The days an owner's data has come in for, per account. The newest one is the account's **last covered day**; a day after it is not in yet, which is not the same as a day with no spending.
@@ -77,7 +89,7 @@ A bank account the owner took out of their account lists and every total, withou
 _Avoid_: archived, closed, inactive
 
 **Import reminder**:
-A monthly email an owner can turn on, which asks them to import a newer statement for an **imported account**.
+A monthly email an owner can turn on, which asks them to add a newer statement for an **imported account**.
 _Avoid_: statement reminder, nudge, digest
 
 **Imported account**:
@@ -93,11 +105,11 @@ An account unused for 24 months, with no visit and no request with an access tok
 _Avoid_: dormant, abandoned, expired
 
 **Internal movement**:
-An **own transfer** or a currency exchange: money that moves between an owner's own accounts or currencies, which counts in no spending or income total.
-_Avoid_: own transfer (for the pair), money movement
+An **own transfer** or a currency exchange: money that moves between an owner's own accounts or currencies, which counts in no spending or income total. The app calls the pair "Own transfers and exchanges".
+_Avoid_: own transfer (for the pair), money movement; internal movement (in the UI)
 
 **Join**:
-Moving an **imported account** into the **synced account** it is the same as, after the owner connects that bank.
+Moving an **imported account** into the **synced account** it is the same as, after the owner connects that bank. For an hour the owner can undo it; the two are then **kept apart**.
 _Avoid_: link, merge, combine
 
 **Kept apart**:
@@ -189,7 +201,7 @@ A bill whose price went up or down in a month, or a new **recurring payment** fi
 _Avoid_: price alert, subscription change
 
 **Recurring payment**:
-A series of payments to or from one **merchant** that Wisp finds repeating on a rhythm, such as monthly or yearly. One that stopped is ended. Code and the API call it a recurring series.
+A series of payments to one **merchant** that Wisp finds repeating on a rhythm, such as monthly or yearly. One that brings money in is recurring income, and the word for both together is "Recurring". One that stopped is ended. Code and the API call each a recurring series.
 _Avoid_: subscription, standing order
 
 **Report scope**:
@@ -232,13 +244,17 @@ _Avoid_: linked account, connected account
 A label an owner makes and puts on any of their transactions, across categories, to group them (a trip, a renovation). Not the same as a **source tag**.
 _Avoid_: label, group, project
 
+**Task**:
+Something Wisp asks an owner to do, listed in To do, such as reconnecting a bank or importing a newer statement. They can close it, and it shows again only when it changes.
+_Avoid_: notification, alert, to-do item, need
+
 **Trends**:
 The page that compares an owner's spending, income, **left over** or balance over a period with an earlier one, and shows what it is made of. Its address is `/trends`.
 _Avoid_: Insights, analytics, reports
 
 **Two-factor authentication**:
 An owner's choice that login asks, after the password, for a code from an authenticator app or a backup code. Asking for the password and code again before a risky action is the re-ask.
-_Avoid_: two-step login, MFA, and 2FA outside its one mention in Help. "Two-factor" alone only as the Security row's label and in its form's title, where the full name doesn't fit.
+_Avoid_: two-step login, MFA, and 2FA outside its one mention in Help.
 
 **Uncategorized**:
 An owner's transactions that wait for them to pick a category. **Waiting** transactions are not among them, except in a breakdown, whose Uncategorized line is every transaction without a usable category.

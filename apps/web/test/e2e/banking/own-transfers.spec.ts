@@ -17,7 +17,7 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {errorReply, holdRequests} from '../../utils/api-mocks';
-import {animationsSettled, boxOf, layoutShifts, watchPlaces} from '../../utils/layout';
+import {allOf, animationsSettled, boxOf, layoutShifts, watchPlaces} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {setInTotals} from '../../utils/transaction-details';
 
@@ -142,7 +142,7 @@ test.describe('own transfers', () => {
 
     await expect(details.otherSide).toContainText('€200.00');
     await details.otherSide.click();
-    await expect(page).toHaveURL(new RegExp(`transactionId=${ids.ibanPairIncoming}`));
+    await expect(page).toHaveURL(new RegExp(`open=transaction.${ids.ibanPairIncoming}`));
     await expect(details.amount).toContainText('200');
     await expectOwnTransferBecause(page, 'Matched by IBAN');
   });
@@ -220,7 +220,7 @@ test.describe('own transfers', () => {
 
     const release = await holdRequests(page, /\/bank-transactions\?/);
     try {
-      await details.button(/Couldn't save · Try again$/).click();
+      await details.button(/Couldn't save\s· Try again$/).click();
       await expect.poll(() => release.held.length).toBeGreaterThan(0);
       await expect(details.step).toHaveText('Transaction');
       await expect(details.field('Type')).toContainText('Own transfer');
@@ -404,7 +404,7 @@ test.describe('own transfers', () => {
         details.totalsChoice(name).getByText(name, {exact: true}),
       );
       const places = async () =>
-        Promise.all([details.root, ...(await details.totalsChoices.all()), ...names].map(boxOf));
+        Promise.all([details.root, ...(await allOf(details.totalsChoices)), ...names].map(boxOf));
       return {details, choice: details.totalsChoice(label), places};
     };
 

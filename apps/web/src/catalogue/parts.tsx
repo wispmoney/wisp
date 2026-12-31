@@ -1,10 +1,18 @@
-import {type ComponentProps, type ReactNode, useLayoutEffect} from 'react';
+import {
+  type ChangeEvent,
+  type ComponentProps,
+  type ReactNode,
+  useLayoutEffect,
+  useState,
+} from 'react';
 
 export const LONG_NAME =
   'Example Supermarket Amsterdam Centraal Station Kiosk 4471 Northern Entrance';
 export const UNBROKEN = 'EXAMPLESHOPPAYMENTREFERENCE20261218000447120091';
 
-const askedSections = new URLSearchParams(location.search).get('section')?.split(',');
+const params = new URLSearchParams(location.search);
+const askedSections = params.get('section')?.split(',');
+const hasOnlyHeadings = params.has('headings');
 
 export function UnknownSections() {
   useLayoutEffect(() => {
@@ -22,7 +30,7 @@ export function Chapter({id, title, children}: {id: string; title: string; child
       <h2 id={id} className='pb-4 font-display text-heading text-ink'>
         {title}
       </h2>
-      {children}
+      {!hasOnlyHeadings && children}
     </section>
   );
 }
@@ -57,4 +65,25 @@ export function ForcedWithin({
       {children}
     </div>
   );
+}
+
+type TypedText = {
+  text: string;
+  onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  onClear: () => void;
+};
+
+export function Typed({
+  first = '',
+  children,
+}: {
+  first?: string;
+  children: (typed: TypedText) => ReactNode;
+}) {
+  const [text, setText] = useState(first);
+  return children({
+    text,
+    onChange: ({target}) => setText(target.value),
+    onClear: () => setText(''),
+  });
 }

@@ -11,7 +11,8 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {fulfillJson, worstCaseReply} from '../../utils/api-mocks';
-import {atLargeText, atUsualText, expectNoHorizontalOverflow} from '../../utils/layout';
+import {runClock} from '../../utils/clock';
+import {atLargeText, atUsualText, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {signsOf} from '../../utils/signs';
 
 // Playwright: page.route misses requests a service worker answers.
@@ -101,7 +102,7 @@ test('a payment with a note, nine tags, a long name and a second amount that is 
       const signed = rows.filter({hasText: 'Example Signed'});
       const plain = rows.filter({hasText: 'Example Plain'});
       await expect(rowParts(signed).open).toHaveAccessibleName(
-        /, pending, recurring payment, note: Split with the neighbours, tagged Example tag number 1, .*Example tag number 9 Groceries /,
+        /, pending, recurring, note: Split with the neighbours, tagged Example tag number 1, .*Example tag number 9 Groceries /,
       );
       for (const at of [atUsualText, atLargeText])
         await at(page, async () => {
@@ -194,6 +195,23 @@ const wholeSigns = (row: Locator) =>
     }),
   );
 
+const LONG_TAG = 'Reimbursable by the insurance next year';
+const TOOLTIP_WAIT_MS = 1000;
+
+async function reachByKeyboard(row: Locator) {
+  await row.focus();
+  await row.press('Shift+Tab');
+  await row.page().keyboard.press('Tab');
+  await expect(row).toBeFocused();
+}
+
+const groundsWithin = (bubble: Locator) =>
+  bubble.evaluate((box) =>
+    [...box.querySelectorAll('*:not([data-tag-dot])')]
+      .map((part) => getComputedStyle(part).backgroundColor)
+      .filter((ground) => ground !== 'rgba(0, 0, 0, 0)'),
+  );
+
 test("a row's signs say what they are under the pointer, and all together a moment after keyboard focus until Escape", async ({
   page,
   bankData,
@@ -236,19 +254,20 @@ test("a row's signs say what they are under the pointer, and all together a mome
   const hotel = transactionRow(page, 'Example Hotel');
   const bubble = page.locator('[data-layer=tooltip]');
   await expect(hotel.open).toHaveAccessibleName(
-    new RegExp(`, pending, recurring payment, note: ${note}, tagged Italy, Rome trip `),
+    new RegExp(`, pending, recurring, note: ${note}, tagged Italy, Rome trip `),
   );
   await expect(hotel.open.locator('[data-sign=tags]').filter({visible: true})).toHaveText(
     /^Italy\+1/,
   );
   for (const [kind, says] of [
     ['pending', 'Pending'],
-    ['recurring', 'Recurring payment'],
+    ['recurring', 'Recurring'],
     ['note', note],
     ['tags', 'ItalyRome trip'],
   ]) {
     await hotel.open.locator(`[data-sign=${kind}]`).filter({visible: true}).hover();
     await expect(bubble).toHaveText(says);
+    expect(await groundsWithin(bubble)).toEqual([]);
     await page.mouse.move(0, 0);
     await expect(bubble).toHaveCount(0);
   }
@@ -256,11 +275,9 @@ test("a row's signs say what they are under the pointer, and all together a mome
   const details = transactionDetails(page);
   await transactionRow(page, 'Example Museum').open.click();
   await expect(details.heading('Example Museum')).toBeVisible();
-  await hotel.open.focus();
-  await page.keyboard.press('Shift+Tab');
-  await page.keyboard.press('Tab');
-  await expect(hotel.open).toBeFocused();
-  await expect(bubble).toHaveText(`PendingRecurring payment${note}ItalyRome trip`);
+  await reachByKeyboard(hotel.open);
+  await expect(bubble).toHaveText(`PendingRecurring${note}ItalyRome trip`);
+  expect(await groundsWithin(bubble)).toEqual([]);
   await expect(page.getByRole('tooltip')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(bubble).toHaveCount(0);
@@ -269,11 +286,133 @@ test("a row's signs say what they are under the pointer, and all together a mome
 
   await hotel.open.click();
   await expect(details.heading('Example Hotel')).toBeVisible();
-  await expect(details.root).toContainText(/12 Oct 2026( · [^·]+)? · Pending/);
+  await expect(details.root).toContainText(/12 Oct 2026(\s· [^·]+)?\s· Pending/);
   await details.close.click();
   expect(await wholeSigns(hotel.open)).toEqual(['pending', 'note', 'tags', 'recurring']);
   await page.setViewportSize({width: 320, height: 900});
   await atLargeText(page, async () => {
     expect(await wholeSigns(hotel.open)).toEqual(['pending', 'note', 'tags']);
   });
+});
+
+test('a single tag opens a tooltip under the pointer and by keyboard only while its name is cut off', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    accounts: [
+      {
+        transactionsFetchedThrough: '2026-10-12',
+        transactions: [
+          {
+            amount: '-32.00',
+            bookingDate: '2026-10-10',
+            description: 'Example Pharmacy',
+            tags: [{name: LONG_TAG, color: 'violet'}],
+          },
+          {
+            amount: '-7.50',
+            bookingDate: '2026-10-09',
+            description: 'Example Bakery',
+            tags: [{name: 'Gym', color: 'teal'}],
+          },
+        ],
+      },
+    ],
+  });
+  await page.clock.install();
+  await page.goto('/transactions');
+  const bubble = page.locator('[data-layer=tooltip]');
+  const cut = transactionRow(page, 'Example Pharmacy').open;
+  const whole = transactionRow(page, 'Example Bakery').open;
+  const tagsOf = (row: Locator) => row.locator('[data-sign=tags]').filter({visible: true});
+
+  await tagsOf(cut).hover();
+  await expect(bubble).toHaveText(LONG_TAG);
+  await tagsOf(whole).hover();
+  await runClock(page, TOOLTIP_WAIT_MS);
+  await expect(bubble).toHaveCount(0);
+
+  await page.mouse.move(0, 0);
+  await reachByKeyboard(cut);
+  await expect(bubble).toHaveText(LONG_TAG);
+  await reachByKeyboard(whole);
+  await runClock(page, TOOLTIP_WAIT_MS);
+  await expect(bubble).toHaveCount(0);
+});
+
+for (const width of [390, 320])
+  test(`at ${width}px with 150% text there is room beside a tooltip with a long note or tag`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await bankData({
+      accounts: [
+        {
+          transactionsFetchedThrough: '2026-10-12',
+          transactions: [
+            {
+              amount: '-32.00',
+              bookingDate: '2026-10-10',
+              description: 'Example Pharmacy',
+              note: 'Paid in advance, the insurance pays it back after the yearly statement',
+              tags: [{name: LONG_TAG, color: 'violet'}],
+            },
+          ],
+        },
+      ],
+    });
+    await page.goto('/transactions');
+    const row = transactionRow(page, 'Example Pharmacy').open;
+    const bubble = page.locator('[data-layer=tooltip]');
+    const expectRoomBeside = async () => {
+      await expect(bubble).toHaveCount(1);
+      const box = await boxOf(bubble);
+      expect(Math.round(box.x)).toBeGreaterThanOrEqual(14);
+      expect(Math.round(width - box.x - box.width)).toBeGreaterThanOrEqual(14);
+    };
+    await atLargeText(page, async () => {
+      for (const kind of ['note', 'tags']) {
+        await row.locator(`[data-sign=${kind}]`).filter({visible: true}).hover();
+        await expectRoomBeside();
+        await page.mouse.move(0, 0);
+        await expect(bubble).toHaveCount(0);
+      }
+      await reachByKeyboard(row);
+      await expectRoomBeside();
+    });
+  });
+
+test('a tag keeps its ground while its row is pressed, and takes the one of an open row once the row is open', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await bankData({
+    accounts: [
+      {
+        transactions: [
+          {
+            amount: '-12.50',
+            bookingDate: '2026-08-24',
+            description: 'Example Shop',
+            tags: [{name: 'Example trip', color: 'blue'}],
+          },
+        ],
+      },
+    ],
+  });
+  await page.goto('/transactions');
+  const row = transactionRow(page, 'Example Shop');
+  const tag = row.root.locator('[data-tag-label]').filter({visible: true});
+  const ground = () => tag.evaluate((label) => getComputedStyle(label).backgroundColor);
+  await row.open.hover();
+  const atRest = await ground();
+  await page.mouse.down();
+  expect(await row.open.evaluate((button) => button.matches(':active'))).toBe(true);
+  expect(await ground()).toBe(atRest);
+  await page.mouse.up();
+  await expect(transactionDetails(page).heading('Example Shop')).toBeVisible();
+  await expect.poll(ground).not.toBe(atRest);
 });

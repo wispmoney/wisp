@@ -1,14 +1,14 @@
 import type {RecurringPriceRun, RecurringSeries} from '@wisp/contracts';
 import {format} from 'date-fns';
-import {type ReactNode, type RefObject, useLayoutEffect, useRef, useState} from 'react';
+import {type ReactNode, type RefObject, useEffect, useRef, useState} from 'react';
 
-import {LoadingBars} from '@/components/charts/bars-frame';
+import {LoadingBars, TableButton} from '@/components/charts/bars-frame';
 import {ChartStage} from '@/components/charts/chart-stage';
 import {FailedLoad} from '@/components/core/failed-load';
 import {Figure} from '@/components/core/figure';
 import {GivesWay} from '@/components/core/gives-way';
 import {HoldRoom} from '@/components/core/hold-room';
-import {Identity} from '@/components/core/identity';
+import {Identity, IdentityBones} from '@/components/core/identity';
 import {WordBone} from '@/components/core/line-bone';
 import {OpenMessage} from '@/components/core/open-message';
 import {PropertyGroup, PropertyRow, SteadyPropertyRow} from '@/components/core/property-row';
@@ -22,6 +22,7 @@ import {noDataYet} from '@/features/banking/utils/awaited-banks';
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
 import {
   formatAmount,
+  formatEstimate,
   formatRelativeDays,
   riseTone,
   signed,
@@ -29,8 +30,13 @@ import {
 import type {MonthItem} from '@/features/banking/utils/recurring-month';
 import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
 import type {Failure} from '@/hooks/use-held-failure';
+import {withoutIbans} from '@/utils/account-numbers';
 import {cn} from '@/utils/cn';
+import {countLabel} from '@/utils/count-label';
+import {dayLabelSeenFrom} from '@/utils/day-labels';
+import {DOT, dotted} from '@/utils/dotted';
 import {longestOf} from '@/utils/figure-text';
+import {unlessHidden} from '@/utils/hidden-amounts';
 import {centsMoney, formatMoney, formatWholeMoney, toCents} from '@/utils/money';
 import {parseCalendarDate} from '@/utils/month';
 import {opensNewTab} from '@/utils/opens-new-tab';
@@ -39,21 +45,21 @@ import {scrollerOf} from '@/utils/scroller-of';
 import type {SeriesUpdates} from '../api/use-update-recurring-series';
 import {paidSince, paidSinceSentence} from '../utils/cancelling';
 import {type PaymentPoint, chartTitle, drawingOf, pointsShown} from '../utils/payment-points';
-import {monthYear, paymentsLabel, shortDay} from '../utils/words';
+import {monthYear, seriesWords} from '../utils/words';
 import {CancelledAnswers} from './cancelled-answers';
 import type {PaymentChart} from './payment-chart';
 import {SeriesSwitches} from './series-switches';
 
-const RISE = {warning: 'text-attention', success: 'text-positive'} as const;
+const RISE = {negative: 'text-negative', positive: 'text-positive'} as const;
 
 const weekday = (date: string) => format(parseCalendarDate(date), 'EEE d MMM');
 
-export type PanelBanks = {
+type PanelBanks = {
   of: (item: MonthItem) => string[];
   isLoading: boolean;
   isReading: boolean;
 };
-export type PressedPayment = {id: string; top: number};
+export type PressedPayment = {id: string; order: string[]; top: number};
 
 export function RecurringSeriesDetail({
   pressedRef,
@@ -84,16 +90,31 @@ export function RecurringSeriesDetail({
 }) {
   const root = useRef<HTMLDivElement>(null);
   const main = useKnownCurrency();
-  useLayoutEffect(() => {
-    if (!pressedRef.current) return;
-    const {id, top} = pressedRef.current;
-    pressedRef.current = null;
-    const scroller = scrollerOf(root.current!);
-    if (scroller) scroller.scrollTop = top;
-    root
-      .current!.querySelector<HTMLElement>(`[data-transaction-id="${id}"] a`)
-      ?.focus({preventScroll: true});
-  }, [pressedRef]);
+  const {loaded} = payments;
+  const isReading = payments.query.isFetching;
+  const returnedTo = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const pressed = pressedRef.current;
+    if (!pressed) return;
+    const {id, order, top} = pressed;
+    const rowOf = (listed: string) =>
+      root.current!.querySelector<HTMLElement>(`[data-transaction-id="${listed}"] a`);
+    const at = order.indexOf(id);
+    const nearest = [...order.slice(at + 1), ...order.slice(0, at).reverse()];
+    const row = rowOf(id) ?? (isReading ? null : nearest.map(rowOf).find(Boolean)) ?? null;
+    if (row !== returnedTo.current) {
+      const scroller = scrollerOf(root.current!);
+      if (scroller) scroller.scrollTop = top;
+      row?.focus({preventScroll: true});
+      returnedTo.current = row;
+    }
+    const forget = () => (pressedRef.current = null);
+    const moves = ['keydown', 'pointerdown', 'wheel'];
+    for (const move of moves) document.addEventListener(move, forget, true);
+    return () => {
+      for (const move of moves) document.removeEventListener(move, forget, true);
+    };
+  }, [pressedRef, loaded, isReading]);
   const [picked, setPicked] = useState<number | null>(null);
   const charted = pointsShown(series, payments.query.data && points);
   const [pointed, setPointed] = useState<number | null>(null);
@@ -109,7 +130,7 @@ export function RecurringSeriesDetail({
     <div ref={root} className='flex flex-col'>
       <Identity
         mark={<SeriesMark series={series} size='identity' />}
-        title={series.name}
+        title={withoutIbans(series.name)}
         caption={
           <HoldRoom
             as='text'
@@ -141,6 +162,7 @@ export function RecurringSeriesDetail({
           series={series}
           payments={payments}
           chartFailure={chartFailure}
+          onTable={Chart && onTable}
         >
           {Chart && (
             <Chart
@@ -149,7 +171,6 @@ export function RecurringSeriesDetail({
               picked={picked}
               onPick={setPicked}
               onPoint={setPointed}
-              onTable={onTable}
             />
           )}
         </ChartSection>
@@ -169,9 +190,9 @@ export function RecurringSeriesDetail({
           <SeriesSwitches series={series} asOf={asOf} updates={updates} />
           <PanelPayments
             withoutRecurring
-            title='Payments'
-            noun='payments'
-            label={`Payments ${series.direction === 'INCOME' ? 'from' : 'to'} ${series.name}`}
+            title={seriesWords(series.direction).title}
+            noun={seriesWords(series.direction).rows}
+            label={`${seriesWords(series.direction).title} ${series.direction === 'INCOME' ? 'from' : 'to'} ${withoutIbans(series.name)}`}
             count={series.transactionCount}
             main={main}
             payments={payments}
@@ -183,7 +204,11 @@ export function RecurringSeriesDetail({
             onPress={(id, event) => {
               if (opensNewTab(event)) return;
               event.preventDefault();
-              pressedRef.current = {id, top: scrollerOf(root.current!)?.scrollTop ?? 0};
+              pressedRef.current = {
+                id,
+                order: payments.listed.map((payment) => payment.id),
+                top: scrollerOf(root.current!)?.scrollTop ?? 0,
+              };
               onOpenPayment(id);
             }}
           />
@@ -196,14 +221,12 @@ export function RecurringSeriesDetail({
 const cancelledOn = (day: string) => ({on: day, paidSince: [], answered: []});
 
 function captionOf({cadence, category, status, cancellation}: RecurringSeries, asOf: string) {
-  const ended = cancellation ? `Cancelled ${shortDay(cancellation.on, asOf)}` : 'Ended';
-  return [
+  const ended = cancellation ? `Cancelled ${dayLabelSeenFrom(cancellation.on, asOf)}` : 'Ended';
+  return dotted([
     RECURRING_CADENCE_LABELS[cadence],
     categoryLabel(category ?? ''),
     status === 'ENDED' && ended,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  ]);
 }
 
 function PaidSinceCancelling({
@@ -236,25 +259,32 @@ function ChartSection({
   series,
   payments: {query, failure},
   chartFailure,
+  onTable,
   children,
 }: {
   count: number;
   series: RecurringSeries;
   payments: PanelPaymentsRead;
   chartFailure: Failure | undefined;
+  onTable: (() => void) | undefined;
   children: ReactNode;
 }) {
   const instead = failure ? (
-    <p className='py-3 text-detail text-ink-quiet'>The chart appears once the payments load</p>
+    <p className='py-3 text-detail text-ink-quiet'>The chart appears once they load</p>
   ) : (
     chartFailure && (
       <FailedLoad titleAs='h3' title="Couldn't load the chart" failure={chartFailure} />
     )
   );
   return (
-    <PropertyGroup title={chartTitle(count)} data-payment-chart=''>
+    <PropertyGroup
+      title={chartTitle(count)}
+      action={<TableButton by='payment' onTable={query.data && !instead ? onTable : undefined} />}
+      showsAction={!instead}
+      data-payment-chart=''
+    >
       <ChartStage
-        loading={<LoadingBars {...drawingOf(series)} count={count} />}
+        loading={<LoadingBars tableInHeading {...drawingOf(series)} count={count} />}
         loadingLabel='Loading payments chart'
         instead={instead}
       >
@@ -292,7 +322,9 @@ function PriceHistory({series}: {series: RecurringSeries}) {
                 >
                   {period(run, index === 0 && series.status !== 'ENDED')}
                 </HoldRoom>
-                <span className='block text-detail'>{paymentsLabel(run.count)}</span>
+                <span className='block text-detail'>
+                  {countLabel(run.count, series.direction === 'INCOME' ? 'transaction' : 'payment')}
+                </span>
               </>
             }
             value={
@@ -305,8 +337,10 @@ function PriceHistory({series}: {series: RecurringSeries}) {
                       change > 0 ? RISE[riseTone(series)] : 'text-ink-quiet',
                     )}
                   >
-                    {change > 0 ? '+' : '−'}
-                    {centsMoney(Math.abs(change), series.currency)}
+                    {unlessHidden(
+                      `${change > 0 ? '+' : '−'}${centsMoney(Math.abs(change), series.currency)}`,
+                      change > 0 ? 'More than before' : 'Less than before',
+                    )}
                   </span>
                 )}
               </span>
@@ -365,9 +399,11 @@ function FactRows({
   awaited,
   loading = false,
 }: FactsProps & {loading?: boolean}) {
-  const {currency, typicalAmount, monthlyEquivalent, flags} = series;
+  const {currency, typicalAmount, yearlyEquivalent, flags} = series;
   const isVariable = series.amountKind === 'VARIABLE';
+  const yearly = isVariable ? formatEstimate : formatWholeMoney;
   const price = series.direction === 'INCOME' ? 'Amount' : 'Price';
+  const words = seriesWords(series.direction);
   return (
     <>
       <WhenDue series={series} asOf={asOf} awaited={awaited} loading={loading} />
@@ -379,24 +415,23 @@ function FactRows({
       {flags.includes('HIGHER_THAN_USUAL') && (
         <Fact
           loading={loading}
-          label='Latest payment'
+          label={words.latest}
           value={
             <span className={RISE[riseTone(series)]}>
-              {formatMoney(series.latestAmount, currency)} · higher than usual
+              {unlessHidden(
+                `${formatMoney(series.latestAmount, currency)}${DOT}higher than usual`,
+                'Higher than usual',
+              )}
             </span>
           }
         />
       )}
-      {monthlyEquivalent !== null && (
-        <Fact
-          loading={loading}
-          label='Per year'
-          value={`${isVariable ? 'about ' : ''}${formatWholeMoney(Number(monthlyEquivalent) * 12, baseCurrency)}`}
-        />
+      {yearlyEquivalent !== null && (
+        <Fact loading={loading} label='Per year' value={yearly(yearlyEquivalent, baseCurrency)} />
       )}
       <Fact
         loading={loading}
-        label='Payments'
+        label={words.title}
         value={
           <>
             {series.transactionCount}
@@ -430,7 +465,13 @@ function WhenDue({
   const {nextExpectedDate: date, lastDate, status, flags} = series;
   const relative = formatRelativeDays(date, asOf);
   if (status === 'ENDED')
-    return <Fact loading={loading} label='Latest payment' value={weekday(lastDate)} />;
+    return (
+      <Fact
+        loading={loading}
+        label={seriesWords(series.direction).latest}
+        value={weekday(lastDate)}
+      />
+    );
   if (flags.includes('LATE'))
     return (
       <Fact
@@ -438,7 +479,9 @@ function WhenDue({
         label='Expected'
         value={
           <span className='text-attention'>
-            {weekday(date)} · {relative}
+            {weekday(date)}
+            {DOT}
+            {relative}
           </span>
         }
       />
@@ -465,13 +508,34 @@ function WhenDue({
   return (
     <Fact
       loading={loading}
-      label='Next payment'
+      label={seriesWords(series.direction).next}
       value={
         <>
           {weekday(date)}
-          <span className='text-ink-quiet'> · {relative}</span>
+          <span className='text-ink-quiet'>
+            {DOT}
+            {relative}
+          </span>
         </>
       }
     />
+  );
+}
+
+export function RecurringBones() {
+  return (
+    <div role='status' aria-label='Loading details'>
+      <div aria-hidden>
+        <IdentityBones />
+        <PropertyGroup>
+          {['w-24', 'w-32', 'w-20'].map((width) => (
+            <PropertyRow key={width} loading label={<WordBone className={width} />} />
+          ))}
+        </PropertyGroup>
+        <PropertyGroup title={<WordBone className='w-20' />}>
+          <RowBones count={FIRST_PANEL_ROWS} />
+        </PropertyGroup>
+      </div>
+    </div>
   );
 }

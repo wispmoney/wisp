@@ -1,12 +1,16 @@
 import type {BankImportPreviewCounts} from '@wisp/contracts';
 
-import {formatCount, plural, possibleDuplicates} from './import-format';
+import {formatCount} from '@/utils/count';
+import {countLabel} from '@/utils/count-label';
+import {DOT} from '@/utils/dotted';
+
+import {possibleDuplicates} from './import-format';
 
 const LABELS = [
   ['rowsAdded', 'New'],
   ['rowsAlreadyPresent', 'Already in Wisp'],
   ['rowsDoubtful', 'Possible duplicates'],
-  ['rowsNotInBank', "Not in bank's records"],
+  ['rowsNotInBank', 'Not sent by your bank'],
 ] as const satisfies readonly (readonly [keyof BankImportPreviewCounts, string])[];
 
 export const countsIn = (counts: BankImportPreviewCounts) =>
@@ -16,13 +20,13 @@ export const totalIn = (counts: BankImportPreviewCounts) =>
   LABELS.reduce((total, [field]) => total + counts[field], 0);
 
 export function countWords(counts: BankImportPreviewCounts) {
-  if (countsIn(counts).length < 2) return plural(totalIn(counts), 'transaction');
+  if (countsIn(counts).length < 2) return countLabel(totalIn(counts), 'transaction');
   return LABELS.flatMap(([field, label]) => {
     const count = counts[field];
     if (count === 0) return [];
     if (field === 'rowsDoubtful') return possibleDuplicates(count);
-    return `${formatCount(count)} ${label[0].toLowerCase()}${label.slice(1)}`;
-  }).join(' · ');
+    return `${formatCount(count)} ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
+  }).join(DOT);
 }
 
 export const hasNothingNew = (counts: BankImportPreviewCounts) =>

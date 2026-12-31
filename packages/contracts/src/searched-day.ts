@@ -12,10 +12,12 @@ const MONTHS = [
 	'november',
 	'december',
 ];
-const DAY_IN_NUMBERS = /^(\d{1,2})([-/.])(\d{1,2})\2(\d{4})$/;
-const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
-const DAY_IN_WORDS = /^(\d{1,2})\s+([a-z]{3,9})\.?(?:,?\s+(\d{4}))?$/;
-const MONTH_FIRST = /^([a-z]{3,9})\.?\s+(\d{1,2})(?:,?\s+(\d{4}))?$/;
+const WRITTEN_DAYS = [
+	/^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})$/,
+	/^(?<day>\d{1,2})([-/.])(?<month>\d{1,2})\2(?<year>\d{4})$/,
+	/^(?<day>\d{1,2})\s+(?<month>[a-z]{3,9})\.?(?:,?\s+(?<year>\d{4}))?$/,
+	/^(?<month>[a-z]{3,9})\.?\s+(?<day>\d{1,2})(?:,?\s+(?<year>\d{4}))?$/,
+];
 const LEAP_YEAR = 2024;
 
 export type SearchedDay = {day: number; month: number; year: number | null};
@@ -26,15 +28,14 @@ export type SearchedDay = {day: number; month: number; year: number | null};
  */
 export function searchedDay(search: string): SearchedDay | null {
 	const text = search.trim().toLowerCase();
-	const iso = ISO_DAY.exec(text);
-	if (iso) return existing(iso[3], Number(iso[2]), iso[1]);
-	const numbers = DAY_IN_NUMBERS.exec(text);
-	if (numbers) return existing(numbers[1], Number(numbers[3]), numbers[4]);
-	const words = DAY_IN_WORDS.exec(text);
-	if (words) return existing(words[1], monthNamed(words[2]), words[3]);
-	const monthFirst = MONTH_FIRST.exec(text);
-	return monthFirst && existing(monthFirst[2], monthNamed(monthFirst[1]), monthFirst[3]);
+	for (const form of WRITTEN_DAYS) {
+		const {day, month, year} = form.exec(text)?.groups ?? {};
+		if (day && month) return existing(day, monthNumber(month), year);
+	}
+	return null;
 }
+
+const monthNumber = (written: string) => (/^\d/.test(written) ? Number(written) : monthNamed(written));
 
 const monthNamed = (name: string) =>
 	name === 'sept' ? 9 : MONTHS.findIndex((month) => month === name || month.slice(0, 3) === name) + 1;

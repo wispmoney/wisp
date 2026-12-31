@@ -1,5 +1,13 @@
 import {ChevronRight} from 'lucide-react';
-import {type ReactNode, createContext, use, useId, useMemo, useState} from 'react';
+import {
+  type ComponentProps,
+  type ReactNode,
+  createContext,
+  use,
+  useId,
+  useMemo,
+  useState,
+} from 'react';
 
 import {cn} from '@/utils/cn';
 
@@ -41,6 +49,7 @@ function useFold(name: string | undefined) {
 
 export function Fold({
   name,
+  leading,
   title,
   value,
   shown,
@@ -48,6 +57,7 @@ export function Fold({
   children,
 }: {
   name?: string;
+  leading?: ReactNode;
   title: ReactNode;
   value?: ReactNode;
   children: ReactNode;
@@ -68,6 +78,7 @@ export function Fold({
         onClick={toggle}
         className={FOLD}
       >
+        {leading}
         <FoldWords title={title} value={value} />
         <ChevronRight
           aria-hidden
@@ -77,17 +88,36 @@ export function Fold({
           )}
         />
       </button>
-      <div id={contentId} hidden={!open}>
+      <div id={contentId} data-fold hidden={!open}>
         {open && children}
       </div>
     </>
   );
 }
 
-export function FoldBones() {
+export function FoldStep({
+  title,
+  value,
+  ...props
+}: Omit<ComponentProps<'button'>, 'title' | 'value' | 'type' | 'className' | 'children'> & {
+  title: ReactNode;
+  value?: ReactNode;
+}) {
+  return (
+    <button type='button' {...props} className={FOLD}>
+      <FoldWords title={title} value={value} />
+      <ChevronRight aria-hidden className='size-4 shrink-0 icon-stroke text-ink-quiet' />
+    </button>
+  );
+}
+
+export function FoldBones({leading}: {leading?: ReactNode}) {
   return (
     <div className={FOLD}>
-      <WordBone className='w-20' />
+      {leading}
+      <span className='flex min-w-0 flex-1'>
+        <WordBone className='w-20' />
+      </span>
     </div>
   );
 }

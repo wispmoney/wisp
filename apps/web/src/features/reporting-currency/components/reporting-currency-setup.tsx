@@ -9,6 +9,7 @@ import {usePageQuestion} from '@/components/shared/page-status';
 import {WaitingMessage} from '@/components/shared/waiting-message';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureReport} from '@/hooks/use-failure-report';
+import {currencyLabel} from '@/utils/currency-names';
 import {currencyOptions} from '@/utils/currency-options';
 import {CURRENCY_SEARCH} from '@/utils/currency-search';
 import {listed} from '@/utils/listed';
@@ -71,6 +72,7 @@ function Setup({settings}: {settings: ReportingCurrency}) {
             label='Main currency'
             placeholder='Choose a currency'
             value={selected}
+            shown={selected === null ? undefined : currencyLabel(selected)}
             options={currencyOptions(settings)}
             search={CURRENCY_SEARCH}
             busy={isPending}
@@ -104,7 +106,7 @@ function Setup({settings}: {settings: ReportingCurrency}) {
       }
     >
       {settings.currencyUnavailable && settings.currency
-        ? `Can't convert amounts into ${settings.currency}, because there are no current exchange rates for it. Choose another main currency. Each account and transaction keeps its own.`
+        ? `Can't convert amounts into ${settings.currency}, because it has no current exchange rates. Choose another main currency.`
         : `Your accounts are in ${listed(settings.connectedCurrencies)}. Totals and charts add them up in one currency. Each account and transaction keeps its own.`}
     </BandMessage>
   );
@@ -115,7 +117,7 @@ export function RecalculatingTotals({currency}: {currency: string | null}) {
     <WaitingMessage
       title={currency ? `Recalculating totals in ${currency}` : 'Recalculating totals'}
     >
-      Converting amounts, which can take a minute.
+      Converting amounts. This can take a minute.
     </WaitingMessage>
   );
 }

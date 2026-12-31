@@ -13,7 +13,7 @@ const weekly = (start: string, count: number) => Array.from({length: count}, (_,
 describe('Recurring series amounts and expected payments', () => {
 	jest.setTimeout(30_000);
 
-	it('compares a varying bill with its usual amount, and counts what was paid this month', async () => {
+	it('costs a varying bill its usual amount a month, and says what was paid this month', async () => {
 		const amounts = ['61.00', '95.00', '48.00', '80.00', '77.00', '160.00'];
 		const owner = await createRecurringOwner(
 			MONTHS.map((month, index) => bill(`${month}-05`, `-${amounts[index]}`, 'Example Energy')),
@@ -30,14 +30,15 @@ describe('Recurring series amounts and expected payments', () => {
 				amountRange: {low: '48.00', high: '160.00'},
 				recentPayments: MONTHS.map((month, index) => ({date: `${month}-05`, amount: amounts[index]})),
 				priceHistory: null,
-				monthlyEquivalent: '160.00',
+				monthlyEquivalent: '78.50',
+				yearlyEquivalent: '942.00',
 				flags: ['HIGHER_THAN_USUAL'],
 			}),
 		]);
-		expect(paid.monthlyTotal).toBe('160.00');
+		expect(paid).toMatchObject({monthlyTotal: '78.50', yearlyTotal: '942.00'});
 		expect(paid.thisMonth).toEqual({month: '2026-10', paid: '160.00', remaining: '0.00'});
 		expect(await owner.summary()).toMatchObject({
-			expenseMonthlyTotal: '160.00',
+			expenseMonthlyTotal: '78.50',
 			upcoming: [expect.objectContaining({typicalAmount: '78.50', amountKind: 'VARIABLE'})],
 			flagged: [expect.objectContaining({name: 'Example Energy', flags: ['HIGHER_THAN_USUAL']})],
 		});
@@ -126,6 +127,7 @@ describe('Recurring series amounts and expected payments', () => {
 		expect(only('Example Club')).toMatchObject({
 			status: 'ACTIVE',
 			monthlyEquivalent: null,
+			yearlyEquivalent: null,
 			thisMonth: {paid: [{date: '2026-11-01', amount: '20.00'}], due: []},
 			nextMonth: {paid: [], due: [{date: '2026-12-01', amount: null, late: false}]},
 		});

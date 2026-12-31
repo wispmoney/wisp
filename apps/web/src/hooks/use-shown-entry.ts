@@ -1,6 +1,23 @@
 import {type HistoryState, useNavigate, useRouteContext, useRouter} from '@tanstack/react-router';
 
-export type Kept = {search?: Record<string, string | undefined>; state?: HistoryState};
+import {usedByPerson} from '@/utils/details-trail';
+
+export interface LeftDetails {
+  pressed?: {selector: string; top: number; scrollTop: number};
+  folds: readonly string[];
+}
+
+declare module '@tanstack/react-router' {
+  interface HistoryState {
+    leftDetails?: LeftDetails;
+  }
+}
+
+export type Kept = {
+  search?: Record<string, string | undefined>;
+  state?: HistoryState;
+  usesPage?: boolean;
+};
 
 export const withoutOpener = <State extends HistoryState>(state: State): State => ({
   ...state,
@@ -18,12 +35,16 @@ export function useIsNextLoading() {
 export function useKeepInEntry() {
   const navigate = useNavigate();
   const isNextLoading = useIsNextLoading();
-  return async ({search, state}: Kept) => {
+  return async ({search, state, usesPage}: Kept) => {
     if (isNextLoading()) return;
     await navigate({
       to: '.',
       search: (previous) => ({...previous, ...search}),
-      state: (previous) => ({...withoutOpener(previous), ...state}),
+      state: ({details, ...previous}) => ({
+        ...withoutOpener(previous),
+        details: details && usesPage ? usedByPerson(details, {isReplaced: true}) : details,
+        ...state,
+      }),
       replace: true,
       resetScroll: false,
     });

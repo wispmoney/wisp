@@ -23,17 +23,20 @@ import {NumberedSteps} from '@/components/core/numbered-steps';
 import {Ribbon} from '@/components/core/ribbon';
 import {Row} from '@/components/core/row';
 import {WayBone} from '@/components/core/row-bones';
-import {ScrollArea} from '@/components/core/scroll-area';
+import {AppScroller, ScrollArea} from '@/components/core/scroll-area';
 import {SearchList} from '@/components/core/search-list';
 import {StepAction, StepForm, StepLinks, StepNote, StepPhrase} from '@/components/core/step-form';
 import {StepFrame, StepHint, StepPage, StepPoint, StepSheet} from '@/components/core/step-page';
 import {StepPanel} from '@/components/core/step-panel';
 import {Wordmark} from '@/components/core/wordmark';
+import {YourLayouts} from '@/features/file-import/components/supported-files';
 import {useEscape} from '@/hooks/use-escape';
 
 import {Chapter, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
 
 const nothing = () => undefined;
+const LONG_FAILURE =
+  'The connection was lost. The import may have gone through. Try again to find out.';
 const LIST_PLACE = {current: 0};
 const LAND = <Mark size='way' tone='var(--color-action)' icon={<Landmark />} />;
 const FILE = <Mark size='way' tone='var(--color-action)' icon={<FileUp />} />;
@@ -139,6 +142,7 @@ type SampleName =
   | 'step-page-side'
   | 'step-page-list'
   | 'scroll-page'
+  | 'app-scroller'
   | 'step-form'
   | 'step-form-low'
   | 'step-form-intro'
@@ -154,12 +158,12 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
         place={0}
         leave={{label: 'Catalogue', onLeave: moves.close}}
       >
-        <StepPage ribbon='weave' title='Add data'>
+        <StepPage ribbon='sweep' title='Add data'>
           <Row
             look='way'
             leading={LAND}
             title='Connect a bank'
-            detail='Automatic updates'
+            detail='New transactions arrive by themselves'
             onClick={() => moves.show('step-page-second')}
           />
         </StepPage>
@@ -175,12 +179,12 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
         leave={{label: 'Catalogue', onLeave: moves.close}}
         skip={{label: 'Skip for now', onSkip: moves.close}}
       >
-        <StepPage ribbon='weave' isRibbonTall title='Your accounts in one place'>
+        <StepPage ribbon='sweep' isRibbonTall title='Your accounts in one place'>
           <Row
             look='way'
             leading={LAND}
             title='Connect a bank'
-            detail='Automatic updates'
+            detail='New transactions arrive by themselves'
             onClick={() => moves.show('step-page-second')}
           />
         </StepPage>
@@ -324,8 +328,8 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
             label='Search many banks'
             value={null}
             onValueChange={nothing}
-            empty='No bank with this name'
-            ownScroll={{note: null}}
+            what='bank'
+            ownScroll={{}}
             items={Array.from({length: 40}, (_, index) => ({
               value: `${index}`,
               label: `Example Bank ${index + 1}`,
@@ -345,6 +349,18 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
           <p className='py-3'>{LONG_NAME.repeat(80)}</p>
         </div>
       </ScrollArea>
+    </div>
+  ),
+  'app-scroller': ({close}) => (
+    <div data-sample='app-scroller' className={`${OVERLAY} flex flex-col`}>
+      <AppScroller>
+        <div className='p-6 font-text'>
+          <Button variant='soft' onClick={close}>
+            Close
+          </Button>
+          <p className='py-3'>{LONG_NAME.repeat(240)}</p>
+        </div>
+      </AppScroller>
     </div>
   ),
   'step-form': ({close}) => (
@@ -416,8 +432,8 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
   'step-form-button': ({close}) => (
     <div data-sample='step-form-button' className={`${OVERLAY} overflow-auto`}>
       <StepSheet top={<FormTop onClose={close} />}>
-        <StepPage ribbon='room' title='Password reset successful'>
-          <Button>Go to log in</Button>
+        <StepPage ribbon='room' title='Your password was changed'>
+          <Button>Log in</Button>
           <StepLinks>{OTHER_WAY}</StepLinks>
         </StepPage>
       </StepSheet>
@@ -439,6 +455,7 @@ const PAGE_OPENERS: Openers = [
   ['step-page-side', 'Something to do under the title'],
   ['step-page-list', 'A long list that scrolls by itself from 1000 px'],
   ['scroll-page', 'A page that scrolls as a whole'],
+  ['app-scroller', 'A page in the app, its bar always in view'],
 ];
 const FORM_OPENERS: Openers = [
   ['step-form', 'A ribbon, a form and a note'],
@@ -476,8 +493,8 @@ function WholePages({openers}: {openers: Openers}) {
 function Ribbons() {
   return (
     <Specimens>
-      {(['weave', 'edge'] as const).map((look) => (
-        <Specimen key={look} state={look === 'weave' ? 'Opens a page of steps' : 'Along an edge'}>
+      {(['sweep', 'edge'] as const).map((look) => (
+        <Specimen key={look} state={look === 'sweep' ? 'Opens a page of steps' : 'Along an edge'}>
           <div
             data-sample={`ribbon-${look}`}
             className='flex h-56 flex-col justify-end [contain:paint]'
@@ -492,23 +509,22 @@ function Ribbons() {
   );
 }
 
+const CONNECT_A_BANK = {
+  title: 'Connect a bank',
+  detail: 'New transactions arrive by themselves',
+};
+
 function Ways() {
   return (
     <Specimens>
       <Specimen state='Ways to start'>
         <div data-sample='row-way'>
-          <Row
-            look='way'
-            leading={LAND}
-            title='Connect a bank'
-            detail='Automatic updates'
-            onClick={nothing}
-          />
+          <Row look='way' leading={LAND} {...CONNECT_A_BANK} onClick={nothing} />
           <Row
             look='way'
             leading={FILE}
-            title='Import statements'
-            detail='Upload a file from your bank'
+            title='Add a statement'
+            detail='Use a file from your bank'
             onClick={nothing}
           />
         </div>
@@ -526,7 +542,7 @@ function Ways() {
             onClick={nothing}
           />
           <div data-sample='way-bone'>
-            <WayBone />
+            <WayBone {...CONNECT_A_BANK} />
           </div>
         </div>
       </Specimen>
@@ -544,7 +560,7 @@ function Ways() {
             label='Search sample banks'
             value={null}
             onValueChange={nothing}
-            empty='No bank with this name'
+            what='bank'
             items={['Example Bank', LONG_NAME, UNBROKEN].map((label) => ({
               value: label,
               label,
@@ -556,6 +572,12 @@ function Ways() {
     </Specimens>
   );
 }
+
+const ADDED_TYPES = Array.from({length: 12}, (_, index) => ({
+  id: `added-${index}`,
+  bankName: index === 1 ? LONG_NAME : `Example Bank ${index + 1}`,
+  createdAt: '2026-10-01T09:00:00.000Z',
+}));
 
 const ROWS_HINT = `These are the first rows of ${LONG_NAME}, as they would be imported.`;
 
@@ -594,7 +616,7 @@ function FileParts() {
             <DropArea
               busy
               title={UNBROKEN}
-              hint='Reading your file'
+              hint='Reading your file…'
               over={false}
               onClick={nothing}
             />
@@ -603,7 +625,7 @@ function FileParts() {
             <DropArea
               busy
               title='statement.csv'
-              hint='Reading your file'
+              hint='Reading your file…'
               over={false}
               onClick={nothing}
             />
@@ -627,7 +649,7 @@ function FileParts() {
                 {label: 'New', count: 1_234_567},
                 {label: 'Already in Wisp', count: 63},
                 {label: 'Possible duplicates', count: 5},
-                {label: "Not in bank's records", count: 3},
+                {label: 'Not sent by your bank', count: 3},
               ]}
             />
           </div>
@@ -663,9 +685,9 @@ function FileParts() {
               icon={<CloudOff />}
               tone='negative'
               title="Couldn't import this file"
-              waiting={{title: 'Reading your file', detail: 'other-statement.csv'}}
+              waiting={{title: 'Reading your file…', detail: 'other-statement.csv'}}
               actions={
-                <Button busy busyLabel='Reading your file'>
+                <Button busy busyLabel='Reading your file…'>
                   Choose another file
                 </Button>
               }
@@ -687,6 +709,11 @@ function FileParts() {
           </div>
         </div>
       </Specimen>
+      <Specimen state='File types added by you, 12 of them'>
+        <div data-sample='added-types' className='font-text text-copy text-ink-soft'>
+          <YourLayouts layouts={ADDED_TYPES} emptied={{current: null}} />
+        </div>
+      </Specimen>
       <Specimen state='Steps to follow elsewhere, and a hint'>
         <div data-sample='numbered-steps'>
           <NumberedSteps label='Sample steps' steps={STEPS} />
@@ -697,8 +724,16 @@ function FileParts() {
           </StepHint>
         </div>
         <div data-sample='step-action'>
-          <StepAction message={{kind: 'failure', text: "Couldn't read the file. Try again."}}>
+          <StepAction
+            message={{kind: 'failure', text: "Couldn't read the file. Try again."}}
+            room={[]}
+          >
             <Button>Show the rows</Button>
+          </StepAction>
+        </div>
+        <div data-sample='step-action-room'>
+          <StepAction message={null} room={[LONG_FAILURE]}>
+            <Button>Import 3 transactions</Button>
           </StepAction>
         </div>
         <div data-sample='step-hint-working'>

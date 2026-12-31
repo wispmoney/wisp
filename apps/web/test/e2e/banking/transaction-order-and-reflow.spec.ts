@@ -8,6 +8,7 @@ import type {
   TestBankDataResponse,
   TestBankTransactionInput,
 } from '@wisp/contracts';
+import {format, subDays} from 'date-fns';
 
 import {createAccount} from '../../data/account.data';
 import {TODAY, history} from '../../data/test-bank-data.data';
@@ -25,7 +26,10 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {holdRequests, mockApi} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
+import {focusedOutlineFaults} from '../../utils/focus';
 import {
+  allOf,
   animationsSettled,
   atLargeText,
   atUsualText,
@@ -65,12 +69,38 @@ const AUGUST: TestBankTransactionInput[] = [
   },
 ];
 
+const LONG = Array.from({length: 45}, (_, index) => ({
+  amount: '-5.00',
+  bookingDate: format(subDays(NOW, index + 1), 'yyyy-MM-dd'),
+  description: `Example Shop ${index}`,
+}));
+
 async function phoneList(page: Page, bankData: BankData) {
   await bankData({accounts: [{transactions: AUGUST}]});
   await page.clock.setFixedTime(NOW);
   await page.setViewportSize({width: 393, height: 852});
   await page.goto('/transactions');
   return {list: transactionList(page), coffee: transactionRow(page, COFFEE)};
+}
+
+async function closedBeforeItsList(
+  page: Page,
+  bankData: BankData,
+  {transactions = AUGUST, opened = 0} = {},
+) {
+  const {bankAccounts} = await bankData({accounts: [{transactions}]});
+  const name = transactions[opened].description!;
+  await page.clock.setFixedTime(NOW);
+  const list = await holdRequests(page, /\/bank-transactions\?/);
+  await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[opened]}`);
+  const details = transactionDetails(page);
+  await expect(details.heading(name)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(details.root).toHaveCount(0);
+  await expect(page).toHaveURL('/transactions');
+  const row = transactionRow(page, name).open;
+  await expect(row).toHaveCount(0);
+  return {list, row};
 }
 
 test('on a phone, the header and search controls are touch targets inside the screen, and a row is one line with its category and tile', async ({
@@ -159,6 +189,58 @@ test('on a phone, closing a transaction from a later page with Escape or Back la
   }
 });
 
+for (const width of [390, 900, 1280])
+  test(`at ${width}px, closing a transaction opened by its link before the list has loaded puts the focus on its row once that is listed, brought into view when it is further down`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 844});
+    const first = await closedBeforeItsList(page, bankData);
+    first.list();
+    await expect(first.row).toBeFocused();
+    const scrolled = () =>
+      page.locator('[data-page-scroller]').evaluate((scroller) => scroller.scrollTop);
+    expect(await scrolled()).toBe(0);
+    await page.unrouteAll();
+
+    const lower = await closedBeforeItsList(page, bankData, {transactions: LONG, opened: 40});
+    await page.keyboard.press('Shift');
+    lower.list();
+    await expect(lower.row).toBeFocused();
+    await expect(lower.row).toBeInViewport({ratio: 1});
+    expect(await focusedOutlineFaults(page)).toEqual([]);
+  });
+
+test('a list scrolled while it loads stays where it was scrolled to when the focus comes to a row further down', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 500});
+  const {list, row} = await closedBeforeItsList(page, bankData, {transactions: LONG, opened: 40});
+  await page.mouse.move(195, 250);
+  await page.mouse.wheel(0, 60);
+  const scroller = page.locator('[data-page-scroller]');
+  await expect.poll(() => scroller.evaluate(({scrollTop}) => scrollTop)).toBe(60);
+  list();
+  await expect(row).toBeFocused();
+  await nextFrames(page);
+  expect(await scroller.evaluate(({scrollTop}) => scrollTop)).toBe(60);
+});
+
+test('a search field pressed after closing a transaction opened by its link keeps the focus when the list comes', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1280, height: 844});
+  const {list} = await closedBeforeItsList(page, bankData);
+  const search = page.getByRole('searchbox');
+  await search.click();
+  list();
+  await expect(transactionRow(page, COFFEE).open).toBeVisible();
+  await nextFrames(page);
+  await expect(search).toBeFocused();
+});
+
 test('on a phone, the order sheet has 44px options, and Largest out first dates each row, without a year only while the chosen dates lie within this one', async ({
   page,
   bankData,
@@ -167,7 +249,7 @@ test('on a phone, the order sheet has 44px options, and Largest out first dates 
   const sort = sortMenu(page);
   await sort.open();
   await animationsSettled(sort.root);
-  for (const option of await sort.orders.all())
+  for (const option of await allOf(sort.orders))
     expect((await boxOf(option)).height).toBeGreaterThanOrEqual(44);
   await expect(sort.picked).toHaveText('Newest first');
   await sort.order('Largest out first').click();
@@ -337,7 +419,7 @@ const LONG_REFERENCE =
 
 const clippedAmounts = async (page: Page) => {
   const clipped: string[] = [];
-  for (const row of await transactionList(page).rows.all()) {
+  for (const row of await allOf(transactionList(page).rows)) {
     const {amount, root} = rowParts(row);
     const [text, amountBox, rowBox, cut] = await Promise.all([
       amount.textContent(),
@@ -537,7 +619,7 @@ for (const width of [390, 320])
       expect(await outsideDetails(page)).toEqual([]);
       expect(await details.amount.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
       for (const property of [details.category, details.tags, details.note, details.inTotals]) {
-        const [label, value] = await property.locator('> span').all();
+        const [label, value] = await allOf(property.locator('> span'));
         const [row, labelBox, valueBox] = await Promise.all([
           boxOf(property),
           boxOf(label),
@@ -601,7 +683,7 @@ for (const {width, at, text} of [
     }
   });
 
-test('an account without transactions says none are here yet once the list has loaded, and offers a statement or a bank over the outline of the list', async ({
+test('an account without transactions says none are here yet once the list has loaded, and offers a statement or a bank', async ({
   page,
   freshAccount: _account,
 }) => {
@@ -626,10 +708,8 @@ test('an account without transactions says none are here yet once the list has l
   }
   await expect(empty).toBeVisible();
   const main = page.getByRole('main');
-  await expect(page.locator('[data-outline=still]').first()).toBeVisible();
-  await expect(page.locator('[data-outline=still]').filter({hasText: 'In this view'})).toHaveText(
-    'In this viewSpendingIncomeLeft over',
-  );
+  await expect(main.getByRole('searchbox')).toHaveCount(0);
+  await expect(main.getByText('In this view')).toHaveCount(0);
   await expect(main.getByRole('button', {name: 'Add a statement'})).toBeVisible();
   await main.getByRole('button', {name: 'Connect a bank'}).click();
   await expect(addDataPage(page).heading('Find your bank')).toBeVisible();
@@ -650,9 +730,7 @@ test.describe('an account without bank sync', () => {
     await expect(more).toHaveCount(0);
     await expect(search).toHaveCount(0);
     await expect(
-      page.getByText(
-        'Add a statement file from your bank to see every transaction here, day by day.',
-      ),
+      page.getByText('Add a statement from your bank to see every transaction here, day by day.'),
     ).toBeVisible();
     await expect(page.getByText(/sync/)).toHaveCount(0);
     await expect(

@@ -12,8 +12,8 @@ import {
 } from '../../fixtures';
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {runClock} from '../../utils/clock';
-import {boxOf, expectLoaded, visibleText, wheelPage} from '../../utils/layout';
-import {offlineStatus, readSavedData, refocus} from '../../utils/saved-data';
+import {allOf, boxOf, expectLoaded, visibleText, wheelPage} from '../../utils/layout';
+import {offlineStatus, outdatedStatus, readSavedData, refocus} from '../../utils/saved-data';
 import {countAfterToasts} from '../../utils/toasts';
 import {shownPeriod, spentFigure} from '../../utils/trends';
 
@@ -76,9 +76,7 @@ test('Home refreshes its figures and the review badge every 30 seconds while vis
 
 const homeFigure = (page: Page) => home(page).figure;
 const septemberFigure = (page: Page) => spentFigure(page, 'September 2026');
-const anyStaleLine = (page: Page) =>
-  page.getByRole('status').filter({hasText: /^Couldn't update/, visible: true});
-const staleLine = (page: Page) => anyStaleLine(page).filter({hasText: /· from 13:00$/});
+const staleLine = (page: Page) => outdatedStatus(page).filter({hasText: /· from 13:00$/});
 const firstRow = (page: Page) => transactionList(page).rows.filter({visible: true}).first();
 
 for (const {width, name, path, figures} of [
@@ -100,7 +98,7 @@ for (const {width, name, path, figures} of [
     await expectLoaded(page);
     const read = await visibleText(figures(page));
     const headings = page.getByRole('heading').filter({visible: true});
-    const places = async () => Promise.all((await headings.all()).slice(0, 3).map(boxOf));
+    const places = async () => Promise.all((await allOf(headings)).slice(0, 3).map(boxOf));
     const before = await places();
     const line = staleLine(page);
 
@@ -218,7 +216,7 @@ test('a saved change brings a fresh copy of the open transaction, so the line fo
   await inTotals.click();
   await totalsChoice('Left out').click();
   await expect(inTotals).toContainText('Left out');
-  await expect(anyStaleLine(page)).toHaveCount(0);
+  await expect(outdatedStatus(page)).toHaveCount(0);
 });
 
 test('rows that fail to load further down say nothing about the figures, also while the list refreshes', async ({
@@ -230,7 +228,7 @@ test('rows that fail to load further down say nothing about the figures, also wh
     await wheelPage(page.getByRole('main'), 3000);
     await expect(transactionList(page).loadFailure).toBeVisible({timeout: 1000});
   }).toPass();
-  await expect(anyStaleLine(page)).toHaveCount(0);
+  await expect(outdatedStatus(page)).toHaveCount(0);
 
   const release = await holdRequests(page, `${API_URL}/bank-transactions?**`, {
     when: readsPage(true),
@@ -239,7 +237,7 @@ test('rows that fail to load further down say nothing about the figures, also wh
     await runClock(page, 31_000);
     await refocus(page);
     await expect.poll(() => release.held.length).toBeGreaterThan(0);
-    expect(await countAfterToasts(page, anyStaleLine(page))).toBe(0);
+    expect(await countAfterToasts(page, outdatedStatus(page))).toBe(0);
   } finally {
     release();
   }
@@ -313,7 +311,7 @@ test('a rate-limited read is reported once, in its place, with the wait, and not
   });
   await page.goto('/');
   await expect(home(page).spending.getByRole('alert')).toContainText(
-    "Couldn't load your spendingToo many requests. Try again in about 1 minute.",
+    "Couldn't load your spendingToo many requests. Try again in 1 minute.",
   );
   expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
 

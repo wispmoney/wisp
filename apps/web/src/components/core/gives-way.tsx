@@ -7,10 +7,15 @@ import {cn} from '@/utils/cn';
 export type FailureInPlace = {text: string | undefined; room: readonly [string, ...string[]]};
 type GrowingInForm = {text: string | undefined; room?: undefined; growsInForm: true};
 
-const ICON = <CircleAlert aria-hidden className='mr-1 inline size-[1.1em] align-[-0.19em]' />;
+const ICON = (
+  <CircleAlert
+    aria-hidden
+    className='mr-(--failure-gap) inline size-(--failure-icon) align-[-0.19em]'
+  />
+);
 
 export const FailureWords = ({text}: {text: string}) => (
-  <span className='font-text'>
+  <span className='failure-line font-text'>
     {ICON}
     {text}
   </span>
@@ -20,7 +25,7 @@ export const FailureWidth = ({text}: {text: string}) => (
   <span
     aria-hidden
     data-words={text}
-    className='invisible absolute font-text whitespace-nowrap after:content-[attr(data-words)]'
+    className='invisible absolute failure-line font-text whitespace-nowrap after:content-[attr(data-words)]'
   >
     {ICON}
   </span>
@@ -59,7 +64,7 @@ export function GivesWay({
           key={words}
           aria-hidden
           data-words={words}
-          className='invisible after:content-[attr(data-words)]'
+          className='invisible failure-line after:content-[attr(data-words)]'
         >
           {ICON}
         </span>
@@ -71,7 +76,7 @@ export function GivesWay({
   );
 }
 
-type FailingLineProps = Pick<GivesWayProps, 'failure' | 'id' | 'children'>;
+type FailingLineProps = Pick<GivesWayProps, 'failure' | 'id'> & {children?: ReactNode};
 
 export function FailingLine({failure, id, children}: FailingLineProps) {
   const line = useRef<HTMLSpanElement>(null);
@@ -89,3 +94,12 @@ export function FailingLine({failure, id, children}: FailingLineProps) {
     </span>
   );
 }
+
+export const FailureAboveButton = ({
+  failure,
+  children,
+}: Pick<FailingLineProps, 'failure' | 'children'>) => (
+  <div data-above-button className='font-text text-copy text-pretty'>
+    <FailingLine failure={failure}>{children}</FailingLine>
+  </div>
+);

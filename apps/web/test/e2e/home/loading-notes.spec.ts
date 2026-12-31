@@ -104,16 +104,29 @@ for (const width of [390, 1440])
       await expect(home(page).heldBack).toBeVisible();
       expect(await movedPlaces(page)).toEqual([]);
       const placed = await placedOn(page);
-      const heading = placed.find(({what}) => what === 'Needs you: h2 Needs you')!;
+      const heading = placed.find(
+        ({what}) => what === 'Latest transactions: h2 Latest transactions',
+      )!;
       const figure = placed.find(({what}) => /^Spending: a .*€/.test(what))!;
       expect(heading.frame, 'the sections stand there before the figures').toBeLessThan(
         figure.frame,
       );
     });
 
-for (const {who, banks, note} of [
-  {who: 'two accounts behind', banks: LATE_BANKS, note: 'Leave out'},
-  {who: 'an account that counts from August', banks: [SINCE_AUGUST], note: 'counts from 14 Aug'},
+for (const {who, banks, note, answers} of [
+  {who: 'two accounts behind', banks: LATE_BANKS, note: 'Leave it out', answers: {}},
+  {
+    who: 'an account that counts from August',
+    banks: [SINCE_AUGUST],
+    note: 'counts from 14 Aug',
+    answers: {},
+  },
+  {
+    who: 'an account that counts from August and figures that take 2.6 seconds',
+    banks: [SINCE_AUGUST],
+    note: 'counts from 14 Aug',
+    answers: {[PACE]: 2600},
+  },
 ])
   for (const width of [390, 1440])
     for (const text of ['100%', '150%'])
@@ -126,7 +139,7 @@ for (const {who, banks, note} of [
         await page.setViewportSize({width, height: 900});
         await setTextSize(page, text);
         await page.clock.install({time: HOME_NOW});
-        await openRecorded(page);
+        await openRecorded(page, {answers});
         await expect(home(page).spending).toContainText(note);
         await expect(home(page).latest.getByRole('link').last()).toBeVisible();
         expect(await movedPlaces(page)).toEqual([]);
@@ -143,21 +156,22 @@ test('on a first visit whose figures come last, the notes come into room already
   await openRecorded(page, {answers: {[PACE]: 1300}});
   await expect(home(page).heldBack).toBeVisible();
   const placed = await placedOn(page);
-  const heading = placed.find(({what}) => what === 'Coming up: h2 Coming up')!;
+  const heading = placed.find(({what}) => what === 'Upcoming: h2 Upcoming')!;
   const figure = placed.find(({what}) => /^Spending: a .*€/.test(what))!;
   expect(heading.frame).toBeLessThanOrEqual(figure.frame);
   expect(await movedPlaces(page)).toEqual([]);
 });
 
-async function expectOneChange(page: Page) {
+async function expectOneChange(page: Page, {noteShown = true} = {}) {
   const placed = await placedOn(page);
   const figures = placed.filter(({what}) => /^Spending: a .*€/.test(what));
   const changed = Math.max(...figures.map(({frame}) => frame));
   const income = placed.find(({what}) => what === 'Spending: span Income')!;
   expect(income.places).toHaveLength(2);
   expect(income.moved, 'the room changes as the new figures come').toEqual([changed]);
-  for (const {what, frame, until} of placed.filter(({what}) => /Leave out/.test(what)))
-    expect([frame, until + 1], what).toContain(changed);
+  const notes = placed.filter(({what}) => /Leave it out/.test(what));
+  expect(notes.length > 0, 'a note about accounts behind is shown').toBe(noteShown);
+  for (const {what, frame, until} of notes) expect([frame, until + 1], what).toContain(changed);
 }
 
 async function removeBank(page: Page, id: string) {
@@ -168,9 +182,9 @@ async function removeBank(page: Page, id: string) {
   expect(removed.ok()).toBe(true);
 }
 
-for (const {when, at} of [
-  {when: 'later that day', at: LATER_THAT_DAY},
-  {when: 'the next morning', at: NEXT_MORNING},
+for (const {when, at, remembered} of [
+  {when: 'later that day', at: LATER_THAT_DAY, remembered: true},
+  {when: 'the next morning', at: NEXT_MORNING, remembered: false},
 ])
   for (const {last, answers} of [
     {last: 'the figures', answers: {}},
@@ -189,7 +203,7 @@ for (const {when, at} of [
       for (const id of imported) await removeBank(page, id);
       await openRecorded(page, {at, answers});
       await expect(home(page).heldBack).toHaveCount(0);
-      await expectOneChange(page);
+      await expectOneChange(page, {noteShown: remembered});
     });
 
     test(`when accounts have fallen behind ${when} and ${last} answer last, the notes, their room and the figures change once, together`, async ({
@@ -334,7 +348,7 @@ test('with accounts chosen again after a visit to all of them that day, the note
     answers: COVERAGE_LAST,
     url,
   });
-  await expectOneChange(page);
+  await expectOneChange(page, {noteShown: false});
 });
 
 test('Spending waits for account names no longer than the lower sections wait for each other', async ({

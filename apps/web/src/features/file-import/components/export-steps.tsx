@@ -1,23 +1,27 @@
 import {type Bank, bankShortName} from '@wisp/contracts';
-import {ExternalLink, Info} from 'lucide-react';
+import {ExternalLink} from 'lucide-react';
+import type {ReactNode} from 'react';
 
 import {ACTION_LINK} from '@/components/core/action-link';
 import {FactsList} from '@/components/core/facts-list';
 import {Fold} from '@/components/core/fold';
 import {NumberedSteps} from '@/components/core/numbered-steps';
-import {StepHint} from '@/components/core/step-page';
 import {useWide} from '@/components/core/use-wide';
 
 import {useOwnBanksOnArrival} from '../api/use-own-banks';
 import {exportWays} from '../utils/export-ways';
 import {UNTESTED_NOTE} from '../utils/picked-bank';
-import {useCanDropFiles} from './drop-files';
 import {SupportedFiles, type SupportedFilesFold} from './supported-files';
 
-const ONLY_ON_WEBSITE =
-  "You download the file from your bank's website, which is easiest on a computer.";
-
-export function ExportSteps({bank, fold}: {bank: Bank | null; fold: SupportedFilesFold}) {
+export function ExportSteps({
+  bank,
+  fold,
+  computerLink,
+}: {
+  bank: Bank | null;
+  fold: SupportedFilesFold;
+  computerLink?: ReactNode;
+}) {
   const wide = useWide();
   const own = useOwnBanksOnArrival();
   const {first, other} = exportWays(bank, !wide);
@@ -49,9 +53,9 @@ export function ExportSteps({bank, fold}: {bank: Bank | null; fold: SupportedFil
           {other.place !== 'app' && website}
         </Fold>
       )}
+      {computerLink}
       <FileHints
         file={bank?.exportSteps.file}
-        isOnlyOnWebsite={bank !== null && first.place === 'website' && !other}
         isUntested={bank?.status === 'unverified'}
         fold={fold}
       />
@@ -61,16 +65,13 @@ export function ExportSteps({bank, fold}: {bank: Bank | null; fold: SupportedFil
 
 export function FileHints({
   file,
-  isOnlyOnWebsite = false,
   isUntested = false,
   fold,
 }: {
   file?: string;
-  isOnlyOnWebsite?: boolean;
   isUntested?: boolean;
   fold: SupportedFilesFold;
 }) {
-  const canDrop = useCanDropFiles();
   return (
     <>
       {file && (
@@ -78,11 +79,8 @@ export function FileHints({
           <FactsList facts={[['File to choose', file]]} />
         </div>
       )}
-      {!canDrop && isOnlyOnWebsite && (
-        <StepHint icon={<Info aria-hidden />}>{ONLY_ON_WEBSITE}</StepHint>
-      )}
       {isUntested && (
-        <p className='pb-3.5 font-text text-detail text-balance text-ink-quiet'>{UNTESTED_NOTE}</p>
+        <p className='pb-3.5 font-text text-detail text-pretty text-ink-quiet'>{UNTESTED_NOTE}</p>
       )}
       <SupportedFiles fold={fold} />
     </>

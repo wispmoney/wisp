@@ -1,6 +1,7 @@
 import {Eye, EyeOff, Search, X} from 'lucide-react';
 import {
   type ComponentProps,
+  type KeyboardEvent,
   type MouseEvent,
   type ReactElement,
   type ReactNode,
@@ -15,6 +16,7 @@ import {flushSync} from 'react-dom';
 
 import {useCopy} from '@/hooks/use-copy';
 import {cn} from '@/utils/cn';
+import {isComposing} from '@/utils/is-composing';
 import {authenticatorCode, backupCode} from '@/utils/login-code';
 
 import {Button} from './button';
@@ -26,13 +28,13 @@ import {Tooltip} from './tooltip';
 import {useMeasured, widthOf} from './use-measured';
 
 export const FIELD_LOOK =
-  'rounded-field bg-surface px-3 forced-colors:border forced-colors:border-forced-edge';
+  'rounded-field ground-surface px-3 forced-colors:border forced-colors:border-forced-edge';
 const FIELD_BOX = cn(
   FIELD_LOOK,
-  'focus-inside field-ring flex min-h-field w-full items-center gap-2.5 font-text text-ink-quiet has-disabled:opacity-50 [&_svg]:size-field-glyph [&_svg]:shrink-0 [&_svg]:icon-stroke',
+  'focus-inside field-ring field-filled flex min-h-field w-full items-center gap-2.5 font-text text-ink-quiet has-disabled:opacity-50 [&_svg]:size-field-glyph [&_svg]:shrink-0 [&_svg]:icon-stroke',
 );
 const FIELD_INPUT =
-  'h-field min-w-0 flex-1 bg-transparent text-field text-ink outline-none placeholder:text-ink-quiet [&::-webkit-search-cancel-button]:appearance-auto';
+  'h-field min-w-0 flex-1 bg-transparent text-field text-ink text-ellipsis outline-none placeholder:text-ink-quiet [&::-webkit-search-cancel-button]:appearance-none';
 
 const focusInput = (event: MouseEvent<HTMLElement>) => {
   if (event.target !== event.currentTarget) return;
@@ -65,7 +67,7 @@ const Width = ({words}: {words: string}) => (
 );
 
 const LABEL = 'min-w-0 pb-1.5';
-const UNDER = 'pt-1.5 text-detail text-balance text-ink-quiet';
+const UNDER = 'pt-1.5 text-detail text-pretty text-ink-quiet';
 
 type Beside = {label: string; beside: ReactNode; text: string | undefined};
 
@@ -76,12 +78,12 @@ function useFitsBeside({label, beside, text}: Beside) {
     row,
     beside === undefined ? null : [label, text, fits.beside].join('\n'),
     (element) => {
-      const [name, ...others] = element.querySelector('[data-copies]')!.children;
+      const copies = [...element.querySelector('[data-copies]')!.children];
       const action = element.parentElement!.querySelector('[data-beside]');
-      return action ? [name, action, ...others] : [name, ...others];
+      return action ? [...copies.slice(0, 1), action, ...copies.slice(1)] : copies;
     },
     (element, parts) => {
-      const [name, other, failure = 0] = parts.map(widthOf);
+      const [name = 0, other = 0, failure = 0] = parts.map(widthOf);
       const room = widthOf(element);
       const taken = other + parseFloat(getComputedStyle(element).columnGap);
       const hasRoom = name + taken <= room;
@@ -457,33 +459,73 @@ export function RowField(props: InputProps) {
   );
 }
 
-type SearchFieldProps = InputProps & {
+type SearchFieldProps = Omit<InputProps, 'value' | 'defaultValue'> & {
   label: string;
+  text: string;
   input?: ReactElement<ComponentProps<'input'>>;
-  onClear?: () => void;
+  onClear: () => void;
   fromRow?: boolean;
+  shortHint?: string;
 };
 
 export function SearchField({
   label,
-  input = <input />,
+  shortHint,
+  text,
+  input = <input value={text} />,
   onClear,
   fromRow = false,
   ...props
 }: SearchFieldProps) {
+  const hasText = text !== '';
+  const wholeHint = useRef<HTMLSpanElement>(null);
+  const [fits, setFits] = useState(true);
+  useMeasured(
+    wholeHint,
+    shortHint === undefined ? null : `${label}${hasText}`,
+    (hint) => [hint.closest('label')!.querySelector('input')!],
+    (hint, [room]) => setFits(widthOf(hint) <= widthOf(room)),
+  );
+  const field = cloneElement(input, {
+    type: 'search',
+    'aria-label': label,
+    placeholder: fits ? label : shortHint,
+    className: FIELD_INPUT,
+    ...props,
+  });
+  const clear = ({currentTarget}: MouseEvent<HTMLButtonElement>) => {
+    onClear();
+    currentTarget.closest('label')!.querySelector('input')!.focus();
+  };
+  const clearFirst = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || !(event.target instanceof HTMLInputElement)) return;
+    const composes = isComposing(event.nativeEvent);
+    if (!composes && !hasText) return;
+    event.stopPropagation();
+    if (composes) return;
+    event.preventDefault();
+    onClear();
+  };
   return (
-    <label data-field className={cn(FIELD_BOX, fromRow && 'from-row')}>
+    <label
+      data-field
+      className={cn(FIELD_BOX, fromRow && 'from-row')}
+      onKeyDownCapture={clearFirst}
+    >
       <Search aria-hidden />
-      {cloneElement(input, {
-        type: 'search',
-        'aria-label': label,
-        placeholder: label,
-        className: cn(FIELD_INPUT, onClear && '[&::-webkit-search-cancel-button]:appearance-none'),
-        ...props,
-      })}
-      {onClear && (
+      {field}
+      {shortHint !== undefined && (
+        <span aria-hidden className='invisible absolute size-0 overflow-clip'>
+          <span
+            ref={wholeHint}
+            data-label={label}
+            className='block w-max text-field after:content-[attr(data-label)]'
+          />
+        </span>
+      )}
+      {hasText && (
         <span className='-mr-2 flex shrink-0'>
-          <IconButton variant='field' label='Clear search' icon={<X />} onClick={onClear} />
+          <IconButton variant='field' label='Clear search' icon={<X />} onClick={clear} />
         </span>
       )}
     </label>

@@ -1,8 +1,11 @@
-import {useRouter} from '@tanstack/react-router';
-import type {BankTransaction, BankTransactionCategory} from '@wisp/contracts';
-import {useEffect, useRef, useState} from 'react';
+import type {
+  BankTransaction,
+  BankTransactionCategory,
+  RecurringSeriesDirection,
+} from '@wisp/contracts';
+import {type ReactNode, useEffect, useRef, useState} from 'react';
 
-import {Layer} from '@/components/core/layer';
+import type {LayerProps} from '@/components/core/layer';
 import {notice} from '@/components/core/notice';
 import {StepMovement} from '@/components/core/step-movement';
 import {
@@ -14,20 +17,24 @@ import {useUpdateNote, useUpdateTransactionTags} from '@/features/banking/api/us
 import {SaveDraft} from '@/features/banking/components/transaction-draft';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
 import {type DraftKind, noticeUnsaved} from '@/features/banking/utils/unsaved-draft';
-import {useCurrentAccount} from '@/hooks/use-current-account';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {isReportedElsewhere} from '@/utils/api';
 
-import {canUndo, correctionFailure, undoMessage} from '../../utils/details';
+import {
+  canUndo,
+  categoryReason,
+  correctionFailure,
+  isMovement,
+  undoMessage,
+} from '../../utils/details';
 import {CategoryStep} from './category-step';
 import {DetailsStep, DetailsUnavailable} from './details-step';
 import {NoteStep, TagsStep} from './edit-steps';
-import {HistoryStep} from './history-step';
 import {ReviewStep, UpdateButton} from './review-step';
 import {TotalsStep} from './totals-step';
 import {UndoButton} from './undo';
 
-export type Step = 'details' | 'category' | 'review' | 'note' | 'tags' | 'totals' | 'history';
+export type Step = 'details' | 'category' | 'review' | 'note' | 'tags' | 'totals';
 
 const TITLES: Record<Step, string> = {
   details: 'Transaction',
@@ -36,7 +43,6 @@ const TITLES: Record<Step, string> = {
   note: 'Note',
   tags: 'Tags',
   totals: 'In totals',
-  history: 'Merchant history',
 };
 
 const PLACES: Record<Step, number> = {
@@ -46,7 +52,6 @@ const PLACES: Record<Step, number> = {
   note: 1,
   tags: 1,
   totals: 1,
-  history: 1,
 };
 
 export type Draft = {
@@ -68,52 +73,27 @@ const onlySent = ({note, tags, sent}: Draft): Draft => ({
   sent,
 });
 
-type TransactionDetailsProps = {
-  transactionId: string | undefined;
-  panel: HTMLElement | null;
-  opener: () => HTMLElement | null;
-  onClose: () => void;
-  onOpenTransaction: (id: string) => void;
-};
+type DetailsLayer = Pick<LayerProps, 'title' | 'onBack' | 'action' | 'footer' | 'children'>;
 
-const isFirstPage = ({state}: ReturnType<typeof useRouter>) => !state.resolvedLocation;
-
-export function TransactionDetails(props: TransactionDetailsProps) {
-  const {currentAccount} = useCurrentAccount({skipFetch: true});
-  const router = useRouter();
-  const open = Boolean(props.transactionId);
-  const [shown, setShown] = useState({
-    id: props.transactionId,
-    open,
-    alreadyOpen: isFirstPage(router),
-  });
-  const id = props.transactionId ?? shown.id;
-  if (id !== shown.id || open !== shown.open) setShown({id, open, alreadyOpen: shown.open});
-  if (!shown.id) return null;
-  return (
-    <DetailsSession
-      key={`${currentAccount?.id}:${shown.id}`}
-      {...props}
-      transactionId={shown.id}
-      open={open}
-      alreadyOpen={shown.alreadyOpen}
-    />
-  );
-}
-
-function DetailsSession({
-  transactionId,
-  open,
-  alreadyOpen,
-  panel,
-  opener,
-  onClose,
-  onOpenTransaction,
-}: Omit<TransactionDetailsProps, 'transactionId'> & {
+type TransactionStepsProps = {
   transactionId: string;
   open: boolean;
-  alreadyOpen: boolean;
-}) {
+  recurring: RecurringSeriesDirection | undefined;
+  onOpenTransaction: (id: string) => void;
+  onOpenMerchant: (id: string) => void;
+  onOpenSeries: (key: string) => void;
+  children: (layer: DetailsLayer) => ReactNode;
+};
+
+export function TransactionSteps({
+  transactionId,
+  open,
+  recurring,
+  onOpenTransaction,
+  onOpenMerchant,
+  onOpenSeries,
+  children,
+}: TransactionStepsProps) {
   const [step, setStep] = useState<Step>('details');
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [wasOpen, setWasOpen] = useState(open);
@@ -169,8 +149,9 @@ function DetailsSession({
       setDraft((now) => (now[kind] === null ? now : {...now, sent: {...now.sent, [kind]: state}}));
     mark('sent');
     try {
-      if (kind === 'note') await updateNote({id: transactionId, note: note?.trim() || null});
-      else await updateTransactionTags({id: transactionId, tagIds: tags ?? []});
+      await (kind === 'note'
+        ? updateNote({id: transactionId, note: note?.trim() || null})
+        : updateTransactionTags({id: transactionId, tagIds: tags ?? []}));
     } catch (error) {
       if (isReportedElsewhere(error)) return;
       mark('failed');
@@ -196,7 +177,7 @@ function DetailsSession({
     if (!outcome || outcome === 'reported') return;
     if (outcome === 'saved') return goTo('details');
     if (!latest.current.open)
-      notice.failure(correctionFailure(outcome)!, {
+      notice.failure(correctionFailure(outcome), {
         description: resolveBankTransactionDisplayTitle(current),
       });
   };
@@ -248,7 +229,7 @@ function DetailsSession({
   })();
 
   const body = () => {
-    if (!transaction) return <DetailsUnavailable failure={unavailable} />;
+    if (!transaction) return <DetailsUnavailable failure={unavailable} recurring={recurring} />;
     switch (step) {
       case 'details':
         return (
@@ -258,12 +239,15 @@ function DetailsSession({
             hint={hint}
             onStep={(next) => goTo(next)}
             onOpenTransaction={onOpenTransaction}
+            onOpenMerchant={onOpenMerchant}
+            onOpenSeries={onOpenSeries}
           />
         );
       case 'category':
         return (
           <CategoryStep
             current={transaction.category}
+            reason={isMovement(transaction) ? null : categoryReason(transaction)}
             onChoose={(category) => {
               change({category, ticked: []});
               setStep('review');
@@ -302,27 +286,18 @@ function DetailsSession({
             onHint={(text) => latest.current.open && setHint(text)}
           />
         );
-      case 'history':
-        return <HistoryStep transaction={transaction} onOpen={onOpenTransaction} />;
     }
   };
 
-  return (
-    <Layer
-      open={open}
-      alreadyOpen={alreadyOpen}
-      title={TITLES[step]}
-      opener={opener}
-      panel={panel}
-      onClose={onClose}
-      onBack={onBack}
-      action={
-        transaction && step === 'details' && canUndo(correction.undo) ? (
-          <UndoButton undo={correction.undo} onUndo={() => void takeBack(transaction)} />
-        ) : undefined
-      }
-      footer={footer}
-    >
+  return children({
+    title: TITLES[step],
+    onBack,
+    action:
+      transaction && step === 'details' && canUndo(correction.undo) ? (
+        <UndoButton undo={correction.undo} onUndo={() => void takeBack(transaction)} />
+      ) : undefined,
+    footer,
+    children: (
       <div data-testid='transaction-details'>
         <StepMovement
           step={step}
@@ -333,6 +308,6 @@ function DetailsSession({
           {body()}
         </StepMovement>
       </div>
-    </Layer>
-  );
+    ),
+  });
 }

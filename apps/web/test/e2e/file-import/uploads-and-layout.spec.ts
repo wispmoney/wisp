@@ -15,7 +15,6 @@ import {
   addDataPage,
   duplicates,
   expect,
-  sidebar,
   statementImport,
   test,
 } from '../../fixtures';
@@ -79,7 +78,7 @@ test.describe('statement file uploads on Accounts', () => {
 
     await expect(page.getByRole('heading', {name: 'No accounts yet'})).toBeVisible();
     await expect(
-      page.getByText('Add a statement file from your bank to see its accounts and balances here.'),
+      page.getByText('Add a statement from your bank to see its accounts and balances here.'),
     ).toBeVisible();
     const main = page.getByRole('main');
     await expect(main.getByRole('button', {name: 'Connect a bank'})).toHaveCount(1);
@@ -151,7 +150,7 @@ test.describe('statement file uploads on Accounts', () => {
       await files.confirm();
       await expect(files.importing).toBeVisible();
       await files.leave();
-      await expect(sidebar(page).addData).toBeFocused();
+      await expect(page.getByRole('button', {name: 'Add your file'})).toBeFocused();
     } finally {
       release();
     }
@@ -238,7 +237,7 @@ test.describe('statement file uploads on Accounts', () => {
     expect(sent.uploads).toHaveLength(0);
   });
 
-  test('a server failure after Add data was left is told in a toast, Import a file reopens Check before you import with the name typed, and Try again imports the same files and settles the toast', async ({
+  test('a server failure after Add data was left is told in a toast, Add a statement reopens Check before you import with the name typed, and Try again imports the same files and settles the toast', async ({
     page,
     bankData,
   }) => {
@@ -273,9 +272,7 @@ test.describe('statement file uploads on Accounts', () => {
     await expect(failed).toBeVisible();
     expect(await countAfterToasts(page, failed)).toBe(1);
     await files.reopen();
-    await expect(files.alert).toHaveText(
-      "Couldn't import these files. Something went wrong while importing these files. The account names are still here. Try again in a moment.",
-    );
+    await expect(files.alert).toHaveText("Couldn't import these files. Try again in a moment.");
     await expect(toasts(page)).toBeHidden();
     await expect(files.checkHeading).toBeVisible();
     await expect(name).toHaveValue('Example everyday account');
@@ -635,7 +632,7 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
       }
     });
 
-  test('keeps the import summary, its balance field and its rows not added inside 320px', async ({
+  test('keeps the import summary, its balance field and its transactions not added inside 320px', async ({
     page,
   }) => {
     const dialog = await importTwelve(page, {neverSentRows: NEVER_SENT_ROWS});
@@ -648,27 +645,17 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
       true,
     );
     await expectNothingWiderThan(dialog);
-    await dialog.getByRole('button', {name: '1,234 rows not added'}).click();
-    const groups = dialog
-      .getByRole('list', {name: 'Rows not added'})
-      .getByRole('listitem')
-      .filter({has: page.getByRole('list')});
-    await expect(groups).toHaveCount(46);
-    await expect(groups.first()).toContainText('5 rows');
-    const addGroup = groups.first().getByRole('button', {name: `Add 5 from ${LONG_ACCOUNT}`});
-    const addRow = groups.first().getByRole('listitem').first().getByRole('button');
-    const addOnlyRow = groups.nth(1).getByRole('button', {name: /^Add /});
-    for (const button of [addGroup, addRow, addOnlyRow])
-      expect((await boxOf(button)).height).toBeGreaterThanOrEqual(44);
-    await expectWrappedInFull(groups.first().getByText(LONG_ACCOUNT, {exact: true}));
-    await expectWrappedInFull(groups.first().getByText(`${LONG_ACCOUNT} 0`, {exact: true}));
-    await expectWrappedInFull(dialog.getByText(`${LONG_ACCOUNT} 5`, {exact: true}));
-    expect(
-      (await boxOf(groups.first().getByText(`${LONG_ACCOUNT} 0`, {exact: true}))).width,
-    ).toBeGreaterThan(120);
+    const {neverSent} = statementImport(page);
+    await neverSent.way.click();
+    await expect(neverSent.rows).toHaveCount(51);
+    for (const row of [neverSent.rows.first(), neverSent.rows.nth(1), neverSent.rows.nth(6)]) {
+      const tick = row.getByRole('checkbox');
+      expect((await boxOf(tick)).height).toBeGreaterThanOrEqual(44);
+      await expectWrappedInFull(row.getByText(LONG_ACCOUNT));
+    }
     await expectNothingWiderThan(dialog);
-    await wheelIntoView(page, groups.last());
-    await expect(groups).toHaveCount(56);
+    await wheelIntoView(page, neverSent.rows.last());
+    await expect(neverSent.rows).toHaveCount(61);
     await expectNothingWiderThan(dialog);
   });
 

@@ -11,13 +11,17 @@ function shrinkWhileScrolling(nav: HTMLElement, scroller: HTMLElement) {
   let isSmall = false;
   let turnedAt = 0;
   let lastEnd = NaN;
-  const follow = () => {
+  const place = () => {
     const end = scroller.scrollHeight - scroller.clientHeight;
     const top = Math.max(0, Math.min(scroller.scrollTop, end));
     const movedByPage = end !== lastEnd;
     if (movedByPage) turnedAt = top;
-    else turnedAt = isSmall ? Math.max(turnedAt, top) : Math.min(turnedAt, top);
     lastEnd = end;
+    return top;
+  };
+  const follow = () => {
+    const top = place();
+    turnedAt = isSmall ? Math.max(turnedAt, top) : Math.min(turnedAt, top);
     const switches = isSmall
       ? top < NEAR_TOP || turnedAt - top >= UP_TO_GROW
       : top > PAST_TOP && top - turnedAt >= DOWN_TO_SHRINK;
@@ -26,8 +30,11 @@ function shrinkWhileScrolling(nav: HTMLElement, scroller: HTMLElement) {
     turnedAt = top;
     nav.toggleAttribute('data-small', isSmall);
   };
+  const sizes = new ResizeObserver(place);
+  for (const part of [scroller, ...scroller.children]) sizes.observe(part);
   scroller.addEventListener('scroll', follow, {passive: true});
   return () => {
+    sizes.disconnect();
     scroller.removeEventListener('scroll', follow);
     nav.removeAttribute('data-small');
   };

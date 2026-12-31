@@ -10,12 +10,12 @@ import {windowCount} from '../utils/words';
 const TITLE = "What's in this total";
 const EXPLAINED = {
   EXPENSE: [
-    "These are the bills Wisp expects in the next 30 days. Bills that were due before today aren't included.",
-    'Some bills change each time. For those, Wisp uses a typical recent amount and writes "about".',
+    "The bills expected in the next 30 days. Late ones aren't in it.",
+    'When a bill changes each time, the total uses its usual amount and says "about".',
   ],
   INCOME: [
-    "This is the income Wisp expects in the next 30 days. Income that was due before today isn't included.",
-    'Some income changes each time. For that, Wisp uses a typical recent amount and writes "about".',
+    "The income expected in the next 30 days. Late income isn't in it.",
+    'When income changes each time, the total uses its usual amount and says "about".',
   ],
 } as const;
 
@@ -42,7 +42,7 @@ export function TotalNote({
         <span className='sr-only'>. {TITLE}</span>
       </Button>
       <Layer open={open} title={TITLE} onClose={() => setOpen(false)} opener={() => button.current}>
-        <div className='flex flex-col gap-3 text-copy text-balance text-ink-soft'>
+        <div className='flex flex-col gap-3 text-copy text-pretty text-ink-soft'>
           {EXPLAINED[direction].map((text) => (
             <p key={text}>{text}</p>
           ))}

@@ -11,9 +11,16 @@ export function exportWays(
   onPhone: boolean,
 ): {first: ExportWay; other?: ExportWay} {
   if (!bank) return {first: OTHER_BANK};
-  const [first, other] = (onPhone ? ON_PHONE : ON_COMPUTER).flatMap((place): ExportWay[] => {
-    const steps = bank.exportSteps[place];
-    return steps ? [{place, steps}] : [];
-  });
+  const [first = OTHER_BANK, other] = (onPhone ? ON_PHONE : ON_COMPUTER).flatMap(
+    (place): ExportWay[] => {
+      const steps = bank.exportSteps[place];
+      return steps ? [{place, steps}] : [];
+    },
+  );
   return {first, other};
+}
+
+export function isOnlyOnWebsite(bank: Bank | null) {
+  const {first, other} = exportWays(bank, true);
+  return bank !== null && first.place === 'website' && !other;
 }

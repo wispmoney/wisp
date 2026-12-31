@@ -1,11 +1,49 @@
-import {type QueryFilters, useQueryClient} from '@tanstack/react-query';
+import {type QueryClient, type QueryFilters, useQueryClient} from '@tanstack/react-query';
+import type {Account} from '@wisp/contracts';
 
-import {HttpError, NetworkError, SessionChangedError} from '@/utils/api';
+import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
+import {HttpError, NetworkError, SessionChangedError, isReportedElsewhere} from '@/utils/api';
 
 export function isUnconfirmed(error: unknown) {
   if (error instanceof NetworkError) return error.sent;
   if (error instanceof SessionChangedError) return false;
   return !(error instanceof HttpError) || error.status >= 500;
+}
+
+const STILL_SAVING_MS = 1500;
+
+export async function sendOrFind<Answer>(
+  queryClient: QueryClient,
+  send: () => Promise<Answer>,
+  find: () => Promise<Answer | undefined>,
+): Promise<Answer> {
+  const accountId = () => queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY)?.id;
+  const sender = accountId();
+  const assertSameAccount = () => {
+    if (accountId() !== sender) throw new SessionChangedError('Account changed');
+  };
+  try {
+    return await send();
+  } catch (error) {
+    assertSameAccount();
+    if (!isUnconfirmed(error)) throw error;
+    const unconfirmed = error instanceof NetworkError ? error : new NetworkError(true, true);
+    const look = async () => {
+      const found = await find().catch((readError: unknown) => {
+        assertSameAccount();
+        throw isReportedElsewhere(readError) ? readError : unconfirmed;
+      });
+      assertSameAccount();
+      return found;
+    };
+    const found = await look();
+    if (found !== undefined) return found;
+    await new Promise((resolve) => setTimeout(resolve, STILL_SAVING_MS));
+    assertSameAccount();
+    const foundLater = await look();
+    if (foundLater === undefined) throw unconfirmed;
+    return foundLater;
+  }
 }
 
 type AnswerUse<Answer, Sent> = {

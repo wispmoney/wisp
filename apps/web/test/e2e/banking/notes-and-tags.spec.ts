@@ -22,6 +22,7 @@ import {
 } from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {errorReply, fulfillError, holdRequests} from '../../utils/api-mocks';
+import {expectEscapeClears} from '../../utils/keyboard';
 import {
   animationsSettled,
   boxOf,
@@ -123,9 +124,28 @@ test.describe('notes and tags', () => {
   });
 
   test.describe('on a computer', () => {
-    test.use({viewport: {width: 1440, height: 900}});
+    const DESKTOP = {width: 1440, height: 900};
+    test.use({viewport: DESKTOP});
 
-    test('tags the rows picked for a bulk edit with a new tag', async ({page, bankData}) => {
+    const expectKeptAcrossWidths = async (
+      page: Page,
+      search: Locator,
+      layer: Locator,
+      typed: string,
+    ) => {
+      await page.setViewportSize({width: 390, height: 844});
+      await expect(layer).toHaveAttribute('data-layer', 'sheet');
+      await expect(search).toHaveValue(typed);
+      await expect(layer.getByRole('button', {name: `Add "${typed}"`})).toBeVisible();
+      await page.setViewportSize(DESKTOP);
+      await expect(layer).not.toHaveAttribute('data-layer', 'sheet');
+      await expect(search).toHaveValue(typed);
+    };
+
+    test('tags the rows picked for a bulk edit with a new tag, half typed as the window goes to phone width and back', async ({
+      page,
+      bankData,
+    }) => {
       await addPayments(bankData);
       await page.goto('/transactions');
 
@@ -134,7 +154,11 @@ test.describe('notes and tags', () => {
       const bulk = bulkEditing(page);
       await expect(bulk.count).toHaveText('2 selected');
       await bulk.tag.click();
-      await page.getByRole('combobox', {name: 'Find or add a tag'}).fill('Rome trip');
+      const search = bulk.sheet.getByRole('combobox', {name: 'Find or add a tag'});
+      await search.fill('Rome tr');
+      await expectKeptAcrossWidths(page, search, bulk.sheet, 'Rome tr');
+      await search.press('End');
+      await search.pressSequentially('ip');
       await expectAccessible(page);
       await bulk.sheet.getByRole('button', {name: 'Add "Rome trip"'}).click();
       await expect(bulk.option('Rome trip')).toHaveAttribute('aria-selected', 'true');
@@ -149,7 +173,7 @@ test.describe('notes and tags', () => {
       ]);
     });
 
-    test('tags a row from its details with a new tag in the next colour, on Try again after a refusal', async ({
+    test('tags a row from its details with a new tag in the next colour, half typed as the window goes to phone width and back, on Try again after a refusal', async ({
       page,
       bankData,
     }) => {
@@ -159,7 +183,10 @@ test.describe('notes and tags', () => {
 
       await rowButton(page, 'Example Museum').click();
       await details.tags.click();
-      await details.findTag.fill('Italy');
+      await details.findTag.fill('Ita');
+      await expectKeptAcrossWidths(page, details.findTag, details.root, 'Ita');
+      await details.findTag.press('End');
+      await details.findTag.pressSequentially('ly');
       await errorReply(page, '**/tags', {method: 'POST', times: 1});
       await animationsSettled(details.root);
       const [field, plus] = await Promise.all([
@@ -170,10 +197,8 @@ test.describe('notes and tags', () => {
       const place = await boxOf(details.button('Add "Italy"'));
       await details.button('Add "Italy"').click();
       const retry = details.button("Couldn't add · Try again");
-      await expect(details.root.getByRole('alert')).toHaveText(
-        "Couldn't create the tag. Try again.",
-      );
-      expect(await countAfterToasts(page, details.root.getByRole('alert'))).toBe(1);
+      await expect(details.alert).toHaveText("Couldn't create the tag. Try again.");
+      expect(await countAfterToasts(page, details.alert)).toBe(1);
       expect((await boxOf(retry)).y).toBe(place.y);
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
       await retry.click();
@@ -436,7 +461,7 @@ test.describe('notes and tags', () => {
       await expectNoHorizontalOverflow(page);
     });
 
-    test(`Escape in the Tags step on a 320 px phone in ${colorScheme} goes back to the transaction without saving`, async ({
+    test(`Escape in the Tags step on a 320 px phone in ${colorScheme} clears the search, then goes back to the transaction without saving`, async ({
       page,
       bankData,
     }) => {
@@ -445,6 +470,9 @@ test.describe('notes and tags', () => {
       const saves = recordTagSaves(page);
       await details.option('Example trip').click();
       await animationsSettled(details.root);
+      await details.findTag.fill('trip');
+      await expectEscapeClears(details.findTag);
+      await expect(details.step).toHaveText('Tags');
       await page.keyboard.press('Escape');
       await expect(details.step).toHaveText('Transaction');
       await expect(details.tags).toHaveText('TagsAdd tag');

@@ -1,7 +1,8 @@
 import {type Locator, type Page, expect, test} from '@playwright/test';
 
 import {expectAccessible} from '../utils/accessibility';
-import {openCatalogue as openSections} from '../utils/catalogue';
+import {nextFrames} from '../utils/bank-refresh';
+import {CATALOGUE_SECTIONS, openCatalogue as openSections, sectionsBy} from '../utils/catalogue';
 import {tabTo} from '../utils/keyboard';
 import {recordLayer, settledLayerFrames} from '../utils/layer-frames';
 import {
@@ -13,6 +14,7 @@ import {
   expectPressableAcross44px,
   outOfReach,
   swipeDrawerDown,
+  wheelIntoView,
 } from '../utils/layout';
 import {expectPointers} from '../utils/mouse-pointer';
 import {toasts} from '../utils/toasts';
@@ -65,8 +67,7 @@ const LAYER_OPENERS = [
   ],
   ...['select-field', 'select-field-long', ...DIALOG_OPENERS],
 ];
-const comes = (opener: string, width: string) =>
-  width === 'phone' && !DIALOG_OPENERS.includes(opener) ? 'from below' : 'unseen';
+const comes = (width: string) => (width === 'phone' ? 'from below' : 'unseen');
 
 const widest: Record<string, number> = {phone: PHONE.width, wide: 1440};
 
@@ -219,7 +220,7 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
           const frames = await pressAndWatch(page, opener);
           const last = frames[frames.length - 1];
           const what = `${time} time`;
-          expect(entryOf(frames[0], viewport.height), what).toBe(comes(opener, name));
+          expect(entryOf(frames[0], viewport.height), what).toBe(comes(name));
           expect(last.opacity, what).toBe(1);
           expect(last.top, what).toBeLessThan(viewport.height);
           expect(
@@ -240,6 +241,15 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
       expect(entryOf(inWindow[0], viewport.height)).toBe('in place');
       expect(new Set(inWindow.map(({opacity}) => opacity))).toEqual(new Set([1]));
       await expect(title(page)).toBeFocused();
+    });
+
+    test("a menu's last row is nearer the foot than the sides, like its fill", async ({page}) => {
+      await openCatalogue(page);
+      await page.locator('[data-sample="menu-open"]').click();
+      const last = layer(page).getByRole('button').last();
+      await wheelIntoView(page, last);
+      const [box, row] = [await boxOf(layer(page)), await boxOf(last)];
+      expect(box.y + box.height - row.y - row.height).toBeLessThan(row.x - box.x);
     });
 
     test('the actions menu chooses by keyboard and returns focus to its button', async ({page}) => {
@@ -477,15 +487,17 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
   });
 }
 
-for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
-  test(`${name}: the pointer is a hand on every working part, and an arrow on one that is off or busy`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(viewport);
-    await openSections(page);
-    await expectPointers(page, {working: 100, off: 10});
-  });
-}
+const THIRD = Math.ceil(CATALOGUE_SECTIONS.length / 3);
+
+for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE}))
+  for (const [at, sections] of sectionsBy(THIRD).entries())
+    test(`${name}, third ${at + 1} of the sections: the pointer is a hand on every working part, and an arrow on one that is off or busy`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await openSections(page, {sections});
+      await expectPointers(page, {working: 40, off: 4});
+    });
 
 test('the pointer is a hand on every working part of an open layer', async ({page}) => {
   await page.setViewportSize(WIDE);
@@ -546,6 +558,7 @@ for (const [sample, top, side] of [
         scroller.setAttribute('style', `height: ${height}px`);
         popup.querySelector('h2')!.closest('header')!.nextElementSibling!.append(scroller);
       }, height);
+      await nextFrames(page);
       await animationsSettled(layer(page));
       expect(await offPlace(), `with ${height}px more`).toBeLessThanOrEqual(0.5);
       await expect(layer(page).locator('h2')).toBeInViewport({ratio: 1});

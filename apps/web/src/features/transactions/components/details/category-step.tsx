@@ -36,7 +36,7 @@ export function ChosenCategory({
         <span className='block font-display text-target text-ink'>
           {formatBankTransactionCategory(category)}
         </span>
-        <span className='mt-0.5 block text-detail text-balance wrap-anywhere text-ink-quiet'>
+        <span className='mt-0.5 block text-detail text-pretty wrap-anywhere text-ink-quiet'>
           {children}
         </span>
       </span>
@@ -52,16 +52,19 @@ const CATEGORIES = PICKABLE_CATEGORIES.map((category) => ({
 
 export function CategoryStep({
   current,
+  reason,
   onChoose,
 }: {
   current: BankTransactionCategory | null;
+  reason?: string | null;
   onChoose: (category: BankTransactionCategory) => void;
 }) {
   return (
     <SearchList
       label='Find category'
+      line={reason}
       items={CATEGORIES}
-      empty='No matching category'
+      what='category'
       value={current === 'NEEDS_REVIEW' ? null : current}
       onValueChange={(value) => onChoose(value as BankTransactionCategory)}
     />

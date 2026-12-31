@@ -8,10 +8,16 @@ import {
   dayGap,
   decidedWords,
   questionAfter,
+  savedWords,
 } from '../../src/features/file-import/utils/duplicate-answers';
-import {firstRowsOf, neverSentGroups} from '../../src/features/file-import/utils/never-sent-rows';
+import {
+  firstRowsOf,
+  neverSentGroups,
+  neverSentRowTitle,
+} from '../../src/features/file-import/utils/never-sent-rows';
 import {candidate} from '../data/bank-import-doubtful-row.data';
 import {fileRow} from '../data/bank-import-file-row.data';
+import {hideAmounts} from './amounts-switch';
 
 const payment = {date: '2026-06-02', amount: '-5.00', description: 'Example Shop'};
 const match = candidate({id: 'match', ...payment});
@@ -45,11 +51,15 @@ describe('answers about possible duplicates', () => {
     expect(answerTo(doubtful('two', {candidates: []}), answers)).toEqual(kept);
   });
 
-  test('an answer says whether the row is added, already there or kept beside the other', () => {
+  test('an answer says what saving will do, and once saved what was done', () => {
+    const alreadyIn = doubtful('one', {importedTransactionId: 'mine'});
     expect(answerWords(rows[0], undefined)).toBe('Not answered');
     expect(answerWords(rows[0], same)).toBe('Already in Wisp');
-    expect(answerWords(rows[0], kept)).toBe('Added separately');
-    expect(answerWords(doubtful('one', {importedTransactionId: 'mine'}), kept)).toBe('Kept both');
+    expect(answerWords(rows[0], kept)).toBe('Add separately');
+    expect(answerWords(alreadyIn, kept)).toBe('Keep both');
+    expect(savedWords(rows[0], same)).toBe('Matched');
+    expect(savedWords(rows[0], kept)).toBe('Added separately');
+    expect(savedWords(alreadyIn, kept)).toBe('Kept both');
   });
 
   test('the days between two payments are counted from the one in the file', () => {
@@ -96,5 +106,48 @@ test('rows a bank never sent are grouped biggest first, and a page of them ends 
   expect(shownAt(9)).toEqual([
     ['Example Shop', ['2', '3', '4']],
     ['Example Fee', ['1']],
+  ]);
+});
+
+test('a row a bank never sent is named after its payee, and under a heading with that name by its description', () => {
+  const neverSent = (id: string, counterpartyName: string | null): BankImportNeverSentRow => ({
+    id,
+    kind: 'not_in_bank',
+    bankAccountId: 'account',
+    row: {...fileRow({...payment, description: 'Card payment'}), counterpartyName},
+  });
+  const groups = neverSentGroups([
+    neverSent('1', 'Example Shop'),
+    neverSent('2', 'Example Market'),
+    neverSent('3', null),
+    neverSent('4', 'Example Pocket'),
+    neverSent('5', 'Example Pocket'),
+  ]);
+  expect(
+    groups.map((group) => [group.label, group.rows.map((row) => neverSentRowTitle(row, group))]),
+  ).toEqual([
+    ['Example Pocket', ['Card payment', 'Card payment']],
+    ['Card payment', ['Card payment']],
+    ['Example Market', ['Example Market']],
+    ['Example Shop', ['Example Shop']],
+  ]);
+});
+
+test('payees whose shown names end alike stay groups of their own while amounts are hidden', () => {
+  hideAmounts(true);
+  const neverSent = (id: string, description: string): BankImportNeverSentRow => ({
+    id,
+    kind: 'not_in_bank',
+    bankAccountId: 'account',
+    row: fileRow({...payment, description}),
+  });
+  const groups = neverSentGroups([
+    neverSent('1', 'NL91ABNA0417164300'),
+    neverSent('2', 'NL64INGB0000004300'),
+  ]);
+  hideAmounts(false);
+  expect(groups.map(({label, rows}) => [label, rows.length])).toEqual([
+    ['••4300', 1],
+    ['••4300', 1],
   ]);
 });

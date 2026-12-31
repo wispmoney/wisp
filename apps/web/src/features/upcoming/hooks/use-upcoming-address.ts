@@ -1,79 +1,44 @@
-import {type HistoryState, useNavigate, useRouter} from '@tanstack/react-router';
-import {useCallback, useEffect, useRef} from 'react';
+import {useRouter} from '@tanstack/react-router';
+import {useCallback, useEffect, useRef, useState} from 'react';
 
+import {useChangePage} from '@/hooks/use-change-page';
+import {useDetailsSteps} from '@/hooks/use-details';
+import {useDetailsPlace} from '@/hooks/use-details-place';
+import {fromOwnList} from '@/utils/details-trail';
 import {canTakeFocusBack} from '@/utils/is-shown';
-import {holdPageScroll, keepInPlace, keepRowInView} from '@/utils/page-scroller';
+import {keepInPlace, keepRowInView} from '@/utils/page-scroller';
 
 import type {RecurringSearch} from '../types/recurring-search';
 
-declare module '@tanstack/react-router' {
-  interface HistoryState {
-    panelOpenedAt?: number;
-    seriesOpenedAt?: number;
-    paymentOpenedAt?: number;
-  }
-}
-
 const OPEN_ALL = '[data-open-all]:enabled';
 const ROWS = 'main [data-series-key]';
-const NO_SERIES = {series: undefined, payment: undefined};
-const NO_PANEL = {...NO_SERIES, view: undefined, month: undefined};
+const NO_PANEL = {series: undefined, payment: undefined, view: undefined, month: undefined};
 
 const pageTitle = () => document.querySelector<HTMLElement>('h1');
 const allOpener = () => document.querySelector<HTMLElement>(OPEN_ALL) ?? pageTitle();
 const rows = () => [...document.querySelectorAll<HTMLElement>(ROWS)];
 const rowButton = (row: HTMLElement | undefined) => row?.querySelector<HTMLElement>('button');
 
-const sameEntry = ({panelOpenedAt, seriesOpenedAt, paymentOpenedAt}: HistoryState) => ({
-  panelOpenedAt,
-  seriesOpenedAt,
-  paymentOpenedAt,
-});
-
 export function useUpcomingAddress(search: RecurringSearch) {
   const {series, view} = search;
-  const navigate = useNavigate({from: '/upcoming/'});
+  const isOpen = series !== undefined || view !== undefined;
+  const changePage = useChangePage<'/upcoming/'>();
+  const {close} = useDetailsSteps();
   const router = useRouter();
+  const [panel, setPanel] = useState<HTMLElement | null>(null);
   const opener = useRef<{button: HTMLElement | null; place: number} | null>(null);
-  const shown = useRef(series);
+  const shown = useRef({series, view});
 
   const change = useCallback(
     (next: Partial<RecurringSearch>) =>
-      void navigate({
+      void changePage({
         replace: true,
         resetScroll: false,
         search: (prev) => ({...prev, ...next}),
-        state: sameEntry,
+        details: 'kept',
       }),
-    [navigate],
+    [changePage],
   );
-
-  const goBackTo = (
-    openedAt: number | undefined,
-    next: Partial<RecurringSearch>,
-    {changesEntry = false} = {},
-  ) => {
-    const index = router.history.location.state.__TSR_index;
-    if (openedAt === undefined || openedAt > index) return change(next);
-    if (changesEntry) {
-      const stop = router.history.subscribe(() => {
-        stop();
-        void navigate({
-          replace: true,
-          resetScroll: false,
-          search: {...search, ...next},
-          state: sameEntry(router.history.location.state),
-        });
-      });
-    }
-    router.history.go(openedAt - 1 - index);
-  };
-
-  const leavePanel = (next: Partial<RecurringSearch>, {changesEntry = false} = {}) => {
-    const {panelOpenedAt, seriesOpenedAt, paymentOpenedAt} = router.history.location.state;
-    if (panelOpenedAt !== undefined) return goBackTo(panelOpenedAt, next, {changesEntry});
-    goBackTo(seriesOpenedAt ?? paymentOpenedAt, next, {changesEntry: true});
-  };
 
   const openerNow = useCallback((key: string | undefined) => {
     const {button = null, place = 0} = opener.current ?? {};
@@ -82,44 +47,32 @@ export function useUpcomingAddress(search: RecurringSearch) {
     const own = listed.find((row) => row.dataset.seriesKey === key);
     return rowButton(own ?? listed[Math.min(place, listed.length - 1)]) ?? pageTitle();
   }, []);
-
-  const seriesOpener = useCallback(() => opener.current && openerNow(shown.current), [openerNow]);
-  const returnFocus = useCallback(
-    () => seriesOpener()?.focus({preventScroll: true}),
-    [seriesOpener],
+  const seriesOpener = useCallback(
+    () => opener.current && openerNow(shown.current.series),
+    [openerNow],
   );
 
   useEffect(() => {
-    if (shown.current && !series && opener.current) returnFocus();
-    shown.current = series;
-  }, [series, returnFocus]);
+    if (shown.current.series && !isOpen && opener.current)
+      seriesOpener()?.focus({preventScroll: true});
+    if (isOpen) shown.current = {series, view};
+  }, [series, view, isOpen, seriesOpener]);
+
+  const openPanel = (own: Pick<RecurringSearch, 'series' | 'view'>) =>
+    void changePage({
+      replace: isOpen,
+      resetScroll: false,
+      search: (prev) => ({...prev, ...NO_PANEL, ...own, open: undefined}),
+      details: fromOwnList(router.history.location.state, isOpen, {
+        kind: own.view ? 'allRecurring' : 'recurring',
+        search: own,
+      }),
+    });
 
   const openSeries = (key: string, button: HTMLElement) => {
-    if (!view) {
-      opener.current = {button, place: rows().findIndex((row) => row.contains(button))};
-      keepInPlace(button);
-    }
-    const {paymentOpenedAt, __TSR_index: index} = router.history.location.state;
-    if (search.payment)
-      return goBackTo(paymentOpenedAt, {series: key, payment: undefined}, {changesEntry: true});
-    const opened = view ? {seriesOpenedAt: index + 1} : {panelOpenedAt: index + 1};
-    void navigate({
-      replace: series !== undefined,
-      resetScroll: false,
-      search: (prev) => ({...prev, series: key, payment: undefined}),
-      state: (prev) => ({...sameEntry(prev), ...(series === undefined && opened)}),
-    });
-  };
-
-  const showPayment = (payment: string | null) => {
-    const {paymentOpenedAt, __TSR_index: index} = router.history.location.state;
-    if (payment === null) return goBackTo(paymentOpenedAt, {payment: undefined});
-    if (search.payment) return change({payment});
-    void navigate({
-      resetScroll: false,
-      search: (prev) => ({...prev, payment}),
-      state: (prev) => ({...sameEntry(prev), paymentOpenedAt: index + 1}),
-    });
+    opener.current = {button, place: rows().findIndex((row) => row.contains(button))};
+    keepInPlace(button);
+    openPanel({series: key});
   };
 
   const closePanel = () => {
@@ -127,46 +80,26 @@ export function useUpcomingAddress(search: RecurringSearch) {
       opener.current ??= {button: null, place: 0};
       keepRowInView(ROWS, openerNow(series));
     }
-    holdPageScroll();
-    leavePanel(NO_PANEL);
-  };
-
-  const backToAll = () => {
-    const {seriesOpenedAt, paymentOpenedAt} = router.history.location.state;
-    holdPageScroll();
-    if (seriesOpenedAt !== undefined) return goBackTo(seriesOpenedAt, NO_SERIES);
-    goBackTo(paymentOpenedAt, NO_SERIES, {changesEntry: true});
+    close();
   };
 
   const show = (next: Pick<RecurringSearch, 'kind' | 'day'>) => {
     opener.current = null;
-    if (series || view) holdPageScroll();
-    leavePanel({...NO_PANEL, ...next}, {changesEntry: true});
+    if (isOpen) close(() => change(next), {staysOnPage: true});
+    else change(next);
   };
 
   const pressAll = () => {
     if (view) return closePanel();
     opener.current = null;
-    const {paymentOpenedAt, __TSR_index: index} = router.history.location.state;
-    const all = {...NO_SERIES, view: 'all'} as const;
-    if (series) return goBackTo(paymentOpenedAt, all, {changesEntry: true});
-    void navigate({
-      resetScroll: false,
-      search: (prev) => ({...prev, ...all}),
-      state: {panelOpenedAt: index + 1},
-    });
+    openPanel({view: 'all'});
   };
 
-  return {
-    change,
-    openSeries,
-    showPayment,
-    closePanel,
-    backToAll,
-    seriesOpener,
-    allOpener,
-    returnFocus,
-    show,
-    pressAll,
-  };
+  useDetailsPlace({
+    panel,
+    opener: () => (shown.current.view ? allOpener() : seriesOpener()),
+    close: closePanel,
+  });
+
+  return {change, openSeries, setPanel, show, pressAll};
 }

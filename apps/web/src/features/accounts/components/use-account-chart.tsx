@@ -1,13 +1,16 @@
-import type {BankAccount} from '@wisp/contracts';
-
+import {EmptyText} from '@/components/core/empty-text';
 import {HoldRoom} from '@/components/core/hold-room';
 import {ResetButton} from '@/features/banking/components/figure-beside-reset';
-import {accountBalance} from '@/features/banking/utils/account-groups';
+import {useHasLine} from '@/features/banking/hooks/use-has-line';
+import {type AccountEntry, accountBalance} from '@/features/banking/utils/account-groups';
+import type {BalanceRange} from '@/features/banking/utils/balance-range';
+import {useLocalDate} from '@/hooks/use-local-date';
 import {usePickedDay} from '@/hooks/use-picked-day';
 import {useKeepInEntry, useShownEntry} from '@/hooks/use-shown-entry';
-import {formatCurrency} from '@/utils/format-currency';
+import {longestOf} from '@/utils/figure-text';
+import {centsMoney, toCents} from '@/utils/money';
 
-import type {BalanceRange} from '../utils/balance-range';
+import {hasLineOf, isKnownFromToday} from '../utils/balance-readings';
 import {useBalanceOverTime} from './use-balance-over-time';
 
 declare module '@tanstack/react-router' {
@@ -18,7 +21,9 @@ declare module '@tanstack/react-router' {
 
 const PART = 'account-balance';
 
-export function useAccountChart(account: BankAccount) {
+export function useAccountChart(entry: AccountEntry, coveredFrom: string | null | undefined) {
+  const {account} = entry;
+  const today = useLocalDate();
   const keep = useKeepInEntry();
   const {accountLine} = useShownEntry();
   const saved = accountLine?.accountId === account.id ? accountLine : undefined;
@@ -28,20 +33,28 @@ export function useAccountChart(account: BankAccount) {
   });
   const pickedDay = usePickedDay(saved?.day, (day) => keptWith(range, day));
   const balance = accountBalance(account);
+  const counted = [
+    {id: account.id, currency: account.currency, amountNow: balance?.amount ?? null},
+  ];
+  const hasLine = useHasLine({
+    isAsked: !balance,
+    onlyAccount: account.id,
+    hasLineIn: (all) => hasLineOf(all, counted),
+  });
   const {day, days, reading, label, isPicked, delta, line} = useBalanceOverTime({
     part: PART,
     subject: 'Balance',
     range,
     onRange: (next) => void keep(keptWith(next)),
     pickedDay,
-    now: balance
-      ? {cents: Math.round(balance.amount * 100), currency: balance.currency}
-      : undefined,
-    counted: [{id: account.id, currency: account.currency, amountNow: balance?.amount ?? null}],
+    now: balance ? {cents: toCents(balance.amount), currency: balance.currency} : undefined,
+    counted,
     onlyAccount: account.id,
+    isWaiting: !hasLine,
+    isKnownFromToday: isKnownFromToday(entry, coveredFrom, today),
   });
   const figureOf = (cents: number | null) =>
-    cents === null ? '—' : formatCurrency(cents / 100, account.currency);
+    cents === null ? '—' : centsMoney(cents, account.currency);
   const chart = (
     <section aria-label='Balance' data-opener-part={PART} className='@container'>
       <div className='flex items-baseline justify-between gap-x-4 font-text text-delta text-ink-quiet'>
@@ -52,13 +65,22 @@ export function useAccountChart(account: BankAccount) {
         </p>
         <ResetButton isPicked={isPicked} onReset={pickedDay.reset} />
       </div>
-      {delta}
-      {line}
+      {hasLine === false ? (
+        <EmptyText
+          title='No balance known yet'
+          detail='It appears once your bank or a file gives one.'
+        />
+      ) : (
+        <>
+          {delta}
+          {line}
+        </>
+      )}
     </section>
   );
   return {
     figure: day && figureOf(reading.cents),
-    longest: day ? Math.max(...days.map(({through}) => figureOf(through).length)) : 0,
+    longest: day && longestOf(days.map(({through}) => ({text: figureOf(through)}))),
     chart,
   };
 }

@@ -1,9 +1,10 @@
 import {useQuery} from '@tanstack/react-query';
-import type {ReactNode, RefObject} from 'react';
+import {type ReactNode, type RefObject, useId, useState} from 'react';
 
 import {Layer} from '@/components/core/layer';
 import {StepMovement} from '@/components/core/step-movement';
 import {useCurrentAccount} from '@/hooks/use-current-account';
+import {useHeldFailure} from '@/hooks/use-held-failure';
 
 import {pendingEmailQuery} from '../api/use-pending-email-change';
 import type {OpenedForm, SettingsFormName} from '../utils/settings-search';
@@ -12,11 +13,14 @@ import {AccountDeleteForm} from './account-delete/account-delete-form';
 import {DataExportForm} from './data-export/data-export-form';
 import {EmailChangeForm} from './email-change/email-change-form';
 import {MonthStartForm} from './month-start-form';
-import {NameChangeForm} from './name-change-form';
 import {PasswordChangeForm} from './password-change/password-change-form';
 import {TwoFactorOffForm} from './two-factor/two-factor-off-form';
 import {TwoFactorSetupForm} from './two-factor/two-factor-setup-form';
-import {SettingsFormContext, type useSettingsForms} from './use-settings-form';
+import {
+  SettingsFormContext,
+  SettingsFormFootContext,
+  type useSettingsForms,
+} from './use-settings-form';
 
 type SettingsFormEntry = {
   title: string;
@@ -24,7 +28,6 @@ type SettingsFormEntry = {
 };
 
 const FORMS: Record<SettingsFormName, SettingsFormEntry> = {
-  'change-name': {title: 'Change name', content: () => <NameChangeForm />},
   'change-email': {title: 'Change email', content: () => <EmailChange />},
   'change-month-start': {title: 'Month start', content: () => <MonthStart />},
   'change-password': {
@@ -32,7 +35,7 @@ const FORMS: Record<SettingsFormName, SettingsFormEntry> = {
     content: () => <PasswordChangeForm />,
   },
   'two-factor': {
-    title: 'Two-factor setup',
+    title: 'Two-factor authentication',
     content: () => <TwoFactorSetupForm />,
   },
   'two-factor-off': {
@@ -40,7 +43,7 @@ const FORMS: Record<SettingsFormName, SettingsFormEntry> = {
     content: () => <TwoFactorOffForm />,
   },
   'export-data': {title: 'Export all data', content: () => <DataExportForm />},
-  'delete-account': {title: 'Delete account', content: () => <AccountDeleteForm />},
+  'delete-account': {title: 'Delete Wisp account', content: () => <AccountDeleteForm />},
   'new-token': {
     title: 'New access token',
     content: ({days}) => <CreateTokenForm defaultExpiresInDays={days} />,
@@ -49,10 +52,15 @@ const FORMS: Record<SettingsFormName, SettingsFormEntry> = {
 
 function EmailChange() {
   const {currentAccount} = useCurrentAccount({skipFetch: true});
-  const {data: waiting} = useQuery(pendingEmailQuery);
+  const pendingEmail = useQuery(pendingEmailQuery);
+  const failure = useHeldFailure(pendingEmail);
   return (
     currentAccount && (
-      <EmailChangeForm currentEmail={currentAccount.email} waitingEmail={waiting?.email} />
+      <EmailChangeForm
+        currentEmail={currentAccount.email}
+        waitingEmail={pendingEmail.data?.email}
+        checkFailure={failure}
+      />
     )
   );
 }
@@ -69,6 +77,8 @@ export function FormSheet({
   forms: ReturnType<typeof useSettingsForms>;
   heading: RefObject<HTMLElement | null>;
 }) {
+  const [foot, setFoot] = useState<HTMLElement | null>(null);
+  const formId = useId();
   if (!opening) return null;
   const {title, content} = FORMS[opening.form.form];
   return (
@@ -81,11 +91,14 @@ export function FormSheet({
       onClose={form.close}
       onBack={goBack}
       opener={() => opener.current?.() ?? heading.current}
+      footer={<div ref={setFoot} className='w-full' />}
     >
       <SettingsFormContext value={form}>
-        <StepMovement key={opening.firstId} step={opening.form.form} place={0}>
-          <div className='pt-2'>{content(opening.form)}</div>
-        </StepMovement>
+        <SettingsFormFootContext value={{foot, formId}}>
+          <StepMovement key={opening.firstId} step={opening.form.form} place={0}>
+            <div className='not-has-data-layer-intro:pt-2'>{content(opening.form)}</div>
+          </StepMovement>
+        </SettingsFormFootContext>
       </SettingsFormContext>
     </Layer>
   );

@@ -36,9 +36,14 @@ type SyncedHistory = Omit<AccountHistory, 'linkedPeriods'> & {synced: SyncedPeri
 
 type BalanceOwner = Pick<Account, 'id' | 'timeZone'>;
 
-type AccountStretch = {bankAccountId: BankAccount['id']; through: string; amount: string | null; holds: HeldPending};
+export type AccountStretch = {
+	bankAccountId: BankAccount['id'];
+	through: string;
+	amount: string | null;
+	holds: HeldPending;
+};
 
-type FirstDay = {bankAccountId: BankAccount['id']; day: string};
+export type FirstDay = {bankAccountId: BankAccount['id']; day: string};
 
 type ReportedAccount = Pick<
 	BankAccount,

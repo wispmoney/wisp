@@ -112,7 +112,7 @@ test('without a usual month the chart has no usual line, and its line breaks at 
   await chart.focus();
   for (let day = 8; day > 3; day--) await page.keyboard.press('ArrowLeft');
   await expect(chart).toHaveAttribute('aria-valuetext', '3 November, no data');
-  await expect(home(page).delta).toHaveText('No data for 3 November');
+  await expect(home(page).delta).toHaveText('Main account has no data for 3 – 4 Nov');
 });
 
 test('pressing the chart or moving along it with the keys reads a day and the usual by then', async ({
@@ -198,7 +198,10 @@ for (const {width, height, at, text} of [
       name: 'A. Example',
       details: 'Example Joint Household Current Account for Rent and Utilities',
       transactionsFetchedThrough: current.accounts[0].transactionsFetchedThrough,
-      transactions: [toCategorize('2026-10-13', '-3.00', 'Example Kiosk')],
+      transactions: [
+        toCategorize('2026-10-13', '-3.00', 'Example Kiosk'),
+        toCategorize('2026-10-19', '-3.00', 'Example Kiosk'),
+      ],
     });
     await bankData(current);
     await bankData(savings);

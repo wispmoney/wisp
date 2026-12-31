@@ -1,7 +1,7 @@
 import {Button} from '@/components/core/button';
+import {countLabel} from '@/utils/count-label';
 
-import {plural} from '../utils/import-format';
-import type {ImportStep} from './use-file-import';
+import type {ImportStep} from '../utils/import-step';
 
 export function ImportButton({
   step: {preview, files, failure},
@@ -14,7 +14,7 @@ export function ImportButton({
 }) {
   const words = () => {
     if (failure) return 'Try again';
-    if (preview.rowsAdded > 0) return `Import ${plural(preview.rowsAdded, 'transaction')}`;
+    if (preview.rowsAdded > 0) return `Import ${countLabel(preview.rowsAdded, 'transaction')}`;
     return files.length === 1 ? 'Import this file' : 'Import these files';
   };
   return (

@@ -3,12 +3,14 @@ import type {
   BankConnectionAspsp,
   BankConnectionAuthorizationResponse,
   BankLogo,
+  ErrorResponse,
   TestBankDataRequest,
   TestBankDataResponse,
 } from '@wisp/contracts';
 
-import {addDataPage, expect, sidebar, test} from '../../fixtures';
+import {API_URL, addDataPage, expect, test} from '../../fixtures';
 import {
+  FILE_IMPORT_OFF,
   bankProvider,
   failChunkLoad,
   fulfillJson,
@@ -16,6 +18,7 @@ import {
   mockApi,
   rateLimited,
   routeBankConnectionsApi,
+  stackSetting,
 } from '../../utils/api-mocks';
 import {expectBankConnectionLine} from '../../utils/bank-connections';
 import {
@@ -185,7 +188,7 @@ test.describe('Find your bank', () => {
       const {root, search, banks, country} = parts(page);
       const title = root.getByRole('heading', {level: 1});
       const loading = root.getByRole('status').filter({hasText: 'Loading banks…'});
-      const importInstead = root.getByRole('button', {name: 'Import a statement instead'});
+      const importInstead = root.getByRole('button', {name: 'Add a statement instead'});
       const release = await holdRequests(page, '**/bank-connections/aspsps');
       let before!: Awaited<ReturnType<typeof boxOf>>[];
       try {
@@ -254,7 +257,7 @@ test.describe('Find your bank', () => {
         release();
       }
       await expect(root.getByRole('status')).toContainText([
-        'No banks in Austria are available to connect right now.',
+        'No banks in Austria can be connected yet',
       ]);
       await expect(country).toHaveText('Austria');
       await expect(banks).toHaveCount(0);
@@ -269,9 +272,7 @@ test.describe('Find your bank', () => {
       const release = await holdRequests(page, '**/bank-connections');
       try {
         await page.goto('/add-data?step=find');
-        await expect(
-          parts(page).root.getByText('No banks are available to connect right now.'),
-        ).toBeVisible();
+        await expect(parts(page).root.getByText('No banks can be connected yet')).toBeVisible();
       } finally {
         release();
       }
@@ -289,7 +290,7 @@ test.describe('Find your bank', () => {
         await page.setViewportSize({width, height});
         await mockPickerPage(page);
         const {root, search, banks, country} = parts(page);
-        const importInstead = root.getByRole('button', {name: 'Import a statement instead'});
+        const importInstead = root.getByRole('button', {name: 'Add a statement instead'});
         const places = async () => {
           await animationsSettled(root);
           return Promise.all([search, country, importInstead].map(boxOf));
@@ -343,20 +344,40 @@ test.describe('Find your bank', () => {
       await expect(country).toHaveText('Germany');
       await expect(banks).toHaveText([/Beispielbank$/]);
       await search.fill('muster');
-      await expect(
-        root.getByText('No bank called "muster" in Germany. You can import a statement instead.'),
-      ).toBeVisible();
-      await search.fill('');
+      await expect(root.getByRole('status').filter({hasText: 'No bank called'})).toHaveText(
+        'No bank called "muster" in GermanyClear search',
+      );
+      await root.getByRole('status').getByRole('button', {name: 'Clear search'}).click();
+      await expect(search).toHaveValue('');
+      await expect(search).toBeFocused();
+      await expect(banks).toHaveText([/Beispielbank$/]);
       await search.fill('muster');
       await expect(banks).toHaveText([/MusterbankAustria$/]);
       await expect(country).toHaveText('All countries');
       await search.fill('Example Credit');
       await expect(banks).toHaveCount(0);
-      await expect(
-        root.getByText('No bank called "Example Credit". You can import a statement instead.'),
-      ).toBeVisible();
-      await root.getByRole('button', {name: 'Import a statement instead'}).click();
+      await expect(root.getByRole('status').filter({hasText: 'No bank called'})).toHaveText(
+        'No bank called "Example Credit"Clear search',
+      );
+      await root.getByRole('button', {name: 'Add a statement instead'}).click();
       await expect(addDataPage(page).heading('Find your bank')).toBeFocused();
+    });
+
+    test('without file import, a search for a bank that is not listed advises on the spelling', async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      await mockPickerPage(page);
+      await stackSetting(page, `${API_URL}/bank-imports`, (route) =>
+        fulfillJson<ErrorResponse>(route, FILE_IMPORT_OFF, 404),
+      );
+      await page.goto('/add-data?step=find');
+      const {root, search} = parts(page);
+      await search.fill('Example Credit');
+      await expect(root.getByRole('status').filter({hasText: 'No bank called'})).toHaveText(
+        'No bank called "Example Credit"Check the spelling, or try a shorter word.Clear search',
+      );
+      await expect(root.getByRole('button', {name: 'Add a statement instead'})).toHaveCount(0);
     });
 
     test('connects a bank in a country picked from the list, and keeps that country through Back, a reload and opening Add data again', async ({
@@ -399,8 +420,8 @@ test.describe('Find your bank', () => {
 
       await addData.openConnect();
       await chooseCountry(page, /^Finland/);
-      await addData.close.click();
-      await expect(sidebar(page).addData).toBeFocused();
+      await addData.leave();
+      await expect(page.getByRole('button', {name: 'Connect a bank'})).toBeFocused();
       await addData.openConnect();
       await expect(country).toHaveText('Finland');
       await esimerkki.click();
@@ -423,8 +444,8 @@ test.describe('Find your bank', () => {
         await route.fallback();
       });
       try {
-        await page.goto('/accounts');
-        await addDataPage(page).openConnect();
+        await page.goto('/add-data');
+        await addDataPage(page).connect.click();
         const {search, country, banks} = parts(page);
         await expect(country).toHaveText('Netherlands');
         await search.fill('savings');
@@ -579,9 +600,7 @@ test.describe('Find your bank', () => {
     await mockPickerPage(page, {banks: []});
     await page.goto('/accounts');
     const picker = await addDataPage(page).openConnect();
-    await expect(picker.getByRole('status')).toContainText(
-      'No banks are available to connect right now.',
-    );
+    await expect(picker.getByRole('status')).toContainText('No banks can be connected yet');
   });
 
   for (const {width, theme} of [

@@ -15,7 +15,7 @@ import {
   isSyncInProgress,
 } from '../utils/bank-sync-status';
 import {invalidateBankDerivedData} from './invalidate-bank-derived-data';
-import {DELETE_BANK_CONNECTION_KEY} from './use-delete-bank-connection';
+import {DELETE_BANK_CONNECTION_KEY} from './running-bank-removal';
 import {bankConnectionsQueryOptions, hasSyncAdvanced} from './use-get-all-bank-connections';
 import {useRefreshBankConnection} from './use-refresh-bank-connection';
 
@@ -82,9 +82,9 @@ export function useAppOpenBankRefresh() {
             !connection ||
             isFileConnection(connection) ||
             connection.status !== 'AUTHORIZED' ||
-            isReauthorizationRequired(connection) ||
+            isReauthorizationRequired(connection, Date.now()) ||
             isSyncInProgress(connection) ||
-            isInRateLimitCooldown(connection)
+            isInRateLimitCooldown(connection, Date.now())
           )
             continue;
           if (

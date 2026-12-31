@@ -19,7 +19,7 @@ const VIEWS = [
   {value: 'hidden', label: 'Hidden'},
 ] as const satisfies {value: RecurringView; label: string}[];
 
-export type AllRecurringProps = {
+type AllRecurringProps = {
   view: RecurringView;
   month: string | undefined;
   lists: RecurringSeriesLists | undefined;
@@ -43,7 +43,7 @@ function HiddenPayments({lists, today, rows}: ListProps) {
       <StateBlock
         icon={<EyeOff />}
         title='Nothing hidden'
-        detail='Payments you hide from recurring bills and totals show up here.'
+        detail='What you hide from recurring shows up here.'
       />
     );
   return (
@@ -56,7 +56,7 @@ function HiddenPayments({lists, today, rows}: ListProps) {
 }
 
 const HiddenBones = () => (
-  <div role='status' aria-label='Loading recurring payments' aria-busy className='pt-3'>
+  <div role='status' aria-label='Loading your bills and income' aria-busy className='pt-3'>
     <RowBones count={2} />
   </div>
 );
@@ -71,12 +71,12 @@ export function AllRecurring({
   rows,
 }: AllRecurringProps) {
   const failed = failure && (
-    <FailedLoad size='page' title="Couldn't load recurring payments" failure={failure} />
+    <FailedLoad size='page' title="Couldn't load your bills and income" failure={failure} />
   );
   const list = {today, rows};
   return (
     <Tabs
-      label='Recurring payments'
+      label='All recurring'
       value={view}
       onValueChange={(next) => onShow({view: next as RecurringView})}
       items={VIEWS}

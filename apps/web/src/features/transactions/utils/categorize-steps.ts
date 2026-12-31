@@ -17,7 +17,7 @@ type Payment = Pick<
 
 export type CategorizeStep<Row extends Payment = BankTransaction> = {
   id: string;
-  payments: Row[];
+  payments: [Row, ...Row[]];
   convertedTo: string | null;
   suggestions: BankTransactionCategory[];
 };
@@ -43,7 +43,7 @@ export function stepsOf<Row extends Payment>(
   rows: Row[],
   convertedTo: string | null,
 ): CategorizeStep<Row>[] {
-  const groups = new Map<string, Row[]>();
+  const groups = new Map<string, [Row, ...Row[]]>();
   for (const row of rows) {
     const key = row.merchantGroupId ? `${row.merchantGroupId}:${row.direction}` : row.id;
     const group = groups.get(key);
@@ -71,8 +71,8 @@ export function totalOf(
   payments: Pick<Payment, 'amount' | 'currency' | 'amountInBaseCurrency'>[],
   mainCurrency: string | null,
 ): string | null {
-  const [{currency}] = payments;
-  if (payments.every((payment) => payment.currency === currency))
+  const currency = payments[0]?.currency;
+  if (currency && payments.every((payment) => payment.currency === currency))
     return signedAmount(sum(payments.map(({amount}) => amount)), currency);
   if (!mainCurrency || payments.some(({amountInBaseCurrency}) => amountInBaseCurrency === null))
     return null;

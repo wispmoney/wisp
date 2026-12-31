@@ -1,12 +1,25 @@
-import type {Page} from '@playwright/test';
-import type {BankConnection, TestBankDataRequest, UpdateBankAccountRequest} from '@wisp/contracts';
+import type {Locator, Page} from '@playwright/test';
+import type {TestBankDataRequest} from '@wisp/contracts';
 
-import {HOME_NOW, OCTOBER_NOW, lateSavingsHome, paid} from '../../data/home-bank-data.data';
-import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
+import {
+  HOME_NOW,
+  OCTOBER_NOW,
+  cashFlowBankData,
+  lateSavingsHome,
+  paid,
+} from '../../data/home-bank-data.data';
+import {TRIP, tagged, withRows} from '../../data/spending-bank-data.data';
+import {expect, test} from '../../fixtures';
 import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
-import {runClock} from '../../utils/clock';
-import {expectLoaded, setTextSize} from '../../utils/layout';
+import {pauseInstalledClock, runClock} from '../../utils/clock';
+import {
+  animationsSettled,
+  boxOf,
+  expectLoaded,
+  layoutShifts,
+  setTextSize,
+} from '../../utils/layout';
 import {movedPlaces, recordPlaces} from '../../utils/placed';
 import {SAVED_DATA_KEY, flushPersistence} from '../../utils/saved-data';
 import {
@@ -14,9 +27,17 @@ import {
   OTHER_IBAN,
   camt053,
   importStatements,
+  nameNewAccounts,
   statementFile,
 } from '../../utils/statement-files';
-import {categorySpent, chosenAddress, openReport, spent, viewed} from '../../utils/trends';
+import {
+  categorySpent,
+  chosenAddress,
+  openReport,
+  openTrends,
+  spent,
+  viewed,
+} from '../../utils/trends';
 
 test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam'});
 
@@ -41,6 +62,14 @@ const OLD_CARD = {
   ],
 } satisfies TestBankDataRequest;
 
+const withTripThisMonth = () =>
+  withRows(
+    cashFlowBankData(),
+    tagged(paid('2026-11-03', '-40.00', 'Example Taxi', 'TRAVEL'), TRIP),
+  );
+
+type Places = {heading: number; row: number; start: number};
+
 async function arriveAfter(page: Page, url: RegExp, letGo: () => void) {
   const answered = page.waitForResponse(url);
   letGo();
@@ -59,46 +88,176 @@ for (const {width, text} of [
     {last: 'the dates of the data', order: [REST, TOTAL, DATES]},
     {last: 'the rest', order: [TOTAL, DATES, REST]},
   ])
-    test(`at ${width}px and ${text} text, answers that take longer than the notes are waited for move nothing in Trends when ${last} comes last`, async ({
-      page,
-      bankData,
-    }) => {
-      test.setTimeout(40_000);
-      await page.setViewportSize({width, height: 1000});
-      await bankData(OLD_CARD);
-      await openReport(page, bankData, 'compare=previous');
-      await setTextSize(page, text);
-      await page.addInitScript(() => localStorage.clear());
-      await recordPlaces(page, {outsideRegions: true});
-      await page.clock.install({time: HOME_NOW});
-      const everyTransaction = page.getByRole('link', {name: /^Every transaction/});
-      const reports = ['', '&interval=year&period=2026-01-01'].flatMap((span) =>
-        ['', '&view=income', '&view=left-over', '&view=balance'].map((view) => ({
-          address: `/trends?compare=previous${span}${view}`,
-          shown: everyTransaction,
-        })),
-      );
-      const category = {
-        address: '/trends/categories/GROCERIES',
-        shown: categorySpent(page).amount,
-      };
-      for (const {address, shown} of [...reports, category]) {
-        const answers = await Promise.all(
-          order.map(async (url) => ({url, release: await holdRequests(page, url)})),
-        );
-        try {
-          await page.goto(address);
-          await expect.poll(() => answers.every(({release}) => release.held.length > 0)).toBe(true);
-          await page.clock.runFor(2_500);
-          for (const {url, release} of answers) await arriveAfter(page, url, release);
-        } finally {
-          for (const {release} of answers) release();
+    for (const {kept, others, placed} of [
+      {
+        kept: 'with one account the heading, the first row and the words of a tag stay where the grey ones were',
+        others: [],
+        placed: (places: Places) => places,
+      },
+      {
+        kept: 'with an older account too the first row is as far under its heading as its grey one',
+        others: [OLD_CARD],
+        placed: ({heading, row, start}: Places) => ({underHeading: row - heading, start}),
+      },
+    ])
+      test(`at ${width}px and ${text} text, answers that take longer than the notes are waited for move nothing in Trends, and ${kept}, when ${last} comes last`, async ({
+        page,
+        bankData,
+      }) => {
+        test.setTimeout(40_000);
+        await page.setViewportSize({width, height: 1000});
+        await openTrends(page, bankData, withTripThisMonth(), '/trends?compare=previous');
+        for (const other of others) await bankData(other);
+        await setTextSize(page, text);
+        await page.addInitScript(() => localStorage.clear());
+        await recordPlaces(page, {outsideRegions: true});
+        await page.clock.install({time: HOME_NOW});
+        const main = page.getByRole('main');
+        const breakdown = page.getByRole('region', {
+          name: /^(By category|By tag|From whom|In and out|By account)$/,
+        });
+        const greyRow = main.locator('[data-bone-row]').first();
+        const firstRow = breakdown.locator('li, p').first();
+        const tagRow = breakdown.getByRole('listitem').first();
+        const reports = [
+          ...['', '&interval=year&period=2026-01-01'].flatMap((span) =>
+            ['', '&view=income', '&view=left-over', '&view=balance'].map((view) => ({
+              address: `/trends?compare=previous${span}${view}`,
+              grey: {row: greyRow, start: greyRow},
+              real: {row: firstRow, start: firstRow},
+            })),
+          ),
+          {
+            address: '/trends?compare=previous&by=tag',
+            grey: {row: greyRow, start: greyRow.locator('.word-bone').first()},
+            real: {row: tagRow, start: tagRow.locator('bdi').first()},
+          },
+        ];
+        const answered = async (
+          {address, shown}: {address: string; shown: Locator},
+          whileWaiting?: () => Promise<unknown>,
+        ) => {
+          const answers = await Promise.all(
+            order.map(async (url) => ({url, release: await holdRequests(page, url)})),
+          );
+          try {
+            await page.goto(address);
+            await expect
+              .poll(() => answers.every(({release}) => release.held.length > 0))
+              .toBe(true);
+            await page.clock.runFor(2_500);
+            await whileWaiting?.();
+            for (const {url, release} of answers) await arriveAfter(page, url, release);
+          } finally {
+            for (const {release} of answers) release();
+          }
+          await expect(shown).toBeVisible();
+          await expectLoaded(main);
+          expect.soft(await movedPlaces(page), address).toEqual([]);
+        };
+        const placesOf = async ({row, start}: {row: Locator; start: Locator}) => ({
+          heading: (await boxOf(main.locator('h2').last())).y,
+          row: (await boxOf(row)).y,
+          start: (await boxOf(start)).x,
+        });
+        for (const {address, grey, real} of reports) {
+          const before = {heading: 0, row: 0, start: 0};
+          await answered({address, shown: breakdown}, async () =>
+            Object.assign(before, await placesOf(grey)),
+          );
+          expect
+            .soft(
+              layoutShifts(placed(before), placed(await placesOf(real))),
+              `${address}: first row`,
+            )
+            .toEqual([]);
         }
-        await expect(shown).toBeVisible();
-        await expectLoaded(page.getByRole('main'));
-        expect.soft(await movedPlaces(page), address).toEqual([]);
-      }
+        await answered({
+          address: '/trends/categories/GROCERIES',
+          shown: categorySpent(page).amount,
+        });
+      });
+
+for (const {width, text} of [
+  {width: 320, text: '150%'},
+  {width: 390, text: '100%'},
+  {width: 1440, text: '100%'},
+])
+  test(`at ${width}px and ${text} text, a first visit to Trends by tag keeps its grey rows as they are while the total, the list of tags and their totals come one by one, and the first tag takes the place of the first`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 1000});
+    await openTrends(page, bankData, withTripThisMonth(), '/trends');
+    await setTextSize(page, text);
+    await page.addInitScript(() => localStorage.clear());
+    await page.clock.install({time: HOME_NOW});
+    await pauseInstalledClock(page);
+    const main = page.getByRole('main');
+    const section = (name: string) => main.getByRole('region', {name, exact: true});
+    const greyRows = main.locator('[data-bone-row]');
+    const firstTag = section('By tag').getByRole('listitem').first();
+    const shows = (part: Locator) =>
+      expect
+        .poll(async () => {
+          await page.clock.runFor(20);
+          return part.count();
+        })
+        .toBeGreaterThan(0);
+    const placeOf = async (row: Locator, words: Locator) => ({
+      top: (await boxOf(row)).y,
+      start: (await boxOf(words)).x,
     });
+    const grey = async () => ({
+      ...(await placeOf(greyRows.first(), greyRows.first().locator('.word-bone').first())),
+      rows: await greyRows.count(),
+    });
+    const [total, tags, tagTotals] = await Promise.all(
+      [TOTAL, /\/tags$/, /\/tags\/spending\?/].map((url) => holdRequests(page, url)),
+    );
+    try {
+      await page.goto('/trends?by=tag');
+      await shows(greyRows);
+      await expect.poll(() => total.held.length).toBeGreaterThan(0);
+      const first = await grey();
+      total();
+      await shows(spent(page).amount);
+      await shows(section('Your spending'));
+      expect.soft(layoutShifts(first, await grey()), 'the total is in').toEqual([]);
+      tags();
+      await shows(section('By tag'));
+      expect.soft(layoutShifts(first, await grey()), 'the list of tags is in').toEqual([]);
+      tagTotals();
+      await shows(firstTag);
+      const {top, start} = first;
+      expect
+        .soft(layoutShifts({top, start}, await placeOf(firstTag, firstTag.locator('bdi').first())))
+        .toEqual([]);
+    } finally {
+      for (const release of [total, tags, tagTotals]) release();
+    }
+  });
+
+test('Trends by tag waits with as many grey rows as the device last showed tags', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 1000});
+  await bankData(OLD_CARD);
+  await openTrends(page, bankData, withTripThisMonth(), '/trends?by=tag');
+  const main = page.getByRole('main');
+  await expect(main.getByRole('region', {name: 'By tag'}).getByRole('listitem')).toHaveCount(1);
+  await page.addInitScript((key) => localStorage.removeItem(key), SAVED_DATA_KEY);
+  const release = await holdRequests(page, TOTAL);
+  try {
+    await page.reload();
+    await expect(main.getByText('Loading the rest of Trends')).toBeAttached();
+    await expect(main.locator('[data-bone-row]')).toHaveCount(1);
+  } finally {
+    release();
+  }
+  await expect(main.getByRole('region', {name: 'By tag'}).getByRole('listitem')).toHaveCount(1);
+});
 
 for (const {name, width, address, words} of [
   {
@@ -237,7 +396,7 @@ for (const {name, address, what, late, width, text, visited, currencies} of [
       await page.clock.runFor(5_000);
       await expect(figure).toBeVisible();
       await expect(
-        page.getByRole('paragraph').filter({hasText: / has no data after /}),
+        page.getByRole('button', {name: /^\d accounts have no recent data$/}),
       ).toBeVisible();
       await expectLoaded(page.getByRole('main'));
       await arriveAfter(page, late, release);
@@ -245,6 +404,50 @@ for (const {name, address, what, late, width, text, visited, currencies} of [
       release();
     }
     expect(await movedPlaces(page)).toEqual([]);
+  });
+
+for (const {width, text} of [
+  {width: 320, text: '150%'},
+  {width: 390, text: '100%'},
+  {width: 1440, text: '100%'},
+])
+  test(`in Trends at ${width}px and ${text} text, a list opened before the account names are in has only its names, dates and button grey, which then come without moving it`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 1000});
+    await setTextSize(page, text);
+    await page.clock.install({time: OCTOBER_NOW});
+    for (const bank of lateSavingsHome()) await bankData(bank);
+    await bankData({bankName: 'Example Second Bank', accounts: [{name: 'New savings'}]});
+    const release = await holdRequests(page, NAMES);
+    const list = page.getByRole('dialog', {name: '2 accounts have no recent data'});
+    const places = async () => {
+      await animationsSettled(list);
+      return Promise.all(
+        [list, list.getByText('No data yet'), list.locator('li').last()].map(boxOf),
+      );
+    };
+    let before: Awaited<ReturnType<typeof places>>;
+    try {
+      await page.goto('/trends?compare=previous');
+      await expect.poll(() => release.held.length).toBeGreaterThan(0);
+      await page.clock.runFor(5_000);
+      await page.getByRole('button', {name: '2 accounts have no recent data'}).click();
+      await expect(list).toHaveText(
+        '2 accounts have no recent dataYour totals stop at 2 OctLeave it outNo data yetLoading accounts',
+      );
+      await expect(list.getByRole('button')).toHaveAccessibleName('Close');
+      before = await places();
+    } finally {
+      release();
+    }
+    await expect(list.getByRole('listitem')).toHaveText([
+      'SavingsNo data after 2 Oct',
+      'New savings',
+    ]);
+    await expect(list.getByRole('button', {name: 'Leave out Savings'})).toBeVisible();
+    expect(layoutShifts(before, await places())).toEqual([]);
   });
 
 test('with one account chosen, the total of every account that comes 2 seconds after its own total moves nothing', async ({
@@ -268,12 +471,12 @@ test('with one account chosen, the total of every account that comes 2 seconds a
   await recordPlaces(page, {outsideRegions: true});
   await page.clock.install({time: OCTOBER_NOW});
   const release = await holdRequests(page, EVERY_ACCOUNT);
-  const everyTransaction = page.getByRole('link', {name: /^Every transaction/});
+  const {amount} = spent(page);
   try {
     await page.goto(`/trends?compare=previous&${chosenAddress([bankAccounts[0].id])}`);
     await expect.poll(() => release.held.length).toBeGreaterThan(1);
     await page.clock.runFor(5_000);
-    await expect(everyTransaction).toBeVisible();
+    await expect(amount).toBeVisible();
     await expectLoaded(page.getByRole('main'));
     await arriveAfter(page, TOTAL, release);
   } finally {
@@ -344,7 +547,11 @@ for (const {name, address, late} of [
 const WIDE_NAME =
   'Mammoth Community Household Maintenance Membership Women Warehouse Commemoration Management Workshop';
 
-async function importWithoutEarlierDay(page: Page, ibans: string[]) {
+async function importWithoutEarlierDay(
+  page: Page,
+  ibans: string[],
+  names = ibans.map(() => WIDE_NAME),
+) {
   const entry = (day: string, amount: string) => ({day, amount, info: 'Example Market'});
   await importStatements(
     page.request,
@@ -369,16 +576,7 @@ async function importWithoutEarlierDay(page: Page, ibans: string[]) {
       ),
     ]),
   );
-  const connections = await page.request.get(`${API_URL}/bank-connections`);
-  const banks = (await connections.json()) as BankConnection[];
-  for (const {id, bankAccounts} of banks)
-    for (const account of bankAccounts.filter(({alias}) => !alias))
-      await expect(
-        await page.request.patch(`${API_URL}/bank-connections/${id}/accounts/${account.id}`, {
-          data: {alias: WIDE_NAME} satisfies UpdateBankAccountRequest,
-          headers: APP_ORIGIN_HEADERS,
-        }),
-      ).toBeOK();
+  await nameNewAccounts(page.request, names);
 }
 
 const EARLIER_WEEK = '/trends?view=balance&interval=custom&period=2026-10-07&to=2026-10-14';
@@ -408,7 +606,7 @@ test('on a later visit, an earlier balance that comes late names the account wit
   } finally {
     release();
   }
-  await expect(delta).toHaveText(`Not compared with 6 Oct. ${WIDE_NAME} has no data for 6 Oct`);
+  await expect(delta).toHaveText(`Not compared with 6 Oct ${WIDE_NAME} has no data for 6 Oct`);
   await expectLoaded(page.getByRole('main'));
   expect(await movedPlaces(page)).toEqual([]);
 });
@@ -451,10 +649,67 @@ for (const {name, ibans, width, text, words} of [
     } finally {
       release();
     }
-    await expect(delta).toHaveText(`Not compared with 6 Oct. ${words} no data for 6 Oct`);
+    await expect(delta).toHaveText(`Not compared with 6 Oct ${words} no data for 6 Oct`);
     await expectLoaded(page.getByRole('main'));
     expect(await movedPlaces(page)).toEqual([]);
   });
+
+test.describe('on a touch phone, in Balance, two accounts without the earlier day', () => {
+  test.use({viewport: {width: 390, height: 1000}, hasTouch: true, isMobile: true});
+
+  for (const {when, wait, lists} of [
+    {
+      when: 'come with the balance and open their list',
+      wait: (page: Page) => page.clock.runFor(300),
+      lists: 1,
+    },
+    {
+      when: 'are only counted when they come 2 seconds after it',
+      wait: (page: Page) => page.clock.runFor(5_000),
+      lists: 0,
+    },
+  ])
+    test(`${when}, and move nothing`, async ({page, freshAccount: _account}) => {
+      await importWithoutEarlierDay(page, [EXAMPLE_IBAN, OTHER_IBAN], ['Savings', 'Daily']);
+      await recordPlaces(page, {outsideRegions: true});
+      await page.clock.install({time: HOME_NOW});
+      await page.clock.pauseAt(HOME_NOW.getTime() + 1_000);
+      const release = await holdRequests(page, EARLIER_DAY);
+      const {delta} = viewed(page, 'balance');
+      const words = '2 accounts have no data for 6 Oct';
+      const line = delta.getByRole('button', {name: words});
+      try {
+        await page.goto(EARLIER_WEEK);
+        await expect
+          .poll(async () => {
+            await page.clock.runFor(20);
+            return release.held.length;
+          })
+          .toBeGreaterThan(0);
+        await wait(page);
+        const answered = page.waitForResponse(EARLIER_DAY);
+        release();
+        await (await answered).finished();
+      } finally {
+        release();
+      }
+      await page.clock.resume();
+      await expect(delta).toHaveText(`Not compared with 6 Oct ${words}`);
+      await expectLoaded(page.getByRole('main'));
+      await expect(line).toHaveCount(lists);
+      expect(await movedPlaces(page)).toEqual([]);
+
+      await flushPersistence(page);
+      await page.reload();
+      await line.click();
+      await expect(page.getByRole('dialog', {name: words}).getByRole('listitem')).toHaveText([
+        'Daily',
+        'Savings',
+      ]);
+      await page.keyboard.press('Escape');
+      await expect(line).toBeFocused();
+    });
+});
 
 test('when the dates of the data fail once, Trends shows the total as soon as it is in', async ({
   page,
@@ -465,18 +720,18 @@ test('when the dates of the data fail once, Trends shows the total as soon as it
   await errorReply(page, COVERAGE);
   const failed = page.waitForResponse(COVERAGE);
   const release = await holdRequests(page, TOTAL);
-  const everyTransaction = page.getByRole('link', {name: /^Every transaction/});
+  const {amount} = spent(page);
   try {
     await page.goto('/trends?compare=previous');
     await (await failed).finished();
     await expect.poll(() => release.held.length).toBe(1);
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 2_500));
-    await expect(everyTransaction).toHaveCount(0);
+    await expect(amount).toHaveCount(0);
     const answered = page.waitForResponse(TOTAL);
     release();
     await (await answered).finished();
     for (let step = 0; step < 10; step++) await page.clock.runFor(100);
-    await expect(everyTransaction).toBeVisible();
+    await expect(amount).toBeVisible();
   } finally {
     release();
   }

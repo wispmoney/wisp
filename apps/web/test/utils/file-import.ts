@@ -1,7 +1,6 @@
 import {type Locator, type Page, type Request, type Route, expect} from '@playwright/test';
 import type {
   AddBankImportNeverSentRowsRequest,
-  BankAccount,
   BankConnection,
   BankImportDecidedRow,
   BankImportDoubtfulCandidate,
@@ -18,14 +17,12 @@ import type {
   ConfirmBankImportLayoutProposalRequest,
   ErrorResponse,
   ResolveBankImportDoubtfulRowRequest,
-  SetBankAccountBalanceRequest,
 } from '@wisp/contracts';
 import {BANK_IMPORT_DROP_LIMITS} from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../data/bank-connection.data';
 import {API_URL} from '../fixtures';
-import {addDataPage} from '../parts/add-data-page';
-import {sidebar} from '../parts/sidebar';
+import {addDataPage, openStatementStep, reopenStatementStep} from '../parts/add-data-page';
 import {fulfillJson, holdRequests} from './api-mocks';
 import {boxOf} from './layout';
 
@@ -116,7 +113,6 @@ export type ImportApi = {
   proposals: Request[];
   corrections: Request[];
   confirms: ConfirmBankImportLayoutProposalRequest[];
-  rejects: string[];
   layouts: BankImportLayout[];
   removed: string[];
 };
@@ -128,7 +124,7 @@ export type UploadAnswer = ((route: Route, api: ImportApi) => Promise<void>) & {
 
 const FEW = 50;
 
-export function previewOf(summary: BankImportSummary = importSummary()): BankImportPreview {
+function previewOf(summary: BankImportSummary = importSummary()): BankImportPreview {
   const count = summary.accounts.length;
   const share = (total: number, index: number) =>
     Math.floor(total / count) + (index === 0 ? total % count : 0);
@@ -237,7 +233,6 @@ export async function mockFileImport(
     proposals: [],
     corrections: [],
     confirms: [],
-    rejects: [],
     layouts: [...layouts],
     removed: [],
   };
@@ -354,11 +349,6 @@ export async function mockFileImport(
     api.layouts = [layout, ...api.layouts];
     return fulfillJson<BankImportLayout>(route, layout, 201);
   });
-  await page.route(`${API_URL}/bank-imports/layout-proposals/*/reject`, (route) => {
-    const segments = new URL(route.request().url()).pathname.split('/');
-    api.rejects.push(segments[segments.length - 2]);
-    return route.fulfill({status: 204});
-  });
   await page.route(`${API_URL}/bank-imports/layouts`, (route) =>
     fulfillJson<BankImportLayout[]>(route, api.layouts),
   );
@@ -376,35 +366,6 @@ export async function mockFileImport(
     return route.fulfill({status: 204});
   });
   return api;
-}
-
-export async function mockSetBalance(
-  page: Page,
-  onSaved: (account: BankConnection['bankAccounts'][number]) => void,
-  hold?: Promise<void>,
-) {
-  const amounts: string[] = [];
-  await page.route(`${API_URL}/bank-connections/*/accounts/*/balance`, async (route) => {
-    const {amount} = route.request().postDataJSON() as SetBankAccountBalanceRequest;
-    amounts.push(amount);
-    const [accountId] = new URL(route.request().url()).pathname.split('/').slice(-2);
-    expect(route.request().method()).toBe('PUT');
-    expect(new URL(route.request().url()).pathname).toBe(
-      `/bank-connections/${IMPORTED_FILES.id}/accounts/${accountId}/balance`,
-    );
-    await hold;
-    const account = {
-      ...IMPORTED_FILES.bankAccounts[0],
-      id: accountId,
-      currentBalanceAmount: `${amount}000000`,
-      balanceUpdatedAt: '2026-11-12T00:00:00.000Z',
-      balanceSource: 'stated' as const,
-      balanceSourceDate: '2026-11-12',
-    };
-    onSaved(account);
-    await fulfillJson<BankAccount>(route, account);
-  });
-  return amounts;
 }
 
 export const created = (summary: BankImportSummary): UploadAnswer =>
@@ -438,14 +399,14 @@ export async function importFound(dialog: Locator) {
 export async function expectCurrencyInside(field: Locator, currency: string) {
   const suffix = field.locator('xpath=..').getByText(currency, {exact: true});
   await expect(suffix).toBeVisible();
-  await expect(field).toHaveAccessibleDescription(new RegExp(`^${currency} `));
-  const [box, suffixBox, paddingRight] = await Promise.all([
+  await expect(field).toHaveAccessibleName(new RegExp(` ${currency}$`));
+  const [frame, input, unit] = await Promise.all([
+    boxOf(field.locator('xpath=..')),
     boxOf(field),
     boxOf(suffix),
-    field.evaluate((element) => parseFloat(getComputedStyle(element).paddingRight)),
   ]);
-  expect(suffixBox.x + suffixBox.width).toBeLessThanOrEqual(box.x + box.width);
-  expect(box.x + box.width - paddingRight).toBeLessThanOrEqual(suffixBox.x);
+  expect(input.x + input.width).toBeLessThanOrEqual(unit.x);
+  expect(unit.x + unit.width).toBeLessThanOrEqual(frame.x + frame.width);
 }
 
 export async function holdUploads(page: Page, then?: (route: Route) => Promise<void>) {
@@ -484,18 +445,15 @@ export const proposed =
   };
 
 export async function openImport(page: Page) {
-  await sidebar(page).addData.click();
-  const {root: sheet, importStatements} = addDataPage(page);
-  await importStatements.click();
+  await openStatementStep(page);
+  const {root: sheet} = addDataPage(page);
   await pickAnotherBank(sheet);
   return sheet;
 }
 
 export async function reopenImport(page: Page) {
-  await sidebar(page).addData.click();
-  const {root, goesOn} = addDataPage(page);
-  await goesOn.click();
-  return root;
+  await reopenStatementStep(page);
+  return addDataPage(page).root;
 }
 
 export async function expectInsideViewport(page: Page, locator: ReturnType<Page['locator']>) {

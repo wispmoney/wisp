@@ -80,7 +80,7 @@ import {RecurringSnapshot} from './recurring-snapshot.entity';
 
 const REFUND = 'REFUND' satisfies BankTransactionCategory;
 // apps/api/docs/recurring-detection.md, "When the stored result is reused": any change to detection output or `toPayload` raises this version.
-export const RECURRING_DETECTION_RULES_VERSION = '20';
+export const RECURRING_DETECTION_RULES_VERSION = '21';
 const UPCOMING_COUNT = 3;
 const CHANGE_NOTES_FOLDED_AFTER = 32;
 const HISTORY_VERSION_SQL = `md5(concat_ws('|',
@@ -131,7 +131,7 @@ type Continuation = {
 };
 
 // JSON: has no bigint.
-const CENTS_FIELDS = ['usualMonthlyEquivalent', 'usualBaseAmount', 'paidMonthlyEquivalent'] as const;
+const CENTS_FIELDS = ['usualBaseAmount'] as const;
 type CentsField = (typeof CENTS_FIELDS)[number];
 type StoredSeries = Omit<UndatedRecurringSeries, CentsField> & {[field in CentsField]: string | null} & {
 	retail: boolean;
@@ -916,6 +916,7 @@ function listFor(
 	const isCounted = ({entry, hidden}: (typeof series)[number]) => !hidden && entry.status === 'ACTIVE';
 	const counted = series.filter(isCounted);
 	const monthlyTotal = sumCents(counted.map(({entry}) => entry.monthlyEquivalent ?? 0n));
+	const yearlyTotal = sumCents(counted.map(({entry}) => entry.yearlyEquivalent ?? 0n));
 	const inMonths = series.filter((one) => isCounted(one) || (one.cancellation && !one.hidden));
 	const months = new Map(
 		inMonths.map(({entry, cancellation}) => {
@@ -939,6 +940,7 @@ function listFor(
 			}),
 		),
 		monthlyTotal: formatCents(monthlyTotal),
+		yearlyTotal: formatCents(yearlyTotal),
 		unconvertedCount: counted.filter(({entry}) => entry.monthlyEquivalent === null).length,
 		thisMonth: monthTotals(asOf, [...months.values()]),
 		nextMonth: nextMonthTotal(asOf, [...nextMonths.values()]),
@@ -1082,6 +1084,7 @@ function toResponse(
 		typicalAmount: entry.typicalAmount,
 		latestAmount: entry.latestAmount,
 		monthlyEquivalent: entry.monthlyEquivalent === null ? null : formatCents(entry.monthlyEquivalent),
+		yearlyEquivalent: entry.yearlyEquivalent === null ? null : formatCents(entry.yearlyEquivalent),
 		amountRange: entry.amountRange,
 		recentPayments: entry.recentPayments,
 		transactionCount: entry.transactionIds.length,

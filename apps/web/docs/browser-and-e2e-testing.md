@@ -28,7 +28,7 @@ Playwright deals tests to the shards by count, in path order, and cuts a file on
 - After a change to the catalogue or a core part, run `npx playwright test test/catalogue/measurements.spec.ts --project=catalogue -g "320px"`, which checks both themes.
 - Test mode never queues currency conversion: after a reporting-currency change, "recalculating" holds until the next `bankData` call converts.
 - The stack has no push keys: Notifications tests use `withPushKey`. A spec mocking reads on a real-data page sets `serviceWorkers: 'block'`, or the offline shell answers some reads before `page.route`.
-- Run the full suite locally only for cross-cutting changes (`src/utils/api.ts`, `src/query-client.ts`, routing, auth, providers, shared layout or `src/components/ui`) or to reproduce a CI failure the logs do not explain.
+- Run the full suite locally only for cross-cutting changes (`src/utils/api.ts`, `src/query-client.ts`, routing, auth, providers or shared layout) or to reproduce a CI failure the logs do not explain.
 
 ## Local runs and shared servers
 
@@ -53,7 +53,7 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 ## Fixtures and RED runs
 
 - Neither runner typechecks: a fixture field the client type lacks (`satisfies <Type>`) fails only `npm run typecheck`. Add the type field first.
-- `test/` is compiled with `tsconfig.app.json` (`lib: ES2020`). Test code must fit that `lib`, not just the installed Node.
+- `test/` is compiled with `tsconfig.test.json` (`lib: ES2020`). Test code must fit that `lib`, not just the installed Node.
 - Prove RED in a separate worktree checked out at origin/main, with only the new or changed spec copied in; a spec that passes there is not testing the change. Order assertions so the one specific to the change fails first.
 
 ## Route mocks
@@ -81,14 +81,15 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 
 ## Dialogs, drawers and phone layouts
 
-- Dialog open state that should close on Back lives in a search param on the host route. Close by stepping back to the entry the dialog opened from, as `useBankTransactionInspector` (`src/hooks/use-bank-transaction-inspector.ts`) does, replacing it only for a deep link. Test: open, Escape, then `page.goBack()` must leave the page.
+- Dialog open state that should close on Back lives in a search param on the host route. Close by stepping back to the entry the dialog opened from, as `useDetailsSteps` (`src/hooks/use-details.ts`) does, replacing it only for a deep link. Test: open, Escape, then `page.goBack()` must leave the page.
+- Back without an address: `src/hooks/use-back-steps.ts`.
 - Constrain a dialog's inner `ScrollArea` with a definite content height or the `min-h-0` grid in `docs/frontend-conventions.md`; an unconstrained viewport grows off screen. Test real mouse-wheel scrolling and Chromium touch swipes (`Input.dispatchTouchEvent`, moves a frame apart); `scrollIntoViewIfNeeded()` is programmatic and passes on a broken dialog.
-- `test/e2e/settings/dialog-focus.spec.ts` dismisses every confirmation in Settings with Escape and Cancel; extend that loop for a new one.
+- `test/e2e/settings/dialog-focus.spec.ts` dismisses every confirmation in Settings with Escape and with Close or Cancel; extend that loop for a new one.
 - A closing sheet keeps its content until it has moved away. Test what a Settings form must forget (a password, a secret) with Back and Forward during that movement, and a save that fails during it, as `test/e2e/settings/forms.spec.ts` does.
-- Notices cover controls near the bottom of the window, above the dock below 1000px: press Enter or centre the control first. `locator.click()`, `fill()` and `toBeInViewport()` pass even when another layer would take a real tap; prove a tap lands with `page.touchscreen.tap` or `page.mouse.click` on the box centre.
+- Notices cover controls near the bottom, above the dock or an open layer below 1000px: press Enter or centre the control first. `locator.click()`, `fill()` and `toBeInViewport()` pass even when another layer would take a real tap; prove a tap lands with `page.touchscreen.tap` or `page.mouse.click` on the box centre.
 - Check stays-in-place at phone width when the measured part, or anything beside or above it, sizes per phone (`max-sm:`, `pointer-coarse:`).
 - Phone screenshots are viewport shots: `fullPage` paints the dock mid-list.
-- Wait out open animations with `animationsSettled` (`test/utils/layout.ts`) before screenshots or measuring; a mid-fade dialog looks transparent. Check the computed `backgroundColor`/`opacity` at rest before changing styles.
+- Wait out open animations with `animationsSettled` (`test/utils/layout.ts`) before screenshots or measuring; a mid-fade dialog looks transparent. `boxOf` waits by itself for a page that slides in: Playwright scrolls to an element that still moves when a test taps or clicks it, so a place measured before that press would be wrong. Check the computed `backgroundColor`/`opacity` at rest before changing styles.
 - Theme: set it with `storeTheme` and assert the rendered theme with `expectTheme` (`test/utils/layout.ts`); ESLint rejects an emulated scheme, a hand-written `vite-ui-theme` write or an edit of the page's theme class outside the theme's own specs. Change an open page's theme in Settings.
 - The Transactions filters are drafts until **Show N transactions** applies them; Escape leaves without applying. `filterPanel(page).open(...)` and `.close()` in `test/parts/filter-panel.ts` open a filter and apply the drafts on either layout.
 
@@ -121,9 +122,7 @@ Every iPhone browser is WebKit, so `playwright.config.ts` runs the specs a secon
 ## Visual checks that pass when they should not
 
 - `toBeVisible()` passes for `sr-only` content. Assert geometry and a real Tab/Enter path for anything revealed on focus.
-- Tailwind `outline-hidden` sets `--tw-outline-style: none`. Overriding only outline width or colour (for example on the Recharts surface in `src/components/ui/chart.tsx`) shows nothing; add `outline-solid` locally and check the computed style.
-- Select Recharts 3 axis labels by `.recharts-cartesian-axis-tick-value`; tick-group selectors match nothing.
-- A plain block `Card` ignores `gap-*` unless its caller makes it a grid or flex container.
+- Tailwind `outline-hidden` sets `--tw-outline-style: none`. Overriding only outline width or colour shows nothing; add `outline-solid` locally and check the computed style.
 - For colour contracts, compare the element's computed colour with `themeColour` (`test/utils/panel-chart.ts`), never hard-coded RGB.
 
 ## URL-backed search limits

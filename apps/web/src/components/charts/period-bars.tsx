@@ -4,12 +4,13 @@ import {DataTable} from '@/components/core/data-table';
 import {Layer} from '@/components/core/layer';
 import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
+import {spokenAmount} from '@/utils/hidden-amounts';
 import {centsMoney} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
 import {barLabels} from './bar-labels';
 import {Bar} from './bar-marks';
-import {barPlaces} from './bar-shapes';
+import {barPlacer} from './bar-shapes';
 import {BarsFrame} from './bars-frame';
 import type {ChartLink} from './chart-link';
 import {ChartPin} from './chart-pin';
@@ -24,6 +25,7 @@ import {
   isKnown,
   nameOf,
   stateOf,
+  valuesBySeries,
   wordsOf,
 } from './period-bar';
 import {ChartRoom, GridLines, MissingPattern, PlotFrame} from './plot-frame';
@@ -37,7 +39,7 @@ type PeriodBarsProps = Omit<ReadingAreaProps, 'valueText' | 'description' | 'onO
   BarsLook & {
     bars: PeriodBar[] | undefined;
     onPoint?: ReadingAreaProps['onPoint'];
-    onTable?: () => void;
+    tableInHeading?: boolean;
   };
 
 const BAR_TOP = 8;
@@ -51,7 +53,7 @@ export function PeriodBars({
   linkLabel,
   by,
   onPoint,
-  onTable,
+  tableInHeading = false,
   ...reading
 }: PeriodBarsProps) {
   const [tableOpen, setTableOpen] = useState(false);
@@ -70,7 +72,6 @@ export function PeriodBars({
       : valueScale(reached, {top: BAR_TOP, smallest: currency === null ? 1 : 100});
   const look = {series, usual, beside, currency, linkLabel, by};
   const openTable: MouseEventHandler<HTMLButtonElement> = (event) => {
-    if (onTable) return onTable();
     setOpener(event.currentTarget);
     setTableOpen(true);
   };
@@ -82,6 +83,7 @@ export function PeriodBars({
         at={shown}
         isLoading={!bars}
         linkRef={link}
+        tableInHeading={tableInHeading}
         onTable={bars && bars.length > 0 ? openTable : undefined}
       >
         {bars ? (
@@ -115,7 +117,7 @@ export function PeriodBars({
           <ChartRoom />
         )}
       </BarsFrame>
-      {bars && !onTable && (
+      {bars && !tableInHeading && (
         <Layer
           open={tableOpen}
           title={PERIODS[by].title}
@@ -140,10 +142,11 @@ function spokenBar(
 ) {
   if (!isKnown(bar)) return `${bar.name}, no data`;
   const compared = usual && usual.cents !== null;
+  const spoken = (words: string) => (figures.currency === null ? words : spokenAmount(words));
   return [
     nameOf(bar),
-    ...figuresOf(bar, figures).map(({label, words}) => `${label} ${words}`),
-    ...(compared ? [`${usual.label} ${wordsOf(usual.cents!, figures.currency)}`] : []),
+    ...figuresOf(bar, figures).map(({label, words}) => `${label} ${spoken(words)}`),
+    ...(compared ? [`${usual.label} ${spoken(wordsOf(usual.cents!, figures.currency))}`] : []),
   ].join(', ');
 }
 
@@ -174,12 +177,15 @@ function BarsPlot({
     height,
     places: labels,
   } = useRowPlaces(row, bars.map(({tick}) => tick).join('|'), barLabels);
-  const tickAt = (at: number) => bars[labels[at]?.index]?.tick;
+  const tickAt = (at: number) => {
+    const label = labels[at];
+    return label && bars[label.index]?.tick;
+  };
   const isNamed = (at: number) =>
-    at >= 0 && !(namesOnce && [tickAt(at - 1), bars[shown]?.tick].includes(tickAt(at)));
+    !(namesOnce && [tickAt(at - 1), bars[shown]?.tick].includes(tickAt(at)));
   const down = (cents: number) => (y(cents) / PLOT_HEIGHT) * height;
-  const [top, bottom] = [down(ticks[ticks.length - 1]), down(ticks[0])];
-  const places = barPlaces(width, bars.length, series.length);
+  const [top, bottom] = [down(Math.max(...ticks)), down(Math.min(...ticks))];
+  const placeOf = barPlacer(width, bars.length, series.length);
   const slot = width / Math.max(1, bars.length);
   const hatch = `url(#${ids}-hatch)`;
   const line = usual && usual.cents !== null ? down(usual.cents) : null;
@@ -205,13 +211,13 @@ function BarsPlot({
         )}
         {bars.map((bar, index) =>
           isKnown(bar) ? (
-            bar.values.map((cents, i) => (
+            valuesBySeries(bar, series).map(({series: one, value: cents}, i) => (
               <Bar
-                key={`${bar.key}-${series[i].tone}`}
-                series={series[i]}
+                key={`${bar.key}-${one.tone}`}
+                series={one}
                 state={bar.state}
                 isChosen={index === shown}
-                place={places[index][i]}
+                place={placeOf(index, i)}
                 base={down(0)}
                 end={down(cents)}
               />
@@ -251,7 +257,8 @@ function BarsPlot({
       >
         {bars.map(({key, tick}, index) => {
           const at = labels.findIndex((label) => label.index === index);
-          const placed = isNamed(at) && !covers(labels[at]) ? labels[at] : undefined;
+          const label = labels[at];
+          const placed = label && isNamed(at) && !covers(label) ? label : undefined;
           return (
             <span
               key={key}
@@ -306,6 +313,9 @@ const STEPS_COLOUR = 'var(--color-ink)';
 const stepsPath = (tops: readonly number[], slot: number) =>
   tops.map((top, index) => `${index === 0 ? 'M0 ' : 'V'}${top} H${slot * (index + 1)}`).join(' ');
 
+const newestFirst = <Row,>(bars: PeriodBar[], rowOf: (bar: PeriodBar, at: number) => Row) =>
+  bars.map(rowOf).reverse();
+
 export function BarsTable({
   caption,
   by,
@@ -326,14 +336,12 @@ export function BarsTable({
         label={caption}
         names='short'
         head={[PERIODS[by].name, ...[...series, ...beside].map(({label}) => label)]}
-        rows={bars.map((bar, at) => ({
+        rows={newestFirst(bars, (bar, at) => ({
           key: bar.key,
           cells: [
             <DetailedName key='name' name={bar.tick} detail={stateOf(bar)} />,
             ...(isKnown(bar)
-              ? [...bar.values, ...beside.map(({values}) => values[at])].map((value) =>
-                  wordsOf(value, null),
-                )
+              ? figuresOf(bar, {series, beside, at, currency}).map(({words}) => words)
               : ['No data']),
           ],
         }))}
@@ -357,7 +365,7 @@ export function BarsTable({
       columns={[...series.map(({label}) => label), ...(isCounted ? ['Transactions'] : [])]}
       longest={longestOf([money(0), usualText ?? '', ...texts].map((text) => ({text})))}
       rows={[
-        ...bars.map((bar) => ({
+        ...newestFirst(bars, (bar) => ({
           key: bar.key,
           name: bar.name,
           detail: stateOf(bar),

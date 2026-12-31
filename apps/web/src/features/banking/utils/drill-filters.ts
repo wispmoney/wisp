@@ -11,14 +11,14 @@ import {
 export const CASH_FLOW_LABELS: Record<BankTransactionCashFlowFilterValue, string> = {
   SPENDING: 'Spending',
   INCOME: 'Income',
-  INTERNAL: 'Internal movements',
+  INTERNAL: 'Own transfers and exchanges',
   CURRENCY_EXCHANGE: 'Currency exchange',
   OWN_TRANSFER: 'Own transfer',
   LEFT_OUT: 'Left out of totals',
 };
 
 export const CATEGORY_STATUS_LABELS: Record<BankTransactionCategoryStatusFilterValue, string> = {
-  FAILED: 'Categorization failed',
+  FAILED: "Couldn't be categorized",
   CATEGORIZING: 'Categorizing',
 };
 

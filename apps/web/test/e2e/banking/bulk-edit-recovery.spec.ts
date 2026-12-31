@@ -22,10 +22,12 @@ import {
 } from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {
+  allOf,
   animationsSettled,
   atDoubleText,
   atLargeText,
   boxOf,
+  isLineAbove,
   layoutShifts,
   textFits,
 } from '../../utils/layout';
@@ -46,8 +48,8 @@ test.use({serviceWorkers: 'block'});
 const PHONE = {viewport: {width: 390, height: 844}, hasTouch: true};
 const DESKTOP = {viewport: {width: 1280, height: 900}, hasTouch: false};
 
-const CHECK_AGAIN = "Couldn't confirm · Check again";
-const UNCONFIRMED = "Can't reach Wisp to check whether the change was saved.";
+const CHECK_AGAIN = 'Check again';
+const UNCONFIRMED = "Couldn't confirm the change was saved.";
 
 type Bulk = ReturnType<typeof bulkEditing>;
 
@@ -152,7 +154,7 @@ for (const {device, use} of [
         await expect(bulk.sheet).toHaveCount(0);
 
         const places = async () =>
-          Promise.all([bulk.bar, ...(await bulk.actions.all())].map(boxOf));
+          Promise.all([bulk.bar, ...(await allOf(bulk.actions))].map(boxOf));
         const before = await places();
         await readListAgain(page);
         await expect(transactionList(page).rows).toHaveCount(change.staying);
@@ -292,7 +294,7 @@ test.describe('when the connection drops', () => {
 test.describe('failures', () => {
   test.use(DESKTOP);
 
-  test('a refused bulk edit says so once on its button, which stays in place, and Try again saves it', async ({
+  test('a refused bulk edit says so once above its button, which stays in place, and Try again saves it', async ({
     page,
     bankData,
   }) => {
@@ -301,10 +303,11 @@ test.describe('failures', () => {
     await animationsSettled(bulk.sheet);
     const before = await boxOf(bulk.save);
     await bulk.save.click();
-    await expect(bulk.save).toHaveAccessibleName("Couldn't save · Try again");
+    await expect(bulk.save).toHaveAccessibleName('Try again');
     await expect(messages(page)).toHaveText("Couldn't save the change. Nothing was changed.");
     expect(await countAfterToasts(page, messages(page))).toBe(1);
     expect(layoutShifts(before, await boxOf(bulk.save))).toEqual([]);
+    expect(await isLineAbove(messages(page), bulk.save)).toBe(true);
     await bulk.save.click();
     await expect(notice(page).root).toContainText(CATEGORY.saved);
   });
@@ -329,7 +332,7 @@ test.describe('failures', () => {
         await page.context().setOffline(false);
         await expect(bulk.save).toHaveAccessibleName('Update 2 transactions');
         await bulk.save.click();
-        await expect(bulk.save).toHaveAccessibleName("Couldn't save · Try again");
+        await expect(bulk.save).toHaveAccessibleName('Try again');
         expect(layoutShifts(before, await boxOf(bulk.save))).toEqual([]);
       });
     });
@@ -340,7 +343,7 @@ test.describe('failures', () => {
   }) => {
     await page.setViewportSize({width: 320, height: 700});
     const bulk = await chooseForTwo(page, bankData, TAG);
-    const actionPlaces = async () => Promise.all((await bulk.actions.all()).map(boxOf));
+    const actionPlaces = async () => Promise.all((await allOf(bulk.actions)).map(boxOf));
     await bulk.closeSheet();
     const places = await actionPlaces();
     const all = await boxOf(bulk.all);
@@ -359,6 +362,9 @@ test.describe('failures', () => {
       await expect(bulk.category).toBeDisabled();
       await expect(bulk.totals).toBeDisabled();
       await expect(bulk.cancel).toBeDisabled();
+      await page.goBack();
+      await nextFrames(page);
+      await expect(bulk.state).toHaveAccessibleName('Saving…');
     } finally {
       release();
     }
@@ -384,7 +390,7 @@ test.describe('failures', () => {
       release();
     }
     await expect(messages(page)).toHaveText(
-      "Couldn't confirm whether the change was saved. Check it before you try again.",
+      "Couldn't confirm the change was saved. Check it before you try again.",
     );
     expect(await countAfterToasts(page, messages(page))).toBe(1);
   });
@@ -444,7 +450,7 @@ test.describe('failures', () => {
     await page.getByRole('link', {name: 'Home', exact: true}).click();
     await expect(transactionList(page).title).toHaveCount(0);
     await expect(messages(page)).toHaveText(
-      "Couldn't confirm whether the change was saved. Check it before you try again.",
+      "Couldn't confirm the change was saved. Check it before you try again.",
     );
     expect(await countAfterToasts(page, messages(page))).toBe(1);
   });

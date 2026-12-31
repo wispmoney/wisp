@@ -120,7 +120,7 @@ for (const width of [390, 1280]) {
       await expect(row(page, ENERGY)).toHaveCount(0);
       await expect(doneThisMonth(page)).toHaveText('Paid in October€14.99');
       await expect(row(page, STREAMING).first().getByRole('button').first()).toBeFocused();
-      await expect(toasts(page)).toContainText(`${ENERGY} is marked as cancelled.`);
+      await expect(toasts(page)).toContainText(`${ENERGY} is marked as cancelled`);
       await toasts(page).getByRole('button', {name: 'Undo'}).click();
       await expect(row(late, ENERGY)).toBeVisible();
 
@@ -220,13 +220,9 @@ for (const width of [390, 1280]) {
       await page.goto('/upcoming');
       const taken = section(page, 'Paid after you cancelled');
       await expect(row(taken, STREAMING)).toContainText('Paid 3 Oct');
-      await page.getByRole('tab', {name: 'Income'}).click();
-      const bills = page.getByRole('tab', {name: 'Bills'});
-      await expect(bills).toHaveAccessibleName(/1 paid after you cancelled/);
-      await bills.click();
       await taken.getByRole('button', {name: 'It goes on after all'}).click();
       await expect(taken).toBeHidden();
-      await expect(toasts(page)).toContainText(`${STREAMING} is no longer marked as cancelled.`);
+      await expect(toasts(page)).toContainText(`${STREAMING} is no longer marked as cancelled`);
     });
   });
 }

@@ -12,6 +12,7 @@ import {
   transactionsMenu,
 } from '../../fixtures';
 import {
+  allOf,
   animationsSettled,
   atLargeText,
   boxOf,
@@ -194,16 +195,16 @@ async function tapLeavingFocus(button: Locator) {
   await button.dispatchEvent('click');
 }
 
-test('on a touch phone, Clear search and filters empties the search even when the tap leaves focus in the field', async ({
+test('on a touch phone, Clear search empties the search even when the tap leaves focus in the field', async ({
   page,
   bankData,
 }) => {
   await openHistory(page, bankData);
-  const {search, clearSearchAndFilters, rows} = transactionList(page);
+  const {search, clearSearch, rows} = transactionList(page);
   await search.tap();
   await page.keyboard.type('bakery');
   await expect(page).toHaveURL(/search=bakery/);
-  await tapLeavingFocus(clearSearchAndFilters);
+  await tapLeavingFocus(clearSearch);
   await expect(search).toHaveValue('');
   await expect(page).not.toHaveURL(/search=/);
   await expect(rows).toHaveCount(50);
@@ -225,7 +226,7 @@ test('on a touch phone, Filters opens over a typed search even when the tap leav
   await expect(page).toHaveURL(/search=Shop/);
 });
 
-test('More lists Sort by with the order in force, Select transactions, Export this view, Categories and Tags as 44px items', async ({
+test('More lists Sort by with the order in force, Select transactions, Export this view and Tags as 44px items', async ({
   page,
   bankData,
 }) => {
@@ -237,11 +238,10 @@ test('More lists Sort by with the order in force, Select transactions, Export th
     'Sort byNewest first',
     'Select transactions',
     'Export this view',
-    'Categories',
     'Tags',
   ]);
   await animationsSettled(menu);
-  for (const item of await items.all())
+  for (const item of await allOf(items))
     expect((await boxOf(item)).height).toBeGreaterThanOrEqual(44);
   await expectNoHorizontalOverflow(page);
   await select.tap();

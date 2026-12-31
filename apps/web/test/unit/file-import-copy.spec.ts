@@ -8,7 +8,7 @@ import {
   removeDescription,
   summaryLine,
 } from '../../src/features/file-import/utils/import-format';
-import {mappingFacts} from '../../src/features/file-import/utils/layout-mapping';
+import {mappingFacts, previewCopy} from '../../src/features/file-import/utils/layout-mapping';
 import {
   type ShownFailure,
   describeRefusal,
@@ -32,11 +32,27 @@ const said = (
   {mapper = false, kept = null}: {mapper?: boolean; kept?: 'files' | 'names' | null} = {},
 ) => problemWords(describeRefusal(refusal(fields), {mapper}) as ShownFailure, names, kept);
 
+test('the line above the rows of a file says whether they are all of them', () => {
+  expect(
+    [
+      {rowCount: 1, first: 1, last: 0},
+      {rowCount: 2, first: 2, last: 0},
+      {rowCount: 7, first: 5, last: 2},
+      {rowCount: 1211, first: 5, last: 2},
+    ].map(previewCopy),
+  ).toEqual([
+    'The only transaction in your file, as it would be imported.',
+    'Both transactions in your file, as they would be imported.',
+    'All 7 transactions in your file, as they would be imported.',
+    'The first 5 and last 2 transactions in your file, as they would be imported.',
+  ]);
+});
+
 test('a refusal names its file, says what became of every file and what is still there', () => {
   const april = 'statement-april.xml';
   const march = 'statement-march.xml';
   expect(said({file: 1}, [april])).toEqual({
-    title: "This file couldn't be read",
+    title: "Couldn't read this file",
     file: april,
     count: 1,
     text: 'It may be incomplete or protected with a password. Download it again from your bank. Nothing was imported.',
@@ -55,7 +71,7 @@ test('a refusal names its file, says what became of every file and what is still
   });
   expect(said({code: 'import_busy'}, [april, march], {kept: 'names'})).toMatchObject({
     title: 'Wisp is busy right now',
-    text: 'Try again in a moment. Nothing was imported. The account names are still here.',
+    text: 'Try again in a moment. Nothing was imported.',
   });
   expect(said({code: 'drop_too_large'}, [april, march])).toMatchObject({
     title: 'These files are too large together',
@@ -68,8 +84,8 @@ test('a refusal names its file, says what became of every file and what is still
     text: 'One import can hold 20 files. Import them in smaller batches. Nothing was imported.',
   });
   expect(said({code: 'too_many_files', file: 1}, ['statements.zip'])).toMatchObject({
-    title: 'This archive holds too many statements',
-    text: 'One archive can hold 500 statements. Split it into smaller archives. Nothing was imported.',
+    title: 'This zip file holds too many statements',
+    text: 'One zip file can hold 500 statements. Split it into smaller ones. Nothing was imported.',
   });
 });
 
@@ -78,15 +94,15 @@ test('a lost connection says what is still chosen, and whether the import may ha
   const lost = {kind: 'failed', error: new NetworkError(), toasted: false} as const;
   expect(problemWords(lost, ['a.csv'], 'files')).toMatchObject({
     title: "Couldn't import this file",
-    text: 'The connection was lost. Nothing was imported. Your file is still chosen. Try again in a moment.',
+    text: 'The connection was lost. Your file is still chosen. Try again in a moment.',
   });
   expect(problemWords(lost, ['a.csv', 'b.csv'], 'names')).toMatchObject({
     title: "Couldn't import these files",
-    text: 'The connection was lost. The account names are still here. Try again in a moment.',
+    text: 'The connection was lost. Try again in a moment.',
   });
   expect(problemWords({...lost, mayHaveArrived: true}, ['a.csv'], 'names')).toMatchObject({
     title: 'The connection was lost',
-    text: 'The import may have gone through. The account names are still here. Try again to find out.',
+    text: 'The import may have gone through. Try again to find out.',
   });
   const broken = {
     kind: 'failed',
@@ -94,7 +110,7 @@ test('a lost connection says what is still chosen, and whether the import may ha
     toasted: false,
   } as const;
   expect(problemWords(broken, ['a.csv'], 'files').text).toBe(
-    'Something went wrong while reading this file. Nothing was imported. Your file is still chosen. Try again in a moment.',
+    'Your file is still chosen. Try again in a moment.',
   );
 });
 
@@ -106,7 +122,7 @@ test('a table in no layout Wisp knows is offered to have its columns worked out,
     {mapFile: 2},
   );
   expect(said({code: 'layout_unknown', file: 1}, ['export.csv'], on)).toMatchObject({
-    title: "This file's layout isn't known yet",
+    title: 'This file is new to Wisp',
     text: `Wisp can still work out the columns. ${sends} Nothing was imported.`,
   });
   expect(
@@ -211,22 +227,25 @@ test("a server error shows the import route is there only when the API's own err
     expect(isApiServerError(status, body), `${status} ${JSON.stringify(body)}`).toBe(fromApi);
 });
 
-test('the date range names the year once when both dates share it', () => {
-  expect(formatDateRange('2026-05-01', '2026-10-30')).toBe('1 May – 30 Oct 2026');
-  expect(formatDateRange('2025-12-01', '2026-01-31')).toBe('1 Dec 2025 – 31 Jan 2026');
-  expect(formatDateRange('2026-05-01', '2026-05-01')).toBe('1 May 2026');
-  expect(formatDateRange(null, null)).toBeNull();
+test('the date range names a month or year only once, and no year for days in this year', () => {
+  const today = '2026-11-12';
+  expect(formatDateRange('2026-06-01', '2026-06-30', today)).toBe('1 – 30 Jun');
+  expect(formatDateRange('2026-05-01', '2026-10-30', today)).toBe('1 May – 30 Oct');
+  expect(formatDateRange('2025-05-01', '2025-10-30', today)).toBe('1 May – 30 Oct 2025');
+  expect(formatDateRange('2025-12-01', '2026-01-31', today)).toBe('1 Dec 2025 – 31 Jan 2026');
+  expect(formatDateRange('2026-05-01', '2026-05-01', today)).toBe('1 May');
+  expect(formatDateRange(null, null, today)).toBeNull();
 });
 
 test('removing an import says how many transactions go', () => {
   expect(removeDescription({rowsAdded: 212}, {intoSyncedAccount: true})).toBe(
-    'This removes the 212 transactions it added, and any changes you made to them. Any that bank sync has picked up since then are kept.',
+    "This deletes the 212 transactions it added, and any changes you made to them. Any that bank sync has picked up since then are kept. This can't be undone.",
   );
   expect(removeDescription({rowsAdded: 1}, {intoSyncedAccount: false})).toBe(
-    'This removes the transaction it added, and any changes you made to it.',
+    "This deletes the transaction it added, and any changes you made to it. This can't be undone.",
   );
   expect(removeDescription({rowsAdded: 0}, {intoSyncedAccount: true})).toBe(
-    'It added no transactions, so none are removed.',
+    "It added no transactions, so none are deleted. This can't be undone.",
   );
 });
 
@@ -290,7 +309,7 @@ test('a proposed layout in words names the rows a payer or payee column is read 
     }),
   ).toEqual([
     ['Date', 'Column 1'],
-    ['Amount', 'Column 2 · negative for money out'],
+    ['Amount', 'Column 2\u00a0· negative for money out'],
     ['Name on money in', 'Column 3'],
     ['Name on money out', 'Column 5'],
     ['Their account', 'Column 6'],
@@ -309,7 +328,7 @@ test('a proposed layout in words says when positive amounts are money out', () =
       dateFormat: 'YYYY-MM-DD',
     }),
   ).toEqual([
-    ['Amount', 'Column 7 "Belopp" · positive for money out'],
+    ['Amount', 'Column 7 "Belopp"\u00a0· positive for money out'],
     ['Dates', 'Written YYYY-MM-DD'],
   ]);
 });

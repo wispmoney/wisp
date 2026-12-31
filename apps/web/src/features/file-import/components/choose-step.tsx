@@ -6,10 +6,17 @@ import {Button} from '@/components/core/button';
 import {DropArea} from '@/components/core/drop-area';
 import {StepPanel} from '@/components/core/step-panel';
 import {useWide} from '@/components/core/use-wide';
+import {countLabel} from '@/utils/count-label';
+import {dotted} from '@/utils/dotted';
+import {onlyItem} from '@/utils/only-item';
 
-import {formatFileSize, plural, readingWords} from '../utils/import-format';
+import {useComputerLink} from '../api/use-computer-link';
+import {isOnlyOnWebsite} from '../utils/export-ways';
+import {formatFileSize, readingWords} from '../utils/import-format';
+import type {ImportStep} from '../utils/import-step';
 import {type PickedBankId, pickedBank} from '../utils/picked-bank';
 import {type RefusalCode, type ShownFailure} from '../utils/refusal-copy';
+import {ComputerLinkFirst, QuietComputerLink} from './computer-link';
 import {useCanDropFiles} from './drop-files';
 import {ExportSteps, FileHints} from './export-steps';
 import {FileList, FileName} from './file-choice';
@@ -19,7 +26,6 @@ import {ImportProblem} from './import-failure';
 import {ImportFrame} from './import-frame';
 import {SupportedFiles} from './supported-files';
 import {useFileChoice} from './use-file-choice';
-import {type ImportStep} from './use-file-import';
 
 const KEPT = 'Wisp saves the transactions, not the file.';
 const NAMES_THE_FILES: readonly RefusalCode[] = ['unsupported_format', 'layout_limit_reached'];
@@ -34,13 +40,15 @@ type Refused = Extract<ShownFailure, {kind: 'refused'}>;
 const namesTheFiles = (failure: ShownFailure | null | undefined) =>
   failure?.kind === 'refused' && NAMES_THE_FILES.includes(failure.code);
 
-const ReadTitle = ({files}: {files: readonly File[]}) =>
-  files.length === 1 ? <FileName name={files[0].name} /> : plural(files.length, 'file');
+function ReadTitle({files}: {files: readonly File[]}) {
+  const only = onlyItem(files);
+  return only ? <FileName name={only.name} /> : countLabel(files.length, 'file');
+}
 
-const readHint = (files: readonly File[]) =>
-  files.length === 1
-    ? `${readingWords(files)} · ${formatFileSize(files[0].size)}`
-    : readingWords(files);
+function readHint(files: readonly File[]) {
+  const only = onlyItem(files);
+  return only ? dotted([formatFileSize(only.size), readingWords(files)]) : readingWords(files);
+}
 
 function titleOf(bankId: PickedBankId) {
   const bank = pickedBank(bankId);
@@ -51,6 +59,8 @@ function titleOf(bankId: PickedBankId) {
 export function ChooseStep({
   step,
   bankId,
+  hidesFileTypes,
+  onHidesFileTypes,
   onChangeBank,
   onFiles,
   onFolderUnread,
@@ -59,6 +69,8 @@ export function ChooseStep({
 }: {
   step: Extract<ImportStep, {kind: 'choose' | 'reading'}>;
   bankId: PickedBankId;
+  hidesFileTypes: boolean;
+  onHidesFileTypes: (hides: boolean) => void;
   onChangeBank?: () => void;
   onFiles: (files: File[]) => void;
   onFolderUnread: () => void;
@@ -72,12 +84,16 @@ export function ChooseStep({
   const reads = readingWords(step.files);
   const wide = useWide();
   const canDrop = useCanDropFiles();
+  const computerLink = useComputerLink(bankId);
+  const takeFiles = (chosen: File[]) => {
+    computerLink.clearFailure();
+    onFiles(chosen);
+  };
   const {input, browse, over, dropTarget} = useFileChoice({
-    onFiles: (chosen) => !isReading && onFiles(chosen),
+    onFiles: (chosen) => !isReading && takeFiles(chosen),
     onFolderUnread,
   });
   const [opened, setOpened] = useState<boolean>();
-  const fold = {shown: opened ?? namesTheFiles(failure), onShownChange: setOpened};
   const bank = pickedBank(bankId);
   const dropHint = canDrop ? 'Drop here or browse' : undefined;
   const read = step.files === files ? 'again' : 'other';
@@ -99,7 +115,7 @@ export function ChooseStep({
           bankId={bankId}
           running={running}
           reads={reads}
-          onAgain={() => onFiles(files)}
+          onAgain={() => takeFiles(files)}
           onOther={browse}
           onMapColumns={onMapColumns}
           onTellUs={onTellUs}
@@ -115,7 +131,7 @@ export function ChooseStep({
       waiting={waiting}
       actions={
         <>
-          <Button {...readAction('again', running, reads)} onClick={() => onFiles(files)}>
+          <Button {...readAction('again', running, reads)} onClick={() => takeFiles(files)}>
             Import
           </Button>
           <ChooseAnother asText {...readAction('other', running, reads)} onClick={browse} />
@@ -126,6 +142,14 @@ export function ChooseStep({
     </StepPanel>
   );
   const panel = problem || chosen;
+  const isAlone = !bankId && (wide || !panel);
+  const fold = {
+    shown: opened ?? (!hidesFileTypes && (isAlone || namesTheFiles(failure))),
+    onShownChange: (next: boolean) => {
+      setOpened(next);
+      onHidesFileTypes(!next);
+    },
+  };
   const area = (wide || canDrop) && (
     <>
       <DropArea
@@ -135,9 +159,20 @@ export function ChooseStep({
         over={over}
         onClick={browse}
       />
-      <div className='pt-3 font-text text-detail text-balance text-ink-quiet'>{KEPT}</div>
+      <div className='pt-3 font-text text-detail text-pretty text-ink-quiet'>{KEPT}</div>
     </>
   );
+
+  const isOnPhone = !wide && !canDrop;
+  const linkLeads = isOnPhone && isOnlyOnWebsite(bank);
+  const kept = isReading ? (
+    <span className='flex max-w-full justify-center'>
+      <FileWords files={step.files} />
+    </span>
+  ) : (
+    KEPT
+  );
+  const chooseFile = {busy: isReading, busyLabel: reads, onClick: browse};
 
   const chosenFiles = isReading && <ChosenFiles isApart files={step.files} />;
 
@@ -145,7 +180,7 @@ export function ChooseStep({
     <ImportFrame
       setupStep={2}
       title={titleOf(bankId)}
-      art={<ImportBankMark large bank={bank} />}
+      art={<ImportBankMark size='way' bank={bank} />}
       side={
         (panel || area) && (
           <div {...dropTarget}>
@@ -161,15 +196,28 @@ export function ChooseStep({
         <>
           {input}
           {step.kind === 'choose' && step.lost && (
-            <p role='status' className='pb-4 font-text text-copy text-balance text-ink-soft'>
+            <p role='status' className='pb-4 font-text text-copy text-pretty text-ink-soft'>
               Choose your file again. The page reloaded, and chosen files aren&apos;t kept.
             </p>
           )}
           {panel && !wide ? (
-            <SupportedFiles fold={fold} />
+            <>
+              <SupportedFiles fold={fold} />
+              {problem && bankId && isOnPhone && <QuietComputerLink link={computerLink} />}
+            </>
           ) : (
             <>
-              {bankId ? <ExportSteps bank={bank} fold={fold} /> : <FileHints fold={fold} />}
+              {bankId ? (
+                <ExportSteps
+                  bank={bank}
+                  fold={fold}
+                  computerLink={
+                    isOnPhone && !linkLeads && <QuietComputerLink link={computerLink} />
+                  }
+                />
+              ) : (
+                <FileHints fold={fold} />
+              )}
               {bankId && onChangeBank && (
                 <div className='flex border-t border-rule'>
                   <Button variant='text' locked={isReading} onClick={onChangeBank}>
@@ -184,16 +232,22 @@ export function ChooseStep({
       }
       foot={
         !panel &&
-        !area && (
+        !area &&
+        (linkLeads && bankId ? (
+          <ComputerLinkFirst
+            link={computerLink}
+            locked={isReading}
+            line={kept}
+            chooseFile={chooseFile}
+          />
+        ) : (
           <>
             <div className='flex max-w-full justify-center text-center font-text text-detail text-balance text-ink-quiet'>
-              {isReading ? <FileWords files={step.files} /> : KEPT}
+              {kept}
             </div>
-            <Button busy={isReading} busyLabel={reads} onClick={browse}>
-              Choose file
-            </Button>
+            <Button {...chooseFile}>Choose file</Button>
           </>
-        )
+        ))
       }
     />
   );
@@ -266,6 +320,5 @@ function ProblemActions({
 
 const cannotReadBank = (failure: Refused, bankId: PickedBankId) =>
   failure.code === 'layout_not_mappable' ||
-  failure.code === 'layout_discarded' ||
   (failure.code === 'layout_unknown' && failure.mapFile === null) ||
   (READ_BY_OTHER_FORMATS.includes(failure.code) && pickedBank(bankId)?.status !== 'verified');

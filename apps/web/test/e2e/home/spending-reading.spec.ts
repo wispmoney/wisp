@@ -16,11 +16,16 @@ import {
   atUsualText,
   boxOf,
   expectLoaded,
+  firstWordTop,
   layoutShifts,
+  pressableHeight,
+  unevenWords,
   visibleText,
   wordsUnder,
 } from '../../utils/layout';
+import {themeColour} from '../../utils/panel-chart';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
+import {spent} from '../../utils/trends';
 
 const spentSummary = (page: Page) => transactionList(page).summary;
 const listed = (page: Page, name: string) => transactionRow(page, name).root;
@@ -55,7 +60,7 @@ for (const {device, viewport} of [
     test('names the late account and leaves it out, and Back and Forward keep the focus', async ({
       page,
     }) => {
-      const {chart, delta, figure, heldBack, scopeBand, showAll} = home(page);
+      const {chart, chosenAccounts, delta, figure, heldBack, scopeBand} = home(page);
       await expect(heldBack).toHaveText('Savings has no data after 2 Oct Leave out Savings');
       await expect(figure).toHaveText('€965.00');
       await expect(delta).toHaveText('€15.00 more than usual Usual €950.00');
@@ -65,13 +70,13 @@ for (const {device, viewport} of [
       const places = async () => [(await boxOf(heading)).y, (await boxOf(chart)).y];
       const before = await places();
       await leaveOutSavings(page).click();
-      await expect(scopeBand).toHaveText('Current account Show all accounts');
+      await expect(scopeBand).toHaveText('Current account');
       expect(layoutShifts(before, await places())).toEqual([]);
-      await expect(showAll).toBeFocused();
+      await expect(chosenAccounts).toBeFocused();
       await page.goBack();
       await expect(leaveOutSavings(page)).toBeFocused();
       await page.goForward();
-      await expect(showAll).toBeFocused();
+      await expect(chosenAccounts).toBeFocused();
       await expect(figure).toHaveText('€1,109.09');
       await expect(chart).toHaveAttribute(
         'aria-valuetext',
@@ -103,7 +108,7 @@ for (const {device, viewport} of [
       await expect(delta).toHaveText('No data for 19 October');
 
       for (let day = 19; day > 12; day--) await page.keyboard.press('ArrowLeft');
-      await expect(onlyDay).toHaveText('Only 12 Oct, -€15.00');
+      await expect(onlyDay).toHaveText('On 12 Oct: -€15.00');
       await onlyDay.click();
       await expect(page).toHaveURL(/\/transactions\?/);
       expect(JSON.parse(opened(page).get('date')!)).toEqual({
@@ -113,13 +118,13 @@ for (const {device, viewport} of [
       await expect(spentSummary(page)).toContainText('-€15.00');
 
       await page.goBack();
-      await expect(onlyDay).toHaveText('Only 12 Oct, -€15.00');
+      await expect(onlyDay).toHaveText('On 12 Oct: -€15.00');
       await home(page)
         .spending.getByRole('link', {name: /^Income/})
         .click();
       await expect(page).toHaveURL(/\/transactions\?/);
       await page.goBack();
-      await expect(onlyDay).toHaveText('Only 12 Oct, -€15.00');
+      await expect(onlyDay).toHaveText('On 12 Oct: -€15.00');
     });
 
     test('Back from another month returns to the picked day', async ({page}) => {
@@ -249,11 +254,11 @@ for (const {width, height, texts} of [
     };
     const leaveOutAndShowAll = async () => {
       const all = await places();
-      await heldBack.getByRole('button', {name: `Leave out ${LONG_SAVINGS}`}).click();
-      await expect(scopeBand).toContainText('2 accounts chosen');
+      await heldBack.getByRole('button', {name: `Leave it out, ${LONG_SAVINGS}`}).click();
+      await expect(scopeBand).toHaveText(/ \+1$/);
       await expect(heldBack).toContainText(`${LONG_CARD} has no data after 8 Oct`);
       expect(layoutShifts(all, await places())).toEqual([]);
-      await heldBack.getByRole('button', {name: `Leave out ${LONG_CARD}`}).click();
+      await heldBack.getByRole('button', {name: `Leave it out, ${LONG_CARD}`}).click();
       await expect(heldBack).toHaveCount(0);
       await expect(scopeBand).toContainText(LONG_JOINT);
       await expect(figure).toHaveText('€1,109.09');
@@ -277,21 +282,14 @@ test('an out-of-date account counts without holding the reading back, a new acco
   const {delta, figure, heldBack, outOfDate} = home(page);
   await expect(figure).toHaveText('€1,020.40');
   await expect(heldBack).toHaveCount(0);
-  await expect(outOfDate).toHaveText(
-    'Old card has no data after 31 Aug. Its transactions still count.',
-  );
+  await expect(outOfDate).toHaveText('Old card has no data after 31 Aug');
   await expect(delta).toContainText('New account counts from 6 Oct');
   await figure.click();
   await expect(spentSummary(page)).toContainText('€1,020.40');
 });
 
-const LATE = '2 accounts have no data after 2 Oct';
-
-for (const {width, presses} of [
-  {width: 390, presses: [LATE, 'Leave them out']},
-  {width: 1280, presses: ['Leave them out']},
-])
-  test(`at ${width}px several late accounts and several old ones get one line each, and leaving the late ones out moves nothing`, async ({
+for (const width of [390, 1280])
+  test(`at ${width}px several accounts without recent data get one line, whose list says what each kind means and leaves out the late ones without moving anything`, async ({
     page,
     bankData,
   }) => {
@@ -306,49 +304,81 @@ for (const {width, presses} of [
         late,
         {...late, alias: 'Holiday savings', transactions: []},
         {...old, alias: 'Old card'},
-        {...old, alias: 'Old savings'},
+        {...old, alias: LONG_SAVINGS},
       ],
     });
+    await bankData({bankName: 'Example Second Bank', accounts: [{name: 'Example Shared'}]});
     await page.goto('/');
-    const {chart, scopeBand, showAll, spending} = home(page);
-    const isPhone = width === 390;
+    const {chart, chosenAccounts, noRecentData, scopeBand, spending} = home(page);
     const dialog = (name: string) => page.getByRole('dialog', {name});
-    const titled = (name: string) => page.getByRole('button', {name});
-    const OLD = '2 accounts have no recent data';
-    const EFFECT = 'Their transactions still count.';
-    await expect(titled(LATE)).toBeVisible();
+    await expect(noRecentData).toHaveText('5 accounts have no recent data');
     await expectLoaded(page);
+    const line = noRecentData.locator('xpath=ancestor::p');
+    await expect(line.locator('svg').first()).toHaveCSS(
+      'color',
+      await themeColour(page, 'attention'),
+    );
+    const room = line.locator('xpath=../..');
+    expect((await boxOf(room)).height).toBeLessThan(2.5 * (await boxOf(line)).height);
     const heading = spending.getByRole('heading', {name: 'Spending'});
-    const places = async () => {
-      const [title, line, first, second] = await Promise.all(
-        [heading, chart, titled(LATE), titled(OLD)].map(boxOf),
-      );
-      return {chart: line.y - title.y, step: second.y - first.y};
-    };
-    const before = await places();
-    expect(before.step).toBeLessThanOrEqual(44);
+    const toChart = async () => (await boxOf(chart)).y - (await boxOf(heading)).y;
+    const before = await toChart();
     for (const text of [atUsualText, atLargeText])
-      await text(page, async () => expect(await wordsUnder(titled(OLD))).toEqual([]));
+      await text(page, async () => expect(await wordsUnder(noRecentData)).toEqual([]));
 
-    await titled(OLD).click();
-    await expect(dialog(OLD).getByRole('listitem')).toHaveText([/^Old card/, /^Old savings/]);
-    await expect(isPhone ? dialog(OLD) : spending).toContainText(EFFECT);
-    await page.keyboard.press('Escape');
+    await noRecentData.click();
+    const list = dialog('5 accounts have no recent data');
+    await expect(list.getByRole('heading', {level: 3})).toHaveText([
+      'Your totals stop at 2 Oct',
+      'No data for over a month',
+      'No data yet',
+    ]);
+    const group = (name: string) => list.getByRole('region', {name});
+    const rules = await list.getByRole('region').evaluateAll((groups) =>
+      groups.map((one) => {
+        const {borderTopWidth, marginTop, paddingTop} = getComputedStyle(one);
+        return {line: borderTopWidth, isEven: marginTop === paddingTop};
+      }),
+    );
+    expect(rules).toEqual([
+      {line: '0px', isEven: true},
+      {line: '1px', isEven: true},
+      {line: '1px', isEven: true},
+    ]);
+    const behind = group('Your totals stop at 2 Oct');
+    await expect(behind.getByRole('listitem')).toHaveText([
+      'Holiday savingsNo data after 2 Oct',
+      'SavingsNo data after 2 Oct',
+    ]);
+    const longAgo = group('No data for over a month');
+    await expect(longAgo.getByRole('listitem')).toHaveText([
+      `${LONG_SAVINGS}No data after 31 Aug`,
+      'Old cardNo data after 31 Aug',
+    ]);
+    const longName = longAgo.getByText(LONG_SAVINGS);
+    await atLargeText(page, async () =>
+      expect(await longName.evaluate((name) => name.scrollHeight <= name.clientHeight)).toBe(true),
+    );
+    await expect(longAgo).toContainText(
+      "These don't hold your totals back. Their older transactions still count.",
+    );
+    await expect(group('No data yet').getByRole('listitem')).toHaveText(['Example Shared']);
+    await expectAccessible(page);
 
-    for (const name of presses) await titled(name).click();
-    await expect(scopeBand).toHaveText(/^3 accounts chosen\s*Show all accounts$/);
-    await expect(showAll).toBeFocused();
-    const heights = await boxOf(chart);
-    expect(heights.y - (await boxOf(heading)).y).toBeCloseTo(before.chart, 0);
-    await titled('3 accounts chosen').click();
-    await expect(dialog('3 accounts chosen').getByRole('listitem')).toHaveText([
-      'Current account',
-      'Old card',
-      'Old savings',
+    await behind.getByRole('button', {name: 'Leave them out'}).click();
+    await expect(scopeBand).toHaveText('Example Shared +3');
+    await expect(chosenAccounts).toBeFocused();
+    expect(await toChart()).toBeCloseTo(before, 0);
+    await expect(noRecentData).toHaveText('3 accounts have no recent data');
+    await noRecentData.click();
+    await expect(dialog('3 accounts have no recent data').getByRole('listitem')).toHaveText([
+      `${LONG_SAVINGS}No data after 31 Aug`,
+      'Old cardNo data after 31 Aug',
+      'Example Shared',
     ]);
     await page.keyboard.press('Escape');
     await page.goBack();
-    await expect(titled(presses[0])).toBeFocused();
+    await expect(noRecentData).toBeFocused();
   });
 
 function severalJoined() {
@@ -372,18 +402,66 @@ test('several accounts that joined later get one line on Home and in a category,
     await page.goto(path);
     await line.click();
     await expect(list.getByRole('listitem')).toHaveText([
-      'New accountCounts from 6 Oct',
-      'New savingsCounts from 9 Oct',
+      'New accountFrom 6 Oct',
+      'New savingsFrom 9 Oct',
     ]);
     await page.keyboard.press('Escape');
     await expect(line).toBeFocused();
   }
 });
 
+for (const width of [360, 1480])
+  test(`at ${width}px the comparison with its links stands level and in one size on Home and Trends`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    for (const bank of severalJoined()) await bankData(bank);
+    for (const [path, line] of [
+      ['/', home(page).delta],
+      ['/trends', spent(page).delta],
+    ] as const) {
+      await page.goto(path);
+      await expect(line).toContainText(/ (than|as|with) /);
+      await expectLoaded(page);
+      expect(await unevenWords(line), path).toEqual([]);
+    }
+  });
+
+for (const width of [390, 1480])
+  test(`at ${width}px the comparison stands at one distance below the figure, with and without a line on accounts that joined later`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    const [current, joined] = severalJoined();
+    const distances = async () => {
+      const found: number[] = [];
+      for (const [path, figure, delta] of [
+        ['/', home(page).figure, home(page).delta],
+        ['/trends', spent(page).amount, spent(page).delta],
+      ] as const) {
+        await page.goto(path);
+        await expect(delta).toContainText(/ (than|as|with) /);
+        await expectLoaded(page);
+        found.push((await firstWordTop(delta)) - (await boxOf(figure)).y);
+      }
+      return found;
+    };
+    await bankData(current);
+    const [onHome, onTrends] = await distances();
+    await bankData(joined);
+    const line = page.getByRole('button', {name: '2 accounts count from a later date'});
+    const [onHomeWithLine, onTrendsWithLine] = await distances();
+    await expect(line).toBeVisible();
+    expect(onHomeWithLine).toBeCloseTo(onHome, 0);
+    expect(onTrendsWithLine).toBeCloseTo(onTrends, 0);
+  });
+
 test.describe('on a touch phone 320 px wide', () => {
   test.use({viewport: {width: 320, height: 800}, hasTouch: true, isMobile: true});
 
-  test('the line on several accounts that joined later takes presses across 44 px without reaching the words above it', async ({
+  test('the line on several accounts that joined later takes presses across 44 px without reaching the words or the choice above it', async ({
     page,
     bankData,
   }) => {
@@ -394,6 +472,19 @@ test.describe('on a touch phone 320 px wide', () => {
       await expect(line).toBeVisible();
       await expectLoaded(page);
       expect(await wordsUnder(line, {within: 42}), path).toEqual([]);
+    }
+    for (const phone of [320, 390, 820]) {
+      await page.setViewportSize({width: phone, height: 800});
+      await page.goto('/trends');
+      const {delta} = spent(page);
+      await expect(line).toBeVisible();
+      await expectLoaded(page);
+      const choice = delta.getByRole('button', {name: /^Compared with /});
+      for (const [name, control] of Object.entries({choice, line, figure: spent(page).amount}))
+        expect(await pressableHeight(control), `${name} at ${phone}px`).toBeGreaterThanOrEqual(43);
+      const {x, y, width, height} = await boxOf(choice);
+      await page.touchscreen.tap(x + width / 2, y + height / 2 + 18);
+      await expect(page.getByRole('dialog', {name: 'Compare with'})).toBeVisible();
     }
   });
 });
@@ -438,14 +529,14 @@ test('days between two statements read as no data, the month is not compared wit
   const {chart, delta, figure, onlyDay, usualLine} = home(page);
   await expect(figure).toHaveText('€70.00');
   await expect(delta).toHaveText(
-    'Not compared with usual. NL91 ABNA 0417 1643 00 has no data for 5 – 6 Oct',
+    'Not compared with usual NL91 ABNA 0417 1643 00 has no data for 5 – 6 Oct',
   );
   await expect(usualLine).toHaveCount(0);
   await chart.focus();
   await page.keyboard.press('Home');
   for (let day = 1; day < 5; day++) await page.keyboard.press('ArrowRight');
   await expect(chart).toHaveAttribute('aria-valuetext', '5 October, no data');
-  await expect(delta).toHaveText('No data for 5 October');
+  await expect(delta).toHaveText('NL91 ABNA 0417 1643 00 has no data for 5 – 6 Oct');
   await expect(onlyDay).toHaveCount(0);
   await page.keyboard.press('Escape');
   await figure.click();

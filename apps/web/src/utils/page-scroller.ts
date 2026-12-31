@@ -2,6 +2,8 @@ import type {AnyRouter, ParsedLocation, RouterHistory} from '@tanstack/react-rou
 
 import {heightOf} from '@/components/core/use-measured';
 
+import {forgetPlaces, lookAgain} from './hold-place';
+import {isShown} from './is-shown';
 import {onReaderInput} from './on-reader-input';
 
 export const PAGE_SCROLLER = '[data-page-scroller]';
@@ -10,18 +12,31 @@ export function pageScroller(): HTMLElement | null {
   return document.querySelector<HTMLElement>(PAGE_SCROLLER);
 }
 
-export function roomToStay(area: HTMLElement | null) {
-  const scroller = pageScroller();
+export function roomToStay(area: HTMLElement | null, scroller = pageScroller()) {
   if (!area || !scroller) return 0;
   const {scrollTop, clientHeight, scrollHeight} = scroller;
   const around = scrollHeight - area.getBoundingClientRect().height;
   return Math.max(0, scrollTop + clientHeight - around);
 }
 
+const roomAbove = (part: HTMLElement) => parseFloat(getComputedStyle(part).scrollMarginTop) || 0;
+
+export function isScrolledPast(part: HTMLElement) {
+  const pageTop = pageScroller()?.getBoundingClientRect().top ?? 0;
+  return part.getBoundingClientRect().top < Math.floor(pageTop + roomAbove(part));
+}
+
+export function goToPart(part: HTMLElement | null) {
+  if (part) part.scrollIntoView({block: 'start', behavior: 'instant'});
+  else scrollTo(pageScroller(), 0);
+}
+
 const sideScroller = () =>
-  document.querySelector<HTMLElement>(
-    '[data-side-scroller][role=group], [data-side-scroller] > [role=group]',
-  );
+  [
+    ...document.querySelectorAll<HTMLElement>(
+      '[data-side-scroller][role=group], [data-side-scroller] > [role=group]',
+    ),
+  ].find(isShown) ?? null;
 
 let stopKeeping: (() => void) | null = null;
 
@@ -44,24 +59,47 @@ export function keepInPlace(row: HTMLElement) {
   observer.observe(pageScroller()?.firstElementChild ?? document.body);
 }
 
+export function isPartlyInView(part: HTMLElement) {
+  const {top, bottom} = part.getBoundingClientRect();
+  return bottom > 0 && top < window.innerHeight;
+}
+
 export function keepRowInView(rows: string, opened?: HTMLElement | null) {
-  const inView = (row: HTMLElement) => {
-    const {top, bottom} = row.getBoundingClientRect();
-    return bottom > 0 && top < window.innerHeight;
-  };
-  const row =
-    opened?.isConnected && inView(opened)
-      ? opened
-      : [...document.querySelectorAll<HTMLElement>(rows)].find(inView);
+  if (opened?.isConnected && isPartlyInView(opened)) return keepInPlace(opened);
+  const row = [...document.querySelectorAll<HTMLElement>(rows)].find(isPartlyInView);
   if (row) keepInPlace(row);
 }
 
 type Tops = {page: number | undefined; side?: number};
 const scrollTops = new Map<string, Tops>();
 let heldTops: Tops | undefined;
+let stopFollowing: (() => void) | null = null;
 
 export function holdPageScroll() {
-  heldTops = {page: pageScroller()?.scrollTop};
+  stopFollowing?.();
+  const scroller = pageScroller();
+  const held: Tops = {page: scroller?.scrollTop};
+  heldTops = held;
+  let isReaders = false;
+  const follow = () => {
+    if (isReaders) held.page = scroller?.scrollTop;
+  };
+  const stopListening = onReaderInput(() => (isReaders = true));
+  scroller?.addEventListener('scroll', follow);
+  stopFollowing = () => {
+    stopListening();
+    scroller?.removeEventListener('scroll', follow);
+    stopFollowing = null;
+  };
+}
+
+let broughtIntoView: HTMLElement | null = null;
+
+export function bringIntoView(row: HTMLElement) {
+  broughtIntoView = row;
+  stopKeeping?.();
+  row.scrollIntoView({block: 'nearest'});
+  if (heldTops) heldTops.page = pageScroller()?.scrollTop;
 }
 
 function scrollTo(scroller: HTMLElement | null, top: number | undefined) {
@@ -103,6 +141,8 @@ function openAt(top: number) {
 
 export const entryKey = (location: ParsedLocation) => location.state.__TSR_key ?? location.href;
 
+export const knowsScrollOf = (key: string | undefined) => key !== undefined && scrollTops.has(key);
+
 export function holdScrollOf(location: ParsedLocation) {
   heldTops = scrollTops.get(entryKey(location));
 }
@@ -117,7 +157,9 @@ export function keepPageScrollForBack(router: {
   router.history.subscribe(({action}) => {
     traversed = action.type === 'BACK' || action.type === 'FORWARD' || action.type === 'GO';
   });
-  router.subscribe('onBeforeLoad', ({fromLocation}) => {
+  router.subscribe('onBeforeLoad', ({fromLocation, hrefChanged}) => {
+    if (hrefChanged) forgetPlaces();
+    broughtIntoView = null;
     const scroller = pageScroller();
     if (!fromLocation || !scroller) return;
     const key = entryKey(fromLocation);
@@ -131,9 +173,15 @@ export function keepPageScrollForBack(router: {
     const tops = held ?? (traversed ? scrollTops.get(entryKey(toLocation)) : undefined);
     traversed = false;
     heldTops = undefined;
+    stopFollowing?.();
     releaseRoom?.();
     if (pathChanged && tops?.page !== undefined) openAt(tops.page);
     else scrollTo(pageScroller(), tops?.page);
+    if (tops?.page === undefined && broughtIntoView) {
+      broughtIntoView.scrollIntoView({block: 'nearest'});
+      keepInPlace(broughtIntoView);
+    }
     scrollTo(sideScroller(), tops?.side);
+    lookAgain();
   });
 }

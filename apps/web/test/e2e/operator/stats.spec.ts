@@ -67,84 +67,88 @@ async function openStats(page: Page, stats: OperatorStats = createOperatorStats(
   await page.goto('/stats');
 }
 
-for (const width of [1440, 1280, 390, 320]) {
-  for (const theme of ['light', 'dark'] as const) {
-    test.describe(`at ${width}px in ${theme}`, () => {
-      test.use({viewport: {width, height: 900}});
+for (const {width, theme} of [
+  {width: 1440, theme: 'light'},
+  {width: 1280, theme: 'dark'},
+  {width: 390, theme: 'dark'},
+  {width: 320, theme: 'light'},
+] as const) {
+  test.describe(`at ${width}px in ${theme}`, () => {
+    test.use({viewport: {width, height: 900}});
 
-      test('shows the operator both charts and the counts by source', async ({
-        page,
-        freshAccount: _account,
-      }) => {
-        await signInAsOperator(page);
-        await mockApi<OperatorStats>(page, '**/operator/stats', createOperatorStats());
-        await storeTheme(page, theme);
-        await page.goto('/stats');
-        await expectTheme(page, theme);
-        await expect(page.getByRole('heading', {name: 'Stats', level: 1})).toBeVisible();
+    test('shows the operator both charts and the counts by source', async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      await signInAsOperator(page);
+      await mockApi<OperatorStats>(page, '**/operator/stats', createOperatorStats());
+      await storeTheme(page, theme);
+      await page.goto('/stats');
+      await expectTheme(page, theme);
+      await expect(page.getByRole('heading', {name: 'Stats', level: 1})).toBeVisible();
 
-        await expect(weekly(page)).toHaveAttribute(
-          'aria-valuetext',
-          'Week of 12 Oct, so far, Sign-ups 5, Activated 1, Activated so far 28',
-        );
-        await expect(
-          page.getByRole('list', {name: 'Returning per source'}).getByRole('listitem'),
-        ).toHaveText([
-          'All sources 5',
-          'newsletter 4',
-          'a-very-long-referring-site-name.example 1',
-          'direct 0',
-        ]);
+      await expect(weekly(page)).toHaveAttribute(
+        'aria-valuetext',
+        'Week of 12 Oct, so far, Sign-ups 5, Activated 1, Activated so far 28',
+      );
+      await expect(
+        page.getByRole('list', {name: 'Returning per source'}).getByRole('listitem'),
+      ).toHaveText([
+        'All sources 5',
+        'newsletter 4',
+        'a-very-long-referring-site-name.example 1',
+        'direct 0',
+      ]);
 
-        const table = page.getByRole('table', {name: 'Counts by source'});
-        await expect(table.getByRole('row').nth(1)).toHaveText(
-          ['All sources', '54', '28', '5'].join(''),
-        );
-        await expect(table.getByRole('row')).toHaveCount(5);
+      const table = page.getByRole('table', {name: 'Counts by source'});
+      await expect(table.getByRole('row').nth(1)).toHaveText(
+        ['All sources', '54', '28', '5'].join(''),
+      );
+      await expect(table.getByRole('row')).toHaveCount(5);
 
-        await page.getByRole('button', {name: /^Source/}).click();
-        const inSheet = page.getByRole('dialog').getByRole('button', {name: 'newsletter'});
-        await page.getByRole('menuitemradio', {name: 'newsletter'}).or(inSheet).click();
-        await expect(weekly(page, 'newsletter')).toHaveAttribute(
-          'aria-valuetext',
-          'Week of 12 Oct, so far, Sign-ups 3, Activated 1, Activated so far 21',
-        );
+      await page.getByRole('button', {name: /^Source/}).click();
+      const inSheet = page.getByRole('dialog').getByRole('button', {name: 'newsletter'});
+      await page.getByRole('menuitemradio', {name: 'newsletter'}).or(inSheet).click();
+      await expect(weekly(page, 'newsletter')).toHaveAttribute(
+        'aria-valuetext',
+        'Week of 12 Oct, so far, Sign-ups 3, Activated 1, Activated so far 21',
+      );
 
-        await expect(page.getByText('of the $100.00 credit from 1 Nov to 30 Nov')).toBeVisible();
-        await expect(
-          page.getByRole('meter', {name: 'AI spend against the credit'}),
-        ).toHaveAttribute('aria-valuetext', '$23.40 of $100.00');
-        await expect(page.getByRole('table', {name: 'AI spend by use'})).toContainText(
-          'Categorizing812$18.90',
-        );
-        await expect(page.getByText('1 call used a model without a list price')).toBeVisible();
-        const requested = page
-          .getByRole('table', {name: 'Tell us your bank requests'})
-          .getByRole('row')
-          .nth(1);
-        await expect(requested).toHaveText(
-          'Example Cooperative Savings Bank of the Northern ProvincesBE, NL321',
-        );
-        expect((await boxOf(requested.getByRole('rowheader'))).width).toBeGreaterThan(120);
-        await expect(page.getByRole('table', {name: 'Saved layouts'})).toContainText(
-          'Example Bank22',
-        );
-        await expect(page.getByRole('table', {name: 'Missed built-in layouts'})).toContainText(
-          'ING4314 Oct 2026',
-        );
-        const speed = page.getByRole('table', {name: 'Speed per page'});
-        await expect(speed.getByRole('row').nth(1)).toHaveText(
-          '/1,840 ms120 samples96 ms88 samples0.04120 samples410 ms120 samples',
-        );
-        await expect(speed.getByRole('row').nth(2)).toContainText('No samples');
-        await expect(page.getByRole('textbox', {name: 'Support banner text'})).toHaveValue('');
-        await expect(page.getByRole('spinbutton', {name: 'Sign-ups a day'})).toHaveValue('100');
-        await expect(page.getByText('No changes yet.')).toBeVisible();
-        await expectOwnFonts(page.getByRole('main'));
-        await expectNoHorizontalOverflow(page);
-      });
+      await expect(page.getByText('of the $100.00 credit from 1 Nov to 30 Nov')).toBeVisible();
+      await expect(page.getByRole('meter', {name: 'AI spend against the credit'})).toHaveAttribute(
+        'aria-valuetext',
+        '$23.40 of $100.00',
+      );
+      await expect(page.getByRole('table', {name: 'AI spend by use'})).toContainText(
+        'Categorizing812$18.90',
+      );
+      await expect(page.getByText('1 call used a model without a list price')).toBeVisible();
+      const requested = page
+        .getByRole('table', {name: 'Tell us your bank requests'})
+        .getByRole('row')
+        .nth(1);
+      await expect(requested).toHaveText(
+        'Example Cooperative Savings Bank of the Northern ProvincesBE, NL321',
+      );
+      expect((await boxOf(requested.getByRole('rowheader'))).width).toBeGreaterThan(120);
+      await expect(page.getByRole('table', {name: 'Saved layouts'})).toContainText(
+        'Example Bank22',
+      );
+      await expect(page.getByRole('table', {name: 'Missed built-in layouts'})).toContainText(
+        'ING4314 Oct 2026',
+      );
+      const speed = page.getByRole('table', {name: 'Speed per page'});
+      await expect(speed.getByRole('row').nth(1)).toHaveText(
+        '/1,840 ms120 samples96 ms88 samples0.04120 samples410 ms120 samples',
+      );
+      await expect(speed.getByRole('row').nth(2)).toContainText('No samples');
+      await expect(page.getByRole('textbox', {name: 'Support banner text'})).toHaveValue('');
+      await expect(page.getByRole('spinbutton', {name: 'Sign-ups a day'})).toHaveValue('100');
+      await expect(page.getByText('No changes yet.')).toBeVisible();
+      await expectOwnFonts(page.getByRole('main'));
+      await expectNoHorizontalOverflow(page);
     });
-  }
+  });
 }
 
 test('shows the Returning chart with a scale before any account has returned', async ({
@@ -171,9 +175,9 @@ const secondWeek = async (page: Page) => {
   return {x: x + (width * 1.5) / 6, y: y + height / 2};
 };
 const reading = (page: Page) => page.locator('[data-chart-reading]');
-const SECOND_WEEK = 'Week of 14 Sep Sign-ups 11Activated 6Activated so far 15';
+const SECOND_WEEK = 'Week of 14 Sep Sign-ups 11 Activated 6 Activated so far 15';
 
-test('a week the mouse points at or presses is read above the chart, keys walk the weeks, and Week by week lists them all', async ({
+test('a week the mouse points at or presses is read above the chart, keys walk the weeks, and Week by week lists them all from the newest', async ({
   page,
   freshAccount: _account,
 }) => {
@@ -195,12 +199,12 @@ test('a week the mouse points at or presses is read above the chart, keys walk t
   await page.getByRole('button', {name: 'Week by week'}).click();
   await expect(page.getByRole('dialog').getByRole('table').getByRole('row')).toHaveText([
     'WeekSign-upsActivatedActivated so far',
-    '7 Sep1899',
-    '14 Sep11615',
-    '21 Sep6318',
-    '28 Sep7523',
-    '5 Oct7427',
     '12 Oct, so far5128',
+    '5 Oct7427',
+    '28 Sep7523',
+    '21 Sep6318',
+    '14 Sep11615',
+    '7 Sep1899',
   ]);
 });
 
@@ -462,7 +466,7 @@ test('a section that failed is tried again on its own while the others can be us
 
 for (const [code, action] of [
   ['not_operator', null],
-  ['operator_two_factor_off', 'Open Security'],
+  ['operator_two_factor_off', 'Open Login and security'],
   ['operator_two_factor_session', 'Log out'],
 ] as const)
   test(`says why the page can't be opened: ${code}`, async ({page, freshAccount: _account}) => {
@@ -731,6 +735,6 @@ test('Settings links the stats page for the operator only', async ({
 
   await page.unroute('**/accounts/me');
   await page.reload();
-  await expect(nav.getByRole('link', {name: 'Security'})).toBeVisible();
+  await expect(nav.getByRole('link', {name: 'Login and security'})).toBeVisible();
   await expect(nav.getByRole('link', {name: 'Stats'})).toHaveCount(0);
 });

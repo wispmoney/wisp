@@ -145,7 +145,7 @@ const ASKS_TO_LOG_IN = {
   '/upcoming/': '/upcoming',
   '/accounts/': '/accounts',
   '/stats/': '/stats',
-  '/settings/profile/': '/settings/profile',
+  '/settings/preferences/': '/settings/preferences',
 };
 const OPENS_EITHER_WAY = {
   '/help': '/help',
@@ -153,22 +153,21 @@ const OPENS_EITHER_WAY = {
   '/terms': '/terms',
   '/reminder-off': '/reminder-off#example-code',
 };
-const LIKE_PROFILE = 'stands in the same page as /settings/profile';
+const LIKE_PREFERENCES = 'stands in the same page as /settings/preferences';
 const NOT_OPENED: Record<string, string> = {
   '/settings': 'the parent of every Settings address',
-  '/settings/': LIKE_PROFILE,
-  '/settings/appearance/': LIKE_PROFILE,
-  '/settings/categorization/': LIKE_PROFILE,
-  '/settings/data/': LIKE_PROFILE,
-  '/settings/integrations/': LIKE_PROFILE,
-  '/settings/notifications/': LIKE_PROFILE,
-  '/settings/security/': LIKE_PROFILE,
-  '/accounts/$accountId': 'moves to Accounts',
-  '/bank-connections/': 'moves to Accounts',
-  '/bank-transactions/': 'moves to Transactions',
+  '/settings/': LIKE_PREFERENCES,
+  '/settings/appearance/': 'moves to Preferences',
+  '/settings/categorization/': 'moves to Preferences',
+  '/settings/data/': LIKE_PREFERENCES,
+  '/settings/integrations/': LIKE_PREFERENCES,
+  '/settings/notifications/': LIKE_PREFERENCES,
+  '/settings/login/': LIKE_PREFERENCES,
+  '/settings/profile/': 'moves to the tab that holds what the address named',
+  '/settings/security/': 'moves to Login and security',
   '/add-data': 'its steps have no top bar',
   '/import': 'moves to Add data, at the bank picker',
-  '/verify-email-change': "sends the link's code and moves to Settings › Profile",
+  '/verify-email-change': "sends the link's code and moves to Settings › Login and security",
 };
 const EITHER_WAY = [...Object.values(OPENS_EITHER_WAY), LONG_ADDRESS];
 const SIGNED_OUT = [...Object.values(MOVES_ON_ONCE_SIGNED_IN), ...EITHER_WAY];

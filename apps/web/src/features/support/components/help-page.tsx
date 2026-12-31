@@ -23,9 +23,9 @@ const ANSWERS: Answer[] = [
     question: 'How do I get my transactions in?',
     answer: (
       <>
-        Download a statement file from your bank&apos;s website, then press the plus on{' '}
-        <Name>Accounts</Name> and choose <Name>Import statements</Name>. Choose your bank first to
-        see where its website keeps the export.
+        Download a statement from your bank&apos;s website, then press the plus on{' '}
+        <Name>Accounts</Name> and choose <Name>Add a statement</Name>. Choose your bank first to see
+        where its website keeps the export.
       </>
     ),
     link: {label: 'Open Accounts', to: '/accounts'},
@@ -34,11 +34,10 @@ const ANSWERS: Answer[] = [
     question: "My file couldn't be read",
     answer: (
       <>
-        Most banking apps can&apos;t export a statement, so download the file from your bank&apos;s
+        Most banking apps can&apos;t export a statement, so download it from your bank&apos;s
         website. If that file can&apos;t be read either, choose <Name>Tell us your bank</Name> in
-        the import and give your bank&apos;s name, its country and the files it lets you download.
-        Every request is read to decide which banks to add next, but you won&apos;t get a reply.
-        Your request doesn&apos;t include your file.
+        the import. Your request helps decide which banks come next. It doesn&apos;t include your
+        file.
       </>
     ),
     link: {label: 'Open Accounts', to: '/accounts'},
@@ -69,44 +68,44 @@ const ANSWERS: Answer[] = [
     question: 'Someone else may have logged in',
     answer: (
       <>
-        Change your password in <Name>Security</Name>. That logs out every other session and ends
-        your access tokens. Then turn on two-factor authentication (2FA).
+        Change your password in <Name>Login and security</Name>. That logs out your other devices,
+        and your access tokens stop working. Then turn on two-factor authentication (2FA).
       </>
     ),
-    link: {label: 'Open Security', to: '/settings/security'},
+    link: {label: 'Open Login and security', to: '/settings/login'},
   },
   {
     question: "I can't get to my authenticator app",
     answer: (
       <>
         Log in with one of the backup codes you saved when you turned on two-factor authentication.
-        Each code works once. Then, in <Name>Security</Name>, turn two-factor authentication off and
-        on again to set it up in an app you can use. Without a backup code, email {SUPPORT_EMAIL}{' '}
-        from your account&apos;s address.
+        Each code works once. Then, in <Name>Login and security</Name>, turn two-factor
+        authentication off and on again to set it up in an app you can use. Without a backup code,
+        email {SUPPORT_EMAIL} from your account&apos;s address.
       </>
     ),
-    link: {label: 'Open Security', to: '/settings/security'},
+    link: {label: 'Open Login and security', to: '/settings/login'},
   },
   {
     question: 'How do I change my email address?',
     answer: (
       <>
-        Change it in <Name>Profile</Name>. A link goes to the new address, and the change takes
-        effect when you open it.
+        Change it in <Name>Login and security</Name>. A link goes to the new address, and the change
+        takes effect when you open it.
       </>
     ),
-    link: {label: 'Open Profile', to: '/settings/profile'},
+    link: {label: 'Open Login and security', to: '/settings/login'},
   },
   {
     question: 'How do I stop the AI from categorizing my transactions?',
     answer: (
       <>
-        In <Name>Categorization</Name>, turn off <Name>Categorize with AI</Name>. Transactions you
+        In <Name>Preferences</Name>, turn off <Name>Categorize with AI</Name>. Transactions you
         import afterwards stay uncategorized until you choose their category, and the categories you
         already have stay.
       </>
     ),
-    link: {label: 'Open Categorization', to: '/settings/categorization'},
+    link: {label: 'Open Preferences', to: '/settings/preferences'},
   },
   {
     question: 'How do I get a copy of my data?',
@@ -119,10 +118,10 @@ const ANSWERS: Answer[] = [
     link: {label: 'Open Your data', to: '/settings/data'},
   },
   {
-    question: 'How do I delete my account?',
+    question: 'How do I delete my Wisp account?',
     answer: (
       <>
-        Choose <Name>Delete account</Name> in <Name>Your data</Name>. This ends your bank
+        Choose <Name>Delete Wisp account</Name> in <Name>Your data</Name>. This ends your bank
         connections and deletes your data. The backups that still hold it are deleted within 45
         days.
       </>

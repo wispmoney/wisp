@@ -1,13 +1,6 @@
-import type {FrameLocator, Locator, Page} from '@playwright/test';
+import {type FrameLocator, type Locator, type Page, expect} from '@playwright/test';
 
-import {expect} from '../fixtures';
-import {animationsSettled, boxOf} from './layout';
-
-export const panelChart = (scope: Locator) => scope.locator('[data-slot="chart"]');
-export const chartBars = (scope: Locator) =>
-  panelChart(scope).locator('.recharts-bar-rectangle path');
-export const valueTicks = (scope: Locator) =>
-  panelChart(scope).locator('.recharts-yAxis-tick-labels text');
+import {boxOf} from './layout';
 
 export const themeColour = (scope: Page | FrameLocator, token: string) =>
   scope.locator('body').evaluate((body, name) => {
@@ -19,43 +12,34 @@ export const themeColour = (scope: Page | FrameLocator, token: string) =>
     return color;
   }, token);
 
-export const barFills = (scope: Locator) =>
-  chartBars(scope).evaluateAll((bars) => [
-    ...new Set(bars.map((bar) => getComputedStyle(bar).fill)),
-  ]);
-
-export async function inspectBar(page: Page, bar: Locator) {
-  await animationsSettled(bar);
-  const box = await boxOf(bar);
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+export async function linesUnderPin(chart: Locator) {
+  const pin = await boxOf(chart.locator('[data-chart-pin]'));
+  const lines = chart.locator('[data-chart-line]').or(chart.getByTestId('usual-line'));
+  return lines.evaluateAll(
+    (paths, {x: left, y: top, width, height}) =>
+      (paths as SVGPathElement[]).flatMap((line) => {
+        const toScreen = line.getScreenCTM()!;
+        const length = line.getTotalLength();
+        return Array.from({length: 101}, (_, i) =>
+          line.getPointAtLength((length * i) / 100).matrixTransform(toScreen),
+        ).filter(({x, y}) => x > left && x < left + width && y > top && y < top + height);
+      }).length,
+    pin,
+  );
 }
 
-export async function expectAxisLabelsInside(scope: Locator) {
-  const chart = await boxOf(panelChart(scope).locator('svg.recharts-surface'));
-  for (const axis of ['xAxis', 'yAxis'] as const) {
-    const labels = await Promise.all(
-      (await panelChart(scope).locator(`.recharts-${axis}-tick-labels text`).all()).map(boxOf),
-    );
-    expect.soft(labels.length, `${axis} labels`).toBeGreaterThan(1);
-    for (const box of labels) {
-      expect.soft(box.x, `${axis} label left`).toBeGreaterThanOrEqual(chart.x - 0.5);
-      expect
-        .soft(box.x + box.width, `${axis} label right`)
-        .toBeLessThanOrEqual(chart.x + chart.width + 0.5);
-      expect.soft(box.y, `${axis} label top`).toBeGreaterThanOrEqual(chart.y - 0.5);
-      expect
-        .soft(box.y + box.height, `${axis} label bottom`)
-        .toBeLessThanOrEqual(chart.y + chart.height + 0.5);
-    }
-    const sorted = [...labels].sort((a, b) => (axis === 'xAxis' ? a.x - b.x : a.y - b.y));
-    for (const [at, box] of sorted.slice(1).entries()) {
-      const before = sorted[at];
-      if (axis === 'xAxis')
-        expect.soft(box.x, 'x labels apart').toBeGreaterThan(before.x + before.width);
-      else
-        expect
-          .soft(box.y, 'value labels apart')
-          .toBeGreaterThanOrEqual(before.y + before.height - 0.5);
-    }
-  }
+export async function expectDotWhereFaintStarts(chart: Locator) {
+  await expect(chart.locator('[data-chart-carried]')).toHaveCount(1);
+  const {dot, faint, width} = await chart.evaluate((area) => {
+    const {left, width} = area.getBoundingClientRect();
+    const start = Number(area.querySelector('[data-chart-carried]')!.getAttribute('x'));
+    const {width: drawn} = area.querySelector('svg')!.viewBox.baseVal;
+    return {
+      dot: area.querySelector('[data-chart-guide]')!.getBoundingClientRect().left - left,
+      faint: (width * start) / drawn,
+      width,
+    };
+  });
+  expect(dot).toBeCloseTo(faint, 0);
+  expect(dot).toBeLessThan(width - 1);
 }

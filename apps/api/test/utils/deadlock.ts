@@ -9,7 +9,7 @@ export async function deadlockOnce<T>(
 ): Promise<T> {
 	const dataSource = getApp().get(DataSource);
 	const opposing = dataSource.transaction(async (manager) => {
-		const take = ([sql, key]: Lock) => manager.query(sql, [key]);
+		const take = ([sql, ...key]: Lock) => manager.query(sql, key);
 		await take(held);
 		const writing = (async () => write())();
 		writing.catch(() => undefined);

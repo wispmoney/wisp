@@ -7,7 +7,10 @@ import {PreviewRow} from '@/components/core/preview-row';
 import {Switch} from '@/components/core/switch';
 import {formatBankTransactionCategory} from '@/features/banking/utils/formatters';
 import {useHeldFailure} from '@/hooks/use-held-failure';
+import {realText, withoutIbans} from '@/utils/account-numbers';
 import {cn} from '@/utils/cn';
+import {formatCount} from '@/utils/count';
+import {dotted} from '@/utils/dotted';
 import {signedAmount} from '@/utils/format-currency';
 
 import {shortDate} from '../../utils/lines';
@@ -18,9 +21,9 @@ import {Scope} from './scope';
 type Similar = BankTransactionBulkCategoryPreview['transactions'];
 
 function similarDetail(rows: Similar, total: number) {
-  const merchants = new Set(rows.map(({displayDescription}) => displayDescription)).size;
+  const merchants = new Set(rows.map((row) => realText(row.displayDescription))).size;
   if (total === 0) return 'None from these merchants';
-  return `${total.toLocaleString()} more from ${merchants === 1 ? 'this merchant' : 'these merchants'}`;
+  return `${formatCount(total)} more from ${merchants === 1 ? 'this merchant' : 'these merchants'}`;
 }
 
 export function BulkReviewStep({
@@ -52,8 +55,9 @@ export function BulkReviewStep({
         >
           <Switch
             label='Include similar transactions'
-            detail={preview.isPending ? undefined : similarDetail(similar, total)}
-            waitsFor={preview.isPending ? 'Looking for them' : undefined}
+            {...(preview.isPending
+              ? {waitsFor: 'Looking for them'}
+              : {detail: similarDetail(similar, total)})}
             checked={draft.includesSimilar && (preview.isPending || similar.length > 0)}
             disabled={preview.isPending || similar.length === 0}
             onCheckedChange={onIncludeSimilar}
@@ -73,14 +77,12 @@ export function BulkReviewStep({
               <li key={row.id}>
                 <PreviewRow
                   leading={<CategoryChoiceMark category={row.category} size='preview' />}
-                  title={row.displayDescription}
-                  detail={[
+                  title={withoutIbans(row.displayDescription)}
+                  detail={dotted([
                     shortDate(row.date, true),
                     row.category ? formatBankTransactionCategory(row.category) : 'Uncategorized',
                     row.action === 'RECHECK' ? 'Categorized again automatically' : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
+                  ])}
                   value={signedAmount(Number(row.amount), row.currency)}
                 />
               </li>
@@ -88,7 +90,7 @@ export function BulkReviewStep({
           </ul>
           {older > 0 && (
             <p className='pt-2 text-detail text-ink-quiet'>
-              {`Only the newest ${similar.length} can change at once. ${older.toLocaleString()} older ${older === 1 ? 'one stays as it is' : 'ones stay as they are'}.`}
+              {`Only the newest ${formatCount(similar.length)} can change at once. ${formatCount(older)} older ${older === 1 ? 'one stays as it is' : 'ones stay as they are'}.`}
             </p>
           )}
         </div>

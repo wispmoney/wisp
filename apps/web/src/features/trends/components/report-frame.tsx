@@ -1,7 +1,8 @@
 import type {ScopedSpendingPace, SpendingComparison} from '@wisp/contracts';
-import {type ReactNode, useState} from 'react';
+import {type ReactNode, type Ref, useState} from 'react';
 import {createPortal} from 'react-dom';
 
+import type {EmptyWords} from '@/components/core/empty-text';
 import {FailedLineRoom, FailedLoad} from '@/components/core/failed-load';
 import {HoldRoom} from '@/components/core/hold-room';
 import {SideColumn} from '@/components/core/page-columns';
@@ -12,8 +13,14 @@ import {LoadingTogether} from '@/components/shared/list-section';
 import {OutlinePlace} from '@/components/shared/outline';
 import type {ReportChoice} from '@/features/banking/api/report-scope';
 import type {useSpendingNotes} from '@/features/banking/api/use-spending-notes';
-import {Comparison, DELTA, DeltaRoom} from '@/features/banking/components/spending-comparison';
-import {missingDaysNotes} from '@/features/banking/utils/scope-notes';
+import {CoverNote} from '@/features/banking/components/cover-note';
+import {
+  type AccountStarts,
+  Comparison,
+  DELTA,
+  DeltaRoom,
+} from '@/features/banking/components/spending-comparison';
+import {type MissingRuns, joinedInside} from '@/features/banking/utils/scope-notes';
 import type {Calendar, ShownPeriod} from '@/features/banking/utils/shown-period';
 import type {Uncompared} from '@/features/banking/utils/uncompared';
 import type {Failure} from '@/hooks/use-held-failure';
@@ -30,6 +37,7 @@ export const PART = 'report';
 
 const LONGEST_DAY = '28 Sep 2025';
 const LONGEST_RUN = {from: '2025-09-28', to: '2026-09-28'};
+const UNNAMED_RUN = [{bankAccountId: '', ...LONGEST_RUN}];
 const LONGEST_LABEL = 'Left over so far, to 28 Sep';
 
 export type ReportFigures = {
@@ -41,7 +49,7 @@ export type ReportFigures = {
   pace: ScopedSpendingPace | undefined;
   notes: Pick<
     ReturnType<typeof useSpendingNotes>,
-    'accountNames' | 'names' | 'room' | 'unscoped' | 'startedAccounts'
+    'accountNames' | 'names' | 'room' | 'missingRooms' | 'unscoped' | 'startedAccounts'
   >;
   fallbackCurrency: string;
   currencies: ReadonlyMap<string, string>;
@@ -49,6 +57,7 @@ export type ReportFigures = {
   isTogether: boolean;
   isPeriodKnown: boolean;
   failure: Failure | undefined;
+  nothing: EmptyWords | undefined;
   compare: TrendsSearch['compare'];
   onCompare: (value: SpendingComparison) => void;
 };
@@ -65,27 +74,52 @@ export function PickedDayKeeper({
   return children(usePickedDay(openDay));
 }
 
-export function ReportDelta({figures, children}: {figures: ReportFigures; children: ReactNode}) {
+type DeltaFigures = Pick<
+  ReportFigures,
+  | 'today'
+  | 'calendar'
+  | 'period'
+  | 'choice'
+  | 'pace'
+  | 'notes'
+  | 'fallbackCurrency'
+  | 'currencies'
+  | 'compare'
+  | 'onCompare'
+>;
+
+export function ReportDelta({
+  figures,
+  listed,
+  children,
+}: {
+  figures: DeltaFigures;
+  listed?: Uncompared;
+  children: ReactNode;
+}) {
   const {today, period, choice, notes, fallbackCurrency, pace} = figures;
-  const {accountNames, names, unscoped, startedAccounts} = notes;
+  const {accountNames, names, unscoped, startedAccounts, missingRooms} = notes;
   const room = unscoped ? [...notes.room, unscoped] : notes.room;
   const currency = pace?.baseCurrency ?? fallbackCurrency;
   const lastDay = period.end < today ? period.end : today;
-  const shared = {today, room, names, currency};
+  const shared = {today, room, missingRooms, names, currency};
   const balance = balanceAgainstOf(figures, lastDay);
-  const missingDays = missingDaysNotes(pace?.scope.missingDays ?? [], names);
+  const missingDays = pace?.scope.missingDays ?? [];
+  const joined = room.flatMap(({scope}) => joinedInside(scope));
+  const longestRuns = (choice.accounts ?? [...accountNames.keys()]).map((bankAccountId) => [
+    {bankAccountId, ...LONGEST_RUN},
+  ]);
   const uncomparedRooms: Uncompared[] = [
     ...missingRateRooms(figures).map((missingRate) => ({missingRate})),
-    ...(missingDays ? [{missingDays}] : []),
-    ...(choice.accounts ?? [...accountNames.keys()]).map((bankAccountId) => ({
-      missingDays: missingDaysNotes([{bankAccountId, ...LONGEST_RUN}], names),
-    })),
+    ...(missingDays.length > 0 ? [{missingDays}] : []),
+    ...(listed ? [listed] : []),
+    ...longestRuns.map((missingDays) => ({missingDays})),
   ];
   return (
     <HoldRoom
       room={[
         <DeltaRoom key='flow' {...shared} {...{startedAccounts}} against={flowAgainst(figures)} />,
-        <DeltaRoom key='balance' {...shared} startedAccounts={[]} against={balance} />,
+        <DeltaRoom key='balance' {...shared} startedAccounts={[]} against={balance} isBalance />,
         <div
           key='failed'
           className='flex flex-wrap items-center justify-between gap-x-4 wide:justify-start'
@@ -96,6 +130,7 @@ export function ReportDelta({figures, children}: {figures: ReportFigures; childr
         ...uncomparedRooms.map((uncompared, i) => (
           <div key={`balance-${i}`} className={DELTA}>
             <Comparison
+              isBalance
               {...{uncompared, currency, names}}
               compared={null}
               through={null}
@@ -105,8 +140,19 @@ export function ReportDelta({figures, children}: {figures: ReportFigures; childr
           </div>
         )),
         <p key='ended' className={DELTA}>
-          <UnfinishedNote text={comparedOnceEnded(period)} missing={missingDays} />
+          <UnfinishedNote
+            text={comparedOnceEnded(period)}
+            missingDays={UNNAMED_RUN}
+            names={() => 'Example current account'}
+          />
         </p>,
+        ...[missingDays, ...missingRooms, ...longestRuns]
+          .flatMap((missingDays) => [{missingDays}, {missingDays, newAccounts: joined}])
+          .map((covered, i) => (
+            <p key={`ended-${i}`} className={DELTA}>
+              <UnfinishedNote text={comparedOnceEnded(period)} {...covered} names={names} />
+            </p>
+          )),
       ]}
     >
       {children}
@@ -120,17 +166,19 @@ export function EarlierDelta({
   figures,
   failure,
   failedTitle = EARLIER_FAILED,
+  listed,
   children,
   ...data
 }: {
   figures: ReportFigures;
   failure?: Failure;
   failedTitle?: string;
+  listed?: Uncompared;
   children: ReactNode;
   'data-testid': string;
 }) {
   return (
-    <ReportDelta figures={figures}>
+    <ReportDelta figures={figures} listed={listed}>
       <div className='flex flex-wrap items-center justify-between gap-x-4 wide:justify-start'>
         <p {...data} className={cn(DELTA, !failure && 'grow')}>
           {children}
@@ -149,15 +197,30 @@ export function EarlierDelta({
   );
 }
 
-export function UnfinishedNote({text, missing}: {text: string; missing: string}) {
+export function UnfinishedNote({
+  text,
+  missingDays,
+  newAccounts = [],
+  names,
+}: {
+  text: string;
+  missingDays: MissingRuns;
+  newAccounts?: AccountStarts;
+  names: (id: string) => string;
+}) {
   return (
     <>
-      <span>{text}</span> {missing && <span className='basis-full'>{missing}</span>}
+      <span>{text}</span>{' '}
+      {missingDays.length + newAccounts.length > 0 && (
+        <span className='basis-full'>
+          <CoverNote {...{missingDays, newAccounts, names}} />
+        </span>
+      )}
     </>
   );
 }
 
-export function ReadingLabel({children, note}: {children: string; note?: ReactNode}) {
+export function ReadingLabel({children, note}: {children: ReactNode; note?: ReactNode}) {
   const wide = useWide();
   return (
     <div className='flex justify-between gap-x-4 font-text text-delta text-ink-quiet'>
@@ -176,15 +239,30 @@ type BreakdownPlaceProps = {
   label?: string;
   isTogether: boolean;
   count: number;
+  aboveRows?: ReactNode;
+  marked?: boolean;
   children: ReactNode;
 };
 
-export function BreakdownPlace({columns, label, isTogether, count, children}: BreakdownPlaceProps) {
+export function BreakdownPlace({
+  columns,
+  label,
+  isTogether,
+  count,
+  aboveRows,
+  marked,
+  children,
+}: BreakdownPlaceProps) {
   const wide = useWide();
   const [counts] = useState([count]);
   if (!wide)
     return isTogether ? (
-      <LoadingTogether label='Loading the rest of Trends' counts={counts} />
+      <LoadingTogether
+        label='Loading the rest of Trends'
+        counts={counts}
+        aboveRows={aboveRows}
+        marked={marked}
+      />
     ) : (
       children
     );
@@ -200,6 +278,7 @@ export function BreakdownPlace({columns, label, isTogether, count, children}: Br
 }
 
 type BreakdownSectionProps = {
+  ref?: Ref<HTMLElement>;
   name: string;
   title?: ReactNode;
   tabs?: ReactNode;
@@ -211,6 +290,7 @@ type BreakdownSectionProps = {
 };
 
 export function BreakdownSection({
+  ref,
   name,
   title = name,
   tabs,
@@ -224,9 +304,10 @@ export function BreakdownSection({
   const rows = <div aria-busy={isBusy || undefined}>{children}</div>;
   return (
     <section
+      ref={ref}
       aria-label={name}
       data-opener-part={BREAKDOWN}
-      className='wide:flex wide:max-h-side-height wide:flex-col short:max-h-none'
+      className='scroll-mt-(--group-top) wide:flex wide:max-h-side-height wide:flex-col short:max-h-none'
     >
       <SectionHeading title={title} />
       {tabs}

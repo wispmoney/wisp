@@ -3,17 +3,18 @@ import {isPast} from 'date-fns';
 
 import {Dialog} from '@/components/core/dialog';
 import {PropertyRow} from '@/components/core/property-row';
+import {shortDate} from '@/features/banking/utils/account-freshness';
 import {useIsOnline} from '@/hooks/use-connection';
 import {offlineReason} from '@/utils/offline-reason';
 
 import {useRevokePersonalAccessToken} from '../../api/use-personal-access-tokens';
-import {formatDay, formatMoment} from '../../utils/format-settings-date';
+import {formatMoment} from '../../utils/format-settings-date';
 import {useClosesWhileBusy} from '../use-closes-while-busy';
 
 function expiryOf(expiresAt: string | null) {
   if (expiresAt === null) return 'Never';
-  if (!isPast(new Date(expiresAt))) return formatDay(expiresAt);
-  return <span className='text-negative'>Expired {formatDay(expiresAt)}</span>;
+  if (!isPast(new Date(expiresAt))) return shortDate(expiresAt);
+  return <span className='text-negative'>Expired {shortDate(expiresAt)}</span>;
 }
 
 export function RevokeTokenDialog({
@@ -32,7 +33,7 @@ export function RevokeTokenDialog({
   const {failure, close, run} = useClosesWhileBusy({
     asked: id,
     open,
-    failed: "Couldn't revoke the token. Try again.",
+    failed: "Couldn't delete the token. Try again.",
     onClose,
   });
   return (
@@ -40,12 +41,12 @@ export function RevokeTokenDialog({
       negative
       open={open}
       onOpenChange={(next) => !next && close()}
-      title={`Revoke ${name}?`}
-      detail='Any tool using this token loses access immediately.'
-      confirm='Revoke token'
-      whyOff={online ? undefined : offlineReason('revoke')}
+      title={`Delete ${name}?`}
+      detail='Tools that use it lose access to Wisp at once.'
+      confirm='Delete token'
+      whyOff={online ? undefined : offlineReason('delete')}
       busy={isRevoking(id)}
-      busyLabel='Revoking…'
+      busyLabel='Deleting…'
       cancelWhileBusy='Close'
       failure={failure}
       onConfirm={() => void run(() => revokeToken(id))}

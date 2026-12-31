@@ -11,6 +11,8 @@ export function pageHeading() {
 export const focusPageHeading = () =>
   requestAnimationFrame(() => pageHeading()?.focus({preventScroll: true}));
 
+export const WAITING_TITLE = {part: 'waiting', name: 'waiting-title'};
+
 const QUIET = {text: '', isWaiting: false};
 
 type LeftMessage = {copy: Node; height: number; hadFocus: boolean};
@@ -65,6 +67,12 @@ export function usePageContent(isThere: boolean) {
   useEffect(() => {
     if (isThere) page?.showsContent();
   }, [page, isThere]);
+}
+
+export function usePageWait(title: string) {
+  const page = use(PageStatus)!;
+  useEffect(() => page.waits(title), [page, title]);
+  return page.waitingHeading;
 }
 
 export function usePageQuestion(title: string) {

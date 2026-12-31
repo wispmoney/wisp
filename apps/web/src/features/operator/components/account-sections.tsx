@@ -9,6 +9,7 @@ import {HoldRoom} from '@/components/core/hold-room';
 import {WordBone} from '@/components/core/line-bone';
 import {ShareBar} from '@/components/core/meter';
 import {SelectField} from '@/components/core/select-field';
+import {formatCount} from '@/utils/count';
 import {dayLabel, daysAfter} from '@/utils/day-labels';
 
 import {
@@ -54,20 +55,22 @@ function WeeklyChart({source, stats}: {source: SourceRow | undefined; stats?: Op
   const weeks = source?.weeks ?? [];
   const activated = weeks.map((week) => week.activated);
   return (
-    <PeriodBars
-      bars={stats && weeks.map((week) => weekBar(week, stats.asOf))}
-      series={SIGN_UPS}
-      beside={[
-        {label: 'Activated', values: activated},
-        {label: 'Activated so far', values: runningTotal(activated), drawnAs: 'steps'},
-      ]}
-      currency={null}
-      by='week'
-      at={Math.min(read ?? Infinity, Math.max(0, weeks.length - 1))}
-      isPicked={read !== null}
-      onPick={setRead}
-      label={`Sign-ups per week and accounts activated so far for ${source?.source ?? ALL_SOURCES}`}
-    />
+    <div className='@container'>
+      <PeriodBars
+        bars={stats && weeks.map((week) => weekBar(week, stats.asOf))}
+        series={SIGN_UPS}
+        beside={[
+          {label: 'Activated', values: activated},
+          {label: 'Activated so far', values: runningTotal(activated), drawnAs: 'steps'},
+        ]}
+        currency={null}
+        by='week'
+        at={Math.min(read ?? Infinity, Math.max(0, weeks.length - 1))}
+        isPicked={read !== null}
+        onPick={setRead}
+        label={`Sign-ups per week and accounts activated so far for ${source?.source ?? ALL_SOURCES}`}
+      />
+    </div>
   );
 }
 
@@ -162,7 +165,8 @@ function ReturningBars({rows}: {rows: SourceRow[]}) {
     rows.map((row) => row.returning),
     {smallest: 1},
   );
-  const top = ticks[ticks.length - 1];
+  const top = Math.max(...ticks);
+  const labels = axisLabels(ticks, null, false);
   return (
     <div>
       <ul aria-label='Returning per source' className='flex flex-col gap-3'>
@@ -170,20 +174,20 @@ function ReturningBars({rows}: {rows: SourceRow[]}) {
           <li key={source} className='flex flex-col gap-1.5 text-meta text-ink'>
             <span className='flex items-baseline justify-between gap-4'>
               <span className='min-w-0 wrap-anywhere'>{source}</span>{' '}
-              <span className='tabular-nums'>{returning.toLocaleString()}</span>
+              <span className='tabular-nums'>{formatCount(returning)}</span>
             </span>
             <ShareBar share={returning / top} />
           </li>
         ))}
       </ul>
       <div aria-hidden className='relative mt-2 h-[1lh] text-axis text-ink-quiet tabular-nums'>
-        {axisLabels(ticks, null, false).map((label, index) => (
+        {ticks.map((tick, index) => (
           <span
-            key={label}
+            key={tick}
             className='absolute -translate-x-1/2 first:translate-x-0 last:-translate-x-full'
-            style={{left: `${(ticks[index] / top) * 100}%`}}
+            style={{left: `${(tick / top) * 100}%`}}
           >
-            {label}
+            {labels[index]}
           </span>
         ))}
       </div>
@@ -196,7 +200,7 @@ export function SourcesSection({read, place}: {read: StatsRead; place: SectionPl
     <ReadSection
       part='sources'
       title='By source'
-      description="An account's source is the name in its sign-up link, else the site that sent it, else direct."
+      description="An account's source is the name in its sign-up link. Without one, it is the site that sent it, or else direct."
       what='the stats'
       read={read}
       place={place}
@@ -210,10 +214,7 @@ export function SourcesSection({read, place}: {read: StatsRead; place: SectionPl
           isWide
           rows={rowsOf(stats).map((row) => ({
             key: row.source,
-            cells: [
-              row.source,
-              ...[row.signUps, row.activated, row.returning].map((count) => count.toLocaleString()),
-            ],
+            cells: [row.source, ...[row.signUps, row.activated, row.returning].map(formatCount)],
           }))}
         />
       )}

@@ -28,10 +28,11 @@ export function TimeZoneRow({timeZone}: {timeZone: Account['timeZone']}) {
       label='Time zone'
       value={formatTimeZone(timeZone)}
       saving={isPending}
-      description='Reminders, alerts and the times in emails follow this time zone.'
+      description='Reminders, notifications and the times in emails follow this time zone.'
       search={{
         label: 'Search by city or region',
-        noMatch: (typed) => `No time zone called "${typed}"`,
+        what: 'time zone',
+        help: 'Try a large city nearby.',
       }}
       items={zones
         .filter((zone) => matchesTimeZone(zone, query))

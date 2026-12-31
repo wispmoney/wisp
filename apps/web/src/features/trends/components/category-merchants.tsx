@@ -2,6 +2,7 @@ import type {ScopedMerchantGroupsResponse} from '@wisp/contracts';
 import {type ReactNode, useEffect, useRef, useState} from 'react';
 
 import {Button} from '@/components/core/button';
+import {EmptyText} from '@/components/core/empty-text';
 import {FailedLoad} from '@/components/core/failed-load';
 import {HoldRoom} from '@/components/core/hold-room';
 import {BoneOver} from '@/components/core/line-bone';
@@ -10,12 +11,12 @@ import {RowBones} from '@/components/core/row-bones';
 import {useRetry} from '@/components/core/use-retry';
 import {LoadingRows} from '@/components/shared/list-section';
 import {MerchantMark} from '@/features/banking/components/merchant-mark';
-import {countLabel} from '@/features/merchants/utils/merchant-format';
-import {ROWS_AT_ONCE, keptGrownList, useGrownList} from '@/hooks/use-grown-list';
+import {ROWS_AT_ONCE, useGrownList} from '@/hooks/use-grown-list';
 import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
 import {useLeavePage} from '@/hooks/use-opener';
-import {useShownEntry} from '@/hooks/use-shown-entry';
+import {withoutIbans} from '@/utils/account-numbers';
 import {wasToasted} from '@/utils/api';
+import {countLabel} from '@/utils/count-label';
 import {formatMoney, toCents} from '@/utils/money';
 
 import {
@@ -26,13 +27,13 @@ import {
 import type {CategorySearch} from '../types/trends-search';
 import {rememberTrendsRows} from '../utils/remembered-rows';
 import {BreakdownSection} from './report-frame';
-import {BreakdownText, PART, ReportRows} from './report-rows';
+import {PART, ReportRows} from './report-rows';
 
 const NAME = 'Top merchants';
 
 const allLabel = (count: number) => `All ${count.toLocaleString()} merchants`;
 
-const FAILED = "Couldn't load them. Try again";
+const FAILED = "Couldn't load more. Try again";
 
 const LineRoom = ({children}: {children: ReactNode}) => (
   <HoldRoom
@@ -97,7 +98,6 @@ export function CategoryMerchants({
   search,
   count,
   hadMore,
-  mayHaveUncounted,
 }: {
   answer: ScopedMerchantGroupsResponse | undefined;
   failure: Failure | undefined;
@@ -106,10 +106,8 @@ export function CategoryMerchants({
   search: CategorySearch;
   count: number;
   hadMore: boolean;
-  mayHaveUncounted: boolean;
 }) {
   const leave = useLeavePage();
-  const shown = useShownEntry();
   const {count: opened, showMore: open} = useGrownList('category-merchants', round, TOP_MERCHANTS);
   const totalWithSpending = answer?.totalWithSpending ?? 0;
   const hasMore = totalWithSpending > TOP_MERCHANTS;
@@ -183,32 +181,23 @@ export function CategoryMerchants({
         </>
       );
     if (merchants.length === 0)
-      return (
-        <BreakdownText>No merchants {mayHaveUncounted && 'counted '}in this period.</BreakdownText>
-      );
+      return <EmptyText title='No merchants count in totals in this period' />;
     return (
       <>
         <ReportRows
           items={merchants}
-          rowOf={({id, name, count, spent, ...merchant}) => {
+          rowOf={(merchant) => {
+            const {id, count, spent} = merchant;
             const link = {to: '.', search: {...search, merchant: id}} as const;
             return {
               key: id,
-              label: name,
+              label: withoutIbans(merchant.name),
               detail: countLabel(count, 'transaction'),
               amount: formatMoney(Number(spent), answer.baseCurrency),
-              mark: <MerchantMark merchant={{name, ...merchant}} />,
+              mark: <MerchantMark merchant={merchant} />,
               link,
               isOpen: search.merchant === id,
-              onOpen: () =>
-                leave(
-                  {part: PART, name: id},
-                  {
-                    ...link,
-                    state: {...keptGrownList(shown), merchantOpened: true},
-                    resetScroll: false,
-                  },
-                ),
+              onOpen: () => leave({part: PART, name: id}, link),
             };
           }}
         />

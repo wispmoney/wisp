@@ -1,6 +1,6 @@
 import {createContext, useContext} from 'react';
 
-import type {ImportStep} from '@/features/file-import/components/use-file-import';
+import type {ImportStep} from '@/features/file-import/utils/import-step';
 import type {Opener} from '@/hooks/use-return-focus';
 import type {Connecting} from '@/utils/connecting-bank';
 
@@ -10,6 +10,7 @@ export type ConnectResult = 'connected' | ReturnedResult;
 
 export type AddDataAsk =
   | {kind: 'menu'}
+  | {kind: 'history'}
   | {kind: 'import'; bankId?: string}
   | {kind: 'connect'}
   | {kind: 'show'; step: ImportStep}
@@ -20,13 +21,14 @@ export type StepsState = {open: boolean; busy: boolean};
 
 export type AddData = {
   openMenu: (opener?: Opener) => void;
+  openHistory: (opener?: Opener) => void;
   openImport: (opener?: Opener) => void;
   openBankFile: (bankId: string, opener?: Opener) => void;
   openConnect: (opener?: Opener) => void;
   showImport: (step: ImportStep, opener?: Opener) => void;
   connectReturned: (result: ConnectResult, entry: string) => void;
   importOn: boolean;
-  importSettled: boolean;
+  isImportOff: boolean;
   awaitsImportAnswer: boolean;
   bankSync: boolean;
   isStarting: boolean;

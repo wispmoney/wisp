@@ -29,9 +29,9 @@ import {
   rankedMerchant,
 } from './home-history.data';
 
-export const LONG_SOURCE = 'Example International Holdings Netherlands B.V. Payroll Department';
-export const SCALE = 1000;
-export const FIRST_MONTH = '2007-01';
+const LONG_SOURCE = 'Example International Holdings Netherlands B.V. Payroll Department';
+const SCALE = 1000;
+const FIRST_MONTH = '2007-01';
 
 export function worstCase() {
   const spending = (month: string): Record<string, number> => {
@@ -111,15 +111,13 @@ export const worstConnections = (): BankConnection[] => [
 export const UNBROKEN_BANK = 'Landessparkassenverbandsgirozentralengesellschaft';
 const AWAITED_ACCOUNT = '00000000-0000-4000-8000-0000000000d1';
 
-export const LONG_PAYEE =
-  'Example Municipal Water, Waste and Energy Services Cooperative Netherlands';
+const LONG_PAYEE = 'Example Municipal Water, Waste and Energy Services Cooperative Netherlands';
 
 export async function mockWorstHome(page: Page) {
   await mockApi<Account>(
     page,
     '**/accounts/me',
     createAccount({
-      name: 'Maximiliaan-Bartholomeus Wiśniewska-Kowalczyk',
       email: 'owner@example.com',
     }),
   );

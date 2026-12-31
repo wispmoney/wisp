@@ -8,7 +8,7 @@ import {type FigureText, measured} from '@/utils/figure-text';
 
 import type {ChartLink} from './chart-link';
 
-export type ReportCell = {text: string; link?: ChartLink} | null;
+type ReportCell = {text: string; link?: ChartLink} | null;
 
 export type ReportRow = {
   key: string;
@@ -40,7 +40,7 @@ const NAME_ABOVE = {
   pressedRow: 'pointer-coarse:gap-y-0 pointer-coarse:pb-0 pointer-coarse:[&>td]:my-(--day-space)',
   pressedName: 'pointer-coarse:-mb-(--day-space)',
 } as const;
-const HEAD = 'text-right font-normal';
+const HEAD_TEXT = 'text-meta font-normal wide:text-detail';
 const HEAD_LETTER = 0.48;
 const LINK = 'hit-area hit-side-tight rounded-focus text-action focus-inside hover:underline';
 
@@ -54,20 +54,23 @@ export const DetailedName = ({name, detail}: Pick<ReportRow, 'name' | 'detail'>)
 const wordsOf = ({name, detail}: Pick<ReportRow, 'name' | 'detail'>) =>
   detail ? `${name}, ${detail}` : name;
 
-function useNameRoom(names: string[], isFixed: boolean) {
+function useNameRoom(namesTried: string[][], isFixed: boolean) {
   const table = useRef<HTMLDivElement>(null);
+  const [tried, setTried] = useState(-1);
   const [room, setRoom] = useState<number>();
   useMeasured(
     table,
-    isFixed ? null : names.join('|'),
+    isFixed ? null : namesTried.map((names) => names.join('|')).join('||'),
     (element) => [...element.querySelectorAll<HTMLElement>('[data-full-size]')],
-    (element, [whole]) => {
-      const {offsetWidth, firstElementChild} = whole as HTMLElement;
-      const isWithRoom = offsetWidth < element.clientWidth;
-      setRoom(isWithRoom ? (firstElementChild as HTMLElement).offsetWidth + 1 : undefined);
+    (element, sizes) => {
+      const fitting = sizes.findIndex(({offsetWidth}) => offsetWidth < element.clientWidth);
+      const names = sizes[fitting]?.firstElementChild as HTMLElement | undefined;
+      setTried(fitting);
+      setRoom(names && names.offsetWidth + 1);
     },
   );
-  return {table, room};
+  const isBeside = (words: string) => isFixed || Boolean(namesTried[tried]?.includes(words));
+  return {table, room, isBeside};
 }
 
 function FullSize({
@@ -109,9 +112,9 @@ export function ReportTable({
   'data-testid': testId,
 }: ReportTableProps) {
   const isDays = names.room === 'day';
-  const words = [...new Set([names.label, ...rows.map(wordsOf)])];
-  const {table, room} = useNameRoom(words, isDays);
-  const above = isDays || room !== undefined ? undefined : NAME_ABOVE;
+  const namesOf = (counted: ReportRow[]) => [...new Set([names.label, ...counted.map(wordsOf)])];
+  const namesTried = [namesOf(rows), namesOf(rows.filter(({detail}) => !detail))];
+  const {table, room, isBeside} = useNameRoom(namesTried, isDays);
   const headLetters = Math.max(...columns.map((column) => column.length));
   const needs = {...measured(longest), '--head-need': `${headLetters * HEAD_LETTER}em`};
   const row = {
@@ -122,67 +125,93 @@ export function ReportTable({
       '--column-share': `calc((100% - ${columns.length - 1} * var(--column-gap)) / ${columns.length} - 0.5px)`,
     },
   };
-  const name = {className: cn(NAME, above?.name), style: {width: room}};
+  const nameLook = (words: string) => {
+    const above = isBeside(words) ? undefined : NAME_ABOVE;
+    return {
+      above,
+      name: {
+        className: cn(NAME, above?.name),
+        style: above ? {marginLeft: room && -room} : {width: room},
+      },
+    };
+  };
+  const {name: labelLook} = nameLook(names.label);
   return (
-    <div ref={table} className='@container relative font-text text-detail'>
-      {!isDays && <FullSize names={words} columns={columns} style={needs} />}
+    <div ref={table} className='@container relative font-text text-row wide:text-detail'>
+      {!isDays &&
+        namesTried.map((tried, index) => (
+          <FullSize key={index} names={tried} columns={columns} style={needs} />
+        ))}
       <table role='table' className='flex w-full flex-col text-ink' data-testid={testId}>
         <caption className='sr-only'>{caption}</caption>
         <thead role='rowgroup' className='text-ink-quiet'>
           <tr {...row} className={cn(ROW, isDays && DAY_ROOM)}>
-            <th role='columnheader' scope='col' {...name}>
+            <th
+              role='columnheader'
+              scope='col'
+              className={cn(labelLook.className, HEAD_TEXT)}
+              style={labelLook.style}
+            >
               {names.label}
             </th>
             {columns.map((column) => (
-              <th key={column} role='columnheader' scope='col' className={HEAD}>
+              <th
+                key={column}
+                role='columnheader'
+                scope='col'
+                className={cn('text-right', HEAD_TEXT)}
+              >
                 {column}
               </th>
             ))}
           </tr>
         </thead>
         <tbody role='rowgroup'>
-          {rows.map(({key, name: shown, spokenName, detail, noData: ownNoData, cells}) => (
-            <tr
-              key={key}
-              {...row}
-              className={cn(ROW, PRESSED_ROW, isDays && DAY_ROOM, above?.pressedRow)}
-            >
-              <th
-                role='rowheader'
-                scope='row'
-                className={cn(name.className, above?.pressedName)}
-                style={name.style}
+          {rows.map(({key, name: shown, spokenName, detail, noData: ownNoData, cells}) => {
+            const {above, name} = nameLook(wordsOf({name: shown, detail}));
+            return (
+              <tr
+                key={key}
+                {...row}
+                className={cn(ROW, PRESSED_ROW, isDays && DAY_ROOM, above?.pressedRow)}
               >
-                {spokenName ? (
-                  <>
-                    <span aria-hidden>{shown}</span>
-                    <span className='sr-only'>{spokenName}</span>
-                  </>
-                ) : (
-                  <DetailedName name={shown} detail={detail} />
-                )}
-              </th>
-              {cells === 'no-data' ? (
-                <td
-                  role='cell'
-                  colSpan={columns.length}
-                  className='col-span-full text-right text-ink-quiet'
+                <th
+                  role='rowheader'
+                  scope='row'
+                  className={cn(name.className, above?.pressedName)}
+                  style={name.style}
                 >
-                  {ownNoData ?? noData}
-                </td>
-              ) : (
-                cells.map((cell, index) => (
+                  {spokenName ? (
+                    <>
+                      <span aria-hidden>{shown}</span>
+                      <span className='sr-only'>{spokenName}</span>
+                    </>
+                  ) : (
+                    <DetailedName name={shown} detail={detail} />
+                  )}
+                </th>
+                {cells === 'no-data' ? (
                   <td
-                    key={columns[index]}
                     role='cell'
-                    className='@container text-right font-normal'
+                    colSpan={columns.length}
+                    className='col-span-full text-right text-ink-quiet'
                   >
-                    <Cell cell={cell} longest={longest} />
+                    {ownNoData ?? noData}
                   </td>
-                ))
-              )}
-            </tr>
-          ))}
+                ) : (
+                  cells.map((cell, index) => (
+                    <td
+                      key={columns[index]}
+                      role='cell'
+                      className='@container text-right font-normal'
+                    >
+                      <Cell cell={cell} longest={longest} />
+                    </td>
+                  ))
+                )}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
@@ -192,7 +221,7 @@ export function ReportTable({
 function Cell({cell, longest}: {cell: ReportCell; longest: FigureText}) {
   if (!cell) return null;
   const figure = (
-    <Figure size='detail' longest={longest}>
+    <Figure size='table-cell' longest={longest}>
       {cell.text}
     </Figure>
   );

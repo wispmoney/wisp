@@ -4,51 +4,84 @@ import type {
 } from '@wisp/contracts';
 import {type ReactNode, useState} from 'react';
 
-import {LoadingBars} from '@/components/charts/bars-frame';
-import type {BarSeries, PeriodBar} from '@/components/charts/period-bar';
+import {BarReadingRoom, LoadingBars} from '@/components/charts/bars-frame';
+import {EmptyChart} from '@/components/charts/empty-chart';
+import type {BarSeries, LinkLabel, PeriodBar} from '@/components/charts/period-bar';
 import {PeriodBars} from '@/components/charts/period-bars';
+import type {EmptyWords} from '@/components/core/empty-text';
 import {MoneyWords} from '@/components/core/figure';
 import {WordBone} from '@/components/core/line-bone';
 import {Total, TotalBone} from '@/components/core/total';
-import {NewAccounts} from '@/features/banking/components/new-accounts';
-import {DELTA} from '@/features/banking/components/spending-comparison';
+import {CoverNote} from '@/features/banking/components/cover-note';
+import {type AccountStarts, DELTA} from '@/features/banking/components/spending-comparison';
 import {categoryColour} from '@/features/banking/utils/bank-transaction-category-meta';
-import {joinedAccounts, missingDaysNote} from '@/features/banking/utils/scope-notes';
-import {type Calendar, periodSearch} from '@/features/banking/utils/shown-period';
+import {joinedAccounts} from '@/features/banking/utils/scope-notes';
+import {
+  type Calendar,
+  LONGEST_RANGE_IN_A_YEAR,
+  type ShownPeriod,
+  monthNames,
+  nameUntil,
+  nameWithoutYear,
+  periodSearch,
+  shownPeriod,
+  soFar,
+} from '@/features/banking/utils/shown-period';
 import type {TransactionsSearch} from '@/features/banking/utils/spending-days';
 import {type PageLink, useOpenerLinks} from '@/hooks/use-opener';
 import {useShownEntry} from '@/hooks/use-shown-entry';
-import {dayLabel} from '@/utils/day-labels';
+import {cn} from '@/utils/cn';
 import {centsMoney} from '@/utils/money';
+import {formatMonth} from '@/utils/month';
 
 import type {CategorySearch} from '../types/trends-search';
 import {type CategoryBar, type CategoryFigures, mayHaveBars} from '../utils/category-figures';
-import type {CategoryPeriod} from '../utils/category-periods';
+import {type CategoryPeriod, datesUnsaid, monthsOf} from '../utils/category-periods';
 import {PART, ReadingLabel} from './report-frame';
 import {UncountedLink} from './uncounted-note';
 
-const ABOVE_BARS = 'pt-5';
+const ABOVE_BARS = '@container pt-5';
 const SPENT: BarSeries = {label: 'Spent', tone: 'out'};
 const AVERAGE = 'Average month';
 const BAR_BONES = 12;
 
-function Head({label, total, children}: {label: ReactNode; total: ReactNode; children: ReactNode}) {
+const openLabel = (month: ShownPeriod) => `Open ${nameWithoutYear(month)}`;
+const LONGEST_OPEN_RANGE = `Open ${LONGEST_RANGE_IN_A_YEAR}`;
+
+function monthLinks(bars: CategoryBar[], calendar: Calendar): LinkLabel {
+  const labels = new Map(bars.map(({key, period}) => [key, openLabel(period)]));
+  return {
+    of: ({key}) => labels.get(key)!,
+    room:
+      calendar.startDay === 1
+        ? monthNames(shownPeriod({}, calendar), openLabel, calendar.today)
+        : [LONGEST_OPEN_RANGE],
+  };
+}
+
+function Head({label, total, below}: {label: ReactNode; total: ReactNode; below: ReactNode}) {
   return (
     <>
       {label}
       <p className='@container min-h-total content-center'>{total}</p>
-      <div className={DELTA}>{children}</div>
+      {below && <div className={DELTA}>{below}</div>}
     </>
   );
 }
 
 export function LoadingCategorySpending({
   period,
+  calendar,
   currency,
+  joined,
+  names,
   isRoomKnown = true,
 }: {
   period: CategoryPeriod;
+  calendar: Calendar;
   currency: string;
+  joined: AccountStarts;
+  names: (id: string) => string;
   isRoomKnown?: boolean;
 }) {
   return (
@@ -64,16 +97,26 @@ export function LoadingCategorySpending({
           )
         }
         total={<TotalBone />}
-      >
-        {mayHaveBars(period) && <WordBone className='w-44' />}
-      </Head>
+        below={
+          (mayHaveBars(period) || joined.length > 0) && (
+            <>
+              {mayHaveBars(period) && <WordBone className='w-44' />}
+              {joined.length > 0 && (
+                <p aria-hidden className='invisible basis-full text-pretty'>
+                  <CoverNote newAccounts={joined} names={names} />
+                </p>
+              )}
+            </>
+          )
+        }
+      />
       {mayHaveBars(period) && (
         <div className={ABOVE_BARS}>
           <LoadingBars
             count={BAR_BONES}
             series={[SPENT]}
             currency={currency}
-            linkLabel='Open in Trends'
+            linkLabel={monthLinks([], calendar)}
             by='month'
             isGrey
           />
@@ -83,13 +126,51 @@ export function LoadingCategorySpending({
   );
 }
 
+export function EmptyCategorySpending({
+  period,
+  calendar,
+  currency,
+  words,
+}: {
+  period: CategoryPeriod;
+  calendar: Calendar;
+  currency: string;
+  words: EmptyWords;
+}) {
+  const hasBars = mayHaveBars(period);
+  return (
+    <EmptyChart
+      {...words}
+      hasNoChart={!hasBars}
+      room={
+        <>
+          <Head
+            label={<ReadingLabel>Spent</ReadingLabel>}
+            total={<TotalBone />}
+            below={hasBars && AVERAGE}
+          />
+          {hasBars && (
+            <div className={cn(ABOVE_BARS, 'font-text')}>
+              <BarReadingRoom series={[SPENT]} currency={currency} by='month' />
+            </div>
+          )}
+        </>
+      }
+      dates={monthsOf(period, calendar).map(({start}) => ({
+        key: start,
+        label: formatMonth(start.slice(0, 7), 'MMM yyyy'),
+      }))}
+    />
+  );
+}
+
 export function CategorySpending({
   category,
   search,
-  figures: {total, average, by, bars},
+  figures,
   uncounted,
   months,
-  calendar: {today},
+  calendar,
   period,
   names,
   drill,
@@ -104,6 +185,8 @@ export function CategorySpending({
   names: (id: string) => string;
   drill: TransactionsSearch;
 }) {
+  const {today} = calendar;
+  const {total, average, by, bars} = figures;
   const linkFrom = useOpenerLinks(PART);
   const {opener} = useShownEntry();
   const [picked, setPicked] = useState<number | null>(() => {
@@ -112,13 +195,17 @@ export function CategorySpending({
   });
   const {baseCurrency, scope} = months;
   const currency = baseCurrency ?? 'EUR';
-  const isPart = period.end >= today || scope.through! < period.end;
+  const isRunning = period.end >= today;
+  const through = scope.through!;
+  const isPart = isRunning || through < period.end;
+  const dates = datesUnsaid(figures, through, period, calendar);
+  const partLabel = isPart ? nameUntil('Spent', {isRunning}, through) : 'Spent';
   const {accounts, compare} = search;
-  const linkOf = ({period: {query}}: CategoryBar): PageLink => {
-    const kept = {...periodSearch(query), accounts, compare};
-    if (by === 'month') return {to: '/trends', search: kept};
-    return {to: '/trends/categories/$category', params: {category}, search: kept};
-  };
+  const linkOf = ({period: {query}}: CategoryBar): PageLink => ({
+    to: '/trends/categories/$category',
+    params: {category},
+    search: {...periodSearch(query), accounts, compare},
+  });
   const drawn = bars.map(({key, tick, name, state, cents, period}): PeriodBar =>
     state === 'no-data'
       ? {key, tick, name, state}
@@ -131,9 +218,27 @@ export function CategorySpending({
           link: linkFrom(key, linkOf({key, tick, name, state, cents, period})),
         },
   );
-  const last = bars[bars.length - 1];
+  const [first, last] = [bars[0], bars[bars.length - 1]];
   const joined = joinedAccounts(scope);
-  const missingDays = scope.missingDays.map((run) => missingDaysNote(run, names, today)).join('. ');
+  const {missingDays} = scope;
+  const hasNote = joined.length > 0 || missingDays.length > 0;
+  const below = (mayHaveBars(period) || hasNote) && (
+    <>
+      {average !== null && (
+        <p>
+          {AVERAGE}{' '}
+          <span className='font-semibold text-ink'>
+            <MoneyWords size='delta'>{centsMoney(average, currency)}</MoneyWords>
+          </span>
+        </p>
+      )}
+      {hasNote && (
+        <p className='basis-full text-pretty'>
+          <CoverNote newAccounts={joined} missingDays={missingDays} names={names} />
+        </p>
+      )}
+    </>
+  );
   return (
     <>
       <Head
@@ -143,38 +248,23 @@ export function CategorySpending({
               <UncountedLink count={uncounted} currency={baseCurrency} search={drill} part={PART} />
             }
           >
-            {isPart ? `Spent so far, to ${dayLabel(scope.through!)}` : 'Spent'}
+            {dates ? `Spent${soFar({isRunning})}, ${dates}` : partLabel}
           </ReadingLabel>
         }
         total={<Total amount={total / 100} currency={currency} />}
-      >
-        {average !== null && (
-          <p>
-            {AVERAGE}{' '}
-            <span className='font-semibold text-ink'>
-              <MoneyWords size='delta'>{centsMoney(average, currency)}</MoneyWords>
-            </span>
-          </p>
-        )}
-        {(joined.length > 0 || missingDays) && (
-          <p className='basis-full text-balance'>
-            {joined.length > 0 && <NewAccounts accounts={joined} names={names} today={today} />}
-            {joined.length > 0 && missingDays && '. '}
-            {missingDays}
-          </p>
-        )}
-      </Head>
-      {last && (
+        below={below}
+      />
+      {first && last && (
         <div className={ABOVE_BARS}>
           <PeriodBars
-            label={`Spent per ${by}, ${bars[0].name} to ${last.name}`}
+            label={`Spent per ${by}, ${first.name} to ${last.name}`}
             bars={drawn}
             series={[{...SPENT, colour: categoryColour(category)}]}
             usual={
               by === 'month' && average !== null ? {label: AVERAGE, cents: average} : undefined
             }
             currency={currency}
-            linkLabel={by === 'month' ? 'Open in Trends' : 'Open year'}
+            linkLabel={by === 'month' ? monthLinks(bars, calendar) : 'Open year'}
             by={by}
             at={picked ?? bars.length - 1}
             isPicked={picked !== null}

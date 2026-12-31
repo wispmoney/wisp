@@ -167,6 +167,7 @@ export function FiltersLayer({
   return (
     <Layer
       open={open}
+      fillsPhone={!direct}
       title={facet ? FACETS[facet].title : 'Filters'}
       opener={opener}
       returnTo={returnTo}

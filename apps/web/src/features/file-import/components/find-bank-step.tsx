@@ -1,12 +1,13 @@
 import {OTHER_BANK_ID, bankShortName} from '@wisp/contracts';
-import {format, parseISO} from 'date-fns';
 
+import {NoMatches} from '@/components/core/no-matches';
 import {BELOW_STEP_TOP} from '@/components/core/pinned-search';
 import {Row} from '@/components/core/row';
 import {WayBone} from '@/components/core/row-bones';
 import {BankFinder} from '@/features/banking/components/bank-finder';
 import {type BankSearch, searchesEverywhere} from '@/features/banking/utils/bank-search';
 import {countryOptions} from '@/features/banking/utils/country-options';
+import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {cn} from '@/utils/cn';
 import {countryName} from '@/utils/countries';
 
@@ -60,15 +61,15 @@ function YourBanks({onPick}: Pick<FindBankStepProps, 'onPick'>) {
             <Row
               key={bank.id}
               look='way'
-              leading={<ImportBankMark large bank={bank} />}
+              leading={<ImportBankMark size='way' bank={bank} />}
               title={bankShortName(bank)}
-              detail={`Last imported ${format(parseISO(importedAt), 'd MMM yyyy')}`}
+              detail={lastImported(importedAt)}
               onClick={() => onPick(bank.id)}
             />
           ))}
           <div className={cn(own && 'invisible')}>
             {Array.from({length: rest}, (_, index) => (
-              <WayBone key={index} />
+              <WayBone key={index} title='Example Bank' detail={lastImported('2026-09-28')} />
             ))}
           </div>
         </div>
@@ -76,6 +77,8 @@ function YourBanks({onPick}: Pick<FindBankStepProps, 'onPick'>) {
     </section>
   );
 }
+
+const lastImported = (at: string) => `Last imported ${formatBankTransactionCompactDate(at)}`;
 
 function AllBanks({country, onCountry, search, onSearch, onPick}: FindBankStepProps) {
   const everywhere = searchesEverywhere(search);
@@ -99,7 +102,18 @@ function AllBanks({country, onCountry, search, onSearch, onPick}: FindBankStepPr
         onCountry={onCountry}
         search={search}
         onSearch={onSearch}
-        noMatch={banks.length === 0 ? `No bank called "${query}"${place}. ${ELSE}` : null}
+        noMatch={
+          banks.length === 0
+            ? (clear) => (
+                <NoMatches
+                  size='section'
+                  searched={{query, what: 'bank', place}}
+                  help={ELSE}
+                  onClear={clear}
+                />
+              )
+            : null
+        }
         onPick={onPick}
       />
     </div>

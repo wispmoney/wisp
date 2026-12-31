@@ -1,27 +1,32 @@
 import {
+  ArrowUpRight,
   Bell,
   Check,
+  ChevronRight,
+  CircleSlash2,
   CloudOff,
   FileQuestion,
   Inbox,
   Landmark,
   Link2Off,
-  Receipt,
+  Plus,
   ScanFace,
-  Search,
   Shapes,
   ShoppingBasket,
+  ShoppingCart,
   TriangleAlert,
 } from 'lucide-react';
 import {type ComponentProps, Fragment, type ReactNode, useId, useState} from 'react';
 
-import {Button, ButtonLink, InlineAnchor, InlineLink, TextLink} from '@/components/core/button';
+import {EmptyChart} from '@/components/charts/empty-chart';
+import {Button, ButtonLink, InlineAnchor, InlineLink} from '@/components/core/button';
+import {EmptyText, EmptyTextRoom} from '@/components/core/empty-text';
 import {FactsList} from '@/components/core/facts-list';
-import {FailedLineRoom, FailedLoad} from '@/components/core/failed-load';
+import {FailedLineRoom, FailedLoad, FailedLoadRoom} from '@/components/core/failed-load';
 import {RowField} from '@/components/core/field';
 import {Figure, FigureRoom} from '@/components/core/figure';
 import {FittingText} from '@/components/core/fitting-text';
-import {Fold, FoldBones} from '@/components/core/fold';
+import {Fold, FoldBones, FoldStep} from '@/components/core/fold';
 import {FullPageMessage} from '@/components/core/full-page-message';
 import {
   Identity,
@@ -32,21 +37,24 @@ import {
 } from '@/components/core/identity';
 import {WordBone} from '@/components/core/line-bone';
 import {Mark} from '@/components/core/mark';
+import {NoMatches} from '@/components/core/no-matches';
 import {
   PropertyControl,
   PropertyGroup,
   PropertyRow,
   SteadyPropertyRow,
 } from '@/components/core/property-row';
-import {Row, RowLine, RowLink, RuledRowBones} from '@/components/core/row';
+import {Row, RowLine, RowLink} from '@/components/core/row';
+import {RowIcon} from '@/components/core/row-icon';
 import {RowList} from '@/components/core/row-list';
 import {Select} from '@/components/core/select';
 import {StateBlock} from '@/components/core/state-block';
 import {StateLine} from '@/components/core/state-line';
-import {Switch} from '@/components/core/switch';
+import {Switch, SwitchRoom} from '@/components/core/switch';
 import {TaskRow} from '@/components/core/task-row';
 import {BandMessage} from '@/components/shared/band-message';
 import {SpendingRow} from '@/features/banking/components/spending-row';
+import {TagLabel} from '@/features/banking/components/tag-label';
 import {noDataYet} from '@/features/banking/utils/awaited-banks';
 import {HttpError, NetworkError} from '@/utils/api';
 import {cn} from '@/utils/cn';
@@ -141,6 +149,14 @@ function PropertyRows() {
             label='Category'
             mark={<Mark size='cell' icon={<ShoppingBasket />} />}
             value='Groceries'
+            onClick={nothing}
+          />
+          <PropertyRow
+            data-sample='property-icon'
+            label='In totals'
+            mark={<CircleSlash2 aria-hidden className='size-4 shrink-0 icon-stroke' />}
+            markSize='icon'
+            value='Left out'
             onClick={nothing}
           />
           <PropertyRow
@@ -244,6 +260,17 @@ function PropertyRows() {
             onClick={nothing}
           />
           <PropertyRow data-sample='property-unbroken' label='Reference' value={UNBROKEN} />
+          <PropertyRow
+            labelWraps
+            data-sample='property-label-wraps'
+            label={<TagLabel wraps tag={{name: 'Example trip', color: 'blue'}} size='choice' />}
+            value='12 transactions'
+          />
+          <PropertyRow
+            labelWraps
+            label={<TagLabel wraps tag={{name: LONG_NAME, color: 'blue'}} size='choice' />}
+            value='12 transactions'
+          />
           <PropertyRow label={LONG_NAME} value='−IDR 1,234,567,890.12' />
           <PropertyRow
             top
@@ -299,6 +326,12 @@ function PropertyRows() {
             <FactsList facts={[['Booking date', '18 Jun 2026']]} />
           </Fold>
         </div>
+        <div data-sample='fold-step'>
+          <FoldStep title='Import history' onClick={nothing} />
+        </div>
+        <div data-sample='fold-step-value'>
+          <FoldStep title='Import history' value='2 possible duplicates' onClick={nothing} />
+        </div>
         <Fold title={LONG_NAME}>
           <FactsList facts={[['Booking date', '18 Jun 2026']]} />
         </Fold>
@@ -317,11 +350,19 @@ function PropertyRows() {
         <div data-sample='fold-loading'>
           <FoldBones />
         </div>
+        <div data-sample='fold-leading'>
+          <Fold leading={<RowIcon icon={Landmark} />} title='Bank details'>
+            <FactsList facts={[['Booking date', '18 Jun 2026']]} />
+          </Fold>
+        </div>
+        <div data-sample='fold-leading-loading'>
+          <FoldBones leading={<RowIcon icon={Landmark} />} />
+        </div>
       </Specimen>
       <Specimen state='Header above the rows'>
         <div data-sample='identity'>
           <Identity
-            kind={{icon: <Receipt />, label: 'Card payment'}}
+            kind={{icon: <ShoppingCart />, label: 'Card payment'}}
             mark={<Mark solid size='identity' icon={<ShoppingBasket />} />}
             title='Example Market'
             caption='18 Jun 2026 · Daily spending'
@@ -342,6 +383,17 @@ function PropertyRows() {
             </Figure>
           }
         />
+        {[
+          'Cửa hàng tạp hoá Ẩm thực đường phố Hà Nội Ế ẩm Ổ bánh mì Ễ Ẫ Ổ Ế Ẩ',
+          '示例超級市場國際機場航站樓便利商店旗艦店示例超級市場國際機場航站樓',
+        ].map((title) => (
+          <div key={title} data-sample='identity-cut'>
+            <Identity
+              mark={<Mark solid size='identity' icon={<ShoppingBasket />} />}
+              title={title}
+            />
+          </div>
+        ))}
         <div data-sample='identity-loading'>
           <IdentityBones />
         </div>
@@ -423,6 +475,27 @@ const linkRows = (titles: string[]) =>
 function LinkRows() {
   return (
     <Specimens>
+      <Specimen state='A row that adds one, above the ones there are'>
+        <Row
+          action
+          data-sample='row-action'
+          leading={<Plus aria-hidden className='-ml-0.75 size-soft-glyph shrink-0 icon-stroke' />}
+          title='New tag'
+        />
+        <Row
+          look='wrapped'
+          icon={<ChevronRight />}
+          data-sample='row-tag'
+          title={<TagLabel size='choice' tag={{name: 'Example trip', color: 'teal'}} />}
+          value='12'
+        />
+        <Row
+          look='wrapped'
+          icon={<ChevronRight />}
+          title={<TagLabel size='choice' tag={{name: LONG_NAME, color: 'teal'}} />}
+          value='12'
+        />
+      </Specimen>
       <Specimen state='Rows that open a page'>
         <RowLink
           data-sample='row-link'
@@ -462,10 +535,17 @@ function LinkRows() {
           data-sample='row-link-attention'
           to='/'
           leading={<Mark icon={<TriangleAlert />} tone='var(--color-attention)' />}
-          title='Example Bank needs you'
+          title='Reconnect Example Bank'
           detail='Its consent ends in 3 days.'
           attention
-          iconTone='attention'
+        />
+        <RowLink
+          data-sample='row-link-negative'
+          to='/'
+          leading={BASKET}
+          title='Example Streaming costs more'
+          icon={<ArrowUpRight />}
+          iconTone='negative'
         />
         <RowLink
           data-sample='row-link-positive'
@@ -635,9 +715,6 @@ function LinkRows() {
           detail='All accounts'
           onClick={nothing}
         />
-        <div data-sample='row-ruled-loading'>
-          <RuledRowBones />
-        </div>
         <div data-sample='row-ruled-line'>
           <RowLine
             look='ruled'
@@ -654,7 +731,7 @@ function LinkRows() {
               <FailedLoad
                 size='line'
                 isInRow
-                title="Couldn't load recurring details"
+                title="Couldn't load this recurring payment"
                 failure={{error: REFUSED, retry: waits}}
               />
             }
@@ -734,7 +811,7 @@ function LinkRows() {
       </Specimen>
       <Specimen state='Links in text and as a button'>
         <p className='font-text text-copy text-ink'>
-          Import a statement, or{' '}
+          Add a statement, or{' '}
           <InlineLink data-sample='link-inline' to='/'>
             connect a bank
           </InlineLink>{' '}
@@ -768,7 +845,7 @@ function LinkRows() {
         {(['hover', 'focus', 'press'] as const).map((force) => (
           <div key={force} className='pb-6'>
             <p className='pb-6 font-text text-copy text-ink'>
-              Import a statement, or{' '}
+              Add a statement, or{' '}
               <InlineLink
                 data-sample={`link-inline-${force}`}
                 data-force={force === 'press' ? 'hover press' : force}
@@ -794,46 +871,55 @@ function LinkRows() {
 function ReconnectDemo() {
   const [busy, setBusy] = useState(false);
   return (
-    <Button
-      variant='soft'
-      data-sample='task-reconnect'
-      busy={busy}
-      busyLabel='Starting…'
-      onClick={() => {
-        setBusy(true);
-        void waits().then(() => setBusy(false));
+    <TaskRow
+      tone='negative'
+      icon={<Link2Off />}
+      title='Example Bank is disconnected'
+      detail='Last updated on 12 Jun.'
+      action={{
+        label: 'Reconnect',
+        press: {
+          busy,
+          busyLabel: 'Starting…',
+          onClick: () => {
+            setBusy(true);
+            void waits().then(() => setBusy(false));
+          },
+        },
       }}
-    >
-      Reconnect
-    </Button>
+    />
   );
 }
 
 function TaskRows() {
   return (
     <Specimens>
-      <Specimen state='Urgent, and not'>
+      <Specimen state='Something went wrong, and not'>
         <div data-sample='task-urgent'>
+          <div data-sample='task-reconnect'>
+            <ReconnectDemo />
+          </div>
+        </div>
+        <div data-sample='task-failed'>
           <TaskRow
-            urgent
-            icon={<Link2Off />}
-            title='Example Bank is disconnected'
-            detail='Last updated on 12 Jun.'
-            action={<ReconnectDemo />}
+            tone='negative'
+            icon={<TriangleAlert />}
+            title="Couldn't prepare your file"
+            detail='Export your data again.'
           />
         </div>
         <div data-sample='task-neutral'>
           <TaskRow
             icon={<Shapes />}
             title='12 transactions have no category'
-            action={<TextLink to='/'>Categorize</TextLink>}
+            action={{label: 'Categorize', link: {to: '/'}}}
           />
         </div>
         <div data-sample='task-wrapped' className='w-64 max-w-full'>
           <TaskRow
             icon={<Shapes />}
             title='1,284 uncategorized transactions'
-            action={<Button variant='soft'>Categorize</Button>}
+            action={{label: 'Categorize', press: {}}}
           />
         </div>
         <div data-sample='task-close'>
@@ -841,28 +927,19 @@ function TaskRows() {
             icon={<Bell />}
             title='Get a message when a payment changes'
             detail='You choose which ones.'
-            action={<Button variant='text'>Set</Button>}
+            action={{label: 'Set', press: {}}}
             onClose={nothing}
-          />
-        </div>
-        <div data-sample='task-filled'>
-          <TaskRow
-            urgent
-            icon={<Link2Off />}
-            title='Example Bank is disconnected'
-            detail='Last updated on 12 Jun.'
-            action={<Button width='content'>Reconnect</Button>}
           />
         </div>
       </Specimen>
       <Specimen state='Long text'>
         <div data-sample='task-long'>
           <TaskRow
-            urgent
+            tone='attention'
             icon={<Landmark />}
             title={LONG_NAME}
             detail={UNBROKEN}
-            action={<Button variant='soft'>Reconnect</Button>}
+            action={{label: 'Reconnect', press: {}}}
             onClose={nothing}
           />
         </div>
@@ -938,6 +1015,11 @@ function SwitchRows() {
           />
         </div>
       </Specimen>
+      <Specimen state='The room a switch needs, without the switch'>
+        <div data-sample='switch-room' className='w-44'>
+          <SwitchRoom label='Weekly summary' detail='Offline · Connect to change this' />
+        </div>
+      </Specimen>
     </Specimens>
   );
 }
@@ -975,6 +1057,16 @@ function FailedLoads() {
           />
         </div>
       </Specimen>
+      <Specimen state='One line in a form'>
+        <div data-sample='failed-line-in-form'>
+          <FailedLoad
+            size='line'
+            isInForm
+            title="Couldn't load your tags"
+            failure={{error: REFUSED, retry: waits}}
+          />
+        </div>
+      </Specimen>
       <Specimen state='One line in a row'>
         <div data-sample='failed-line-in-row'>
           <FailedLoad
@@ -1000,6 +1092,9 @@ function FailedLoads() {
       <Specimen state='The room a failed line needs, before it is known to fail'>
         <div data-sample='failed-line-room'>
           <FailedLineRoom title="Couldn't load the totals" />
+        </div>
+        <div data-sample='failed-load-room'>
+          <FailedLoadRoom title="Couldn't load your imports" />
         </div>
       </Specimen>
       <Specimen state='In a section'>
@@ -1069,13 +1164,112 @@ function PageStates() {
           </BandMessage>
         </div>
       </Specimen>
-      <Specimen state='No matches'>
-        <div data-sample='empty'>
-          <StateBlock
-            icon={<Search />}
-            title='No matches'
-            detail='Try a merchant, note, date or exact amount.'
-            action={<Button variant='text'>Clear search and filters</Button>}
+      <Specimen state='A period without data'>
+        <div data-sample='empty-period'>
+          <EmptyChart
+            title='No data yet'
+            detail='Your data ends on 19 December 2026.'
+            step={<Button variant='text'>Show 14 – 20 Dec</Button>}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='A period without data on a page without a chart'>
+        <div data-sample='empty-period-no-chart'>
+          <EmptyChart
+            hasNoChart
+            title='These days are missing'
+            detail='Your bank or files gave Wisp no data for them.'
+          />
+        </div>
+      </Specimen>
+      <Specimen state='Words of an empty page and of an empty section'>
+        <div data-sample='empty-page'>
+          <EmptyText
+            size='page'
+            title='No data this far back'
+            detail='Your data starts on 11 December 2025.'
+          />
+        </div>
+        <div data-sample='empty-page-room'>
+          <div aria-hidden className='invisible'>
+            <EmptyTextRoom
+              title='No data this far back'
+              detail='Your data starts on 11 December 2025.'
+              step='Show December 2025'
+            />
+          </div>
+        </div>
+        <div data-sample='empty-section'>
+          <EmptyText
+            size='section'
+            title='No tagged spending in this period'
+            detail='Open a transaction to tag it, or select several at once.'
+            step={<Button variant='text'>Show transactions</Button>}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='No matches, on a page and in a short list, for a short, long and very long search'>
+        <div data-sample='no-matches-short'>
+          <NoMatches
+            size='page'
+            searched={{query: 'dsadas'}}
+            help='Try a merchant, note, date or exact amount.'
+            step={
+              <>
+                <Button variant='text'>Clear search and filters</Button>
+                <Button variant='text'>Search all dates</Button>
+              </>
+            }
+          />
+        </div>
+        <div data-sample='no-matches-long'>
+          <NoMatches
+            size='page'
+            searched={{query: LONG_NAME}}
+            help='Try a merchant, note, date or exact amount.'
+            step={
+              <>
+                <Button variant='text'>Clear search and filters</Button>
+                <Button variant='text'>Search all dates</Button>
+              </>
+            }
+          />
+        </div>
+        <div data-sample='no-matches-very-long'>
+          <NoMatches
+            size='page'
+            searched={{query: UNBROKEN.repeat(8)}}
+            help='Try a merchant, note, date or exact amount.'
+            step={
+              <>
+                <Button variant='text'>Clear search and filters</Button>
+                <Button variant='text'>Search all dates</Button>
+              </>
+            }
+          />
+        </div>
+        <div data-sample='no-matches-list-short'>
+          <NoMatches
+            size='section'
+            searched={{query: 'dsadas', what: 'category'}}
+            help='Check the spelling, or try a shorter word.'
+            onClear={() => undefined}
+          />
+        </div>
+        <div data-sample='no-matches-list-long'>
+          <NoMatches
+            size='section'
+            searched={{query: LONG_NAME, what: 'category'}}
+            help='Check the spelling, or try a shorter word.'
+            onClear={() => undefined}
+          />
+        </div>
+        <div data-sample='no-matches-list-very-long'>
+          <NoMatches
+            size='section'
+            searched={{query: UNBROKEN.repeat(8), what: 'category'}}
+            help='Check the spelling, or try a shorter word.'
+            onClear={() => undefined}
           />
         </div>
       </Specimen>
@@ -1084,10 +1278,10 @@ function PageStates() {
           <StateBlock
             icon={<Inbox />}
             title='No transactions yet'
-            detail='Import a statement file to see them here.'
+            detail='Add a statement to see them here.'
             action={
               <>
-                <Button width='content'>Import statement</Button>
+                <Button width='content'>Add a statement</Button>
                 <Button variant='text'>Connect a bank</Button>
               </>
             }
@@ -1099,7 +1293,7 @@ function PageStates() {
           <StateBlock
             icon={<Inbox />}
             title='No transactions yet'
-            action={<Button width='content'>Import a statement file</Button>}
+            action={<Button width='content'>Continue to Example Bank</Button>}
           />
         </div>
       </Specimen>

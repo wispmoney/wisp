@@ -4,6 +4,9 @@ import {expect, test} from 'vitest';
 import {
   comparedName,
   comparisonOf,
+  datedInSentence,
+  nameWithoutYear,
+  phoneName,
   shownPeriod,
 } from '../../src/features/banking/utils/shown-period';
 import {trendsSearchSchema} from '../../src/features/trends/types/trends-search';
@@ -42,6 +45,23 @@ test('months follow the day the owner’s month starts on', () => {
   });
 });
 
+test('a month beside its year is named without one, also with own month days across two years', () => {
+  expect(nameWithoutYear(open('?period=2025-12-01'))).toBe('December');
+  const own = open('?period=2025-12-25', {...TODAY, startDay: 25});
+  expect(own.name).toBe('25 Dec 2025 – 24 Jan 2026');
+  expect(nameWithoutYear(own)).toBe('25 Dec – 24 Jan');
+});
+
+test.each([
+  ['?period=2026-10-01', 'Oct 2026'],
+  ['?interval=custom&period=2025-12-25&to=2026-01-24', '25 Dec – 24 Jan 2026'],
+  ['?interval=custom&period=2024-09-28&to=2025-09-26', '28 Sep – 26 Sep 2025'],
+  ['?interval=custom&period=2024-09-28&to=2025-09-27', "28 Sep '24 – 27 Sep '25"],
+  ['?interval=custom&period=2024-09-28&to=2026-02-01', "28 Sep '24 – 1 Feb '26"],
+])('on a phone, "%s" is called %s', (address, name) => {
+  expect(phoneName(open(address))).toBe(name);
+});
+
 test('a comparison a period doesn’t have becomes the first it has', () => {
   expect(comparisonOf('lastYear', open('?interval=year&period=2025-01-01'))).toBe('usual');
   expect(comparisonOf(undefined, open('?interval=custom&period=2026-10-05&to=2026-10-19'))).toBe(
@@ -52,3 +72,16 @@ test('a comparison a period doesn’t have becomes the first it has', () => {
   expect(comparedName(quarter, 'lastYear', TODAY)).toBe('1 Jul – 30 Sep 2025');
   expect(comparedName(open(''), 'previous', TODAY)).toBe('October');
 });
+
+test.each([
+  ['2026-11-12', 1, ' in November'],
+  ['2025-11-12', 1, ' in November 2025'],
+  ['2026-11-12', 25, ', 25 Oct – 24 Nov'],
+  ['2025-11-12', 25, ', 25 Oct – 24 Nov 2025'],
+])(
+  'an amount from the month of %s, with months that start on day %i, is said to be%s',
+  (period, startDay, words) => {
+    const today = '2026-11-20';
+    expect(datedInSentence(shownPeriod({period}, {today, startDay}), today)).toBe(words);
+  },
+);

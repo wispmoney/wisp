@@ -1,21 +1,40 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 
 import {notice} from '@/components/core/notice';
+import {withoutAccountNumbers} from '@/utils/account-numbers';
 import {isReportedElsewhere, reportedAsOfflineOrRateLimit, wasToasted} from '@/utils/api';
-import {saveFailureText, saveFailureTexts} from '@/utils/save-failure';
+import {useAmountsHidden} from '@/utils/hidden-amounts';
+import {type SaveFailureOptions, saveFailureText, saveFailureTexts} from '@/utils/save-failure';
 
 const SHOWN = {};
 
 type Away = {title: string; description: string};
-type Known = {said?: string; away?: Away};
+export type Known = {said?: string; away?: Away; show?: (text: string) => void};
+
+const isAlwaysLive = () => true;
 
 export function useFailureReport(
   messages: string | readonly [string, ...string[]],
-  {toastId, toast: toastText}: {toastId?: string; toast?: Away} = {},
+  {
+    toastId,
+    toast: toastText,
+    isLive = isAlwaysLive,
+    canSendAgain,
+    before,
+  }: {
+    before?: string;
+    toastId?: string;
+    toast?: Away;
+    isLive?: () => boolean;
+  } & SaveFailureOptions = {},
 ) {
   const [message, ...others] = typeof messages === 'string' ? [messages] : messages;
   const openingRef = useRef<object | null>(null);
-  const [text, setText] = useState<string>();
+  const [failure, setFailure] = useState<{error?: unknown; said: string} | undefined>(
+    before === undefined ? undefined : {said: before},
+  );
+  useAmountsHidden();
+  const text = failure && withoutAccountNumbers(failure.said);
   useEffect(
     () => () => {
       openingRef.current = null;
@@ -23,11 +42,11 @@ export function useFailureReport(
     [],
   );
 
-  const giveWay = useCallback(() => setText(undefined), []);
+  const giveWay = useCallback(() => setFailure(undefined), []);
 
   const trackOpen = useCallback((open: boolean) => {
     openingRef.current = open ? {} : null;
-    if (open) setText(undefined);
+    if (open) setFailure(undefined);
   }, []);
 
   const trackShown = useCallback((shown: boolean) => {
@@ -37,24 +56,37 @@ export function useFailureReport(
   const attempt = useCallback(
     (expected: string = message) => {
       const opening = openingRef.current;
-      setText(undefined);
-      return (error: unknown, {said = expected, away = toastText}: Known = {}) => {
+      setFailure(undefined);
+      return (error: unknown, {said: words = expected, away = toastText, show}: Known = {}) => {
         if (wasToasted(error)) return;
-        if (opening && openingRef.current === opening) setText(saveFailureText(error, said));
-        else if (!reportedAsOfflineOrRateLimit(error))
-          notice.failure(away?.title ?? said, {id: toastId, description: away?.description});
+        const isShown = () => opening !== null && openingRef.current === opening && isLive();
+        const showInPlace = () =>
+          show
+            ? show(words)
+            : setFailure({error, said: saveFailureText(error, words, {canSendAgain})});
+        if (isShown()) showInPlace();
+        else if (show || !reportedAsOfflineOrRateLimit(error))
+          notice.failure(away?.title ?? words, {id: toastId, description: away?.description});
       };
     },
-    [message, toastId, toastText],
+    [canSendAgain, isLive, message, toastId, toastText],
   );
 
   const longer = others.join('\n');
   const inPlace = useMemo(() => {
-    const [first, ...rest] = saveFailureTexts(message);
+    const [first, ...rest] = saveFailureTexts(message, {canSendAgain});
     return {text, room: [first, ...longer.split('\n').filter(Boolean), ...rest] as const};
-  }, [message, longer, text]);
+  }, [message, longer, text, canSendAgain]);
 
-  return {failed: text !== undefined, inPlace, giveWay, trackOpen, trackShown, attempt};
+  return {
+    failed: failure !== undefined,
+    error: failure?.error,
+    inPlace,
+    giveWay,
+    trackOpen,
+    trackShown,
+    attempt,
+  };
 }
 
 export function useFailureInPlace(...options: Parameters<typeof useFailureReport>) {

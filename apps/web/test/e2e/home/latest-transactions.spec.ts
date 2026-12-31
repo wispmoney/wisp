@@ -1,11 +1,20 @@
+import type {Page} from '@playwright/test';
+
 import {HOME_NOW, paid} from '../../data/home-bank-data.data';
-import {expect, test} from '../../fixtures';
+import {expect, home, test} from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {expectGreyRowsInPlace} from '../../utils/grey-rows';
 import {
+  recordLayer,
+  recordedLayerFrames,
+  settledLayerFrames,
+  topsAfterRelease,
+} from '../../utils/layer-frames';
+import {
   brokenAmounts,
   cellStarts,
+  dragFingerDown,
   expectLoaded,
   layoutShifts,
   setTextSize,
@@ -129,13 +138,22 @@ for (const {width, what, address, days, text, fits} of [
       await expectGreyRowsInPlace(page, grey, cells);
     });
 
+const GREY_HOME = {
+  screen: 'Home',
+  address: SCREENS.Home(2025),
+  grey: ':is([data-bones="latest"], [data-opener-part="latest"])',
+};
+const GREY_TRANSACTIONS = {
+  screen: 'Transactions',
+  address: SCREENS.Transactions(2025),
+  grey: 'main',
+};
+
 for (const {screen, address, grey, visit, before} of [
-  {screen: 'Home', address: SCREENS.Home(2025), grey: '[data-bones="latest"]'},
-  {screen: 'Transactions', address: SCREENS.Transactions(2025), grey: 'main'},
-].flatMap((at) => [
-  {...at, visit: 'first', before: []},
-  {...at, visit: 'repeat', before: [at.address]},
-]))
+  {...GREY_HOME, visit: 'repeat', before: [GREY_HOME.address]},
+  {...GREY_TRANSACTIONS, visit: 'first', before: []},
+  {...GREY_TRANSACTIONS, visit: 'repeat', before: [GREY_TRANSACTIONS.address]},
+])
   test(`on a ${visit} visit to ${screen} whose main currency answers last, the columns of grey rows and payments stand where they stay`, async ({
     page,
     bankData,
@@ -180,4 +198,48 @@ for (const {screen, address, grey, visit, before} of [
       payments();
       currency();
     }
+  });
+
+for (const [way, close, pulled] of [
+  ['Escape', (page: Page) => page.keyboard.press('Escape'), 0],
+  ['a finger', (page: Page) => dragFingerDown(page, {x: 195, y: 22}, 400), 360],
+] as const)
+  test.describe('by touch', () => {
+    test.use({viewport: {width: 390, height: 844}, hasTouch: true});
+
+    test(`on a phone a payment opened from Home slides down from where it stands when ${way} closes it, and Home is there with its row in focus`, async ({
+      page,
+      bankData,
+      browserName,
+    }) => {
+      test.skip(
+        way === 'a finger' && browserName !== 'chromium',
+        'A pull is sent through Chromium CDP.',
+      );
+      await bankData({
+        accounts: [
+          {
+            name: 'Example Current',
+            transactions: [paid('2026-11-02', '-12.00', 'Example Shop', 'SHOPPING')],
+          },
+        ],
+      });
+      await page.goto('/');
+      const row = home(page).latest.getByRole('link', {name: /Example Shop/});
+      await row.click();
+      await expect(page).toHaveURL(/\/\?open=transaction\./);
+      await expect(page.getByRole('dialog')).toContainText('Example Shop');
+      await recordLayer(page);
+      const open = (await settledLayerFrames(page)).pop()!;
+      await recordLayer(page);
+      await close(page);
+      await expect(page.locator('[data-layer]')).toHaveCount(0);
+      const closing = await recordedLayerFrames(page);
+      const leaving = await topsAfterRelease(page, open.top + pulled);
+      expect(leaving.some((top) => top > leaving[0] + 1 && top < 843)).toBe(true);
+      expect(Math.max(...leaving)).toBeLessThanOrEqual(844);
+      expect([...new Set(closing.map(({words}) => words))]).toEqual([open.words]);
+      await expect(page).toHaveURL(/\/$/);
+      await expect(row).toBeFocused();
+    });
   });

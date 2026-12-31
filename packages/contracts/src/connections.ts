@@ -101,23 +101,23 @@ export const BANK_CONNECTION_ERROR_COPY = {
 
 export const BANK_CONNECTION_ERROR_MESSAGES: Record<BankConnectionErrorCode, string> = {
 	...errorMessages(BANK_CONNECTION_ERROR_COPY),
-	file_connection_not_syncable: 'Imported files are not synced with a bank.',
-	bank_sync_not_enabled: "This account doesn't have bank sync. Import a statement file instead.",
+	file_connection_not_syncable: "Imported accounts don't sync with a bank.",
+	bank_sync_not_enabled: "This account doesn't have bank sync. Add a statement instead.",
 	connection_not_found: "Couldn't find this bank connection.",
 	join_not_found: "Couldn't find this join.",
-	connection_not_removable: "This bank connection can't be removed in its current state.",
+	connection_not_removable: "Can't remove this bank yet. Try again in a moment.",
 	removal_unconfirmed: 'Type DELETE to remove this bank connection.',
 	bank_from_connection: "A synced account's bank comes from its connection.",
 	synced_account_removal: 'To remove a synced account, remove its bank connection.',
-	join_unavailable: 'These accounts can no longer be joined. Reload and try again.',
-	bank_sync_unavailable: "Bank sync isn't available. Import a statement file instead.",
-	bank_unavailable: 'The selected bank is not available.',
+	join_unavailable: "These accounts can't be joined any more. Reload and try again.",
+	bank_sync_unavailable: "Bank sync isn't available. Add a statement instead.",
+	bank_unavailable: "Can't connect to this bank right now. Add a statement instead.",
 	browser_details_needed:
 		'This bank needs details from your browser to sync. Start the sync from Wisp in your browser.',
 	connection_not_authorized: "This bank connection isn't active. Reconnect the bank.",
 	bank_access_missing: 'Wisp has no access to this bank. Reconnect the bank.',
 	bank_access_ended: "Wisp's access to this bank has ended. Reconnect the bank.",
-	sync_running: 'A bank sync is already running.',
+	sync_running: 'This bank is syncing right now.',
 	connection_changed: 'The bank connection changed during the sync. Try again.',
 	sync_failed: "Couldn't sync this bank.",
 	wisp_busy: 'Wisp is busy right now. Try again in a moment.',
@@ -156,7 +156,7 @@ export type BankConnectionAuthorizationResponse = {authorizationUrl: string};
  */
 export type BankConnectionRemoveRequest = {confirmation?: string; keepAccounts?: boolean};
 
-export type BankAccountBalance = {
+type BankAccountBalance = {
 	name: string | null;
 	balanceType: string;
 	amount: string;
@@ -172,8 +172,7 @@ export type BankAccountBalance = {
  * it (`file`), or the owner entered it for an imported-files account (`stated`), with later imported rows added.
  * Between a statement's balance and an entered one, the one stated for the later day wins, the entered one on a tie.
  */
-export const BANK_ACCOUNT_BALANCE_SOURCES = ['bank', 'file', 'stated'] as const;
-export type BankAccountBalanceSource = (typeof BANK_ACCOUNT_BALANCE_SOURCES)[number];
+export type BankAccountBalanceSource = 'bank' | 'file' | 'stated';
 
 export type BankAccount = {
 	id: string;
@@ -220,7 +219,16 @@ export type BankAccount = {
  * {@link BankAccountJoinUndoError} when anything changed the joined account's transactions since. Undoing again answers
  * 204 and changes nothing.
  */
-export type BankAccountJoinUndo = {undoId: string; importedAccountId: string; undoableUntil: string};
+export type BankAccountJoinUndo = {
+	undoId: string;
+	importedAccountId: string;
+	undoableUntil: string;
+	/**
+	 * What is left until `undoableUntil` when the API answers, in every answer. The web app counts it from the answer's arrival, for a
+	 * device whose clock is wrong, and keeps only that moment.
+	 */
+	undoableForMs?: number;
+};
 
 /**
  * Why a join can't be undone (410): its hour has passed (`undo_expired`), or a sync, an edit or an import changed the
@@ -255,8 +263,7 @@ export type UpdateBankAccountRequest = {alias?: string | null; isHidden?: boolea
 export const BANK_ACCOUNT_BANK_NAME_MAX_LENGTH = 100;
 
 /** Why an imported-files account may be the same account as a synced one. */
-export const BANK_ACCOUNT_JOIN_MATCHES = ['iban', 'bank'] as const;
-export type BankAccountJoinMatch = (typeof BANK_ACCOUNT_JOIN_MATCHES)[number];
+export type BankAccountJoinMatch = 'iban' | 'bank';
 
 /**
  * `GET /bank-connections/join-candidates`: an imported-files account that may be the same account as a synced one, which
@@ -336,7 +343,7 @@ export const holdsBankData = ({
 /** `GET /bank-connections/:connectionId/transactions` query. */
 export type BankConnectionTransactionsQuery = {limit?: number};
 
-export type BankConnectionTransaction = {
+type BankConnectionTransaction = {
 	id: string;
 	bookingDate: string | null;
 	valueDate: string | null;
@@ -370,7 +377,7 @@ export type BankConnectionTransactionsResponse = {
 /** `POST /bank-connections/:connectionId/refresh`: the finished run, or no content when it synced moments ago. */
 export type BankSyncRun = {
 	id: string;
-	status: BankSyncStatus;
+	status: Extract<BankSyncStatus, 'SUCCEEDED' | 'PARTIAL' | 'FAILED'>;
 	startedAt: string;
 	finishedAt: string | null;
 	requestedFrom: string | null;
@@ -405,7 +412,7 @@ export const bankConnectionRemoveRequestSchema = z.object({
 	keepAccounts: nullAsMissing(z.boolean()),
 }) satisfies z.ZodType<BankConnectionRemoveRequest>;
 
-export const BANKING_BALANCE_AMOUNT_INVALID = 'Enter an amount with at most two decimals.';
+const BANKING_BALANCE_AMOUNT_INVALID = 'Enter an amount with at most two decimals.';
 
 export const setBankAccountBalanceRequestSchema = z.object({
 	amount: z
@@ -413,7 +420,7 @@ export const setBankAccountBalanceRequestSchema = z.object({
 		.regex(/^-?\d{1,12}(\.\d{1,2})?$/, BANKING_BALANCE_AMOUNT_INVALID),
 }) satisfies z.ZodType<SetBankAccountBalanceRequest>;
 
-export const BANKING_ACCOUNT_BANK_NAME_REQUIRED = "Enter the bank's name.";
+const BANKING_ACCOUNT_BANK_NAME_REQUIRED = "Enter the bank's name.";
 
 export const updateBankAccountRequestSchema = z.object({
 	alias: characterText(0, BANK_ACCOUNT_ALIAS_MAX_LENGTH).nullish(),
@@ -426,7 +433,7 @@ export const updateBankAccountRequestSchema = z.object({
 }) satisfies z.ZodType<UpdateBankAccountRequest>;
 
 /** The most pairs each list of `POST /bank-connections/join` takes. */
-export const BANK_ACCOUNT_JOIN_MAX_PAIRS = 100;
+const BANK_ACCOUNT_JOIN_MAX_PAIRS = 100;
 
 const bankAccountJoinPairs = z
 	.array(z.object({importedAccountId: z.uuidv4(), syncedAccountId: z.uuidv4()}))
@@ -437,14 +444,14 @@ export const bankAccountJoinRequestSchema = z.object({
 	keepApart: bankAccountJoinPairs,
 }) satisfies z.ZodType<BankAccountJoinRequest>;
 
-export const BANKING_ACCOUNT_REMOVAL_CONFIRMATION_REQUIRED = 'Type DELETE to remove this account for good.';
+const BANKING_ACCOUNT_REMOVAL_CONFIRMATION_REQUIRED = 'Type DELETE to delete this account.';
 
 export const bankAccountRemoveRequestSchema = z.object({
 	confirmation: z.literal('DELETE', {error: BANKING_ACCOUNT_REMOVAL_CONFIRMATION_REQUIRED}),
 }) satisfies z.ZodType<BankAccountRemoveRequest>;
 
-export const BANK_CONNECTION_TRANSACTIONS_DEFAULT_LIMIT = 25;
-export const BANK_CONNECTION_TRANSACTIONS_MAX_LIMIT = 100;
+const BANK_CONNECTION_TRANSACTIONS_DEFAULT_LIMIT = 25;
+const BANK_CONNECTION_TRANSACTIONS_MAX_LIMIT = 100;
 
 export const bankConnectionTransactionsQuerySchema = z.object({
 	limit: queryNumber(z.int().min(1).max(BANK_CONNECTION_TRANSACTIONS_MAX_LIMIT)).default(

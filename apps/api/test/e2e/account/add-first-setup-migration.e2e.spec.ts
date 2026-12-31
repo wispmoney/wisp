@@ -43,7 +43,7 @@ describe('AddFirstSetup migration', () => {
 			expect(await fingerprintOthers()).toEqual(others);
 
 			const [later] = (await runner.query(
-				`INSERT INTO "accounts" ("email", "password", "name") VALUES ('later@example.test', 'x', 'Later')
+				`INSERT INTO "accounts" ("email", "password") VALUES ('later@example.test', 'x')
 				RETURNING "id"`,
 			)) as [{id: string}];
 			await migration!.up(runner);

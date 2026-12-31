@@ -2,6 +2,7 @@ import {useState} from 'react';
 
 import {HoldRoom} from '@/components/core/hold-room';
 import {Layer} from '@/components/core/layer';
+import {LayerIntro} from '@/components/core/layer-intro';
 import {type SearchItem, SearchList} from '@/components/core/search-list';
 import {useIsOnline} from '@/hooks/use-connection';
 import {offlineReason} from '@/utils/offline-reason';
@@ -17,7 +18,7 @@ type SettingsPickerRowProps = {
   oneLine?: boolean;
   saving: boolean;
   description: string;
-  search: {label: string; noMatch: string | ((query: string) => string)};
+  search: {label: string; what: string; help?: string};
   items: SearchItem[];
   chosen: string | null;
   onQueryChange?: (query: string) => void;
@@ -57,17 +58,17 @@ export function SettingsPickerRow({
       <Layer open={open} title={label} opener={opener} onClose={() => setOpen(false)}>
         <div className='min-h-picker-list'>
           <SearchList
-            clearable
             off={!online}
             line={
-              <p role='status'>
-                <HoldRoom as='text' room={[description, OFFLINE]}>
-                  {online ? description : OFFLINE}
-                </HoldRoom>
-              </p>
+              <LayerIntro>
+                <span role='status'>
+                  <HoldRoom as='text' room={[description, OFFLINE]}>
+                    {online ? description : OFFLINE}
+                  </HoldRoom>
+                </span>
+              </LayerIntro>
             }
-            label={search.label}
-            empty={search.noMatch}
+            {...search}
             items={items}
             value={chosen}
             onQueryChange={onQueryChange}

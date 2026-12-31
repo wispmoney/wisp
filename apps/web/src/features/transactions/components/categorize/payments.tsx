@@ -46,7 +46,7 @@ export function Payments({
     ));
   return (
     <div className='mb-2 border-b border-rule pb-2'>
-      <div role='group' aria-label='Payments'>
+      <div role='group' aria-label='Transactions'>
         {ticks(payments)}
       </div>
       {earlier.map(({category, payments: rows}) => {

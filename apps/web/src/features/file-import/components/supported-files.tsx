@@ -5,7 +5,8 @@ import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {Fold} from '@/components/core/fold';
 import {FailingLine} from '@/components/core/gives-way';
-import {useFailureReport} from '@/hooks/use-failure-report';
+import {ShowRest} from '@/components/shared/show-rest';
+import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {canTakeFocusBack} from '@/utils/is-shown';
 
@@ -13,6 +14,7 @@ import {useBankImportLayouts, useRemoveLayout} from '../api/use-layout-proposals
 import {formatImportedDay} from '../utils/import-format';
 import {STANDARD_FORMATS, SUPPORTED_FILES} from '../utils/supported-files';
 
+const LAYOUTS_SHOWN = 3;
 const NO_PDF = bankImportRefusalCopy({code: 'pdf_not_supported', file: null}).title;
 
 export type SupportedFilesFold = {
@@ -30,19 +32,25 @@ export function SupportedFiles({fold}: {fold: SupportedFilesFold}) {
       <div
         ref={words}
         tabIndex={-1}
-        className='grid grid-cols-1 gap-2 pt-1 pb-4 font-text text-copy text-balance text-ink-soft outline-none'
+        className='grid grid-cols-1 gap-2 pt-1 pb-4 font-text text-copy text-pretty text-ink-soft outline-none'
       >
         <p>{STANDARD_FORMATS.join(', ')}, and CSV or Excel files from most banks.</p>
         <p>Several files or a zip at once work too. {NO_PDF}.</p>
         <p>If you open the file in Excel, don&apos;t save it. Excel can change the dates.</p>
-        {failure && <FailedLoad size='line' title="Couldn't load your layouts" failure={failure} />}
+        {failure && (
+          <FailedLoad
+            size='line'
+            title="Couldn't load the file types you added"
+            failure={failure}
+          />
+        )}
         {layouts.length > 0 && <YourLayouts layouts={layouts} emptied={words} />}
       </div>
     </Fold>
   );
 }
 
-function YourLayouts({
+export function YourLayouts({
   layouts,
   emptied,
 }: {
@@ -50,6 +58,8 @@ function YourLayouts({
   emptied: RefObject<HTMLElement | null>;
 }) {
   const list = useRef<HTMLUListElement>(null);
+  const [isWhole, setIsWhole] = useState(false);
+  const shown = isWhole ? layouts : layouts.slice(0, LAYOUTS_SHOWN);
   const neighbourOf = (index: number) => {
     const buttons = list.current!.querySelectorAll('button');
     const neighbour = buttons[index + 1] ?? buttons[index - 1];
@@ -58,13 +68,14 @@ function YourLayouts({
   return (
     <section aria-labelledby='your-layouts'>
       <h2 id='your-layouts' className='pt-2 text-detail text-ink-quiet'>
-        Your layouts
+        Added by you
       </h2>
       <ul ref={list} aria-labelledby='your-layouts' className='divide-y divide-rule'>
-        {layouts.map((layout, index) => (
+        {shown.map((layout, index) => (
           <LayoutRow key={layout.id} layout={layout} focusNext={() => neighbourOf(index)} />
         ))}
       </ul>
+      <ShowRest count={layouts.length - shown.length} list={list} onShow={() => setIsWhole(true)} />
     </section>
   );
 }
@@ -78,10 +89,8 @@ function LayoutRow({layout, focusNext}: {layout: BankImportLayout; focusNext: ()
   const {bankName} = layout;
   const {removeLayout} = useRemoveLayout();
   const [isRemoving, setIsRemoving] = useState(false);
-  const failure = useFailureReport(`Couldn't remove ${bankName}. Try again.`);
-  const {trackOpen} = failure;
+  const failure = useFailureInPlace(`Couldn't remove ${bankName}. Try again.`);
   const remove = async () => {
-    trackOpen(true);
     const reportFailure = failure.attempt();
     const moveFocus = focusNext();
     setIsRemoving(true);
@@ -103,6 +112,7 @@ function LayoutRow({layout, focusNext}: {layout: BankImportLayout; focusNext: ()
       </span>
       <Button
         variant='text'
+        bleeds='end'
         aria-label={isRemoving ? undefined : `Remove ${bankName}`}
         busy={isRemoving}
         busyLabel='Removing…'

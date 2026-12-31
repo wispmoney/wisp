@@ -11,6 +11,7 @@ import {noDataYet} from '@/features/banking/utils/awaited-banks';
 import {formatAmount, signed} from '@/features/banking/utils/recurring-format';
 import type {MonthItem} from '@/features/banking/utils/recurring-month';
 import {useOpenerLinks} from '@/hooks/use-opener';
+import {withoutIbans} from '@/utils/account-numbers';
 import {parseCalendarDate} from '@/utils/month';
 
 import {useRememberedRoom} from '../hooks/use-remembered-room';
@@ -54,7 +55,7 @@ export function ComingUp({
               <RowLink
                 {...linkFrom(id, {to: '/upcoming', search: {series: series.key}})}
                 leading={<SeriesMark series={series} />}
-                title={series.name}
+                title={withoutIbans(series.name)}
                 detail={detail()}
                 value={
                   <Figure size='amount' longest={{text: amount}}>
@@ -74,9 +75,8 @@ export function ComingUp({
 export function UpcomingLink({more}: {more: number}) {
   const linkFrom = useOpenerLinks('coming');
   return (
-    <TextLink {...linkFrom('all', {to: '/upcoming'})}>
+    <TextLink {...linkFrom('all', {to: '/upcoming'})} trailingIcon={<ChevronRight aria-hidden />}>
       {more > 0 ? `${more} more` : 'All'}
-      <ChevronRight aria-hidden />
     </TextLink>
   );
 }

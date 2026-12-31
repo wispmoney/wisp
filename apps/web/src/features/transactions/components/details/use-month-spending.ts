@@ -4,7 +4,7 @@ import type {BankTransaction, ScopedBankTransactionBreakdown} from '@wisp/contra
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {FRESHNESS} from '@/features/banking/api/refresh-interval';
 import {type ReportChoice, readScoped} from '@/features/banking/api/report-scope';
-import {shownPeriod} from '@/features/banking/utils/shown-period';
+import {datedInSentence, shownPeriod} from '@/features/banking/utils/shown-period';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useMonthStartDay} from '@/hooks/use-month-start-day';
 
@@ -33,6 +33,7 @@ export function useMonthSpending(transaction: BankTransaction) {
   const countedThrough = data ? data.scope.through : end;
   const covers = (date: string | null) =>
     date !== null && countedThrough !== null && date >= from && date <= countedThrough;
+  const inAnotherMonth = (date: string | null) => date !== null && (date < from || date > end);
   const unconfirmed = isPending || isError || !isFetchedAfterMount;
   const loading = isFetching && unconfirmed;
   const failed = !loading && (isError || (isPaused && unconfirmed) || !data?.baseCurrency);
@@ -41,7 +42,9 @@ export function useMonthSpending(transaction: BankTransaction) {
     failed,
     refetch,
     name: month.name,
+    inPeriod: datedInSentence(month, today),
     from,
     covers,
+    inAnotherMonth,
   };
 }

@@ -21,6 +21,7 @@ export function useGrownList(place: string, shows = place, first = ROWS_AT_ONCE)
   const count = grown?.shows === shows ? grown.count : first;
   const showMore = () =>
     void keep({
+      usesPage: true,
       state: {grownLists: {...grownLists, [place]: {shows, count: count + ROWS_AT_ONCE}}},
     });
   return {count, showMore};

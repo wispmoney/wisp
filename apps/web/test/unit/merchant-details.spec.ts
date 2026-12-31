@@ -8,6 +8,7 @@ import {
   statementNames,
 } from '@/features/merchants/utils/merchant-facts';
 import {
+  openingInterval,
   periodBars,
   periodSeries,
   periodTotal,
@@ -57,6 +58,12 @@ test('a merchant with payments, refunds, income and uncounted transactions lists
   ]);
 });
 
+test('how often shows from three payments on', () => {
+  const days = {firstCountedDate: '2026-10-13', lastCountedDate: '2026-10-14'};
+  expect(labels(merchant({paymentCount: 2, ...days}))).not.toContain('How often');
+  expect(labels(merchant({paymentCount: 3, ...days}))).toContain('How often');
+});
+
 test('one payment has one date and no rhythm, refunds alone have no dates', () => {
   const none = {missingBaseAmount: 0, leftOutOrHidden: 0};
   const one = {firstCountedDate: '2026-10-05', lastCountedDate: '2026-10-05', excluded: none};
@@ -78,12 +85,12 @@ test('one payment has one date and no rhythm, refunds alone have no dates', () =
   });
 });
 
-test('the total says what it is, and a merchant outside every total says how many payments there are', () => {
+test('the total says what it is, and a merchant outside every total says how many transactions there are', () => {
   expect(merchantTotal(merchant({paymentCount: 1234, count: 1236}))).toEqual({
     text: '€90.40',
     isIncome: false,
     caption: 'Spent across 1,234 payments since Oct 2025',
-    scope: 'All accounts, all time',
+    scope: 'All accounts and categories, all time',
   });
   const uncounted = merchant({
     count: 3,
@@ -95,28 +102,41 @@ test('the total says what it is, and a merchant outside every total says how man
     excluded: {missingBaseAmount: 0, leftOutOrHidden: 3},
   });
   expect(merchantTotal(uncounted)).toMatchObject({
-    text: '3 payments',
-    caption: 'Not in totals · since Oct 2025',
+    text: '3 transactions',
+    caption: 'Not in totals\u00a0· since Oct 2025',
   });
   expect(labels(uncounted)).toEqual([]);
+  const unconverted = {missingBaseAmount: 3, leftOutOrHidden: 0};
+  expect(labels({...uncounted, excluded: unconverted})).toEqual([]);
   expect(hasPeriods(uncounted)).toBe(false);
   const excluded = {missingBaseAmount: 0, leftOutOrHidden: 0};
   expect([2, 3].map((count) => hasPeriods(merchant({count, excluded})))).toEqual([false, true]);
 });
 
-test('statement names come most used first, without an amount where none counts', () => {
+test('a merchant opens on months, or on years when its last transaction is older, and on neither past ten years', () => {
+  const calendar = {today: '2026-10-18', startDay: 1};
+  expect(
+    ['2026-10-14', '2025-11-01', '2025-10-31', '2017-01-01', '2016-12-31', null].map((lastDate) =>
+      openingInterval({lastDate}, calendar),
+    ),
+  ).toEqual(['month', 'month', 'year', 'year', undefined, undefined]);
+});
+
+test('statement names come most used first with a count of payments and refunds together, and without an amount where none counts', () => {
   const name = {spent: '0.00', received: '0.00', counted: 0, lastDate: null};
   const names = statementNames(
     merchant({
       variants: [
         {...name, key: 'a', name: 'Shop A', count: 1, counted: 1, received: '5.00'},
         {...name, key: 'b', name: 'Shop B', count: 4},
+        {...name, key: 'c', name: 'Shop C', count: 2, counted: 2, spent: '15.00'},
       ],
     }),
   );
-  expect(names.map(({name, amount}) => [name, amount])).toEqual([
-    ['Shop B', null],
-    ['Shop A', '+€5.00'],
+  expect(names.map(({name, count, amount}) => [name, count, amount])).toEqual([
+    ['Shop B', '4 transactions', null],
+    ['Shop C', '2 transactions', '€15.00'],
+    ['Shop A', '1 transaction', '+€5.00'],
   ]);
 });
 
@@ -197,13 +217,10 @@ test('the total shows what was received in a period without spending', () => {
   expect(periodTotal(merchant(), period({spent: null, received: null})).text).toBe('—');
 });
 
-test('bars take the category colour, except beside money received', () => {
+test('bars have the spending colour whatever the main category, and money received its own', () => {
   const groceries = {mainCategory: 'GROCERIES'} as const;
-  expect(periodSeries(merchant(groceries))).toEqual([
-    {label: 'Spent', tone: 'out', colour: 'var(--color-category-groceries)'},
-  ]);
-  for (const mainCategory of [null, 'NEEDS_REVIEW'] as const)
-    expect(periodSeries(merchant({mainCategory}))[0].colour).toBeUndefined();
+  for (const one of [groceries, {mainCategory: null}])
+    expect(periodSeries(merchant(one))).toEqual([{label: 'Spent', tone: 'out'}]);
   expect(periodSeries(merchant({...groceries, received: '30.00'}))).toEqual([
     {label: 'Spent', tone: 'out'},
     {label: 'Received', tone: 'in'},

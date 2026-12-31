@@ -8,8 +8,13 @@ export const dashboardQueryKeys = {
   root: ['bank-dashboard'] as const,
   cashFlow: (interval: string, from: string, to: string, asOf: string) =>
     ['bank-dashboard', 'cash-flow', interval, from, to, asOf] as const,
-  balanceTrend: (interval: string, from: string, to: string, asOf: string, onlyAccount?: string) =>
-    ['bank-dashboard', 'balance-trend', interval, from, to, asOf, onlyAccount] as const,
+  balanceTrend: (
+    interval: string,
+    from: string,
+    to: string,
+    asOf: string,
+    counted: {onlyAccount?: string; accounts?: string[]; carriesOn?: boolean},
+  ) => ['bank-dashboard', 'balance-trend', interval, from, to, asOf, counted] as const,
   scopedBalanceTrend: (interval: string, asOf: string, choice: ReportChoice) =>
     ['bank-dashboard', 'scoped-balance-trend', interval, ...choiceKey(asOf, choice)] as const,
   scopedSources: (interval: string, asOf: string, choice: ReportChoice) =>
@@ -20,8 +25,6 @@ export const dashboardQueryKeys = {
     ['bank-dashboard', 'category-history', ...choiceKey(asOf, choice), range] as const,
   scopedSummary: (asOf: string, choice: ReportChoice) =>
     ['bank-dashboard', 'scoped-summary', ...choiceKey(asOf, choice)] as const,
-  breakdown: (interval: string, by: string, from: string, to: string, asOf: string) =>
-    ['bank-dashboard', 'breakdown', interval, by, from, to, asOf] as const,
   listTotals: (filters: BankTransactionFilterParams) =>
     ['bank-dashboard', 'list-totals', filters] as const,
   dayTotals: (filters: BankTransactionFilterParams, span: {from: string; to: string} | null) =>
@@ -30,6 +33,7 @@ export const dashboardQueryKeys = {
     ['bank-dashboard', 'period-spending', interval, period, asOf] as const,
   scopedPeriodSpending: (asOf: string, choice: ReportChoice) =>
     ['bank-dashboard', 'scoped-period-spending', ...choiceKey(asOf, choice)] as const,
+  sortedRows: (importId: string) => ['bank-dashboard', 'sorted-rows', importId] as const,
   reviewCounts: ['bank-dashboard', 'review-counts'] as const,
   spendingPaceRoot: ['bank-dashboard', 'spending-pace'] as const,
   spendingPace: (asOf: string, choice: ReportChoice) =>

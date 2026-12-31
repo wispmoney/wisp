@@ -9,16 +9,15 @@ const LOOK = {
   figure:
     'figure-display-even font-figure text-figure fit-figure tabular-nums wide:text-figure-wide wide:fit-figure-wide',
   'step-count': 'figure-display-even font-figure text-step-count fit-step-count tabular-nums',
-  portfolio: 'font-text text-portfolio fit-portfolio tabular-nums',
+  portfolio: 'font-text text-portfolio fit-portfolio min-h-portfolio-line tabular-nums',
   stat: 'font-text text-stat fit-stat leading-stat-line tabular-nums',
   amount: 'font-text text-amount fit-amount tabular-nums',
   meta: 'font-text fit-meta tabular-nums',
   control: 'font-text fit-control tabular-nums',
-  body: 'figure-body fit-body tabular-nums',
-  'body-small': 'figure-body fit-body-small',
   delta: 'font-text fit-delta tabular-nums',
   link: 'font-text fit-link',
   detail: 'font-text fit-detail tabular-nums',
+  'table-cell': 'font-text fit-row tabular-nums wide:fit-detail',
 } as const;
 
 export function Figure({
@@ -38,7 +37,7 @@ export function Figure({
 }
 
 // Intl.NumberFormat: puts a no-break space, or nothing, between a currency and its amount.
-const MONEY = /([^ ]*[\p{Sc}\u00a0\u202f][^ ]*)/u;
+const MONEY = /([^ ]*(?:[\p{Sc}\u202f]|[A-Z]{3}\u00a0|\u00a0[A-Z]{3})[^ ]*)/u;
 
 export function MoneyWords({size, children}: {size: keyof typeof LOOK; children: string}) {
   return children.split(MONEY).map((part, i) =>

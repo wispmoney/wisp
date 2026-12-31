@@ -1,8 +1,7 @@
 import {useMutation, useMutationState} from '@tanstack/react-query';
+import type {BankSyncRun} from '@wisp/contracts';
 
 import {api} from '@/utils/api';
-
-import type {BankSyncRun} from '../types/bank-sync-run';
 
 const BANK_REFRESH_KEY = ['bank-refresh'];
 type RefreshRequest = {connectionId: string; signal?: AbortSignal};
@@ -27,6 +26,7 @@ export function useRefreshBankConnection() {
     mutationFn: ({connectionId, signal}: RefreshRequest) =>
       api.post<BankSyncRun | null>(`/bank-connections/${connectionId}/refresh`, undefined, {
         signal,
+        startsByItself: true,
       }),
   });
 

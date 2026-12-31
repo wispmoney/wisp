@@ -1,6 +1,6 @@
 import {expect, test} from 'vitest';
 
-import {markLetter} from '../../src/features/banking/utils/mark-letter';
+import {bankInitials, markLetter} from '../../src/features/banking/utils/mark-letter';
 
 test.each([
   ['example Market', 'E'],
@@ -8,8 +8,21 @@ test.each([
   ['“élan” studio', 'É'],
   ['ßample', 'S'],
   ['Ωmega', 'Ω'],
+  ['🏦 example', 'E'],
+  ['नि example', 'नि'],
   ['***', null],
   ['', null],
 ])('a merchant called %j is marked with %j', (name, letter) => {
   expect(markLetter(name)).toBe(letter);
+});
+
+test.each([
+  ['Example Savings Bank', 'ES'],
+  ['example', 'E'],
+  ['N26', 'N'],
+  ['🏦 Example Bank', 'EB'],
+  ['Example & Sons', 'ES'],
+  ['🏦', null],
+])('a bank called %j without a logo shows %j', (name, initials) => {
+  expect(bankInitials(name)).toBe(initials);
 });

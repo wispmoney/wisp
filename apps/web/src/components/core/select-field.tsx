@@ -8,6 +8,7 @@ import {ChoiceBones} from './choice';
 import {FailedLoad} from './failed-load';
 import {FIELD_LOOK, FieldFrame, type FieldWords} from './field';
 import {type FailureInPlace, GivesWay} from './gives-way';
+import {IconInLine} from './icon-in-line';
 import {Layer} from './layer';
 import {type SearchItem, SearchList} from './search-list';
 import {OptionsMenu, type ShortOption} from './select';
@@ -16,7 +17,8 @@ import {WidestLabel} from './widest-label';
 
 type LongList = {
   label: string;
-  noMatch: string | ((query: string) => string);
+  what: string;
+  help?: string;
   empty?: string;
   state?: {loading: string} | {failed: string; failure: Failure};
 };
@@ -59,6 +61,7 @@ export function SelectField(props: SelectFieldProps) {
   const lineId = `${id}-line`;
   const [open, setOpen] = useState(false);
   const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const [field, setField] = useState<HTMLElement | null>(null);
   const chosen = options.find((option) => option.value === value);
   const drawn = chosen && 'drawn' in chosen ? chosen.drawn : undefined;
   const current = shown ?? chosen?.label;
@@ -113,7 +116,7 @@ export function SelectField(props: SelectFieldProps) {
       )}
     >
       {mark}
-      {chosen && 'icon' in chosen && chosen.icon}
+      <IconInLine>{chosen && 'icon' in chosen && chosen.icon}</IconInLine>
       <span
         id={valueId}
         className={cn(
@@ -124,21 +127,29 @@ export function SelectField(props: SelectFieldProps) {
       >
         {shownValue}
       </span>
-      <ChevronDown
-        aria-hidden
-        className={
-          look === 'field'
-            ? 'text-ink-quiet group-hover/select:group-not-aria-disabled/select:group-enabled/select:text-action'
-            : undefined
-        }
-      />
+      <IconInLine>
+        <ChevronDown
+          aria-hidden
+          className={
+            look === 'field'
+              ? 'text-ink-quiet group-hover/select:group-not-aria-disabled/select:group-enabled/select:text-action'
+              : undefined
+          }
+        />
+      </IconInLine>
     </button>
   );
 
   const picker = search ? (
     <>
       {trigger}
-      <Layer open={open} title={label} opener={opener} onClose={() => changeOpen(false)}>
+      <Layer
+        open={open}
+        title={label}
+        opener={opener}
+        field={field}
+        onClose={() => changeOpen(false)}
+      >
         <LongOptions options={options} search={search} value={value} onChoose={choose} />
       </Layer>
     </>
@@ -148,6 +159,7 @@ export function SelectField(props: SelectFieldProps) {
       open={open}
       onOpenChange={changeOpen}
       trigger={trigger}
+      field={field}
       value={value}
       onValueChange={onValueChange}
       options={options}
@@ -164,11 +176,13 @@ export function SelectField(props: SelectFieldProps) {
         <FieldFrame {...{label, hint, failure: props.failure, name, lineId}}>
           {action ? (
             <div className='flex flex-col gap-2.5 wide:flex-row wide:items-start'>
-              <div className='min-w-0 flex-1'>{picker}</div>
+              <div ref={setField} className='min-w-0 flex-1'>
+                {picker}
+              </div>
               {action}
             </div>
           ) : (
-            picker
+            <div ref={setField}>{picker}</div>
           )}
         </FieldFrame>
       ) : (
@@ -198,7 +212,7 @@ export function SelectField(props: SelectFieldProps) {
 
 function LongOptions({
   options,
-  search: {label, noMatch, empty, state},
+  search: {label, what, help, empty, state},
   value,
   onChoose,
 }: {
@@ -215,9 +229,8 @@ function LongOptions({
   return (
     <div className='min-h-picker-list'>
       <SearchList
-        clearable
         label={label}
-        empty={(options.length === 0 && empty) || noMatch}
+        {...{what, help, empty}}
         instead={instead()}
         items={state ? [] : options}
         value={value}

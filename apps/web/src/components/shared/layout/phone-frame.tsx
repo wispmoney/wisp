@@ -3,6 +3,7 @@ import {createPortal} from 'react-dom';
 
 import {useHasPhoneFrame} from '@/hooks/use-has-phone-frame';
 
+import {PHONE_HEADER} from './phone-frame-look';
 import {SetTopSlotContext, type Slot, TopSlotContext} from './phone-frame-slots';
 
 export function PhoneFrameProvider({children}: {children: ReactNode}) {
@@ -51,10 +52,7 @@ export function PhoneFrameTop({children}: {children: ReactNode}) {
 
 export function AppPhoneHeader() {
   return (
-    <header
-      data-testid='app-phone-header'
-      className='scroll-lid-paper flex min-h-12 shrink-0 items-center border-b border-transparent transition-colors duration-200 [--page-inset:--spacing(4)] page-lid has-data-frame-row:min-h-0 has-data-stuck:border-border has-[[data-frame-slot]:empty]:hidden motion-reduce:transition-none md:hidden'
-    >
+    <header data-testid='app-phone-header' className={PHONE_HEADER}>
       <div ref={useContext(SetTopSlotContext)} data-frame-slot='' className='contents' />
     </header>
   );

@@ -7,7 +7,6 @@ import {
   expect,
   filterPanel,
   home,
-  paymentDetails,
   rowParts,
   test,
   transactionDetails,
@@ -15,7 +14,6 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {atLargeText, expectLoaded} from '../../utils/layout';
-import {paymentPath} from '../../utils/payment-details';
 import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
 import {openBankDetails} from '../../utils/transaction-details';
 import {filterChip} from '../../utils/transaction-filters';
@@ -102,7 +100,7 @@ test('an account has one name on Home, its row, the filter, its chip and its det
   await expect(transactionDetails(page).bankFact('Account')).toHaveText(NAMES['Example Shop 5']);
 });
 
-test('an account keeps that name on Accounts, its panel, the question before removing it, its import reminder and a payment in Upcoming, with nothing repeated below it', async ({
+test('an account keeps that name on Accounts, its panel, the question before removing it and its import reminder, with nothing repeated below it', async ({
   page,
   bankData,
 }) => {
@@ -120,7 +118,7 @@ test('an account keeps that name on Accounts, its panel, the question before rem
       },
     ],
   });
-  const {bankAccounts} = await bankData({
+  await bankData({
     bankName: 'Example Bank',
     accounts: [account('Example Shop 1', {cashAccountType: 'CARD'})],
   });
@@ -134,19 +132,16 @@ test('an account keeps that name on Accounts, its panel, the question before rem
   const row = accounts.account(names.savings);
   await expect(row).toContainText('••4300');
   await expect(row.getByText(/Savings/).filter({visible: true})).toHaveCount(1);
-  await expect(accounts.account(names.synced)).toHaveText(/^Example Bank · A\. Example ?Card/);
+  await expect(accounts.account(names.synced)).toHaveText(/Example Bank\s· A\. Example ?Card/);
   await row.click();
-  await expect(accounts.panel.getByText(names.savings, {exact: true})).toBeVisible();
-  await accounts.panel.getByRole('button', {name: 'Remove account'}).click();
+  await expect(accounts.panelName(names.savings)).toBeVisible();
+  await accounts.panel.getByRole('button', {name: 'Delete account'}).click();
   await expect(accounts.removal).toContainText(names.savings);
 
   await page.goto('/settings/notifications');
   const emails = page.getByRole('region', {name: 'Emails'});
   for (const name of [names.card, names.savings])
     await expect(emails.getByRole('switch', {name, exact: true})).toBeVisible();
-
-  await page.goto(await paymentPath(page, bankData, bankAccounts[0].transactionIds[0]));
-  await expect(paymentDetails(page).property('Paid from')).toHaveText(`Paid from${names.synced}`);
 });
 
 const cutChoices = (page: Page) =>

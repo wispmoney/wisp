@@ -329,6 +329,7 @@ describe('Hosted MCP tools', () => {
 				waiting: 0,
 				waitingUntil: null,
 				waitingLast: null,
+				uncategorizedNewestAt: expect.any(String),
 			});
 			expect(JSON.parse(await replyText('list_categories', {}))).toEqual(
 				expect.arrayContaining([
@@ -390,12 +391,14 @@ describe('Hosted MCP tools', () => {
 			]);
 			expect(recurring.expenses).toMatchObject({
 				monthlyTotal: '47.50',
+				yearlyTotal: '570.00',
 				unconvertedCount: 0,
 				baseCurrency: 'EUR',
 			});
 			expect(recurring.income).toMatchObject({
 				series: [expect.objectContaining({name: 'Example Payroll', typicalAmount: '1200.00'})],
 				monthlyTotal: '1200.00',
+				yearlyTotal: '14400.00',
 				unconvertedCount: 0,
 				baseCurrency: 'EUR',
 			});
@@ -614,7 +617,7 @@ describe('Hosted MCP tools', () => {
 
 		expect(await callTool('list_accounts')).toMatchObject({
 			isError: true,
-			content: [{type: 'text', text: "Wisp API HTTP 500: Couldn't read this data. Try again later."}],
+			content: [{type: 'text', text: "Wisp API HTTP 500: Couldn't read this data. Try again in a moment."}],
 		});
 		expect(log).toHaveBeenCalledTimes(1);
 		expect(log).toHaveBeenCalledWith(expect.stringMatching(/^MCP read failed unexpectedly: TypeError\n\s+at /));

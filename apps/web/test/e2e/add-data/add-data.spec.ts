@@ -34,6 +34,12 @@ import {
   expectLoaded,
   setBottomInset,
 } from '../../utils/layout';
+import {
+  browserMovesPages,
+  countDoubleMoves,
+  recordPageMoves,
+  recordStepMoves,
+} from '../../utils/page-moves';
 import {importStatements, statementFile} from '../../utils/statement-files';
 import {watchSteps} from '../../utils/steps';
 import {toasts} from '../../utils/toasts';
@@ -140,7 +146,7 @@ test.describe('Add data', () => {
       ]);
       await expect.poll(() => release.held.length).toBeGreaterThan(0);
       await expect(sheet).toHaveCount(0);
-      await sidebar(page).addData.click();
+      await page.getByRole('button', {name: 'Add a statement'}).click();
     } finally {
       release();
     }
@@ -163,8 +169,9 @@ test.describe('Add data', () => {
     await sidebar(page).link('Accounts').click();
     const accounts = accountsPage(page);
     await expect(accounts.accounts).toHaveCount(1);
-    await expect(accounts.main.getByText('Imported · up to 10 Mar')).toBeVisible();
-    await expect(accounts.main.getByRole('button', {name: 'Import a newer file'})).toBeVisible();
+    await expect(accounts.accounts).toContainText('Imported');
+    await expect(accounts.main.getByText(/^Up to 10\sMar/)).toBeVisible();
+    await expect(accounts.main.getByRole('button', {name: 'Add statement'})).toBeVisible();
   });
 
   test("an imported statement's import shows in Settings › Data with what it added", async ({
@@ -178,13 +185,13 @@ test.describe('Add data', () => {
     ).toBeVisible();
   });
 
-  test('after a reload asks for the chosen file again and says why, then Back and Close lead through the steps to Accounts', async ({
+  test('after a reload asks for the chosen file again and says why, then Back and Accounts lead out through the steps', async ({
     page,
     freshAccount: _account,
   }) => {
     await openWithImportOn(page, '/accounts');
     const files = statementImport(page);
-    const {root, heading, back, close} = addDataPage(page);
+    const {root, heading, back} = addDataPage(page);
     await files.open();
     await files.fileInput.setInputFiles([statementFile('statement.xml', STATEMENT)]);
     await expect(heading('Check before you import')).toBeFocused();
@@ -203,7 +210,7 @@ test.describe('Add data', () => {
     await expect(heading(PICKER)).toBeFocused();
     await page.reload();
     await expect(heading(PICKER)).toBeFocused();
-    await close.click();
+    await addDataPage(page).leave();
     await expect(page).toHaveURL(/\/accounts$/);
   });
 
@@ -275,6 +282,7 @@ test.describe('Add data', () => {
     await expect(heading('Statement imported')).toBeVisible();
     for (const size of PHONES) {
       await page.setViewportSize(size);
+      await nextFrames(page);
       await animationsSettled(root);
       const [box, button] = await Promise.all([boxOf(said), boxOf(files.done)]);
       const gap = button.y - (box.y + box.height);
@@ -287,8 +295,9 @@ test.describe('Add data', () => {
   test('on a phone with a home indicator, a notice stands above its area while no button is pinned', async ({
     page,
     browserName,
-    freshAccount: _account,
+    bankData,
   }) => {
+    await bankData({bankName: 'Example Bank', accounts: [{name: 'Example Checking'}]});
     test.skip(browserName !== 'chromium', "Only Chromium's DevTools protocol sets a safe area.");
     await openWithImportOn(page, '/accounts');
     const files = await chooseTwoFiles(page);
@@ -320,14 +329,18 @@ test.describe('Add data', () => {
 
   test('"What happens with your data" stays open when the window becomes narrower and wider than 1000 px, and is closed after leaving Add data', async ({
     page,
-    freshAccount: _account,
+    bankData,
   }) => {
+    await bankData({bankName: 'Example Bank', accounts: [{name: 'Example Checking'}]});
     await page.setViewportSize({width: 1100, height: 800});
+    const moves = await recordPageMoves(page);
     await page.goto('/accounts');
     await expectLoaded(page);
     await sidebar(page).addData.click();
     const name = 'What happens with your data';
     const {root} = addDataPage(page);
+    await expect(root).toBeVisible();
+    expect(await moves()).toEqual(['from the right']);
     await root.getByRole('button', {name}).click();
     const words = page.getByRole('dialog', {name});
     await expect(words).toBeVisible();
@@ -344,10 +357,57 @@ test.describe('Add data', () => {
     await expect(words).toBeVisible();
     await page.goBack();
     await expect(root).toBeHidden();
+    expect(await moves()).toEqual(['from the left']);
     await sidebar(page).addData.click();
     await expect(root.getByRole('button', {name})).toBeVisible();
     await nextFrames(page);
     await expect(words).toBeHidden();
+  });
+
+  test('a step moves in once, not when the browser moved it back itself, and Forward to an import deleted since then opens the start of Add data, which moves in once too', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width: 1440, height: 900});
+    const summary = importSummary();
+    await mockBankConnections(page, [MOCK_CONNECTION]);
+    await mockFileImport(page, {imports: [summary]});
+    const stepMoves = await recordStepMoves(page);
+    await page.goto('/accounts');
+    await sidebar(page).addData.click();
+    const {root, heading} = addDataPage(page);
+    const imported = root.getByRole('button', {name: /212 new/});
+    await root.getByRole('button', {name: 'Import history'}).click();
+    await imported.click();
+    await expect(root.getByRole('button', {name: 'Delete import'})).toBeVisible();
+    await nextFrames(page);
+    expect(await stepMoves()).toEqual(['from the right', 'from the right']);
+    await browserMovesPages(page, true);
+    await page.goBack();
+    await expect(imported).toBeVisible();
+    await nextFrames(page);
+    expect(await stepMoves()).toEqual([]);
+    await browserMovesPages(page, false);
+    await imported.click();
+    await expect(root.getByRole('button', {name: 'Delete import'})).toBeVisible();
+    await nextFrames(page);
+    expect(await stepMoves()).toEqual(['from the right']);
+    const steps = await page.evaluate(() => {
+      const {__TSR_index: index} = history.state as {__TSR_index: number};
+      history.go(-index);
+      return index;
+    });
+    await expect(page).toHaveURL(/\/accounts$/);
+
+    await mockFileImport(page, {imports: []});
+    const doubleMoves = await countDoubleMoves(page);
+    await page.reload();
+    await expect(sidebar(page).addData).toBeVisible();
+    await expectLoaded(page);
+    await page.evaluate((count) => history.go(count), steps);
+    await expect(heading('Add data')).toBeVisible();
+    await nextFrames(page);
+    expect(await doubleMoves()).toBe(0);
   });
 
   test('a file dropped on another page stays open when an import still being removed is gone', async ({
@@ -365,11 +425,11 @@ test.describe('Add data', () => {
     const {root, heading} = addDataPage(page);
     await root.getByRole('button', {name: 'Import history'}).click();
     await root.getByRole('button', {name: /212 new/}).click();
-    await root.getByRole('button', {name: 'Remove import'}).click();
-    await expect(heading('Remove this import?')).toBeVisible();
+    await root.getByRole('button', {name: 'Delete import'}).click();
+    await expect(heading('Delete this import?')).toBeVisible();
     const release = await holdRequests(page, `${API_URL}/bank-imports/*`, {method: 'DELETE'});
     try {
-      await root.getByRole('button', {name: 'Remove import'}).click();
+      await root.getByRole('button', {name: 'Delete import'}).click();
       await expect.poll(() => release.held.length).toBe(1);
       await addDataPage(page).leave();
       await expect(page).toHaveURL(/\/accounts$/);
@@ -381,7 +441,7 @@ test.describe('Add data', () => {
     } finally {
       release();
     }
-    await expect(toasts(page).filter({hasText: 'Import removed'})).toBeVisible();
+    await expect(toasts(page).filter({hasText: 'Import deleted'})).toBeVisible();
     await nextFrames(page);
     await expect(heading('Check before you import')).toBeVisible();
   });
@@ -451,10 +511,8 @@ test.describe('Add data', () => {
         await animationsSettled(root);
       };
 
-      test("with Back and with the browser's own buttons", async ({
-        page,
-        freshAccount: _account,
-      }) => {
+      test("with Back and with the browser's own buttons", async ({page, bankData}) => {
+        await bankData({bankName: 'Example Bank', accounts: [{name: 'Example Checking'}]});
         await openWithImportOn(page, '/accounts');
         await sidebar(page).addData.click();
         const {root, start, heading, back, importStatements} = addDataPage(page);
@@ -571,8 +629,9 @@ test.describe('Add data', () => {
 
   test('a file refused after leaving says so with a way back, and Add data offers it as Continue', async ({
     page,
-    freshAccount: _account,
+    bankData,
   }) => {
+    await bankData({bankName: 'Example Bank', accounts: [{name: 'Example Checking'}]});
     await openWithImportOn(page, '/accounts');
     const files = statementImport(page);
     const {goesOn} = addDataPage(page);
@@ -582,7 +641,7 @@ test.describe('Add data', () => {
       await files.fileInput.setInputFiles([statementFile('holiday-photo.heic', 'not a statement')]);
       await expect.poll(() => release.held.length).toBe(1);
       const reading = files.sheet.getByRole('button', {
-        name: 'holiday-photo.heic Reading your file · 15 bytes',
+        name: 'holiday-photo.heic 15 bytes · Reading your file…',
       });
       await expect(reading).toHaveAttribute('aria-disabled', 'true');
       await expect(page).toHaveURL(/step=file/);
@@ -610,8 +669,7 @@ test.describe('Add data', () => {
       {name: 'holiday-photo.heic', content: 'not a statement'},
     ]);
 
-    const sheet = addDataPage(page).root;
-    const alert = sheet.getByRole('alert');
+    const {root: sheet, alert} = addDataPage(page);
     await expect(alert).toContainText("Can't read this file");
     await expect(alert).toContainText('Nothing was imported.');
     await sheet.getByRole('button', {name: 'Trends'}).click();
@@ -683,13 +741,17 @@ test.describe('The import address', () => {
     await expect(fileStep).toBeVisible();
   });
 
-  test('shows Home alone when importing is switched off', async ({
-    page,
-    freshAccount: _account,
-  }) => {
-    await mockFileImportOff(page, API_URL);
-    await page.goto('/import');
-    await expect(home(page).emptyStateTitle).toBeVisible();
-    await goToAccountsWithNothingOpen(page);
-  });
+  for (const {what, address} of [
+    {what: 'an import address', address: '/import'},
+    {what: 'the import history', address: '/add-data?step=history'},
+  ])
+    test(`${what} leads Home when importing is switched off`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      await mockFileImportOff(page, API_URL);
+      await page.goto(address);
+      await expect(home(page).emptyStateTitle).toBeVisible();
+      await goToAccountsWithNothingOpen(page);
+    });
 });

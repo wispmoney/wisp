@@ -9,8 +9,6 @@ import {
 } from 'react-hook-form';
 import type {ZodType} from 'zod';
 
-import {emptyAsMissing} from '../utils/typed-value';
-
 export function useAccessForm<Values extends FieldValues>(
   schema: ZodType<Values, Values>,
   {onTyped, ...options}: {defaultValues: DefaultValues<NoInfer<Values>>; onTyped: () => void},
@@ -22,7 +20,7 @@ export function useAccessForm<Values extends FieldValues>(
   });
   const field = (name: Path<Values>) =>
     form.register(name, {
-      setValueAs: emptyAsMissing,
+      setValueAs: (value: string) => value || undefined,
       onChange: () => {
         form.clearErrors(name);
         onTyped();

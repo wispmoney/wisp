@@ -4,13 +4,16 @@ import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.da
 import {expect, test} from '../../fixtures';
 import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {boxOf, expectLoaded, expectNoHorizontalOverflow, layoutShifts} from '../../utils/layout';
-import {countAfterToasts} from '../../utils/toasts';
+import {slowStepsBack} from '../../utils/slow-history';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 import {
   allRecurring,
   backToAll,
+  closeButton,
   detail,
   hideSwitch,
   openListedSeries,
+  openSeries,
   row,
   viewTab,
 } from '../../utils/upcoming';
@@ -76,8 +79,8 @@ for (const width of [390, 1280])
       await step(page, 'Previous month').click();
       await expect(month(page, 'September 2026')).toBeVisible();
       await expect(changes(page)).toHaveText([
-        /^Example StreamingWas €12\.99 · since 3 Sep.*€14\.99.*€2\.00 more/,
-        /^Example PhoneWas €9\.00 · since 23 Sep.*€5\.50.*€3\.50 less/,
+        /^Example StreamingWas €12\.99\s· since 3 Sep.*€14\.99.*€2\.00 more/,
+        /^Example PhoneWas €9\.00\s· since 23 Sep.*€5\.50.*€3\.50 less/,
       ]);
       await expectNoHorizontalOverflow(page);
 
@@ -92,13 +95,33 @@ for (const width of [390, 1280])
         await step(page, 'Previous month').click();
         await expect(month(page, name)).toBeVisible();
       }
-      await expect(changes(page)).toHaveText([/^Example GymNew · first paid 1 Jul.*€30\.50/]);
+      await expect(changes(page)).toHaveText([/^Example GymNew\s· first paid 1 Jul.*€30\.50/]);
       for (const name of ['June 2026', 'May 2026']) {
         await step(page, 'Previous month').click();
         await expect(month(page, name)).toBeVisible();
       }
       await expect(step(page, 'Previous month')).toHaveAttribute('aria-disabled', 'true');
       await expect(detail(page)).toBeHidden();
+    });
+
+    test('a switch that fails to save after its panel was closed says so once in a notice', async ({
+      page,
+    }) => {
+      await page.goto('/upcoming');
+      await openSeries(page, 'Example Gym');
+      await errorReply(page, '**/recurring-series/*/hidden', {status: 500});
+      const release = await holdRequests(page, '**/recurring-series/*/hidden');
+      await slowStepsBack(page);
+      try {
+        await hideSwitch(page).click();
+        await expect.poll(() => release.held.length).toBe(1);
+        await closeButton(page).click();
+      } finally {
+        release();
+      }
+      await expect(toasts(page)).toContainText("Couldn't hide it. Try again.");
+      await expect(detail(page)).toBeHidden();
+      expect(await countAfterToasts(page, toasts(page))).toBe(1);
     });
 
     test('a bill hidden from Changes leaves its month while the changes fail to load again', async ({
@@ -110,7 +133,7 @@ for (const width of [390, 1280])
       await openListedSeries(page, 'Example Phone');
       await rateLimited(page, CHANGES);
       await hideSwitch(page).click();
-      await expect(page.getByText('Hidden from recurring payments.')).toBeAttached();
+      await expect(page.getByText('Hidden from recurring')).toBeAttached();
       await expect(hideSwitch(page)).toBeChecked();
       await backToAll(page);
       await expect(month(page, 'September 2026')).toBeVisible();
@@ -159,11 +182,12 @@ for (const width of [390, 1280])
     }) => {
       await rateLimited(page, '**/recurring-series?**');
       await page.goto('/upcoming?view=changes&month=2026-09');
-      const all = allRecurring(page);
-      await expect(all.getByText("Couldn't load recurring payments")).toBeVisible();
+      await expect(
+        page.getByRole('alert').filter({hasText: "Couldn't load your bills and income"}),
+      ).toBeVisible();
       await expect(changes(page)).toHaveCount(0);
       await page.unroute('**/recurring-series?**');
-      await all.getByRole('button', {name: 'Try again'}).click();
+      await page.getByRole('button', {name: 'Try again'}).click();
       await openListedSeries(page, 'Example Phone');
       await backToAll(page);
       await step(page, 'Previous month').click();

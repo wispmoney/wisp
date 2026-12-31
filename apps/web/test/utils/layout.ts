@@ -2,7 +2,17 @@ import {Locator, Page, expect} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 
+const pageStandsStill = (page: Page) =>
+  expect
+    .poll(() =>
+      page
+        .locator('[data-page-movement]')
+        .evaluateAll((pages) => pages.flatMap((shown) => shown.getAnimations()).length),
+    )
+    .toBe(0);
+
 export async function boxOf(locator: Locator) {
+  await pageStandsStill(locator.page());
   const box = await locator.boundingBox();
   expect(box).not.toBeNull();
   return box!;
@@ -83,6 +93,13 @@ export const brokenWords = (button: Locator) =>
     return broken;
   });
 
+export const endOfWords = (button: Locator, words: string) =>
+  button.getByText(words, {exact: true}).evaluate((element) => {
+    const letters = document.createRange();
+    letters.selectNodeContents(element);
+    return letters.getBoundingClientRect().right;
+  });
+
 export const wordsUnder = (control: Locator, {within = 0} = {}) =>
   control.evaluate((self, within) => {
     const box = self.getBoundingClientRect();
@@ -115,7 +132,18 @@ export const textFits = (element: Locator) =>
  * fails where nothing moved.
  */
 export function layoutShifts(before: unknown, after: unknown): string[] {
-  return shifts(before, after, 'value');
+  return isMeasured(before) ? shifts(before, after, 'value') : ['nothing was measured'];
+}
+
+const isMeasured = (value: unknown): boolean =>
+  typeof value === 'object' && value !== null
+    ? Object.values(value).some(isMeasured)
+    : value !== null && value !== undefined;
+
+// Playwright: Locator.all() answers an empty list at once instead of waiting for an element.
+export async function allOf(parts: Locator) {
+  await expect(parts).not.toHaveCount(0);
+  return parts.all();
 }
 
 function shifts(before: unknown, after: unknown, path: string): string[] {
@@ -132,6 +160,12 @@ function shifts(before: unknown, after: unknown, path: string): string[] {
     );
   }
   return Object.is(before, after) ? [] : [`${path}: ${String(before)} → ${String(after)}`];
+}
+
+export async function expectOnLineOf(heading: Locator, control: Locator) {
+  const [title, action] = [await boxOf(heading), await boxOf(control)];
+  expect(action.y + action.height / 2).toBeCloseTo(title.y + title.height / 2, 0);
+  expect(action.x).toBeGreaterThanOrEqual(title.x + title.width);
 }
 
 export async function expectLoaded(scope: Page | Locator) {
@@ -153,6 +187,9 @@ export async function bandAcross(bar: Locator, past = 12) {
     .page()
     .screenshot({clip: {x: left, y: top, width: right - left, height: bottom - top}});
 }
+
+export const heightsOf = (parts: Locator) =>
+  parts.evaluateAll((all: HTMLElement[]) => all.map(({offsetHeight}) => offsetHeight));
 
 export async function pastTheCover(inside: Locator, rows: Locator) {
   const cover = await inside.evaluate((element) => {
@@ -181,6 +218,12 @@ export async function pastTheCover(inside: Locator, rows: Locator) {
   );
 }
 
+export const isUncovered = (part: Locator) =>
+  part.evaluate((element) => {
+    const {x, y, width, height} = element.getBoundingClientRect();
+    return element.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+  });
+
 /** WebKit: scrolls to what took focus some frames later. */
 export const outOfReach = (controls: Locator) =>
   controls.evaluateAll(async (all) => {
@@ -203,9 +246,11 @@ export async function scrolledToEnd(inside: Locator) {
   await expect
     .poll(() =>
       inside.evaluate((el) => {
+        const scrolls = (box: Element) =>
+          /auto|scroll/.test(getComputedStyle(box).overflowY) &&
+          box.scrollHeight > box.clientHeight + 1;
         let scroller = el.parentElement;
-        while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY))
-          scroller = scroller.parentElement;
+        while (scroller && !scrolls(scroller)) scroller = scroller.parentElement;
         return scroller
           ? scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop
           : Infinity;
@@ -230,24 +275,15 @@ export async function animationsSettled(scope: Locator) {
     .toBe(0);
 }
 
-/**
- * Playwright: only Chromium's DevTools protocol can send touches. Vaul ignores drags for half a second after a drawer
- * opens.
- */
+/** Playwright: only Chromium's DevTools protocol can send touches. */
 export async function swipeDrawerDown(page: Page, drawer: Locator) {
-  if (page.context().browser()?.browserType().name() !== 'chromium') {
-    await expect(drawer).toBeVisible();
-    await animationsSettled(drawer);
-    await page.keyboard.press('Escape');
-    await expect(drawer).toBeHidden();
-    return;
-  }
-  await expect(async () => {
-    await animationsSettled(drawer);
+  await expect(drawer).toBeVisible();
+  await animationsSettled(drawer);
+  if (page.context().browser()?.browserType().name() === 'chromium') {
     const box = await boxOf(drawer);
     await dragFingerDown(page, {x: box.x + box.width / 2, y: box.y + 12}, box.height * 0.6);
-    await expect(drawer).toBeHidden({timeout: 1000});
-  }).toPass({intervals: [500]});
+  } else await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
 }
 
 export async function dragFingerDown(page: Page, from: {x: number; y: number}, distance: number) {
@@ -294,23 +330,13 @@ export async function fingerOn(page: Page) {
     async lift() {
       await send('touchEnd', []);
     },
+    /** Playwright: tap() first scrolls a part that a pinned bar half covers, which a finger does not. */
+    async pressLowerEdge(part: Locator) {
+      const {x, y, width, height} = await boxOf(part);
+      await send('touchStart', [{x: x + width / 2, y: y + height - 8}]);
+      await send('touchEnd', []);
+    },
   };
-}
-
-export async function expectWholeRowTarget(row: Locator) {
-  const fit = await row.evaluate((element: HTMLElement) => {
-    const list = element.parentElement!;
-    const box = element.getBoundingClientRect();
-    return {
-      left: Math.round(box.left - list.getBoundingClientRect().left - list.clientLeft),
-      width: Math.round(box.width - list.clientWidth),
-      height: box.height,
-    };
-  });
-  expect(fit.left).toBe(0);
-  expect(fit.width).toBe(0);
-  expect(fit.height).toBeGreaterThanOrEqual(64);
-  await expect(row.getByRole('button')).toHaveCount(0);
 }
 
 export async function expectNoHorizontalOverflow(page: Page) {
@@ -330,6 +356,8 @@ export async function expectNoHorizontalOverflow(page: Page) {
 export function pageScroller(page: Page) {
   return page.locator('[data-page-scroller]');
 }
+
+export const UNDER_THE_LID = 1;
 
 export const contentBox = (page: Page) =>
   pageScroller(page).evaluate((card) => {
@@ -364,68 +392,6 @@ export async function wheelPage(over: Locator, by: number) {
 
 export const pageColumn = (page: Page) => page.locator('main');
 
-export async function expectPanelBesidePage(page: Page, panel: Locator, what: string) {
-  const {width, height} = page.viewportSize()!;
-  await expect(panel).toBeVisible();
-  await animationsSettled(panel);
-  const top = await boxOf(page.getByRole('banner'));
-  const columnEdge = () =>
-    pageColumn(page).evaluate((element) => {
-      const box = element.getBoundingClientRect();
-      const viewport = element.querySelector<HTMLElement>('[data-page-scroller]')!;
-      const bar = element.querySelector(':scope > div > [data-orientation="vertical"]');
-      const edge = document.elementFromPoint(box.right - 2, box.y + box.height / 2);
-      const own =
-        matchMedia('(pointer: fine)').matches && viewport.scrollHeight > viewport.clientHeight
-          ? bar
-          : element;
-      return {right: box.right, inColumn: !!edge && !!own?.contains(edge)};
-    });
-  const panelBox = await boxOf(panel);
-  const below = top.y + top.height + 8;
-  expect(
-    {y: panelBox.y, height: panelBox.height, right: panelBox.x + panelBox.width},
-    what,
-  ).toEqual({y: below, height: height - below - 8, right: width - 8});
-  await expect
-    .poll(async () => {
-      const [box, edge] = await Promise.all([boxOf(panel), columnEdge()]);
-      return {gap: box.x - edge.right, edgeInColumn: edge.inColumn};
-    }, what)
-    .toEqual({gap: 8, edgeInColumn: true});
-}
-
-const panelSurface = (panel: Locator) =>
-  panel.evaluate((element) => {
-    const colourOf = (value: string) => {
-      const probe = document.createElement('div');
-      probe.style.backgroundColor = value;
-      element.append(probe);
-      const colour = getComputedStyle(probe).backgroundColor;
-      probe.remove();
-      return colour;
-    };
-    const card = colourOf('var(--color-card)');
-    const pageFills = [colourOf('var(--color-background)'), colourOf('var(--color-content)')];
-    const fill = getComputedStyle(element).backgroundColor;
-    const bands = [...element.querySelectorAll<HTMLElement>('*')]
-      .filter((part) => {
-        const style = getComputedStyle(part);
-        return (
-          part.checkVisibility() &&
-          !part.closest('[role="tablist"]') &&
-          pageFills.includes(style.backgroundColor) &&
-          style.borderLeftWidth === '0px'
-        );
-      })
-      .map(
-        (part) =>
-          part.getAttribute('aria-label') ??
-          (part.textContent?.trim().slice(0, 40) || part.tagName.toLowerCase()),
-      );
-    return {fill: fill === card ? 'card' : fill, bands};
-  });
-
 export async function expectOnPaper(panel: Locator) {
   await expect
     .poll(() =>
@@ -439,10 +405,6 @@ export async function expectOnPaper(panel: Locator) {
       }),
     )
     .toBe(true);
-}
-
-export async function expectOnCard(panel: Locator) {
-  await expect.poll(() => panelSurface(panel)).toEqual({fill: 'card', bands: []});
 }
 
 /** Playwright: runs a page's init scripts in no set order. */
@@ -462,7 +424,7 @@ export const brokenAmounts = (scope: Page | Locator) =>
     (root, wholePage) =>
       (wholePage ? [...root.querySelectorAll('main, [role="dialog"]')] : [root])
         .flatMap((part) => [
-          ...part.querySelectorAll('.numeric, .figure'),
+          ...part.querySelectorAll('.figure'),
           ...[...part.querySelectorAll('.tabular-nums, .tabular-nums *')].filter(
             (element) =>
               element.children.length === 0 && /^\d[\d.,]*$/.test(element.textContent.trim()),
@@ -535,11 +497,67 @@ export const stateLines = (stateLine: Locator) =>
     return [...lines.values()];
   });
 
+export const unevenWords = (line: Locator) =>
+  line.evaluate((sentence) => {
+    const texts = document.createTreeWalker(sentence, NodeFilter.SHOW_TEXT);
+    const nodes: Text[] = [];
+    while (texts.nextNode())
+      if (texts.currentNode.textContent?.trim()) nodes.push(texts.currentNode as Text);
+    const range = document.createRange();
+    const pieces = nodes.map((node) => {
+      range.selectNodeContents(node);
+      const rects = [...range.getClientRects()];
+      const [first, last] = [rects[0], rects[rects.length - 1]];
+      const mark = document.createElement('i');
+      mark.style.cssText = 'display:inline-block;width:0;height:0';
+      node.before(mark);
+      const baseline = mark.getBoundingClientRect().bottom;
+      mark.remove();
+      return {
+        words: node.data.trim(),
+        size: parseFloat(getComputedStyle(node.parentElement!).fontSize),
+        left: first.left,
+        right: last.right,
+        baseline,
+        lastBaseline: baseline + last.bottom - first.bottom,
+      };
+    });
+    return pieces
+      .filter(({size, left, baseline}, at) => {
+        const before = pieces[Math.max(0, at - 1)];
+        const startsLine = at === 0 || left < before.right - 1;
+        const isOff = !startsLine && Math.abs(baseline - before.lastBaseline) > 0.6;
+        return isOff || Math.abs(size - pieces[0].size) > 0.6;
+      })
+      .map(({words, size, baseline}) => `${words}: ${size}px at ${Math.round(baseline * 10) / 10}`);
+  });
+
 export const lineCount = (text: Locator) =>
   text.evaluate((element) => {
     const range = document.createRange();
     range.selectNodeContents(element);
     return new Set([...range.getClientRects()].map(({top}) => Math.round(top))).size;
+  });
+
+export const linesOf = (text: Locator) =>
+  text.evaluate((element) => {
+    const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const lines: {bottom: number; words: string}[] = [];
+    const range = document.createRange();
+    while (texts.nextNode()) {
+      const node = texts.currentNode as Text;
+      for (let at = 0; at < node.length; at++) {
+        range.setStart(node, at);
+        range.setEnd(node, at + 1);
+        const {top, bottom, width} = range.getBoundingClientRect();
+        if (!width) continue;
+        const line = lines.find((one) => top < one.bottom - 2 && bottom > one.bottom - 2);
+        if (line) line.words += node.data[at];
+        else lines.push({bottom, words: node.data[at]});
+      }
+    }
+    lines.sort((one, other) => one.bottom - other.bottom);
+    return lines.map(({words}) => words.replace(/\s+/g, ' ').trim());
   });
 
 export const visibleText = (locator: Locator) =>
@@ -573,7 +591,7 @@ export const scrollPlace = (locator: Locator) =>
 
 export const isInScroller = async (locator: Locator) => (await scrollPlace(locator)).inView;
 
-async function drawAtTextSize(page: Page, percent: number) {
+export async function drawAtTextSize(page: Page, percent: number) {
   await page.addStyleTag({content: `html { font-size: ${percent}%; }`});
   // Browsers: a ResizeObserver reports in the next frame.
   await page.evaluate(
@@ -619,7 +637,7 @@ export async function recordAuthPageEntrances(page: Page) {
     new MutationObserver((mutations) => {
       for (const mutation of mutations)
         for (const node of mutation.addedNodes) {
-          if (!(node instanceof Element)) continue;
+          if (!(node instanceof Element) || node.closest('#opening')) continue;
           const heading = node.matches('h1') ? node : node.querySelector('h1');
           if (heading) record(heading.textContent ?? '', heading);
           const form = node.matches('.step-body') ? node : node.querySelector('.step-body');
@@ -643,7 +661,9 @@ export const isRound = (locator: Locator) =>
 
 const SCROLLER = [
   '[data-fills-page] [role="group"]',
-  '[data-radix-scroll-area-viewport]',
+  '[data-popup-body] [role="group"]',
+  '[data-popup-body]',
+  '[data-side-scroller] > [role="group"]',
   '[data-page-scroller]',
 ].join(', ');
 
@@ -654,6 +674,7 @@ export async function wheelIntoView(page: Page, locator: Locator) {
       const area = element.closest(scroller)!.getBoundingClientRect();
       return box.top >= area.top - 1 && box.bottom <= area.bottom + 1;
     }, SCROLLER);
+  await animationsSettled(locator);
   await expect(async () => {
     if (!(await inView())) {
       const area = await locator.evaluate((element, scroller) => {
@@ -686,45 +707,13 @@ export async function wheelIntoView(page: Page, locator: Locator) {
   }).toPass();
 }
 
-export function fieldTextStart(field: Locator) {
-  return field.evaluate((element) => {
-    const {borderLeftWidth, paddingLeft} = getComputedStyle(element);
-    return (
-      element.getBoundingClientRect().x + parseFloat(borderLeftWidth) + parseFloat(paddingLeft)
-    );
-  });
-}
-
-export const searchLine = (input: Locator) =>
-  input.evaluate((element) => {
-    const field = getComputedStyle(element);
-    const row = getComputedStyle(element.parentElement!);
-    return {
-      height: field.height,
-      fill: field.backgroundColor,
-      border: field.borderTopWidth,
-      outline: field.outlineStyle,
-      hairline: row.borderBottomWidth,
-      inset: row.paddingLeft,
-      spansPanel:
-        element.parentElement!.getBoundingClientRect().width ===
-        element.parentElement!.parentElement!.clientWidth,
-    };
-  });
-export const SEARCH_LINE = {
-  height: '44px',
-  fill: 'rgba(0, 0, 0, 0)',
-  border: '0px',
-  outline: 'none',
-  hairline: '1px',
-  inset: '12px',
-  spansPanel: true,
-};
-
 export const smallTargets = (scope: Locator) =>
-  scope.evaluate((root) =>
-    Array.from(root.querySelectorAll<HTMLElement>('a, button'))
-      .filter((element) => element.checkVisibility({visibilityProperty: true}))
+  scope.evaluate((root) => {
+    const targets = Array.from(root.querySelectorAll<HTMLElement>('a, button')).filter((element) =>
+      element.checkVisibility({visibilityProperty: true}),
+    );
+    if (targets.length === 0) return ['no link or button was measured'];
+    return targets
       .filter((element) => {
         const box = element.getBoundingClientRect();
         const after = getComputedStyle(element, '::after');
@@ -733,8 +722,8 @@ export const smallTargets = (scope: Locator) =>
           Math.max(own, around ? parseFloat(added) || 0 : 0);
         return size(box.height, after.height) < 43.5 || size(box.width, after.width) < 43.5;
       })
-      .map((element) => element.getAttribute('aria-label') ?? element.textContent?.trim()),
-  );
+      .map((element) => element.getAttribute('aria-label') ?? element.textContent?.trim());
+  });
 
 export const marksInTheWay = (navigation: Locator) =>
   navigation.getByRole('link').evaluateAll((links) =>
@@ -751,8 +740,11 @@ export const marksInTheWay = (navigation: Locator) =>
 export const outside = (root: Locator, selector: string) =>
   root.evaluate((element, inner) => {
     const box = element.getBoundingClientRect();
-    return Array.from(element.querySelectorAll<HTMLElement>(inner))
-      .filter((child) => child.getClientRects().length > 0)
+    const parts = Array.from(element.querySelectorAll<HTMLElement>(inner)).filter(
+      (child) => child.getClientRects().length > 0,
+    );
+    if (parts.length === 0) return [`nothing was measured for ${inner}`];
+    return parts
       .filter((child) => {
         const rect = child.getBoundingClientRect();
         return rect.left < box.left - 0.5 || rect.right > box.right + 0.5;
@@ -771,7 +763,7 @@ export async function expectPhoneTargets(page: Page, width: number) {
   if (width < 640) expect.soft(await smallTargets(page.getByRole('main'))).toEqual([]);
 }
 
-export async function swipe(page: Page, x: number, from: number, to: number) {
+async function swipe(page: Page, x: number, from: number, to: number) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setTouchEmulationEnabled', {enabled: true});
   await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y: from}]});
@@ -842,12 +834,51 @@ export async function expectPressableAcross44px(scope: Locator) {
   expect(missed, 'controls that miss a press within 44 px').toEqual([]);
 }
 
-export const setTextSize = (page: Page, text: string) =>
-  page.addInitScript((size) => {
-    document.addEventListener('DOMContentLoaded', () => {
-      document.documentElement.style.fontSize = size;
-    });
+export const pressableHeight = (control: Locator) =>
+  control.evaluate((element) => {
+    element.scrollIntoView({block: 'center', behavior: 'instant'});
+    const {left, right, top, bottom} = element.getBoundingClientRect();
+    const [x, middle] = [(left + right) / 2, (top + bottom) / 2];
+    const takes = (y: number) => element.contains(document.elementFromPoint(x, y));
+    let height = 0;
+    for (let y = middle; takes(y); y--) height++;
+    for (let y = middle + 1; takes(y); y++) height++;
+    return height;
+  });
+
+export const firstWordTop = (part: Locator) =>
+  part.evaluate((element) => {
+    const words = document.createRange();
+    words.selectNodeContents(
+      document
+        .createTreeWalker(element, NodeFilter.SHOW_TEXT, (text) =>
+          text.textContent?.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP,
+        )
+        .nextNode()!,
+    );
+    return words.getBoundingClientRect().top;
+  });
+
+export async function setTextSize(page: Page, text: string) {
+  await page.addInitScript((size) => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(`html { font-size: ${size}; }`);
+    document.adoptedStyleSheets.push(sheet);
   }, text);
+  await page.evaluate((size) => {
+    document.documentElement.style.fontSize = size;
+  }, text);
+}
+
+/** Android: has no Georgia and draws Noto Serif, which is this much wider than Liberation Serif. */
+export const useAndroidSerif = (page: Page) =>
+  page.addInitScript(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(
+      "@font-face { font-family: Georgia; src: local('Liberation Serif'); size-adjust: 124%; }",
+    );
+    document.adoptedStyleSheets.push(sheet);
+  });
 
 export const HOME_INDICATOR = 34;
 
@@ -858,10 +889,32 @@ export async function setBottomInset(page: Page, bottom: number) {
 
 export async function expectTextInside(part: Locator) {
   const past = await part.evaluate((element) => {
-    const text = document.createRange();
-    text.selectNodeContents(element);
     const {right} = element.getBoundingClientRect();
-    return Math.max(0, ...[...text.getClientRects()].map((box) => box.right - right));
+    const words = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const past = [0];
+    while (words.nextNode()) {
+      if (words.currentNode.parentElement?.closest('.sr-only')) continue;
+      const text = document.createRange();
+      text.selectNodeContents(words.currentNode);
+      past.push(...[...text.getClientRects()].map((box) => box.right - right));
+    }
+    return Math.max(...past);
   });
   expect(past).toBeLessThanOrEqual(0.5);
+}
+
+/** Playwright: has no on-screen keyboard, so this gives the page the lower view one leaves. */
+export async function openPhoneKeyboard(page: Page, heightAbove: number) {
+  await page.evaluate((height) => {
+    Object.defineProperty(VisualViewport.prototype, 'height', {
+      configurable: true,
+      get: () => height,
+    });
+    window.visualViewport!.dispatchEvent(new Event('resize'));
+  }, heightAbove);
+}
+
+export async function isLineAbove(line: Locator, button: Locator) {
+  const [words, pressed] = [await boxOf(line), await boxOf(button)];
+  return words.height > 10 && words.y + words.height <= pressed.y;
 }

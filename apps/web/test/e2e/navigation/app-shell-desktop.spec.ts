@@ -10,11 +10,13 @@ import {
   settingsDialog,
   sidebar,
   test,
+  toDo,
   transactionList,
 } from '../../fixtures';
 import {EMPTY_REVIEW_COUNTS, errorReply, holdRequests, mockApi} from '../../utils/api-mocks';
-import {addHistory} from '../../utils/app-shell';
+import {addHistory, pinADay} from '../../utils/app-shell';
 import {
+  allOf,
   animationsSettled,
   atLargeText,
   atUsualText,
@@ -30,6 +32,7 @@ import {
   stateLines,
 } from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
+import {pinOnArrival} from '../../utils/placed';
 
 // Playwright: page.route misses requests a service worker answers.
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
@@ -85,11 +88,11 @@ test.describe('the top bar', () => {
     await addHistory(page, bankData);
   });
 
-  test('spans the window with the wordmark, every page with the uncategorized count, and Settings at its end', async ({
+  test('spans the window with the wordmark, every page with the uncategorized count, and Search, To do and Settings at its end', async ({
     page,
   }) => {
     await page.goto('/');
-    const {topBar, wordmark, navigation, settings} = sidebar(page);
+    const {topBar, wordmark, navigation, search, settings} = sidebar(page);
     expect(await boxOf(topBar)).toEqual({x: 0, y: 0, width: 1440, height: 62});
     await expect(topBar).toHaveCSS('border-bottom-width', '1px');
     const mark = await boxOf(wordmark.locator('img').filter({visible: true}));
@@ -105,7 +108,11 @@ test.describe('the top bar', () => {
     ].entries())
       await expect(links.nth(index)).toHaveAccessibleName(name);
     await expect(settings).toHaveCount(1);
-    expect(await boxOf(settings)).toMatchObject({x: 1440 - 72 - 34, width: 34, height: 34});
+    const end = await boxOf(settings);
+    expect(end).toMatchObject({x: 1440 - 72 - 36, width: 36, height: 36});
+    const [searchBox, toDoBox] = [await boxOf(search), await boxOf(toDo(page).button)];
+    expect(toDoBox.x + toDoBox.width).toBe(end.x - 12);
+    expect(searchBox.x + searchBox.width).toBe(toDoBox.x - 12);
     await expect(topBar.getByText('owner@example.com')).toHaveCount(0);
   });
 
@@ -117,7 +124,7 @@ test.describe('the top bar', () => {
         await page.setViewportSize({width, height: 700});
         await setTextSize(page, size);
         const links = sidebar(page).navigation.getByRole('link');
-        const places = async () => Promise.all((await links.all()).map(boxOf));
+        const places = async () => Promise.all((await allOf(links)).map(boxOf));
         const release = await holdRequests(page, REVIEW_COUNTS);
         await page.goto('/transactions');
         let before;
@@ -163,6 +170,10 @@ test.describe('the top bar', () => {
           expect(await marksInTheWay(sidebar(page).navigation)).toEqual([]);
           await expectNoHorizontalOverflow(page);
         }
+        const search = await boxOf(sidebar(page).search);
+        const lastPage = before[before.length - 1];
+        expect(search.x).toBeGreaterThanOrEqual(lastPage.x + lastPage.width);
+        expect(search.x + search.width).toBeLessThanOrEqual(width);
 
         await page.unrouteAll();
         await errorReply(page, REVIEW_COUNTS, {status: 404});
@@ -216,6 +227,12 @@ test.describe('the top bar', () => {
     const bar = columnScrollbar(page);
     await expect(bar).toBeVisible();
     const thumb = bar.locator('div');
+    const partInView = await pageScroller(page).evaluate(
+      ({clientHeight, scrollHeight}) => clientHeight / scrollHeight,
+    );
+    await expect
+      .poll(async () => (await boxOf(thumb)).height / (await boxOf(bar)).height)
+      .toBeCloseTo(partInView, 1);
     const thumbFit = async () => {
       const [strip, box] = await Promise.all([boxOf(bar), boxOf(thumb)]);
       return {
@@ -226,7 +243,7 @@ test.describe('the top bar', () => {
     };
     const [resting, reached] = [
       await themeColour(page, 'scrollbar-thumb'),
-      await themeColour(page, 'input'),
+      await themeColour(page, 'scrollbar-thumb-held'),
     ];
     expect(resting).not.toBe(reached);
     await expect(thumb).toHaveCSS('background-color', resting);
@@ -242,6 +259,8 @@ test.describe('the top bar', () => {
     await page.mouse.move(strip.x - 200, box.y + box.height / 2);
     await expect.poll(thumbFit).toEqual({bar: 10, thumb: 10, edge: 0});
     await page.mouse.up();
+    await setTextSize(page, '150%');
+    await expect.poll(thumbFit).toEqual({bar: 15, thumb: 9, edge: 0});
   });
 
   test('the mouse wheel scrolls the page column while the window stays at its top', async ({
@@ -297,12 +316,12 @@ test.describe('the top bar', () => {
     const {settings, item, current} = sidebar(page);
     await expect(item('Trends')).toHaveAttribute('aria-current', 'page');
     await settings.click();
-    await expect(page).toHaveURL(/\/settings\/profile$/);
+    await expect(page).toHaveURL(/\/settings\/preferences$/);
     await expect(page).toHaveTitle('Settings · Wisp');
     await expect(settingsDialog(page).root).toBeVisible();
     const action = await themeColour(page, 'action');
     await expect(settings).toHaveAttribute('aria-current', 'page');
-    await expect(settings).toHaveCSS('background-color', action);
+    await expect(settings).toHaveCSS('color', action);
     expect(
       await settings.locator('span').evaluate((mark) => {
         const {height, bottom} = mark.getBoundingClientRect();
@@ -315,7 +334,7 @@ test.describe('the top bar', () => {
     await expect(page).toHaveURL(/\/trends(?:\?|$)/);
     await expect(settingsDialog(page).root).toHaveCount(0);
     await expect(settings).not.toHaveAttribute('aria-current');
-    await expect(settings).not.toHaveCSS('background-color', action);
+    await expect(settings).not.toHaveCSS('color', action);
     await expect(current).toHaveAccessibleName('Trends');
   });
 
@@ -371,7 +390,7 @@ test.describe('the top bar', () => {
       const words = topBar.getByRole('status').locator('[data-state-line]');
       await at(page, async () => {
         await expect(words).toHaveText(
-          /^Offline · updated \d+ [A-Z][a-z]{2}, \d\d:\d\d · Can't save changes$/,
+          /^Offline\s· updated \d+\s[A-Z][a-z]{2},\s\d\d:\d\d\s· Can't save changes$/,
         );
         const [line, bar, last, profile, icon] = await Promise.all(
           [words, topBar, item('Accounts'), settings, words.locator('svg')].map(boxOf),
@@ -431,26 +450,33 @@ test('crossing 1000px either way swaps the top bar and the dock and keeps the op
   }
 });
 
-test("with a mouse, another page opens at its top and Back returns the page column to a scrolled list's place", async ({
-  page,
-  bankData,
-}) => {
-  await page.setViewportSize({width: 1440, height: 900});
-  await addHistory(page, bankData);
-  await page.goto('/transactions');
-  const viewport = pageScroller(page);
-  const totals = transactionList(page).totals;
-  await expect(totals).toBeVisible();
-  await viewport.hover();
-  await page.mouse.wheel(0, 300);
-  await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(300);
-  await sidebar(page).item('Accounts').click();
-  await expect(page.getByRole('heading', {level: 1})).toHaveText('Accounts');
-  expect(await viewport.evaluate((element) => element.scrollTop)).toBe(0);
-  await page.goBack();
-  await expect(totals).toBeVisible();
-  await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(300);
-});
+for (const width of [1000, 1440])
+  test(`with a mouse at ${width}px, another page opens at its top and Back returns the page column to a scrolled list's place, its day pinned at once`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await addHistory(page, bankData);
+    await page.goto('/transactions');
+    const viewport = pageScroller(page);
+    const scrollTop = () => viewport.evaluate((element) => element.scrollTop);
+    const {totals} = transactionList(page);
+    await expect(totals).toBeVisible();
+    const {day, name, pin, pinnedAt} = await pinADay(page);
+    const left = await scrollTop();
+    expect(left).toBeGreaterThan(0);
+    await sidebar(page).item('Accounts').click();
+    await expect(page.getByRole('heading', {level: 1})).toHaveText('Accounts');
+    expect(await scrollTop()).toBe(0);
+    const arrival = await pinOnArrival(page, name);
+    await page.goBack();
+    const arrived = await arrival();
+    expect(arrived.pin).toBe(pin);
+    expect(arrived.firstSeenAt).toBeCloseTo(pinnedAt, 0);
+    await expect(totals).toBeVisible();
+    await expect.poll(scrollTop).toBe(left);
+    expect((await boxOf(day)).y).toBeCloseTo(pinnedAt, 0);
+  });
 
 test("with a mouse, the page column's bar runs to the bottom and stays clear of the Transactions search line pinned over it", async ({
   page,
@@ -506,7 +532,7 @@ test.describe('on a tablet', () => {
     expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
     const viewport = pageScroller(page);
     await expect(viewport).toHaveCSS('scrollbar-width', 'auto');
-    await expect(page.locator('[data-orientation="vertical"][style*="--radix"]')).toHaveCount(0);
+    await expect(columnScrollbar(page)).toHaveCount(0);
     await viewport.evaluate((element) => element.scrollBy(0, 300));
     await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
@@ -578,21 +604,3 @@ for (const {width, accounts} of [
     });
   });
 }
-
-test('old Connections and Transactions links open the pages that hold them', async ({
-  page,
-  bankData,
-}) => {
-  await page.setViewportSize({width: 1440, height: 900});
-  await addHistory(page, bankData);
-
-  await page.goto('/bank-connections?result=cancelled');
-  await expect(page).toHaveURL(/\/add-data\?step=returned/);
-  await expect(
-    addDataPage(page).root.getByRole('heading', {name: "You didn't finish at your bank"}),
-  ).toBeVisible();
-
-  await page.goto('/bank-transactions?search=Example%20Market');
-  await expect(page).toHaveURL(/\/transactions\?search=Example(?:\+|%20)Market$/);
-  await expect(transactionList(page).search).toHaveValue('Example Market');
-});

@@ -2,6 +2,7 @@ import type {Locator} from '@playwright/test';
 import type {TestBankDataRequest} from '@wisp/contracts';
 
 import {expect, test} from '../../fixtures';
+import {recordPageMoves} from '../../utils/page-moves';
 import {
   categoryPeriods,
   categorySpent,
@@ -81,6 +82,7 @@ test('a year’s spending adds up its transactions, and a category’s page open
   page,
 }) => {
   await page.setViewportSize({width: 1440, height: 1000});
+  const moves = await recordPageMoves(page);
   await page.goto('/trends?interval=year&period=2026-01-01');
   await expect(page.getByRole('region', {name: 'Spent in 2026'})).toContainText(
     'Spent so far, to 26 Aug€246.00',
@@ -98,6 +100,7 @@ test('a year’s spending adds up its transactions, and a category’s page open
   await categories.getByRole('listitem').first().getByRole('link').click();
   await expect(page).toHaveURL('/trends/categories/GROCERIES?interval=year&period=2026-01-01');
   await expect(categorySpent(page).amount).toHaveText('€200.00');
+  expect(await moves()).toEqual(['from the right']);
   const transactions = page.getByRole('region', {name: 'Transactions'});
   const all = new URL(
     (await transactions.getByRole('link', {name: 'Open in Transactions'}).getAttribute('href'))!,
@@ -107,25 +110,26 @@ test('a year’s spending adds up its transactions, and a category’s page open
 
   await categoryPeriods(page).getByRole('tab', {name: '12 months'}).click();
   const {bars, region} = categorySpent(page);
-  const openMonth = region.getByRole('link', {name: /^Open in Trends/});
+  const openMonth = region.getByRole('link', {name: 'Open August', exact: true});
   await bars.focus();
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
-  await expect(bars).toHaveAttribute('aria-valuetext', 'August 2026, so far, Spent €120.00');
+  await expect(bars).toHaveAttribute(
+    'aria-valuetext',
+    'August 2026, some days missing, Spent €120.00',
+  );
   await openMonth.click();
-  await expect(page).toHaveURL('/trends?period=2026-08-01');
-  await expect(page.getByRole('button', {name: 'Next month'})).toBeEnabled();
-  await page.getByRole('button', {name: 'Previous month'}).click();
-  await expect(page).toHaveURL('/trends?period=2026-07-01');
-  await expect(shownPeriod(page, 'July 2026')).toBeVisible();
-  await page.goBack();
+  await expect(page).toHaveURL('/trends/categories/GROCERIES?period=2026-08-01');
+  await expect(categorySpent(page).amount).toHaveText('€120.00');
   await page.goBack();
   await expect(openMonth).toBeFocused();
   await page.goBack();
   await expect(categoryPeriods(page).getByRole('tab', {selected: true})).toHaveText('2026');
+  expect(await moves()).toEqual([]);
   await page.getByRole('link', {name: 'Back to Trends'}).click();
   await expect(page).toHaveURL('/trends?interval=year&period=2026-01-01');
   await expect(shownPeriod(page, '2026')).toBeVisible();
+  expect(await moves()).toEqual(['from the left']);
 });
 
 for (const how of ['keyboard', 'mouse', 'touch'] as const)

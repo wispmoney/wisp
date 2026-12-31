@@ -1,5 +1,9 @@
-import type {BankConnection, DataCoverage} from '@wisp/contracts';
+import type {BankAccount, BankConnection, DataCoverage} from '@wisp/contracts';
 import {differenceInCalendarDays, format, isSameYear, parseISO} from 'date-fns';
+
+import {countLabel} from '@/utils/count-label';
+import {dotted} from '@/utils/dotted';
+import {type Knowledge, knowledgeOf} from '@/utils/knowledge';
 
 import {
   getAutomaticSyncProblem,
@@ -7,21 +11,32 @@ import {
   isConsentEndingSoon,
   isFileConnection,
   isReauthorizationRequired,
+  isSyncBroken,
   isSyncInProgress,
 } from './bank-sync-status';
+import {failedFirstFetch, isOnFirstFetch} from './first-fetch';
 
 const MINUTE = 60_000;
-const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
-export const STALE_FILE_DAYS = 35;
+const STALE_FILE_DAYS = 35;
 
 export type AccountFreshness = {
-  tone: 'ok' | 'warning' | 'quiet';
+  tone: 'ok' | 'warning' | 'expired' | 'quiet';
   label: string;
+  short?: string;
   detail?: string;
   action: 'import' | 'reconnect' | null;
-  soon?: true;
 };
+
+export type ProblemWords = Pick<AccountFreshness, 'tone' | 'label' | 'detail'>;
+export type ConnectionProblem = AccountFreshness & {
+  inList: Pick<ProblemWords, 'label' | 'detail'>;
+  isFirstData?: true;
+};
+
+const KEEPS_TRYING = 'Wisp keeps trying';
+
+export const restsOnCoverage = (connection: BankConnection, bankSync: boolean) =>
+  isFileConnection(connection) || !bankSync;
 
 export function accountFreshness({
   connection,
@@ -35,12 +50,13 @@ export function accountFreshness({
   now: number;
   bankSync: boolean;
   besideSync?: boolean;
-}): AccountFreshness {
+}): AccountFreshness | null {
   if (isFileConnection(connection)) {
     const imported = importedFreshness(coveredThrough, now);
-    return besideSync ? {tone: 'quiet', label: imported.label, action: null} : imported;
+    return besideSync ? {...imported, tone: 'quiet', action: null} : imported;
   }
   if (!bankSync) {
+    if (coveredThrough === undefined) return null;
     const through = coveredThrough ?? connection.lastSuccessfulSyncAt;
     return {
       tone: 'quiet',
@@ -48,7 +64,7 @@ export function accountFreshness({
       action: null,
     };
   }
-  const problem = connectionProblem(connection, now, bankSync);
+  const [problem] = connectionProblems(connection, now, bankSync).slice(-1);
   if (problem) return problem;
   const synced = connection.lastSuccessfulSyncAt;
   if (!synced)
@@ -57,60 +73,112 @@ export function accountFreshness({
       label: isSyncInProgress(connection) ? 'Syncing…' : 'Not synced yet',
       action: null,
     };
-  const ago = now - Date.parse(synced);
-  return {tone: ago > DAY ? 'warning' : 'ok', label: `Synced ${timeAgo(ago)}`, action: null};
+  if (isSyncBroken(connection, now))
+    return {tone: 'quiet', label: `No updates since ${shortDate(synced, now)}`, action: null};
+  return {tone: 'ok', label: `Synced ${timeAgo(now - Date.parse(synced))}`, action: null};
 }
 
-export function attentionCount(connections: BankConnection[], now: number, bankSync: boolean) {
-  return connections.filter((connection) => connectionProblem(connection, now, bankSync)).length;
+export type UrgentTone = 'attention' | 'negative';
+
+export const strongestTone = (tones: (UrgentTone | undefined)[]): UrgentTone =>
+  tones.includes('negative') ? 'negative' : 'attention';
+
+export function needsAttention(...asked: Parameters<typeof connectionProblems>) {
+  const [problem] = connectionProblems(...asked)
+    .filter(({isFirstData}) => !isFirstData)
+    .slice(-1);
+  return problem;
 }
 
-export function connectionProblem(
+export function banksInNeed(connections: BankConnection[], now: number, bankSync: boolean) {
+  const problems = connections.flatMap(
+    (connection) => needsAttention(connection, now, bankSync) ?? [],
+  );
+  return {
+    count: problems.length,
+    tone: strongestTone(problems.map(({tone}) => (tone === 'expired' ? 'negative' : 'attention'))),
+  };
+}
+
+export function connectionProblems(
   connection: BankConnection,
   now: number,
   bankSync: boolean,
-): AccountFreshness | null {
-  if (isFileConnection(connection) || !bankSync) return null;
+): ConnectionProblem[] {
+  if (isFileConnection(connection) || !bankSync) return [];
   if (!isConnectedBank(connection))
-    return {
-      tone: 'warning',
-      label: 'Not connected',
-      detail: 'the bank did not finish authorizing',
-      action: 'reconnect',
-    };
+    return [
+      {
+        tone: 'warning',
+        label: 'Not connected',
+        detail: "the connection wasn't finished",
+        action: 'reconnect',
+        inList: {label: 'Connection not finished'},
+      },
+    ];
   const lastSuccess = connection.lastSuccessfulSyncAt;
-  const problem = getAutomaticSyncProblem(connection);
-  if (problem && isReauthorizationRequired(connection))
-    return {
+  const problem = getAutomaticSyncProblem(connection, now);
+  if (problem && isReauthorizationRequired(connection, now))
+    return [
+      {
+        tone: 'expired',
+        label: problem,
+        detail: lastSuccess
+          ? `no updates since ${shortDate(lastSuccess, now)}`
+          : 'syncing has stopped',
+        action: 'reconnect',
+        inList: {label: problem},
+      },
+    ];
+  const problems: ConnectionProblem[] = [];
+  if (problem)
+    problems.push({
       tone: 'warning',
       label: problem,
-      detail: lastSuccess
-        ? `no updates since ${shortDate(lastSuccess, now)}`
-        : 'automatic sync has stopped',
-      action: 'reconnect',
-    };
-  if (isConsentEndingSoon(connection) && connection.consentValidUntil)
-    return {
+      detail: dotted([
+        lastSuccess && `no updates since ${shortDate(lastSuccess, now)}`,
+        KEEPS_TRYING,
+      ]),
+      action: null,
+      inList: {label: problem, detail: KEEPS_TRYING},
+    });
+  const firstData = !problem && withoutFirstData(connection, now);
+  if (firstData)
+    problems.push({
       tone: 'warning',
-      label: `Access ends ${daysUntil(connection.consentValidUntil, now)}`,
+      label: firstData,
+      detail: KEEPS_TRYING,
+      action: null,
+      isFirstData: true,
+      inList: {label: firstData, detail: KEEPS_TRYING},
+    });
+  if (isConsentEndingSoon(connection, now) && connection.consentValidUntil) {
+    const label = `Access ends ${daysUntil(connection.consentValidUntil, now)}`;
+    problems.push({
+      tone: 'warning',
+      label,
       detail: 'reconnect to keep syncing',
       action: 'reconnect',
-      soon: true,
-    };
-  if (problem)
-    return {
-      tone: 'warning',
-      label: problem,
-      detail: [
-        lastSuccess && `no updates since ${shortDate(lastSuccess, now)}`,
-        'retries on its own',
-      ]
-        .filter(Boolean)
-        .join(' · '),
-      action: null,
-    };
-  return null;
+      inList: {label},
+    });
+  }
+  return problems;
 }
+
+function withoutFirstData(connection: BankConnection, now: number) {
+  if (failedFirstFetch(connection)) return "Couldn't sync";
+  return isOnFirstFetch(connection) && isSyncBroken(connection, now) ? 'No transactions yet' : null;
+}
+
+export const URGENT_LOOK: Record<UrgentTone, string> = {
+  attention: 'text-attention',
+  negative: 'text-negative',
+};
+
+export const PROBLEM_LOOK: Partial<Record<AccountFreshness['tone'], string>> = {
+  warning: URGENT_LOOK.attention,
+  expired: URGENT_LOOK.negative,
+};
 
 function importedFreshness(
   coveredThrough: string | null | undefined,
@@ -118,38 +186,47 @@ function importedFreshness(
 ): AccountFreshness {
   if (coveredThrough === undefined) return {tone: 'quiet', label: 'Imported', action: null};
   if (coveredThrough === null) return {tone: 'quiet', label: 'Imported', action: 'import'};
-  const label = `Imported · up to ${shortDate(coveredThrough, now)}`;
+  const day = shortDate(coveredThrough, now);
+  const words = {label: dotted(['Imported', `up to ${day}`]), short: `Up to ${day}`};
   const age = differenceInCalendarDays(now, parseISO(coveredThrough));
-  if (age > STALE_FILE_DAYS)
-    return {tone: 'warning', label, detail: `${age} days ago`, action: 'import'};
-  return {tone: 'ok', label, action: null};
+  if (age > STALE_FILE_DAYS) return {tone: 'warning', ...words, action: 'import'};
+  return {tone: 'ok', ...words, action: null};
 }
 
 function timeAgo(ms: number) {
   const minutes = Math.max(0, Math.floor(ms / MINUTE));
   if (minutes < 1) return 'just now';
   if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return `${days} ${days === 1 ? 'day' : 'days'} ago`;
+  return `${Math.floor(minutes / 60)}h ago`;
 }
 
 export function daysUntil(value: string, now: number) {
   const days = differenceInCalendarDays(new Date(value), now);
   if (days <= 0) return 'today';
   if (days === 1) return 'tomorrow';
-  return `in ${days} days`;
+  return `in ${countLabel(days, 'day')}`;
 }
 
 export function shortDate(value: string, now: number | Date = Date.now()) {
   const date = value.length === 10 ? parseISO(value) : new Date(value);
-  return format(date, isSameYear(date, now) ? 'd MMM' : 'd MMM yyyy');
+  return format(date, isSameYear(date, now) ? 'd\u00a0MMM' : 'd\u00a0MMM\u00a0yyyy');
 }
 
-export function coveredThroughOf(coverage: DataCoverage | undefined, accountId: string) {
-  if (!coverage) return undefined;
-  return (
-    coverage.accounts.find(({bankAccountId}) => bankAccountId === accountId)?.coveredThrough ?? null
-  );
+export type AccountCoverage = {
+  coveredFrom: string | null | undefined;
+  coveredThrough: string | null | undefined;
+  knowledge: Knowledge;
+};
+
+export function accountCoverage(
+  read: Omit<Parameters<typeof knowledgeOf>[0], 'data'> & {data: DataCoverage | undefined},
+  {id, isHidden}: Pick<BankAccount, 'id' | 'isHidden'>,
+): AccountCoverage {
+  const covered = read.data?.accounts.find(({bankAccountId}) => bankAccountId === id);
+  const isLeftOut = isHidden && read.data !== undefined;
+  return {
+    coveredFrom: covered?.coveredFrom,
+    coveredThrough: covered?.coveredThrough,
+    knowledge: isLeftOut ? 'unknown' : knowledgeOf(read, {isOlder: !covered}),
+  };
 }

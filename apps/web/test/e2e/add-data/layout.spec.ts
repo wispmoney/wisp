@@ -49,6 +49,7 @@ import {
   expectTextInside,
   expectTheme,
   storeTheme,
+  wheelIntoView,
 } from '../../utils/layout';
 
 const LONG_BANK = {
@@ -199,12 +200,17 @@ test.describe('Add data', () => {
       test.setTimeout(45_000);
       await page.setViewportSize({width, height: 800});
       await storeTheme(page, theme);
+      await mockBankConnections(page, () => [longConnection(null)]);
       await page.goto('/accounts');
       await expectTheme(page, theme);
       await sidebar(page).addData.click();
       const {root, start, heading, connect, importStatements, back, bankSearch} = addDataPage(page);
       await expect(start).toBeFocused();
       await expectWhole(page);
+      await atLargeText(page, async () => {
+        const [bank, statement] = await Promise.all([connect, importStatements].map(boxOf));
+        expect(bank.height).toBeCloseTo(statement.height, 0);
+      });
       await expectAccessible(page);
 
       await connect.click();
@@ -224,6 +230,7 @@ test.describe('Add data', () => {
       await root.getByRole('option', {name: LONGEST.name}).click();
       await expect(root.getByRole('heading', {level: 1})).toBeFocused();
       await expectWhole(page);
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
       await expectAccessible(page);
 
       await page.goto('/add-data?step=file&bank=ing-nl');
@@ -324,15 +331,15 @@ test.describe('Add data', () => {
       await page.goto('/accounts');
       await expectTheme(page, theme);
       const root = await openImport(page);
-      const {heading, goesOn, back} = addDataPage(page);
+      const {alert, heading, goesOn, back} = addDataPage(page);
       const choose = () =>
         root.getByTestId('bank-import-file-input').setInputFiles([statement(LONG_FILE)]);
       await choose();
       await root.getByRole('button', {name: 'Work out the columns'}).click();
-      await expect(root.getByRole('button', {name: 'Not right'})).toBeVisible();
+      await expect(root.getByRole('button', {name: 'Change columns'})).toBeVisible();
       await expectWhole(page);
-      await root.getByRole('button', {name: 'Not right'}).click();
-      await expect(root.getByRole('alert')).toContainText('Nothing was imported');
+      await back.click();
+      await expect(alert).toContainText('This file is new to Wisp');
       await expectWhole(page);
 
       await choose();
@@ -360,8 +367,8 @@ test.describe('Add data', () => {
       await expect(root.getByText(LONG_ACCOUNT).first()).toBeVisible();
       await expectWhole(page);
       await back.click();
-      await root.getByRole('button', {name: 'Remove import'}).click();
-      await expect(root.getByRole('heading', {level: 1})).toContainText('Remove');
+      await root.getByRole('button', {name: 'Delete import'}).click();
+      await expect(root.getByRole('heading', {level: 1})).toContainText('Delete');
       await expectWhole(page);
     });
 
@@ -382,7 +389,19 @@ test.describe('Add data', () => {
           description,
         }),
       );
-      const summary = importSummary({rowsDoubtful: 1, rowsNotInBank: 2});
+      const summary = importSummary({
+        rowsDoubtful: 1,
+        rowsNotInBank: 2,
+        statementGaps: [
+          {
+            bankAccountId: CHECKING.id,
+            from: '2026-10-10',
+            to: '2026-10-12',
+            amount: '-1234567.89',
+            currency: 'EUR',
+          },
+        ],
+      });
       await mockFileImport(page, {
         imports: [summary],
         doubtfulRows: [{...DOUBTFUL_ROW, row, candidates: matches}],
@@ -418,12 +437,14 @@ test.describe('Add data', () => {
       await expectTextWhole();
       await review.save.click();
       await expect(heading('Statements imported')).toBeVisible();
+      await expect(root.getByText('-€1,234,567.89 not in Wisp')).toBeVisible();
       await review.matchesFold.click();
       await expect(review.decided).toHaveCount(1);
       await expectTextWhole();
       await review.matchesFold.click();
-      await root.getByRole('button', {name: '2 rows not added'}).click();
-      await expect(root.getByRole('list', {name: 'Rows not added'})).toBeVisible();
+      const {neverSent} = statementImport(page);
+      await neverSent.way.click();
+      await expect(neverSent.rows).toHaveCount(3);
       await expectTextWhole();
     });
 
@@ -488,7 +509,7 @@ test.describe('Add data', () => {
       };
       await root.getByTestId('bank-import-file-input').setInputFiles([statement(LONG_FILE)]);
       await fileRows.click();
-      await expect(rowList.rows.first()).toContainText("Not in bank's records");
+      await expect(rowList.rows.first()).toContainText('Not sent by your bank');
       await expectRowsWhole();
       await back.click();
       await importFound(root);
@@ -526,7 +547,7 @@ test.describe('Add data', () => {
   }) => {
     await page.goto('/add-data');
     const {root, connect, importStatements} = addDataPage(page);
-    const ribbon = root.locator('.ribbon-weave');
+    const ribbon = root.locator('.ribbon-sweep');
     for (const width of [1000, 1040, 1075, 1200, 1600]) {
       await page.setViewportSize({width, height: 800});
       await animationsSettled(root);
@@ -593,7 +614,21 @@ test.describe('Add data', () => {
     }
     await opener.click();
     const sheet = page.getByRole('dialog', {name: 'What happens with your data'});
+    const stillAi = sheet.getByText(
+      'Finding merchants and reading unknown files still use AI. For a merchant it gets no amounts or dates. From a file it gets the column headings and a few rows with the contents masked.',
+      {exact: true},
+    );
+    const whatAiDoes = await boxOf(sheet.getByText(/^It sorts transactions into categories/));
+    expect((await boxOf(stillAi)).y).toBeGreaterThan(whatAiDoes.y + whatAiDoes.height);
     await expect(sheet).toContainText('Questions? Write to support@wispmoney.com.');
+    for (const width of [1480, 390]) {
+      await page.setViewportSize({width, height: 900});
+      await animationsSettled(sheet);
+      const questions = sheet.getByText(/^Questions\?/);
+      await wheelIntoView(page, questions);
+      const [box, last] = [await boxOf(sheet), await boxOf(questions)];
+      expect(box.y + box.height - last.y - last.height).toBeCloseTo(last.x - box.x, 0);
+    }
     await expect(sheet.getByRole('link', {name: 'Privacy notice'})).toHaveAttribute(
       'href',
       '/privacy',

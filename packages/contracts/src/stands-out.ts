@@ -15,7 +15,7 @@ import type {RecurringPriceChange, RecurringSeriesLine} from './recurring.js';
 import type {BankTransaction} from './transactions.js';
 
 export const ONE_OFF_PURCHASES_DEFAULT_LIMIT = 3;
-export const ONE_OFF_PURCHASES_MAX_LIMIT = 50;
+const ONE_OFF_PURCHASES_MAX_LIMIT = 50;
 
 /** `GET /bank-transactions/one-off-purchases` query. */
 export type OneOffPurchasesQuery = ReportPeriodQuery & {
@@ -50,6 +50,8 @@ export type CategoryStandsOut = {
 	usual: string;
 	/** The last day compared; before `asOf` when the owner's data ends sooner. */
 	through: string;
+	/** Nothing was spent on it before this month, recurring payments included, as in `PeriodSpendingCategory`. */
+	isNew: boolean;
 };
 
 export type StandsOutItem =

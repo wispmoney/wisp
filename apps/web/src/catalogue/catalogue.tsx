@@ -6,6 +6,7 @@ import {
   ChartNoAxesCombined,
   Check,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   CircleAlert,
   CircleQuestionMark,
@@ -17,12 +18,13 @@ import {
   RotateCcw,
   Scale,
   Search,
+  Settings,
   Shapes,
   ShoppingBasket,
   SlidersHorizontal,
+  SquareCheck,
   Tag,
   TrainFront,
-  UserRound,
   Wallet,
   X,
 } from 'lucide-react';
@@ -33,19 +35,20 @@ import wordmarkLight from '@/assets/brand/wisp-light.svg';
 import {ChartRoom} from '@/components/charts/plot-frame';
 import {Badge} from '@/components/core/badge';
 import {BrandSymbol} from '@/components/core/brand-symbol';
-import {Button, InlineAction, LinkEnd, ListAnchor, TextLink} from '@/components/core/button';
+import {Button, InlineAction, LinkWords, ListAnchor, TextLink} from '@/components/core/button';
 import {ChipLine} from '@/components/core/chip-line';
 import {SearchField} from '@/components/core/field';
 import {Figure, FigureRoom, MoneyWords} from '@/components/core/figure';
 import {FilterChip} from '@/components/core/filter-chip';
 import {GroupHeading} from '@/components/core/group-heading';
 import {HoldRoom} from '@/components/core/hold-room';
-import {IconButton, IconLink} from '@/components/core/icon-button';
+import {IconButton, IconLink, PlaceMark} from '@/components/core/icon-button';
 import {KeepsRoom} from '@/components/core/keeps-room';
 import {LayerHeader} from '@/components/core/layer';
 import {BoneOver, LineBone, WordBone, WordsBone} from '@/components/core/line-bone';
 import {ListEnd, LoadedListEnd, type NextPages} from '@/components/core/list-end';
 import {Mark, MarkBone} from '@/components/core/mark';
+import {MessageFrame} from '@/components/core/message-frame';
 import {OpenMessage} from '@/components/core/open-message';
 import {
   PageColumns,
@@ -54,7 +57,7 @@ import {
   TitleRow,
   UnderTitleRow,
 } from '@/components/core/page-columns';
-import {PageTitle} from '@/components/core/page-title';
+import {LongPageTitle, PageTitle} from '@/components/core/page-title';
 import {PreviewRow, PreviewRowBones} from '@/components/core/preview-row';
 import {Row, RowLine} from '@/components/core/row';
 import {BoneGrid, RowBones, type RowWords} from '@/components/core/row-bones';
@@ -63,14 +66,14 @@ import {MessageHeading, SectionHeading} from '@/components/core/section-heading'
 import {BarAction, SelectionBar} from '@/components/core/selection-bar';
 import {ShareBar, type SharePart} from '@/components/core/share-bar';
 import {SidePlace} from '@/components/core/side-place';
+import {TitleLine} from '@/components/core/title-line';
 import {SmallCents, Total, TotalBone} from '@/components/core/total';
+import {UrgentDot} from '@/components/core/urgent-dot';
 import {Wordmark} from '@/components/core/wordmark';
 import {AppPhoneHeader, PhoneFrameProvider} from '@/components/shared/layout/phone-frame';
-import {PROFILE, PROFILE_MARK} from '@/components/shared/layout/profile-look';
 import {NavItemContent} from '@/components/shell/nav-item';
 import {NAV, NAV_ITEM} from '@/components/shell/nav-look';
 import {NavSurface} from '@/components/shell/nav-surface';
-import {BankDot} from '@/features/banking/components/bank-dot';
 import {BankMark} from '@/features/banking/components/bank-mark';
 import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
@@ -87,25 +90,26 @@ import {
   LONG_NAME,
   Specimen,
   Specimens,
+  Typed,
   UNBROKEN,
   UnknownSections,
 } from './parts';
 import {PictureChoices} from './picture-choices';
+import {PinnedParts} from './pinned-parts';
 import {RecurringParts} from './recurring-parts';
 import {ReportParts} from './report-parts';
+import {FadedLists, ScrolledList} from './scrolled-list';
 import {SharedRows} from './shared-rows';
 import {SignParts} from './sign-parts';
 import {StepParts} from './step-parts';
 
-const DATED_BONES: RowWords[] = [
-  {
-    lead: '30 Sep',
-    title: 'Example Market',
-    detail: '30 Sep · Groceries',
-    value: '-€100.00',
-    cells: ['Groceries', 'Example account'],
-  },
-];
+const DATED_BONES: RowWords = {
+  lead: '30 Sep',
+  title: 'Example Market',
+  detail: '30 Sep · Groceries',
+  value: '-€100.00',
+  cells: ['Groceries', 'Example account'],
+};
 const BAR = {
   label: 'Sample selection',
   matching: 1284,
@@ -121,6 +125,22 @@ const BAR_ACTION = <BarAction icon={<Shapes />}>Category</BarAction>;
 const LONG_AMOUNT = '€1,250.50 – €1,234,567.50';
 const CHIPS = ['Last 30 days', 'Groceries +2', LONG_NAME, LONG_AMOUNT, 'Largest in first'];
 const CHIP_SETTINGS = {};
+
+function KeptRoom() {
+  const words = useRef<HTMLSpanElement>(null);
+  return (
+    <Specimen state='Room kept where a button was'>
+      <p data-sample='keeps-room' className='flex w-44 justify-between font-text'>
+        <span ref={words} tabIndex={-1} className='outline-none'>
+          Added
+        </span>
+        <KeepsRoom gone returnTo={words}>
+          <Button variant='text'>Add</Button>
+        </KeepsRoom>
+      </p>
+    </Specimen>
+  );
+}
 
 function ChipLineDemo() {
   const chips = useRef<HTMLDivElement>(null);
@@ -354,7 +374,7 @@ const SAMPLE_NAV = [
   {
     label: 'Accounts',
     icon: Wallet,
-    badge: {count: null, label: 'a bank needs attention'},
+    badge: null,
     force: undefined,
     sample: undefined,
   },
@@ -391,11 +411,10 @@ const FIGURE_SIZES: Record<ComponentProps<typeof Figure>['size'], string> = {
   amount: 'Amount of a row',
   meta: 'Line above a list',
   control: 'Row of a control',
-  body: 'Text',
-  'body-small': 'Small text',
   delta: 'Comparison',
   link: 'Link',
   detail: 'Detail',
+  'table-cell': 'Cell of a chart table',
 };
 const LONG_FIGURE = '−€123,456,789.12';
 
@@ -488,11 +507,8 @@ export function Catalogue() {
 
       <Chapter id='wordmark' title='Logo'>
         <Specimens>
-          {(['link', 'message', 'splash'] as const).map((size) => (
-            <Specimen
-              key={size}
-              state={{link: 'In a link', message: 'Above a message', splash: 'At start'}[size]}
-            >
+          {(['link', 'message'] as const).map((size) => (
+            <Specimen key={size} state={{link: 'In a link', message: 'Above a message'}[size]}>
               <span className='flex w-fit' data-sample={`symbol-${size}`}>
                 <BrandSymbol size={size} />
               </span>
@@ -593,13 +609,7 @@ export function Catalogue() {
               </HoldRoom>
             </p>
           </Specimen>
-          <Specimen state='Room kept where a button was, with words in its place'>
-            <p data-sample='keeps-room' className='flex w-44 justify-end'>
-              <KeepsRoom gone instead='Added'>
-                <Button variant='text'>Add</Button>
-              </KeepsRoom>
-            </p>
-          </Specimen>
+          <KeptRoom />
           <Specimen state='Room held for longer text, at the end of a line'>
             <div data-sample='hold-room-end' className='flex w-80 max-w-full font-text'>
               <HoldRoom align='end' room={['The longest month']}>
@@ -620,6 +630,12 @@ export function Catalogue() {
             </div>
             <div data-sample='page-title-second'>
               <PageTitle as='h2'>Security</PageTitle>
+            </div>
+            <div data-sample='page-title-beside-sign' className='@container w-32'>
+              <PageTitle besideSign>Accounts</PageTitle>
+            </div>
+            <div data-sample='page-title-long' className='flex w-56'>
+              <LongPageTitle>Housing and utilities</LongPageTitle>
             </div>
           </Specimen>
           <Specimen state='Section heading'>
@@ -816,6 +832,20 @@ export function Catalogue() {
           </Specimen>
         </Specimens>
 
+        <h3 className='pt-8 pb-3 font-text text-row'>Quiet, the other answer of a question</h3>
+        <Specimens>
+          <Specimen state='Default'>
+            <Button data-sample='quiet' variant='quiet'>
+              Cancel
+            </Button>
+          </Specimen>
+          <Specimen state='Focus'>
+            <Button data-sample='quiet-focus' data-force='focus' variant='quiet'>
+              Cancel
+            </Button>
+          </Specimen>
+        </Specimens>
+
         <h3 className='pt-8 pb-3 font-text text-row'>Soft</h3>
         <Specimens>
           <Specimen state='Locked, keeps the focus'>
@@ -826,6 +856,11 @@ export function Catalogue() {
           <Specimen state='Default'>
             <Button data-sample='soft' variant='soft' trailingIcon={<ChevronDown />}>
               1 – 18 Jun
+            </Button>
+          </Specimen>
+          <Specimen state='A period, on phones without a fill or an arrow'>
+            <Button data-sample='period' variant='period' trailingIcon={<ChevronDown />}>
+              Dec 2026
             </Button>
           </Specimen>
           <Specimen state='Hover'>
@@ -856,6 +891,11 @@ export function Catalogue() {
               Updating
             </Button>
           </Specimen>
+          <Specimen state='Failed, and shorter than before'>
+            <Button data-sample='soft-failed' failed variant='soft'>
+              Reconnect
+            </Button>
+          </Specimen>
           <Specimen state='With icon'>
             <Button variant='soft' icon={<SlidersHorizontal />}>
               Filters
@@ -869,13 +909,22 @@ export function Catalogue() {
         <h3 className='pt-8 pb-3 font-text text-row'>Text link</h3>
         <Specimens>
           <Specimen state='Default'>
-            <TextLink data-sample='link-text' to='/'>
+            <TextLink data-sample='link-text' to='/' trailingIcon={<ArrowRight aria-hidden />}>
               Merchant history
-              <ArrowRight aria-hidden />
+            </TextLink>
+          </Specimen>
+          <Specimen state='With an icon in front'>
+            <TextLink data-sample='link-text-icon' to='/' icon={<ReceiptText aria-hidden />}>
+              See 12 transactions
             </TextLink>
           </Specimen>
           <Specimen state='Hover'>
-            <TextLink data-sample='link-text-hover' data-force='hover' to='/'>
+            <TextLink
+              data-sample='link-text-hover'
+              data-force='hover'
+              to='/'
+              trailingIcon={<ArrowRight aria-hidden />}
+            >
               Merchant history
             </TextLink>
           </Specimen>
@@ -928,12 +977,21 @@ export function Catalogue() {
               </ListAnchor>
             </div>
           </Specimen>
+          <Specimen state='Its words alone, as they hold the room of a link'>
+            <span data-sample='link-words' className='text-link'>
+              <LinkWords trailingIcon={<ArrowRight aria-hidden className='size-4' />}>
+                Merchant history
+              </LinkWords>
+            </span>
+          </Specimen>
           <Specimen state='On two lines, its arrow after the last word'>
             <div className='w-28'>
-              <TextLink data-sample='link-text-wrapped' to='/'>
-                <span>
-                  Only 18 June, <LinkEnd icon={<ArrowRight aria-hidden />}>€1,109.09</LinkEnd>
-                </span>
+              <TextLink
+                data-sample='link-text-wrapped'
+                to='/'
+                trailingIcon={<ArrowRight aria-hidden />}
+              >
+                On 18 June: €1,109.09
               </TextLink>
             </div>
           </Specimen>
@@ -969,6 +1027,11 @@ export function Catalogue() {
           <Specimen state='Quiet'>
             <Button data-sample='text-quiet' variant='text' tone='quiet'>
               Select
+            </Button>
+          </Specimen>
+          <Specimen state='As tall as a filled button, to change places with it'>
+            <Button data-sample='text-filled-height' variant='text' height='filled'>
+              Choose file
             </Button>
           </Specimen>
           <Specimen state='Failed'>
@@ -1075,11 +1138,19 @@ export function Catalogue() {
 
         <h3 className='pt-8 pb-3 font-text text-row'>Inside a sentence</h3>
         <Specimens>
-          <Specimen state='Button that reads as text'>
+          <Specimen state='Button that reads as a link'>
             <p className='font-text text-copy text-ink'>
               Wrong address?{' '}
-              <Button data-sample='button-inline' variant='inline'>
+              <Button data-sample='button-sentence' variant='sentence'>
                 Sign up again
+              </Button>
+            </p>
+          </Specimen>
+          <Specimen state='Button after a sentence'>
+            <p className='font-text text-copy text-ink'>
+              Not everything is up to date.{' '}
+              <Button data-sample='button-inline' variant='inline'>
+                Try again
               </Button>
             </p>
           </Specimen>
@@ -1197,6 +1268,22 @@ export function Catalogue() {
           <Specimen state='On its own fill'>
             <IconButton data-sample='icon-soft' variant='soft' label='Move up' icon={<ArrowUp />} />
           </Specimen>
+          <Specimen state='Beside a period, quieter on phones'>
+            <IconButton
+              data-sample='icon-step'
+              variant='step'
+              label='Previous month'
+              icon={<ChevronLeft />}
+            />
+          </Specimen>
+          <Specimen state='With a choice behind it'>
+            <IconButton
+              data-sample='icon-chosen'
+              variant='chosen'
+              label='Filter by account, 2 chosen'
+              icon={<SlidersHorizontal />}
+            />
+          </Specimen>
           <Specimen state='In the ink colour'>
             <IconButton data-sample='icon-inverse' variant='inverse' label='Close' icon={<X />} />
           </Specimen>
@@ -1226,13 +1313,27 @@ export function Catalogue() {
               icon={<ArrowLeft />}
             />
           </Specimen>
-          <Specimen state='Link, with a mark'>
+          <Specimen state='Link'>
             <IconLink
               data-sample='icon-link'
               to='/'
-              label='Accounts, a bank needs attention'
+              label='Accounts'
               icon={<Wallet aria-hidden />}
-              mark={<BankDot data-sample='icon-link-mark' className='absolute top-1.5 right-1.5' />}
+            />
+          </Specimen>
+          <Specimen state='With a mark'>
+            <IconButton
+              data-sample='icon-marked'
+              label='To do, 3 open, 1 urgent'
+              icon={<SquareCheck aria-hidden />}
+              mark={<UrgentDot tone='negative' data-sample='icon-mark' />}
+            />
+          </Specimen>
+          <Specimen state='With a milder mark'>
+            <IconButton
+              label='To do, 1 open, 1 urgent'
+              icon={<SquareCheck aria-hidden />}
+              mark={<UrgentDot tone='attention' data-sample='icon-mark-attention' />}
             />
           </Specimen>
         </Specimens>
@@ -1316,39 +1417,28 @@ export function Catalogue() {
               </a>
             </nav>
           </Specimen>
-          <Specimen state='Profile button, with an initial and without'>
+          <Specimen state='Settings button'>
             <div className='flex gap-4'>
-              <a href='#navigation' data-sample='profile' aria-label='Settings' className={PROFILE}>
-                A
-              </a>
-              <a
-                href='#navigation'
-                data-sample='profile-focus'
-                data-force='focus'
-                aria-label='Settings'
-                className={PROFILE}
-              >
-                <UserRound aria-hidden className='size-soft-glyph icon-stroke' />
-              </a>
-              <a
-                href='#navigation'
-                data-sample='profile-press'
-                data-force='press'
-                aria-label='Settings'
-                className={PROFILE}
-              >
-                A
-              </a>
-              <a
-                href='#navigation'
-                data-sample='profile-current'
-                aria-current='page'
-                aria-label='Settings'
-                className={PROFILE}
-              >
-                A
-                <span aria-hidden className={PROFILE_MARK} />
-              </a>
+              {(
+                [
+                  ['settings', ''],
+                  ['settings-focus', 'focus'],
+                  ['settings-press', 'press'],
+                  ['settings-current', 'current'],
+                ] as const
+              ).map(([name, state]) => (
+                <IconLink
+                  key={name}
+                  variant='place'
+                  label='Settings'
+                  icon={<Settings aria-hidden />}
+                  mark={<PlaceMark />}
+                  to='/settings'
+                  data-sample={name}
+                  data-force={state}
+                  aria-current={state === 'current' ? 'page' : undefined}
+                />
+              ))}
             </div>
           </Specimen>
           <Specimen state='Wordmark'>
@@ -1367,9 +1457,10 @@ export function Catalogue() {
           <Specimen state='On its way'>
             <OpenMessage
               data-sample='page-message'
+              titleOpenerName='example-title'
               icon={<Clock3 aria-hidden />}
               title='No transactions from Example Bank yet'
-              detail='Automatic sync is rate-limited. It retries on its own.'
+              detail='The bank limits syncing. Wisp keeps trying.'
             />
           </Specimen>
           <Specimen state='Failed'>
@@ -1377,7 +1468,7 @@ export function Catalogue() {
               kind='failure'
               data-sample='page-message-failure'
               title="Couldn't get transactions from Example Bank"
-              detail="Wisp tries again on its own. You don't need to do anything."
+              detail='Wisp keeps trying.'
             />
           </Specimen>
           <Specimen state='Warning'>
@@ -1387,10 +1478,10 @@ export function Catalogue() {
               title='Money was still taken'
               detail='You cancelled this on 1 Oct. Since then you paid €14.99 on 3 Oct.'
               action={
-                <>
+                <span className='flex flex-wrap gap-x-6'>
                   <Button variant='text'>It was the last one</Button>
                   <Button variant='text'>It goes on after all</Button>
-                </>
+                </span>
               }
             />
           </Specimen>
@@ -1402,12 +1493,63 @@ export function Catalogue() {
               action={<Button variant='text'>Install</Button>}
             />
           </Specimen>
+          <Specimen state='Can be closed'>
+            <OpenMessage
+              data-sample='page-message-closable'
+              icon={<Clock3 aria-hidden />}
+              title='12 transactions wait for a category'
+              detail='Until then they count as uncategorized.'
+              action={<Button variant='soft'>Show</Button>}
+              onClose={() => undefined}
+            />
+          </Specimen>
+          <Specimen state='With a list'>
+            <OpenMessage
+              data-sample='page-message-list'
+              icon={<Clock3 aria-hidden />}
+              title='No statement for some days'
+              detail='Their transactions are missing.'
+              action={<Button variant='text'>Import a statement</Button>}
+            >
+              <ul>
+                <li>
+                  <RowLine look='wrapped' title='2 – 10 Mar' value='-€75.00' />
+                </li>
+              </ul>
+            </OpenMessage>
+          </Specimen>
+          <Specimen state='Frames'>
+            <div className='flex flex-col gap-3'>
+              <MessageFrame
+                kind='info'
+                look='line'
+                data-sample='message-line'
+                aria-label='Main currency'
+                onClose={() => undefined}
+              >
+                <p>Totals are in EUR.</p>
+              </MessageFrame>
+              <MessageFrame
+                kind='warning'
+                look='row'
+                data-sample='message-warning'
+                aria-label='A warning'
+              >
+                <p>A warning about your money</p>
+              </MessageFrame>
+              <MessageFrame kind='failure' data-sample='message-failure' aria-label='A failure'>
+                <p>A failure at your bank</p>
+              </MessageFrame>
+            </div>
+          </Specimen>
           <Specimen state='Long text'>
             <OpenMessage
               kind='failure'
+              data-sample='page-message-long'
               title={LONG_NAME}
               detail={UNBROKEN}
               action={<Button variant='text'>Reconnect</Button>}
+              onClose={() => undefined}
             />
           </Specimen>
         </Specimens>
@@ -1633,6 +1775,9 @@ export function Catalogue() {
             <div data-sample='preview-row-bones'>
               <PreviewRowBones count={2} />
             </div>
+            <div data-sample='preview-row-bones-unmarked'>
+              <PreviewRowBones count={2} marked={false} />
+            </div>
           </Specimen>
           <Specimen state='Dated row'>
             <div className='@container/rows'>
@@ -1800,10 +1945,15 @@ export function Catalogue() {
               />
             </div>
           </Specimen>
+          <Specimen state='Line whose title is never cut'>
+            <div data-sample='row-line-whole' className='w-44'>
+              <RowLine look='wrapped' wholeTitle title={LONG_NAME} value='−€1,234.56' />
+            </div>
+          </Specimen>
           <Specimen state='Line with the large bank mark'>
             <div data-sample='row-line-large'>
               <RowLine
-                leading={<BankMark round large name='Example Bank' />}
+                leading={<BankMark size='way' name='Example Bank' />}
                 title='Savings'
                 detail='••4300'
                 value='€1,234.56'
@@ -1866,17 +2016,6 @@ export function Catalogue() {
               />
             </div>
           </Specimen>
-          <Specimen state="A panel's header on a card">
-            <div data-sample='layer-header-card'>
-              <LayerHeader
-                presentation='panel'
-                ground='card'
-                title='Merchant'
-                onBack={() => undefined}
-                onClose={() => undefined}
-              />
-            </div>
-          </Specimen>
           <Specimen state='Page columns whose side column scrolls with the page'>
             <div data-sample='page-columns-scroll'>
               <PageColumns
@@ -1911,6 +2050,33 @@ export function Catalogue() {
               </div>
             </div>
           </Specimen>
+          <Specimen state='A title and its controls: beside it, and below it without room'>
+            <div className='flex flex-col gap-3'>
+              {(['w-72', 'w-52'] as const).map((width) => (
+                <div key={width} data-sample={`title-line-${width}`} className={cn('flex', width)}>
+                  <TitleLine
+                    lead={<IconButton variant='soft' label='Back' icon={<ArrowLeft />} />}
+                    tools={
+                      <Button variant='header' onClick={() => undefined}>
+                        All recurring
+                      </Button>
+                    }
+                  >
+                    <PageTitle as='h2'>Trends</PageTitle>
+                  </TitleLine>
+                </div>
+              ))}
+            </div>
+          </Specimen>
+          <Specimen state='A scrolled list fades out under what is pinned, up to 1000 px'>
+            <div className='flex flex-col gap-6'>
+              <ScrolledList sample='scroll-edge' scrolledBy={120} />
+              <ScrolledList sample='scroll-edge-pushed' scrolledBy={278} />
+            </div>
+          </Specimen>
+          <Specimen state='What scrolls fades at each edge where more follows'>
+            <FadedLists />
+          </Specimen>
           <Specimen state="Page columns: the phone's row, up to 1000 px">
             <div data-sample='page-phone-row'>
               <PhoneFrameProvider>
@@ -1927,16 +2093,19 @@ export function Catalogue() {
               </PhoneFrameProvider>
             </div>
           </Specimen>
-          <Specimen state='Mark of a bank: initials, a logo, no name'>
-            <div className='flex gap-3'>
+          <Specimen state='Mark of a bank: initials, a logo, in a row, no name'>
+            <div className='flex items-start gap-3'>
               <span data-sample='bank-mark-initials'>
-                <BankMark round name='Wide Mwsample' />
+                <BankMark name='Wide Mwsample' />
               </span>
               <span data-sample='bank-mark-logo'>
-                <BankMark round name='Example Bank' artwork={{logoUrl: BANK_LOGO}} />
+                <BankMark name='Example Bank' artwork={{logoUrl: BANK_LOGO}} />
+              </span>
+              <span data-sample='bank-mark-row'>
+                <BankMark size='row' name='Example Bank' artwork={{logoUrl: BANK_LOGO}} />
               </span>
               <span data-sample='bank-mark-unnamed'>
-                <BankMark round name={null} />
+                <BankMark name={null} />
               </span>
             </div>
           </Specimen>
@@ -1970,10 +2139,18 @@ export function Catalogue() {
                 data-sample='chip'
                 label='Groceries'
                 name='category'
+                openerName='chosen-category'
                 onEdit={() => undefined}
                 onRemove={() => undefined}
               />
               <FilterChip label='Uncategorized' name='filter' onRemove={() => undefined} />
+              <FilterChip
+                isWaiting
+                data-sample='chip-waiting'
+                label='Recurring'
+                name='filter'
+                onRemove={() => undefined}
+              />
               <FilterChip
                 isWhole
                 data-sample='chip-whole'
@@ -2006,7 +2183,7 @@ export function Catalogue() {
           <Specimen state='Search line: field button, with and without filters'>
             <div className='flex items-center gap-2.25'>
               <div className='min-w-0 flex-1'>
-                <SearchField label='Search transactions' />
+                <Typed>{(typed) => <SearchField label='Search transactions' {...typed} />}</Typed>
               </div>
               <Button data-sample='field-button' variant='field' icon={<SlidersHorizontal />}>
                 <span className='max-wide:sr-only'>Filters</span>
@@ -2180,22 +2357,34 @@ export function Catalogue() {
             <RowBones count={2} marked={false} />
           </div>
         </Specimen>
+        <Specimen state='Loading rows with a bar, whose texts wrap'>
+          <div data-sample='bones-barred'>
+            <RowBones
+              count={2}
+              look='wrapped'
+              barred
+              rows={[{title: 'Example account', value: '50.0%'}]}
+            />
+          </div>
+        </Specimen>
         <Specimen state='Of rows with a date and cells from 1000 px'>
           <div data-sample='bones-dated'>
-            <RowBones count={2} rows={DATED_BONES} />
+            <RowBones count={2} rows={[DATED_BONES]} />
           </div>
         </Specimen>
         <Specimen state='The same without an account'>
           <div data-sample='bones-dated-one'>
-            <RowBones
-              count={2}
-              rows={DATED_BONES.map((row) => ({...row, cells: ['Groceries', undefined]}))}
-            />
+            <RowBones count={2} rows={[{...DATED_BONES, cells: ['Groceries', undefined]}]} />
           </div>
         </Specimen>
         <Specimen state='Of rows with one line'>
           <div data-sample='bones-line' className='wide:w-1/2'>
             <RowBones count={2} rows={[{title: 'Groceries', value: '€100.00'}]} />
+          </div>
+        </Specimen>
+        <Specimen state='Of rows narrower than their words'>
+          <div data-sample='bones-narrow' className='w-40'>
+            <RowBones count={2} />
           </div>
         </Specimen>
         <Specimen state='Of rows whose words wrap'>
@@ -2205,6 +2394,17 @@ export function Catalogue() {
               columns={1}
               look='wrapped'
               rows={[{title: 'Example words that need a second line', detail: 'Example words'}]}
+            />
+          </div>
+        </Specimen>
+        <Specimen state='Of rows that lead on'>
+          <div data-sample='bones-leads-on'>
+            <RowBones
+              count={2}
+              look='wrapped'
+              leadsOn
+              marked={false}
+              rows={[{title: 'Groceries', value: '10 transactions'}]}
             />
           </div>
         </Specimen>
@@ -2248,6 +2448,9 @@ export function Catalogue() {
           <div data-sample='bones-mark'>
             <MarkBone size='identity' />
           </div>
+          <div data-sample='bones-mark-cell'>
+            <MarkBone size='cell' />
+          </div>
         </Specimen>
         <Specimen state='Of rows with the large bank mark'>
           <div data-sample='bones-large' className='wide:w-1/2'>
@@ -2269,6 +2472,7 @@ export function Catalogue() {
       <DayGrids />
       <PictureChoices />
       <ColorChoices />
+      <PinnedParts />
 
       <RecurringParts />
 

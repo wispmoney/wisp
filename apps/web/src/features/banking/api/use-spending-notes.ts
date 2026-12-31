@@ -3,19 +3,26 @@ import type {DataCoverage, ScopedSpendingPace} from '@wisp/contracts';
 import {useEffect, useMemo, useState} from 'react';
 
 import {TOGETHER_FOR_MS, useIsInTime} from '@/hooks/use-is-in-time';
+import {withoutAccountNumbers} from '@/utils/account-numbers';
 
-import {noteLines, reachableNotes, startedInWindow} from '../utils/scope-notes';
+import {
+  missingDataOf,
+  reachableMissingDays,
+  reachableNotes,
+  startedInWindow,
+} from '../utils/scope-notes';
 import {dashboardQueryKeys} from './aggregate-query-keys';
 import {dataCoverageQueryOptions, lastCoverage} from './data-coverage';
 import {FRESHNESS, HOME_REFRESH_INTERVAL_MS} from './refresh-interval';
 import type {ReportChoice} from './report-scope';
-import {useAccountNames} from './use-account-names';
+import {useRealAccountNames} from './use-account-names';
 import {lastSpending, type useSpendingReading} from './use-spending-reading';
 
 type Reading = ReturnType<typeof useSpendingReading>;
 export type AccountNames = ReadonlyMap<string, string>;
 
-export const namesFrom = (names: AccountNames) => (id: string) => names.get(id) ?? 'An account';
+export const namesFrom = (realNames: AccountNames) => (id: string) =>
+  withoutAccountNumbers(realNames.get(id) ?? 'An account');
 
 type SpendingSet = {
   scopeKey: string;
@@ -57,7 +64,7 @@ const mayHaveNotes = ({coverage, all}: Pick<SpendingSet, 'coverage' | 'all'>) =>
   all.scope.missingDays.length > 0 ||
   startedInWindow(coverage).length > 0 ||
   reachableNotes(coverage.accounts, undefined, coverage.to).some(
-    (notes) => noteLines(notes).length > 0,
+    (notes) => missingDataOf(notes) !== undefined,
   );
 
 const isDueWithRound = ({state}: Query) =>
@@ -102,7 +109,7 @@ export function useSpendingNotes({
 }) {
   const {accounts, period} = scope;
   const queryClient = useQueryClient();
-  const names = useAccountNames();
+  const names = useRealAccountNames();
   const coverage = useQuery({...dataCoverageQueryOptions(today), ...FRESHNESS});
   const scopeKey = JSON.stringify([today, accounts, period]);
   const [held, setHeld] = useState(() =>
@@ -156,6 +163,14 @@ export function useSpendingNotes({
     () => (covered ? reachableNotes(covered.accounts, accounts, covered.to, periodEnd) : []),
     [covered, accounts, periodEnd],
   );
+  const {start, end} = set.pace ?? {};
+  const missingRooms = useMemo(
+    () =>
+      covered && start && end
+        ? reachableMissingDays(covered.accounts, reachable, {start, end})
+        : [],
+    [covered, reachable, start, end],
+  );
   const startedAccounts = useMemo(() => (covered ? startedInWindow(covered) : []), [covered]);
 
   const hasNotes =
@@ -174,6 +189,7 @@ export function useSpendingNotes({
     room: set.pace ? [set.pace] : [],
     unscoped: accounts && set.all,
     reachable,
+    missingRooms,
     startedAccounts,
     accountNames: set.names,
     names: namesFrom(set.names),

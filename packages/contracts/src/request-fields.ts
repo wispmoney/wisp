@@ -4,7 +4,7 @@ const PRESENTATION_SEQUENCE = /[^\uFE0F\uFE0E][\uFE0F\uFE0E]/g;
 const SURROGATE_PAIR = /[\uD800-\uDBFF][\uDC00-\uDFFF]/g;
 
 /** Characters as people count them: one written with two UTF-16 units, or followed by a variation selector, counts once. */
-export const characterCount = (value: string) =>
+const characterCount = (value: string) =>
 	value.length - (value.match(PRESENTATION_SEQUENCE)?.length ?? 0) - (value.match(SURROGATE_PAIR)?.length ?? 0);
 
 /** Text of `min` to `max` characters, counted by {@link characterCount}. */
@@ -52,7 +52,7 @@ function utf8Length(value: string): number {
 
 function isDomain(domain: string): boolean {
 	const labels = domain.split('.');
-	const topLevel = labels[labels.length - 1];
+	const topLevel = domain.slice(domain.lastIndexOf('.') + 1);
 	if (labels.length < 2 || !TOP_LEVEL_DOMAIN.test(topLevel) || /\s/.test(topLevel)) return false;
 	return labels.every(
 		(label) =>

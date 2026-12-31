@@ -12,10 +12,12 @@ import {
 
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {PageFileDrop} from '@/features/file-import/components/page-file-drop';
-import type {ImportStep} from '@/features/file-import/components/use-file-import';
-import {useBankSync, useCurrentAccountId} from '@/hooks/use-current-account';
+import type {ImportStep} from '@/features/file-import/utils/import-step';
+import {isInSetup, useBankSync, useCurrentAccount} from '@/hooks/use-current-account';
+import {useKnownSize} from '@/hooks/use-known-size';
 import {type Opener, useReturnFocus} from '@/hooks/use-return-focus';
 import {takeConnectingBank} from '@/utils/connecting-bank';
+import {IN_SETUP} from '@/utils/known-sizes';
 
 import {useConnectBank} from '../api/use-connect-bank';
 import {
@@ -37,6 +39,7 @@ const IMPORT_ANSWER_WAIT_MS = 1800;
 export function AddDataProvider({children}: {children: ReactNode}) {
   const imports = useBankImports();
   const importOn = imports.state === 'on';
+  const isImportOff = imports.state === 'off';
   const importSettled = imports.state !== 'unknown' || imports.isError;
   const [isWaitOver, setIsWaitOver] = useState(false);
   useEffect(() => {
@@ -53,7 +56,9 @@ export function AddDataProvider({children}: {children: ReactNode}) {
   const isShown = useMatch({from: ADD_DATA_PATH, shouldThrow: false}) !== undefined;
   if (isShown && !wanted) setWanted(true);
   const rememberOpener = useReturnFocus('Add data');
-  const accountId = useCurrentAccountId();
+  const {currentAccount} = useCurrentAccount({skipFetch: true});
+  const accountId = currentAccount?.id;
+  useKnownSize(IN_SETUP, currentAccount ? Number(isInSetup(currentAccount)) : undefined);
   const firstRunRef = useRef(false);
 
   const ask = useCallback(
@@ -76,6 +81,7 @@ export function AddDataProvider({children}: {children: ReactNode}) {
   const actions = useMemo(
     () => ({
       openMenu: (event?: Opener) => ask({kind: 'menu'}, event),
+      openHistory: (event?: Opener) => ask({kind: 'history'}, event),
       openImport: (event?: Opener) => ask({kind: 'import'}, event),
       openBankFile: (bankId: string, event?: Opener) => ask({kind: 'import', bankId}, event),
       openConnect: (event?: Opener) => ask({kind: 'connect'}, event),
@@ -94,12 +100,12 @@ export function AddDataProvider({children}: {children: ReactNode}) {
       ...actions,
       dropEnabled: !steps.open && !steps.busy,
       importOn,
-      importSettled,
+      isImportOff,
       awaitsImportAnswer,
       bankSync,
       isStarting,
     }),
-    [actions, awaitsImportAnswer, bankSync, importOn, importSettled, isStarting, steps],
+    [actions, awaitsImportAnswer, bankSync, importOn, isImportOff, isStarting, steps],
   );
 
   return (
@@ -111,7 +117,7 @@ export function AddDataProvider({children}: {children: ReactNode}) {
             ref={attach}
             firstRunRef={firstRunRef}
             importOn={importOn}
-            importSettled={importSettled}
+            isImportOff={isImportOff}
             awaitsImportAnswer={awaitsImportAnswer}
             bankSync={bankSync}
             onConnect={connect}

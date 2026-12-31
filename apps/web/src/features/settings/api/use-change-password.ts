@@ -28,7 +28,7 @@ export const useChangePassword = () => {
       });
     },
     onSuccess: (answer, sent, before) => {
-      notice('Password changed.');
+      notice('Password changed');
       return writes.onSuccess(answer, sent, before);
     },
   });

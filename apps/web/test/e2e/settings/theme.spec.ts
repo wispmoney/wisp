@@ -1,6 +1,7 @@
 import type {Page} from '@playwright/test';
 
-import {expect, profileSettings, test} from '../../fixtures';
+import {OTHER_PASSWORD} from '../../data/auth.data';
+import {expect, loginSettings, test} from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
 import {expectTheme, storeTheme} from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
@@ -60,6 +61,8 @@ test.describe('Opening Wisp signed out', () => {
 
       await expect(page.getByRole('heading', {level: 1})).toBeVisible();
       await expectTheme(page, shown);
+      const drawsNativeParts = {dark: 'dark', light: 'normal'}[shown];
+      await expect(page.locator('html')).toHaveCSS('color-scheme', drawsNativeParts);
       expect(await pageColour(page)).toBe(first);
     });
   }
@@ -88,7 +91,7 @@ test.describe('Opening Wisp signed out', () => {
 
 test.describe('Theme Switcher', () => {
   test.beforeEach(async ({page, freshAccount: _account}) => {
-    await page.goto('/settings/appearance');
+    await page.goto('/settings/preferences');
   });
 
   test('should follow the system theme by default', async ({page}) => {
@@ -128,6 +131,7 @@ test.describe('Theme Switcher', () => {
 
   test('should switch to dark theme, messages included, over a light system theme', async ({
     page,
+    freshAccount,
   }) => {
     await page.emulateMedia({colorScheme: 'light'});
     await themeOption(page, 'Light').click();
@@ -141,9 +145,9 @@ test.describe('Theme Switcher', () => {
     await expect(page.locator('html')).toHaveClass(/dark/);
     await expectSelected(page, 'Dark');
 
-    await page.goto('/settings/profile');
-    await profileSettings(page).rename('Example Name');
-    await expect(toasts(page)).toHaveText('Name saved.');
+    await page.goto('/settings/login');
+    await loginSettings(page).changePasswordTo(freshAccount.password, OTHER_PASSWORD);
+    await expect(toasts(page)).toHaveText('Password changed');
     await expect(toasts(page)).toHaveCSS('background-color', await themeColour(page, 'ink'));
   });
 

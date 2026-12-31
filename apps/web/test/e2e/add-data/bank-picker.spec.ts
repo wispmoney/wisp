@@ -11,13 +11,20 @@ import {
   APP_ORIGIN_HEADERS,
   addDataPage,
   expect,
-  sidebar,
+  openStatementStep,
   statementImport,
   test,
 } from '../../fixtures';
-import {errorReply, holdRequests, mockApi} from '../../utils/api-mocks';
+import {errorReply, holdRequests, loseReplies, mockApi, rateLimited} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
-import {CHECKING, importSummary, mockFileImport, refused, sentForm} from '../../utils/file-import';
+import {
+  CHECKING,
+  TODAY,
+  importSummary,
+  mockFileImport,
+  refused,
+  sentForm,
+} from '../../utils/file-import';
 import {animationsSettled, boxOf, layoutShifts, setTextSize} from '../../utils/layout';
 import {
   UNKNOWN_TABLE,
@@ -36,11 +43,9 @@ const DUTCH = BANK_LIST.filter((bank) => bank.country === 'NL');
 const FRENCH = BANK_LIST.filter((bank) => bank.country === 'FR');
 const SEVERAL_COUNTRIES = BANK_LIST.filter((bank) => bank.country === null);
 const UNTESTED =
-  "No file from this bank has been read yet. If one can't be read straight away, you'll be asked to check its columns once.";
+  "Files from this bank haven't been tested yet. You may have to check the columns once.";
 const DONT_SAVE_IN_EXCEL =
   "If you open the file in Excel, don't save it. Excel can change the dates.";
-const ONLY_ON_WEBSITE =
-  "You download the file from your bank's website, which is easiest on a computer.";
 const LOGO =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABpfZFQAAAAABJRU5ErkJggg==';
 
@@ -48,9 +53,8 @@ const PICKER = 'Find your bank';
 
 async function openPicker(page: Page) {
   await page.goto('/accounts');
-  await sidebar(page).addData.click();
+  await openStatementStep(page);
   const sheet = addDataPage(page).root;
-  await sheet.getByRole('button', {name: /^Import statements/}).click();
   await expect(sheet.getByRole('heading', {name: PICKER})).toBeVisible();
   await animationsSettled(sheet);
   return sheet;
@@ -113,11 +117,15 @@ test.describe('the bank picker in Add data', () => {
     await expect(rows).toHaveText([/^S?Sparkasse\s*Germany$/, 'Another bank']);
     await chooseCountry('All countries', 'France');
     await expect(rows).toHaveText(['Another bank']);
-    await expect(sheet.getByRole('status').filter({hasText: 'No bank called'})).toHaveText(
-      'No bank called "sparkasse" in France. Choose "Another bank" for steps that work for most banks.',
+    const noBank = sheet.getByRole('status').filter({hasText: 'No bank called'});
+    await expect(noBank).toHaveText(
+      'No bank called "sparkasse" in FranceChoose "Another bank" for steps that work for most banks.Clear search',
     );
+    await noBank.getByRole('button', {name: 'Clear search'}).click();
+    await expect(rows).toHaveCount(FRENCH.length + SEVERAL_COUNTRIES.length + 1);
 
     await bankSearch.fill('bourso');
+    await chooseCountry('All countries', 'France');
     await sheet.getByRole('option', {name: BOURSOBANK.name}).click();
     await expect(heading('Get your file from BoursoBank')).toBeFocused();
     const steps = sheet.getByRole('list', {name: 'How to get the file from BoursoBank'});
@@ -137,12 +145,6 @@ test.describe('the bank picker in Add data', () => {
     await bankSearch.fill('banque populaire');
     await sheet.getByRole('option', {name: 'Banque Populaire'}).click();
     await expect(sheet.getByText('Money (.ofx)')).toBeVisible();
-    await expect(sheet.getByText(ONLY_ON_WEBSITE)).toHaveCount(0);
-
-    await back.click();
-    await bankSearch.fill('la banque postale');
-    await sheet.getByRole('option', {name: 'La Banque Postale'}).click();
-    await expect(sheet.getByText(ONLY_ON_WEBSITE)).toBeVisible();
   });
 
   test('from 1000px only the list scrolls, at one height for every country and search, and Back returns to its place; a low window scrolls the page', async ({
@@ -193,14 +195,15 @@ test.describe('the bank picker in Add data', () => {
     page,
     freshAccount: _account,
   }) => {
+    await page.clock.setFixedTime(TODAY);
     await page.setViewportSize({width: 1440, height: 900});
     await mockFileImport(page, {
       imports: [
-        importSummary({bankId: RABOBANK.id, createdAt: '2026-10-02T09:00:00.000Z'}),
+        importSummary({bankId: RABOBANK.id, createdAt: '2025-10-02T09:00:00.000Z'}),
         importSummary({
           id: '00000000-0000-4000-8000-000000000502',
           layout: 'ing-nl',
-          createdAt: '2026-11-28T09:00:00.000Z',
+          createdAt: '2026-10-28T09:00:00.000Z',
         }),
       ],
     });
@@ -209,13 +212,13 @@ test.describe('the bank picker in Add data', () => {
     await imports;
     await expect(page.getByRole('button', {name: 'Import history'})).toBeVisible();
     await addDataPage(page)
-      .root.getByRole('button', {name: /^Import statements/})
+      .root.getByRole('button', {name: /^Add a statement/})
       .click();
     const sheet = addDataPage(page).root;
     const own = sheet.getByRole('region', {name: 'Your banks'}).getByRole('button');
     await expect(own).toHaveText([
-      /ING\s*Last imported 28 Nov 2026$/,
-      /Rabobank\s*Last imported 2 Oct 2026$/,
+      /ING\s*Last imported 28 Oct$/,
+      /Rabobank\s*Last imported 2 Oct 2025$/,
     ]);
     await own.first().click();
     await expect(addDataPage(page).heading('Get your file from ING')).toBeFocused();
@@ -438,7 +441,7 @@ test.describe('the bank picker in Add data', () => {
     await page.goto('/add-data?step=history');
     const {root: sheet, heading, bankSearch} = addDataPage(page);
     await sheet.getByRole('button', {name: /212 new/}).click();
-    await sheet.getByRole('button', {name: 'Import a statement'}).click();
+    await sheet.getByRole('button', {name: 'Add a statement'}).click();
     await expect(heading('Get your file from Rabobank')).toBeVisible();
     await sheet.getByRole('button', {name: 'Change bank'}).click();
     await bankSearch.fill('bourso');
@@ -526,16 +529,16 @@ test.describe('the bank picker in Add data', () => {
       statementFile('export.csv', UNKNOWN_TABLE),
     ]);
     await sheet.getByRole('button', {name: 'Work out the columns'}).click();
-    await expect(sheet.getByRole('alert')).toContainText("Couldn't work out this file's columns");
+    await expect(addDataPage(page).alert).toContainText("Couldn't work out this file's columns");
     expect(sentForm(await preview).fields).toEqual({bankId: 'other'});
     expect(proposals).toEqual(['other']);
 
     await sheet.getByRole('button', {name: 'Tell us your bank'}).click();
     await expect(sheet.getByRole('heading', {name: 'Tell us your bank'})).toBeVisible();
     await expect(
-      sheet.getByText(
-        "Your file isn't sent. Only the bank's name, country and file type are. You won't get a reply.",
-      ),
+      sheet.getByText("Your file isn't sent. Only the bank's name, country and file type are.", {
+        exact: true,
+      }),
     ).toBeVisible();
     const send = sheet.getByRole('button', {name: 'Send'});
     await expect(send).toBeDisabled();
@@ -552,7 +555,7 @@ test.describe('the bank picker in Add data', () => {
 
     const name = sheet.getByLabel('Bank name');
     await name.press('Enter');
-    await expect(sheet.getByRole('alert')).toContainText("Couldn't send this");
+    await expect(addDataPage(page).alert).toContainText("Couldn't send this. Try again.");
     await expect(name).toBeFocused();
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await fileTypes.getByRole('checkbox', {name: 'Excel'}).click();
@@ -590,6 +593,31 @@ test.describe('the bank picker in Add data', () => {
 
     await sheet.getByRole('button', {name: 'Done'}).click();
     await expect(sheet).toBeHidden();
+  });
+
+  test('Tell us your bank says when a request may have arrived, when there were too many and when Wisp cannot be reached', async ({
+    page,
+    context,
+    freshAccount: _account,
+  }) => {
+    await mockFileImport(page, {uploads: [refused({code: 'pdf_not_supported', file: 1})]});
+    await rateLimited(page, `${API_URL}/bank-imports/bank-requests`);
+    const lost = await loseReplies(page, `${API_URL}/bank-imports/bank-requests`, {times: 1});
+    await page.goto('/add-data?step=file');
+    const {root, alert} = addDataPage(page);
+    await statementImport(page).fileInput.setInputFiles([statementFile('statement.pdf', 'PDF')]);
+    await root.getByRole('button', {name: 'Tell us your bank'}).click();
+    const name = root.getByLabel('Bank name');
+    await name.fill('Example Regional Bank');
+    await name.press('Enter');
+    await expect(alert).toHaveText("Couldn't confirm it. You can send it again.");
+    expect(lost).toHaveLength(1);
+    await name.press('Enter');
+    await expect(alert).toHaveText('Too many requests. Try again in 30 seconds.');
+    await context.setOffline(true);
+    await name.press('Enter');
+    await expect(alert).toHaveText("Can't reach Wisp. Try again in a moment.");
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
   });
 
   test('a mouse press in a search field rings only the field, and an arrow key marks the row that Enter takes', async ({

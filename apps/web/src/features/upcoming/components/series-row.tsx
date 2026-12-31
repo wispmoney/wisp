@@ -4,6 +4,7 @@ import type {ReactNode} from 'react';
 
 import {Row, type RowDetail} from '@/components/core/row';
 import {SeriesMark} from '@/features/banking/components/merchant-mark';
+import {withoutIbans} from '@/utils/account-numbers';
 import {cn} from '@/utils/cn';
 
 import type {Hint} from '../utils/price-hint';
@@ -13,7 +14,11 @@ export type SeriesRows = {
   onOpen: (key: string, button: HTMLButtonElement) => void;
 };
 
-const TONES = {attention: 'text-attention', positive: 'text-positive'} as const;
+const TONES = {
+  attention: 'text-attention',
+  negative: 'text-negative',
+  positive: 'text-positive',
+} as const;
 
 export function SeriesRow({
   rows,
@@ -48,6 +53,7 @@ export function SeriesRow({
       className='@container/rows relative min-h-row'
     >
       <Row
+        data-opens={series.key}
         selected={rows.openKey === series.key}
         data-lit={onLight && lit}
         onClick={(event) => rows.onOpen(series.key, event.currentTarget)}
@@ -61,7 +67,7 @@ export function SeriesRow({
             )}
           </span>
         }
-        title={<span className={cn(isQuiet && 'text-ink-quiet')}>{series.name}</span>}
+        title={<span className={cn(isQuiet && 'text-ink-quiet')}>{withoutIbans(series.name)}</span>}
         {...detail}
         incoming={!isQuiet && series.direction === 'INCOME'}
         value={<span className={cn(isQuiet && 'text-ink-quiet')}>{amount}</span>}

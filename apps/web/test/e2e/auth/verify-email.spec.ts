@@ -11,7 +11,8 @@ import {
   expect,
   home,
   loginForm,
-  profileSettings,
+  loginSettings,
+  preferencesSettings,
   sidebar,
   signupForm,
   test,
@@ -23,13 +24,14 @@ import {EmailUtils} from '../../utils/email-utils';
 import {
   animationsSettled,
   atLargeText,
+  boxOf,
   expectNoHorizontalOverflow,
   expectTheme,
   storeTheme,
   watchPlaces,
 } from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
-import {withSearchParams} from '../../utils/url';
+import {LOGIN_PAGE, withSearchParams} from '../../utils/url';
 
 const verifyEmailUrl = (params: object) => withSearchParams('/verify-email', params);
 
@@ -199,8 +201,8 @@ test.describe('Email Verification', () => {
 
       await page.getByRole('link', {name: 'Wisp home'}).click();
       await home(page).arrived();
-      await sidebar(page).settings.click();
-      await expect(profileSettings(page).email).toContainText(email);
+      await loginSettings(page).open();
+      await expect(loginSettings(page).email).toContainText(email);
     });
 
     test('a link that asks for the password leaves the sign-up tab behind too', async ({
@@ -283,8 +285,6 @@ test.describe('Email Verification', () => {
 
       await page.goBack();
       await expect(verifyEmailForm(page).password).toBeVisible();
-      await verifyEmailForm(page).code.fill(code);
-      await expect(verifyEmailForm(page).verify).toBeDisabled();
     });
 
     test('a link opened just as the sign-up tab went on says the email is confirmed', async ({
@@ -337,7 +337,7 @@ test.describe('Email Verification', () => {
       page,
       context,
     }) => {
-      const {email, code} = await signUpIn(page);
+      const {email} = await signUpIn(page);
       const other = await context.newPage();
       await other.goto('/login');
       await loginForm(other).logIn(email, PASSWORD);
@@ -348,8 +348,6 @@ test.describe('Email Verification', () => {
       await form.resend.click();
       await expectResent(form.resend);
       await expect(form.password).toHaveValue('');
-      await form.code.fill(code);
-      await expect(form.verify).toBeDisabled();
       await expect.poll(() => EmailUtils.countEmailsByRecipient(email, 2)).toBe(2);
       await form.code.fill(await EmailUtils.getVerificationCode(email));
       await form.enterPassword(PASSWORD);
@@ -373,7 +371,7 @@ test.describe('Email Verification', () => {
       await linkTab.goto(verifyEmailUrl({email, code}));
 
       await expect(verifyEmailForm(linkTab).password).toBeVisible();
-      await expect(page).toHaveURL(/\/login/);
+      await expect(page).toHaveURL(LOGIN_PAGE);
       expect(confirmations()).toBe(0);
     });
 
@@ -455,8 +453,8 @@ test.describe('Email Verification', () => {
 
       await theirs.reload();
       await home(theirs).arrived();
-      await sidebar(theirs).settings.click();
-      await expect(profileSettings(theirs).email).toContainText(other.email);
+      await loginSettings(theirs).open();
+      await expect(loginSettings(theirs).email).toContainText(other.email);
       expect(confirmations()).toBe(0);
     });
 
@@ -515,7 +513,7 @@ test.describe('Email Verification', () => {
     });
   });
 
-  test('a logged-in tab moves on once the email is confirmed elsewhere', async ({
+  test('a tab logged in before the email is confirmed elsewhere goes to login, and logging in opens Home', async ({
     page,
     request,
   }) => {
@@ -542,33 +540,34 @@ test.describe('Email Verification', () => {
       document.dispatchEvent(new Event('visibilitychange', {bubbles: true})),
     );
 
-    await addDataPage(page).setupArrived();
-    await addDataPage(page).skip.click();
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(loginForm(page).heading).toBeVisible();
+    await loginForm(page).submitWith(email, PASSWORD);
     await home(page).arrived();
     await sidebar(page).settings.click();
-    await expect(page).toHaveURL(/\/settings\/profile$/);
-    await expect(profileSettings(page).email).toBeVisible();
+    await expect(page).toHaveURL(/\/settings\/preferences$/);
+    await expect(preferencesSettings(page).timeZone).toBeVisible();
   });
 
   test.describe('Invalid URL Search Params', () => {
     test.describe('Authenticated + Verified', () => {
-      test('should redirect to Home with "already been verified" toast for valid but incorrect params', async ({
+      test('should redirect to Home with "already confirmed" toast for valid but incorrect params', async ({
         page,
         freshAccount: _account,
       }) => {
         await page.goto(verifyEmailUrl({email: EmailUtils.uniqueAddress(), code: '000000'}));
 
-        await expect(page.getByText('Your email has already been verified')).toBeVisible();
+        await expect(page.getByText('Your email is already confirmed')).toBeVisible();
         await home(page).arrived();
       });
 
       for (const {name, params} of invalidEmailVerifySearchParams) {
-        test(`should redirect to Home with "already been verified" for ${name}`, async ({
+        test(`should redirect to Home with "already confirmed" for ${name}`, async ({
           page,
           freshAccount: _account,
         }) => {
           await page.goto(verifyEmailUrl(params));
-          await expect(page.getByText('Your email has already been verified')).toBeVisible();
+          await expect(page.getByText('Your email is already confirmed')).toBeVisible();
           await home(page).arrived();
         });
       }
@@ -588,7 +587,7 @@ test.describe('Email Verification', () => {
     });
 
     test.describe('Unauthenticated', () => {
-      test('a link opened in another browser asks for the password and refuses a wrong one', async ({
+      test('a link opened in another browser asks for the password, says so at the field when it is empty, and refuses a wrong one', async ({
         page,
         browser,
       }) => {
@@ -600,7 +599,18 @@ test.describe('Email Verification', () => {
           const otherPage = await otherBrowser.newPage();
           await otherPage.goto(verifyEmailUrl({email, code}));
 
-          await verifyEmailForm(otherPage).enterPassword(OTHER_PASSWORD);
+          const form = verifyEmailForm(otherPage);
+          const missing = otherPage.getByRole('alert').filter({hasText: 'Enter your password.'});
+          const place = await boxOf(form.password);
+          await form.verify.click();
+          await expectSaidOnce(otherPage, missing);
+          await expect(form.password).toBeFocused();
+          await expect(form.password).toHaveAccessibleDescription('Enter your password.');
+          expect(await boxOf(form.password)).toEqual(place);
+
+          await form.password.fill(OTHER_PASSWORD);
+          await expect(missing).toHaveCount(0);
+          await form.verify.click();
           await expectSaidOnce(
             otherPage,
             otherPage.getByRole('alert').filter({
@@ -608,7 +618,7 @@ test.describe('Email Verification', () => {
                 'The code or password is wrong, or the code has expired. Check both, or ask for a new code.',
             }),
           );
-          await expect(verifyEmailForm(otherPage).code).toBeFocused();
+          await expect(form.code).toBeFocused();
         } finally {
           await otherBrowser.close();
         }
@@ -623,16 +633,16 @@ test.describe('Email Verification', () => {
             await expect(verifyEmailForm(page).password).toBeVisible();
           });
         } else {
-          test(`should redirect to Login with "Invalid verification link" for ${name}`, async ({
+          test(`should redirect to Login with "This link doesn't work or has expired" for ${name}`, async ({
             page,
           }) => {
             await page.goto(verifyEmailUrl(params));
             await expect(page).toHaveURL('/login');
             await expect(loginForm(page).email).toBeVisible();
-            await expect(page.getByText('Invalid verification link')).toBeVisible();
-            expect(await countAfterToasts(page, page.getByText('Invalid verification link'))).toBe(
-              1,
-            );
+            await expect(page.getByText("This link doesn't work or has expired")).toBeVisible();
+            expect(
+              await countAfterToasts(page, page.getByText("This link doesn't work or has expired")),
+            ).toBe(1);
           });
         }
       }

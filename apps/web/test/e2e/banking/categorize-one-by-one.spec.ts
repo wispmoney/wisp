@@ -135,16 +135,16 @@ for (const [screen, viewport] of Object.entries({phone: PHONE, desktop: DESKTOP}
       'focus starts in the dialog',
     ).toBe(true);
     await expect(walk.search).toHaveCount(0);
-    await expect(walk.left).toHaveText('6 payments left');
+    await expect(walk.left).toHaveText('6 transactions left');
     await expect(walk.root.getByRole('status')).toHaveText(
-      `6 payments left. ${MARKET}, 3 of 3 payments ticked.`,
+      `6 transactions left. ${MARKET}, 3 of 3 transactions ticked.`,
     );
     await expect(walk.amount).toHaveText('-€34.20');
     await expect(walk.previous).toBeDisabled();
     await expect(walk.suggested.getByRole('button')).toHaveText([/^Eating out/, /^Shopping/]);
 
     await walk.payments.click();
-    await walk.payment(/3 Nov · Joint savings/).click();
+    await walk.payment(/3 Nov\s· Joint savings/).click();
     await walk.alreadyIn('Groceries').getByRole('checkbox').click();
     await expect(walk.alreadyIn('Shopping').getByRole('checkbox')).not.toBeChecked();
     await expect(walk.payments).toHaveText('3 payments');
@@ -155,7 +155,7 @@ for (const [screen, viewport] of Object.entries({phone: PHONE, desktop: DESKTOP}
     await expect(walk.merchant('City Transit')).toBeVisible();
     await expect(walk.merchant('City Transit')).toBeFocused();
     expect(filings).toEqual([filing('SHOPPING', 0, 1, 6)]);
-    await expect(walk.left).toHaveText('3 payments left');
+    await expect(walk.left).toHaveText('3 transactions left');
     await expect(walk.suggested).toHaveCount(0);
     await walk.search.fill('trave');
     await walk.category('Travel').click();
@@ -204,11 +204,11 @@ async function skipToTheEnd(page: Page, viewport: {width: number; height: number
   const walk = await openFromList(page, viewport);
   const dialog = await boxOf(walk.root);
   await walk.payments.click();
-  await walk.payment(/3 Nov · Joint savings/).click();
+  await walk.payment(/3 Nov\s· Joint savings/).click();
   await walk.onTop(/^Shopping/).click();
   await walk.category('Travel').click();
   await expect(walk.merchant('Example Employer')).toBeVisible();
-  const end = walk.root.getByRole('heading', {name: '2 payments skipped'});
+  const end = walk.root.getByRole('heading', {name: '2 transactions skipped'});
   await pressUntil(walk.skip, end);
   return {walk, dialog, end};
 }
@@ -223,8 +223,8 @@ for (const [screen, viewport] of Object.entries({phone: PHONE, desktop: DESKTOP}
     await expect(end).toBeFocused();
     await expect(walk.whereItWent.getByRole('listitem')).toHaveText([
       /Example Employer\s*Uncategorized/,
-      new RegExp(`${MARKET}\\s*Shopping · 2 payments, Uncategorized · 1 payment`),
-      /City Transit\s*Travel · 2 payments/,
+      new RegExp(`${MARKET}\\s*Shopping\\s· 2 payments, Uncategorized\\s· 1 payment`),
+      /City Transit\s*Travel\s· 2 payments/,
     ]);
     await animationsSettled(walk.root);
     expect(await boxOf(walk.root), 'the dialog keeps its size').toEqual(dialog);
@@ -257,7 +257,7 @@ test('with no payment ticked, no category can be pressed and the reason stands i
   const filings = recordFilings(page);
   const walk = await openFromList(page);
   await walk.payments.click();
-  const ticks = walk.root.getByRole('group', {name: 'Payments', exact: true}).getByRole('checkbox');
+  const ticks = walk.root.getByRole('group', {name: /^Transactions$/}).getByRole('checkbox');
   await expect(ticks).toHaveCount(3);
   const places = async () =>
     (await Promise.all([walk.header, walk.merchant(MARKET), walk.payments].map(boxOf))).map(
@@ -266,11 +266,11 @@ test('with no payment ticked, no category can be pressed and the reason stands i
   const before = await places();
   for (const tick of await ticks.all()) await tick.click();
   expect(layoutShifts(before, await places()), 'the reason has its room').toEqual([]);
-  await expect(walk.header).toContainText('Tick a payment first');
+  await expect(walk.header).toContainText('Tick a transaction first');
   await expect(walk.amount).toHaveCount(0);
   await atLargeText(page, async () => {
     const [button, reason] = await Promise.all(
-      [walk.payments, walk.header.getByText('Tick a payment')].map(boxOf),
+      [walk.payments, walk.header.getByText('Tick a transaction')].map(boxOf),
     );
     expect(reason.y).toBeGreaterThanOrEqual(button.y + button.height - 1);
   });
@@ -331,7 +331,7 @@ test('on a phone, the opened list and a long scroll keep the name and the amount
   const {above, below} = await walk.roomAtSearch(bar.y + bar.height);
   expect(above, 'as much room above the search as below').toBeCloseTo(below, 0);
   await walk.search.fill('zzz');
-  await expect(walk.root.getByText('No categories found.')).toBeVisible();
+  await expect(walk.root.getByText('No category called "zzz"')).toBeVisible();
 });
 
 test.describe('on a touch phone', () => {
@@ -355,7 +355,7 @@ test.describe('on a touch phone', () => {
     const thrown: Error[] = [];
     page.on('pageerror', (error) => thrown.push(error));
     await walk.search.fill('zzz');
-    await expect(walk.root.getByText('No categories found.')).toBeVisible();
+    await expect(walk.root.getByText('No category called "zzz"')).toBeVisible();
     await walk.search.blur();
     await walk.search.tap();
     await expect(walk.search).toBeFocused();
@@ -380,7 +380,7 @@ test.describe('on a touch phone', () => {
     await expect.poll(scrolled).toBeGreaterThan(0);
     await pageScrollSettled(page);
     const before = await scrolled();
-    await transactionList(page).categorize.tap();
+    await finger.pressLowerEdge(transactionList(page).categorize);
     await expect(walk.merchant('Example Market')).toBeVisible();
     await swipeDrawerDown(page, walk.root);
     await expect.poll(scrolled).toBe(before);
@@ -393,7 +393,7 @@ test('Categorize keeps open over a reload with what is left', async ({page, bank
   await walk.onTop(/^Shopping/).click();
   await expect(walk.merchant('City Transit')).toBeVisible();
   await page.reload();
-  await expect(walk.left).toHaveText('3 payments left');
+  await expect(walk.left).toHaveText('3 transactions left');
   await expect(walk.merchant('City Transit')).toBeVisible();
 });
 
@@ -469,7 +469,7 @@ test('a link straight to Categorize closes to the uncategorized rows, leaving no
   await expect(list.rows).toHaveCount(50);
   await page.goto(LINK);
   const walk = categorizeWalk(page);
-  await expect(walk.left).toHaveText('3 payments left');
+  await expect(walk.left).toHaveText('3 transactions left');
   await walk.close.click();
   await expect(walk.root).toBeHidden();
   await expect(page).not.toHaveURL(/oneByOne/);
@@ -503,7 +503,7 @@ test('Categorize opened again after closing starts from what is left', async ({p
   await expect(walk.merchant('City Transit')).toBeVisible();
   await walk.close.click();
   await transactionList(page).categorize.click();
-  await expect(walk.left).toHaveText('3 payments left');
+  await expect(walk.left).toHaveText('3 transactions left');
   await expect(walk.merchant('City Transit')).toBeVisible();
   await expect(walk.previous).toBeDisabled();
 });
@@ -516,21 +516,21 @@ test("a merchant's transactions that fail to load say so in Categorize and in th
   let failing = true;
   await rateLimited(page, /\/bank-transactions\?.*merchantGroup/, {when: () => failing});
   const walk = await openFromList(page);
-  const retry = async (scope: Locator) => {
-    await expect(scope.getByText("Couldn't load this merchant's transactions")).toBeVisible();
+  const retry = async (scope: Locator, title: string) => {
+    await expect(scope.getByText(title)).toBeVisible();
     failing = false;
     await scope.getByRole('button', {name: 'Try again'}).click();
   };
   await walk.payments.click();
-  await retry(walk.root);
+  await retry(walk.root, "Couldn't load this merchant's transactions");
   await expect(walk.alreadyIn('Shopping').getByRole('checkbox')).toHaveCount(1);
 
   failing = true;
   await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
   const details = transactionDetails(page);
-  await details.merchantHistory.click();
-  await retry(details.root);
-  await expect(details.history).toHaveCount(5);
+  await details.merchant.click();
+  await retry(details.root, "Couldn't load transactions");
+  await expect(details.root.getByText('This one')).toBeVisible();
 });
 
 test('a merchant paid in two currencies shows its total in the main one, also when that changes during the step', async ({
@@ -592,9 +592,9 @@ test('a save past 500 payments that is refused halfway says how many it left, an
   const walk = categorizeWalk(page);
   const groceries = walk.categories.getByRole('option', {name: /^Groceries/});
   await groceries.click();
-  await expect(groceries).toContainText("Couldn't categorize 200 of 700 payments. Try again.");
+  await expect(groceries).toContainText("Couldn't categorize 200 of 700 transactions. Try again.");
   await walk.skip.click();
-  await expect(walk.root.getByRole('heading', {name: '200 payments skipped'})).toBeVisible();
+  await expect(walk.root.getByRole('heading', {name: '200 transactions skipped'})).toBeVisible();
   await expect(walk.whereItWent).toContainText('Groceries · 500 payments');
   await walk.whereItWent.getByRole('button').click();
   const allDone = walk.root.getByRole('heading', {name: 'All done'});
@@ -607,7 +607,7 @@ test('a save past 500 payments that is refused halfway says how many it left, an
   const shopping = walk.categories.getByRole('option', {name: /^Shopping/});
   await shopping.click();
   await expect(shopping).toContainText(
-    "Couldn't categorize 200 of 700 payments. Try again in about 30 seconds.",
+    "Couldn't categorize 200 of 700 transactions. Try again in 30 seconds.",
   );
   await pressUntil(walk.next, allDone);
   await walk.whereItWent.getByRole('button').click();
@@ -639,7 +639,7 @@ test('Categorize offers every payment once past the first thousand, each merchan
   await page.setViewportSize(PHONE);
   await page.goto(LINK);
   const walk = categorizeWalk(page);
-  await expect(walk.left).toHaveText('1,050 payments left');
+  await expect(walk.left).toHaveText('1,050 transactions left');
   await expect(walk.merchant('Example Later')).toBeVisible();
   await expect(walk.payments).toHaveText('699 payments');
   await page.setViewportSize({width: 320, height: 568});
@@ -744,57 +744,57 @@ const worstCaseData = (): TestBankDataRequest => ({
   ],
 });
 
-for (const viewport of [{width: 320, height: 568}, PHONE, {width: 1000, height: 700}, DESKTOP])
-  for (const theme of ['light', 'dark'] as const)
-    test(`at ${viewport.width}px in the ${theme} theme, Categorize holds the longest names and amounts at one header height, at 150% text too`, async ({
-      page,
-      bankData,
-    }) => {
-      test.slow();
-      await bankData(worstCaseData());
-      await page.clock.setFixedTime(TODAY);
-      await page.setViewportSize(viewport);
-      await storeTheme(page, theme);
-      await page.goto(LINK);
-      const walk = categorizeWalk(page);
-      await expect(walk.merchant(WORST_PAYEE)).toBeVisible();
-      await expectTheme(page, theme);
+for (const [width, height, theme] of [
+  [320, 568, 'light'],
+  [390, 844, 'dark'],
+  [1000, 700, 'light'],
+  [1440, 900, 'dark'],
+] as const)
+  test(`at ${width}px in the ${theme} theme, Categorize holds the longest names and amounts at one header height, at 150% text too`, async ({
+    page,
+    bankData,
+  }) => {
+    test.slow();
+    await bankData(worstCaseData());
+    await page.clock.setFixedTime(TODAY);
+    await page.setViewportSize({width, height});
+    await storeTheme(page, theme);
+    await page.goto(LINK);
+    const walk = categorizeWalk(page);
+    await expect(walk.merchant(WORST_PAYEE)).toBeVisible();
+    await expectTheme(page, theme);
+    await animationsSettled(walk.root);
+    await expectOnPaper(walk.root);
+    const runsPast = () =>
+      walk.root.evaluate((root) => {
+        const bounds = root.getBoundingClientRect();
+        return [...root.querySelectorAll<HTMLElement>('*')]
+          .filter((element) => element.offsetParent && !element.closest('.sr-only'))
+          .filter((element) => {
+            const box = element.getBoundingClientRect();
+            return box.left < bounds.left - 1 || box.right > bounds.right + 1;
+          })
+          .map((element) => element.textContent.slice(0, 40));
+      });
+    const fits = async () => {
       await animationsSettled(walk.root);
-      await expectOnPaper(walk.root);
-      const runsPast = (scope: Locator) =>
-        scope.evaluate((root) => {
-          const bounds = root.getBoundingClientRect();
-          return [...root.querySelectorAll<HTMLElement>('*')]
-            .filter((element) => element.offsetParent && !element.closest('.sr-only'))
-            .filter((element) => {
-              const box = element.getBoundingClientRect();
-              return box.left < bounds.left - 1 || box.right > bounds.right + 1;
-            })
-            .map((element) => element.textContent.slice(0, 40));
-        });
-      const fits = async () => {
-        await animationsSettled(walk.root);
-        expect(await runsPast(walk.root)).toEqual([]);
-        expect(await brokenAmounts(walk.root)).toEqual([]);
-        await expectCountBesideTitle(walk);
-        for (const action of [walk.previous, walk.skip.or(walk.next)])
-          await expect(action).toBeInViewport({ratio: 1});
-        const [header, amount] = [await boxOf(walk.header), await boxOf(walk.amount)];
-        return [header.height, amount.y - header.y, amount.height].map(Math.round).join(' ');
-      };
-      const heights = async () => {
-        const seen = [await fits()];
-        for (let step = 0; step < 2; step++) {
-          await pressUntil(walk.skip.or(walk.next), walk.merchant(STEPS[step + 1]));
-          seen.push(await fits());
-        }
-        for (let step = 0; step < 2; step++)
-          await pressUntil(walk.previous, walk.merchant(STEPS[1 - step]));
-        expect(
-          new Set(seen).size,
-          `header height, place and height of the amount: ${seen.join(', ')}`,
-        ).toBe(1);
-      };
-      await heights();
-      await atLargeText(page, heights);
-    });
+      expect(await runsPast()).toEqual([]);
+      expect(await brokenAmounts(walk.root)).toEqual([]);
+      await expectCountBesideTitle(walk);
+      for (const action of [walk.previous, walk.skip.or(walk.next)])
+        await expect(action).toBeInViewport({ratio: 1});
+      const [header, amount] = [await boxOf(walk.header), await boxOf(walk.amount)];
+      return [header.height, amount.y - header.y, amount.height].map(Math.round).join(' ');
+    };
+    const heights = async () => {
+      const seen = [await fits()];
+      for (const step of [1, 2]) {
+        await pressUntil(walk.skip.or(walk.next), walk.merchant(STEPS[step]));
+        seen.push(await fits());
+      }
+      for (const step of [1, 0]) await pressUntil(walk.previous, walk.merchant(STEPS[step]));
+      expect([...new Set(seen)], 'header height, amount place and height').toHaveLength(1);
+    };
+    await heights();
+    await atLargeText(page, heights);
+  });

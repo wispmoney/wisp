@@ -7,7 +7,7 @@ import {
 
 import type {BankTransactionSearchParams} from '../types/bank-transaction';
 
-type BankTransactionDrillSearch = Partial<BankTransactionSearchParams>;
+type BankTransactionDrillSearch = Omit<Partial<BankTransactionSearchParams>, 'bankAccountIds'>;
 
 export function periodDrill(from: string, to: string): BankTransactionDrillSearch {
   return {date: {from, to}};

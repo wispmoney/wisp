@@ -69,7 +69,8 @@ const placesIn = (part: Locator) =>
   );
 
 const readingPlaces = (part: Locator) =>
-  part.locator('[data-chart-reading]').evaluate(async (reading) => {
+  part.evaluate(async (chart) => {
+    const reading = chart.querySelector('[data-chart-reading]')!;
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
     const startOf = (element: Element) => {
       const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -78,12 +79,12 @@ const readingPlaces = (part: Locator) =>
       const {x, y} = words.getClientRects()[0];
       return `${Math.round(x)}, ${Math.round(y)}`;
     };
-    const {x, y, width, height} = reading.getBoundingClientRect();
+    const {x, y, width} = reading.getBoundingClientRect();
     return [
-      `reading ${[x, y, width, height].map(Math.round).join()}`,
+      `reading ${[x, y, width].map(Math.round).join()}`,
       `name ${startOf(reading.querySelector('p > span')!)}`,
       ...[...reading.querySelectorAll('b')].map((amount, i) => `amount ${i}: ${startOf(amount)}`),
-      ...[...reading.querySelectorAll('a')].map((link) => `link ${startOf(link)}`),
+      ...[...chart.querySelectorAll('a')].map((link) => `link ${startOf(link)}`),
     ];
   });
 
@@ -261,20 +262,21 @@ test.describe('reading a chart', () => {
       await expect(reading).toContainText(before);
     });
 
-  for (const [text, atText] of [
-    ['usual text', atUsualText],
-    ['150% text', atLargeText],
+  for (const [text, atText, amounts] of [
+    ['usual text', atUsualText, '$1:$2'],
+    ['150% text', atLargeText, 'amount'],
   ] as const)
-    for (const [state, figures, widths] of [
-      ['Every state', 1, [300, 480]],
-      ['Twelve months, money out and in', 2, [480]],
-      ['Twenty-six weeks', 1, [480]],
-      ['A long first year with missing days', 1, [300, 480]],
+    for (const [state, widths, viewport] of [
+      ['Every state', [300, 480], 1000],
+      ['Twelve months, money out and in', [480], 1000],
+      ['Twenty-six weeks', [480], 1000],
+      ['A long first year with missing days', [300, 480], 1000],
+      ['A long first year with missing days', [240, 300], 390],
     ] as const)
-      test(`pointing along the bars moves no name, amount or link above them, at ${text}: ${state}`, async ({
+      test(`at ${viewport}px pointing along the bars moves neither the line above them nor the link under them, at ${text}: ${state}`, async ({
         page,
       }) => {
-        await page.setViewportSize({width: 1000, height: 722});
+        await page.setViewportSize({width: viewport, height: 722});
         await openCatalogue(page, {sections: ['period-bars']});
         const part = bars(page, state);
         await atText(page, async () => {
@@ -286,9 +288,11 @@ test.describe('reading a chart', () => {
             const places = new Set<string>();
             for (let bar = 0; bar < count; bar++) {
               await page.mouse.move(at((bar + 0.5) / count).x, at(0).y);
-              for (const place of await readingPlaces(part)) places.add(place);
+              for (const place of await readingPlaces(part))
+                places.add(place.replace(/^(amount \d+): \d+(, \d+)$/, amounts));
             }
-            expect([...places].sort(), `${width} px`).toHaveLength(figures + 3);
+            const parts = new Set([...places].map((place) => /^\D+(\d+:)?/.exec(place)![0]));
+            expect([...places].sort(), `${width} px`).toHaveLength(parts.size);
           }
         });
       });
@@ -424,6 +428,7 @@ test('a line is drawn for every state of its days', async ({page}) => {
     ...seen,
     lines: 1,
     carried: 1,
+    unfinished: 1,
   });
   expect(await drawn('A day alone between gaps')).toEqual({...seen, lines: 3, missing: 2});
   expect(await drawn('Balance crossing zero')).toEqual({...seen, lines: 1});
@@ -663,7 +668,7 @@ for (const width of [320, 390, 1000, 1440])
       });
   });
 
-test('Month by month lists what every bar shows, with its link, and gives the focus back', async ({
+test('Month by month lists what every bar shows from the newest, with its link, and gives the focus back', async ({
   page,
 }) => {
   await openCatalogue(page, {sections: ['period-bars']});
@@ -673,13 +678,13 @@ test('Month by month lists what every bar shows, with its link, and gives the fo
   const table = layer(page).getByRole('table', {name: 'Spending by period'});
   await expect(table.getByRole('row')).toHaveText([
     'MonthSpent',
-    'April 2026No data',
-    'May 2026€980.00',
-    'June 2026, some days missing€1,120.50',
-    'July 2026No data',
-    'August 2026€840.20',
-    'September 2026€1,200.00',
     'October 2026, so far€610.10',
+    'September 2026€1,200.00',
+    'August 2026€840.20',
+    'July 2026No data',
+    'June 2026, some days missing€1,120.50',
+    'May 2026€980.00',
+    'April 2026No data',
     'Average month€1,035.00',
   ]);
   await expect(table.getByRole('link')).toHaveCount(5);
@@ -723,7 +728,7 @@ test('counts are read with the figures beside them, and the line of steps stays 
   const axis = bars(page, 'Counts, all zero').locator('[data-chart-axis] > span');
   await expect(axis.filter({visible: true})).toHaveText(['0', '1', '2', '3']);
   await part.getByRole('button', {name: 'Week by week'}).click();
-  await expect(layer(page).getByRole('row').nth(5)).toHaveText('28 Sep1,284840860');
+  await expect(layer(page).getByRole('row').nth(2)).toHaveText('28 Sep1,284840860');
 });
 
 const TABLES = {
@@ -737,7 +742,7 @@ const TABLES = {
 
 for (const width of [320, 390, 1280])
   for (const [kind, states] of Object.entries(TABLES))
-    test(`at ${width}px a table with ${kind} has rows of one height, each name on one line inside its row, at usual and 150% text`, async ({
+    test(`at ${width}px a table with ${kind} has each name on one line inside its row, and rows of one height beside or above their figures, at usual and 150% text`, async ({
       page,
     }) => {
       await page.setViewportSize({width, height: 800});
@@ -763,26 +768,29 @@ for (const width of [320, 390, 1280])
                   const box = row.getBoundingClientRect();
                   const line = parseFloat(getComputedStyle(row).lineHeight);
                   return {
+                    size: parseFloat(getComputedStyle(row).fontSize),
                     height: Math.round(box.height),
                     isApart: cells.every(
                       (cell) => cell.left >= name.right || cell.top >= name.bottom - 1,
                     ),
                     isOnOneLine: name.height < 1.5 * line,
-                    isBeside: cells.every((cell) => cell.top < name.bottom),
-                    isInside: name.right <= box.right && name.bottom <= box.bottom,
+                    isBeside: cells.every((cell) => cell.top < name.top + name.height / 2),
+                    isInside: name.left >= box.left - 1 && name.right <= box.right,
                   };
                 }),
               );
             expect(rows.length).toBeGreaterThan(2);
-            const isBeside = width === 1280 && at === atUsualText ? true : rows[0].isBeside;
-            const whole = {
-              isBeside,
-              height: rows[0].height,
-              isApart: true,
-              isOnOneLine: true,
-              isInside: true,
-            };
-            expect(rows).toEqual(rows.map(() => whole));
+            const usual = {320: 13.872, 390: 15.36, 1280: 12.8}[width]!;
+            expect(rows[0].size).toBeCloseTo(at === atUsualText ? usual : 1.5 * usual, 1);
+            const heights = [true, false].map(
+              (beside) =>
+                new Set(rows.flatMap((row) => (row.isBeside === beside ? [row.height] : []))),
+            );
+            const above = width === 1280 && at === atUsualText ? 0 : 1;
+            expect(heights[0].size).toBeLessThanOrEqual(1);
+            expect(heights[1].size).toBeLessThanOrEqual(above);
+            const whole = {isApart: true, isOnOneLine: true, isInside: true};
+            expect(rows).toEqual(rows.map((row) => ({...row, size: rows[0].size, ...whole})));
           });
         await page.keyboard.press('Escape');
         await expect(layer(page)).toHaveCount(0);

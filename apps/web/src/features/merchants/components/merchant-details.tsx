@@ -1,7 +1,7 @@
 import {useQuery} from '@tanstack/react-query';
 import {MERCHANT_ERROR_COPY, type MerchantGroup} from '@wisp/contracts';
 import {FileQuestion} from 'lucide-react';
-import type {ComponentProps, MouseEvent} from 'react';
+import {type ComponentProps, type RefObject, useLayoutEffect, useRef, useState} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {Figure} from '@/components/core/figure';
@@ -23,55 +23,65 @@ import {
 } from '@/features/reporting-currency/api/use-reporting-currency';
 import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
 import type {PageLink} from '@/hooks/use-opener';
+import {withoutIbans} from '@/utils/account-numbers';
 import {errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
+import {DOT} from '@/utils/dotted';
 import {longestOf} from '@/utils/figure-text';
 import {formatMoney} from '@/utils/money';
+import {opensNewTab} from '@/utils/opens-new-tab';
+import {roomToStay} from '@/utils/page-scroller';
+import {scrollerOf} from '@/utils/scroller-of';
 
 import {merchantQueryOptions} from '../api/use-get-merchant';
 import {useGetMerchantTransactions} from '../api/use-get-merchant-transactions';
-import {type MerchantPeriodsRead, useMerchantPeriods} from '../hooks/use-merchant-periods';
-import {useLeaveMerchant, useMerchantPlace} from '../hooks/use-merchant-place';
-import {FIRST_FACTS, merchantFacts, merchantTotal, statementNames} from '../utils/merchant-facts';
-import {countLabel} from '../utils/merchant-format';
+import {
+  type MerchantPeriodsRead,
+  type MerchantPlace,
+  useMerchantPeriods,
+} from '../hooks/use-merchant-periods';
+import {firstFacts, merchantFacts, merchantTotal, statementNames} from '../utils/merchant-facts';
 import type {MerchantInterval} from '../utils/merchant-periods';
 import {MerchantOverTime, MerchantPeriodsTable, OverTimeBones} from './merchant-over-time';
 
-export type MerchantDetailsProps = {
+type MerchantDetailsProps = {
   id: string;
-  isTable?: boolean;
-  onTable?: (interval: MerchantInterval) => void;
-  currentTransactionId?: string;
-  onPressTransaction?: (id: string, event: MouseEvent) => void;
+  table: MerchantInterval | undefined;
+  onTable: (interval: MerchantInterval) => void;
+  returned: MerchantPlace | undefined;
+  placeRef: RefObject<MerchantPlace | undefined>;
+  currentTransactionId: string | undefined;
+  onOpenTransaction: (id: string) => void;
 };
 
 export function MerchantDetails({
   id,
-  isTable = false,
+  table,
   onTable,
+  returned,
+  placeRef,
   currentTransactionId,
-  onPressTransaction,
+  onOpenTransaction,
 }: MerchantDetailsProps) {
   const query = useQuery(merchantQueryOptions(id));
   const failure = useHeldFailure(query);
   const accepted = useFiguresCurrencyAccepted();
   const merchant = query.data && accepted(query.data.baseCurrency) ? query.data : undefined;
-  const place = useMerchantPlace(onPressTransaction ? undefined : id);
-  const periods = useMerchantPeriods(id, merchant, place);
-  const payments = usePanelPayments(useGetMerchantTransactions(id), place?.listed);
+  const periods = useMerchantPeriods(id, merchant, returned);
+  const payments = usePanelPayments(useGetMerchantTransactions(id), returned?.listed);
   const main = useKnownCurrency();
-  const {root, leave} = useLeaveMerchant(
-    {
-      id,
-      listed: Math.max(FIRST_PANEL_ROWS, payments.listed.length),
-      interval: periods.interval,
-      picked: periods.pickedStart,
-    },
-    place,
-    merchant !== undefined &&
-      (payments.listed.length > 0 || payments.failure !== undefined) &&
-      (!periods.isShown || periods.bars !== undefined || periods.failure !== undefined),
-  );
+  const root = useRef<HTMLDivElement>(null);
+  const {interval, pickedStart: picked} = periods;
+  const listed = Math.max(FIRST_PANEL_ROWS, payments.listed.length);
+  useLayoutEffect(() => {
+    placeRef.current = {listed, interval, picked, table};
+  }, [placeRef, listed, interval, picked, table]);
+
+  const [minHeight, setMinHeight] = useState<number>();
+  const change = (interval: MerchantInterval) => {
+    setMinHeight(roomToStay(root.current, scrollerOf(root.current!)));
+    periods.change(interval);
+  };
 
   if (failure) return <MerchantUnavailable failure={failure} />;
   if (!merchant)
@@ -88,15 +98,11 @@ export function MerchantDetails({
   const facts = merchantFacts(merchant);
   const names = statementNames(merchant);
   return (
-    <StepMovement step={isTable ? 'table' : 'details'} place={isTable ? 1 : 0}>
-      {isTable ? (
+    <StepMovement step={table ? 'table' : 'details'} place={table ? 1 : 0}>
+      {table ? (
         <MerchantPeriodsTable merchant={merchant} periods={periods} />
       ) : (
-        <div
-          ref={root}
-          className='flex flex-col'
-          onClickCapture={onPressTransaction ? undefined : leave}
-        >
+        <div ref={root} className='flex flex-col' style={{minHeight}}>
           <MerchantTotal merchant={merchant} read={periods.read} />
           {facts.length > 0 && (
             <PropertyGroup data-facts=''>
@@ -114,21 +120,25 @@ export function MerchantDetails({
           {periods.isShown && (
             <MerchantOverTime
               merchant={merchant}
-              periods={periods}
-              onTable={onTable && (() => onTable(periods.interval))}
+              periods={{...periods, change}}
+              onTable={() => onTable(periods.interval)}
             />
           )}
           <PanelPayments
             title='Transactions'
             noun='transactions'
-            label={`Transactions with ${merchant.name}`}
+            label={`Transactions with ${withoutIbans(merchant.name)}`}
             count={merchant.count}
             main={main}
             payments={payments}
             currentId={currentTransactionId}
             linkToAll={linkTo()}
             linkTo={linkTo}
-            onPress={onPressTransaction}
+            onPress={(transactionId, event) => {
+              if (opensNewTab(event)) return;
+              event.preventDefault();
+              onOpenTransaction(transactionId);
+            }}
           />
         </div>
       )}
@@ -160,7 +170,7 @@ function MerchantTotal({
   return (
     <SteadyIdentity
       mark={<MerchantMark merchant={merchant} size='identity' />}
-      title={merchant.name}
+      title={withoutIbans(merchant.name)}
       wholeTitle
       amount={
         <Figure size='figure' longest={longest} className={isIncome ? 'text-positive' : 'text-ink'}>
@@ -169,10 +179,10 @@ function MerchantTotal({
       }
     >
       <HoldRoom as='text' room={[total.caption]}>
-        {read ? `${read.verb} · ${read.name}` : total.caption}
+        {read ? `${read.verb}${DOT}${read.name}` : total.caption}
       </HoldRoom>
       <HoldRoom as='text' room={[total.scope]}>
-        {read ? 'All accounts' : total.scope}
+        {read ? 'All accounts and categories' : total.scope}
       </HoldRoom>
     </SteadyIdentity>
   );
@@ -180,7 +190,7 @@ function MerchantTotal({
 
 function StatementNames({names}: {names: ReturnType<typeof statementNames>}) {
   return (
-    <Fold title={`${names.length} names on your statements`}>
+    <Fold name='statement names' title={`${names.length} names on your statements`}>
       <ul aria-label='Names on your statements' className='pb-2.5'>
         {names.map(({key, name, count, lastDate, amount, isIncome}) => (
           <li key={key}>
@@ -189,8 +199,8 @@ function StatementNames({names}: {names: ReturnType<typeof statementNames>}) {
                 <>
                   <span className='text-ink'>{name}</span>
                   <span className='block text-detail'>
-                    {countLabel(count, 'payment')}
-                    {lastDate && ` · last ${formatBankTransactionCompactDate(lastDate)}`}
+                    {count}
+                    {lastDate && `${DOT}last ${formatBankTransactionCompactDate(lastDate)}`}
                   </span>
                 </>
               }
@@ -227,7 +237,7 @@ function MerchantBones(chart: ComponentProps<typeof OverTimeBones>) {
       <div aria-hidden>
         <SteadyIdentityBones />
         <PropertyGroup>
-          {Object.entries(FIRST_FACTS).map(([label, longest]) => (
+          {Object.entries(firstFacts()).map(([label, longest]) => (
             <SteadyPropertyRow
               key={label}
               loading

@@ -4,18 +4,29 @@ import {
   Outlet,
   type ParsedLocation,
   createRootRouteWithContext,
+  redirect,
   useMatch,
 } from '@tanstack/react-router';
 import {TanStackRouterDevtools} from '@tanstack/router-devtools';
+import {Suspense} from 'react';
 
+import {DetailsPlaceProvider} from '@/components/shared/details-place';
 import {BrokenApp} from '@/components/shared/layout/broken-page';
+import {PageMovement} from '@/components/shared/layout/page-movement';
+import {PageStepContext} from '@/components/shared/layout/page-step-context';
 import {PhoneFrameProvider} from '@/components/shared/layout/phone-frame';
 import {AppShell} from '@/components/shell/app-shell';
+import {preloadDetails} from '@/components/shell/details/details-code';
+import {DetailsHost} from '@/components/shell/details/details-host';
+import {PageLandings} from '@/components/shell/page-landings';
+import {QuickSearchProvider} from '@/components/shell/quick-search-provider';
 import {SettingsReturnFocus} from '@/components/shell/settings-return-focus';
-import {TooltipProvider} from '@/components/ui/tooltip';
 import {AddDataDrop, AddDataProvider} from '@/features/add-data/components/add-data-provider';
 import {DeviceAlerts} from '@/features/notifications/components/device-alerts';
 import {reportingCurrencyQueryOptions} from '@/features/reporting-currency/api/use-reporting-currency';
+import {isWide} from '@/hooks/use-is-wide';
+import {usePageStep} from '@/hooks/use-page-step';
+import {detailsIn, detailsSearchSchema, mayMove} from '@/utils/details-address';
 import {appHead} from '@/utils/page-title';
 
 export const Route = createRootRouteWithContext<{
@@ -26,7 +37,20 @@ export const Route = createRootRouteWithContext<{
   component: Root,
   errorComponent: BrokenApp,
   head: appHead,
-  beforeLoad: ({location}) => ({entry: location.state}),
+  validateSearch: detailsSearchSchema,
+  beforeLoad: async ({location, context}) => {
+    const {pathname, search, state} = location;
+    if (mayMove(search)) {
+      const place = await import('@/utils/place-for-details').then(
+        ({placeForDetails}) => placeForDetails({pathname, search, state}, isWide()),
+        () => undefined,
+      );
+      if (place) throw redirect({...place, replace: true});
+    }
+    const details = context.isAuthenticated && detailsIn(pathname, search);
+    if (details) await preloadDetails(details.kind);
+    return {entry: state};
+  },
 });
 
 function EarlyReads() {
@@ -39,10 +63,14 @@ function Root() {
   const isAddingData = useMatch({from: '/add-data', shouldThrow: false}) !== undefined;
   const isConfirmingEmail = useMatch({from: '/verify-email', shouldThrow: false}) !== undefined;
 
-  if (!isAuthenticated || !isEmailVerified || isConfirmingEmail) {
+  const isInApp = isAuthenticated && isEmailVerified && !isConfirmingEmail;
+  const pageStep = usePageStep(isInApp);
+
+  if (!isInApp) {
     return (
       <>
         <HeadContent />
+        <PageLandings />
         <main>
           <Outlet />
         </main>
@@ -52,26 +80,36 @@ function Root() {
   }
 
   return (
-    <TooltipProvider delayDuration={0}>
+    <PageStepContext value={pageStep}>
       <HeadContent />
+      <PageLandings />
       <EarlyReads />
       <AddDataProvider>
-        {isAddingData ? (
-          <AddDataDrop />
-        ) : (
-          <PhoneFrameProvider>
-            <AppShell>
-              <div data-testid='page-content' className='relative min-w-0'>
-                <AddDataDrop />
-                <Outlet />
-              </div>
-            </AppShell>
-          </PhoneFrameProvider>
-        )}
+        <DetailsPlaceProvider>
+          {isAddingData ? (
+            <AddDataDrop />
+          ) : (
+            <QuickSearchProvider>
+              <PhoneFrameProvider>
+                <AppShell>
+                  <div data-testid='page-content' className='relative min-w-0'>
+                    <AddDataDrop />
+                    <PageMovement>
+                      <Outlet />
+                    </PageMovement>
+                  </div>
+                </AppShell>
+              </PhoneFrameProvider>
+            </QuickSearchProvider>
+          )}
+          <Suspense>
+            <DetailsHost />
+          </Suspense>
+        </DetailsPlaceProvider>
         <DeviceAlerts />
         <SettingsReturnFocus />
         {import.meta.env.DEV && <TanStackRouterDevtools position='bottom-right' />}
       </AddDataProvider>
-    </TooltipProvider>
+    </PageStepContext>
   );
 }

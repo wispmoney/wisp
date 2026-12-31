@@ -43,6 +43,7 @@ import {
   paymentChart,
   row,
   section,
+  viewTab,
 } from '../../utils/upcoming';
 
 test.use({
@@ -219,7 +220,9 @@ for (const {width, visits, wait, title, search = ''} of [
         .last();
       try {
         await page.goto(`/upcoming${search}`);
-        await expect(page.getByRole('status', {name: 'Loading recurring payments'})).toBeVisible();
+        await expect(
+          page.getByRole('status', {name: 'Loading your bills and income'}),
+        ).toBeVisible();
         await page.evaluate(async (ms) => {
           await document.fonts.ready;
           await new Promise((resolve) => setTimeout(resolve, ms));
@@ -250,12 +253,14 @@ for (const width of [320, 390, 1000])
       const top = async () => (await boxOf(calendar(page))).y;
       let waiting;
       try {
-        await expect(page.getByRole('status', {name: 'Loading recurring payments'})).toBeVisible();
+        await expect(
+          page.getByRole('status', {name: 'Loading your bills and income'}),
+        ).toBeVisible();
         waiting = await top();
       } finally {
         release();
       }
-      await expect(figureOf(page)).toContainText('10 payments in the next 30 days');
+      await expect(figureOf(page)).toContainText('10 expected in the next 30 days');
       expect(await top()).toBeCloseTo(waiting, 0);
       await page.getByRole('tab', {name: 'Bills'}).click();
       await expect(figureOf(page)).toContainText('1 bill in the next 30 days');
@@ -392,7 +397,8 @@ for (const {width, at} of [
     const release = await holdRequests(page, LISTS);
     await page.goto('/upcoming');
     await at(page, async () => {
-      await expect(page.getByRole('status', {name: 'Loading recurring payments'})).toBeVisible();
+      await expect(page.getByRole('status', {name: 'Loading your bills and income'})).toBeVisible();
+      await expect(figureOf(page).locator('[class*=bg-bone]')).toHaveCount(2);
       await page.evaluate(() => document.fonts.ready);
       const before = (await boxOf(calendar(page))).y;
       release();
@@ -439,7 +445,7 @@ test('the line beside the calendar runs down the whole calendar, whatever the li
   await page.goto('/upcoming');
   await expect(section(page, 'Late')).toBeVisible();
   await page.reload();
-  const side = page.getByRole('complementary', {name: 'Coming up'}).locator('..');
+  const side = page.getByRole('complementary', {name: 'Upcoming'}).locator('..');
   for (const day of ['2026-10-20', '2026-09-24']) {
     await calendarDay(page, day).click();
     await expect(page).toHaveURL(new RegExp(`day=${day}`));
@@ -448,11 +454,39 @@ test('the line beside the calendar runs down the whole calendar, whatever the li
   }
 });
 
-test('a failed read of the lists alone says so in All recurring', async ({page}) => {
+test('on a phone, a failed read of the lists alone says so in All recurring, under its marked tab', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 390, height: 900});
   await mockRecurringPage(page, recurringLists([PHONE]));
   await errorReply(page, LISTS, {status: 429});
   await page.goto('/upcoming?view=all');
-  await expect(allRecurring(page).getByText("Couldn't load recurring payments")).toBeVisible();
+  const all = allRecurring(page);
+  await expect(all.getByText("Couldn't load your bills and income")).toBeVisible();
+  const mark = all.locator('[data-tab-pill]');
+  for (const name of ['All', 'Hidden'] as const) {
+    await viewTab(page, name).click();
+    await expect(viewTab(page, name)).toHaveAttribute('aria-selected', 'true');
+    await animationsSettled(all);
+    expect(layoutShifts(await boxOf(viewTab(page, name)), await boxOf(mark))).toEqual([]);
+  }
+});
+
+test('beside the list, a failed read of the lists is said once by the page, and Try again brings the page and All recurring', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await mockRecurringPage(page, recurringLists([PHONE]));
+  let fails = true;
+  await errorReply(page, LISTS, {status: 429, when: () => fails});
+  await page.goto('/upcoming?view=all');
+  await expect(page.getByText("Couldn't load your bills and income")).toHaveCount(1);
+  await expect(allRecurring(page)).toHaveCount(0);
+  fails = false;
+  await page.getByRole('button', {name: 'Try again'}).click();
+  await expect(calendar(page)).toBeVisible();
+  await expect(allRecurring(page).getByText('Example Phone')).toBeVisible();
+  await expect(page.locator(':focus')).toBeVisible();
 });
 
 async function amountTop(line: Locator, amount: string) {

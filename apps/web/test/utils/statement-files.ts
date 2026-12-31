@@ -1,5 +1,10 @@
 import {type APIRequestContext, type Page, type Request, expect} from '@playwright/test';
-import type {BankImportList, BankImportSummary} from '@wisp/contracts';
+import type {
+  BankConnection,
+  BankImportList,
+  BankImportSummary,
+  UpdateBankAccountRequest,
+} from '@wisp/contracts';
 import {addDays, format} from 'date-fns';
 
 import {API_URL, APP_ORIGIN_HEADERS} from '../fixtures';
@@ -7,8 +12,17 @@ import {fulfillJson} from './api-mocks';
 
 export const EXAMPLE_IBAN = 'NL91ABNA0417164300';
 export const OTHER_IBAN = 'DE89370400440532013000';
+export const THIRD_IBAN = 'FR1420041010050500013M02606';
 
-export type StatementEntry = {
+const AMSTERDAM_YEAR = new Intl.DateTimeFormat('en', {
+  year: 'numeric',
+  timeZone: 'Europe/Amsterdam',
+});
+
+export const withAmsterdamYear = (words: string, year: number) =>
+  AMSTERDAM_YEAR.format(new Date()) === `${year}` ? words : `${words} ${year}`;
+
+type StatementEntry = {
   amount: string;
   day: string;
   info: string;
@@ -216,4 +230,33 @@ export async function watchImportPosts(page: Page) {
       await route.fallback();
     });
   return sent;
+}
+
+export async function nameNewAccounts(request: APIRequestContext, names: string[]) {
+  const connections = await request.get(`${API_URL}/bank-connections`);
+  const banks = (await connections.json()) as BankConnection[];
+  const unnamed = banks.flatMap(({id, bankAccounts}) =>
+    bankAccounts.filter(({alias}) => !alias).map((account) => ({id, account})),
+  );
+  for (const [i, {id, account}] of unnamed.entries())
+    await expect(
+      await request.patch(`${API_URL}/bank-connections/${id}/accounts/${account.id}`, {
+        data: {alias: names[i]} satisfies UpdateBankAccountRequest,
+        headers: APP_ORIGIN_HEADERS,
+      }),
+    ).toBeOK();
+  return unnamed.map(({account}) => account.id);
+}
+
+export async function nameBank(request: APIRequestContext, accountId: string, bankName: string) {
+  const connections = await request.get(`${API_URL}/bank-connections`);
+  const owner = ((await connections.json()) as BankConnection[]).find(({bankAccounts}) =>
+    bankAccounts.some(({id}) => id === accountId),
+  );
+  await expect(
+    await request.patch(`${API_URL}/bank-connections/${owner?.id}/accounts/${accountId}`, {
+      data: {bankName} satisfies UpdateBankAccountRequest,
+      headers: APP_ORIGIN_HEADERS,
+    }),
+  ).toBeOK();
 }

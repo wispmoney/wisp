@@ -21,6 +21,24 @@ export const paid = (
   categorySource: 'AI',
 });
 
+const IBAN = 'NL91ABNA0417164300';
+export const withIban = (text: string) => `${text} ${IBAN}`;
+
+export const withIbans = (data: TestBankDataRequest): TestBankDataRequest => ({
+  ...data,
+  accounts: data.accounts.map((account) => ({
+    ...account,
+    alias: withIban(account.alias ?? 'Example account'),
+    transactions: account.transactions?.map((row) => ({
+      ...row,
+      description: withIban(row.description ?? 'Example payment'),
+      counterpartyName: withIban(row.counterpartyName ?? 'Example payee'),
+      bankTransactionDescription: withIban('Example transfer'),
+      referenceNumber: withIban('Example reference'),
+    })),
+  })),
+});
+
 export const toCategorize = (bookingDate: string, amount: string, counterpartyName: string) => ({
   ...paid(bookingDate, amount, counterpartyName, 'NEEDS_REVIEW'),
 });

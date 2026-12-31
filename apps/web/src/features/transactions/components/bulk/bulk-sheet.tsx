@@ -2,13 +2,13 @@ import type {BankTransactionBulkCategoryPreview} from '@wisp/contracts';
 import {useEffect, useRef} from 'react';
 
 import {Layer} from '@/components/core/layer';
-import {CommitButton} from '@/components/shared/commit-button';
+import {CommitUnderFailure} from '@/components/shared/commit-button';
 
 import {useBulkCategoryPreview} from '../../api/use-bulk-category-preview';
 import type {BulkSave} from '../../hooks/use-bulk-edit';
 import type {BulkEdit} from '../../utils/bulk-edits';
-import {correctionFailure} from '../../utils/details';
-import {countLabel} from '../../utils/lines';
+import {correctionInPlace} from '../../utils/details';
+import {transactionCount} from '../../utils/lines';
 import {CategoryStep} from '../details/category-step';
 import {type BulkDraft, type BulkStep, similarToChange} from './bulk-draft';
 import {BulkReviewStep} from './review-step';
@@ -27,7 +27,7 @@ function pending(
   preview: BankTransactionBulkCategoryPreview | undefined,
 ): {label: string; edit: BulkEdit} | null {
   const {selection, selected, step, category, tag, leaveOut} = draft;
-  const count = countLabel(selected);
+  const count = transactionCount(selected);
   const picked = preview?.selected ?? selected;
   const similar = similarToChange(draft, preview).length;
   switch (step) {
@@ -35,7 +35,7 @@ function pending(
       return null;
     case 'review':
       return {
-        label: `Update ${countLabel(picked + similar)}`,
+        label: `Update ${transactionCount(picked + similar)}`,
         edit: {
           kind: 'category',
           selection,
@@ -90,7 +90,6 @@ export function BulkSheet({
     onChange(next);
   };
   const next = pending(draft, preview.data);
-  const isRetry = phase === 'failed' || phase === 'unreachable';
   const busy = phase === 'saving' || phase === 'checking';
 
   const body = () => {
@@ -129,6 +128,7 @@ export function BulkSheet({
     <Layer
       open={open}
       above
+      fillsPhone={step !== 'totals'}
       title={TITLES[step]}
       opener={opener}
       onClose={onClose}
@@ -137,7 +137,7 @@ export function BulkSheet({
         step !== 'category' && (
           <>
             {step === 'tags' && <TaggedNote draft={draft} />}
-            <CommitButton
+            <CommitUnderFailure
               action={phase === 'unreachable' ? 'check' : 'save'}
               busy={busy}
               busyLabel={phase === 'checking' ? 'Checking…' : 'Saving…'}
@@ -146,13 +146,12 @@ export function BulkSheet({
                 (selected === 0 && !isLocked) ||
                 (step === 'review' && preview.isPending && !isLocked)
               }
-              failure={correctionFailure(phase)}
+              failure={correctionInPlace(phase)}
+              again={phase === 'unreachable' ? 'Check again' : undefined}
               onClick={() => (phase === 'unreachable' ? save.check() : onSave(next!.edit))}
             >
-              {phase === 'unreachable' && "Couldn't confirm · Check again"}
-              {phase === 'failed' && "Couldn't save · Try again"}
-              {!isRetry && (next?.label ?? 'Choose a tag')}
-            </CommitButton>
+              {next?.label ?? 'Choose a tag'}
+            </CommitUnderFailure>
           </>
         )
       }

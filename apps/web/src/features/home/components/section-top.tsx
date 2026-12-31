@@ -11,9 +11,10 @@ export type SectionTopProps = Heading & {
   part: HomeSectionKey;
   action?: ReactNode;
   headingRoom?: Heading[];
+  stands?: boolean;
 };
 
-export function SectionTop({part, title, note, action, headingRoom = []}: SectionTopProps) {
+export function SectionTop({part, title, note, action, headingRoom = [], stands}: SectionTopProps) {
   return (
     <HoldRoom
       room={headingRoom.map((heading, index) => (
@@ -21,7 +22,7 @@ export function SectionTop({part, title, note, action, headingRoom = []}: Sectio
       ))}
     >
       <div className='grid h-full content-start'>
-        <SectionHeading title={title} note={note} action={action} />
+        <SectionHeading title={title} note={note} action={action} stands={stands} />
       </div>
     </HoldRoom>
   );

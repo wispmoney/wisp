@@ -15,13 +15,41 @@ const POINTS = [
   ["Where it's stored", 'In the EU.'],
   [
     'What an AI service does',
-    "It sorts transactions into categories, partly in the United States. Email addresses, IBANs and card numbers are removed first, but a name in a payment's text is sent with it. The service doesn't train its models on your data. You can turn categorizing off in Settings. Finding merchants and reading unknown files still use AI.",
+    <>
+      <p>
+        It sorts transactions into categories, partly in the United States. Email addresses, IBANs
+        and card numbers are removed first, but a name in a payment&apos;s text is sent with it. The
+        service doesn&apos;t train its models on your data. You can turn categorizing off in{' '}
+        <SettingsLink to='/settings/preferences'>Preferences</SettingsLink>.
+      </p>
+      <p className='mt-2'>
+        Finding merchants and reading unknown files still use AI. For a merchant it gets no amounts
+        or dates. From a file it gets the column headings and a few rows with the contents masked.
+      </p>
+    </>,
   ],
   [
     'How to take it or delete it',
-    'You can export your data and delete your account yourself in Settings. Backups are deleted within 45 days.',
+    <>
+      You can export your data and delete your account yourself in{' '}
+      <SettingsLink to='/settings/data'>Settings</SettingsLink>. Backups are deleted within 45 days.
+    </>,
   ],
 ] as const;
+
+function SettingsLink({
+  to,
+  children,
+}: {
+  to: '/settings/preferences' | '/settings/data';
+  children: string;
+}) {
+  return (
+    <InlineLink to={to} target='_blank'>
+      {children}
+    </InlineLink>
+  );
+}
 
 export function YourData({
   onOpen,
@@ -48,7 +76,7 @@ export function YourData({
         </Button>,
       )}
       <Layer open={open} title={TITLE} opener={() => opener.current} onClose={() => setOpen(false)}>
-        <dl className='divide-y divide-rule font-text text-copy text-balance text-ink-soft [&_dd]:mt-1 [&_dt]:text-nav-title [&_dt]:text-ink [&>div]:py-3.25'>
+        <dl className='divide-y divide-rule font-text text-copy text-pretty text-ink-soft [&_dd]:mt-1 [&_dt]:text-nav-title [&_dt]:text-balance [&_dt]:text-ink [&>div]:py-3.25'>
           {POINTS.map(([title, text]) => (
             <div key={title}>
               <dt>{title}</dt>
@@ -70,7 +98,7 @@ export function YourData({
             </dd>
           </div>
         </dl>
-        <p className='border-t border-rule py-3.25 font-text text-copy text-ink-soft'>
+        <p className='border-t border-rule pt-3.25 font-text text-copy text-ink-soft'>
           Questions? Write to{' '}
           <InlineAnchor href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</InlineAnchor>.
         </p>

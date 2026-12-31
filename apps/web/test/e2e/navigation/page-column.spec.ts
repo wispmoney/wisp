@@ -5,6 +5,7 @@ import {HOME_NOW, cashFlowBankData} from '../../data/home-bank-data.data';
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
 import {accountsPage, addDataPage, expect, home as homeParts, sidebar, test} from '../../fixtures';
 import {
+  UNDER_THE_LID,
   atLargeText,
   atUsualText,
   boxOf,
@@ -12,7 +13,7 @@ import {
   layoutShifts,
   pageColumn,
   pageScroller,
-  pastTheCover,
+  wheelPage,
 } from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
 
@@ -28,7 +29,7 @@ test.skip(({browserName}) => browserName !== 'chromium', 'Only Chromium shows th
 const scrolls = (page: Page) =>
   pageScroller(page).evaluate((scroller) => scroller.scrollHeight > scroller.clientHeight);
 
-// Radix: an open menu or dialog hides the page from the accessibility tree.
+// Base UI: an open menu or dialog hides the page from the accessibility tree.
 const column = async (page: Page) => {
   const shellX = (await boxOf(pageColumn(page))).x;
   const content = await boxOf(
@@ -80,9 +81,11 @@ for (const width of [1440, 1280]) {
     await addHistory(page, bankData);
 
     await page.goto('/transactions');
+    await expect(page.getByRole('main').getByRole('listitem').first()).toBeVisible();
     await expectLoaded(page);
     expect(await scrolls(page)).toBe(true);
     const {shellX} = await column(page);
+    const {x, y} = await title(page);
 
     await page
       .getByRole('navigation', {name: 'Primary'})
@@ -94,8 +97,7 @@ for (const width of [1440, 1280]) {
     expect(await scrolls(page)).toBe(false);
     const accounts = await column(page);
     expect(accounts).toMatchObject({shellX});
-    const connections = await title(page);
-    expect(connections).toMatchObject({x: accounts.contentX + 24, y: accounts.top});
+    expect(await title(page)).toMatchObject({x, y});
 
     await sidebar(page).addData.click();
     await expect(addDataPage(page).start).toBeFocused();
@@ -187,7 +189,7 @@ for (const {width, left, column, firstOnHome, sides} of [
     await page.goto('/transactions');
     const heading = page.getByRole('heading', {name: 'Transactions', level: 1});
     await expect(heading).toBeVisible();
-    const line = await boxOf(heading.locator('xpath=..'));
+    const line = await boxOf(heading.locator('xpath=ancestor::header'));
     expect(line.y).toBe(firstRow.y);
     expect(await sideTops()).toEqual(homeSides);
     for (const box of [spending, line]) {
@@ -215,7 +217,7 @@ test('going offline on a 320px phone keeps the height of the bar over a category
 });
 
 for (const width of [390, 720, 999])
-  test(`at ${width}px, the offline line starts where the page's title starts`, async ({
+  test(`at ${width}px, the offline line starts where the page's title row starts`, async ({
     page,
     bankData,
   }) => {
@@ -223,15 +225,22 @@ for (const width of [390, 720, 999])
     await page.setViewportSize({width, height: 844});
     await addHistory(page, bankData);
     const starts: Record<string, number> = {};
-    for (const path of ['/transactions', '/trends', '/upcoming', '/accounts', '/help']) {
+    const title = page.getByRole('heading', {level: 1}).filter({visible: true});
+    const back = page.getByRole('link', {name: 'Back to Home'});
+    for (const [path, first] of [
+      ['/transactions', title],
+      ['/trends', title],
+      ['/upcoming', title],
+      ['/accounts', back],
+      ['/help', title],
+    ] as const) {
       await page.goto(path);
-      const title = page.getByRole('heading', {level: 1}).filter({visible: true});
       await expect(title).toBeVisible();
       await expectLoaded(page);
       await page.context().setOffline(true);
       const icon = page.locator('main [data-state-line] svg').filter({visible: true});
       await expect(icon).toBeVisible();
-      starts[path] = Math.round((await boxOf(icon)).x - (await boxOf(title)).x);
+      starts[path] = Math.round((await boxOf(icon)).x - (await boxOf(first)).x);
       await page.context().setOffline(false);
     }
     expect(
@@ -242,27 +251,27 @@ for (const width of [390, 720, 999])
 
 const switchPlace = async (
   page: Page,
-  [path, tabs, button]: readonly [path: string, tabs: string, button: string],
+  [path, tabs]: readonly [path: string, tabs: string],
   atSize: typeof atUsualText,
 ) => {
   await page.goto(path);
   const list = page.getByRole('tablist', {name: tabs, exact: true});
   await expect(list).toBeVisible();
   await expectLoaded(page);
-  const place = {top: 0, underButtons: 0};
+  const place = {top: 0, underTitleRow: 0};
   await atSize(page, async () => {
-    const {y, height} = await boxOf(page.getByRole('button', {name: button, exact: true}));
+    const {y, height} = await boxOf(page.locator('[data-title-line]').filter({visible: true}));
     place.top = (await boxOf(list)).y;
-    place.underButtons = place.top - y - height;
+    place.underTitleRow = place.top - y - height;
   });
   return place;
 };
 
 for (const [width, text, atSize, held] of [
-  [320, 'usual', atUsualText, 'underButtons'],
+  [320, 'usual', atUsualText, 'underTitleRow'],
   [390, 'usual', atUsualText, 'top'],
   [768, 'usual', atUsualText, 'top'],
-  [390, 'large', atLargeText, 'top'],
+  [390, 'large', atLargeText, 'underTitleRow'],
 ] as const)
   test(`at ${width}px with ${text} text, the switch has one place under the title on Trends and on Upcoming`, async ({
     page,
@@ -271,8 +280,8 @@ for (const [width, text, atSize, held] of [
     await page.setViewportSize({width, height: 844});
     await page.clock.setFixedTime(HOME_NOW);
     await bankData(billsBankData());
-    const trends = await switchPlace(page, ['/trends', 'Show', 'Accounts, all'], atSize);
-    const upcoming = await switchPlace(page, ['/upcoming', 'Kind', 'All recurring'], atSize);
+    const trends = await switchPlace(page, ['/trends', 'Show'], atSize);
+    const upcoming = await switchPlace(page, ['/upcoming', 'Kind'], atSize);
     expect(layoutShifts(trends[held], upcoming[held])).toEqual([]);
   });
 
@@ -306,7 +315,21 @@ test('starts the title at the same place on Transactions, Upcoming and Trends, l
     });
 });
 
-test('keeps the title row of Accounts at the top while the page scrolls, with a hairline under it, the label of the section under it pinned below it, and the total once its figure scrolls under', async ({
+test('on a phone, the title and the switch of Trends cover the top edge of a scrolled page', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 500});
+  await page.clock.setFixedTime(HOME_NOW);
+  await bankData(billsBankData());
+  await page.goto('/trends');
+  await expectLoaded(page);
+  await wheelPage(page.getByRole('main'), 300);
+  const header = await boxOf(page.locator('[data-opener-part=header]'));
+  expect(header.y).toBeCloseTo((await boxOf(pageScroller(page))).y - UNDER_THE_LID, 1);
+});
+
+test('keeps the title row of Accounts at the top while the page scrolls with a hairline under it, and the total once its figure scrolls under', async ({
   page,
   bankData,
 }) => {
@@ -318,59 +341,23 @@ test('keeps the title row of Accounts at the top while the page scrolls, with a 
       bankName: `Example Bank ${n}`,
       accounts: [{balance: `${n}00.00`}, {alias: 'Savings', balance: `${n}000.00`}],
     });
-  const [path, name, sections, which] = [
-    '/accounts',
-    'Accounts',
-    '[data-pinned-list] > section',
-    1,
-  ] as const;
-  await page.goto(path);
-  const heading = page.getByRole('heading', {name, exact: true, level: 1});
+  await page.goto('/accounts');
+  const heading = page.getByRole('heading', {name: 'Accounts', exact: true, level: 1});
   const header = page.getByTestId('page-title-row').filter({has: heading});
   await expect(header).not.toHaveAttribute('data-stuck');
   const scroller = pageScroller(page);
   await expect
     .poll(() => scroller.evaluate((element) => element.scrollHeight - element.clientHeight), {
-      message: `${path} renders all its rows`,
+      message: 'Accounts renders all its rows',
     })
     .toBeGreaterThan(300);
   await expectLoaded(page);
   await scroller.evaluate((element) => element.scrollBy(0, 300));
-  await expect(header, path).toHaveAttribute('data-stuck', 'true');
-  expect(await scroller.evaluate((element) => element.scrollTop), path).toBeGreaterThan(100);
+  await expect(header).toHaveAttribute('data-stuck', 'true');
+  expect(await scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
   const [row, shown] = await Promise.all([boxOf(header), boxOf(scroller)]);
-  expect(row.y, path).toBeCloseTo(shown.y, 1);
-  await expect(header, path).toHaveCSS('border-bottom-color', await themeColour(page, 'border'));
-
-  const pinned = await scroller.evaluate(
-    async (element, {under, sections, which}) => {
-      const top = () => element.getBoundingClientRect().top;
-      const section = element.querySelectorAll(sections)[which];
-      element.scrollBy(0, section.getBoundingClientRect().top - top() - under + 8);
-      await new Promise(requestAnimationFrame);
-      return {
-        label: section.firstElementChild!.getBoundingClientRect().top - top(),
-        section: section.getBoundingClientRect().top - top(),
-      };
-    },
-    {under: row.height, sections, which},
-  );
-  expect(pinned.section, path).toBeLessThan(row.height);
-  expect(pinned.label, path).toBeCloseTo(row.height, 0);
-  const section = page.locator(`main ${sections}`).nth(which);
-  expect(
-    await pastTheCover(section.locator('> :first-child'), section.locator('li, li button')),
-    path,
-  ).toEqual([]);
-
-  const bankSection = page.locator('[data-pinned-list] > section').nth(1);
-  const bar = await bankSection.evaluate((section) => {
-    const heading = section.firstElementChild!;
-    const box = heading.getBoundingClientRect();
-    return box.top + box.height / 2 - parseFloat(getComputedStyle(heading).borderBottomWidth) / 2;
-  });
-  const logo = await boxOf(bankSection.getByTestId('account-bank-logo').first());
-  expect(logo.y + logo.height / 2).toBeCloseTo(bar, 1);
+  expect(row.y).toBeCloseTo(shown.y - UNDER_THE_LID, 1);
+  await expect(header).toHaveCSS('border-bottom-color', await themeColour(page, 'rule'));
 
   const total = page.getByTestId('accounts-header-total');
   const figure = await accountsPage(page)
@@ -379,9 +366,11 @@ test('keeps the title row of Accounts at the top while the page scrolls, with a 
     .textContent();
   await expect(total).toHaveCSS('opacity', '1');
   await expect(total).toHaveAttribute('data-total', figure!);
-  const bankTotal = page.locator('[data-pinned-list] > section').nth(1).getByText(/^€/).first();
-  const [totalBox, bankTotalBox] = await Promise.all([boxOf(total), boxOf(bankTotal)]);
-  expect(totalBox.x + totalBox.width).toBeCloseTo(bankTotalBox.x + bankTotalBox.width, 1);
+  const [totalBox, addBox] = await Promise.all([
+    boxOf(total),
+    boxOf(header.getByRole('button', {name: 'Add data'})),
+  ]);
+  expect(totalBox.x + totalBox.width).toBeLessThan(addBox.x);
   await pageScroller(page).evaluate((element) => element.scrollTo(0, 0));
   await expect(total).toHaveCSS('opacity', '0');
 });

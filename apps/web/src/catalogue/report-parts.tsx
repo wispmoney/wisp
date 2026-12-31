@@ -5,17 +5,22 @@ import {type ComponentProps, useState} from 'react';
 import {LoadingBars} from '@/components/charts/bars-frame';
 import {ChartStage} from '@/components/charts/chart-stage';
 import {LineChart, type LinePoint} from '@/components/charts/line-chart';
-import type {PeriodBar} from '@/components/charts/period-bar';
+import type {Known, PeriodBar} from '@/components/charts/period-bar';
 import {PeriodBars} from '@/components/charts/period-bars';
 import {Button} from '@/components/core/button';
 import {DataTable, TableBones} from '@/components/core/data-table';
 import {Meter, ShareBar} from '@/components/core/meter';
 import {AccountChooser} from '@/features/banking/components/account-chooser';
+import {AccountsChip} from '@/features/banking/components/accounts-in-force';
+import {CoverNote} from '@/features/banking/components/cover-note';
 import {PeriodChooser} from '@/features/banking/components/period-chooser';
 import {ReportNotes} from '@/features/banking/components/report-notes';
+import {DELTA} from '@/features/banking/components/spending-comparison';
+import {accountsLabel} from '@/features/banking/utils/filter-label';
 import type {ReportAccount} from '@/features/banking/utils/report-account';
 import type {ScopeNotes} from '@/features/banking/utils/scope-notes';
 import {HttpError} from '@/utils/api';
+import {cn} from '@/utils/cn';
 import {rangeLabel} from '@/utils/day-labels';
 import {centsMoney} from '@/utils/money';
 
@@ -53,7 +58,15 @@ const wave = (count: number, middle: number, swing: number) =>
   );
 
 const LAST_COVERED = 20;
-const CARRIED = wave(31, 420_000, 60_000)[LAST_COVERED];
+
+function carriedOn(points: LinePoint[]) {
+  const lastCovered = points[LAST_COVERED];
+  return points.map((point, index) =>
+    lastCovered && index > LAST_COVERED
+      ? {...point, value: lastCovered.value, isCarried: true}
+      : point,
+  );
+}
 
 const LINES: {
   state: string;
@@ -77,6 +90,11 @@ const LINES: {
     at: 4,
     zero: 'when-near',
   },
+  {
+    state: 'One known day, the rest missing',
+    points: daysOf([null, null, null, 42050, null, null]),
+    at: 3,
+  },
   {state: 'Balance far from zero', points: daysOf(wave(31, 9_420_000, 31_000)), zero: 'when-near'},
   {state: 'Balance crossing zero', points: daysOf(wave(31, 20_000, 90_000)), zero: 'when-near'},
   {state: 'Balance below zero', points: daysOf(wave(31, -240_000, 30_000)), zero: 'when-near'},
@@ -88,11 +106,7 @@ const LINES: {
   },
   {
     state: 'Carried on after the last day with data',
-    points: daysOf(wave(31, 420_000, 60_000)).map((point, index, all) =>
-      index > LAST_COVERED
-        ? {...point, value: CARRIED, carriedFrom: all[LAST_COVERED].label}
-        : point,
-    ),
+    points: carriedOn(daysOf(wave(31, 420_000, 60_000))),
     zero: 'when-near',
     running: true,
   },
@@ -119,7 +133,7 @@ function LineSpecimen({
   const at = read ?? rest;
   const point = points[at];
   const amount = typeof point?.value === 'number' ? centsMoney(point.value, 'EUR') : 'no data';
-  const said = point?.carriedFrom ? `no data after ${point.carriedFrom}` : amount;
+  const said = point?.isCarried ? `no data after ${points[LAST_COVERED]?.label}` : amount;
   return (
     <LineChart
       points={points}
@@ -157,9 +171,10 @@ const monthBars = (amounts: readonly (readonly number[] | null)[]) =>
   });
 
 const weekBars = (amounts: readonly number[]) =>
-  amounts.map((cents, index): PeriodBar => {
+  amounts.map((cents, index): Known => {
     const monday = subWeeks(new Date(2026, 9, 5), amounts.length - 1 - index);
-    const [from, to] = [monday, addDays(monday, 6)].map((day) => format(day, 'yyyy-MM-dd'));
+    const from = format(monday, 'yyyy-MM-dd');
+    const to = format(addDays(monday, 6), 'yyyy-MM-dd');
     return {
       key: from,
       tick: format(monday, 'd MMM'),
@@ -176,17 +191,13 @@ const amounts = (count: number, middle: number, swing: number) =>
 const SIGN_UPS = {label: 'Sign-ups', tone: 'count'} as const;
 
 const countBars = (signUps: number[], activated: number[]) => ({
-  bars: weekBars(signUps).map((bar, index): PeriodBar => {
-    const {key, tick} = bar;
-    const isLast = index === signUps.length - 1;
-    return {
-      key,
-      tick,
-      name: `Week of ${tick}`,
-      state: isLast ? 'so-far' : 'complete',
-      values: [signUps[index]],
-    };
-  }),
+  bars: weekBars(signUps).map(({key, tick, values}, index): PeriodBar => ({
+    key,
+    tick,
+    name: `Week of ${tick}`,
+    state: index === signUps.length - 1 ? 'so-far' : 'complete',
+    values,
+  })),
   series: [SIGN_UPS] as const,
   beside: [
     {label: 'Activated', values: activated},
@@ -240,7 +251,7 @@ const BARS: {
   series?: BarsProps['series'];
   usual?: BarsProps['usual'];
   by?: BarsProps['by'];
-  onTable?: BarsProps['onTable'];
+  tableInHeading?: BarsProps['tableInHeading'];
   beside?: BarsProps['beside'];
   currency?: null;
 }[] = [
@@ -306,7 +317,7 @@ const BARS: {
     series: [{label: 'Paid', tone: 'out'}],
     usual: {label: 'Usually', cents: 1_310},
     by: 'payment',
-    onTable: () => undefined,
+    tableInHeading: true,
   },
   {
     state: 'Ten years, with how many transactions',
@@ -366,10 +377,10 @@ function BarsSpecimen({
   series = [OUT],
   usual,
   by = 'month',
-  onTable,
+  tableInHeading,
   beside,
   currency = 'EUR',
-}: Pick<BarsProps, 'bars' | 'usual' | 'onTable' | 'beside'> &
+}: Pick<BarsProps, 'bars' | 'usual' | 'tableInHeading' | 'beside'> &
   Partial<Pick<BarsProps, 'series' | 'by' | 'currency'>>) {
   const [read, setRead] = useState<number | null>(null);
   return (
@@ -385,7 +396,7 @@ function BarsSpecimen({
       label={currency ? 'Spending by period' : 'Sign-ups by week'}
       linkLabel={currency && by !== 'payment' ? 'Show transactions' : undefined}
       by={by}
-      onTable={onTable}
+      tableInHeading={tableInHeading}
     />
   );
 }
@@ -410,7 +421,7 @@ function AnotherYear() {
   });
   return (
     <>
-      <div data-bars='Another year'>
+      <div className='@container' data-bars='Another year'>
         <BarsSpecimen bars={yearBars} />
       </div>
       <div data-line='Another year'>
@@ -438,25 +449,27 @@ const ACCOUNTS: ReportAccount[] = [
     currency: 'EUR',
     freshness: 'Imported · up to 2 Oct',
   },
+  {id: 'card', name: 'Shared card', bankName: null, currency: 'EUR', freshness: 'Imported'},
   {id: 'long', name: LONG_NAME, bankName: null, currency: 'EUR', freshness: 'Imported'},
 ];
+const ACCOUNT_NAMES = new Map(ACCOUNTS.map(({id, name}) => [id, name]));
 const nameOf = (id: string) => ACCOUNTS.find((account) => account.id === id)!.name;
 const nothing = () => undefined;
 const TODAY = '2026-10-12';
 const NO_NOTES: ScopeNotes = {
   chosen: undefined,
-  through: '2026-10-02',
   behind: [],
   others: [],
   outOfDate: [],
 };
 const NOTES: {state: string; notes: ScopeNotes}[] = [
-  {state: 'Accounts chosen', notes: {...NO_NOTES, chosen: ['daily', 'savings']}},
+  {state: 'One account chosen', notes: {...NO_NOTES, chosen: ['long']}},
+  {state: 'Accounts chosen', notes: {...NO_NOTES, chosen: ['daily', 'savings', 'card', 'long']}},
   {
     state: 'One account behind, one out of date',
     notes: {
       ...NO_NOTES,
-      behind: ['savings'],
+      behind: [{bankAccountId: 'savings', coveredThrough: '2026-10-02'}],
       others: ['daily'],
       outOfDate: [{bankAccountId: 'long', coveredThrough: '2026-08-28'}],
     },
@@ -465,18 +478,47 @@ const NOTES: {state: string; notes: ScopeNotes}[] = [
     state: 'Several accounts of each kind',
     notes: {
       ...NO_NOTES,
-      behind: ['savings', 'daily'],
-      others: ['long'],
+      behind: [
+        {bankAccountId: 'savings', coveredThrough: '2026-10-02'},
+        {bankAccountId: 'daily', coveredThrough: '2026-10-02'},
+      ],
+      others: ['current'],
       outOfDate: [
         {bankAccountId: 'long', coveredThrough: '2025-08-28'},
-        {bankAccountId: 'daily', coveredThrough: null},
+        {bankAccountId: 'card', coveredThrough: null},
       ],
     },
   },
   {
     state: 'Accounts chosen, one of them behind',
-    notes: {...NO_NOTES, chosen: ['daily', 'savings'], behind: ['daily'], others: ['savings']},
+    notes: {
+      ...NO_NOTES,
+      chosen: ['daily', 'savings'],
+      behind: [{bankAccountId: 'daily', coveredThrough: '2026-10-02'}],
+      others: ['savings'],
+    },
   },
+];
+
+const started = (bankAccountId: string) => ({bankAccountId, coveredFrom: '2026-10-03'});
+const withoutDays = (bankAccountId: string) => ({
+  bankAccountId,
+  from: '2026-10-05',
+  to: '2026-10-06',
+});
+const COVERS = [
+  {
+    state: 'Accounts that started later and accounts without some days, one of them both',
+    newAccounts: [started('savings'), started('long')],
+    missingDays: [withoutDays('daily'), withoutDays('long')],
+  },
+  {
+    state: 'One account that started later and lacks some days',
+    newAccounts: [started('long')],
+    missingDays: [withoutDays('long')],
+  },
+  {state: 'Accounts that started later', newAccounts: [started('savings'), started('long')]},
+  {state: 'Accounts without some days', missingDays: [withoutDays('daily'), withoutDays('long')]},
 ];
 
 function PeriodSpecimen() {
@@ -574,14 +616,15 @@ export function ReportParts() {
         <Specimens>
           {BARS.map(({state, ...props}) => (
             <Specimen key={state} state={state}>
-              <div data-bars={state}>
+              <div className='@container' data-bars={state}>
                 <BarsSpecimen {...props} />
               </div>
             </Specimen>
           ))}
           <Specimen state='While payments load'>
-            <div data-bars='While payments load'>
+            <div className='@container' data-bars='While payments load'>
               <LoadingBars
+                tableInHeading
                 count={6}
                 series={[{label: 'Paid', tone: 'out'}]}
                 usual={{label: 'Usually', cents: 1_310}}
@@ -591,7 +634,7 @@ export function ReportParts() {
             </div>
           </Specimen>
           <Specimen state='While the place of the bars is unknown'>
-            <div data-bars='While the place of the bars is unknown'>
+            <div className='@container' data-bars='While the place of the bars is unknown'>
               <LoadingBars
                 count={6}
                 series={[{label: 'Spent', tone: 'out'}]}
@@ -615,7 +658,7 @@ export function ReportParts() {
             </Specimen>
           ))}
           <Specimen state='While the whole view loads'>
-            <div data-sample='bars-grey'>
+            <div className='@container' data-sample='bars-grey'>
               <LoadingBars isGrey count={12} series={[OUT]} currency='EUR' by='month' />
             </div>
           </Specimen>
@@ -672,9 +715,12 @@ export function ReportParts() {
               />
             </div>
           </Specimen>
-          <Specimen state='Share beside its own number, and none'>
+          <Specimen state='Share beside its own number, a tiny one of an account, and none'>
             <div data-sample='share-bar'>
               <ShareBar share={0.4} />
+            </div>
+            <div data-sample='share-bar-ink' className='pt-3'>
+              <ShareBar share={0.001} tone='ink' />
             </div>
             <div data-sample='share-bar-none' className='pt-3'>
               <ShareBar share={0} />
@@ -703,17 +749,18 @@ export function ReportParts() {
               failure={{error: new HttpError(500, 'Unavailable'), retry: nothing}}
             />
           </Specimen>
+          {COVERS.map(({state, ...covered}) => (
+            <Specimen key={state} state={state}>
+              <p data-cover={state} className={cn(DELTA, 'text-pretty')}>
+                <CoverNote names={nameOf} {...covered} />
+              </p>
+            </Specimen>
+          ))}
           {NOTES.map(({state, notes}) => (
             <Specimen key={state} state={state}>
               <div data-notes={state}>
-                <ReportNotes
-                  names={nameOf}
-                  shown={notes}
-                  reachable={[]}
-                  showAll={link}
-                  onShowAll={nothing}
-                  onLeaveOut={nothing}
-                />
+                {notes.chosen && <AccountsChip {...accountsLabel(notes.chosen, ACCOUNT_NAMES)} />}
+                <ReportNotes names={nameOf} shown={notes} reachable={[]} onLeaveOut={nothing} />
               </div>
             </Specimen>
           ))}

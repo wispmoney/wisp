@@ -1,4 +1,4 @@
-import type {Page, Request} from '@playwright/test';
+import type {Locator, Page, Request} from '@playwright/test';
 import type {BankConnection, ScopedBankBalanceTrend} from '@wisp/contracts';
 
 import {HOME_NOW, USUAL_SPENDING, cashFlowBankData, paid} from '../../data/home-bank-data.data';
@@ -63,7 +63,7 @@ for (const width of [390, 1440])
 
     await showTab(page, 'Left over').click();
     await expectViewed(page, 'left-over', [
-      'Left over so far, to 12 Mar',
+      'Left over, to 12 Mar',
       '-€3,460.00',
       /less than March 2025/,
     ]);
@@ -81,7 +81,7 @@ for (const width of [390, 1440])
 
     await page.goBack();
     await expect(showTab(page, 'Left over')).toHaveAttribute('aria-selected', 'true');
-    await expect(viewed(page, 'left-over').label).toHaveText('Left over so far, to 12 Mar');
+    await expect(viewed(page, 'left-over').label).toHaveText('Left over, to 12 Mar');
     await showTab(page, 'Spending').click();
     await expectSpent(page, 'Spent, to 12 Mar', '€3,460.00', /than March 2025/);
     expect(new URL(page.url()).searchParams.has('view')).toBe(false);
@@ -109,9 +109,12 @@ test('income names who paid, reads each day, and opens the transactions it count
     '€7,000.00',
     'Only the total is compared with usual',
   ]);
+  await expect(income.region.getByText('No income on 29 Jun', {exact: true})).toBeVisible();
+  await expect(income.dayLink).toHaveCount(0);
   await pickComparison(page, 'Previous month');
   await expect(income.delta).toHaveText('€4,000.00 more than May May €3,000.00');
   await income.region.getByRole('button', {name: 'Day by day'}).click();
+  await expect(dayTable(page).getByRole('columnheader').nth(2)).toHaveText('Total by then');
   await expect(dayTable(page).getByRole('row', {name: /^20 June/})).toContainText(
     '€4,000.00€4,000.00€0.00',
   );
@@ -157,6 +160,9 @@ test('a running month leads with what came in and went out, and says what is lef
   await leftOver.chart.press('ArrowLeft');
   await expect(leftOver.label).toHaveText('Left over so far, to 4 Nov');
   await expect(leftOver.amount).toHaveText('-€1,200.00');
+  await expect(
+    leftOver.region.getByText('Nothing in or out on 4 Nov', {exact: true}),
+  ).toBeVisible();
   await leftOver.chart.press('ArrowRight');
   await expect(leftOver.label).toHaveText('Left over so far, to 5 Nov');
   await expect(leftOver.amount).toHaveText('-€1,200.00');
@@ -167,7 +173,7 @@ test('a running month leads with what came in and went out, and says what is lef
   await expect(transactionList(page).summary).toContainText('Spent €1,200.00');
 });
 
-test('the first day of a running period can be read as what is left over', async ({
+test('on the first day of a running period left over says when its line starts', async ({
   page,
   bankData,
 }) => {
@@ -178,9 +184,8 @@ test('the first day of a running period can be read as what is left over', async
   );
   const leftOver = viewed(page, 'left-over');
   await expect(leftOver.label).toHaveText('To 5 Nov');
-  await leftOver.chart.click();
-  await expect(leftOver.label).toHaveText('Left over so far, to 5 Nov');
-  await expect(leftOver.amount).toHaveText('€0.00');
+  await expect(leftOver.region).toContainText("The line starts once there's a second day.");
+  await expect(leftOver.chart).toHaveCount(0);
 });
 
 test('a small change is told by the income itself, and for left over by the larger of in and out', async ({
@@ -236,11 +241,8 @@ test('data that stops inside an ended period says so, and dates the balance', as
     {...data, status: 'EXPIRED', syncStatus: 'EXPIRED'},
     '/trends?view=left-over&period=2026-09-01',
   );
-  await expectViewed(page, 'left-over', [
-    'Left over so far, to 20 Sep',
-    '-€1,990.00',
-    'Your data ends on 20 September',
-  ]);
+  await expect(viewed(page, 'left-over').label).toHaveText('Left over, to 20 Sep');
+  await expect(viewed(page, 'left-over').amount).toHaveText('-€1,990.00');
   await showTab(page, 'Balance').click();
   await expectViewed(page, 'balance', [
     'Balance on 20 Sep',
@@ -248,12 +250,12 @@ test('data that stops inside an ended period says so, and dates the balance', as
     /^€1,990\.00 less than on 31 Aug/,
   ]);
   await page.goto('/trends?view=balance');
-  await expect(page.getByRole('region', {name: 'No data for November 2026 yet'})).toContainText(
-    'Your data ends on 20 September 2026.',
+  await expect(page.getByRole('region', {name: 'Balance in November 2026'})).toContainText(
+    'No data yetYour data ends on 20 September 2026.Show September 2026',
   );
 });
 
-test('the balance is compared with the end of the period before or a year before, and an account opens from its row', async ({
+test('the balance is compared with the end of the previous period or the same period last year, and an account opens from its row', async ({
   page,
   bankData,
 }) => {
@@ -262,12 +264,10 @@ test('the balance is compared with the end of the period before or a year before
   await expectViewed(page, 'balance', [
     'Balance on 31 Mar',
     '€18,500.00',
-    /^€500\.00 less than on 28 Feb 28 Feb €19,000\.00\s*$/,
+    /^€500\.00 less than on 28 Feb\s*$/,
   ]);
-  await pickComparison(page, 'A year before');
-  await expect(balance.delta).toHaveText(
-    '€14,500.00 more than on 31 Mar 2025 31 Mar 2025 €4,000.00',
-  );
+  await pickComparison(page, 'Same period last year');
+  await expect(balance.delta).toHaveText('€14,500.00 more than on 31 Mar 2025');
   await balance.chart.press('ArrowLeft');
   await expect(balance.dayLink).toContainText('Transactions, 30 Mar');
   await balance.region.getByRole('button', {name: 'Day by day'}).click();
@@ -321,7 +321,7 @@ test('accounts current to different days give the balance on the day they all co
   expect(name.x + name.width).toBeLessThanOrEqual(amount.x);
 });
 
-test('an account with money before its history leaves the balance uncompared, and the line starts with it; a hidden one counts in none', async ({
+test('an account with money before its history leaves the balance uncompared, and the line starts with it; a hidden one counts in none, its payments marked in the list the balance opens', async ({
   page,
   bankData,
 }) => {
@@ -364,12 +364,14 @@ test('an account with money before its history leaves the balance uncompared, an
   await balance.dayLink.click();
   const {searchParams} = new URL((await asked).url());
   expect(searchParams.get('filter[date][from]')).toBe('2026-10-10');
-  expect(searchParams.getAll('filter[bankAccountIds][]')).toHaveLength(2);
-  await expect(transactionList(page).rows.filter({hasText: 'Example Florist'})).toHaveCount(1);
-  await expect(transactionList(page).rows.filter({hasText: 'Example Kiosk'})).toHaveCount(0);
+  expect(searchParams.getAll('filter[bankAccountIds][]')).toEqual([]);
+  const {rows, summary} = transactionList(page);
+  await expect(rows.filter({hasText: 'Example Florist'})).toHaveCount(1);
+  await expect(rows.filter({hasText: 'Example Kiosk'})).toContainText('Hidden account');
+  await expect(summary).toHaveText('2 transactions · Left over -€10.00');
 });
 
-test('without an exchange rate for an account the balance says why it has no total, and the account keeps its own amount', async ({
+test('without an exchange rate for an account the balance says why it has no total, with the chart’s place only when an earlier period has one, and the account keeps its own amount', async ({
   page,
   bankData,
 }) => {
@@ -390,13 +392,17 @@ test('without an exchange rate for an account the balance says why it has no tot
   });
   await openReport(page, bankData, `view=balance&${MARCH}`);
   const {region, amount, chart, delta} = viewed(page, 'balance');
-  await expect(region.getByTestId('chart-room')).toBeEmpty();
-  await expect(chart).toHaveCount(0);
   await expect(
     region.getByText('No total, because an exchange rate for EUR is missing'),
   ).toBeVisible();
+  await expect(region.getByTestId('chart-room')).toHaveCount(0);
   await expect(region).not.toContainText('18,500');
   await expect(breakdownRows(page, 'By account')).toContainText('€18,500.00');
+
+  withoutRate = (day) => day >= '2026-03-01';
+  await page.reload();
+  await expect(region.getByTestId('chart-room')).toBeEmpty();
+  await expect(chart).toHaveCount(0);
 
   withoutRate = (day) => day === '2026-03-30';
   await page.reload();
@@ -411,8 +417,39 @@ test('without an exchange rate for an account the balance says why it has no tot
   await page.reload();
   await expect(amount).toHaveText('€18,500.00');
   await expect(delta).toHaveText(
-    'Not compared with 28 Feb, because an exchange rate for EUR is missing',
+    'Not compared with 28 Feb because an exchange rate for EUR is missing',
   );
+});
+
+test('a month without a balance says so and keeps the chart’s place when another month has one for the chosen account', async ({
+  page,
+  bankData,
+}) => {
+  await worstCaseReply(page, '**/bank-transactions/balance-trend?**', async (route) => {
+    const response = await route.fetch();
+    const trend = (await response.json()) as ScopedBankBalanceTrend;
+    const isForChosen = route
+      .request()
+      .url()
+      .includes(encodeURIComponent('scope[bankAccountIds][]'));
+    const periods = trend.periods.map((period) =>
+      !isForChosen || period.end.startsWith('2026-03')
+        ? {
+            ...period,
+            total: null,
+            accounts: period.accounts.map((one) => ({...one, balance: null, ownBalance: null})),
+          }
+        : period,
+    );
+    await fulfillJson<ScopedBankBalanceTrend>(route, {...trend, periods}, response);
+  });
+  const {bankAccounts} = await bankData(cashFlowBankData());
+  await page.clock.setFixedTime(HOME_NOW);
+  await page.goto(`/trends?view=balance&${MARCH}&${chosenAddress([bankAccounts[0].id])}`);
+  const {region, chart} = viewed(page, 'balance');
+  await expect(region).toContainText('No balance for these days');
+  await expect(region.getByTestId('chart-room')).toHaveCount(1);
+  await expect(chart).toHaveCount(0);
 });
 
 test('when the banks can’t be read, every view still shows its figures, and an account in another currency only what is known of it', async ({
@@ -473,6 +510,17 @@ test('when the banks can’t be read, every view still shows its figures, and an
   await expect(rows.last()).toContainText('€900.00');
 });
 
+const gapAfterChevron = (line: Locator) =>
+  line.locator('button svg').evaluate((icon) => {
+    const words = document.createTreeWalker(icon.closest('p')!, NodeFilter.SHOW_TEXT);
+    words.currentNode = icon;
+    const next = document.createRange();
+    next.setStart(words.nextNode()!, 0);
+    next.setEnd(next.startContainer, 1);
+    const drawn = icon.firstElementChild!.getBoundingClientRect();
+    return next.getBoundingClientRect().left - drawn.right;
+  });
+
 test('days between two statements have no balance and break the line, balances on both sides of them are compared, and an unfinished left over names them, also when spending cannot load', async ({
   page,
   freshAccount: _account,
@@ -504,9 +552,9 @@ test('days between two statements have no balance and break the line, balances o
   await page.clock.setFixedTime(HOME_NOW);
   const gap = 'NL91 ABNA 0417 1643 00 has no data for';
   await page.goto('/trends?view=left-over&period=2026-10-01');
-  await expect(viewed(page, 'left-over').delta).toHaveText(
-    `Your data ends on 14 October ${gap} 5 – 6 Oct`,
-  );
+  await expect(
+    viewed(page, 'left-over').region.getByRole('paragraph').filter({hasText: 'has no data'}),
+  ).toHaveText(`${gap} 5 – 6 Oct`);
 
   let failing = false;
   await rateLimited(page, '**/bank-transactions/spending-pace?**', {
@@ -515,7 +563,8 @@ test('days between two statements have no balance and break the line, balances o
   });
   await page.goto('/trends?view=balance&interval=custom&period=2026-10-07&to=2026-10-14');
   const balance = viewed(page, 'balance');
-  await expect(balance.delta).toHaveText(`Not compared with 6 Oct. ${gap} 6 Oct`);
+  await expect(balance.delta).toHaveText(`Not compared with 6 Oct ${gap} 6 Oct`);
+  expect(await gapAfterChevron(balance.delta)).toBeLessThan(1);
   await expect(breakdownRows(page, 'By account')).toContainText('€906.50');
 
   await page.goto('/trends?view=balance&interval=custom&period=2026-10-01&to=2026-10-05');
@@ -541,7 +590,7 @@ test('days between two statements have no balance and break the line, balances o
 
 for (const {view, choice, against, before} of [
   {view: 'income', choice: 'Same month last year', against: 'March 2025', before: 'as usual'},
-  {view: 'balance', choice: 'A year before', against: '31 Mar 2025', before: 'less than'},
+  {view: 'balance', choice: 'Same period last year', against: '31 Mar 2025', before: 'less than'},
 ] as const)
   test(`offline, ${view} says it cannot be compared with a period that is not saved, compares once online, and the menu keeps the focus`, async ({
     page,
@@ -565,21 +614,21 @@ for (const {view, choice, against, before} of [
     await expect(compareWith(page)).toBeFocused();
   });
 
-for (const {view, nothing, title} of [
+for (const {view, nothing, name} of [
   {
     view: 'income',
-    nothing: 'Your income appears here once your first transactions arrive.',
-    title: 'No income for March 2020',
+    nothing: 'Your income appears here once your transactions arrive.',
+    name: 'Income',
   },
   {
     view: 'left-over',
-    nothing: 'What is left over appears here once your first transactions arrive.',
-    title: 'No data for March 2020',
+    nothing: 'What is left over appears here once your transactions arrive.',
+    name: 'Left over',
   },
   {
     view: 'balance',
-    nothing: 'Your balance appears here once your first transactions arrive.',
-    title: 'No balance for March 2020',
+    nothing: 'Your balance appears here once your transactions arrive.',
+    name: 'Balance',
   },
 ] as const)
   test(`${view} without any history says so, and before it says when it starts`, async ({
@@ -587,11 +636,13 @@ for (const {view, nothing, title} of [
     bankData,
   }) => {
     await openTrends(page, bankData, {accounts: [{}]}, `/trends?view=${view}`);
-    await expect(page.getByRole('region', {name: 'No history yet'})).toContainText(nothing);
+    await expect(page.getByRole('region', {name: `${name} in `})).toContainText(
+      `No data yet${nothing}`,
+    );
     await bankData(cashFlowBankData());
     await page.goto(`/trends?view=${view}&period=2020-03-01`);
-    await expect(page.getByRole('region', {name: title})).toContainText(
-      'Your data starts on 1 December 2024.',
+    await expect(page.getByRole('region', {name: `${name} in March 2020`})).toContainText(
+      'No data this far backYour data starts on 1 December 2024.',
     );
   });
 
@@ -675,7 +726,9 @@ test('past midnight into a new month, no figure of the month before stands under
   } finally {
     release();
   }
-  await expect(page.getByRole('region', {name: 'No data for December 2026 yet'})).toBeVisible();
+  await expect(page.getByRole('region', {name: 'Left over in December 2026'})).toContainText(
+    'No data yet',
+  );
 });
 
 for (const {which, isEarlierOne, failed} of [

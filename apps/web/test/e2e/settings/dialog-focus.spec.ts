@@ -7,7 +7,7 @@ import {
   type TestAccount,
   accountDeletion,
   expect,
-  securitySettings,
+  loginSettings,
   settingsDialog,
   sidebar,
   test,
@@ -37,10 +37,10 @@ const drawers: {
   closeButtons: number;
 }[] = [
   {
-    name: 'Delete account',
+    name: 'Delete Wisp account',
     path: '/settings/data',
     trigger: (page) => accountDeletion(page).open,
-    dialog: 'Delete account',
+    dialog: 'Delete Wisp account',
     closeButtons: 1,
   },
   {
@@ -51,30 +51,30 @@ const drawers: {
     closeButtons: 1,
   },
   {
-    name: 'Revoke token',
+    name: 'Delete token',
     path: '/settings/integrations',
-    trigger: (page) => page.getByRole('button', {name: `Revoke ${TOKEN}`}),
-    dialog: `Revoke ${TOKEN}?`,
+    trigger: (page) => page.getByRole('button', {name: `Delete ${TOKEN}`}),
+    dialog: `Delete ${TOKEN}?`,
     closeButtons: 0,
   },
   {
     name: 'Log out other devices',
-    path: '/settings/security',
-    trigger: (page) => securitySettings(page).logOutOthers,
+    path: '/settings/login',
+    trigger: (page) => loginSettings(page).logOutOthers,
     dialog: 'Log out other devices',
     closeButtons: 0,
   },
   {
     name: 'Log out this device',
-    path: '/settings/security',
-    trigger: (page) => securitySettings(page).thisDevice.getByRole('button', {name: /^Log out /}),
+    path: '/settings/login',
+    trigger: (page) => loginSettings(page).thisDevice.getByRole('button', {name: /^Log out /}),
     dialog: 'Log out this device?',
     closeButtons: 0,
   },
   {
     name: 'Log out another device',
-    path: '/settings/security',
-    trigger: (page) => securitySettings(page).otherDevices.getByRole('button', {name: /^Log out /}),
+    path: '/settings/login',
+    trigger: (page) => loginSettings(page).otherDevices.getByRole('button', {name: /^Log out /}),
     dialog: `Log out ${OTHER_DEVICE}?`,
     closeButtons: 0,
   },
@@ -85,12 +85,14 @@ test.beforeEach(async ({page, playwright, freshAccount}) => {
   await createToken(page, freshAccount);
 });
 
+const leaveButton = (dialog: Locator) => dialog.getByRole('button', {name: /^(Close|Cancel)$/});
+
 const dismissals = [
   {dismissal: 'Escape', theme: 'light', dismiss: (dialog: Locator) => dialog.press('Escape')},
   {
-    dismissal: 'Cancel',
+    dismissal: 'its button',
     theme: 'dark',
-    dismiss: (dialog: Locator) => dialog.getByRole('button', {name: 'Cancel', exact: true}).click(),
+    dismiss: (dialog: Locator) => leaveButton(dialog).click(),
   },
 ] as const;
 
@@ -152,9 +154,8 @@ for (const drawer of drawers) {
     expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(320);
     await dialog.hover();
     await page.mouse.wheel(0, 1000);
-    const cancel = dialog.getByRole('button', {name: 'Cancel', exact: true});
-    await expect(cancel).toBeInViewport({ratio: 1});
-    await cancel.click();
+    await expect(leaveButton(dialog)).toBeInViewport({ratio: 1});
+    await leaveButton(dialog).click();
     await expect(dialog).toBeHidden();
     await expect(trigger).toBeFocused();
   });
@@ -180,7 +181,7 @@ for (const width of [390, 1024]) {
     const dialog = accountDeletion(page).dialog;
     await expect(dialog).toBeVisible();
     expect(still(await motionOf(dialog))).toBe(true);
-    await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
+    await dialog.getByRole('button', {name: 'Close', exact: true}).click();
     await expect(dialog).toBeHidden();
     await expect(trigger).toBeFocused();
   });

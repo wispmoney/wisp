@@ -1,4 +1,4 @@
-import {TAG_ERROR_MESSAGES} from '@wisp/contracts';
+import {TAG_ERROR_MESSAGES, type TagColor} from '@wisp/contracts';
 import {useCallback, useState} from 'react';
 
 import {tagNameTaken, tagSaveFailure} from '@/features/banking/api/use-notes-and-tags';
@@ -10,7 +10,8 @@ import {failureTextOf} from './use-tag-write';
 const NO_NAME = 'Enter a name.';
 export const NAME_PROBLEMS = [TAG_ERROR_MESSAGES.tag_name_taken, NO_NAME] as const;
 
-export function useTagFailure(message: string, entered: unknown) {
+export function useTagFailure(failed: string, entered: {name: string; color?: TagColor}) {
+  const message = `${failed}. Try again.`;
   const {isLive} = useOrganizeForm();
   const [nameProblem, setNameProblem] = useState<string>();
   const textOf = useCallback(
@@ -20,10 +21,12 @@ export function useTagFailure(message: string, entered: unknown) {
   const {attempt: attemptAt, ...failure} = useFormFailure(message, entered, {isLive, textOf});
   const attempt = () => {
     const report = attemptAt();
-    return (error: unknown) => {
-      if (tagNameTaken(error) && isLive()) setNameProblem(textOf(error));
-      else report(error);
+    const away = {
+      title: `${failed}.`,
+      description: `You already have a tag named ${entered.name.trim()}.`,
     };
+    return (error: unknown) =>
+      report(error, tagNameTaken(error) ? {show: setNameProblem, away} : undefined);
   };
   return {
     ...failure,

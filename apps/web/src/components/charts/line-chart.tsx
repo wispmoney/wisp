@@ -1,6 +1,7 @@
-import {useId} from 'react';
+import {useId, useLayoutEffect, useRef, useState} from 'react';
 
 import {cn} from '@/utils/cn';
+import {onlyItem} from '@/utils/only-item';
 
 import {ChartPin} from './chart-pin';
 import {GridLines, MissingPattern, PlotFrame} from './plot-frame';
@@ -9,8 +10,10 @@ import {ReadingArea, type ReadingAreaProps} from './reading-area';
 import {
   PLOT_HEIGHT,
   PLOT_WIDTH,
+  type Point,
   type ZeroLine,
-  indexScale,
+  highestBetween,
+  placeScale,
   runsOf,
   shareFromLeft,
   shareFromTop,
@@ -21,7 +24,8 @@ import {
 export type LinePoint = LabelledPoint & {
   value: number | null;
   compared?: number | null;
-  carriedFrom?: string;
+  place?: number;
+  isCarried?: boolean;
   isBlank?: boolean;
 };
 
@@ -60,7 +64,7 @@ export function LineChart({
   const ids = useId();
   const {ticks, base, y} = valueScale(valuesOf(points), {zero});
   const count = points.length;
-  const x = indexScale(count);
+  const {x, indexAt} = placeScale(points.map(({place}, index) => place ?? index));
   const known = runsOf(points, isKnown);
   const unknown =
     count === 0 ? [{from: 0, to: 0}] : runsOf(points, (point) => !isKnown(point) && !point.isBlank);
@@ -70,13 +74,23 @@ export function LineChart({
       .slice(run.from, run.to + 1)
       .map((point, offset) => ({index: run.from + offset, cents: value(point)}));
   const step = count === 0 ? 2 * PLOT_WIDTH : PLOT_WIDTH / Math.max(1, count - 1);
-  const top = y(ticks[ticks.length - 1]);
-  const bottom = y(ticks[0]);
-  const carried = runsOf(points, ({carriedFrom}) => carriedFrom !== undefined);
-  const shown = pointed ?? reading.at;
-  const lastKnown = known.length > 0 ? known[known.length - 1].to : null;
-  const unfinished =
-    running && lastKnown !== null && !points[lastKnown].carriedFrom ? lastKnown : null;
+  const edgeOf = (outside: number, last: number) => {
+    const beside = points[outside];
+    if (!beside) return x(last) + (outside < last ? -step / 2 : step / 2);
+    return isKnown(beside) ? x(outside) : (x(outside) + x(last)) / 2;
+  };
+  const top = y(Math.max(...ticks));
+  const bottom = y(Math.min(...ticks));
+  const carried = runsOf(points, ({isCarried}) => Boolean(isCarried));
+  const indexBefore = (from: number, keep: (point: LinePoint) => boolean) =>
+    points
+      .slice(0, from + 1)
+      .map(keep)
+      .lastIndexOf(true);
+  const marked = indexBefore(pointed ?? reading.at, ({isCarried}) => !isCarried);
+  const newest = indexBefore(count, (point) => isKnown(point) && !point.isCarried);
+  const newestCents = points[newest]?.value ?? null;
+  const unfinished = running && newestCents !== null ? {index: newest, cents: newestCents} : null;
 
   const plot = (
     <>
@@ -119,8 +133,8 @@ export function LineChart({
           <rect
             key={from}
             data-chart-missing=''
-            x={Math.max(0, x(from) - step / 2)}
-            width={Math.min(PLOT_WIDTH, x(to) + step / 2) - Math.max(0, x(from) - step / 2)}
+            x={Math.max(0, edgeOf(from - 1, from))}
+            width={Math.min(PLOT_WIDTH, edgeOf(to + 1, to)) - Math.max(0, edgeOf(from - 1, from))}
             y={top}
             height={bottom - top}
             fill={`url(#${ids}-hatch)`}
@@ -131,7 +145,7 @@ export function LineChart({
             const drawn = pointsOf(run, ({value}) => value!);
             const line = smoothPath(drawn, x, y);
             const [start, end] = [x(run.from), x(run.to)];
-            const isAlone = drawn.length === 1;
+            const alone = onlyItem(drawn);
             return (
               <g key={run.from}>
                 {/* https://www.w3.org/TR/SVG2/pservers.html#LinearGradientElementGradientUnitsAttribute: a gradient sized to its shape paints nothing on a flat one. */}
@@ -150,11 +164,23 @@ export function LineChart({
                   fill={`url(#${ids}-bloom)`}
                   mask={`url(#${ids}-veil)`}
                 />
+                {alone && count > 1 && (
+                  <line
+                    x1={start}
+                    x2={start + 0.01}
+                    y1={y(alone.cents)}
+                    y2={y(alone.cents)}
+                    stroke='var(--color-paper)'
+                    strokeWidth='14'
+                    strokeLinecap='round'
+                    vectorEffect='non-scaling-stroke'
+                  />
+                )}
                 <path
-                  d={isAlone ? `${line} h0.01` : line}
+                  d={alone ? `${line} h0.01` : line}
                   fill='none'
-                  stroke={isAlone ? 'var(--color-spending)' : `url(#${ids}-ink-${run.from})`}
-                  strokeWidth={isAlone ? 6 : 2.45}
+                  stroke={alone ? 'var(--color-spending)' : `url(#${ids}-ink-${run.from})`}
+                  strokeWidth={alone ? 6 : 2.45}
                   strokeLinecap='round'
                   vectorEffect='non-scaling-stroke'
                   data-chart-line=''
@@ -180,14 +206,14 @@ export function LineChart({
           />
         ))}
       </svg>
-      {unfinished !== null && (
+      {unfinished && (
         <span
           aria-hidden
           data-chart-unfinished=''
           className='pointer-events-none absolute size-chart-end -translate-1/2 rounded-full border-2 border-spending bg-paper'
           style={{
-            left: shareFromLeft(x(unfinished)),
-            top: shareFromTop(y(points[unfinished].value!)),
+            left: shareFromLeft(x(unfinished.index)),
+            top: shareFromTop(y(unfinished.cents)),
           }}
         />
       )}
@@ -210,35 +236,79 @@ export function LineChart({
           endsBeforeLayer
           count={count}
           pageStep={pageStep}
-          indexAt={(share) => Math.round(share * (count - 1))}
+          indexAt={indexAt}
           {...reading}
         >
           {plot}
-          <PointLabels points={points} />
-          <Marker points={points} at={shown} y={y} base={base} unfinished={shown === unfinished} />
+          <PointLabels points={points.filter(({place = 0}) => Number.isInteger(place))} />
+          <Marker
+            points={points}
+            at={marked}
+            x={x}
+            y={y}
+            base={base}
+            unfinished={marked === unfinished?.index}
+            lines={[
+              ...known.map((run) => pointsOf(run, ({value}) => value!)),
+              ...comparedRuns.map((run) => pointsOf(run, ({compared}) => compared!)),
+            ]}
+          />
         </ReadingArea>
       )}
     </PlotFrame>
   );
 }
 
+const PIN_CLEAR = 4;
+
+function usePinSpan(left: string, label: string) {
+  const pin = useRef<HTMLSpanElement>(null);
+  const [span, setSpan] = useState<readonly [number, number]>();
+  useLayoutEffect(() => {
+    const {current} = pin;
+    const plot = current?.offsetParent;
+    if (!current || !plot) return;
+    const measure = () => {
+      const half = current.offsetWidth / 2 + PIN_CLEAR;
+      const inPlot = (place: number) => (PLOT_WIDTH * place) / plot.clientWidth;
+      setSpan([inPlot(current.offsetLeft - half), inPlot(current.offsetLeft + half)]);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(plot);
+    measure();
+    return () => observer.disconnect();
+  }, [left, label]);
+  return {pin, span};
+}
+
 function Marker({
   points,
   at,
+  x,
   y,
   base,
   unfinished,
+  lines,
 }: {
   points: LinePoint[];
   at: number;
+  x: (index: number) => number;
   y: (cents: number) => number;
   base: number;
   unfinished: boolean;
+  lines: Point[][];
 }) {
   const point: LinePoint | undefined = points[at];
+  const left = shareFromLeft(x(at));
+  const label = point?.label ?? '';
+  const {pin, span} = usePinSpan(left, label);
   if (!point) return null;
-  const left = shareFromLeft(indexScale(points.length)(at));
   const top = shareFromTop(y(point.value ?? base));
+  const line = span && Math.min(...lines.map((drawn) => highestBetween(drawn, span, x, y)));
+  const aboveLine =
+    line !== undefined && Number.isFinite(line)
+      ? `min(${top}, ${shareFromTop(line)} + var(--spacing-pin-lift) - ${PIN_CLEAR}px)`
+      : top;
   return (
     <div aria-hidden className='pointer-events-none'>
       <span
@@ -256,13 +326,14 @@ function Marker({
         )}
       </span>
       <ChartPin
+        ref={pin}
         className='-translate-y-[calc(100%+var(--spacing-pin-lift))]'
         style={{
           left: `clamp(var(--spacing-pin-edge), ${left}, 100% - var(--spacing-pin-edge))`,
-          top,
+          top: aboveLine,
         }}
       >
-        {point.carriedFrom ?? point.label}
+        {label}
       </ChartPin>
     </div>
   );

@@ -40,7 +40,7 @@ tables/        CSV and Excel tables read by layout
 
 ## Upload and parsing
 
-- Limits are in `src/app/modules/file-import/parsers/parse-limits.ts` (its spec pins the web's copy equal). The route counts the body as it streams, whatever `Content-Length` says. Files are held in memory only, so an API process takes only a few uploads at once; later ones wait with their body unread, then get `import_busy`.
+- Limits are in `src/app/modules/file-import/parsers/parse-limits.ts` (its spec pins the web's copy equal). The route counts the body as it streams, whatever `Content-Length` says. Files are held in memory only, so an API process takes few uploads at once, one per account; later ones wait with their body unread, then get `import_busy`.
 - Files are parsed in a short-lived child process (`src/app/modules/file-import/runner/`), not a sandbox: it starts with an empty environment and piped stdio under V8 old-space and time limits, and keeps the API user's filesystem and network access. A slow parse holds an upload slot until it ends or times out, delaying other users' uploads. The child loads only the parsers and their limits; the parent validates its whole answer first. Names, payment texts and descriptions get single spaces before being cut to length; references keep theirs, since matching compares them exactly.
 - Parsers decide the format from the content, never the name. A statement stating both balances must reconcile, and a running balance follow its rows (`src/app/modules/file-import/parsers/values/statement-balance.ts`): else `parse_failed`, or `layout_not_recognized`/`layout_unknown` for CSV.
 - Each account's statements per format are joined in sequence-number then date order, as if dropped in turn (`src/app/modules/file-import/importing/statement-chain.ts`). One that opens at the previous closing balance is taken whole; otherwise its rows the matching ladder pairs with earlier statements' rows of the same day count as already present. A statement that neither follows on nor repeats a row is a gap: imported, with its days and amount in `statementGaps`; on a synced account only days outside sync coverage count, which may split it in two.
@@ -88,11 +88,11 @@ Removing an import deletes the rows it inserted (never-sent rows the user added 
 
 `src/app/modules/import-reminders/` emails the owner of an imported account once a month to import a newer statement, only while `FILE_IMPORT_ENABLED` is on. The limits are in `packages/contracts/src/notifications.ts` and `src/app/modules/import-reminders/import-reminder.service.ts`.
 
-- A reminder is off until the owner turns it on. The API stores a day of the month per account; the web app sets one day for all of them. Hidden accounts get none.
+- A reminder is off until turned on. The API stores a day of the month per account; the web app sets one day for all of them. Hidden accounts get none.
 - A reminder day soon after an import into that account (`RECENT_IMPORT_DAYS`) sends nothing and doesn't count as unanswered.
 - Reminders for an account stop after `IMPORT_REMINDERS_UNANSWERED_LIMIT` in a row with no import into it. Its next import starts them again, and so does turning them off and on.
 - The link in each email turns off that account's reminder without a login.
-- Home asks only owners whose account was made after reminders existed to set one (`accounts.importReminderStep`). Whether or not a reminder is on, it lists an imported account whose newest import is older than `STATEMENT_OUT_OF_DATE_DAYS`.
+- To do asks to set one only while `accounts.importReminderStep` is true: never for older accounts or once closed. Whether or not a reminder is on, it lists an imported account whose newest import is older than `STATEMENT_OUT_OF_DATE_DAYS`.
 
 ## Formats
 
@@ -114,7 +114,7 @@ Before any call, a table with lines above or below it that look like rows (cells
 
 Before that check, a text file with no final line break is refused with `parse_failed` when a line below its table has a date, or its start, by the saved layouts' rule (`file-import-tables.md`, "Where a file ends"). Otherwise `endCheck` tells the owner that the last line is left out or that the last amount may be cut, worked out again after a correction.
 
-`src/app/modules/file-import/parsers/tables/table-mask.ts` decides everything the model may learn: masked headers, a few masked rows and per-column masked shapes, with only currency codes and direction or status words sent as written. No other row value is, because in a short export a repeated name looks like a direction column. A header naming a date over a date column is sent as written, except its cells holding a numeral (an account number in a title line); any other header is masked like a row, because a holder's details line above a headerless table can pass for a header. Masking that costs no accuracy stays; showing more needs a measured gain on synthetic exports. AI features send what they need to work well, nothing more.
+`src/app/modules/file-import/parsers/tables/table-mask.ts` decides everything the model may learn: masked headers, a few masked rows and per-column masked shapes, with only currency codes and direction or status words sent as written. No other row value is, because in a short export a repeated name looks like a direction column. A header naming a date over a date column is sent as written, except its cells holding a numeral, web address or `@` within text; any other header is masked like a row, because a holder's details line above a headerless table can pass for a header. Masking that costs no accuracy stays; showing more needs a measured gain on synthetic exports. AI features send what they need to work well, nothing more.
 
 A correction (`src/app/modules/file-import/saved-layouts/layout-correction.ts`) resends the unstored file and must read every row like a proposal. It replaces the proposal's layout with no model call, daily proposal or new expiry, and its amount kind replaces the proposed one, never flipping it twice. Every reading has a `version`, a hash of its layout: a confirmation that names another than the stored one is `preview_changed`, so nobody saves columns they did not see.
 

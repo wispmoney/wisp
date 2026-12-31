@@ -25,9 +25,12 @@ import {
   animationsSettled,
   atLargeText,
   boxOf,
+  endOfWords,
   expectLoaded,
   expectNoHorizontalOverflow,
+  expectTextInside,
   layoutShifts,
+  linesOf,
   stateLines,
 } from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
@@ -93,8 +96,8 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     const held = new Promise<void>((resolve) => (answer = resolve));
     const {api, dialog} = await dropUnknownLayout(page, {held});
 
-    const alert = dialog.getByRole('alert');
-    await expect(alert.getByText("This file's layout isn't known yet")).toBeVisible();
+    const {alert} = addDataPage(page);
+    await expect(alert.getByText('This file is new to Wisp')).toBeVisible();
     await expect(alert).toContainText('export-example.csv');
     await expect(alert).toContainText(
       'Wisp can still work out the columns. This sends the column names and a sample of rows, with letters and digits replaced, to an AI service. Neither file was imported.',
@@ -121,7 +124,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     const {rows} = check;
     await expect(check.heading).toBeFocused();
     expect(sentForm(api.proposals[0]).files).toEqual(['export-example.csv']);
-    await expect(dialog.getByText('9 transactions · 2 Mar – 10 Mar 2026')).toBeVisible();
+    await expect(dialog.getByText('9 transactions · 2 – 10 Mar', {exact: true})).toBeVisible();
     await expect(check.dates.getByRole('row').last()).toHaveText('02.03.20262 March 2026');
     await expect(rows).toHaveCount(7);
     await expect(rows.first()).toContainText('Card payment Example Shop');
@@ -129,6 +132,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await expect(rows.first()).toContainText('money out');
     await expect(rows.nth(2)).toContainText('€2,500.00');
     await expect(rows.nth(2)).toContainText('money in');
+    await expect(rows.locator('svg, img')).toHaveCount(0);
     await expect(check.leftOut).toHaveText('2 more');
     await expect(check.totals).toHaveText(
       /^Money in\+€2,545.00Money out-€944.69AccountDE89370400440532013000$/,
@@ -199,10 +203,10 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     ]);
   });
 
-  for (const [rowCount, lastShown, separators] of [
-    [6, 1, []],
-    [7, 2, []],
-    [8, 2, ['1 more']],
+  for (const [rowCount, lastShown, separators, which] of [
+    [6, 1, [], 'All 6'],
+    [7, 2, [], 'All 7'],
+    [8, 2, ['1 more'], 'The first 5 and last 2'],
   ] as const) {
     test(`a preview of ${rowCount} rows shows ${separators.length > 0 ? `"${separators[0]}"` : 'no separator'} between the first and last rows`, async ({
       page,
@@ -225,9 +229,12 @@ test.describe('working out the columns of an unknown file, against a mocked colu
       await dialog.getByRole('button', {name: 'Work out the columns'}).click();
 
       const check = columnCheck(page);
-      await expect(dialog.getByText(`${rowCount} transactions`)).toBeVisible();
+      await expect(dialog.getByText(`${rowCount} transactions ·`)).toBeVisible();
       await expect(check.rows).toHaveCount(sample.firstRows.length + lastShown);
       await expect(check.leftOut).toHaveText([...separators]);
+      await expect(
+        dialog.getByText(`${which} transactions in your file, as they would be imported.`),
+      ).toBeVisible();
     });
   }
 
@@ -245,7 +252,10 @@ test.describe('working out the columns of an unknown file, against a mocked colu
           layoutProposal({
             bankName: null,
             currencyNeeded: true,
-            dateExample: dateExample('03/04/2026', {'DD/MM/YYYY': '2026-04-03'}),
+            dateExample: dateExample('03/04/2026', {
+              'DD/MM/YYYY': '2026-04-03',
+              'MM/DD/YYYY': '2026-03-04',
+            }),
             dateCheck: {written: '03/04/2026', date: '2026-04-03'},
             endCheck: 'lastLine',
             mapping: {
@@ -273,7 +283,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await dialog
       .getByTestId('bank-import-file-input')
       .setInputFiles([statement('transactions.csv')]);
-    const alert = dialog.getByRole('alert');
+    const {alert} = addDataPage(page);
     await expect(
       alert.getByText("This file doesn't look the way Rabobank's exports usually do"),
     ).toBeVisible();
@@ -284,10 +294,10 @@ test.describe('working out the columns of an unknown file, against a mocked colu
 
     const check = columnCheck(page);
     const {bankName, confirm, currency} = check;
-    await expect(check.dateCheck).toHaveText(
-      "This date can be read two ways. Check it matches your bank's statement before you continue.",
+    await expect(check.dateQuestion.group).toHaveAccessibleName(
+      'Is 03/04/2026 3 April or 4 March?',
     );
-    await expect(check.dates.getByRole('row').last()).toHaveText('03/04/20263 April 2026');
+    await expect(check.dateQuestion.april).toBeChecked();
     await expect(check.endCheck).toHaveText(
       "The last line of this file isn't read as a transaction. If it should be one, download the file again.",
     );
@@ -301,11 +311,11 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await bankName.press('Enter');
     await expect(bankName).toHaveAccessibleDescription(RESERVED_BANK_NAME);
     await expect(bankName).toBeFocused();
-    expect(await countAfterToasts(page, page.getByText("Couldn't save this layout"))).toBe(0);
+    expect(await countAfterToasts(page, page.getByText("Couldn't save these columns"))).toBe(0);
     await bankName.fill('  Example Savings Bank ');
     await expect(dialog.getByText(RESERVED_BANK_NAME)).toHaveCount(0);
     await expect(currency).toHaveText('EUR · Euro');
-    await (await check.openCurrencies()).option('GBP · British Pound').click();
+    await (await check.openCurrencies()).option('GBP British Pound').click();
     await expect(currency).toHaveText('GBP · British Pound');
     await expect(check.totals).toContainText('£2,545.00');
     await expect(check.rows.first()).toContainText('Balance £995.50');
@@ -331,8 +341,8 @@ test.describe('working out the columns of an unknown file, against a mocked colu
       body: MALFORMED_REQUEST,
     });
     await check.confirm.click();
-    const failed = dialog.getByRole('alert').filter({hasText: "Couldn't save this layout"});
-    await expect(failed).toHaveText("Couldn't save this layout. Try again.");
+    const failed = dialog.getByRole('alert').filter({hasText: "Couldn't save these columns"});
+    await expect(failed).toHaveText("Couldn't save these columns. Try again.");
     await expect(check.confirm).toBeFocused();
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await expect(check.bank).toHaveText('ING');
@@ -346,17 +356,17 @@ test.describe('working out the columns of an unknown file, against a mocked colu
 
   for (const [reason, code, title] of [
     ['its preview expired', 'layout_proposal_expired', 'This preview has expired'],
-    ['fifty layouts are saved already', 'layout_limit_reached', 'You have 50 saved layouts'],
+    ['fifty layouts are saved already', 'layout_limit_reached', "You've added 50 kinds of files"],
   ] as const) {
     test(`Looks right when ${reason} says so with the files, and imports nothing`, async ({
       page,
     }) => {
-      const {api, dialog, check} = await workOutColumns(page, {
+      const {api, check} = await workOutColumns(page, {
         confirmRefusals: [refused({code, file: null})],
       });
       await check.confirm.click();
 
-      const alert = dialog.getByRole('alert');
+      const {alert} = addDataPage(page);
       await expect(alert.getByText(title)).toBeVisible();
       await expect(alert).toContainText('export-example.csv');
       expect(api.confirms).toHaveLength(1);
@@ -407,7 +417,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     expect(api.confirms).toEqual([{bankName: 'ING', version: 'proposed'}]);
   });
 
-  test('Not right discards the proposal and imports nothing; Cancel stops the work and keeps the files, and leaving lets it run on', async ({
+  test('Cancel stops the work and keeps the files, and leaving lets it run on; Back from the columns keeps them to continue and imports nothing', async ({
     page,
   }) => {
     let answer = () => {};
@@ -428,10 +438,8 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
     await dialog.getByRole('button', {name: 'Cancel'}).click();
 
-    await expect(
-      dialog.getByRole('alert').getByText("This file's layout isn't known yet"),
-    ).toBeVisible();
-    await expect(dialog.getByRole('alert')).toContainText('transactions.csv');
+    await expect(addDataPage(page).alert.getByText('This file is new to Wisp')).toBeVisible();
+    await expect(addDataPage(page).alert).toContainText('transactions.csv');
     try {
       await dialog.getByRole('button', {name: 'Work out the columns'}).click();
       await expect(dialog.getByRole('status').getByText('Working out the columns…')).toBeVisible();
@@ -447,16 +455,11 @@ test.describe('working out the columns of an unknown file, against a mocked colu
       .filter({hasText: 'Check the columns'})
       .getByRole('button', {name: 'Check'})
       .click();
-    await dialog.getByRole('button', {name: 'Not right'}).click();
-
-    const alert = dialog.getByRole('alert');
-    await expect(alert.getByText('Nothing was imported')).toBeVisible();
-    await expect(alert).toContainText("This file's layout isn't supported yet.");
-    await expect(alert.getByRole('button')).toHaveText([
-      /^Choose another file/,
-      'Tell us your bank',
-    ]);
-    expect(api.rejects).toEqual([layoutProposal().id]);
+    await expect(columnCheck(page).heading).toBeFocused();
+    await addDataPage(page).back.click();
+    await expect(addDataPage(page).goesOn).toHaveText(
+      'Continue: transactions.csvCheck the columns',
+    );
     expect(api.confirms).toEqual([]);
     expect(api.previews).toHaveLength(1);
     expect(api.uploads).toHaveLength(0);
@@ -511,12 +514,12 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await input.setInputFiles([statement('transactions.csv')]);
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
 
-    const alert = dialog.getByRole('alert');
+    const {alert} = addDataPage(page);
     await expect(alert.getByText("Can't work out columns right now")).toBeVisible();
     await expect(alert).toContainText(
-      'Try again later. Each try counts towards the 5 allowed in 24 hours. Nothing was imported.',
+      'Try again in a moment. Each try counts towards the 5 allowed in 24 hours. Nothing was imported.',
     );
-    await expect(dialog.getByRole('alert')).toContainText('transactions.csv');
+    await expect(addDataPage(page).alert).toContainText('transactions.csv');
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
 
     await expect(alert.getByText("Couldn't work out this file's columns")).toBeVisible();
@@ -537,11 +540,11 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
     await expect(alert.getByText("You've reached the limit of 5 tries in 24 hours")).toBeVisible();
     await expect(alert).toContainText(
-      /Every try at working out columns counts, even one that failed or was cancelled\. You can try again today at (16:30|4:30\sPM)\. Nothing was imported\./,
+      "Every try counts, also one that didn't work or that you cancelled. You can try again today at 16:30. Nothing was imported.",
     );
   });
 
-  test('a failed load of Your layouts says so among the files Wisp can read, and Try again lists them', async ({
+  test('a failed load of Added by you says so among the files Wisp can read, and Try again lists them', async ({
     page,
   }) => {
     await mockFileImport(page, {
@@ -554,18 +557,20 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     const dialog = await openImport(page);
     await dialog.getByRole('button', {name: 'Which files can Wisp read?'}).click();
 
-    const failed = dialog.getByRole('alert').filter({hasText: "Couldn't load your layouts"});
+    const failed = dialog
+      .getByRole('alert')
+      .filter({hasText: "Couldn't load the file types you added"});
     await expect(failed).toBeVisible();
     expect(await countAfterToasts(page, toasts(page))).toBe(0);
     failing = false;
     await dialog.getByRole('button', {name: 'Try again'}).click();
-    await expect(dialog.getByRole('list', {name: 'Your layouts'}).getByRole('listitem')).toHaveText(
+    await expect(dialog.getByRole('list', {name: 'Added by you'}).getByRole('listitem')).toHaveText(
       [/^Example Bank/],
     );
     await expect(failed).toHaveCount(0);
   });
 
-  test('lists Your layouts under the files Wisp can read, and removes them in place, saying so when that fails', async ({
+  test('lists Added by you under the files Wisp can read, and removes them in place at the end of their rows, saying so when that fails', async ({
     page,
   }) => {
     const api = await mockFileImport(page, {
@@ -583,7 +588,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     const dialog = await openImport(page);
     await dialog.getByRole('button', {name: 'Which files can Wisp read?'}).click();
 
-    const yours = dialog.getByRole('list', {name: 'Your layouts'}).getByRole('listitem');
+    const yours = dialog.getByRole('list', {name: 'Added by you'}).getByRole('listitem');
     await expect(yours).toHaveText([
       /^Example Bank\s*Added today/,
       /^Example Savings Bank\s*Added 1 Oct/,
@@ -592,13 +597,19 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     const removeNext = dialog.getByRole('button', {name: 'Remove Example Savings Bank'});
     await expectLoaded(dialog);
     const nextAt = await boxOf(removeNext);
+    await animationsSettled(dialog);
+    const chevron = await boxOf(
+      dialog.getByRole('button', {name: 'Which files can Wisp read?'}).locator('svg'),
+    );
+    for (const button of [remove, removeNext])
+      expect(await endOfWords(button, 'Remove')).toBeCloseTo(chevron.x + chevron.width, 0);
     await errorReply(page, `${API_URL}/bank-imports/layouts/${LAYOUT_ID}`, {
       method: 'DELETE',
       times: 1,
     });
     await remove.click();
     await expect(yours.first().getByRole('alert')).toHaveText(
-      "Couldn't remove Example Bank. Try again.",
+      "Couldn't confirm it. Check it before you try again.",
     );
     await expect(remove).toBeFocused();
     expect(layoutShifts(nextAt, await boxOf(removeNext))).toEqual([]);
@@ -624,20 +635,20 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     const check = columnCheck(page);
     const {picker, search, option} = await check.openCurrencies();
 
-    await expect(option('EUR · Euro')).toBeInViewport();
+    await expect(option('EUR Euro')).toBeInViewport();
     await search.fill('dollar');
-    await expect(option('AUD · Australian Dollar')).toBeInViewport();
+    await expect(option('AUD Australian Dollar')).toBeInViewport();
     await search.fill('dirham');
     await expect(picker.getByRole('option')).toHaveText([/^AED/, /^MAD/]);
     // ECB: no longer publishes some currencies old statements are in, such as HRK.
     await search.fill('hrk');
-    await option('HRK · Croatian Kuna').click();
+    await option('HRK Croatian Kuna').click();
     await expect(picker).toBeHidden();
     await expect(check.currency).toHaveText('HRK · Croatian Kuna');
     await expect(check.heading).toBeVisible();
   });
 
-  test('keeps the column preview and Your layouts inside 390px and 320px with long names and amounts', async ({
+  test('keeps the column preview and Added by you inside 390px and 320px with long names and amounts', async ({
     page,
   }) => {
     const long = 'Example Household Shared Everyday Account Payment Reference 2026';
@@ -652,10 +663,15 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     const proposal = layoutProposal({
       bankName: 'Example Bank With A Long Name For Statements Exported 2026'.slice(0, 60),
       currencyNeeded: true,
+      dateExample: dateExample('03/04/2026', {
+        'DD/MM/YYYY': '2026-04-03',
+        'MM/DD/YYYY': '2026-03-04',
+      }),
       dateCheck: {written: '03/04/2026', date: '2026-04-03'},
       endCheck: 'lastAmount',
       mapping: {
         ...layoutProposal().mapping,
+        dateFormat: 'DD/MM/YYYY',
         columns: layoutProposal().mapping.columns.map((column) => ({...column, header: long})),
       },
       preview: {
@@ -679,9 +695,9 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await dialog.getByTestId('bank-import-file-input').setInputFiles([statement(`${long}.csv`)]);
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
     const check = columnCheck(page);
-    await expect(check.dateCheck).toBeVisible();
+    await expect(check.dateQuestion.group).toBeVisible();
     await expect(check.endCheck).toHaveText(
-      'This file may stop partway through its last amount. Check that amount below, or download the file again.',
+      'This file may stop partway through its last amount. Check that amount in the list, or download the file again.',
     );
     await check.howRead.click();
     await expectLoaded(dialog);
@@ -709,13 +725,28 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await animationsSettled(picker);
     await expectNoHorizontalOverflow(page);
     await search.fill('aed');
-    await option('AED · United Arab Emirates Dirham').click();
+    const dirham = option('AED United Arab Emirates Dirham');
+    await page.setViewportSize({width: 390, height: 844});
+    const [code, currencyName] = [
+      await boxOf(dirham.getByText('AED', {exact: true})),
+      await boxOf(dirham.getByText('United Arab Emirates Dirham', {exact: true})),
+    ];
+    expect(currencyName.x).toBeGreaterThan(code.x + code.width);
+    expect(currencyName.y).toBeLessThan(code.y + code.height);
+    for (const width of [390, 320]) {
+      await page.setViewportSize({width, height: 844});
+      await atLargeText(page, async () => {
+        expect(await linesOf(dirham)).toContainEqual(expect.stringMatching(/^AED/));
+        await expectTextInside(dirham);
+      });
+    }
+    await dirham.click();
     await expect(picker).toBeHidden();
     await expect(check.currency).toHaveText('AED · United Arab Emirates Dirham');
     await expectNoHorizontalOverflow(page);
-    await dialog.getByRole('button', {name: 'Not right'}).click();
+    await addDataPage(page).back.click();
     await dialog.getByRole('button', {name: 'Which files can Wisp read?'}).click();
-    await expect(dialog.getByRole('list', {name: 'Your layouts'})).toBeVisible();
+    await expect(dialog.getByRole('list', {name: 'Added by you'})).toBeVisible();
     const remove = dialog.getByRole('button', {name: `Remove ${proposal.bankName}`});
     for (const width of [390, 320]) {
       await page.setViewportSize({width, height: 700});

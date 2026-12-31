@@ -1,13 +1,14 @@
 import {zodResolver} from '@hookform/resolvers/zod';
 import {AUTH_ERROR_MESSAGES, type TwoFactorSetup} from '@wisp/contracts';
 import {QRCodeSVG} from 'qrcode.react';
-import {type ReactNode, useState} from 'react';
+import {type ReactNode, useId, useState} from 'react';
 import {Controller, type UseFormReturn, useForm, useWatch} from 'react-hook-form';
 import {z} from 'zod';
 
 import {Button, InlineAnchor} from '@/components/core/button';
 import {CodeField} from '@/components/core/field';
 import {FailingLine} from '@/components/core/gives-way';
+import {LayerIntro} from '@/components/core/layer-intro';
 import {NumberedSteps} from '@/components/core/numbered-steps';
 import {StepMovement} from '@/components/core/step-movement';
 import {useWide} from '@/components/core/use-wide';
@@ -17,9 +18,10 @@ import {errorCode} from '@/utils/api';
 import {REFUSED, refuseField} from '@/utils/reauth';
 import {saveFile} from '@/utils/save-file';
 
-import {useEnableTwoFactor, useStartTwoFactorSetup} from '../../api/use-two-factor';
+import {isAlreadyOn, useEnableTwoFactor, useStartTwoFactorSetup} from '../../api/use-two-factor';
 import {FormButtons} from '../form-buttons';
 import {ReauthForm} from '../reauth-form';
+import {SettingsForm} from '../settings-form';
 import {SettingsFormActions} from '../settings-form-actions';
 import {type FormFailure, useFormFailure} from '../use-form-failure';
 import {useSettingsForm, useShowsOnce} from '../use-settings-form';
@@ -35,16 +37,18 @@ type EnableDto = z.infer<typeof enableSchema>;
 export function TwoFactorSetupForm() {
   const {close, hold} = useSettingsForm();
   const [setupData, setSetupData] = useState<TwoFactorSetup>();
+  const [hasExpired, setHasExpired] = useState(false);
+  const [isOn, setIsOn] = useState(false);
   const [backupCodes, setBackupCodes] = useState<string[]>();
   const setup = useStartTwoFactorSetup(setSetupData);
   const enable = useEnableTwoFactor(setBackupCodes);
   const form = useForm<EnableDto>({resolver: zodResolver(enableSchema), defaultValues: {code: ''}});
   const failure = useFormFailure(
-    [ENABLE_FAILED, SETUP_EXPIRED, IS_ON],
+    [ENABLE_FAILED, SETUP_EXPIRED],
     useWatch({control: form.control}),
     enableFailure,
   );
-  useShowsOnce(setupData !== undefined);
+  useShowsOnce(setupData !== undefined && !isOn);
 
   const submit = async ({code}: EnableDto) => {
     const reportFailure = failure.attempt();
@@ -52,15 +56,35 @@ export function TwoFactorSetupForm() {
     try {
       await enable.mutateAsync({code});
     } catch (error) {
+      if (isAlreadyOn(error)) return setIsOn(true);
       const refusal = invalidCode(error);
       if (refusal) refuseField(form, 'code', AUTH_ERROR_MESSAGES[refusal]);
-      else reportFailure(error);
+      else {
+        setHasExpired(isExpired(error));
+        reportFailure(error);
+      }
     } finally {
       hold(false);
     }
   };
 
+  const start = async ({password}: {password: string}) => {
+    try {
+      await setup.mutateAsync({password});
+    } catch (error) {
+      if (!isAlreadyOn(error)) throw error;
+      setIsOn(true);
+    }
+  };
+
+  const startAgain = () => {
+    setSetupData(undefined);
+    setHasExpired(false);
+    form.reset();
+  };
+
   const content = () => {
+    if (isOn) return <AlreadyOn onDone={close} />;
     if (backupCodes) return <BackupCodes codes={backupCodes} onDone={close} />;
     if (setupData)
       return (
@@ -70,44 +94,43 @@ export function TwoFactorSetupForm() {
           isPending={enable.isPending}
           failure={failure}
           onSubmit={submit}
-          onCancel={close}
+          onStartAgain={hasExpired ? startAgain : undefined}
         />
       );
     return (
       <ReauthForm
         passwordOnly
         staysWhileBusy
-        line='Enter your password to set up two-factor authentication.'
-        failure={[START_FAILED, IS_ON]}
-        failureOf={startFailure}
+        intro='Enter your password to set up two-factor authentication.'
+        failure={START_FAILED}
         submit='Continue'
         busyLabel='Checking…'
         isPending={setup.isPending}
-        onSubmit={({password}) => setup.mutateAsync({password})}
+        onSubmit={start}
       />
     );
   };
-  const place = [setupData, backupCodes].filter(Boolean).length;
+  const step =
+    (isOn && 'already on') ||
+    (backupCodes && 'backup codes') ||
+    (setupData && 'code') ||
+    'password';
   return (
-    <StepMovement step={STEPS[place]} place={place}>
+    <StepMovement step={step} place={STEPS.indexOf(step)}>
       {content()}
     </StepMovement>
   );
 }
 
-const STEPS = ['password', 'code', 'backup codes'];
+const STEPS = ['password', 'code', 'backup codes', 'already on'] as const;
 
-const START_FAILED = "Couldn't start setting up two-factor authentication. Try again.";
-const ENABLE_FAILED = "Couldn't turn on two-factor authentication. Try again.";
+const START_FAILED = "Couldn't start the setup. Try again.";
+const ENABLE_FAILED = "Couldn't turn it on. Try again.";
+const START_AGAIN = 'Start again';
 const SETUP_EXPIRED = AUTH_ERROR_MESSAGES.two_factor_setup_expired;
-const IS_ON = `${AUTH_ERROR_MESSAGES.two_factor_already_on} Without backup codes, turn it off, then on again.`;
 
-const isAlreadyOn = (error: unknown) => errorCode(error, ['two_factor_already_on']) !== undefined;
-const startFailure = (error: unknown) => (isAlreadyOn(error) ? IS_ON : START_FAILED);
-const enableFailure = (error: unknown) => {
-  if (isAlreadyOn(error)) return IS_ON;
-  return errorCode(error, ['two_factor_setup_expired']) ? SETUP_EXPIRED : ENABLE_FAILED;
-};
+const isExpired = (error: unknown) => errorCode(error, ['two_factor_setup_expired']) !== undefined;
+const enableFailure = (error: unknown) => (isExpired(error) ? SETUP_EXPIRED : ENABLE_FAILED);
 
 const invalidCode = (error: unknown) => errorCode(error, ['two_factor_setup_code_invalid']);
 
@@ -149,14 +172,14 @@ function AuthenticatorStep({
   isPending,
   failure,
   onSubmit,
-  onCancel,
+  onStartAgain,
 }: {
   setupData: TwoFactorSetup;
   form: UseFormReturn<EnableDto>;
   isPending: boolean;
   failure: FormFailure;
   onSubmit: (values: EnableDto) => Promise<void>;
-  onCancel: () => void;
+  onStartAgain: (() => void) | undefined;
 }) {
   const wide = useWide();
   const [qrShown, setQrShown] = useState(false);
@@ -173,9 +196,9 @@ function AuthenticatorStep({
   const key = (
     <div role='group' aria-label='Setup key'>
       <CopyRow
-        label={wide ? "Can't scan it? Enter this key" : 'Or enter this key in the app'}
+        label={wide ? 'Or enter this key' : 'Or enter this key in the app'}
         value={secret}
-        refused="Couldn't copy. Select the key and copy it."
+        refused="Couldn't copy it."
         copyLabel='Copy key'
         shown={
           <p
@@ -199,10 +222,13 @@ function AuthenticatorStep({
     </div>
   );
   return (
-    <form
-      onSubmit={form.handleSubmit(onSubmit)}
-      className='grid grid-cols-1 gap-4 font-text'
-      noValidate
+    <SettingsForm
+      onSubmit={(event) => {
+        if (!onStartAgain) return void form.handleSubmit(onSubmit)(event);
+        event.preventDefault();
+        onStartAgain();
+      }}
+      className='font-text'
     >
       <NumberedSteps
         label='Setup steps'
@@ -214,7 +240,7 @@ function AuthenticatorStep({
               <div className='flex flex-wrap items-center gap-x-5 gap-y-3 pt-1'>
                 {qrCode}
                 <div className='grid min-w-0 flex-[1_1_10rem] gap-3'>
-                  <p className='text-copy text-ink-soft'>Scan the QR code with the app.</p>
+                  <p className='text-copy text-ink-soft'>Scan this QR code</p>
                   {key}
                 </div>
               </div>
@@ -255,14 +281,27 @@ function AuthenticatorStep({
       />
       <FormButtons
         failure={failure.inPlace}
-        line={null}
         busy={isPending}
         busyLabel='Turning on…'
-        submit='Turn on'
-        leaveLocked={isPending}
-        onLeave={onCancel}
+        {...(onStartAgain ? {submit: START_AGAIN, retry: START_AGAIN} : {submit: 'Turn on'})}
       />
-    </form>
+    </SettingsForm>
+  );
+}
+
+function AlreadyOn({onDone}: {onDone: () => void}) {
+  const says = useId();
+  return (
+    <>
+      <LayerIntro>
+        <span id={says}>Already on. For backup codes, turn it off, then on.</span>
+      </LayerIntro>
+      <SettingsFormActions>
+        <Button autoFocus aria-describedby={says} onClick={onDone}>
+          Done
+        </Button>
+      </SettingsFormActions>
+    </>
   );
 }
 

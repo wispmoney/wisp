@@ -14,6 +14,7 @@ import {DataSource, Repository} from 'typeorm';
 
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
+import type {BankIdentity} from '@modules/banking/bank-identity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BankAccountKeptApart} from '@modules/banking/connections/bank-account-kept-apart.entity';
 import {BankImport} from '@modules/file-import/importing/bank-import.entity';
@@ -336,6 +337,22 @@ describe('Joining imported accounts into synced ones', () => {
 		});
 		expect(await keptApart.countBy({importedBankAccountId: importedId})).toBe(0);
 		expect(await joinCandidates(agent)).toEqual([]);
+	});
+
+	it('offers an account saved under the name a renamed bank gives itself the synced account of that name', async () => {
+		const bankName = 'Erste Bank Polska';
+		const {agent, bankData} = await createOwner({
+			bankData: [
+				{statementFiles: true, accounts: [{bankName, cashAccountType: 'CACC'}]},
+				{bankName, bankCountry: 'PL', accounts: [{cashAccountType: 'CACC'}]},
+			],
+		});
+		const [importedAccountId, syncedAccountId] = bankData.map(({bankAccounts: [{id}]}) => id);
+		await bankAccounts.update(importedAccountId, {bankIdentity: 'name:erste bank polska' as BankIdentity});
+
+		expect(await joinCandidates(agent)).toEqual([
+			expect.objectContaining({importedAccountId, syncedAccountId, match: 'bank'}),
+		]);
 	});
 
 	it('keeps the joins before a pair a concurrent change made unavailable, refuses with 409 even when the refresh after them fails, and stores no pair kept apart', async () => {

@@ -1,14 +1,5 @@
 import {useRouter} from '@tanstack/react-router';
-import {
-  OPERATOR_ERROR_COPY,
-  type OperatorAiSpend,
-  type OperatorBanks,
-  type OperatorChanges,
-  type OperatorControlSettings,
-  type OperatorErrorCode,
-  type OperatorStats,
-  type OperatorWebVitals,
-} from '@wisp/contracts';
+import {OPERATOR_ERROR_COPY, type OperatorErrorCode} from '@wisp/contracts';
 import {format} from 'date-fns';
 import {ArrowLeft, LockKeyhole} from 'lucide-react';
 
@@ -75,53 +66,42 @@ const isSettled = ({data, failure}: SectionRead<unknown>) => Boolean(data ?? fai
 const stateOf = ({data, failure}: SectionRead<unknown>) =>
   `${data === undefined ? 'missing' : 'here'} ${failure ? 'failed' : ''}`;
 
+const useReads = () => ({
+  stats: useRead(useOperatorStats()),
+  aiSpend: useRead(useOperatorAiSpend()),
+  banks: useRead(useOperatorBanks()),
+  speed: useRead(useOperatorWebVitals()),
+  settings: useRead(useOperatorSettings()),
+  changes: useRead(useOperatorChanges()),
+});
+
 function Stats() {
-  const stats = useRead(useOperatorStats());
-  const aiSpend = useRead(useOperatorAiSpend());
-  const banks = useRead(useOperatorBanks());
-  const speed = useRead(useOperatorWebVitals());
-  const settings = useRead(useOperatorSettings());
-  const changes = useRead(useOperatorChanges());
+  const reads = useReads();
   const isInTime = useIsInTime('visit');
-  const reads = {stats, aiSpend, banks, speed, settings, changes};
   const states = Object.values(reads).map(stateOf);
   const shown = useInPlace({reads, isInTime}, [...states, isInTime].join());
   return <Sections {...shown} />;
 }
 
-type Reads = {
-  stats: SectionRead<OperatorStats>;
-  aiSpend: SectionRead<OperatorAiSpend>;
-  banks: SectionRead<OperatorBanks>;
-  speed: SectionRead<OperatorWebVitals>;
-  settings: SectionRead<OperatorControlSettings>;
-  changes: SectionRead<OperatorChanges>;
-};
-
-function Sections({
-  reads,
-  isInTime,
-}: {
-  reads: Reads & Record<keyof Reads, {error: unknown}>;
-  isInTime: boolean;
-}) {
+function Sections({reads, isInTime}: {reads: ReturnType<typeof useReads>; isInTime: boolean}) {
   const {stats, aiSpend, banks, speed, settings, changes} = reads;
   const all = [stats, aiSpend, banks, speed, settings, changes];
-  const place = (section: number): SectionPlace => {
-    if (isInTime && !all.slice(0, section).every(isSettled)) return 'later';
-    return isSettled(all[section]) ? 'open' : 'next';
+  const place = (read: (typeof all)[number]): SectionPlace => {
+    if (isInTime && !all.slice(0, all.indexOf(read)).every(isSettled)) return 'later';
+    return isSettled(read) ? 'open' : 'next';
   };
 
   const refusal = all.map(({error}) => operatorRefusal(error)).find((code) => code !== null);
   if (refusal) return <Refusal code={refusal} />;
   const failures = all.flatMap(({data, failure}) => (data === undefined && failure) || []);
-  if (failures.length === all.length)
+  const [first] = failures;
+  if (first && failures.length === all.length)
     return (
       <FailedLoad
         size='page'
         title="Couldn't load the stats"
         failure={{
-          error: failures[0].error,
+          error: first.error,
           retry: () => Promise.all(failures.map((failure) => failure.retry())),
         }}
       />
@@ -134,13 +114,20 @@ function Sections({
         {all.every(isSettled) ? '' : 'Loading the stats'}
       </p>
       <CountedOn day={stats.data?.asOf} hasFailed={Boolean(stats.failure)} />
-      <WeeklySection read={stats} place={place(0)} />
-      <ReturningSection read={counts} place={place(0)} />
-      <SourcesSection read={counts} place={isInTime && !isSettled(stats) ? 'later' : place(0)} />
-      <AiSpendSection read={aiSpend} place={place(1)} />
-      <BanksSection read={banks} place={place(2)} />
-      <SpeedSection read={speed} place={place(3)} />
-      <OperatorControls settings={settings} changes={changes} places={[place(4), place(5)]} />
+      <WeeklySection read={stats} place={place(stats)} />
+      <ReturningSection read={counts} place={place(stats)} />
+      <SourcesSection
+        read={counts}
+        place={isInTime && !isSettled(stats) ? 'later' : place(stats)}
+      />
+      <AiSpendSection read={aiSpend} place={place(aiSpend)} />
+      <BanksSection read={banks} place={place(banks)} />
+      <SpeedSection read={speed} place={place(speed)} />
+      <OperatorControls
+        settings={settings}
+        changes={changes}
+        places={[place(settings), place(changes)]}
+      />
     </>
   );
 }
@@ -154,7 +141,7 @@ function CountedOn({day, hasFailed}: {day: string | undefined; hasFailed: boolea
   const long = (of: string) => format(parseCalendarDate(of), 'd MMMM yyyy');
   const dated = (of: string) => `Counts on ${long(of)}. ${LEFT_OUT}`;
   return (
-    <div className='max-w-[70ch] pt-2 font-text text-meta text-balance text-ink-quiet'>
+    <div className='max-w-[70ch] pt-2 font-text text-meta text-pretty text-ink-quiet'>
       <HoldRoom room={[dated(LONGEST_DAY)]}>{day ? dated(day) : hasFailed && LEFT_OUT}</HoldRoom>
     </div>
   );
@@ -173,8 +160,8 @@ function Refusal({code}: {code: OperatorErrorCode}) {
         action={
           <>
             {code === 'operator_two_factor_off' && (
-              <ButtonLink to='/settings/security' width='content'>
-                Open Security
+              <ButtonLink to='/settings/login' width='content'>
+                Open Login and security
               </ButtonLink>
             )}
             {code === 'operator_two_factor_session' && (

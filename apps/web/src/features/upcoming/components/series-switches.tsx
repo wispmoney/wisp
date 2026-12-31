@@ -3,6 +3,7 @@ import type {RecurringSeries} from '@wisp/contracts';
 import {PropertyGroup} from '@/components/core/property-row';
 import {Switch} from '@/components/core/switch';
 import {useIsOnline} from '@/hooks/use-connection';
+import {withoutIbans} from '@/utils/account-numbers';
 
 import type {SeriesUpdates} from '../api/use-update-recurring-series';
 import {type SeriesChange, cancel, goesOn, hide, isAskedOn, link} from '../utils/series-change';
@@ -47,8 +48,8 @@ export function SeriesSwitches({
   return (
     <PropertyGroup>
       {row(
-        isBill ? 'Hide from recurring bills and totals' : 'Hide from recurring income and totals',
-        "It goes on, but isn't counted as recurring",
+        'Hide from recurring',
+        "It goes on, but isn't listed or counted in Upcoming",
         series.hidden,
         (on) => hide(series, on),
       )}
@@ -61,8 +62,8 @@ export function SeriesSwitches({
         )}
       {continuation &&
         row(
-          `Count ${continuation.previousName} as the same payment`,
-          `Paid from ${monthYear(continuation.previousFirstDate)} to ${monthYear(continuation.previousLastDate)}`,
+          `Count ${withoutIbans(continuation.previousName)} as the same ${isBill ? 'payment' : 'income'}`,
+          `${isBill ? 'Paid' : 'Received'} from ${monthYear(continuation.previousFirstDate)} to ${monthYear(continuation.previousLastDate)}`,
           continuation.linked,
           (on) => link(series, on),
         )}

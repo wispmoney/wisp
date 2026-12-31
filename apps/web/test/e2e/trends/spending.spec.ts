@@ -172,7 +172,7 @@ test('the period chooser opens a week, a quarter and own days, each with the com
   await expect(rows(page).filter({hasText: 'Groceries'})).toHaveText(
     'Groceries22%€500.00€500.00 more than 17 Feb – 4 Mar',
   );
-  const range = page.getByRole('link', {name: 'Every transaction, 5 – 20 Mar'});
+  const range = spent(page).amount;
   expect(await listedDates(page, () => range.click())).toEqual(['2026-03-05', '2026-03-20']);
   await page.goBack();
   await expect(range).toBeFocused();
@@ -285,7 +285,7 @@ test('Back from every link on the page returns to the picked day, and a day put 
     currency: 'CHF',
   });
   await openTrends(page, bankData, data, '/trends?period=2026-03-01');
-  const {chart, label} = spent(page);
+  const {amount, chart, label} = spent(page);
   const pick = async (key: 'Home' | 'ArrowRight') => {
     await chart.focus();
     await page.keyboard.press(key);
@@ -295,8 +295,7 @@ test('Back from every link on the page returns to the picked day, and a day put 
   await expect(label).toHaveText('Spent, to 1 Mar');
   for (const link of [
     rows(page).filter({hasText: 'Groceries'}).getByRole('link'),
-    page.getByRole('link', {name: "1 transaction isn't included in EUR totals"}),
-    page.getByRole('link', {name: 'Every transaction in March'}),
+    page.getByRole('link', {name: "1 transaction isn't in EUR totals"}),
   ]) {
     await link.click();
     await expect(shownPeriod(page, 'March 2026')).toHaveCount(0);
@@ -308,13 +307,13 @@ test('Back from every link on the page returns to the picked day, and a day put 
   await pick('ArrowRight');
   await expect(label).toHaveText('Spent, to 2 Mar');
   await expect(page).toHaveURL('/trends?period=2026-03-01&day=2026-03-02');
-  await page.getByRole('link', {name: 'Every transaction in March'}).click();
+  await amount.click();
   await page.goBack();
   await expect(label).toHaveText('Spent, to 2 Mar');
   await page.getByRole('button', {name: 'Reset'}).click();
   await expect(label).toHaveText('Spent');
   await expect(page).toHaveURL('/trends?period=2026-03-01');
-  await page.getByRole('link', {name: 'Every transaction in March'}).click();
+  await amount.click();
   await page.goBack();
   await expect(shownPeriod(page, 'March 2026')).toBeVisible();
   await expect(label).toHaveText('Spent');
@@ -346,11 +345,11 @@ test('Back from another period, other accounts and the other tab returns to the 
   await page.goBack();
   await expect(label).toHaveText('Spent, to 1 Mar');
 
-  await page.getByRole('button', {name: 'Accounts, all'}).click();
+  await page.getByRole('button', {name: 'Filter by account'}).click();
   const accounts = page.getByRole('dialog', {name: 'Accounts'});
   await accounts.getByRole('button', {name: /^Example Savings/}).click();
   await accounts.getByRole('button', {name: /^Show/}).click();
-  await expect(page.getByRole('button', {name: 'Accounts, 1 chosen'})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Filter by account, 1 chosen'})).toBeVisible();
   await expect(label).toHaveText('Spent');
   await page.goBack();
   await expect(label).toHaveText('Spent, to 1 Mar');
@@ -404,7 +403,7 @@ test('a month whose data stops early counts the same days on a category’s page
     '2026-10-01',
     '2026-10-20',
   ]);
-  await expect(categorySpent(page).label).toHaveText('Spent so far, to 20 Oct');
+  await expect(categorySpent(page).label).toHaveText('Spent, to 20 Oct');
   await expect(categorySpent(page).amount).toHaveText('€30.00');
 });
 
@@ -427,15 +426,15 @@ test('a category’s page shows no total while the days its period counts are un
 
   failing = false;
   await main.getByRole('button', {name: 'Try again'}).click();
-  await expect(page.getByRole('region', {name: 'No data for October 2026 yet'})).toContainText(
-    'Your data ends on 20 September 2026.',
+  await expect(page.getByRole('region', {name: 'Spending'})).toContainText(
+    'No data yetYour data ends on 20 September 2026.',
   );
   await expect(categorySpent(page).amount).toHaveCount(0);
   await categoryPeriods(page).getByRole('tab', {name: '12 months'}).click();
   await expect(categorySpent(page).amount).toContainText('€');
 });
 
-test('files imported without a balance keep every month and year of their transactions', async ({
+test('files imported without a balance keep every month and year of their transactions, and Balance says none is known, without a chart', async ({
   page,
   bankData,
 }) => {
@@ -451,9 +450,12 @@ test('files imported without a balance keep every month and year of their transa
   await expect(page).toHaveURL('/trends?period=2024-12-01');
   await expect(previous).toBeDisabled();
   await showTab(page, 'Balance').click();
-  await expect(page.getByRole('region', {name: 'Balance in December 2024'})).toContainText(
-    'No balance for December 2024 yet',
+  const balance = page.getByRole('region', {name: 'Balance in December 2024'});
+  await expect(balance).toContainText(
+    'No balance yetIt appears once your bank or a file gives one.',
   );
+  await expect(balance.getByTestId('chart-room')).toHaveCount(0);
+  await expect(page.getByRole('region', {name: 'By account'})).toHaveCount(0);
 
   await page.goto('/trends/categories/GROCERIES?interval=year&period=2025-01-01');
   await expect(categoryPeriods(page).getByRole('tab', {selected: true})).toHaveText('2025');
@@ -505,8 +507,8 @@ test('months follow the day the owner’s month starts on, in every figure and l
   await startMonthOn(page, 10);
   await openTrends(page, bankData, cashFlowBankData(), '/trends?period=2026-03-10');
   await expect(shownPeriod(page, '10 Mar – 9 Apr')).toBeVisible();
-  const every = page.getByRole('link', {name: 'Every transaction, 10 Mar – 9 Apr'});
-  expect(await listedDates(page, () => every.click())).toEqual(['2026-03-10', '2026-04-09']);
+  const {amount} = spent(page);
+  expect(await listedDates(page, () => amount.click())).toEqual(['2026-03-10', '2026-04-09']);
   await page.goBack();
   await page.getByRole('button', {name: 'Previous month'}).click();
   await expect(shownPeriod(page, '10 Feb – 9 Mar')).toBeVisible();
@@ -533,15 +535,17 @@ test('when the owner’s month starts on another day, a category counts, draws a
   await bars.focus();
   await page.keyboard.press('ArrowLeft');
   await expect(bars).toHaveAttribute('aria-valuetext', /^25 Sep – 24 Oct, Spent €500\.00/);
-  await page.getByRole('link', {name: /^Open in Trends/}).click();
-  await expect(shownPeriod(page, '25 Sep – 24 Oct')).toBeVisible();
-  await expect(groceries).toContainText('€500.00');
+  await page.getByRole('link', {name: 'Open 25 Sep – 24 Oct', exact: true}).click();
+  await expect(categoryPeriods(page).getByRole('tab', {selected: true})).toHaveText(
+    '25 Sep – 24 Oct',
+  );
+  await expect(categorySpent(page).amount).toHaveText('€500.00');
 });
 
 test('a period before the data says when the data starts', async ({page, bankData}) => {
   await openTrends(page, bankData, cashFlowBankData(), '/trends?period=2024-11-01');
-  await expect(page.getByRole('region', {name: 'No data for November 2024'})).toContainText(
-    'Your data starts on 1 December 2024.',
+  await expect(page.getByRole('region', {name: 'Spent in November 2024'})).toContainText(
+    'No data this far backYour data starts on 1 December 2024.Show December 2024',
   );
   await expect(page.getByRole('button', {name: 'Previous month'})).toBeDisabled();
   await expect(byCategory(page)).toHaveCount(0);
@@ -623,7 +627,7 @@ test('spending that fails to load leaves the controls, merchants and tags, and T
   await groupBy(page, 'Merchant').click();
   await expect(byMerchant(page)).toContainText('Example Landlord');
   await groupBy(page, 'Tag').click();
-  await expect(byTag(page)).toContainText('No tagged spending in this period.');
+  await expect(byTag(page)).toContainText('No tagged spending in this period');
   await groupBy(page, 'Category').click();
   failing = false;
   await page.getByRole('button', {name: 'Try again'}).click();
@@ -647,7 +651,7 @@ for (const width of [390, 1440])
     );
     await openTrends(page, bankData, data, '/trends?period=2026-03-01');
     await expect(figure(page).getByRole('alert')).toContainText("Couldn't load your spending");
-    const below = page.getByRole('link', {name: 'Every transaction in March'});
+    const below = page.getByRole('tablist', {name: 'Group by'});
     await expect(below).toBeVisible();
     await expectLoaded(page);
     const {y} = await boxOf(below);
@@ -678,7 +682,7 @@ test('a category whose months are rate-limited while its period fails says how l
   });
   await page.goto('/trends/categories/GROCERIES');
   await expect(page.getByRole('main').getByRole('alert')).toContainText(
-    "Couldn't load this categoryToo many requests. Try again in about 30 seconds.",
+    "Couldn't load this categoryToo many requests. Try again in 30 seconds.",
     {timeout: 15_000},
   );
   expect(await countAfterToasts(page, page.getByText("Couldn't load this category"))).toBe(1);

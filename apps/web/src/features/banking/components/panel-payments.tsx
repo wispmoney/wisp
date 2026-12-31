@@ -7,8 +7,10 @@ import {ListEnd} from '@/components/core/list-end';
 import {PropertyGroup} from '@/components/core/property-row';
 import {RowLink} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
-import {describeFailure} from '@/components/shared/load-failure';
+import {loadFailureText} from '@/components/shared/load-failure';
 import type {PageLink} from '@/hooks/use-opener';
+import {formatCount} from '@/utils/count';
+import {dotted} from '@/utils/dotted';
 
 import {useListedAmounts} from '../api/use-listed-amounts';
 import {FIRST_PANEL_ROWS, type PanelPaymentsRead} from '../api/use-panel-payments';
@@ -43,16 +45,14 @@ export function PanelPayments({
   onPress?: (id: string, event: MouseEvent) => void;
 }) {
   const pages = query.data?.pages;
-  const total = pages?.[pages.length - 1].total ?? count;
+  const total = pages?.[pages.length - 1]?.total ?? count;
   const {items, longest} = useListedAmounts(listed, main);
   const dateOf = ({id, date}: {id: string; date: string | null}) =>
-    [formatBankTransactionCompactDate(date), id === currentId && 'This payment']
-      .filter(Boolean)
-      .join(' · ');
+    dotted([formatBankTransactionCompactDate(date), id === currentId && 'This one']);
   return (
     <PropertyGroup
       title={title}
-      action={<TextLink {...linkToAll}>All {total.toLocaleString()}</TextLink>}
+      action={<TextLink {...linkToAll}>All {formatCount(total)}</TextLink>}
     >
       {!query.data && !failure && (
         <div role='status' aria-label={`Loading ${noun}`}>
@@ -93,7 +93,11 @@ export function PanelPayments({
             pages={more}
             loaded={listed.length}
             noun={noun}
-            failure={more.isFetchNextPageError ? describeFailure(more.error).description : null}
+            failure={
+              more.isFetchNextPageError
+                ? loadFailureText(`Couldn't load more ${noun}`, more.error)
+                : null
+            }
           />
         </>
       )}

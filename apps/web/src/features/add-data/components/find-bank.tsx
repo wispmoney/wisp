@@ -1,9 +1,11 @@
 import {useQuery} from '@tanstack/react-query';
-import type {BankConnectionAspsp} from '@wisp/contracts';
+import {type BankConnectionAspsp, shownBankNames} from '@wisp/contracts';
 import {useMemo, useState} from 'react';
 
 import {Button} from '@/components/core/button';
+import {EmptyText} from '@/components/core/empty-text';
 import {FailedLoad} from '@/components/core/failed-load';
+import {NoMatches} from '@/components/core/no-matches';
 import {BELOW_STEP_TOP} from '@/components/core/pinned-search';
 import {StepPage} from '@/components/core/step-page';
 import {bankConnectionsQueryOptions} from '@/features/banking/api/use-get-all-bank-connections';
@@ -60,20 +62,23 @@ export function FindBank({
         .filter(
           (bank) =>
             (everywhere || bank.country === country?.value) &&
-            (query === '' || matchesSearch(bank.name, query)),
+            (query === '' || matchesSearch(shownBankNames(bank.name).join(' '), query)),
         )
         .sort((left, right) => left.name.localeCompare(right.name)),
     [country?.value, everywhere, query, supportedBanks],
   );
   const place = everywhere || !country || !supportedBanks?.length ? '' : ` in ${country.label}`;
-  const noMatch = [
-    query
-      ? `No bank called "${query}"${place}.`
-      : `No banks${place} are available to connect right now.`,
-    onImportInstead && 'You can import a statement instead.',
-  ]
-    .filter(Boolean)
-    .join(' ');
+  const noMatch = (clear: () => void) =>
+    query ? (
+      <NoMatches
+        size='section'
+        searched={{query, what: 'bank', place}}
+        help={onImportInstead ? null : undefined}
+        onClear={clear}
+      />
+    ) : (
+      <EmptyText title={`No banks${place} can be connected yet`} />
+    );
   return (
     <StepPage
       kicker='Bank sync'
@@ -85,7 +90,7 @@ export function FindBank({
             onClick={onImportInstead}
             className={onImportInstead ? undefined : 'invisible'}
           >
-            Import a statement instead
+            Add a statement instead
           </Button>
         )
       }
@@ -97,9 +102,7 @@ export function FindBank({
           banks={banks.map((bank) => ({
             value: bankKey(bank),
             label: bank.name,
-            mark: (
-              <BankMark round name={bank.name} artwork={{logo: bank.logo, logoUrl: bank.logoUrl}} />
-            ),
+            mark: <BankMark name={bank.name} artwork={{logo: bank.logo, logoUrl: bank.logoUrl}} />,
             note: everywhere ? countryName(bank.country) : undefined,
           }))}
           countries={countries}

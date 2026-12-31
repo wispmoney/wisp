@@ -1,6 +1,8 @@
 import {Repeat} from 'lucide-react';
 
 import {Button} from '@/components/core/button';
+import {PageTitle} from '@/components/core/page-title';
+import {TitleLine} from '@/components/core/title-line';
 
 export type TitleProps = {
   onAll?: () => void;
@@ -10,26 +12,24 @@ export type TitleProps = {
 
 export function UpcomingTitle({onAll, isAllOpen = false, waits = false}: TitleProps) {
   return (
-    <>
-      <h1
-        tabIndex={-1}
-        className='min-w-0 pt-display-top font-display text-title text-[length:var(--text-title-fit)] text-ink outline-none'
-      >
-        Upcoming
-      </h1>
-      {onAll && (
-        <Button
-          variant='header'
-          disabled={waits}
-          data-open-all
-          aria-expanded={isAllOpen}
-          icon={<Repeat className='max-sm:hidden' />}
-          onClick={onAll}
-          className='ml-auto'
-        >
-          All recurring
-        </Button>
-      )}
-    </>
+    <TitleLine
+      tools={
+        onAll && (
+          <Button
+            variant='header'
+            disabled={waits}
+            data-open-all
+            aria-expanded={isAllOpen}
+            icon={<Repeat />}
+            iconClassName='max-sm:hidden'
+            onClick={onAll}
+          >
+            All recurring
+          </Button>
+        )
+      }
+    >
+      <PageTitle tabIndex={-1}>Upcoming</PageTitle>
+    </TitleLine>
   );
 }

@@ -6,6 +6,7 @@ import {ChevronRight} from 'lucide-react';
 import {useEffect, useRef} from 'react';
 
 import {Button, TextLink} from '@/components/core/button';
+import {EmptyText} from '@/components/core/empty-text';
 import {FailedLoad} from '@/components/core/failed-load';
 import {BoneOver, WordBone} from '@/components/core/line-bone';
 import {ListEnd} from '@/components/core/list-end';
@@ -26,7 +27,6 @@ import {useOpenerLinks} from '@/hooks/use-opener';
 import {wasToasted} from '@/utils/api';
 
 import {type Uncounted, useCategoryTransactions} from '../api/use-category-transactions';
-import {BreakdownText} from './report-rows';
 import {UncountedLink} from './uncounted-note';
 
 const PART = 'transactions';
@@ -119,10 +119,9 @@ export function CategoryTransactions({
       );
     if (transactions.length === 0)
       return (
-        <BreakdownText>
-          No {categoryLabel(category)} transactions {uncounted.count! > 0 && 'counted '}in this
-          period.
-        </BreakdownText>
+        <EmptyText
+          title={`No ${categoryLabel(category)} transactions ${uncounted.count! > 0 ? 'count in totals ' : ''}in this period`}
+        />
       );
     return (
       <>
@@ -181,9 +180,11 @@ export function CategoryTransactions({
       title={TITLE}
       part={PART}
       action={
-        <TextLink {...linkFrom('all', {to: '/transactions', search: filters})}>
+        <TextLink
+          {...linkFrom('all', {to: '/transactions', search: filters})}
+          trailingIcon={<ChevronRight aria-hidden />}
+        >
           {OPEN}
-          <ChevronRight aria-hidden />
         </TextLink>
       }
     >

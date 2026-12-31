@@ -85,6 +85,7 @@ How many rows an account may send to the model, what free accounts may spend tog
 
 ## Input privacy
 
+- When what is sent to the AI service changes, the privacy notice (`apps/web/src/features/support/components/privacy-page.tsx`) and "What happens with your data" (`apps/web/src/features/add-data/components/your-data.tsx`) change in the same PR, because people decide by what those two say.
 - Send only redacted semantic fields: no account identifiers, balances, provider references or unbounded remittance. `sanitizeCategorizationText` strips labelled identifiers; test it at every serialized boundary (the categorizing request and the search query) with separators, label variants, mixed alphanumerics and the next label right after punctuation, and assert useful merchant text survives.
 - A long opaque identifier becomes `[REDACTED]`, keeping only a glued leading capitalized word (`ExampleREF0012345` becomes `Example [REDACTED]`). A merchant glued to an ID in capitals reaches the model nameless.
 - Dutch banks print a card payment abroad as the place, `Land: <alpha-3 code>`, then the amount, exchange rate (`1 EUR=1.0948 USD`) and fees. The code becomes `merchantCountry`; search queries drop everything from the label on, and any rate tail.

@@ -3,10 +3,9 @@ import type {TestBankTransactionInput} from '@wisp/contracts';
 
 import {HOME_NOW, cashFlowRows, startingOn} from '../../data/home-bank-data.data';
 import {payments} from '../../data/recurring-bank-data.data';
-import {expect, merchantDetails, paymentDetails, test} from '../../fixtures';
+import {expect, merchantDetails, test, transactionDetails} from '../../fixtures';
 import {staggerHome} from '../../utils/api-mocks';
 import {expectLoaded, setTextSize} from '../../utils/layout';
-import {openedPaymentPath} from '../../utils/payment-details';
 import {movedPlaces, placedOn, recordPlaces} from '../../utils/placed';
 
 const marketPayment = (bookingDate: string, amount: string): TestBankTransactionInput => ({
@@ -24,7 +23,7 @@ const monthCells = (scope: Locator, name: RegExp) =>
 
 test.use({timezoneId: 'Europe/Amsterdam', viewport: {width: 1440, height: 1000}});
 
-test('a month no account covers says the data doesn’t cover it, and the merchant’s months mark it blank', async ({
+test('a month no account covers says its days are missing, and the merchant’s months mark it blank', async ({
   page,
   bankData,
 }) => {
@@ -56,24 +55,12 @@ test('a month no account covers says the data doesn’t cover it, and the mercha
   await page.clock.setFixedTime(new Date('2026-10-01T12:00:00.000Z'));
 
   await page.goto('/trends?period=2026-07-01');
-  await expect(page.getByRole('region', {name: 'No data for July 2026'})).toContainText(
-    "Your data doesn't cover these days.",
+  await expect(page.getByRole('region', {name: 'Spent in July 2026'})).toContainText(
+    'These days are missingYour bank or files gave Wisp no data for them.',
   );
 
-  await page.goto(
-    await openedPaymentPath(
-      page,
-      bankAccounts[0].transactionIds[0],
-      bankAccounts[1].transactionIds[3],
-      '2026-10-01',
-    ),
-  );
-  const details = paymentDetails(page);
-  await expect(monthCells(details.months, /^July 2026/)).toHaveText([
-    'July 2026',
-    '—',
-    '0 payments',
-  ]);
+  await page.goto(`/transactions?transactionId=${bankAccounts[1].transactionIds[3]}`);
+  const details = transactionDetails(page);
   await details.merchant.click();
   const merchant = merchantDetails(details.root);
   await merchant.chart.press('End');
@@ -98,19 +85,19 @@ function withoutAugust() {
   };
 }
 
-test('a period after the data or in a gap between accounts says the data doesn’t cover it', async ({
+test('a period after the data or in a gap between accounts says why there is none and names one with data', async ({
   page,
   bankData,
 }) => {
   await bankData(withoutAugust());
   await page.clock.setFixedTime(HOME_NOW);
   await page.goto('/trends');
-  await expect(page.getByRole('region', {name: 'No data for November 2026 yet'})).toContainText(
-    'Your data ends on 28 October 2026.',
+  await expect(page.getByRole('region', {name: 'Spent in November 2026'})).toContainText(
+    'No data yetYour data ends on 28 October 2026.Show October 2026',
   );
   await page.goto('/trends?period=2026-08-01');
-  await expect(page.getByRole('region', {name: 'No data for August 2026'})).toContainText(
-    "Your data doesn't cover these days.",
+  await expect(page.getByRole('region', {name: 'Spent in August 2026'})).toContainText(
+    'These days are missing',
   );
 });
 
@@ -139,7 +126,7 @@ for (const {width, text, view, shows} of [
     ).release();
     await page.goto(`/trends?period=2026-08-01${view}`);
     await expect(page.getByRole('main')).toContainText('no data after 31 Jul');
-    await expect(page.getByRole('region', {name: 'No data for August 2026'})).toBeVisible();
+    await expect(page.getByText('These days are missing')).toBeVisible();
     await expectLoaded(page);
     expect(await movedPlaces(page)).toEqual([]);
     const others = (await placedOn(page)).filter(({what}) => /: (p|span) No /.test(what));

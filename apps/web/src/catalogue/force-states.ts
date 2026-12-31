@@ -1,6 +1,11 @@
-const STATES = {hover: 'hover', 'focus-visible': 'focus', active: 'press'} as const;
+const STATES = {
+  hover: 'hover',
+  'focus-visible': 'focus',
+  active: 'press',
+  autofill: 'filled',
+} as const;
 
-export function forcedSelector(selector: string) {
+function forcedSelector(selector: string) {
   let forced = selector;
   for (const [pseudo, state] of Object.entries(STATES))
     forced = forced.replace(new RegExp(`(?<!\\\\):${pseudo}\\b`, 'g'), `[data-force~="${state}"]`);
@@ -12,6 +17,7 @@ type RuleList = {cssRules: CSSRuleList; insertRule: (rule: string, index: number
 function forceIn(list: RuleList) {
   for (let index = list.cssRules.length - 1; index >= 0; index--) {
     const rule = list.cssRules[index];
+    if (!rule) continue;
     if (rule instanceof CSSStyleRule) {
       const forced = forcedSelector(rule.selectorText);
       if (forced && rule.cssText.startsWith(rule.selectorText))

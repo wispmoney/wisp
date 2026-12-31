@@ -1,10 +1,10 @@
 import {Combobox} from '@base-ui/react/combobox';
 import {ChevronDown, ChevronRight} from 'lucide-react';
 import {
-  type KeyboardEvent,
   type ReactNode,
   type RefObject,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -15,11 +15,13 @@ import {cn} from '@/utils/cn';
 import {scrollerOf} from '@/utils/scroller-of';
 
 import {CHOICE, ChoiceBones, ChoiceEnd, ChoiceLabel, ChosenCheck, Tick} from './choice';
+import {EmptyText} from './empty-text';
 import {FailedLoad} from './failed-load';
 import {SearchField} from './field';
 import type {FailureInPlace} from './gives-way';
 import {ListRoom} from './list-room';
 import {Mark} from './mark';
+import {NoMatches} from './no-matches';
 import {PINNED_SEARCH} from './pinned-search';
 
 export type SearchItem = {
@@ -65,27 +67,35 @@ type Answer = {
   loading: string;
   failed: string;
   failure: Failure | undefined;
-  searches?: boolean;
+  searched?: string;
   marked?: boolean;
 };
 
 const BONES = 12;
+
+type NoteOf = (clear: () => void) => ReactNode;
 
 type Shared = {
   label: string;
   defaultQuery?: string;
   maxLength?: number;
   items: SearchItem[];
-  empty: string | ((query: string) => string);
+  what: string;
+  help?: string;
+  hasOwnStep?: boolean;
+  empty?: string;
   instead?: ReactNode;
   answer?: Answer;
   onQueryChange?: (query: string) => void;
-  clearable?: boolean;
   folded?: Folded;
   leadsOn?: boolean;
   off?: boolean;
   line?: ReactNode;
-  ownScroll?: {startsOverWith?: string; placeRef?: RefObject<number>; note?: ReactNode};
+  ownScroll?: {
+    startsOverWith?: string;
+    placeRef?: RefObject<number>;
+    note?: NoteOf;
+  };
 };
 
 type SearchListProps = Shared &
@@ -99,12 +109,16 @@ type SearchListProps = Shared &
       }
   );
 
+const OwnNote = ({note, clear}: {note: NoteOf; clear: () => void}) => note(clear);
+
 export function SearchList(props: SearchListProps) {
+  const {what, help, hasOwnStep = false} = props;
   const {label, empty, instead, defaultQuery, maxLength, onQueryChange, multiple = false} = props;
-  const {clearable = false, folded, leadsOn = false, off = false, line, answer, ownScroll} = props;
-  const [fills] = useState(Boolean(answer?.pending || answer?.searches));
+  const {folded, leadsOn = false, off = false, line, answer, ownScroll} = props;
+  const lineId = useId();
   const saves = props.multiple ? undefined : props.saves;
   const [query, setQuery] = useState(defaultQuery ?? '');
+  const answered = (answer?.searched ?? query).trim();
   const [wasFolded] = useState(folded !== undefined && !folded.open);
   const items = query.trim() ? props.items : props.items.filter(({onlyFound}) => !onlyFound);
   const groups = groupsOf(items);
@@ -117,7 +131,7 @@ export function SearchList(props: SearchListProps) {
   const showHighlighted = (_: unknown, {reason, index}: Combobox.Root.HighlightEventDetails) => {
     if (reason !== 'keyboard') return;
     const option = list.current!.querySelectorAll('[role="option"]')[index];
-    (option ?? list.current!.querySelector('input')).scrollIntoView({block: 'nearest'});
+    (option ?? list.current!.querySelector('input')!).scrollIntoView({block: 'nearest'});
   };
   const change = (next: SearchItem | SearchItem[] | null) => {
     if (saves || off) return;
@@ -129,12 +143,6 @@ export function SearchList(props: SearchListProps) {
     setQuery('');
     onQueryChange?.('');
     list.current!.querySelector('input')!.focus();
-  };
-  const clearFirst = (event: KeyboardEvent) => {
-    if (!clearable || event.key !== 'Escape' || !query) return;
-    event.preventDefault();
-    event.stopPropagation();
-    clear();
   };
   const pick = (value: string) => {
     if (props.multiple || !saves || saves.locked?.(value)) return;
@@ -158,7 +166,7 @@ export function SearchList(props: SearchListProps) {
         })}
         className={cn(
           CHOICE,
-          'scroll-mt-[calc(var(--spacing-search-room)+var(--line-room,0px)+var(--above-search,0px))] in-data-fills-page:scroll-mt-0 whole:scroll-mt-0',
+          'scroll-mt-[calc(var(--spacing-search-room)+var(--line-room,0px)+var(--above-search,0px)+var(--past-fade,0px))] in-data-fills-page:scroll-mt-0 max-wide:[--past-fade:var(--spacing-past-fade)] whole:scroll-mt-0',
           (off || locked === 'off') && 'opacity-50',
         )}
       >
@@ -189,7 +197,7 @@ export function SearchList(props: SearchListProps) {
         startsOverWith={ownScroll.startsOverWith}
         placeRef={ownScroll.placeRef}
       >
-        {ownScroll.note}
+        {ownScroll.note && <OwnNote note={ownScroll.note} clear={clear} />}
         {options}
       </ListRoom>
     ) : (
@@ -251,7 +259,7 @@ export function SearchList(props: SearchListProps) {
       <div
         ref={list}
         data-search-list
-        data-fills={fills || undefined}
+        data-fills
         data-marks-row={marksRow || undefined}
         className='flow-root'
         onPointerDownCapture={() => setMarksRow(false)}
@@ -263,16 +271,18 @@ export function SearchList(props: SearchListProps) {
           {line && (
             <div
               ref={keepsLineRoom}
-              className='pb-2 font-text text-detail text-balance text-ink-quiet'
+              id={lineId}
+              className='pb-2 font-text text-detail text-pretty text-ink-quiet'
             >
               {line}
             </div>
           )}
           <SearchField
             label={label}
+            text={query}
             maxLength={maxLength}
-            input={<Combobox.Input onKeyDownCapture={clearFirst} />}
-            onClear={clearable && query ? clear : undefined}
+            input={<Combobox.Input aria-describedby={line ? lineId : undefined} />}
+            onClear={clear}
             fromRow={wasFolded}
           />
         </div>
@@ -284,16 +294,23 @@ export function SearchList(props: SearchListProps) {
         )}
         {instead}
         {!instead && !answer?.pending && !answer?.failure && (
-          <Combobox.Empty
-            data-no-matches
-            className='py-4 font-text text-copy text-ink-quiet empty:hidden'
-          >
-            {typeof empty === 'string' ? empty : empty(query.trim())}
+          <Combobox.Empty data-no-matches className='pt-2 empty:hidden'>
+            {answered ? (
+              <NoMatches
+                size='section'
+                searched={{query: answered, what}}
+                help={help}
+                onClear={hasOwnStep ? undefined : clear}
+              />
+            ) : (
+              empty && <EmptyText title={empty} />
+            )}
           </Combobox.Empty>
         )}
         {inRoom(
           <Combobox.List
             aria-label={label}
+            data-ends-in-rows
             className={cn(
               'outline-none',
               wasFolded && 'transition-opacity duration-change motion-safe:starting:opacity-0',

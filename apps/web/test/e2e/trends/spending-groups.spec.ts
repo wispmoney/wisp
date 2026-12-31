@@ -363,18 +363,33 @@ test('by keyboard every tab and row of a breakdown higher than the window is who
   expect(await cutBy(pageScroller(page), 0), 'the last row, in the window').toBe(0);
 });
 
-test('by keyboard the last transaction of a merchant’s details is whole with its outline', async ({
+test('by keyboard the last transaction of a merchant’s details is whole with its outline, also once the chart above it arrives', async ({
   page,
   bankData,
 }) => {
   await page.setViewportSize({width: 1000, height: 700});
   await openTrends(page, bankData, periodListsBankData(), '/trends?period=2026-03-01&by=merchant');
-  await byMerchant(page).getByRole('listitem').first().getByRole('link').click();
+  const showChart = await holdRequests(page, '**/merchants/*/periods?*');
+  const showMore = await holdRequests(page, '**/bank-transactions?*', {
+    when: (request) => new URL(request.url()).searchParams.get('pagination[pageIndex]') === '1',
+  });
   const details = merchantDetails(page);
-  const last = details.getByRole('region', {name: 'Transactions'}).getByRole('link').last();
-  await expectLoaded(details);
-  await last.focus();
-  expect(await cutBy(details.getByRole('group', {name: 'Merchant', exact: true}), 4)).toBe(0);
+  const frame = details.getByRole('group', {name: 'Merchant', exact: true});
+  const payments = details.getByRole('list', {name: 'Transactions with Example Landlord'});
+  try {
+    await byMerchant(page).getByRole('listitem').first().getByRole('link').click();
+    await expect(details.getByText('Loading spending over time')).toBeAttached();
+    await payments.getByRole('link').last().focus();
+    expect(await cutBy(frame, 4)).toBe(0);
+    showChart();
+    await expect(details.getByRole('slider')).toBeVisible();
+    expect(await cutBy(frame, 4)).toBe(0);
+  } finally {
+    showChart();
+    showMore();
+  }
+  await expect(payments.getByRole('listitem')).toHaveCount(24);
+  expect(await cutBy(frame, 4)).toBe(0);
 });
 
 async function openGrownList(page: Page) {
@@ -486,12 +501,12 @@ test('the wheel over a side panel whose rows all fit scrolls the page', async ({
   page,
   bankData,
 }) => {
-  await page.setViewportSize({width: 1440, height: 600});
+  await page.setViewportSize({width: 1440, height: 560});
   await openTrends(page, bankData, tagSpendingBankData(), '/trends?period=2026-10-01');
   await expectLoaded(page);
   await categoryRows(page).first().hover();
-  await page.mouse.wheel(0, 60);
-  await expect.poll(() => scrollTop(pageScroller(page))).toBe(60);
+  await page.mouse.wheel(0, 10);
+  await expect.poll(() => scrollTop(pageScroller(page))).toBe(10);
 });
 
 test('Settings closes onto the grown list at the place it was left', async ({page, bankData}) => {
@@ -706,7 +721,7 @@ for (const {by, read, section, shows} of [
     by: 'tag',
     read: '**/tags/spending?**',
     section: byTag,
-    shows: 'No tagged spending in this period.',
+    shows: 'No tagged spending in this period',
   },
 ])
   test(`spending by ${by} that fails to load says so and loads again on request`, async ({

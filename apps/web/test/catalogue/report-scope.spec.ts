@@ -135,14 +135,14 @@ for (const [size, viewport] of Object.entries(SIZES))
       const savings = account(/^Savings account/);
       await opener.press('Enter');
       await expect(savings).toHaveAccessibleName(
-        /Savings account.*Sample Savings · Imported · up to 2 Oct/,
+        /Savings account.*Sample Savings\s· Imported\s· up to 2\sOct/,
       );
       await expect(button(page, 'Show all accounts')).toBeVisible();
       await savings.press('Space');
       await expect(savings).toHaveAttribute('aria-pressed', 'false');
-      await expect(layer(page)).toContainText('2 of 3');
-      await button(page, 'Show 2 accounts').click();
-      await expect(chosen).toHaveText('daily long');
+      await expect(layer(page)).toContainText('3 of 4');
+      await button(page, 'Show 3 accounts').click();
+      await expect(chosen).toHaveText('daily card long');
       await expect(opener).toBeFocused();
 
       await opener.click();
@@ -206,7 +206,7 @@ test('unfinished choices stay when the window crosses 1000px', async ({page}) =>
     .click();
   await page.setViewportSize(WIDE);
   await expect(page.locator('[data-layer="popover"]')).toBeVisible();
-  await expect(button(page, 'Show 2 accounts')).toBeVisible();
+  await expect(button(page, 'Show 3 accounts')).toBeVisible();
 });
 
 for (const [size, viewport] of Object.entries(SIZES))
@@ -363,4 +363,18 @@ for (const width of [1000, 1280])
     expect(await pressed()).toEqual([]);
     await atLargeText(page, async () => expect(await pressed()).toEqual([]));
     await page.close();
+  });
+
+for (const theme of THEMES)
+  test(`in the ${theme} theme, the list of accounts that start later or have days missing parts its two groups with a line`, async ({
+    page,
+  }) => {
+    await openCatalogue(page, {sections: ['report-scope'], theme});
+    const words = '3 accounts start later or have days missing';
+    await button(page, words).click();
+    const groups = page.getByRole('dialog', {name: words}).getByRole('region');
+    await expect(groups).toHaveCount(2);
+    await expect(groups.last()).toHaveCSS('border-top-style', 'solid');
+    await expect(groups.last()).toHaveCSS('border-top-width', '1px');
+    await expectAccessible(page);
   });

@@ -20,7 +20,7 @@ const REQUEST_FAILED = "Couldn't send the link. Try again.";
 
 export function ResetPasswordRequest() {
   const typedEmail = useTypedEmail();
-  const {requestPasswordReset, isPending} = usePasswordResetRequest();
+  const {mutate: requestPasswordReset, isPending} = usePasswordResetRequest();
   const [sentTo, setSentTo] = useState<string>();
   const [message, setMessage] = useState<FormMessageContent | null>(null);
   const {
@@ -90,7 +90,7 @@ export function ResetPasswordRequest() {
   return (
     <AccessPage
       title='Reset your password'
-      intro="Enter your account's email address to get a link that resets your password."
+      intro='Enter your email address to get a reset link.'
       onHelp={() => typedEmail.keep(getValues('email'))}
     >
       <StepForm

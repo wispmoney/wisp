@@ -1,42 +1,32 @@
-import {useQuery} from '@tanstack/react-query';
 import {Repeat} from 'lucide-react';
-import {type ReactNode, useCallback, useEffect, useMemo, useState} from 'react';
+import {type ReactNode, useEffect, useMemo} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {StateBlock} from '@/components/core/state-block';
+import {useWide} from '@/components/core/use-wide';
+import {LoneMessage} from '@/components/shared/lone-message';
 import {usePageContent} from '@/components/shared/page-status';
 import {WaitingPage} from '@/components/shared/waiting-message';
 import {AddFirstData} from '@/features/add-data/components/add-first-data';
 import {usePageState} from '@/features/add-data/use-page-state';
-import {dataCoverageQueryOptions} from '@/features/banking/api/data-coverage';
-import {useAwaitedBanks} from '@/features/banking/api/use-awaited-banks';
-import {useGetRecurringSeries} from '@/features/banking/api/use-get-recurring-series';
-import {FirstFetchFailed} from '@/features/banking/components/first-fetch-failed';
+import {AllHiddenMessage} from '@/features/banking/components/all-hidden-message';
+import {FirstFetchFailedMessage} from '@/features/banking/components/first-fetch-failed';
 import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
-import {allSeries} from '@/features/banking/utils/hidden-series';
-import {outlineLookOf} from '@/features/banking/utils/page-state';
-import {
-  moneyFiguresReady,
-  useCurrencyAnswer,
-  useFiguresCurrencyAccepted,
-  useReportingCurrency,
-} from '@/features/reporting-currency/api/use-reporting-currency';
+import {isMessageAlone} from '@/features/banking/utils/page-state';
+import {useCurrencyAnswer} from '@/features/reporting-currency/api/use-reporting-currency';
 import {
   RecalculatingTotals,
   ReportingCurrencySetup,
 } from '@/features/reporting-currency/components/reporting-currency-setup';
-import {useHeldFailure} from '@/hooks/use-held-failure';
-import {useLocalDate} from '@/hooks/use-local-date';
+import {useNow} from '@/hooks/use-now';
 
-import {useOpenSeries} from '../hooks/use-open-series';
 import {preloadPanelContent} from '../hooks/use-panel-content';
+import {useRecurringLists} from '../hooks/use-recurring-lists';
 import {useUpcomingAddress} from '../hooks/use-upcoming-address';
 import type {RecurringSearch} from '../types/recurring-search';
 import {withOwnAmounts} from '../utils/own-amounts';
 import {itemsOn, scheduleOf} from '../utils/schedule';
-import {AllRecurring} from './all-recurring';
 import {SchedulePage} from './schedule-page';
-import {SeriesPanel} from './series-panel';
 import {UpcomingFrame} from './upcoming-frame';
 
 const AFTER_FIRST_VIEW_MS = 1000;
@@ -53,81 +43,53 @@ export function UpcomingPage({search}: {search: RecurringSearch}) {
   );
 }
 
-const NOTHING_TO_SHOW = {onShow: () => undefined, awaited: () => []};
-
-function EmptySchedule({message}: {message: ReactNode}) {
+function MessageAlone({children}: {children: ReactNode}) {
   return (
-    <SchedulePage
-      {...NOTHING_TO_SHOW}
-      outline='still'
-      message={message}
-      schedule={undefined}
-      currency={null}
-      today={useLocalDate()}
-      search={{}}
-      title={{onAll: () => undefined, waits: true}}
-      rows={{openKey: null, onOpen: () => undefined}}
-      side={{ref: null, isOpen: false}}
-    />
+    <UpcomingFrame>
+      <LoneMessage>{children}</LoneMessage>
+    </UpcomingFrame>
   );
+}
+
+function useClosesAll({search: {view}, address: {change}}: PageProps, isOnlyMessage: boolean) {
+  const closes = view !== undefined && isOnlyMessage;
+  useEffect(() => {
+    if (closes) change({view: undefined, month: undefined});
+  }, [closes, change]);
 }
 
 function Gate(props: PageProps) {
-  const reporting = useReportingCurrency();
   const currency = useCurrencyAnswer();
-  const state = usePageState({...currency, hasData: undefined});
-  if (state.is === 'nothing') return <EmptySchedule message={<AddFirstData page='upcoming' />} />;
-  if (state.is === 'asking') return <EmptySchedule message={<ReportingCurrencySetup />} />;
-  const recalculating = state.is === 'recalculating';
-  return (
-    <Recurring
-      isReady={recalculating || moneyFiguresReady(reporting)}
-      recalculating={recalculating}
-      currency={currency}
-      {...props}
-    />
-  );
+  const now = useNow();
+  const state = usePageState({...currency, now, hasData: undefined});
+  useClosesAll(props, state.is === 'nothing' || state.is === 'asking');
+  if (state.is === 'nothing')
+    return (
+      <MessageAlone>
+        <AddFirstData page='upcoming' />
+      </MessageAlone>
+    );
+  if (state.is === 'asking')
+    return (
+      <MessageAlone>
+        <ReportingCurrencySetup />
+      </MessageAlone>
+    );
+  return <Recurring {...props} />;
 }
 
-function Recurring({
-  isReady,
-  recalculating,
-  currency,
-  search,
-  address,
-}: PageProps & {
-  isReady: boolean;
-  recalculating: boolean;
-  currency: ReturnType<typeof useCurrencyAnswer>;
-}) {
-  const {change, openSeries, showPayment, closePanel, pressAll, show} = address;
+function Recurring(props: PageProps) {
+  const {search, address} = props;
+  const {change, openSeries, pressAll, show} = address;
   const {view} = search;
-  const today = useLocalDate();
-  const [host, setHost] = useState<HTMLElement | null>(null);
-  const read = useGetRecurringSeries(today, {enabled: isReady});
-  const {data: lists} = read;
-  const isSettled = lists !== undefined && read.isFetchedAfterMount && read.fetchStatus === 'idle';
-  const coverage = useQuery(dataCoverageQueryOptions(today));
-  const awaited = useAwaitedBanks({today, coverage, scope: lists?.scope});
-  const failure = useHeldFailure(read);
-
-  const all = useMemo(() => (lists ? allSeries(lists) : []), [lists]);
-  const onMoved = useCallback(
-    (key: string | undefined) =>
-      change(key ? {series: key} : {series: undefined, payment: undefined}),
-    [change],
+  const wide = useWide();
+  const recurring = useRecurringLists();
+  const {today, currency, recalculating, isReady, lists, all, isSettled, awaited, failure} =
+    recurring;
+  const shownLists = useMemo(
+    () => (lists && recalculating ? withOwnAmounts(lists) : recurring.accepted),
+    [lists, recalculating, recurring.accepted],
   );
-  const opened = useOpenSeries({all, settled: isSettled, asked: search.series, onMoved});
-
-  const accepted = useFiguresCurrencyAccepted();
-  const areListsAccepted =
-    lists !== undefined &&
-    (all.length === 0 ||
-      [lists.expenses, lists.income].every(({baseCurrency}) => accepted(baseCurrency)));
-  const shownLists = useMemo(() => {
-    if (lists && recalculating) return withOwnAmounts(lists);
-    return areListsAccepted ? lists : undefined;
-  }, [lists, recalculating, areListsAccepted]);
   const schedule = useMemo(() => shownLists && scheduleOf(shownLists, today), [shownLists, today]);
 
   const isDayGone =
@@ -139,10 +101,6 @@ function Recurring({
     if (dropsDay) change({day: undefined});
   }, [dropsDay, change]);
   const isRead = schedule !== undefined;
-  const namesPayment = search.series !== undefined;
-  useEffect(() => {
-    if (namesPayment) preloadPanelContent();
-  }, [namesPayment]);
   useEffect(() => {
     if (!isRead) return;
     const timer = window.setTimeout(preloadPanelContent, AFTER_FIRST_VIEW_MS);
@@ -150,85 +108,71 @@ function Recurring({
   }, [isRead]);
 
   const isFound = all.length > 0;
-  const state = usePageState({...currency, hasData: isRead ? isFound : undefined});
+  const now = useNow();
+  const state = usePageState({...currency, now, hasData: isRead ? isFound : undefined});
   const isShown = isReady && isRead && state.is !== 'unread';
   const isAwaited = isShown && state.is === 'firstFetch';
   usePageContent(isShown && state.is === 'data');
+  const isPaymentNamed = search.series !== undefined;
+  const isEmpty = isShown && !isFound && !isAwaited && !recalculating && !isPaymentNamed;
+  const isOnlyMessage = isMessageAlone(state) && !isPaymentNamed;
+  useClosesAll(props, isOnlyMessage || (isEmpty && isSettled));
   if (state.is === 'failed' || state.is === 'offline')
     return (
       <UpcomingFrame>
-        <FailedLoad size='page' title="Couldn't load recurring payments" failure={state.failure} />
+        <FailedLoad
+          size='page'
+          title="Couldn't load your bills and income"
+          failure={state.failure}
+        />
       </UpcomingFrame>
+    );
+  if (state.is === 'allHidden' && isOnlyMessage)
+    return (
+      <MessageAlone>
+        <AllHiddenMessage page='upcoming' />
+      </MessageAlone>
     );
   if (state.is === 'bankFailed')
     return (
-      <UpcomingFrame>
-        <FirstFetchFailed connections={state.connections} />
-      </UpcomingFrame>
+      <MessageAlone>
+        <FirstFetchFailedMessage page='upcoming' connections={state.connections} now={state.now} />
+      </MessageAlone>
     );
-  if (isShown && !isFound && !isAwaited && !recalculating)
+  if (state.is === 'firstFetch' && isOnlyMessage)
+    return (
+      <MessageAlone>
+        <FirstFetchMessage page='upcoming' connections={state.connections} now={state.now} />
+      </MessageAlone>
+    );
+  if (isEmpty)
     return (
       <UpcomingFrame>
         <StateBlock
           icon={<Repeat />}
-          title='No recurring payments found yet'
-          detail='Payments to the same place on a regular rhythm show up here. Most patterns need at least three payments. A yearly payment of the same amount counts after two, unless both are everyday shopping, it goes to a person, or you pay that merchant often in between.'
+          title='No bills or recurring income yet'
+          detail='They show up here once Wisp has seen them repeat, usually after three times.'
         />
       </UpcomingFrame>
     );
 
   const message = () => {
-    if (state.is === 'firstFetch') return <FirstFetchMessage connections={state.connections} />;
+    if (state.is === 'firstFetch')
+      return <FirstFetchMessage page='upcoming' connections={state.connections} now={state.now} />;
     return recalculating ? (
       <RecalculatingTotals currency={currency.settings?.currency ?? null} />
     ) : undefined;
   };
-  const baseCurrency = lists?.expenses.baseCurrency ?? null;
-  const rows = {openKey: opened?.series.key ?? null, onOpen: openSeries};
-  const isSeriesUnread = opened === null && failure !== undefined;
-  const side = {ref: setHost, isOpen: opened !== null || view !== undefined};
-  const panel = (
-    <SeriesPanel
-      shown={opened}
-      view={view}
-      allRecurring={
-        view && (
-          <AllRecurring
-            view={view}
-            month={search.month}
-            lists={areListsAccepted && !recalculating ? lists : undefined}
-            failure={failure}
-            today={today}
-            onShow={change}
-            rows={rows}
-          />
-        )
-      }
-      baseCurrency={baseCurrency}
-      asOf={today}
-      awaited={awaited}
-      host={host}
-      onClose={closePanel}
-      onBack={address.backToAll}
-      seriesOpener={address.seriesOpener}
-      allOpener={address.allOpener}
-      returnFocus={address.returnFocus}
-      paymentId={(!isSeriesUnread && search.payment) || null}
-      onPayment={showPayment}
-    />
-  );
-  if (failure)
-    return (
-      <>
-        <UpcomingFrame panel={side}>
-          <FailedLoad size='page' title="Couldn't load recurring payments" failure={failure} />
-        </UpcomingFrame>
-        {panel}
-      </>
-    );
+  const rows = {openKey: search.series ?? null, onOpen: openSeries};
+  const isSaidByPage = wide && failure !== undefined;
+  const side = {
+    ref: address.setPanel,
+    isOpen: !isSaidByPage && (isPaymentNamed || view !== undefined),
+  };
   return (
     <SchedulePage
-      outline={isAwaited ? outlineLookOf(state) : undefined}
+      failure={failure}
+      isOutline={isAwaited}
       waitsForMessage={!currency.isCurrencyKnown}
       message={message()}
       recalculating={recalculating}
@@ -241,7 +185,6 @@ function Recurring({
       awaited={awaited.of}
       rows={rows}
       side={side}
-      panel={panel}
     />
   );
 }

@@ -30,11 +30,14 @@ export function VerifyEmailForm({email, linkCode, confirmation}: VerifyEmailForm
   const [password, setPassword] = useState('');
   const [failure, setFailure] = useState<FormMessageContent | null>(null);
   const [isRefused, setRefused] = useState(false);
+  const [passwordProblem, setPasswordProblem] = useState<string>();
+  const passwordInput = useRef<HTMLInputElement>(null);
   const messageId = useId();
   const refusal = verificationCodeInvalidMessage({asksPassword});
   const clearProblems = () => {
     setRefused(false);
     setFailure(null);
+    setPasswordProblem(undefined);
   };
 
   const confirm = ({quiet = false} = {}) => {
@@ -61,7 +64,12 @@ export function VerifyEmailForm({email, linkCode, confirmation}: VerifyEmailForm
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (!isPending) confirm();
+    if (isPending) return;
+    if (asksPassword && !password) {
+      clearProblems();
+      setPasswordProblem('Enter your password.');
+      passwordInput.current!.focus();
+    } else confirm();
   };
 
   return (
@@ -73,16 +81,16 @@ export function VerifyEmailForm({email, linkCode, confirmation}: VerifyEmailForm
         <Button
           type='submit'
           busy={isPending}
-          busyLabel='Verifying…'
-          disabled={!VERIFICATION_CODE.test(code) || (asksPassword && !password)}
+          busyLabel='Confirming…'
+          disabled={!VERIFICATION_CODE.test(code)}
           data-testid='verify-button'
         >
-          Verify email
+          Confirm email
         </Button>
       }
     >
       <CodeField
-        label='6-digit verification code'
+        label='6-digit code'
         value={code}
         onValueChange={(value) => {
           setCode(value);
@@ -92,15 +100,16 @@ export function VerifyEmailForm({email, linkCode, confirmation}: VerifyEmailForm
         {...(isRefused && asksPassword && {'aria-invalid': true, 'aria-describedby': messageId})}
         refused={isRefused}
         busy={isPending}
-        data-testid='input-otp'
       />
       {asksPassword && (
         <div>
           <AccountForPasswordManager email={email} />
           <PasswordField
+            ref={passwordInput}
             label='Password'
             hintBeside='The password you chose when you signed up.'
             autoComplete='current-password'
+            failure={{text: passwordProblem}}
             value={password}
             onChange={(event) => {
               setPassword(event.target.value);

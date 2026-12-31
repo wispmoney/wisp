@@ -2,12 +2,8 @@ import {useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {AmountField} from '@/components/core/field';
-import {useFailureInPlace} from '@/hooks/use-failure-report';
-import {saveFailureTexts} from '@/utils/save-failure';
-
-import {useSetAccountBalance} from '../api/use-set-account-balance';
+import {useSetAccountBalance} from '@/features/banking/api/use-set-account-balance';
 import {
-  type AskedBalance,
   BALANCE_HELP,
   BALANCE_SAVE_FAILED,
   type BalanceFailure,
@@ -15,7 +11,12 @@ import {
   balanceFailure,
   balanceLabel,
   parseBalanceAmount,
-} from '../utils/balance-copy';
+} from '@/features/banking/utils/balance-copy';
+import {useFailureInPlace} from '@/hooks/use-failure-report';
+import {HIDDEN_DIGITS, areAmountsHidden} from '@/utils/hidden-amounts';
+import {saveFailureTexts} from '@/utils/save-failure';
+
+import type {AskedBalance} from '../utils/asked-balance';
 import {type KnownAccount, importAccountName} from './use-known-accounts';
 
 const ROOM = saveFailureTexts(BALANCE_SAVE_FAILED);
@@ -29,10 +30,12 @@ export function BalanceQuestion({
 }) {
   const [value, setValue] = useState('');
   const [saved, setSaved] = useState<string>();
+  const [isEdited, setIsEdited] = useState(false);
   const [kind, setKind] = useState<BalanceFailure['kind']>();
   const failure = useFailureInPlace(BALANCE_SAVE_FAILED);
   const {setAccountBalance, isPending} = useSetAccountBalance({failsInPlace: true});
   const isSaved = saved !== undefined && saved === value;
+  const isMasked = isSaved && !isEdited && areAmountsHidden();
 
   const save = async () => {
     const amount = parseBalanceAmount(value);
@@ -45,6 +48,7 @@ export function BalanceQuestion({
     try {
       await setAccountBalance({accountId: account.id, amount});
       setSaved(value);
+      setIsEdited(false);
     } catch (error) {
       const {kind, ...words} = balanceFailure(error);
       setKind(kind);
@@ -66,7 +70,8 @@ export function BalanceQuestion({
           isNamed ? balanceLabel(importAccountName(account, known)) : "What's your balance today?"
         }
         currency={account.currency}
-        value={value}
+        value={isMasked ? '' : value}
+        {...(isMasked && {placeholder: HIDDEN_DIGITS})}
         busy={isPending}
         refused={kind === 'wrong'}
         hint={BALANCE_HELP}
@@ -76,6 +81,7 @@ export function BalanceQuestion({
         }}
         onChange={(event) => {
           setValue(event.target.value);
+          setIsEdited(true);
           setKind(undefined);
           failure.giveWay();
         }}

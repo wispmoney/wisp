@@ -1,7 +1,7 @@
 import {RotateCcw} from 'lucide-react';
 import {type ReactNode, useRef} from 'react';
 
-import {describeFailure, loadFailureText} from '@/components/shared/load-failure';
+import {LONGEST_LIMIT, describeFailure, loadFailureText} from '@/components/shared/load-failure';
 import type {Failure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
 
@@ -18,7 +18,8 @@ type FailedLoadProps = {
   failure: Failure;
   className?: string;
 } & (
-  | {size: 'line'; isInRow?: boolean}
+  | {size: 'line'; isInRow?: boolean; isInForm?: undefined}
+  | {size: 'line'; isInRow?: undefined; isInForm: true}
   | {size: 'header'}
   | ({size: 'page'; isBesideClose?: undefined} & TitledLook)
   | ({size?: 'section'; isBesideClose?: boolean} & TitledLook)
@@ -38,12 +39,18 @@ export function FailedLineRoom({title}: {title: string}) {
   );
 }
 
+export const FailedLoadRoom = ({title}: {title: string}) => (
+  <div className='py-3.5'>
+    <FailedLineRoom title={`${title}. ${LONGEST_LIMIT}`} />
+  </div>
+);
+
 export function FailedLoad({title, failure, className, ...look}: FailedLoadProps) {
   const root = useRef<HTMLDivElement>(null);
   const {retrying, tries, retry} = useRetry(root, failure.retry);
   if (look.size === 'line')
     return (
-      <div ref={root} className={cn(LINE, !look.isInRow && 'py-3.5', className)}>
+      <div ref={root} className={cn(LINE, !look.isInRow && !look.isInForm && 'py-3.5', className)}>
         <span key={tries} role='alert'>
           {look.isInRow ? `${title}.` : loadFailureText(title, failure.error)}
         </span>
@@ -119,7 +126,9 @@ export function FailedLoad({title, failure, className, ...look}: FailedLoadProps
     >
       <div role='alert' className='flex flex-col gap-1'>
         <Title className='font-text text-copy text-balance wrap-anywhere text-ink'>{words}</Title>
-        <p className='text-detail text-balance wrap-anywhere text-ink-quiet'>{description}</p>
+        {description && (
+          <p className='text-detail text-pretty wrap-anywhere text-ink-quiet'>{description}</p>
+        )}
       </div>
       <div className='flex flex-wrap items-center gap-x-6'>
         {tryAgain}

@@ -11,6 +11,7 @@ export function bulkEditing(page: Page) {
   return {
     bar,
     count: bar.getByRole('status').filter({hasText: /\S/}),
+    ended: page.getByRole('status').filter({hasText: /^Selection ended$/}),
     cancel: bar.getByRole('button', {name: 'Cancel selection'}),
     all: bar.getByRole('button', {name: /^All [\d,]+$/}),
     clear: bar.getByRole('button', {name: 'Clear', exact: true}),
@@ -58,7 +59,6 @@ export function transactionsMenu(page: Page) {
     select: item('Select transactions'),
     exportView: item('Export this view'),
     undo: item('Undo last bulk edit'),
-    categories: item('Categories'),
     tags: item('Tags'),
   };
 }
@@ -74,4 +74,5 @@ export function notice(page: Page) {
   };
 }
 
-export const messages = (page: Page): Locator => page.getByRole('alert').or(toasts(page));
+export const messages = (page: Page): Locator =>
+  page.getByRole('alert').filter({hasText: /./}).or(toasts(page));

@@ -38,8 +38,8 @@ function ListEdge({shown, isWatched = true, onNear}: ListEdgeProps) {
       observer?.disconnect();
       const root = overflowingScrollerOf(node);
       observer = new IntersectionObserver(
-        ([entry]) => {
-          if (!entry.isIntersecting) return;
+        (entries) => {
+          if (!entries[entries.length - 1]?.isIntersecting) return;
           if (overflowingScrollerOf(node) === root) near();
           else watch();
         },
@@ -80,12 +80,13 @@ export function ListEnd({
 }: ListEndProps) {
   const {hasNextPage, fetchStatus, isFetchingNextPage, isFetchNextPageError, fetchNextPage} = pages;
   const waiting = hasNextPage && fetchStatus === 'idle' && !isFetchNextPageError;
+  const isComing = hasNextPage && fetchStatus === 'fetching' && !isFetchNextPageError;
   return (
     <div data-list-end className='font-text text-detail text-ink-quiet'>
       {hasNextPage && (
         <ListEdge shown={loaded} isWatched={waiting} onNear={() => void fetchNextPage()} />
       )}
-      {isFetchingNextPage && bones}
+      {(isFetchingNextPage || isComing) && bones}
       <p role='status' className='sr-only'>
         {isFetchingNextPage && `Loading more ${noun}`}
       </p>

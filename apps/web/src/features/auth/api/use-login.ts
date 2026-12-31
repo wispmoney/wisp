@@ -2,7 +2,6 @@ import {useMutation} from '@tanstack/react-query';
 import {useNavigate} from '@tanstack/react-router';
 import type {Account, LogInRequest} from '@wisp/contracts';
 
-import {OPENED_BY_ADDRESS} from '@/hooks/use-bank-transaction-inspector';
 import {signIn} from '@/query-client';
 import {HttpError, api} from '@/utils/api';
 import {returnAddressOf} from '@/utils/return-page';
@@ -34,7 +33,6 @@ export const useLogIn = ({redirectTo, onAccepted}: LogInOptions) => {
       if (!returnAddress) return navigate({to: '/', replace: true});
       return navigate({
         href: returnAddress,
-        state: {transactionOpenedAt: OPENED_BY_ADDRESS},
         replace: true,
       });
     },

@@ -1,21 +1,23 @@
 import type {Session} from '@wisp/contracts';
-import {type MouseEvent, createElement, useRef, useState} from 'react';
+import {type MouseEvent, createElement} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FailedLoad} from '@/components/core/failed-load';
 import {Mark} from '@/components/core/mark';
 import {PropertyGroup} from '@/components/core/property-row';
 import {Row} from '@/components/core/row';
-import {RowBones} from '@/components/core/row-bones';
+import {type BoneRows, RowBones} from '@/components/core/row-bones';
 import {RowList} from '@/components/core/row-list';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useKnownSize} from '@/hooks/use-known-size';
-import {canTakeFocusBack} from '@/utils/is-shown';
+import {DOT} from '@/utils/dotted';
 
 import {useGetSessions} from '../../api/use-get-sessions';
+import {useMayHaveWorkingToken} from '../../api/use-personal-access-tokens';
 import {deviceState} from '../../utils/device-state';
 import {formatMoment} from '../../utils/format-settings-date';
 import {getSessionIcon} from '../../utils/get-session-icon';
+import {useRowQuestion} from '../use-row-question';
 import {type Leaving, LogOutDialog} from './log-out-dialog';
 
 const inOrder = (sessions: readonly Session[]) =>
@@ -25,7 +27,7 @@ const inOrder = (sessions: readonly Session[]) =>
       new Date(b.lastSeenAt).getTime() - new Date(a.lastSeenAt).getTime(),
   );
 
-const DEVICE_WORDS = [
+const DEVICE_WORDS: BoneRows = [
   {title: 'Chrome on Windows', detail: 'Example City · This device'},
   {title: 'Safari on iPhone', detail: 'Example City · Active 2 days ago'},
 ];
@@ -35,22 +37,10 @@ export function SessionList() {
   const {data: sessions} = read;
   const failure = useHeldFailure(read, {countsFailedRefresh: true});
   const size = useKnownSize('devices', sessions?.length) ?? 1;
-  const list = useRef<HTMLUListElement>(null);
-  const opener = useRef<{element: HTMLElement; nth: number}>(null);
-  const [leaving, setLeaving] = useState<Leaving>();
-  const [asks, setAsks] = useState(false);
+  const tokensStay = useMayHaveWorkingToken();
+  const {list, asked: leaving, ask, dialog} = useRowQuestion<Leaving>();
 
   const devices = inOrder(sessions ?? []);
-  const ask = (event: MouseEvent<HTMLButtonElement>, next: Leaving, nth = 0) => {
-    opener.current = {element: event.currentTarget, nth};
-    setLeaving(next);
-    setAsks(true);
-  };
-  const returnTo = () => {
-    if (canTakeFocusBack(opener.current?.element)) return opener.current.element;
-    const rows = [...(list.current?.querySelectorAll('button') ?? [])];
-    return rows[Math.min(opener.current?.nth ?? 0, rows.length - 1)] ?? null;
-  };
 
   const content = () => {
     if (!sessions && failure) return <FailedLoad title="Couldn't load devices" failure={failure} />;
@@ -88,14 +78,7 @@ export function SessionList() {
       >
         {content()}
       </PropertyGroup>
-      {leaving && (
-        <LogOutDialog
-          leaving={leaving}
-          open={asks}
-          onClose={() => setAsks(false)}
-          returnTo={returnTo}
-        />
-      )}
+      {leaving && <LogOutDialog leaving={leaving} tokensStay={tokensStay} {...dialog} />}
     </>
   );
 }
@@ -121,7 +104,7 @@ function DeviceRow({
       }
       detail={
         <>
-          {location && `${location} · `}
+          {location && `${location}${DOT}`}
           <span title={isCurrent ? undefined : formatMoment(lastSeenAt)}>{state}</span>
         </>
       }

@@ -6,6 +6,7 @@ import {handleAuthenticatedRedirect} from '@/utils/handle-redirect';
 import {pageHead} from '@/utils/page-title';
 
 export const Route = createFileRoute('/trends/categories/$category')({
+  staticData: {screen: 'category'},
   head: pageHead('Trends'),
   component: Category,
   validateSearch: categorySearchSchema,

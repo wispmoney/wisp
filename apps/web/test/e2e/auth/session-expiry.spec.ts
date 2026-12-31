@@ -9,14 +9,14 @@ import type {
 import {
   API_URL,
   APP_ORIGIN_HEADERS,
+  type TestAccount,
   accountDeletion,
   createUnverifiedAccount,
   createVerifiedAccount,
   expect,
   home,
   loginForm,
-  profileSettings,
-  securitySettings,
+  loginSettings,
   settingsDialog,
   signupForm,
   test,
@@ -30,6 +30,7 @@ import {
   type SavedData,
   logOutOnServer,
   readSavedData,
+  refocus,
 } from '../../utils/saved-data';
 import {countAfterToasts} from '../../utils/toasts';
 
@@ -74,7 +75,7 @@ test.describe('a session that ends while a read is still open', () => {
   // Playwright: page.route never sees what a service worker serves.
   test.use({serviceWorkers: 'block'});
 
-  const EXPIRED = 'Your session has expired';
+  const EXPIRED = 'You were logged out';
   let sent: Set<Request>;
   let refuseOpenRead: HeldRead;
 
@@ -165,7 +166,7 @@ test.describe('logging in again after the session expired', () => {
     await expect(page).toHaveURL(/search=coffee(%20|\+)shop/);
 
     refuseOpenRead();
-    await expect(page.getByText('Your session has expired')).toBeVisible();
+    await expect(page.getByText('You were logged out')).toBeVisible();
     await expect(page).toHaveURL('/login');
     await loginForm(page).submitWith(freshAccount.email, freshAccount.password);
     await expect(transactionList(page).search).toHaveValue('coffee shop');
@@ -193,22 +194,40 @@ test.describe('logging in again after the session expired', () => {
     await home(page).arrived();
   });
 
-  test('someone else who logs in there gets Home, and nothing stays of the page before', async ({
-    page,
-    request,
-    bankData,
-  }) => {
-    const other = await createVerifiedAccount(request);
-    const {bankAccounts} = await bankData(COFFEE);
-    await openTransaction(page, bankAccounts[0].transactionIds[0]);
-    await expire(page);
-    await loginForm(page).submitWith(other.email, other.password);
-    await home(page).arrived();
-    await expect(page).toHaveURL('/');
-    expect(
-      await page.evaluate(() => JSON.stringify([{...localStorage}, {...sessionStorage}])),
-    ).not.toContain('coffee');
-  });
+  for (const {where, logIn} of [
+    {
+      where: 'there',
+      logIn: (page: Page, {email, password}: TestAccount) =>
+        loginForm(page).submitWith(email, password),
+    },
+    {
+      where: 'from another tab',
+      logIn: async (page: Page, {email, password}: TestAccount) => {
+        const tab = await page.context().newPage();
+        await loginForm(tab).logIn(email, password);
+        await home(tab).arrived();
+        await refocus(page);
+      },
+    },
+  ])
+    test(`someone else who logs in ${where} gets Home, and nothing stays of the page before`, async ({
+      page,
+      request,
+      bankData,
+    }) => {
+      const other = await createVerifiedAccount(request);
+      const {bankAccounts} = await bankData(COFFEE);
+      await page.goto('/transactions?search=coffee');
+      await settingsDialog(page).open();
+      await openTransaction(page, bankAccounts[0].transactionIds[0]);
+      await expire(page);
+      await logIn(page, other);
+      await home(page).arrived();
+      await expect(page).toHaveURL('/');
+      expect(
+        await page.evaluate(() => JSON.stringify([{...localStorage}, {...sessionStorage}])),
+      ).not.toContain('coffee');
+    });
 
   test('someone else who logs in where a Settings form was open gets that Settings page, without the form', async ({
     page,
@@ -216,12 +235,12 @@ test.describe('logging in again after the session expired', () => {
     freshAccount: _account,
   }) => {
     const other = await createVerifiedAccount(request);
-    await page.goto('/settings/profile?form=change-email');
-    await expect(profileSettings(page).emailForm).toBeVisible();
+    await page.goto('/settings/login?form=change-email');
+    await expect(loginSettings(page).emailForm).toBeVisible();
     await expire(page);
     await loginForm(page).submitWith(other.email, other.password);
     await expect(settingsDialog(page).root).toContainText(other.email);
-    await expect(page).toHaveURL('/settings/profile');
+    await expect(page).toHaveURL('/settings/login');
   });
 
   test('a tab that another tab logged out returns to its own page', async ({
@@ -233,14 +252,14 @@ test.describe('logging in again after the session expired', () => {
     await expect(transactionList(page).title).toBeVisible();
     await expect.poll(() => readSavedData(page)).not.toBe(null);
     const other = await context.newPage();
-    await other.goto('/settings/security');
+    await other.goto('/settings/login');
     await expect(settingsDialog(other).root).toBeVisible();
 
     await expire(page);
     await expect(other).toHaveURL('/login');
     await loginForm(other).submitWith(freshAccount.email, freshAccount.password);
     await expect(settingsDialog(other).root).toBeVisible();
-    await expect(other).toHaveURL('/settings/security');
+    await expect(other).toHaveURL('/settings/login');
   });
 });
 
@@ -277,7 +296,7 @@ test.describe('an unverified email reported during a session', () => {
     });
     await page.getByRole('searchbox', {name: 'Search transactions'}).fill('coffee');
 
-    const prompt = page.getByText("Your email isn't verified yet", {exact: true});
+    const prompt = page.getByText("Your email isn't confirmed yet", {exact: true});
     await expect(prompt).toBeVisible();
     expect(await countAfterToasts(page, prompt)).toBe(1);
     await expect(page).toHaveURL(/\/verify-email$/);
@@ -291,19 +310,19 @@ test('redirects to login when the session expires before an email change is sent
   freshAccount,
 }) => {
   const connectionsResponse = page.waitForResponse(`${API_URL}/bank-connections`);
-  await page.goto('/settings/profile');
-  await expect(profileSettings(page).email).toContainText(freshAccount.email);
+  await page.goto('/settings/login');
+  await expect(loginSettings(page).email).toContainText(freshAccount.email);
   await (await connectionsResponse).finished();
 
-  await profileSettings(page).changeEmail.click();
-  await profileSettings(page).newEmail.fill('new-user@example.com');
-  await profileSettings(page).currentPassword.fill(freshAccount.password);
+  await loginSettings(page).changeEmail.click();
+  await loginSettings(page).newEmail.fill('new-user@example.com');
+  await loginSettings(page).emailPassword.fill(freshAccount.password);
   await page.context().clearCookies();
   const requestResponse = page.waitForResponse(`${API_URL}/auth/change-email/request`);
-  await profileSettings(page).sendLink.click();
+  await loginSettings(page).sendLink.click();
   expect((await requestResponse).status()).toBe(401);
 
-  await expect(page.getByText('Your session has expired')).toBeVisible();
+  await expect(page.getByText('You were logged out')).toBeVisible();
   await expect(page).toHaveURL('/login');
   await expect(loginForm(page).email).toBeVisible();
 });
@@ -317,18 +336,18 @@ test('redirects to login when the session expires before a password change is se
     `${API_URL}/auth/sessions`,
     `${API_URL}/accounts/me`,
   ].map((url) => page.waitForResponse(url));
-  await page.goto('/settings/security');
+  await page.goto('/settings/login');
   for (const response of initialResponses) await (await response).finished();
 
-  await securitySettings(page).changePassword.click();
-  await securitySettings(page).currentPassword.fill(freshAccount.password);
-  await securitySettings(page).newPassword.fill('newSecurePassword123');
+  await loginSettings(page).changePassword.click();
+  await loginSettings(page).currentPassword.fill(freshAccount.password);
+  await loginSettings(page).newPassword.fill('newSecurePassword123');
   await page.context().clearCookies();
   const changeResponse = page.waitForResponse(`${API_URL}/auth/change-password`);
-  await securitySettings(page).confirmPassword.click();
+  await loginSettings(page).confirmPassword.click();
   expect((await changeResponse).status()).toBe(401);
 
-  await expect(page.getByText('Your session has expired')).toBeVisible();
+  await expect(page.getByText('You were logged out')).toBeVisible();
   await expect(page).toHaveURL('/login');
   await expect(loginForm(page).email).toBeVisible();
 });
@@ -352,7 +371,7 @@ test('redirects to login when the session expires before an account deletion is 
   await accountDeletion(page).confirm.click();
   expect((await deleteResponse).status()).toBe(401);
 
-  await expect(page.getByText('Your session has expired')).toBeVisible();
+  await expect(page.getByText('You were logged out')).toBeVisible();
   await expect(page).toHaveURL('/login');
   await expect(loginForm(page).email).toBeVisible();
 });

@@ -3,6 +3,7 @@ import {CalendarClock, LogIn, ReceiptText} from 'lucide-react';
 import {BrandSymbol} from '@/components/core/brand-symbol';
 import {Button} from '@/components/core/button';
 import {FailingLine, type FailureInPlace} from '@/components/core/gives-way';
+import {StepAction} from '@/components/core/step-form';
 import {StepPage, StepPoint} from '@/components/core/step-page';
 import {BankConnectionLine} from '@/components/shared/bank-connection-line';
 import {useGetSupportedBanks} from '@/features/banking/api/use-get-supported-banks';
@@ -24,8 +25,7 @@ export function BankMarkOf({bank}: {bank: ConnectingBank | null}) {
   );
   return (
     <BankMark
-      round
-      large
+      size='way'
       name={bank?.name ?? null}
       artwork={listed && {logo: listed.logo, logoUrl: listed.logoUrl}}
     />
@@ -58,18 +58,21 @@ export function ConfirmConnect({
       art={<Joined bank={bank} />}
       foot={
         <>
-          <Button
-            busy={isStarting}
-            busyLabel={taking(bank.name)}
-            failed={failed}
-            onClick={onContinue}
+          <StepAction
+            message={failed ? {kind: 'failure', text: failure.text} : null}
+            room={failure.room}
           >
-            Continue to {bank.name}
-          </Button>
-          <div className='w-full pt-2.5 text-detail'>
-            <FailingLine failure={failure}>
-              <BankConnectionLine />
-            </FailingLine>
+            <Button
+              busy={isStarting}
+              busyLabel={taking(bank.name)}
+              failed={failed}
+              onClick={onContinue}
+            >
+              Continue to {bank.name}
+            </Button>
+          </StepAction>
+          <div className='w-full pt-2.5'>
+            <BankConnectionLine />
           </div>
         </>
       }
@@ -78,8 +81,8 @@ export function ConfirmConnect({
         They become your spending, income and upcoming payments.
       </StepPoint>
       <StepPoint icon={<CalendarClock />} title='Access ends by itself'>
-        Your bank sets the date, and Wisp asks you before then. You can disconnect at any time from
-        Accounts.
+        Your bank sets the date. Wisp reminds you before then, and you can reconnect, even after it
+        has ended. You can remove the bank at any time in Accounts.
       </StepPoint>
       <StepPoint icon={<LogIn />} title='You approve it with your bank'>
         Enable Banking&apos;s page opens first and takes you to your bank. Wisp never asks for your
@@ -138,7 +141,7 @@ export function NotConnected({
               onClick={onImportInstead}
               className={onImportInstead ? undefined : 'invisible'}
             >
-              Import a statement instead
+              Add a statement instead
             </Button>
           )}
         </>
@@ -160,15 +163,11 @@ export function NoBankSync({
     <StepPage
       kicker='Connect a bank'
       title="Bank sync isn't available yet"
-      intro={
-        offersImport && (
-          <span className={untilKnown}>You can import statement files until then.</span>
-        )
-      }
+      intro={offersImport && <span className={untilKnown}>You can add statements until then.</span>}
       foot={
         offersImport && (
           <Button onClick={onImport} className={untilKnown}>
-            Import a statement file
+            Add a statement
           </Button>
         )
       }

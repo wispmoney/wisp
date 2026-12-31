@@ -1,5 +1,5 @@
 import type {StandsOutItem, StandsOut as StandsOutResponse} from '@wisp/contracts';
-import {ArrowUpRight, Receipt, Repeat, TrendingDown, TrendingUp} from 'lucide-react';
+import {ArrowUpRight, Repeat, ShoppingCart, TrendingDown, TrendingUp} from 'lucide-react';
 
 import {MoneyWords} from '@/components/core/figure';
 import {RowLink} from '@/components/core/row';
@@ -8,6 +8,7 @@ import {CategoryMark, PaymentMark, SeriesMark} from '@/features/banking/componen
 import {PriceChange} from '@/features/banking/components/price-change';
 import {categoryLabel, categoryMark} from '@/features/banking/utils/bank-transaction-category-meta';
 import {type PageLink, useOpenerLinks} from '@/hooks/use-opener';
+import {DOT} from '@/utils/dotted';
 
 import {useRememberedRoom} from '../hooks/use-remembered-room';
 import {STANDS_OUT_ROWS} from '../utils/section-counts';
@@ -15,11 +16,11 @@ import {type StandsOutWords, standsOutWords} from '../utils/stands-out';
 import {HomeSection} from './home-section';
 
 const END = {
-  CATEGORY_ABOVE: {icon: <TrendingUp />, iconTone: 'attention'},
-  PRICE_RISE: {icon: <ArrowUpRight />, iconTone: 'attention'},
+  CATEGORY_ABOVE: {icon: <TrendingUp />, iconTone: 'negative'},
+  PRICE_RISE: {icon: <ArrowUpRight />, iconTone: 'negative'},
   NEW_SERIES: {icon: <Repeat />, iconTone: 'quiet'},
   CATEGORY_BELOW: {icon: <TrendingDown />, iconTone: 'positive'},
-  ONE_OFF: {icon: <Receipt />, iconTone: 'quiet'},
+  ONE_OFF: {icon: <ShoppingCart />, iconTone: 'quiet'},
 } as const;
 
 export function StandsOut({standsOut, now}: {standsOut: StandsOutResponse; now: number}) {
@@ -84,7 +85,7 @@ function OneOffCategory({item}: {item: StandsOutItem}) {
   const [first, ...rest] = categoryLabel(category).split(' ');
   return (
     <>
-      {' · '}
+      {DOT}
       <span className='whitespace-nowrap'>
         <Icon aria-hidden />
         {first}

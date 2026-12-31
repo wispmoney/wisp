@@ -5,7 +5,7 @@ import {
 	BANK_TRANSACTION_CATEGORY_FILTER_VALUES,
 	type BankTransactionCategory,
 } from './categories.js';
-import type {ListScopeQuery, ReportScope} from './dashboard.js';
+import type {ReportScope} from './dashboard.js';
 import {type ErrorCopy, type ErrorResponse, errorMessages} from './errors.js';
 import {MERCHANT_GROUP_ID_PATTERN} from './merchants.js';
 import {queryDecoded, queryNumber} from './query.js';
@@ -23,8 +23,7 @@ export type BankTransactionRecurring = {
 	payments: Array<Pick<BankTransaction, 'id' | 'transactionDate' | 'bookingDate' | 'amount' | 'currency'>>;
 };
 
-export const BANK_TRANSACTION_DIRECTIONS = ['INCOME', 'EXPENSE'] as const;
-export type BankTransactionDirection = (typeof BANK_TRANSACTION_DIRECTIONS)[number];
+export type BankTransactionDirection = 'INCOME' | 'EXPENSE';
 
 /** The stored direction code: every row is a credit or a debit (ISO 20022 `CdtDbtInd`). */
 export const CREDIT_DEBIT_INDICATORS = ['CRDT', 'DBIT'] as const;
@@ -60,33 +59,29 @@ export type BankTransactionCategorizationStatus = (typeof BANK_TRANSACTION_CATEG
 export const BANK_TRANSACTION_CATEGORIZATION_SOURCES = ['AI', 'HISTORY', 'MANUAL'] as const;
 export type BankTransactionCategorizationSource = (typeof BANK_TRANSACTION_CATEGORIZATION_SOURCES)[number];
 
-export const BANK_TRANSACTION_FINANCIAL_EVENT_TYPES = ['CURRENCY_EXCHANGE'] as const;
+const BANK_TRANSACTION_FINANCIAL_EVENT_TYPES = ['CURRENCY_EXCHANGE'] as const;
 export type BankTransactionFinancialEventType = (typeof BANK_TRANSACTION_FINANCIAL_EVENT_TYPES)[number];
 
-export const BANK_TRANSACTION_FINANCIAL_EVENT_SOURCES = ['RULE'] as const;
-export type BankTransactionFinancialEventSource = (typeof BANK_TRANSACTION_FINANCIAL_EVENT_SOURCES)[number];
+export type BankTransactionFinancialEventSource = 'RULE';
 
 /** How a row counts in cash flow. */
-export const BANK_TRANSACTION_CASH_FLOW_TREATMENTS = ['INCOME', 'EXPENSE', 'INTERNAL'] as const;
-export type BankTransactionCashFlowTreatment = (typeof BANK_TRANSACTION_CASH_FLOW_TREATMENTS)[number];
+export type BankTransactionCashFlowTreatment = 'INCOME' | 'EXPENSE' | 'INTERNAL';
 
-export const OWN_TRANSFER_EVIDENCE = ['IBAN', 'NAME', 'DESCRIPTION', 'MANUAL'] as const;
-export type OwnTransferEvidence = (typeof OWN_TRANSFER_EVIDENCE)[number];
+export type OwnTransferEvidence = 'IBAN' | 'NAME' | 'DESCRIPTION' | 'MANUAL';
 
-export const OWN_TRANSFER_OVERRIDES = ['MARKED', 'UNMARKED'] as const;
+const OWN_TRANSFER_OVERRIDES = ['MARKED', 'UNMARKED'] as const;
 export type OwnTransferOverride = (typeof OWN_TRANSFER_OVERRIDES)[number];
 
 /**
  * `ECB` and `FRANKFURTER` are conversions at daily rates: `ECB` at the ECB's only, `FRANKFURTER` when at least one of
  * the rates came from Frankfurter, for a currency the ECB never published or has stopped.
  */
-export const BANK_TRANSACTION_BASE_AMOUNT_METHODS = ['SAME', 'INSTRUCTED', 'ECB', 'FRANKFURTER'] as const;
-export type BankTransactionBaseAmountMethod = (typeof BANK_TRANSACTION_BASE_AMOUNT_METHODS)[number];
+export type BankTransactionBaseAmountMethod = 'SAME' | 'INSTRUCTED' | 'ECB' | 'FRANKFURTER';
 
 /** Filter-only value: transactions recognized as transfers between the owner's own accounts. */
 export const BANK_TRANSACTION_OWN_TRANSFER_FILTER = 'OWN_TRANSFER' as const;
 
-export const BANK_TRANSACTION_FINANCIAL_EVENT_FILTER_VALUES = [
+const BANK_TRANSACTION_FINANCIAL_EVENT_FILTER_VALUES = [
 	...BANK_TRANSACTION_FINANCIAL_EVENT_TYPES,
 	BANK_TRANSACTION_OWN_TRANSFER_FILTER,
 ] as const;
@@ -107,10 +102,10 @@ export const BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES = [
 ] as const;
 export type BankTransactionCashFlowFilterValue = (typeof BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES)[number];
 
-export const BANK_TRANSACTION_BASE_AMOUNT_FILTER_VALUES = ['PRESENT', 'MISSING'] as const;
+const BANK_TRANSACTION_BASE_AMOUNT_FILTER_VALUES = ['PRESENT', 'MISSING'] as const;
 
 /** Categorization states a list can be filtered by: failed, or still waiting to be categorized. */
-export const BANK_TRANSACTION_CATEGORY_STATUS_FILTER_VALUES = ['FAILED', 'CATEGORIZING'] as const;
+const BANK_TRANSACTION_CATEGORY_STATUS_FILTER_VALUES = ['FAILED', 'CATEGORIZING'] as const;
 export type BankTransactionCategoryStatusFilterValue = (typeof BANK_TRANSACTION_CATEGORY_STATUS_FILTER_VALUES)[number];
 
 export const BANK_TRANSACTION_SORT_FIELDS = ['date', 'amount', 'category', 'source'] as const;
@@ -243,7 +238,7 @@ export type BankTransactionInternalMovementKind = (typeof BANK_TRANSACTION_INTER
 
 const DATE_SORT_FIELD_OLDER_CLIENTS_SEND = 'bookingDate';
 /** Text of at most `max` characters, named `name` in the refusal; a character written with two UTF-16 units, or with a variation selector, counts once. */
-export const limitedText = (name: string, max: number) =>
+const limitedText = (name: string, max: number) =>
 	characterText(0, max, `${name} must contain at most ${max} characters.`);
 
 /** Search text of at most `max` characters, counted as {@link limitedText} counts them. */
@@ -327,13 +322,10 @@ export const bankTransactionsQuerySchema = bankTransactionTotalsQuerySchema.exte
 export type BankTransactionsQuery = z.output<typeof bankTransactionsQuerySchema>;
 
 /**
- * `GET /bank-transactions` query with a scope: the filtered rows of the scope's accounts through its last counted day,
- * none when nothing in the filter's dates is counted. When the scope carries a period, the rows are of its days, and a
+ * `GET /bank-transactions` with a scope: the filtered rows of the scope's accounts through its last counted day, none
+ * when nothing in the filter's dates is counted. When the scope carries a period, the rows are of its days, and a
  * `filter[date]` narrows them further.
  */
-export type ScopableBankTransactionsQuery = BankTransactionsQuery & ListScopeQuery;
-
-/** `GET /bank-transactions` with a scope. */
 export type ScopedBankTransactionsResponse = BankTransactionsResponse & {scope: ReportScope};
 
 /** `GET /bank-transactions/:id/category-impact` query. */
@@ -357,8 +349,7 @@ export type BankTransactionCategoryImpactTransaction = Pick<
 	| 'bankAccountHidden'
 >;
 
-export const MANUAL_CATEGORY_FOLLOW_UP_ACTIONS = ['APPLY', 'RECHECK'] as const;
-export type ManualCategoryFollowUpAction = (typeof MANUAL_CATEGORY_FOLLOW_UP_ACTIONS)[number];
+type ManualCategoryFollowUpAction = 'APPLY' | 'RECHECK';
 
 /** `GET /bank-transactions/:id/category-impact`. */
 export type BankTransactionCategoryImpact = {
@@ -439,7 +430,7 @@ export type BankTransactionBulkCategoryPreviewRequest = BankTransactionBulkSelec
 };
 
 /** One of the owner's other rows from the selected rows' payees that changing all of them would change. */
-export type BankTransactionBulkCategoryPreviewTransaction = BankTransactionCategoryImpactTransaction & {
+type BankTransactionBulkCategoryPreviewTransaction = BankTransactionCategoryImpactTransaction & {
 	/** `APPLY` sets `appliedCategory`; `RECHECK` sends the row back to AI categorization (its payee's choices disagree). */
 	action: ManualCategoryFollowUpAction;
 	/** The category `APPLY` sets; `null` for `RECHECK`. */
@@ -457,7 +448,7 @@ export type BankTransactionBulkCategoryPreview = {
 };
 
 /** `SELECTED` changes only the selected rows; `ALL` also changes the rows the preview lists. */
-export const BANK_TRANSACTION_BULK_CATEGORY_SCOPES = ['SELECTED', 'ALL'] as const;
+const BANK_TRANSACTION_BULK_CATEGORY_SCOPES = ['SELECTED', 'ALL'] as const;
 export type BankTransactionBulkCategoryScope = (typeof BANK_TRANSACTION_BULK_CATEGORY_SCOPES)[number];
 
 /** `PATCH /bank-transactions/bulk-category` body. */

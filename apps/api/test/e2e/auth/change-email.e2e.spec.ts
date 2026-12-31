@@ -1,4 +1,4 @@
-import {AUTH_ERROR_MESSAGES} from '@wisp/contracts';
+import {AUTH_ERROR_MESSAGES, TOO_MANY_REQUESTS_CODE} from '@wisp/contracts';
 import type {PendingEmailChange} from '@wisp/contracts';
 import ms from 'ms';
 import {randomUUID} from 'node:crypto';
@@ -11,15 +11,17 @@ import {EmailService} from '@core/email/email.service';
 import {Account} from '@modules/account/account.entity';
 import {emailChangeKey} from '@modules/account/auth-secret-keys';
 import {EMAIL_CHANGED_SUBJECT} from '@modules/account/security-email.service';
+import {EmailLimitsService} from '@modules/auth/services/email-limits.service';
 import {
 	EMAIL_CHANGE_ATTEMPT_SUBJECT,
 	EMAIL_CHANGE_VERIFICATION_SUBJECT,
 } from '@modules/auth/services/email-verifier.service';
 
-import {getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
+import {getApp, loginAgent, webOrigin, withRequestLimitsE2e} from '../../setup/e2e.setup';
 import {UUID_REGEX} from '../../types/regex.constants';
 import {expectValidationMessage, stopListening, uniqueEmail, uniquePassword} from '../../utils/auth-utils';
 import {EmailUtils, FIREFOX_ON_LINUX, MAILPIT_API_URL, SECURITY_EMAIL_TIME_ZONE} from '../../utils/email-utils';
+import {holdEmails} from '../../utils/held-emails';
 import {listenOnLoopback} from '../../utils/http-server';
 import {TestOwner, createOwner} from '../../utils/owner';
 import {holdRedisCommand} from '../../utils/redis-hold';
@@ -70,6 +72,10 @@ describe('AuthController - Change email', () => {
 
 	function requestChange({agent, credentials}: TestOwner, body: object) {
 		return agent.post('/auth/change-email/request').send({currentPassword: credentials.password, ...body});
+	}
+
+	async function useUpPlaces({id}: TestOwner, newEmail: string, count: number) {
+		for (let used = 0; used < count; used++) await getApp().get(EmailLimitsService).takeEmailChange(id, newEmail);
 	}
 
 	function verifyChange({agent}: TestOwner, body: object) {
@@ -139,6 +145,112 @@ describe('AuthController - Change email', () => {
 			expect(EmailUtils.normalizeEmailText(notice?.Text)).toBe(
 				EmailUtils.getEmailChangeAttemptBody(existingEmail, webUrl),
 			);
+		});
+
+		it('gives the same replies for a free and a taken address: request, reading, asking again, a wrong link and cancelling', async () => {
+			const taken = (await createOwner()).credentials.email;
+			const lifetimeMs = ms(emailVerificationExpiration as ms.StringValue);
+
+			async function repliesFor(newEmail: string) {
+				const owner = await createOwner();
+				await requestChange(owner, {newEmail: uniqueEmail()}).expect(204);
+				const cookiesOf = ({headers}: request.Response) =>
+					[headers['set-cookie'] ?? []].flat().map((cookie) => cookie.split('=')[0]);
+				const replyOf = (response: request.Response) => ({
+					status: response.status,
+					body: response.body as unknown,
+					cookies: cookiesOf(response),
+				});
+				const read = async () => {
+					const response = await owner.agent.get('/auth/change-email').expect(200);
+					const {pending} = response.body as PendingEmailChange;
+					const endsIn = pending && Date.parse(pending.expiresAt) - Date.now();
+					return {
+						...replyOf(response),
+						body: pending && {
+							fields: Object.keys(pending).sort(),
+							isForThisAddress: pending.email === newEmail,
+							isFresh: endsIn! > lifetimeMs - 60_000 && endsIn! <= lifetimeMs,
+						},
+					};
+				};
+				return [
+					replyOf(await requestChange(owner, {newEmail})),
+					await read(),
+					replyOf(await requestChange(owner, {newEmail})),
+					await read(),
+					replyOf(await verifyChange(owner, {token: randomUUID(), email: newEmail})),
+					await read(),
+					replyOf(await owner.agent.delete('/auth/change-email').set('Origin', webOrigin())),
+					await read(),
+				];
+			}
+
+			const forFree = await repliesFor(uniqueEmail());
+			expect(forFree[1].body).toEqual({
+				fields: ['email', 'expiresAt'],
+				isForThisAddress: true,
+				isFresh: true,
+			});
+			expect(forFree.at(-1)!.body).toBeNull();
+			expect(await repliesFor(taken)).toEqual(forFree);
+		});
+
+		it('takes five requests an hour from one account and five in 24 hours for one address, whoever asks and whether it is taken', () =>
+			withRequestLimitsE2e(async () => {
+				let clockOffsetMs = 0;
+				const realNow = Date.now.bind(Date);
+				jest.spyOn(Date, 'now').mockImplementation(() => realNow() + clockOffsetMs);
+				const owners = [await createOwner(), await createOwner()];
+				const free = uniqueEmail();
+				const taken = (await createOwner()).credentials.email;
+				const ask = (index: number, newEmail: string) => requestChange(owners[index], {newEmail});
+
+				await useUpPlaces(owners[0], free, 2);
+				await useUpPlaces(owners[0], taken, 2);
+				await ask(0, free).expect(204);
+				expect((await ask(0, uniqueEmail()).expect(429)).body).toMatchObject({
+					code: TOO_MANY_REQUESTS_CODE,
+					message: 'Too many requests. Try again in 1 hour.',
+				});
+
+				clockOffsetMs = 60 * 60_000 + 1000;
+				await useUpPlaces(owners[0], free, 1);
+				await ask(0, free.toUpperCase()).expect(204);
+				await useUpPlaces(owners[1], taken, 2);
+				await ask(1, taken).expect(204);
+				for (const {body} of [await ask(1, free).expect(429), await ask(0, taken).expect(429)])
+					expect(body.message).toBe('Too many requests. Try again in 23 hours.');
+			}));
+
+		it('counts nothing for an address named without a session or with a wrong password, and a refused request uses none of the account’s five', () =>
+			withRequestLimitsE2e(async () => {
+				const owners = [await createOwner(), await createOwner()];
+				const newEmail = uniqueEmail();
+				await useUpPlaces(owners[0], newEmail, 4);
+
+				await request(httpServer)
+					.post('/auth/change-email/request')
+					.set('Origin', webOrigin())
+					.send({newEmail, currentPassword: 'example-password'})
+					.expect(401);
+				await requestChange(owners[1], {newEmail, currentPassword: 'wrong-password'}).expect(401);
+				await requestChange(owners[0], {newEmail}).expect(204);
+
+				await useUpPlaces(owners[1], uniqueEmail(), 4);
+				await requestChange(owners[1], {newEmail}).expect(429);
+				await requestChange(owners[1], {newEmail: uniqueEmail()}).expect(204);
+			}));
+
+		it('answers a free and a taken address alike, without waiting for the email', async () => {
+			const owner = await createOwner();
+			const taken = (await createOwner()).credentials.email;
+			const emails = holdEmails();
+			try {
+				for (const newEmail of [uniqueEmail(), taken]) await requestChange(owner, {newEmail}).expect(204);
+			} finally {
+				emails.fail();
+			}
 		});
 
 		it('should refuse a wrong password with 401 before sending email', async () => {
@@ -258,6 +370,20 @@ describe('AuthController - Change email', () => {
 			const newerToken = await EmailUtils.getToken(newerEmail, MAILPIT_API_URL);
 			await verifyChange(owner, {token: newerToken, email: newerEmail}).expect(204);
 			await expectAccountEmail(owner, newerEmail);
+		});
+
+		it('leaves no pending change and sends no email when the address asked for became the account’s own in an in-flight confirmation', async () => {
+			const change = await startChange();
+			const {owner, newEmail} = change;
+			await EmailUtils.clearEmails(MAILPIT_API_URL);
+			const {confirming, release} = await confirmHeldAtLinkCheck(change);
+			const asking = requestChange(owner, {newEmail}).then(({status}) => status);
+			await requestWaitsOnLock();
+			release();
+
+			expect(await Promise.all([confirming, asking])).toEqual([204, 204]);
+			expect(await pendingChange(owner)).toBeNull();
+			expect(await EmailUtils.findEmailsByRecipient(newEmail, MAILPIT_API_URL)).toEqual([]);
 		});
 
 		it('should consume a token only once under concurrent confirmations', async () => {

@@ -1,9 +1,11 @@
 import type {MerchantGroup} from '@wisp/contracts';
-import {useRef} from 'react';
+import {type FocusEvent, useRef} from 'react';
 
-import {LoadingBars} from '@/components/charts/bars-frame';
+import {LoadingBars, TableButton} from '@/components/charts/bars-frame';
 import {ChartStage} from '@/components/charts/chart-stage';
 import {BarsTable, PeriodBars} from '@/components/charts/period-bars';
+import {Button} from '@/components/core/button';
+import {EmptyText} from '@/components/core/empty-text';
 import {FailedLoad} from '@/components/core/failed-load';
 import {WordBone} from '@/components/core/line-bone';
 import {PropertyGroup} from '@/components/core/property-row';
@@ -20,6 +22,7 @@ const INTERVALS = [
   {value: 'year', label: 'Year'},
 ];
 
+const TITLE = 'Over time';
 const LINK_LABEL = 'Show transactions';
 
 const drawingOf = (merchant: MerchantGroup, {interval}: MerchantPeriodsRead) => ({
@@ -29,10 +32,10 @@ const drawingOf = (merchant: MerchantGroup, {interval}: MerchantPeriodsRead) => 
   linkLabel: LINK_LABEL,
 });
 
-const captionOf = ({interval, bars = []}: MerchantPeriodsRead) =>
-  bars.length === 0
-    ? `By ${interval}`
-    : `By ${interval}, ${bars[0].name} to ${bars[bars.length - 1].name}`;
+function captionOf({interval, bars = []}: MerchantPeriodsRead) {
+  const [first, last] = [bars[0], bars[bars.length - 1]];
+  return first && last ? `By ${interval}, ${first.name} to ${last.name}` : `By ${interval}`;
+}
 
 export function MerchantOverTime({
   merchant,
@@ -43,24 +46,41 @@ export function MerchantOverTime({
   periods: MerchantPeriodsRead;
   onTable?: () => void;
 }) {
-  const {interval, count, bars, failure, isEmpty, at, isPicked, pick, point, change} = periods;
+  const {interval, count, bars, failure, isEmpty, hasNoneAtAll} = periods;
+  const {at, isPicked, pick, point, change} = periods;
   const drawing = drawingOf(merchant, periods);
   const chart = useRef<HTMLDivElement>(null);
+  const table = useRef<HTMLSpanElement>(null);
+  const tabs = useRef<HTMLDivElement>(null);
+  const isPart = (target: Node) =>
+    [chart, table].some(({current}) => current?.contains(target) ?? false);
   const release = () => pick(null);
-  usePinRelease(isPicked, chart, release);
-  const instead = () => {
-    if (failure)
-      return <FailedLoad titleAs='h3' title="Couldn't load spending over time" failure={failure} />;
-    if (!isEmpty) return undefined;
-    return (
-      <p className='py-3 text-detail text-ink-quiet'>
-        Nothing in the last {count} {interval}s.
-      </p>
-    );
+  usePinRelease(isPicked, isPart, release);
+  const releaseOnLeave = ({relatedTarget}: FocusEvent) => {
+    if (relatedTarget && !isPart(relatedTarget) && !tabs.current?.contains(relatedTarget))
+      release();
   };
+  const words = isEmpty && !failure && (
+    <EmptyText
+      title={`No transactions ${hasNoneAtAll ? '' : 'to show '}in the last ${count} ${interval}s`}
+      step={
+        <Button variant='text' onClick={() => change('year')}>
+          Show by year
+        </Button>
+      }
+    />
+  );
   return (
-    <PropertyGroup title='Over time'>
-      <div className='pb-2.5'>
+    <PropertyGroup
+      title={TITLE}
+      action={
+        <span ref={table} onBlur={releaseOnLeave}>
+          <TableButton by={interval} onTable={bars?.length ? onTable : undefined} />
+        </span>
+      }
+      showsAction={!failure && !words}
+    >
+      <div ref={tabs} onBlur={releaseOnLeave} className='pb-2.5'>
         <Tabs
           label='Group by'
           value={interval}
@@ -68,30 +88,35 @@ export function MerchantOverTime({
           items={INTERVALS}
         />
       </div>
-      <div
-        ref={chart}
-        onBlur={({relatedTarget, currentTarget}) => {
-          if (relatedTarget && !currentTarget.contains(relatedTarget)) release();
-        }}
-      >
-        <ChartStage
-          loading={<LoadingBars {...drawing} count={count} />}
-          loadingLabel='Loading spending over time'
-          instead={instead()}
-        >
-          {bars && (
-            <PeriodBars
-              {...drawing}
-              bars={bars}
-              at={at}
-              isPicked={isPicked}
-              onPick={pick}
-              onPoint={point}
-              label={captionOf(periods)}
-              onTable={onTable}
-            />
-          )}
-        </ChartStage>
+      <div ref={chart} onBlur={releaseOnLeave}>
+        {words || (
+          <ChartStage
+            loading={<LoadingBars tableInHeading {...drawing} count={count} />}
+            loadingLabel='Loading spending over time'
+            instead={
+              failure && (
+                <FailedLoad
+                  titleAs='h3'
+                  title="Couldn't load spending over time"
+                  failure={failure}
+                />
+              )
+            }
+          >
+            {bars && (
+              <PeriodBars
+                tableInHeading
+                {...drawing}
+                bars={bars}
+                at={at}
+                isPicked={isPicked}
+                onPick={pick}
+                onPoint={point}
+                label={captionOf(periods)}
+              />
+            )}
+          </ChartStage>
+        )}
       </div>
     </PropertyGroup>
   );
@@ -106,18 +131,21 @@ export function OverTimeBones({
 }) {
   const wide = useWide();
   return (
-    <PropertyGroup title={<WordBone className='w-20' />}>
+    <PropertyGroup title={<WordBone words={TITLE} />} action={<TableButton isGrey by={interval} />}>
       <div className='pb-2.5'>
         <TabsBone />
       </div>
-      <LoadingBars
-        isGrey
-        by={interval}
-        count={periodsShown(interval, wide)}
-        series={[SPENT]}
-        currency={currency}
-        linkLabel={LINK_LABEL}
-      />
+      <div className='@container'>
+        <LoadingBars
+          isGrey
+          tableInHeading
+          by={interval}
+          count={periodsShown(interval, wide)}
+          series={[SPENT]}
+          currency={currency}
+          linkLabel={LINK_LABEL}
+        />
+      </div>
     </PropertyGroup>
   );
 }

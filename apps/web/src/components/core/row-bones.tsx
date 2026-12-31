@@ -1,11 +1,12 @@
 import {Fragment, type ReactNode} from 'react';
 
 import {cn} from '@/utils/cn';
+import {inTurn} from '@/utils/in-turn';
 
 import {Figure} from './figure';
 import {LineBone, WordBone} from './line-bone';
 import {RowLine, RowShape} from './row';
-import {LIST_COLUMNS, WAY_ROOM} from './row-columns';
+import {LIST_COLUMNS} from './row-columns';
 
 type BoneGridProps = {
   count: number;
@@ -41,11 +42,13 @@ export type RowWords = {
   hasCellMark?: boolean;
 };
 
-const USUAL: RowWords[] = [
+export type BoneRows = readonly [RowWords, ...RowWords[]];
+
+const USUAL: BoneRows = [
   {title: 'Example Department Store', detail: 'Groceries · Example account', value: '€100.00'},
   {title: 'Example Market', detail: 'Eating out · Example account', value: '€100.00'},
 ];
-const ACCOUNTS: RowWords[] = [{title: 'Example account', detail: '••4300', value: '€100.00'}];
+const ACCOUNTS: BoneRows = [{title: 'Example account', detail: '••4300', value: '€100.00'}];
 const CELLS: [string, string] = ['Eating out', 'Example account'];
 
 const wordsOf = (words: string | undefined) => words && <WordBone words={words} />;
@@ -56,12 +59,16 @@ export function RowBones({
   look = 'list',
   cells = false,
   marked = true,
+  leadsOn = false,
+  barred = false,
   ...grid
 }: Omit<BoneGridProps, 'children'> & {
-  rows?: RowWords[];
+  rows?: BoneRows;
   look?: 'list' | 'wrapped';
   cells?: boolean;
   marked?: boolean;
+  leadsOn?: boolean;
+  barred?: boolean;
   largeMark?: boolean;
 }) {
   return (
@@ -74,10 +81,16 @@ export function RowBones({
           lead,
           cells: inCells = cells ? CELLS : undefined,
           hasCellMark = true,
-        } = rows[index % rows.length];
+        } = inTurn(rows, index);
         const words = {
           title: wordsOf(title),
-          detail: wordsOf(detail),
+          detail: barred ? (
+            <span data-share-bar className='block pt-1 pb-0.5'>
+              <LineBone className='h-impact-track w-full' />
+            </span>
+          ) : (
+            wordsOf(detail)
+          ),
           value: value && (
             <Figure size='amount' longest={{text: value}}>
               <WordBone words={value} />
@@ -105,7 +118,7 @@ export function RowBones({
                 inCells[1] && <span key='second'>{wordsOf(inCells[1])}</span>,
               ]
             }
-            icon={value === undefined && <LineBone className='size-4.25' />}
+            icon={(leadsOn || value === undefined) && <LineBone className='size-4.25' />}
           />
         );
       }}
@@ -113,14 +126,13 @@ export function RowBones({
   );
 }
 
-export function WayBone() {
+export function WayBone({title, detail}: {title: string; detail: string}) {
   return (
-    <div aria-hidden className={cn('flex items-center gap-3.5', WAY_ROOM)}>
-      <LineBone className='size-way-mark' />
-      <span>
-        <WordBone className='w-28 text-nav-title' />
-        <WordBone className='mt-0.75 w-40 text-detail' />
-      </span>
-    </div>
+    <RowLine
+      look='way'
+      leading={<LineBone className='size-way-mark' />}
+      title={<WordBone words={title} />}
+      detail={<WordBone words={detail} />}
+    />
   );
 }

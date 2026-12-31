@@ -139,7 +139,7 @@ export type BankImportError = ErrorResponse<BankImportErrorCode> & {
 };
 
 /** An account an import wrote to. Accounts removed since (for example by an undo) are left out. */
-export type BankImportAccount = {
+type BankImportAccount = {
 	id: string;
 	name: string | null;
 	currency: string;
@@ -162,7 +162,7 @@ export type BankImportStatementGap = {
 };
 
 /** An account the owner can give a balance (`SetBankAccountBalanceRequest`). */
-export type BankImportAccountWithoutBalance = {
+type BankImportAccountWithoutBalance = {
 	id: string;
 	name: string | null;
 	currency: string;
@@ -175,8 +175,9 @@ export type BankImportAccountWithoutBalance = {
  * - `accountChoices`: a JSON object answering `accountQuestions`, from `<bank>:<currency>` (for example
  *   `Revolut:EUR`) to a bank account id or `new` (the imported-files account of that bank and currency, created when
  *   missing). A statement with a key goes where it says; the others are routed automatically.
- * Either may come with `bankId`, the bank the user picked (`BankImportPickedBank`), and `importId`, a UUID the client
- * makes for this import and the summary returns as `id`. Sending an import again with its `importId` saves nothing
+ * Either may come with `bankId`, the bank the user picked: a `BANK_LIST` id or `OTHER_BANK_ID`, and any other value is
+ * refused (400). The import records it. Either may also come with `importId`, a UUID the client makes for this import
+ * and the summary returns as `id`. Sending an import again with its `importId` saves nothing
  * more: the answer is the saved import's summary. A preview ignores it.
  */
 export type BankImportSummary = {
@@ -339,7 +340,7 @@ export type BankImportDoubtfulRow = {
 	candidates: BankImportDoubtfulCandidate[];
 };
 
-export const BANK_IMPORT_DOUBTFUL_DECISIONS = ['new', 'duplicate'] as const;
+const BANK_IMPORT_DOUBTFUL_DECISIONS = ['new', 'duplicate'] as const;
 export type BankImportDoubtfulDecision = (typeof BANK_IMPORT_DOUBTFUL_DECISIONS)[number];
 
 /**
@@ -572,9 +573,9 @@ export const BANK_IMPORT_MAX_IMPORTED_ACCOUNTS = 100;
 export const BANK_IMPORT_MAX_LAYOUT_PROPOSALS_PER_DAY = 5;
 
 /**
- * `POST /bank-imports/layout-proposals` (201): one file, multipart field `files`, and optionally `bankId`
- * (`BankImportPickedBank`). The file's columns as the model
- * worked them out, read through the whole file. Confirm it within an hour, or reject it.
+ * `POST /bank-imports/layout-proposals` (201): one file, multipart field `files`, and optionally `bankId`,
+ * as `POST /bank-imports` takes it; the confirmed layout keeps it. The file's columns as the model worked them out, read
+ * through the whole file. Confirm it within an hour, or reject it.
  */
 export type BankImportLayoutProposal = {
 	id: string;
@@ -606,7 +607,7 @@ export type BankImportLayoutProposal = {
 };
 
 /** A column of a correction, as `BankImportLayoutColumn` names it; a `header` sent with it is ignored. */
-export type BankImportLayoutCorrectionColumn = Omit<BankImportLayoutColumn, 'header'>;
+type BankImportLayoutCorrectionColumn = Omit<BankImportLayoutColumn, 'header'>;
 
 /**
  * `POST /bank-imports/layout-proposals/:proposalId/correct` (200): the proposal's own file again, multipart field
@@ -707,9 +708,42 @@ export function bankNameText(max: number) {
 		.pipe(characterText(1, max));
 }
 
-/** How bank names compare wherever an owner names or picks a bank: ignoring case and spacing. */
+const lowerCased = (name: string) => bankNameSpelling(name).toLowerCase();
+
+/** A renamed bank: what the bank list called it before, what it calls it now, and what the bank calls itself. */
+const RENAMED_BANKS = [
+	{listedBefore: 'Santander Bank Polska', listed: 'Erste Bank Polska (Santander)', ownName: 'Erste Bank Polska'},
+] as const;
+
+const KEYS_LISTED_BEFORE = new Map(
+	RENAMED_BANKS.map(({listed, listedBefore}) => [lowerCased(listed), lowerCased(listedBefore)]),
+);
+
+/**
+ * How bank names compare where the name decides which account data belongs to: ignoring case and spacing. A bank the
+ * list renamed keeps the key of its earlier list name, which saved accounts hold; the bank's own new name has its own
+ * key, because an owner may hold an account under each.
+ */
 export function bankNameKey(name: string): string {
-	return bankNameSpelling(name).toLowerCase();
+	const key = lowerCased(name);
+	return KEYS_LISTED_BEFORE.get(key) ?? key;
+}
+
+const SHOWN_NAMES = new Map(
+	RENAMED_BANKS.flatMap((bank) => {
+		const names = Object.values(bank);
+		return names.map((name) => [lowerCased(name), names] as const);
+	}),
+);
+
+/** Every name the same bank is shown and searched by. Never decides which account data belongs to: see `bankNameKey`. */
+export function shownBankNames(name: string): readonly string[] {
+	return SHOWN_NAMES.get(lowerCased(name)) ?? [bankNameSpelling(name)];
+}
+
+/** Whether two names show the same bank: its logo, steps and website. Never decides where account data goes. */
+export function showsSameBank(left: string, right: string): boolean {
+	return shownBankNames(left).some((name) => lowerCased(name) === lowerCased(right));
 }
 
 export const BANK_IMPORT_NOTHING_IMPORTED = 'Nothing was imported.';
@@ -726,16 +760,16 @@ const REFUSAL_COPY: Record<Exclude<BankImportErrorCode, 'layout_not_recognized' 
 			"It isn't a statement format that can be imported. Download the statement from your bank as CSV, CAMT.053, MT940, OFX or an Excel .xlsx file instead.",
 	},
 	layout_unknown: {
-		title: "This file's layout isn't known yet",
+		title: 'This file is new to Wisp',
 		description: 'Try another export format from your bank, such as CAMT.053 or MT940.',
 	},
 	mapper_unavailable: {
 		title: "Can't work out columns right now",
-		description: `Try again later. Each try counts towards the ${BANK_IMPORT_MAX_LAYOUT_PROPOSALS_PER_DAY} allowed in 24 hours.`,
+		description: `Try again in a moment. Each try counts towards the ${BANK_IMPORT_MAX_LAYOUT_PROPOSALS_PER_DAY} allowed in 24 hours.`,
 	},
 	mapper_limit_reached: {
 		title: `You've reached the limit of ${BANK_IMPORT_MAX_LAYOUT_PROPOSALS_PER_DAY} tries in 24 hours`,
-		description: 'Every try at working out columns counts, even one that failed or was cancelled.',
+		description: "Every try counts, also one that didn't work or that you cancelled.",
 	},
 	layout_not_mappable: {
 		title: "Couldn't work out this file's columns",
@@ -750,12 +784,12 @@ const REFUSAL_COPY: Record<Exclude<BankImportErrorCode, 'layout_not_recognized' 
 		description: 'Work out the columns again to import this file.',
 	},
 	layout_limit_reached: {
-		title: 'You have 50 saved layouts',
-		description: 'Remove one under "Which files can Wisp read?" before saving another.',
+		title: "You've added 50 kinds of files",
+		description: 'Remove one under "Which files can Wisp read?" before you add another.',
 	},
 	account_limit_reached: {
 		title: `Couldn't add more than ${BANK_IMPORT_MAX_IMPORTED_ACCOUNTS} imported accounts`,
-		description: "That's the most you can have. Remove accounts you no longer need on Accounts, then import again.",
+		description: "That's the most you can have. Delete accounts you no longer need on Accounts, then import again.",
 	},
 	legacy_xls_not_supported: {
 		title: "Can't open this file",
@@ -784,7 +818,7 @@ const REFUSAL_COPY: Record<Exclude<BankImportErrorCode, 'layout_not_recognized' 
 		description: `One import can hold ${MAX_ROWS_PER_DROP.toLocaleString('en')} transactions. Export shorter periods and import them one after another.`,
 	},
 	parse_failed: {
-		title: "This file couldn't be read",
+		title: "Couldn't read this file",
 		description: 'It may be incomplete or protected with a password. Download it again from your bank.',
 	},
 	parse_timeout: {
@@ -839,8 +873,8 @@ export function bankImportRefusalCopy(
 					description: `One import can hold ${MAX_FILES_PER_DROP} files. Import them in smaller batches.`,
 				}
 			: {
-					title: 'This archive holds too many statements',
-					description: `One archive can hold ${MAX_ARCHIVE_ENTRIES} statements. Split it into smaller archives.`,
+					title: 'This zip file holds too many statements',
+					description: `One zip file can hold ${MAX_ARCHIVE_ENTRIES} statements. Split it into smaller ones.`,
 				};
 	return REFUSAL_COPY[refusal.code];
 }
@@ -869,7 +903,7 @@ export type BankImportRequestErrorCode =
 export const BANK_IMPORT_REQUEST_ERROR_COPY = {
 	import_not_found: {
 		title: "Couldn't find this import",
-		description: 'It may already have been removed.',
+		description: 'It may already have been deleted.',
 	},
 } satisfies Partial<Record<BankImportRequestErrorCode, ErrorCopy>>;
 
@@ -930,13 +964,13 @@ export function bankImportLayoutErrorMessage({
 		case 'preview_not_found':
 			return "Couldn't find this preview.";
 		case 'layout_not_found':
-			return "Couldn't find this layout.";
+			return "Couldn't find these columns.";
 		case 'preview_pending':
 			return "This file's columns aren't worked out yet.";
 		case 'preview_closed':
 			return 'This preview is no longer open.';
 		case 'preview_unusable':
-			return "Can't use this preview anymore. Work out the columns again.";
+			return "Can't use this preview any more. Work out the columns again.";
 		case 'preview_changed':
 			return 'These columns were changed in the meantime. Check the transactions again.';
 		case 'other_file':

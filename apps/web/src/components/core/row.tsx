@@ -1,16 +1,20 @@
+import {Checkbox as BaseCheckbox} from '@base-ui/react/checkbox';
 import {Link, type LinkComponentProps} from '@tanstack/react-router';
 import {ChevronRight} from 'lucide-react';
 import {type ComponentProps, type ReactNode, type Ref, useRef, useState} from 'react';
 
 import {cn} from '@/utils/cn';
+import type {OpensDetails} from '@/utils/details-address';
 
+import {Tick} from './choice';
 import {FittingText, type FittingTexts} from './fitting-text';
-import {WordBone} from './line-bone';
+import {LineBone, WordBone} from './line-bone';
 import {CELLS_ROW, COLUMNS, LEAD_COLUMNS, NARROW, ROW_ROOM, WAY_ROOM} from './row-columns';
 import {useMeasured, widthOf} from './use-measured';
 
 type Drawing = {
   title: ReactNode;
+  wholeTitle?: boolean;
   value?: ReactNode;
   secondValue?: ReactNode;
   wholeSecondValue?: ReactNode;
@@ -31,7 +35,12 @@ type Drawing = {
 
 type Given = Omit<
   Drawing,
-  'titleRef' | 'hidesSecondValue' | 'secondValueUnder' | 'wholeSecondValue' | 'keepsDetail'
+  | 'wholeTitle'
+  | 'titleRef'
+  | 'hidesSecondValue'
+  | 'secondValueUnder'
+  | 'wholeSecondValue'
+  | 'keepsDetail'
 >;
 type ListLook = Omit<Given, 'icon' | 'iconTone' | 'attention'> &
   ({leading: ReactNode} | {leading?: undefined; detail?: undefined});
@@ -41,7 +50,10 @@ export type RowDetail =
   | {detail?: undefined; wholeDetail?: undefined; wrappingDetail: FittingTexts};
 type FreeLook = Omit<Given, 'lead' | 'cells' | 'signs' | 'secondValue'>;
 
-type RowProps = Omit<ComponentProps<'button'>, 'title' | 'value'> & {selected?: boolean} & (
+type RowProps = Omit<ComponentProps<'button'>, 'title' | 'value'> & {
+  selected?: boolean;
+  action?: boolean;
+} & (
     | ({look?: 'list'} & ListLook & RowDetail)
     | ({
         look: 'wrapped' | 'ruled' | 'way' | 'place';
@@ -51,7 +63,8 @@ type RowProps = Omit<ComponentProps<'button'>, 'title' | 'value'> & {selected?: 
       } & FreeLook)
   );
 
-type RowLinkProps = Omit<LinkComponentProps<'a'>, 'title' | 'children'> & {selected?: boolean} & (
+type RowLinkProps = Omit<LinkComponentProps<'a'>, 'title' | 'children'> &
+  OpensDetails & {selected?: boolean} & (
     | ({look: 'list'; wholeSecondValue?: ReactNode; keepsDetail?: boolean} & ListLook)
     | ({
         look?: 'wrapped' | 'ruled' | 'place';
@@ -62,7 +75,7 @@ type RowLinkProps = Omit<LinkComponentProps<'a'>, 'title' | 'children'> & {selec
 
 const ICON_TONES = {
   quiet: 'text-ink-quiet',
-  attention: 'text-attention',
+  negative: 'text-negative',
   positive: 'text-positive',
 } as const;
 
@@ -83,17 +96,19 @@ export function RowLine({
   detail,
   value,
   over,
+  wholeTitle,
 }: {
-  look?: 'list' | 'wrapped' | 'ruled';
+  look?: 'list' | 'wrapped' | 'ruled' | 'way';
   leading?: ReactNode;
   title: ReactNode;
   detail?: ReactNode;
   value?: ReactNode;
   over?: ReactNode;
+  wholeTitle?: boolean;
 }) {
   if (look !== 'list') {
-    const icon = look === 'ruled' && <ChevronRight className='invisible' />;
-    const line = drawFree({look, leading, title, detail, value, icon});
+    const icon = look !== 'wrapped' && <ChevronRight className='invisible' />;
+    const line = drawFree({look, leading, title, detail, value, icon, wholeTitle});
     if (!over) return <div {...line} />;
     return (
       <div
@@ -105,7 +120,14 @@ export function RowLine({
         <span aria-hidden className={cn('invisible flex items-center', FREE_GAPS[look])}>
           {line.children}
         </span>
-        {over}
+        {leading ? (
+          <span className={cn('flex min-w-0 items-center', FREE_GAPS[look])}>
+            {leading}
+            <span className='min-w-0 flex-1'>{over}</span>
+          </span>
+        ) : (
+          over
+        )}
       </div>
     );
   }
@@ -134,7 +156,7 @@ const FREE = 'flex w-full items-center text-left font-text text-ink';
 const FREE_LOOKS = {
   wrapped: cn('min-h-row text-row tabular-nums', ROW_ROOM),
   ruled: 'border-t border-rule py-3.5 text-nav-title',
-  way: cn('way-rule text-nav-title', WAY_ROOM),
+  way: cn('relative way-rule text-nav-title', WAY_ROOM),
   place: cn(
     'min-h-13.5 py-2 text-nav-title wide:min-h-touch wide:py-1.5 wide:pointer-fine:min-h-10.5 aria-[current=page]:text-action',
     '[&>svg]:size-4.5 [&>svg]:shrink-0 [&>svg]:icon-stroke [&>svg]:text-ink-soft aria-[current=page]:[&>svg]:text-action',
@@ -299,6 +321,7 @@ function drawFree({
   look,
   leading,
   title,
+  wholeTitle = look === 'place',
   detail,
   value,
   incoming = false,
@@ -307,12 +330,20 @@ function drawFree({
   attention = false,
 }: Drawing & {look: keyof typeof FREE_LOOKS}): Drawn {
   const gap = FREE_GAPS[look];
+  const titleBeside =
+    look === 'wrapped' && typeof title === 'string'
+      ? {flexBasis: `max(var(--spacing-title-room), ${Math.ceil(title.length / 2)}ch)`}
+      : undefined;
   const text = (
     <>
       {leading}
       <span className='min-w-0 flex-1'>
         <span
-          className={cn('line-clamp-3 text-pretty wrap-anywhere', attention && 'text-attention')}
+          className={cn(
+            wholeTitle ? 'block' : 'line-clamp-3',
+            'text-pretty wrap-anywhere',
+            attention && 'text-attention',
+          )}
         >
           {title}
         </span>
@@ -331,7 +362,14 @@ function drawFree({
     </>
   );
   const amount = value !== undefined && (
-    <span data-value className={cn(VALUE, incoming ? 'text-positive' : 'text-ink')}>
+    <span
+      data-value
+      className={cn(
+        VALUE,
+        'wrap-anywhere whitespace-normal',
+        incoming ? 'text-positive' : 'text-ink',
+      )}
+    >
       {value}
     </span>
   );
@@ -342,6 +380,7 @@ function drawFree({
         {amount ? (
           <span className={cn('flex min-w-0 flex-1 flex-wrap items-center', gap)}>
             <span
+              style={leading ? undefined : titleBeside}
               className={cn(
                 'flex min-w-0 items-center',
                 gap,
@@ -378,6 +417,7 @@ function draw<Rest>({
   look,
   leading,
   title,
+  wholeTitle,
   signs,
   detail,
   value,
@@ -398,6 +438,7 @@ function draw<Rest>({
 }: Drawing & {look: 'list' | keyof typeof FREE_LOOKS; className?: string} & Rest) {
   const parts = {
     title,
+    wholeTitle,
     signs,
     value,
     secondValue,
@@ -451,6 +492,7 @@ function useDetailRoom(
       const room = row.getBoundingClientRect().right - title.getBoundingClientRect().left - gap;
       const candidates = parts.filter((one) => one.matches('[data-text]')).map(widthOf);
       const detail = candidates[wholeDetail ? 0 : candidates.length - 1];
+      if (detail === undefined) return;
       const second = widthIn('[data-second-value]');
       const isBeside = detail + second <= room;
       setSecondBeside(isBeside);
@@ -472,6 +514,7 @@ function useDetailRoom(
 export function Row({
   look = 'list',
   selected = false,
+  action = false,
   type = 'button',
   wholeDetail,
   wrappingDetail,
@@ -484,7 +527,7 @@ export function Row({
       type={type}
       aria-current={selected || undefined}
       data-selected={selected || undefined}
-      className={className}
+      className={cn(className, action && 'text-action')}
       {...rest}
     >
       {children}
@@ -512,13 +555,69 @@ export function RowShape({look = 'list', ...parts}: Drawing & {look?: 'list' | '
   return <div className={cn('**:text-transparent', className)}>{children}</div>;
 }
 
-export function RuledRowBones() {
+type RowCheckboxProps = {[data: `data-${string}`]: string | undefined} & {
+  checked: boolean;
+  mixed?: boolean;
+  onCheckedChange: (checked: boolean) => void;
+  busy?: boolean;
+  isPartOfAbove?: boolean;
+  title: ReactNode;
+  detail: ReactNode;
+  value?: ReactNode;
+  incoming?: boolean;
+};
+
+export function RowCheckbox({
+  checked,
+  mixed = false,
+  onCheckedChange,
+  busy = false,
+  isPartOfAbove = false,
+  title,
+  detail,
+  value,
+  incoming,
+  ...props
+}: RowCheckboxProps) {
+  const {className, children} = draw({
+    look: 'wrapped',
+    leading: <Tick checked={checked} mixed={mixed} at='start' />,
+    title,
+    wholeTitle: true,
+    detail,
+    value: value ?? null,
+    incoming,
+  });
   return (
-    <div className={cn(FREE, FREE_LOOKS.ruled, FREE_GAPS.ruled)}>
-      <span>
-        <WordBone className='w-32' />
-        <WordBone className='mt-0.5 w-40 text-detail' />
-      </span>
-    </div>
+    <BaseCheckbox.Root
+      checked={checked}
+      indeterminate={mixed}
+      onCheckedChange={(next: boolean) => !busy && onCheckedChange(next)}
+      aria-disabled={busy || undefined}
+      nativeButton
+      render={<button type='button' />}
+      className={cn(className, isPartOfAbove && 'pl-8', busy && 'opacity-50')}
+      {...props}
+    >
+      {children}
+    </BaseCheckbox.Root>
+  );
+}
+
+export function RowCheckboxBones({count}: {count: number}) {
+  return (
+    <ul aria-hidden className='divide-y divide-rule'>
+      {Array.from({length: count}, (_, index) => (
+        <li key={index}>
+          <RowShape
+            look='wrapped'
+            leading={<LineBone className='size-check rounded-check' />}
+            title={<WordBone className='w-40' />}
+            detail={<WordBone className='w-16' />}
+            value={<WordBone className='w-14' />}
+          />
+        </li>
+      ))}
+    </ul>
   );
 }

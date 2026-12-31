@@ -1,14 +1,24 @@
 import {Toast} from '@base-ui/react/toast';
 import {CircleAlert, LoaderCircle, TriangleAlert, X} from 'lucide-react';
-import {type CSSProperties, useEffect, useState, useSyncExternalStore} from 'react';
+import {
+  type CSSProperties,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
 import {useSpaceBelowView} from '@/hooks/use-height-above-keyboard';
 import {cn} from '@/utils/cn';
 
 import {Button} from './button';
 import {IconButton} from './icon-button';
-import {type NoticeData, isInNotices, isReplaced, noticeManager, rememberPress} from './notice';
-import {useLayerOpen} from './page-marks';
+import {type NoticeData, isReplaced, noticeManager} from './notice';
+import {placesNoticesOver} from './notice-over-layer';
+import {useOpenLayers} from './page-marks';
+import {useWide} from './use-wide';
 
 const PLAIN_TIMEOUT = 4000;
 const MUST_BE_READ_TIMEOUT = 6000;
@@ -32,15 +42,15 @@ const timeoutOf = (data: NoticeData) => (mustBeRead(data) ? MUST_BE_READ_TIMEOUT
 
 export function Notices({aboveDock = false}: {aboveDock?: boolean}) {
   const spaceBelow = useSpaceBelowView();
-  useEffect(keepFocusInNotices, []);
+  const viewport = useRef<HTMLDivElement>(null);
 
   return (
     <Toast.Provider toastManager={noticeManager} timeout={0} limit={Infinity}>
       <Toast.Portal>
         <Toast.Viewport
-          onPointerDownCapture={rememberPress}
+          ref={viewport}
           data-notices={aboveDock ? 'above-dock' : 'at-edge'}
-          className='max-w-notice pointer-events-auto fixed inset-x-3 bottom-[calc(var(--spacing-notice-lift)+env(safe-area-inset-bottom))] z-60 mx-auto w-fit rounded-notice focus-ring focus-outside wide:inset-x-6.5 wide:mr-0'
+          className='max-w-notice pointer-events-auto fixed inset-x-3 bottom-[var(--notice-over-layer,calc(var(--spacing-notice-lift)+env(safe-area-inset-bottom)))] z-60 mx-auto mt-[max(env(safe-area-inset-top),var(--spacing-dock-gap))] w-fit rounded-notice focus-ring focus-outside data-waits-for-room:invisible wide:inset-x-6.5 wide:mr-0'
           style={
             spaceBelow === null
               ? undefined
@@ -49,34 +59,21 @@ export function Notices({aboveDock = false}: {aboveDock?: boolean}) {
                 } as CSSProperties)
           }
         >
-          <NoticeList />
+          <NoticeList viewport={viewport} />
         </Toast.Viewport>
       </Toast.Portal>
     </Toast.Provider>
   );
 }
 
-// Radix: while an open dialog traps focus, its focus guards are on the page, and it takes back focus that leaves it.
-const FOCUS_TRAP = '[data-radix-focus-guard]';
-
-function keepFocusInNotices() {
-  const page = document.documentElement;
-  const stop = (event: FocusEvent) => {
-    const gains = event.type === 'focusin' ? event.target : event.relatedTarget;
-    if (isInNotices(gains) && document.querySelector(FOCUS_TRAP)) event.stopPropagation();
-  };
-  page.addEventListener('focusin', stop);
-  page.addEventListener('focusout', stop);
-  return () => {
-    page.removeEventListener('focusin', stop);
-    page.removeEventListener('focusout', stop);
-  };
-}
-
-function NoticeList() {
+function NoticeList({viewport}: {viewport: RefObject<HTMLElement | null>}) {
   const {toasts, update, close} = Toast.useToastManager<NoticeData>();
-  const isLayerOpen = useLayerOpen();
+  const layers = useOpenLayers();
+  const isLayerOpen = layers.length > 0;
+  const spaceBelow = useSpaceBelowView();
+  const isOverLayer = !useWide() && isLayerOpen;
   const isPageHidden = usePageHidden();
+  const [hasRoom, setHasRoom] = useState(true);
   const [current] = toasts
     .filter(
       (toast) => toast.transitionStatus !== 'ending' && (!isLayerOpen || isUrgent(dataOf(toast))),
@@ -93,13 +90,18 @@ function NoticeList() {
   const shown = current ?? leaving;
   if (shown?.id !== view?.id) setView(shown ? {id: shown.id, fadesIn: view === null} : null);
 
+  const isAnyShown = shown !== undefined;
+  useLayoutEffect(() => {
+    if (isOverLayer && isAnyShown) return placesNoticesOver(viewport.current!, layers, setHasRoom);
+  }, [layers, isOverLayer, isAnyShown, spaceBelow, viewport]);
+
   const waitsUnseen = (toast: ShownNotice) =>
     toast !== current && (isLayerOpen || mustBeRead(dataOf(toast)));
 
   useEffect(() => {
     for (const toast of toasts) {
       let timeout = toast === current ? timeoutOf(dataOf(toast)) : toast.timeout;
-      if (isPageHidden || dataOf(toast).stays || waitsUnseen(toast)) timeout = 0;
+      if (isPageHidden || !hasRoom || dataOf(toast).stays || waitsUnseen(toast)) timeout = 0;
       if (timeout !== toast.timeout) update(toast.id, {timeout});
     }
   });
@@ -110,6 +112,7 @@ function NoticeList() {
       toast={toast}
       isShown={toast === shown}
       fadesIn={toast.id === view?.id && view.fadesIn}
+      isOverLayer={isOverLayer}
       onAction={async (run) => {
         const {raised} = dataOf(toast);
         update(toast.id, {type: 'loading'});
@@ -127,11 +130,13 @@ function Notice({
   toast,
   isShown,
   fadesIn,
+  isOverLayer,
   onAction,
 }: {
   toast: ShownNotice;
   isShown: boolean;
   fadesIn: boolean;
+  isOverLayer: boolean;
   onAction: (run: () => unknown) => Promise<void>;
 }) {
   const {kind, action, raised} = dataOf(toast);
@@ -152,7 +157,8 @@ function Notice({
       aria-modal={undefined}
       className={cn(
         'flex min-w-0 notice-motion items-center gap-3 rounded-notice bg-ink py-0.75 pr-1 pl-4 font-text text-notice text-paper shadow-notice focus-ring [--color-action:var(--color-action-inverse)] focus-inside data-swiping:select-none forced-colors:border forced-colors:border-forced-edge',
-        fadesIn && 'starting:translate-y-2 starting:opacity-0',
+        fadesIn && 'starting:opacity-0',
+        fadesIn && !isOverLayer && 'starting:translate-y-2',
       )}
     >
       {ICONS[kind] && (
@@ -170,7 +176,7 @@ function Notice({
         <div
           key={raised}
           aria-live={said.isRepeat ? 'off' : politeness}
-          className='mr-1.5 max-w-max min-w-0 flex-1 basis-notice-text py-1.5 wrap-anywhere'
+          className='mr-1.5 max-w-max min-w-0 flex-1 basis-notice-text py-1.5 wrap-anywhere in-data-waits-for-room:pointer-events-none in-data-waits-for-room:visible in-data-waits-for-room:opacity-0'
         >
           <Toast.Title render={<p />} />
           <Toast.Description className='text-message text-inverse-quiet' />

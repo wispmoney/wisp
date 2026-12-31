@@ -1,9 +1,7 @@
 import {
   BANK_TRANSACTION_AMOUNT_FILTER_PATTERN,
   BANK_TRANSACTION_CATEGORY_FILTER_VALUES,
-  BANK_TRANSACTION_FINANCIAL_EVENT_FILTER_VALUES,
   BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS,
-  type BankTransaction,
   type BankTransactionCategory,
   type BankTransactionCategoryFilterValue,
   type BankTransactionFinancialEventFilterValue,
@@ -15,8 +13,6 @@ import {
 } from '@wisp/contracts';
 import {z} from 'zod';
 
-export const BANK_TRANSACTION_ACTIVITY_FILTER_VALUES =
-  BANK_TRANSACTION_FINANCIAL_EVENT_FILTER_VALUES;
 export type BankTransactionActivityFilterValue = BankTransactionFinancialEventFilterValue;
 
 export const BANK_TRANSACTION_FINANCIAL_EVENT_LABELS: Record<
@@ -100,14 +96,7 @@ const listFilterSchema = bankTransactionLinkFilterSchema.omit({needsAttention: t
 export type BankTransactionFilterParams = z.output<typeof listFilterSchema>;
 export const BANK_TRANSACTION_FILTER_KEYS = listFilterSchema.keyof().options;
 
-export const ORGANIZE_STEPS = [
-  'categories',
-  'tags',
-  'new-tag',
-  'edit-tag',
-  'merge-tag',
-  'delete-tag',
-] as const;
+const ORGANIZE_STEPS = ['tags', 'new-tag', 'edit-tag', 'merge-tag', 'delete-tag'] as const;
 export type OrganizeStep = (typeof ORGANIZE_STEPS)[number];
 
 export const bankTransactionPageSearchSchema = z.object({
@@ -134,18 +123,3 @@ export const DEFAULT_BANK_TRANSACTION_SORT: NonNullable<BankTransactionSortParam
   by: 'date',
   order: 'DESC',
 };
-
-export type BankTransactionCategorizationFields = Pick<
-  BankTransaction,
-  'category' | 'categoryStatus' | 'categorySource' | 'categoryConfidence'
->;
-
-export type BankTransactionFinancialEventFields = Pick<
-  BankTransaction,
-  'financialEventType' | 'financialEventSource' | 'financialEventRuleVersion' | 'cashFlowTreatment'
-> &
-  Partial<Pick<BankTransaction, 'currencyExchangeCounterpart'>>;
-
-export type BankTransactionOwnTransferFields = Partial<
-  Pick<BankTransaction, 'ownTransfer' | 'ownTransferOverride'>
->;

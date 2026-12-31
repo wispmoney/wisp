@@ -7,9 +7,10 @@ import type {
 
 import {formatBankTransactionCompactDate} from '../../../src/features/banking/utils/formatters';
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
-import {expect, test, transactionList} from '../../fixtures';
-import {failLaterPages, holdRequests} from '../../utils/api-mocks';
+import {expect, test, transactionDetails, transactionList} from '../../fixtures';
+import {errorReply, failLaterPages, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {
+  allOf,
   animationsSettled,
   atLargeText,
   boxOf,
@@ -24,7 +25,9 @@ import {filterChip} from '../../utils/transaction-filters';
 import {
   allRecurring,
   closeDetails,
+  costOf,
   detail,
+  hideSwitch,
   monthLabels,
   openListedSeries,
   openSeries,
@@ -76,8 +79,10 @@ async function expectMonthLabelsFit(page: Page) {
   await expectLoaded(paymentChart(page));
   await animationsSettled(detail(page));
   const chart = await boxOf(paymentChart(page));
-  const bars = await Promise.all((await paymentChart(page).locator('[data-bar]').all()).map(boxOf));
-  const labels = await Promise.all((await monthLabels(page).all()).map(boxOf));
+  const bars = await Promise.all(
+    (await allOf(paymentChart(page).locator('[data-bar]'))).map(boxOf),
+  );
+  const labels = await Promise.all((await allOf(monthLabels(page))).map(boxOf));
   const middle = ({x, width}: {x: number; width: number}) => x + width / 2;
   for (const [at, box] of labels.entries()) {
     if (at > 0) expect(box.x).toBeGreaterThan(labels[at - 1].x + labels[at - 1].width);
@@ -115,7 +120,7 @@ const histories = [
       ['2026-08-28', '-5.50'],
       ['2026-10-02', '-9.00'],
     ]),
-    year: '€108',
+    year: '€81',
     months: ['Jun', 'Jul', 'Aug', 'Sep'],
   },
   {
@@ -223,11 +228,6 @@ for (const {kind, name, rows, year, months} of histories) {
 
 const longHistory = 'Example Insurance';
 
-const openPayment = (page: Page) =>
-  page
-    .getByRole('complementary', {name: 'Recurring payment'})
-    .filter({has: page.getByRole('button', {name: 'Close transaction details'})});
-
 async function openLongHistory(
   page: Page,
   bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
@@ -244,15 +244,18 @@ async function openLongHistory(
   return (count: number) => [...ids].reverse().slice(0, count);
 }
 
-test('a long history states its yearly cost and charts its last 12 payments', async ({
+test('a long history states its monthly and yearly cost from the usual amount and charts its last 12 payments', async ({
   page,
   bankData,
 }) => {
   await openLongHistory(page, bankData);
-  await expect(properties(page).filter({hasText: 'Per year'})).toHaveText('Per yearabout €96');
+  await expect(properties(page).filter({hasText: 'Per year'})).toHaveText('Per yearabout €114');
   await expect(paymentChart(page)).toHaveAccessibleName(/^12 payments from/);
   await expect(monthLabels(page)).toHaveText(['Dec', 'Feb', 'Apr', 'Jun', 'Aug', 'Oct']);
   await expectMonthLabelsFit(page);
+  await closeDetails(page);
+  await showAllRecurring(page);
+  await expect(costOf(page)).toHaveText('Monthly bills cost about€24.49€293.88 a year');
 });
 
 test('a varying bill from a statement file that gives only value dates charts every payment', async ({
@@ -332,27 +335,31 @@ for (const width of [390, 1280]) {
     const id = newest(8)[7];
     await wheelDetailsTo(page, eighth, 120);
     await expectLoaded(detail(page));
+    // Playwright: a click first scrolls its target clear of the scroll padding, which a mouse doesn't.
+    await link.click({trial: true});
     const place = await boxOf(eighth);
     const release = await holdRequests(page, `**/bank-transactions/${id}`);
-    const payment = page.getByRole('button', {name: 'Close transaction details'});
+    const payment = transactionDetails(page);
     try {
       await link.click();
-      await expect(page).toHaveURL(new RegExp(`[?&]series=[0-9a-f]{32}&payment=${id}`));
+      await expect(page).toHaveURL(new RegExp(`[?&]series=[0-9a-f]{32}&open=transaction.${id}`));
       await expect(detail(page)).toHaveCount(0);
     } finally {
       release();
     }
-    await expect(payment).toBeVisible();
+    await expect(payment.amount).toHaveText('-€11.00');
 
-    await page.getByRole('button', {name: 'Back to recurring payment'}).click();
-    await expect(page).not.toHaveURL(/[?&]payment=/);
+    await transactionDetails(page).back.click();
+    await expect(page).not.toHaveURL(/[?&](payment|open)=/);
     await expect(link).toBeFocused();
+    await animationsSettled(detail(page));
     expect(layoutShifts(place, await boxOf(eighth))).toEqual([]);
 
     await link.press('Enter');
-    await expect(payment).toBeVisible();
+    await expect(payment.amount).toHaveText('-€11.00');
     await page.goBack();
     await expect(link).toBeFocused();
+    await animationsSettled(detail(page));
     expect(layoutShifts(place, await boxOf(eighth))).toEqual([]);
     await page.goBack();
     await expect(detail(page)).toBeHidden();
@@ -371,7 +378,7 @@ for (const width of [390, 1280]) {
     await expect(page.getByRole('heading', {name: 'Accounts', level: 1})).toBeVisible();
     await page.goto(link);
     await listedPayments(page, longHistory).first().getByRole('link').click();
-    await page.getByRole('button', {name: 'Close transaction details'}).click();
+    await transactionDetails(page).close.click();
     await expect(page).toHaveURL(/\/upcoming$/);
     await expect(detail(page)).toBeHidden();
     await page.goBack();
@@ -390,7 +397,7 @@ test('a listed payment pressed for a new tab opens there in Transactions', async
     .getByRole('link')
     .click({modifiers: ['ControlOrMeta']});
   await expect(await opened).toHaveURL(/\/transactions\?.*transactionId=/);
-  await expect(page).not.toHaveURL(/[?&]payment=/);
+  await expect(page).not.toHaveURL(/[?&](payment|open)=/);
   await expect(detail(page)).toBeVisible();
 });
 
@@ -399,12 +406,12 @@ test('a listed payment stays open after a reload, and Back still returns to the 
   bankData,
 }) => {
   await openLongHistory(page, bankData);
-  const payment = openPayment(page);
+  const {amount} = transactionDetails(page);
   await listedPayments(page, longHistory).last().getByRole('link').click();
-  await expect(payment).toContainText('-€11.00');
+  await expect(amount).toHaveText('-€11.00');
   await page.reload();
-  await expect(payment).toContainText('-€11.00');
-  await page.getByRole('button', {name: 'Back to recurring payment'}).click();
+  await expect(amount).toHaveText('-€11.00');
+  await transactionDetails(page).back.click();
   await expect(detail(page)).toBeVisible();
 });
 
@@ -416,7 +423,7 @@ test('a link to a payment that is not a transaction opens the recurring payment 
   const series = new URL(page.url()).searchParams.get('series')!;
   await page.goto(`/upcoming?series=${series}&payment=totals`);
   await expect(detail(page)).toBeVisible();
-  await expect(page).not.toHaveURL(/[?&]payment=/);
+  await expect(page).not.toHaveURL(/[?&](payment|open)=/);
 });
 
 test('details open on a wide screen become a sheet on a phone that a finger scrolls to the oldest payment', async ({
@@ -477,7 +484,9 @@ test('a later page of payments that fails keeps the listed ones and waits for Tr
   const listed = listedPayments(page, longHistory);
   const tryAgain = detail(page).getByRole('button', {name: 'Try again'});
   await wheelDetailsTo(page, tryAgain, 1500);
-  await expect(detail(page).getByText(/^Too many requests/)).toBeVisible();
+  await expect(
+    detail(page).getByText(/^Couldn't load more payments\. Too many requests/),
+  ).toBeVisible();
   await expect(listed).toHaveCount(20);
   const asked = later.pages.length;
   await page.mouse.wheel(0, -3000);
@@ -523,6 +532,69 @@ test('opens a series as a removable filter on the transactions list', async ({pa
   await expect(list.rows).toHaveCount(3 + otherActivity.length);
 });
 
+test('recurring income is a filter by that name, also after a reload', async ({page, bankData}) => {
+  const name = 'Example Employer';
+  await addSeries(
+    bankData,
+    payments(name, 'INCOME', [
+      ['2026-07-25', '2100.00'],
+      ['2026-08-25', '2100.00'],
+      ['2026-09-25', '2100.00'],
+    ]),
+  );
+  await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
+  await page.goto('/upcoming?kind=income');
+  await openSeries(page, name);
+  await detail(page).getByRole('link', {name: 'All 3', exact: true}).click();
+  const chip = page.getByRole('button', {name: 'Remove recurring income, One recurring income'});
+  await expect(chip).toBeVisible();
+  await page.reload();
+  await expect(chip).toBeVisible();
+  await expect(transactionList(page).rows).toHaveCount(3);
+});
+
+test('while the recurring lists fail, the filter takes its name from its payments, keeps it in a search that finds none, and names neither kind when none were read', async ({
+  page,
+  bankData,
+}) => {
+  await addSeries(
+    bankData,
+    payments('Example Employer', 'INCOME', [
+      ['2026-07-25', '2100.00'],
+      ['2026-08-25', '2100.00'],
+      ['2026-09-25', '2100.00'],
+    ]),
+  );
+  await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
+  await page.goto('/upcoming?kind=income');
+  await openSeries(page, 'Example Employer');
+  await detail(page).getByRole('link', {name: 'All 3', exact: true}).click();
+  await expect(filterChip(page, 'One recurring income')).toBeVisible();
+  const lists = '**/recurring-series?**';
+  await rateLimited(page, lists);
+  const release = await holdRequests(page, /\/bank-transactions\?/);
+  const filters = page.getByRole('group', {name: 'Filters in force'});
+  try {
+    const refused = page.waitForResponse(lists);
+    await page.reload();
+    await refused;
+    await expect.poll(() => release.held.length).toBeGreaterThan(0);
+    await expect(filters).toHaveText('');
+  } finally {
+    release();
+  }
+  await expect(filters).toHaveText('One recurring income');
+
+  await transactionList(page).search.fill('Nothing by this name');
+  await expect(page).toHaveURL(/search=Nothing/);
+  await expect(transactionList(page).rows).toHaveCount(0);
+  await expect(filters).toHaveText('One recurring income');
+
+  await page.reload();
+  await expect(filterChip(page, 'Recurring')).toBeVisible();
+  await expect(filters).not.toContainText('One recurring');
+});
+
 test('a series that no longer exists fails at once, keeping the search line and its filter, which can be cleared', async ({
   page,
   bankData,
@@ -536,10 +608,46 @@ test('a series that no longer exists fails at once, keeping the search line and 
   expect(await countAfterToasts(page, failure)).toBe(1);
   expect(lists.all, 'a missing series is asked for once').toHaveLength(1);
   await expect(transactionList(page).search).toBeVisible();
-  await expect(filterChip(page, 'One recurring payment')).toBeVisible();
+  await expect(filterChip(page, 'Recurring')).toBeVisible();
 
   await page.getByRole('button', {name: 'Clear filters'}).click();
   await expect(page).not.toHaveURL(/recurringSeriesKey/);
   await expect(page.getByText("Couldn't load transactions")).toBeHidden();
   await expect(transactionList(page).rows).toHaveCount(otherActivity.length);
+});
+
+test('a switch that failed still says so after a payment and Back, until the page is reloaded', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1280, height: 800});
+  await bankData(
+    fetchedThrough(
+      AS_OF,
+      payments(
+        'Example Gym',
+        'HEALTH',
+        onDay(['2026-06', '2026-07', '2026-08', '2026-09'], 20).map((date) => [date, '-30.00']),
+      ),
+    ),
+  );
+  await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
+  await errorReply(page, '**/recurring-series/*/hidden', {status: 500});
+  await page.goto('/upcoming');
+  await openSeries(page, 'Example Gym');
+  const hide = hideSwitch(page);
+  await hide.click();
+  await expect(hide).toHaveAccessibleDescription(/Couldn't hide it/);
+  await detail(page)
+    .getByRole('list', {name: 'Payments to Example Gym'})
+    .getByRole('link')
+    .first()
+    .click();
+  await transactionDetails(page).back.click();
+  await expect(hide).toHaveAccessibleDescription(/Couldn't hide it/);
+
+  await page.reload();
+  await expect(hide).toHaveAccessibleDescription(
+    "It goes on, but isn't listed or counted in Upcoming",
+  );
 });

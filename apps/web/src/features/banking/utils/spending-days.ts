@@ -12,6 +12,7 @@ import {toCents} from '@/utils/money';
 import type {BankTransactionSearchParams} from '../types/bank-transaction';
 import {periodDrill} from './drill-links';
 import type {Comparison, ReadingDay, ReadingDays} from './reading-days';
+import {joinedAccounts} from './scope-notes';
 
 export type SpendingDay = ReadingDay & {day: number};
 
@@ -40,8 +41,9 @@ export function comparedPace(pace: ScopedSpendingPace, against: SpendingComparis
 
 export function newAccountsOf(pace: ScopedSpendingPace, against: SpendingComparison) {
   const {start, scope} = pace;
-  const compareFrom = [start, ...(comparedPace(pace, against)?.starts ?? [])].sort()[0];
-  return scope.newAccounts.filter(({coveredFrom}) => coveredFrom >= compareFrom);
+  const starts = comparedPace(pace, against)?.starts ?? [];
+  const compareFrom = starts.reduce((first, day) => (day < first ? day : first), start);
+  return joinedAccounts(scope).filter(({coveredFrom}) => coveredFrom >= compareFrom);
 }
 
 export const ROOM_CENTS = 999_999_999;
@@ -68,6 +70,17 @@ export const hasEndedWhole = (
   today: string,
 ) => spending !== null && daily.length === daysInMonth && end < today;
 
+export function daysWithout(pace: ScopedSpendingPace, flows: BankTransactionCashFlowFilterValue[]) {
+  const mayHideOnAnyDay = pace.excluded.missingBaseAmount > 0;
+  const paid = new Set(
+    [
+      ...(flows.includes('SPENDING') ? pace.categories.flatMap(({days}) => days) : []),
+      ...(flows.includes('INCOME') ? pace.incomeDays : []),
+    ].map(({day}) => day),
+  );
+  return (day: number) => !mayHideOnAnyDay && !paid.has(day);
+}
+
 export function spendingDays(
   pace: ScopedSpendingPace,
   {against, today}: {against: SpendingComparison; today: string},
@@ -85,28 +98,49 @@ export function spendingDays(
   const comparedAt = (day: number) =>
     isComplete && day === counted ? other?.whole : other?.daily[day - 1];
   const last = Math.min(pace.daysInMonth, Math.max(counted, ...pace.uncovered.map(({to}) => to)));
+  const isEmpty = daysWithout(pace, ['SPENDING']);
+  const carriesPartOfTotal = (day: number) => day === counted && unknown(day);
   const days = Array.from({length: last}, (_, index): SpendingDay => {
     const day = index + 1;
     const entry = day <= counted ? pace.daily[index] : undefined;
-    const known = entry !== undefined && !unknown(day);
+    const isPart = carriesPartOfTotal(day);
+    const known = entry !== undefined && (isPart || !unknown(day));
     return {
       day,
       date: daysAfter(pace.start, day - 1),
       known,
       through: known ? toCents(entry.cumulative) : null,
-      only: known ? toCents(entry.spending) : null,
-      compared: known && comparison === 'compared' ? (comparedAt(day) ?? null) : null,
+      only: known && !isPart ? toCents(entry.spending) : null,
+      hasNothing: known && !isPart && isEmpty(day),
+      compared: known && !isPart && comparison === 'compared' ? (comparedAt(day) ?? null) : null,
     };
   });
-  return {days, counted: counted > 0 ? days[counted - 1] : null, comparison};
+  return {days, counted: days[counted - 1] ?? null, comparison};
 }
 
-export type TransactionsSearch = Partial<BankTransactionSearchParams>;
+declare const chosenByPerson: unique symbol;
+
+export type TransactionsSearch = Omit<Partial<BankTransactionSearchParams>, 'bankAccountIds'> & {
+  bankAccountIds?: string[] & {[chosenByPerson]: true};
+};
 
 export const chosenAccounts = (
-  {scope}: {scope: Pick<ReportScope, 'bankAccountIds'>},
+  answer: {scope: Pick<ReportScope, 'bankAccountIds'>} | undefined,
   chosen: string[] | undefined,
-): TransactionsSearch => (chosen ? {bankAccountIds: scope.bankAccountIds} : {});
+) =>
+  (chosen ? {bankAccountIds: answer?.scope.bankAccountIds ?? chosen} : {}) as Pick<
+    TransactionsSearch,
+    'bankAccountIds'
+  >;
+
+export const balanceDrill = (
+  {from, date}: ReadingDay,
+  answer: Parameters<typeof chosenAccounts>[0],
+  chosen: string[] | undefined,
+): TransactionsSearch => ({
+  ...periodDrill(from ?? date, date),
+  ...chosenAccounts(answer, chosen),
+});
 
 export function flowLinks(
   flows: BankTransactionCashFlowFilterValue[],

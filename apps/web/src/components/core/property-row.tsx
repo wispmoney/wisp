@@ -8,6 +8,11 @@ import {WordBone} from './line-bone';
 const ROW =
   'flex min-h-property w-full flex-wrap content-center items-center gap-x-2 py-property-room text-left font-text wide:pointer-fine:min-h-property-wide';
 const LABEL = 'max-w-full shrink-0 text-property wrap-anywhere text-ink-quiet';
+const WHOLE_WORDS = {
+  row: 'items-baseline gap-y-0.5',
+  label: 'min-w-0 flex-[1_1_min-content] wrap-break-word',
+  value: 'ml-auto flex-none',
+};
 const VALUE =
   'flex min-w-0 grow basis-[min-content] items-center justify-end gap-1.5 text-right text-property-value wrap-break-word';
 
@@ -23,6 +28,19 @@ function WholeAmounts({children}: {children: ReactNode}) {
   ));
 }
 
+const FIRST_WORD_MARK_ROOM = {
+  cell: 'pl-[calc(var(--spacing-cell-mark)+--spacing(1.5))]',
+  icon: 'pl-5.5',
+} as const;
+
+function FirstWordMark({children}: {children: ReactNode}) {
+  return (
+    <span className='relative'>
+      <span className='absolute top-1/2 right-0 flex -translate-y-1/2 pr-1.5'>{children}</span>
+    </span>
+  );
+}
+
 type SaveState = 'idle' | 'saving' | 'saved';
 
 const PRESSED_VALUE = {
@@ -36,6 +54,7 @@ type Data = {[data: `data-${string}`]: string | undefined};
 type PropertyRowProps = Data & {
   label: ReactNode;
   mark?: ReactNode;
+  markSize?: keyof typeof FIRST_WORD_MARK_ROOM;
   oneLine?: boolean;
 } & (
     | {
@@ -45,6 +64,7 @@ type PropertyRowProps = Data & {
         look?: undefined;
         busy?: undefined;
         action?: undefined;
+        labelWraps?: undefined;
         top?: undefined;
       }
     | {
@@ -54,6 +74,7 @@ type PropertyRowProps = Data & {
         look?: keyof typeof PRESSED_VALUE;
         busy?: boolean;
         action?: undefined;
+        labelWraps?: undefined;
         top?: undefined;
       }
     | {
@@ -63,6 +84,7 @@ type PropertyRowProps = Data & {
         look?: undefined;
         busy?: undefined;
         action?: ReactNode;
+        labelWraps?: boolean;
         top?: boolean;
       }
   );
@@ -91,6 +113,8 @@ export function PropertyRow({
   label,
   value,
   mark,
+  markSize = 'cell',
+  labelWraps = false,
   oneLine = false,
   loading = false,
   onClick,
@@ -100,11 +124,15 @@ export function PropertyRow({
   top = false,
   ...data
 }: PropertyRowProps) {
+  const isMarkInWords = Boolean(mark) && look === 'text' && !oneLine;
   const shown = loading ? (
-    <WordBone className='w-20' />
-  ) : (
     <>
       {mark}
+      <WordBone className='w-20' />
+    </>
+  ) : (
+    <>
+      {!isMarkInWords && mark}
       {look === 'labels' ? (
         value
       ) : (
@@ -112,8 +140,10 @@ export function PropertyRow({
           className={cn(
             oneLine ? 'w-0 grow truncate' : 'min-w-0',
             look === 'note' && 'line-clamp-3 wrap-anywhere whitespace-pre-line',
+            isMarkInWords && FIRST_WORD_MARK_ROOM[markSize],
           )}
         >
+          {isMarkInWords && <FirstWordMark>{mark}</FirstWordMark>}
           <WholeAmounts>{value}</WholeAmounts>
         </span>
       )}
@@ -134,9 +164,17 @@ export function PropertyRow({
       </button>
     );
   return (
-    <dl className={cn(ROW, action && 'gap-y-property-room', top && TOP)} {...data}>
-      <dt className={LABEL}>{label}</dt>
-      <dd className={cn(VALUE, 'text-ink')}>
+    <dl
+      className={cn(
+        ROW,
+        labelWraps && WHOLE_WORDS.row,
+        action && 'gap-y-property-room',
+        top && TOP,
+      )}
+      {...data}
+    >
+      <dt className={cn(LABEL, labelWraps && WHOLE_WORDS.label)}>{label}</dt>
+      <dd className={cn(VALUE, 'text-ink', labelWraps && WHOLE_WORDS.value)}>
         {shown}
         {action && (
           <span className={cn('flex shrink-0 pl-1.5', TALL, 'wide:pointer-coarse:-my-0.5')}>
@@ -283,7 +321,7 @@ export function PropertyGroup({
         )}
       </div>
       {detail && (
-        <p className='pb-2.5 text-detail text-balance wrap-anywhere text-ink-quiet'>{detail}</p>
+        <p className='pb-2.5 text-detail text-pretty wrap-anywhere text-ink-quiet'>{detail}</p>
       )}
       {rows}
     </section>

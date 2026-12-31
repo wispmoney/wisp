@@ -1,13 +1,13 @@
 import {Button} from '@/components/core/button';
 
 import {readingWords} from '../utils/import-format';
+import {ACCOUNT_QUESTION_TITLE, type ImportStep} from '../utils/import-step';
 import {type PickedBankId, pickedBank} from '../utils/picked-bank';
 import {accountQuestionKey} from '../utils/refusal-copy';
 import {AccountQuestions} from './account-questions';
 import {ChosenFiles, FileWords} from './file-words';
 import {ImportBankMark} from './import-bank-mark';
 import {ImportFrame} from './import-frame';
-import {ACCOUNT_QUESTION_TITLE, type ImportStep} from './use-file-import';
 
 export function QuestionStep({
   step,
@@ -28,7 +28,7 @@ export function QuestionStep({
     <ImportFrame
       setupStep={2}
       title={ACCOUNT_QUESTION_TITLE}
-      art={<ImportBankMark large bank={pickedBank(bankId)} />}
+      art={<ImportBankMark size='way' bank={pickedBank(bankId)} />}
       description={<FileWords files={step.files} />}
       body={
         <>

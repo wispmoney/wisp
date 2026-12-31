@@ -27,6 +27,7 @@ import {
   setBottomInset,
 } from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
+import {LOGIN_PAGE} from '../../utils/url';
 
 const RETURNED = `/add-data?step=returned&result=connected&country=${BANK.country}&bank=${encodeURIComponent(BANK.name)}`;
 async function openConfirm(page: Page) {
@@ -49,7 +50,8 @@ async function backFromBank(page: Page, result: 'cancelled' | 'no_accounts') {
   return addDataPage(page);
 }
 
-const START_FAILED = "Couldn't add the bank connection. Try again in a moment.";
+const START_FAILED = "Couldn't add the bank connection. Try again.";
+const RECONNECT_FAILED = "Couldn't reconnect the bank. Try again.";
 
 test.describe('Connect a bank from Add data', () => {
   // Playwright: page.route misses requests a service worker answers.
@@ -66,12 +68,16 @@ test.describe('Connect a bank from Add data', () => {
 
     await page.getByRole('main').getByRole('button', {name: 'Connect a bank'}).click();
     const addData = await chooseBank(page);
+    await expect(addData.root).toContainText(
+      'Your bank sets the date. Wisp reminds you before then, and you can reconnect, even after it has ended. You can remove the bank at any time in Accounts.',
+    );
     const markSizes = async () => {
       const bank = addData.root.getByTestId('account-bank-logo').first();
       const wisp = bank.locator('xpath=following-sibling::span[2]');
       await expect(wisp.locator('img')).toHaveCount(2);
       const boxes = await Promise.all([bank, wisp].map(boxOf));
-      return boxes.map(({width, height}) => [width, height]);
+      // WebKit: adds up to 0.00002 px of rounding to a size.
+      return boxes.map(({width, height}) => [width, height].map((side) => side.toFixed(2)));
     };
     const [bankMark, wispMark] = await markSizes();
     expect(wispMark).toEqual(bankMark);
@@ -90,9 +96,9 @@ test.describe('Connect a bank from Add data', () => {
     await expect(page).toHaveURL('/trends');
     await expect(addData.root).toHaveCount(0);
     await sidebar(page).link('Accounts').click();
-    await expect(
-      accountsPage(page).bank('Example Bank').getByText('Synced just now'),
-    ).toBeVisible();
+    const accounts = accountsPage(page);
+    await accounts.bank('Example Bank').getByRole('listitem').getByRole('button').click();
+    await expect(accounts.property('Status')).toHaveText('Synced just now');
   });
 
   test('back from the bank unfinished, says nothing was connected and tries the same bank again, through a failed start', async ({
@@ -105,9 +111,7 @@ test.describe('Connect a bank from Add data', () => {
 
     const addData = await backFromBank(page, 'cancelled');
     await expect(addData.heading("You didn't finish at Example Bank")).toBeFocused();
-    const said = addData.root.getByText(
-      "You left Example Bank's website before approving access. Nothing was connected.",
-    );
+    const said = addData.root.getByText('You left before approving access. Nothing was connected.');
     await expect(said).toBeVisible();
 
     await errorReply(page, `${API_URL}/bank-connections/authorize`, {
@@ -127,9 +131,7 @@ test.describe('Connect a bank from Add data', () => {
     await expect(addData.root).toContainText(
       "Couldn't finish the connection. Nothing was connected.",
     );
-    await expect(
-      addData.root.getByRole('button', {name: 'Import a statement instead'}),
-    ).toBeVisible();
+    await expect(addData.root.getByRole('button', {name: 'Add a statement instead'})).toBeVisible();
     expect(authorizations).toEqual([{aspspName: 'Example Bank', aspspCountry: 'NL'}]);
   });
 
@@ -166,6 +168,7 @@ test.describe('Connect a bank from Add data', () => {
     await bankProvider(page, AUTHORIZATION_URL, (route) =>
       route.fulfill({contentType: 'text/html', body: '<p>Example bank</p>'}),
     );
+    const connect = page.getByRole('main').getByRole('button', {name: 'Connect a bank'});
     await page.goto('/accounts');
     const addData = await openConfirm(page);
     await addData.root.getByRole('button', {name: 'Continue to Example Bank'}).click();
@@ -173,18 +176,18 @@ test.describe('Connect a bank from Add data', () => {
     await page.goBack();
     await expect(addData.heading('Connect Example Bank')).toBeVisible();
     await addData.leave();
-    await sidebar(page).addData.click();
+    await connect.click();
     const resume = addData.root.getByRole('button', {name: /^Resume Example Bank/});
     await resume.click();
     await expect(addData.heading('Connect Example Bank')).toBeFocused();
 
-    await page.goto('/settings/profile');
+    await page.goto('/settings/preferences');
     await settingsDialog(page).logOutButton.click();
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(LOGIN_PAGE);
     await loginForm(page).submitWith(account.email, account.password);
     await sidebar(page).link('Accounts').click();
-    await sidebar(page).addData.click();
-    await expect(addData.connect).toBeVisible();
+    await connect.click();
+    await expect(addData.heading('Find your bank')).toBeVisible();
     await expect(resume).toHaveCount(0);
   });
 
@@ -288,7 +291,7 @@ test.describe('Connect a bank from Add data', () => {
     const release = await holdRequests(page, `${API_URL}/bank-imports`);
     const {root, heading} = addDataPage(page);
     const retry = root.getByRole('button', {name: 'Try again'});
-    const importInstead = root.getByRole('button', {name: 'Import a statement instead'});
+    const importInstead = root.getByRole('button', {name: 'Add a statement instead'});
     let before!: Awaited<ReturnType<typeof boxOf>>;
     try {
       await page.goto(
@@ -325,7 +328,7 @@ test.describe('Connect a bank from Add data', () => {
   };
   const IS_LIMITED = {
     ends: 'RATE_LIMITED' as const,
-    says: /^Access approvedCouldn't get everything yet\. Wisp tries again by itself\.$/,
+    says: /^Access approvedCouldn't get everything yet\. Wisp keeps trying\.$/,
   };
   for (const {saved, aspspName, id, ends, says} of [
     {...OLD_BANK, ...SUCCEEDS},
@@ -447,28 +450,25 @@ test.describe('Connect a bank from Add data', () => {
     const {root, heading} = addDataPage(page);
     const leave = root.getByRole('button', {name: 'Go to Home'});
     await expect(heading('Reading your accounts')).toBeVisible();
-    await animationsSettled(root);
-    const place = await boxOf(leave);
+    await expect(leave).toHaveAttribute('data-variant', 'primary');
 
     isExpired = true;
     await page.reload();
     await expect(heading(`Reconnect ${BANK.name}`)).toBeVisible();
     await animationsSettled(root);
-    expect(await boxOf(leave)).toEqual(place);
-    const ended = root.locator('[data-gives-way]', {
-      hasText: 'Its access ended, so it no longer syncs',
-    });
-    await expect(root.getByRole('status')).toHaveText('Its access ended, so it no longer syncs');
-    await expect(ended).toHaveCSS('opacity', '1');
+    await expect(
+      root.getByRole('status').filter({hasText: 'Its access has ended, so it no longer syncs'}),
+    ).toBeVisible();
     const reconnect = root.getByRole('button', {name: 'Reconnect'});
-    const line = await boxOf(root.getByRole('status'));
+    await expect(reconnect).toHaveAttribute('data-variant', 'primary');
+    await expect(leave).toHaveAttribute('data-variant', 'quiet');
     const before = await boxOf(reconnect);
+    const place = await boxOf(leave);
+    expect(place.y).toBeGreaterThan(before.y + before.height);
     await reconnect.click();
     const retry = root.getByRole('button', {name: 'Try again'});
     await expect(retry).toBeFocused();
-    await expect(root.getByRole('status').getByRole('alert')).toHaveText(START_FAILED);
-    await expect(ended).toHaveCSS('opacity', '0');
-    expect(await boxOf(root.getByRole('status'))).toEqual(line);
+    await expect(root.getByRole('alert')).toHaveText(RECONNECT_FAILED);
     expect(await boxOf(retry)).toEqual(before);
     expect(await boxOf(leave)).toEqual(place);
 
@@ -477,6 +477,7 @@ test.describe('Connect a bank from Add data', () => {
     whileValid = 'SUCCEEDED';
     await retry.click();
     await expect(heading(`${BANK.name} connected`)).toBeVisible();
+    await expect(leave).toHaveAttribute('data-variant', 'primary');
     expect(authorizations).toEqual([{aspspName: BANK.name, aspspCountry: BANK.country}]);
     await leave.click();
     await expect(page).toHaveURL('/');
@@ -525,7 +526,7 @@ test.describe('Connect a bank from Add data', () => {
       refused();
     }
     await expect(page).toHaveURL('/login');
-    await expect(page.getByText('Your session has expired')).toBeVisible();
+    await expect(page.getByText('You were logged out')).toBeVisible();
   });
 
   for (const width of [390, 1440])
@@ -564,6 +565,8 @@ test.describe('Connect a bank from Add data', () => {
       await expect(button).toHaveAccessibleName('Try again');
       await expect(button).toBeFocused();
       expect(await boxes()).toEqual(before);
+      const failed = await boxOf(root.getByRole('alert'));
+      expect(failed.y + failed.height).toBeLessThanOrEqual((await boxOf(button)).y);
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
     });
 
@@ -667,12 +670,11 @@ test.describe('Connect a bank from Add data', () => {
       await expect.poll(() => release.held.length).toBe(1);
       await page.goBack();
       await page.goBack();
-      await page.goBack();
       await expect(root).toBeHidden();
     } finally {
       release();
     }
     const failed = toasts(page).filter({hasText: "Couldn't add the bank connection"});
-    await expect(failed).toHaveText("Couldn't add the bank connectionTry again in a moment.");
+    await expect(failed).toHaveText("Couldn't add the bank connectionTry again.");
   });
 });

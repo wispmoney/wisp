@@ -115,9 +115,14 @@ export const useMerchants = (asOf: string, choice: ReportChoice, enabled: boolea
 export const useTagTotals = (asOf: string, choice: ReportChoice, enabled: boolean) =>
   useAcceptedAnswer(useQuery({...tagsQuery(asOf, choice), enabled}), ({tags}) => tags.length > 0);
 
-export const useBalance = (asOf: string, choice: ReportChoice, interval: BalanceTrendInterval) =>
+export const useBalance = (
+  asOf: string,
+  choice: ReportChoice,
+  interval: BalanceTrendInterval,
+  enabled = true,
+) =>
   useAcceptedAnswer(
-    useQuery({...balanceQuery(asOf, choice, interval), select: knownBalances}),
+    useQuery({...balanceQuery(asOf, choice, interval), select: knownBalances, enabled}),
     ({days}) => days.length > 0,
   );
 
@@ -223,7 +228,7 @@ const allCategoryMerchantsQuery = (
       ),
     initialDataUpdatedAt: 0,
     select: ({pages}) => ({
-      baseCurrency: pages[0].baseCurrency,
+      baseCurrency: pages[0]?.baseCurrency ?? null,
       merchants: [
         ...new Map(pages.flatMap(({merchants}) => merchants).map((one) => [one.id, one])).values(),
       ],

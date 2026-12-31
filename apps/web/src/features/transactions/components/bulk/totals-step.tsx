@@ -4,6 +4,8 @@ import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-acco
 import {PaymentMark} from '@/features/banking/components/merchant-mark';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
 import {cn} from '@/utils/cn';
+import {formatCount} from '@/utils/count';
+import {dotted} from '@/utils/dotted';
 import {signedAmount} from '@/utils/format-currency';
 
 import {shortDate} from '../../utils/lines';
@@ -34,7 +36,7 @@ function Question({
   return (
     <div className={cn(!isAsked && 'invisible')}>
       <h3 className='mt-3 pt-display-top font-display text-question text-ink'>
-        {leaveOut ? 'Leave out of income and spending?' : 'Count in totals again?'}
+        {leaveOut ? 'Leave out of totals?' : 'Count in totals again?'}
       </h3>
       <p className='pt-2 pb-1.5 text-detail text-ink-quiet'>
         {effect()}
@@ -76,7 +78,7 @@ export function BulkTotalsStep({
             <PreviewRow
               leading={<PaymentMark transaction={row} size='preview' />}
               title={resolveBankTransactionDisplayTitle(row)}
-              detail={[shortDate(row.date, true), rowAccount(row)].filter(Boolean).join(' · ')}
+              detail={dotted([shortDate(row.date, true), rowAccount(row)])}
               value={signedAmount(Number(row.amount), row.currency)}
             />
           </li>
@@ -84,7 +86,7 @@ export function BulkTotalsStep({
       </ul>
       {selected > EXAMPLES && (
         <p className='pt-1 text-detail text-ink-quiet'>
-          and {(selected - EXAMPLES).toLocaleString()} more
+          and {formatCount(selected - EXAMPLES)} more
         </p>
       )}
     </>

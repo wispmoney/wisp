@@ -7,6 +7,7 @@ import type {
 } from '@wisp/contracts';
 import {randomUUID} from 'node:crypto';
 
+import {shopRow} from '../../data/test-bank-data.data';
 import {
   API_URL,
   APP_ORIGIN_HEADERS,
@@ -20,12 +21,15 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {errorReply, fulfillError, holdRequests} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {recordLayerFromLoad, settledLayerFrames} from '../../utils/layer-frames';
 import {
+  allOf,
   animationsSettled,
   atLargeText,
   boxOf,
   expectNoHorizontalOverflow,
+  isLineAbove,
   layoutShifts,
   pageScroller,
   swipeDrawerDown,
@@ -131,7 +135,7 @@ test.describe('the transaction list and its details', () => {
     await expect(coffee.account).toHaveCount(0);
   });
 
-  test('a search that matches nothing says so, and Clear search and filters lists every transaction again', async ({
+  test('a search that matches nothing says so, and Clear search lists every transaction again', async ({
     page,
   }) => {
     await page.goto('/transactions');
@@ -141,11 +145,11 @@ test.describe('the transaction list and its details', () => {
     const searches = recordQueries(page, /\/bank-transactions$/);
     await list.search.fill('does not exist');
     await expect.poll(() => searches.last()?.get('filter[search]')).toBe('does not exist');
-    await expect(page.getByRole('heading', {name: 'No matches', exact: true})).toBeVisible();
+    await expect(list.noMatches).toContainText('No matches for "does not exist"');
     await expect(page.getByText('Try a merchant, note, date or exact amount.')).toBeVisible();
     await expect(list.totals).toHaveCount(0);
 
-    await page.getByRole('button', {name: 'Clear search and filters'}).click();
+    await list.clearSearch.click();
     await expect(coffee.root).toBeVisible();
   });
 
@@ -160,7 +164,7 @@ test.describe('the transaction list and its details', () => {
     await sidebar(page).settings.click();
     await expect(settingsDialog(page).root).toBeVisible();
     await page.clock.runFor(1000);
-    await expect(page).toHaveURL(/\/settings\/profile$/);
+    await expect(page).toHaveURL(/\/settings\/preferences$/);
     await page.goBack();
     await expect(settingsDialog(page).root).toBeHidden();
     await page.clock.runFor(1000);
@@ -373,7 +377,7 @@ test('reopens a transaction from the list and from its shareable address with wh
     element.scrollTo(0, element.scrollHeight - element.clientHeight - 250),
   );
   await animationsSettled(lastRow);
-  const rows = await list.rows.all();
+  const rows = await allOf(list.rows);
   const bottoms = await Promise.all(
     rows.map(async (row) => {
       const box = await boxOf(row);
@@ -460,6 +464,32 @@ for (const {viewport, dialogs, close} of [
   });
 }
 
+test('the list keeps a scroll made while the details are closing', async ({page, bankData}) => {
+  await page.addInitScript(() => {
+    const go = history.go.bind(history);
+    history.go = (by) => void setTimeout(go, 700, by);
+  });
+  const transactions = Array.from({length: 40}, (_, index) => shopRow(index, '2026-11-08'));
+  await bankData({accounts: [{transactions}]});
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/transactions');
+  const main = page.getByRole('main');
+  const {rows} = transactionList(page);
+  await expect(rows).toHaveCount(40);
+  await wheelPage(main, 300);
+  await rows.nth(12).getByRole('button').click();
+  const details = transactionDetails(page);
+  await animationsSettled(details.root);
+  const {y} = await boxOf(rows.nth(12));
+  await details.close.click();
+  await wheelPage(main, 100);
+  await expect(page).toHaveURL(/transactionId=/);
+  await expect(page).not.toHaveURL(/transactionId=/);
+  await expect(details.root).toBeHidden();
+  await nextFrames(page);
+  expect((await boxOf(rows.nth(12))).y).toBeCloseTo(y - 100, 0);
+});
+
 for (const viewport of [
   {width: 390, height: 844},
   {width: 1440, height: 900},
@@ -481,12 +511,12 @@ for (const viewport of [
         [
           details.root,
           loading.locator('span > span').first(),
-          loading.locator('> :last-child'),
+          loading.locator('> :nth-last-child(2)'),
         ].map(boxOf),
       );
       release();
       await expect(details.amount).toHaveText('-€4.50');
-      await expect(details.merchantHistory).toBeVisible();
+      await expect(details.merchant).toBeVisible();
       await expect(loading).toHaveCount(0);
       const mark = details.title.locator('xpath=preceding-sibling::*[1]/*[1]');
       const arrived = await Promise.all([details.root, mark, details.bankDetails].map(boxOf));
@@ -584,11 +614,11 @@ for (const [setting, shown] of [
     await expect(details.inTotals).toHaveText(shown);
     await details.note.click();
     await expect(details.noteText).toHaveValue('Two coffees');
-    await details.button("Couldn't save · Try again").click();
+    await details.button('Try again').click();
     await expect(details.note).toHaveText('NoteTwo coffees');
   });
 
-test('a note refused after the window crossed 1000 px while it saved says so on its button', async ({
+test('a note refused after the window crossed 1000 px while it saved says so above its button', async ({
   page,
   bankData,
 }) => {
@@ -609,8 +639,10 @@ test('a note refused after the window crossed 1000 px while it saved says so on 
   } finally {
     release();
   }
-  await expect(details.button("Couldn't save · Try again")).toBeVisible();
-  await expect(details.root.getByRole('alert')).toHaveText("Couldn't save the note.");
+  await expect(details.button('Try again')).toBeVisible();
+  const alert = details.alert;
+  await expect(alert).toHaveText("Couldn't save the note.");
+  expect(await isLineAbove(alert, details.button('Try again'))).toBe(true);
   await expect(details.noteText).toHaveValue('Two coffees');
   expect(await countAfterToasts(page, toasts(page))).toBe(0);
 });

@@ -1,5 +1,4 @@
 import {
-  type BankImportLayoutColumn,
   type BankImportLayoutField,
   type BankImportLayoutMapping,
   type BankImportLayoutPreview,
@@ -8,7 +7,12 @@ import {
   bankNameKey,
 } from '@wisp/contracts';
 
-import {formatDateRange, plural} from './import-format';
+import {realText, withoutIbans} from '@/utils/account-numbers';
+import {formatCount} from '@/utils/count';
+import {countLabel} from '@/utils/count-label';
+import {dotted} from '@/utils/dotted';
+
+import {formatDateRange} from './import-format';
 
 const FIELD_NAMES: Record<BankImportLayoutField, string> = {
   date: 'Date',
@@ -36,7 +40,34 @@ const ONLY_FOR: Record<'moneyIn' | 'moneyOut', string> = {
 export const fieldName = (field: BankImportLayoutField, onlyFor?: keyof typeof ONLY_FOR) =>
   onlyFor ? `${FIELD_NAMES[field]} ${ONLY_FOR[onlyFor]}` : FIELD_NAMES[field];
 
-const inWords = ({column, header}: BankImportLayoutColumn) =>
+export type ShownProposal = ReturnType<typeof shownProposal>;
+type ShownMapping = ShownProposal['mapping'];
+
+const hasDigits = (text: string | null) => /\d/.test(text ?? '');
+
+export const shownProposal = (proposal: BankImportLayoutProposal) => ({
+  ...proposal,
+  mapping: {
+    ...proposal.mapping,
+    columns: proposal.mapping.columns.map((column) => ({
+      ...column,
+      header: column.header && withoutIbans(column.header),
+    })),
+  },
+  fileColumns: proposal.fileColumns.map((column) => ({
+    ...column,
+    header: column.header && withoutIbans(column.header),
+    example: column.example && withoutIbans(column.example),
+    hasDigits: hasDigits(realText(column.example)),
+  })),
+  dateExample: {
+    ...proposal.dateExample,
+    written: withoutIbans(proposal.dateExample.written),
+    hasDigits: hasDigits(realText(proposal.dateExample.written)),
+  },
+});
+
+const inWords = ({column, header}: ShownMapping['columns'][number]) =>
   header === null ? `column ${column}` : `column ${column} "${header}"`;
 
 const sentenceCase = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
@@ -53,16 +84,17 @@ function noteOn(field: BankImportLayoutField, mapping: BankImportLayoutMapping) 
   return null;
 }
 
-export function mappingFacts(mapping: BankImportLayoutMapping): Fact[] {
-  const kinds = new Map<string, BankImportLayoutColumn[]>();
+export function mappingFacts(mapping: ShownMapping): Fact[] {
+  const kinds = new Map<string, {field: BankImportLayoutField; columns: ShownMapping['columns']}>();
   for (const column of mapping.columns) {
     const {field, onlyFor} = column;
     const label = fieldName(field, onlyFor);
-    kinds.set(label, [...(kinds.get(label) ?? []), column]);
+    const kind = kinds.get(label) ?? {field, columns: []};
+    kinds.set(label, {...kind, columns: [...kind.columns, column]});
   }
-  const facts = [...kinds].map(([label, columns]): Fact => {
+  const facts = [...kinds].map(([label, {field, columns}]): Fact => {
     const words = sentenceCase(columns.map(inWords).join(' and '));
-    return [label, [words, noteOn(columns[0].field, mapping)].filter(Boolean).join(' · ')];
+    return [label, dotted([words, noteOn(field, mapping)])];
   });
   if (mapping.accountLine !== null)
     facts.push(['Account', `Line ${mapping.accountLine} above the table`]);
@@ -71,23 +103,28 @@ export function mappingFacts(mapping: BankImportLayoutMapping): Fact[] {
 }
 
 export const previewWords = ({rowCount, dateFrom, dateTo}: BankImportLayoutPreview) =>
-  [plural(rowCount, 'transaction'), formatDateRange(dateFrom, dateTo)].filter(Boolean).join(' · ');
+  dotted([countLabel(rowCount, 'transaction'), formatDateRange(dateFrom, dateTo)]);
 
 export function previewRowTitle(row: BankImportLayoutPreviewRow) {
-  return row.description || row.counterparty || 'Transaction';
+  return withoutIbans(row.description || row.counterparty || 'Transaction');
 }
 
-export const PREVIEW_COPY =
-  'These are the first and last transactions of your file, as they would be imported.';
+type ShownRows = Pick<BankImportLayoutPreview, 'rowCount'> & {first: number; last: number};
 
-export const DATE_CHECK_COPY =
-  "This date can be read two ways. Check it matches your bank's statement before you continue.";
+export function previewCopy({rowCount, first, last}: ShownRows) {
+  if (rowCount === 1) return 'The only transaction in your file, as it would be imported.';
+  const which =
+    rowCount > first + last
+      ? `The first ${first} and last ${last}`
+      : `All ${formatCount(rowCount)}`;
+  return `${rowCount === 2 ? 'Both' : which} transactions in your file, as they would be imported.`;
+}
 
 export const END_CHECK_COPY: Record<NonNullable<BankImportLayoutProposal['endCheck']>, string> = {
   lastLine:
     "The last line of this file isn't read as a transaction. If it should be one, download the file again.",
   lastAmount:
-    'This file may stop partway through its last amount. Check that amount below, or download the file again.',
+    'This file may stop partway through its last amount. Check that amount in the list, or download the file again.',
 };
 
 export const OTHER_BANK = '\u0000other';

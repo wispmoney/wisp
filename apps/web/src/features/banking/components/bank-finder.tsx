@@ -17,7 +17,7 @@ type BankFinderProps = {
   onCountry: (code: string) => void;
   search: BankSearch;
   onSearch: (search: BankSearch) => void;
-  noMatch: string | null;
+  noMatch: ((clear: () => void) => ReactNode) | null;
   onPick: (value: string) => void;
 };
 
@@ -35,25 +35,22 @@ export function BankFinder({
 }: BankFinderProps) {
   const placeRef = useRef(search.listTop ?? 0);
   const everywhere = searchesEverywhere(search);
-  const words = () =>
+  const words = (clear: () => void) =>
     isLoading ? (
       <ChoiceBones leadsOn label='Loading banks…' count={BONES} />
     ) : (
-      <p role='status' className='font-text text-copy text-balance wrap-anywhere text-ink-quiet'>
-        {noMatch && <span className='block py-3'>{noMatch}</span>}
-      </p>
+      <div role='status'>{noMatch?.(clear)}</div>
     );
   return (
     <SearchList
       leadsOn
-      clearable
       label='Search all banks'
       defaultQuery={search.query}
       onQueryChange={(query) =>
         onSearch({query, inCountry: search.inCountry && query.trim() !== ''})
       }
       items={banks}
-      empty=''
+      what='bank'
       instead={
         <div>
           {country && (
@@ -69,7 +66,7 @@ export function BankFinder({
               options={countries}
               search={{
                 label: 'Search countries',
-                noMatch: (name) => `No country called "${name}"`,
+                what: 'country',
               }}
             />
           )}
@@ -78,7 +75,7 @@ export function BankFinder({
       ownScroll={{
         startsOverWith: country,
         placeRef,
-        note: failed ? <div className='py-3'>{failed}</div> : words(),
+        note: (clear) => (failed ? <div className='py-3'>{failed}</div> : words(clear)),
       }}
       value={null}
       onValueChange={(value) => {

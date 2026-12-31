@@ -25,7 +25,6 @@ Paths are relative to `apps/web` unless they start at the repository root.
 ## Code conventions not enforced by tooling
 
 - New code goes in the layer and folder that `docs/frontend-conventions.md` ("Layers") names. Write a new feature like `src/features/home`.
-- `eslint-suppressions.json` lists violations older than their rule, and only shrinks. Fix what lint reports instead of adding an entry; after fixing a listed one, run `npm run lint`.
 - DTO files in feature `types` directories define a Zod schema and infer the exported type from it.
 - API request and response types and the fixed value lists they use come from `@wisp/contracts` (root `packages/contracts`); pass them to `api.get<T>()` and check request bodies with `satisfies`. Labels and other UI copy for those values stay in the feature's `types` or `utils`.
 - JSON API hooks use the `api` wrapper in `src/utils/api.ts` with TanStack Query; it owns the shared auth/network notices and redirects.

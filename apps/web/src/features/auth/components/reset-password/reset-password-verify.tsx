@@ -26,7 +26,7 @@ type ResetPasswordVerifyProps = {
 };
 
 export function ResetPasswordVerify({token, email}: ResetPasswordVerifyProps) {
-  const {verifyPasswordReset, isPending, isSuccess, error} = usePasswordResetVerify();
+  const {mutate: verifyPasswordReset, isPending, isSuccess, error} = usePasswordResetVerify();
   const [failure, setFailure] = useState<FormMessageContent | null>(null);
   const {
     field,
@@ -53,21 +53,18 @@ export function ResetPasswordVerify({token, email}: ResetPasswordVerifyProps) {
   if (isSuccess)
     return (
       <AccessPage
-        title='Password reset successful'
-        intro='Every device was logged out, and your access tokens no longer work. Log in with your new password.'
+        title='Your password was changed'
+        intro='Every device was logged out, and your access tokens stopped working.'
       >
         <ButtonLink to='/login' data-testid='return-to-login-link'>
-          Go to log in
+          Log in
         </ButtonLink>
       </AccessPage>
     );
 
   if (errorCode(error, ['invalid_token']))
     return (
-      <AccessPage
-        title={AUTH_ERROR_COPY.invalid_token.title}
-        intro={AUTH_ERROR_COPY.invalid_token.description}
-      >
+      <AccessPage title={AUTH_ERROR_COPY.invalid_token.title}>
         <ButtonLink to='/reset-password' data-testid='request-new-link'>
           Request a new link
         </ButtonLink>
@@ -115,7 +112,7 @@ export function ResetPasswordVerify({token, email}: ResetPasswordVerifyProps) {
       </StepForm>
       <StepLinks>
         <TextLink to='/login' data-testid='return-to-login-link'>
-          Return to log in
+          Log in
         </TextLink>
       </StepLinks>
     </AccessPage>

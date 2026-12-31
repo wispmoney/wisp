@@ -1,5 +1,21 @@
 import {useSyncExternalStore} from 'react';
 
+import {guardsOpened} from '@/utils/double-press';
+
+const PINNED = 'pinned-paper';
+
+export const pinnedIn = (scroller: Element) => scroller.getElementsByClassName(PINNED);
+export const isInPinned = (part: Element) => part.closest(`.${PINNED}`) !== null;
+
+const LOW_WINDOW = '(height < 300px)';
+
+export const isPinning = (part: Element) => {
+  const {position, top} = getComputedStyle(part);
+  return position === 'sticky' && top !== 'auto';
+};
+export const hasPinning = (parts: HTMLCollection) =>
+  parts.length > 0 && (!window.matchMedia(LOW_WINDOW).matches || [...parts].some(isPinning));
+
 function holds(onChange: (isHeld: boolean) => void) {
   let holders = 0;
   const change = (by: 1 | -1) => {
@@ -20,33 +36,34 @@ export const marksDockless = holds((isDockless) =>
   document.documentElement.toggleAttribute('data-dockless', isDockless),
 );
 
-let isLayerOpen = false;
+let openLayers: readonly HTMLElement[] = [];
 const layerListeners = new Set<() => void>();
 
-const pressesOverLayer = new WeakSet<Event>();
-const notePress = (event: Event) => void pressesOverLayer.add(event);
-
-export const wasPressedOverLayer = (press: Event) => pressesOverLayer.has(press);
-
-export const marksLayerOpen = holds((isOpen) => {
-  isLayerOpen = isOpen;
-  if (isOpen) window.addEventListener('pointerdown', notePress, true);
-  else window.removeEventListener('pointerdown', notePress, true);
+function setOpenLayers(layers: readonly HTMLElement[]) {
+  openLayers = layers;
   layerListeners.forEach((listener) => listener());
-});
+}
+
+export function marksLayerOpen(layer: HTMLElement | null) {
+  if (!layer) return;
+  guardsOpened(layer);
+  setOpenLayers([...openLayers, layer]);
+  return () => setOpenLayers(openLayers.filter((open) => open !== layer));
+}
 
 const followLayers = (listener: () => void) => {
   layerListeners.add(listener);
   return () => void layerListeners.delete(listener);
 };
 
-export const useLayerOpen = () => useSyncExternalStore(followLayers, () => isLayerOpen);
+export const useOpenLayers = () => useSyncExternalStore(followLayers, () => openLayers);
 
 const marksFootCovers = (covers: boolean) =>
   document.documentElement.toggleAttribute('data-foot-covers', covers);
 
 function overlaps(content: Element, foot: HTMLElement) {
-  const [under, over] = [content, foot].map((element) => element.getBoundingClientRect());
+  const under = content.getBoundingClientRect();
+  const over = foot.getBoundingClientRect();
   return under.bottom > over.top + 1 && under.right > over.left && under.left < over.right;
 }
 

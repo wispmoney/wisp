@@ -1,79 +1,61 @@
-import {
-  Bell,
-  Database,
-  Layers,
-  type LucideIcon,
-  Plug,
-  ShieldCheck,
-  SunMoon,
-  UserRound,
-} from 'lucide-react';
+import {Bell, Blocks, Folder, type LucideIcon, Settings2, ShieldCheck} from 'lucide-react';
 
 export type SettingsSectionKey =
-  | 'profile'
-  | 'security'
-  | 'data'
-  | 'appearance'
-  | 'notifications'
-  | 'categorization'
-  | 'integrations';
+  'preferences' | 'login' | 'notifications' | 'integrations' | 'data';
 
 export type SettingsSection = {
   key: SettingsSectionKey;
   to: `/settings/${SettingsSectionKey}`;
   label: string;
   icon: LucideIcon;
+  alsoFoundBy: readonly string[];
 };
 
-export const PROFILE_SECTION: SettingsSection = {
-  key: 'profile',
-  to: '/settings/profile',
-  label: 'Profile',
-  icon: UserRound,
-};
-const security: SettingsSection = {
-  key: 'security',
-  to: '/settings/security',
-  label: 'Security',
-  icon: ShieldCheck,
-};
-const appearance: SettingsSection = {
-  key: 'appearance',
-  to: '/settings/appearance',
-  label: 'Appearance',
-  icon: SunMoon,
-};
-const notifications: SettingsSection = {
-  key: 'notifications',
-  to: '/settings/notifications',
-  label: 'Notifications',
-  icon: Bell,
-};
-const categorization: SettingsSection = {
-  key: 'categorization',
-  to: '/settings/categorization',
-  label: 'Categorization',
-  icon: Layers,
-};
-const integrations: SettingsSection = {
-  key: 'integrations',
-  to: '/settings/integrations',
-  label: 'Integrations',
-  icon: Plug,
-};
-const data: SettingsSection = {
-  key: 'data',
-  to: '/settings/data',
-  label: 'Your data',
-  icon: Database,
-};
+const section = (
+  key: SettingsSectionKey,
+  label: string,
+  icon: LucideIcon,
+  alsoFoundBy: readonly string[] = [],
+): SettingsSection => ({
+  key,
+  to: `/settings/${key}`,
+  label,
+  icon,
+  alsoFoundBy,
+});
 
-export const SETTINGS_GROUPS: readonly {label: string; sections: readonly SettingsSection[]}[] = [
-  {label: 'Account', sections: [security, data]},
-  {label: 'App', sections: [appearance, notifications, categorization, integrations]},
+export const IMPORTS_WORD = 'Imports';
+
+export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
+  section('preferences', 'Preferences', Settings2, [
+    'Main currency',
+    'Month start',
+    'Time zone',
+    'AI',
+    'Categorize with AI',
+    'Theme',
+    'Dark mode',
+    'Hide amounts',
+  ]),
+  section('login', 'Login and security', ShieldCheck, [
+    'Email',
+    'Password',
+    'Two-factor',
+    'Devices',
+    'Sessions',
+    'Log out other devices',
+  ]),
+  section('notifications', 'Notifications', Bell),
+  section('integrations', 'Connected apps', Blocks, [
+    'Access token',
+    'Claude',
+    'ChatGPT',
+    'AI tool',
+  ]),
+  section('data', 'Your data', Folder, ['Export', 'Delete account', IMPORTS_WORD]),
 ];
 
-const SECTIONS = [PROFILE_SECTION, ...SETTINGS_GROUPS.flatMap(({sections}) => sections)];
+export const FIRST_SECTION = '/settings/preferences';
 
 export const sectionAt = (pathname: string) =>
-  SECTIONS.find(({to}) => pathname === to || pathname === `${to}/`);
+  SETTINGS_SECTIONS.find(({to}) => pathname === to || pathname === `${to}/`);

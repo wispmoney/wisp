@@ -13,17 +13,20 @@ import {opensNewTab} from '@/utils/opens-new-tab';
 import {pinsWhereItStarts} from '@/utils/pins-where-it-starts';
 import {SUPPORT_EMAIL} from '@/utils/support-email';
 
+import {
+  DOCUMENTS,
+  DOCUMENT_ALONE,
+  DOCUMENT_COLUMNS,
+  DOCUMENT_HEADER,
+  DOCUMENT_HEADER_ALONE,
+  DOCUMENT_LINKS,
+  DOCUMENT_PAGE,
+  DOCUMENT_TITLE,
+  type DocumentPath,
+} from '../document-look';
 import {useKeptPlace} from '../hooks/use-kept-place';
 
-type DocumentPath = '/help' | '/privacy' | '/terms';
-
 export type DocumentSection = {title: string; id?: string; body: ReactNode};
-
-const DOCUMENTS: {to: DocumentPath; label: string}[] = [
-  {to: '/help', label: 'Help'},
-  {to: '/privacy', label: 'Privacy notice'},
-  {to: '/terms', label: 'Terms'},
-];
 
 const CONTENTS = 'On this page';
 
@@ -51,25 +54,14 @@ export function DocumentLayout({
   const page = useKeptPlace(CONTENTS);
 
   return (
-    <div
-      ref={page}
-      className={cn(
-        'flow-root bg-paper font-text text-ink',
-        !isInApp && 'min-h-dvh pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]',
-      )}
-    >
+    <div ref={page} className={cn(DOCUMENT_PAGE, !isInApp && DOCUMENT_ALONE)}>
       <PageFrame className='mb-6'>
-        <header
-          className={cn(
-            'flex flex-wrap items-center justify-between gap-x-6',
-            !isInApp && 'pt-2.5',
-          )}
-        >
+        <header className={cn(DOCUMENT_HEADER, !isInApp && DOCUMENT_HEADER_ALONE)}>
           {!isInApp && <Wordmark />}
           <DocumentLinks current={current} />
         </header>
 
-        <div className='mt-4 wide:mt-8 wide:grid wide:grid-cols-[minmax(--spacing(52),1fr)_minmax(0,--spacing(170))_minmax(0,1fr)] wide:gap-columns'>
+        <div className={DOCUMENT_COLUMNS}>
           <div className='max-wide:hidden'>
             <nav
               ref={pinsWhereItStarts}
@@ -92,13 +84,10 @@ export function DocumentLayout({
 
           <div className='min-w-0'>
             <article aria-labelledby='document-title'>
-              <h1
-                id='document-title'
-                className='font-display text-access-title text-balance wrap-anywhere'
-              >
+              <h1 id='document-title' className={DOCUMENT_TITLE}>
                 {title}
               </h1>
-              <div className='mt-3 text-access-intro text-balance wrap-anywhere text-ink-quiet'>
+              <div className='mt-3 text-access-intro text-pretty wrap-anywhere text-ink-quiet'>
                 {intro}
               </div>
               {notice}
@@ -115,7 +104,7 @@ export function DocumentLayout({
             </article>
 
             <footer className='mt-14 border-t border-rule pt-4 text-detail wrap-anywhere text-ink-quiet'>
-              Questions? Email{' '}
+              Questions? Write to{' '}
               <InlineAnchor href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</InlineAnchor>.
             </footer>
           </div>
@@ -127,7 +116,7 @@ export function DocumentLayout({
 
 function DocumentLinks({current}: {current: DocumentPath}) {
   return (
-    <nav aria-label='Wisp pages' className='flex flex-wrap gap-x-6'>
+    <nav aria-label='Wisp pages' className={DOCUMENT_LINKS}>
       {DOCUMENTS.map(({to, label}) => (
         <TextLink key={to} look='quiet' to={to} aria-current={to === current ? 'page' : undefined}>
           {label}

@@ -7,11 +7,11 @@ import {gapBetween} from '../../utils/layout';
 import {placedOn, recordPlaces} from '../../utils/placed';
 import type {BankData} from '../../utils/trends';
 
-const SECTION_SPACE = 32;
+const MESSAGE_SPACE = 8;
 const PHONE_HEADER_LINE = 1;
 
 test.describe('Home while a new bank fetches', () => {
-  test.use({timezoneId: 'Europe/Amsterdam', named: false, serviceWorkers: 'block'});
+  test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
   const fetchSecondBank = async (page: Page, bankData: BankData) => {
     await bankData({bankName: 'Example Second Bank', accounts: [{}]});
@@ -26,7 +26,7 @@ test.describe('Home while a new bank fetches', () => {
     await page.goto('/');
   };
 
-  test('with payments in a hidden account alone, Home shows its sections and lists them', async ({
+  test('with payments in a hidden account alone, Home lists them and says once that the totals have no data', async ({
     page,
     bankData,
   }) => {
@@ -40,7 +40,8 @@ test.describe('Home while a new bank fetches', () => {
     });
     await fetchSecondBank(page, bankData);
     await expect(home(page).latest.getByRole('listitem')).toContainText('Example Market');
-    await expect(home(page).section('By category')).toBeVisible();
+    await expect(home(page).spending).toContainText('No data yet');
+    await expect(home(page).section('By category')).toHaveCount(0);
   });
 
   test('with a year of payments and a second bank on its first fetch, a repeat visit shows Home in every frame', async ({
@@ -91,7 +92,7 @@ test.describe('Home while a new bank fetches', () => {
     await expect(
       page.getByRole('heading', {name: 'Example Bank is sending your transactions'}),
     ).toBeVisible();
-    await expect(home(page).outline).toHaveAttribute('data-outline', 'sweep');
+    await expect(home(page).outline).toBeVisible();
     const announced = page.getByRole('main').getByRole('status');
     await expect(announced).toHaveText(['Example Bank is sending your transactions']);
     await expect(home(page).spending).toHaveCount(0);
@@ -112,7 +113,7 @@ test.describe('Home while a new bank fetches', () => {
           home(page).section('Example Bank is sending your transactions'),
         ),
       )
-      .toBeCloseTo(SECTION_SPACE + PHONE_HEADER_LINE, 0);
+      .toBeCloseTo(MESSAGE_SPACE + PHONE_HEADER_LINE, 0);
     const addData = page.getByRole('main').getByRole('button', {name: 'Add data'});
     await addData.focus();
 
@@ -136,7 +137,7 @@ test.describe('Home while a new bank fetches', () => {
     await expect(home(page).outline).toHaveCount(0);
   });
 
-  test("names a bank that has sent nothing for a day, in Accounts' own words, over an outline that stands still", async ({
+  test("names a bank that has sent nothing for a day, in Accounts' own words, under Home's title alone", async ({
     page,
     bankData,
   }) => {
@@ -154,7 +155,9 @@ test.describe('Home while a new bank fetches', () => {
     await page.goto('/');
     await expect(
       page.getByRole('region', {name: 'No transactions from Example Bank yet'}),
-    ).toContainText('Automatic sync is rate-limited. It retries on its own.');
-    await expect(home(page).outline).toHaveAttribute('data-outline', 'still');
+    ).toContainText('The bank limits syncing. Wisp keeps trying.');
+    await expect(home(page).title).toBeVisible();
+    await expect(home(page).outline).toHaveCount(0);
+    await expect(home(page).spending).toHaveCount(0);
   });
 });

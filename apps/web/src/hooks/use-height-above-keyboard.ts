@@ -21,12 +21,16 @@ function heightAboveKeyboard() {
   return window.innerHeight - height > KEYBOARD_MIN_HEIGHT ? Math.round(height) : null;
 }
 
+const heightInView = () => heightAboveKeyboard() ?? window.innerHeight;
+
+export const useHeightInView = () => useSyncExternalStore(subscribeToVisualViewport, heightInView);
+
 export const hasKeyboard = () => heightAboveKeyboard() !== null;
 
 export const useHeightAboveKeyboard = () =>
   useSyncExternalStore(subscribeToVisualViewport, heightAboveKeyboard, () => null);
 
-function spaceBelowView() {
+export function spaceBelowView() {
   if (!window.visualViewport || heightAboveKeyboard() === null) return null;
   const {offsetTop, height} = window.visualViewport;
   return Math.max(0, Math.round(window.innerHeight - offsetTop - height));

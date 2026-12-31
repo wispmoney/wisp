@@ -4,21 +4,24 @@ import {useDeferredValue, useMemo, useState} from 'react';
 import {LoadedListEnd} from '@/components/core/list-end';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {ROWS_AT_ONCE} from '@/hooks/use-grown-list';
+import {withoutIbans} from '@/utils/account-numbers';
+import {withoutAccountNumbers} from '@/utils/account-numbers';
+import {dotted} from '@/utils/dotted';
 
 import {rowSearch, searchableRows} from '../utils/file-row-search';
 import {namesIn} from '../utils/found-accounts';
 import {fileRowsTitle} from '../utils/import-format';
+import type {ImportStep, RowsView} from '../utils/import-step';
 import {FileWords} from './file-words';
 import {ImportButton} from './import-button';
 import {PaymentPreview} from './preview-rows';
 import {RowsPage} from './rows-page';
-import type {ImportStep, RowsView} from './use-file-import';
 
 const OUTCOME_WORDS = {
   add: null,
   already_present: 'Already in Wisp',
   doubtful: 'Possible duplicate',
-  not_in_bank: "Not in bank's records",
+  not_in_bank: 'Not sent by your bank',
 } as const satisfies Record<BankImportPreviewOutcome, string | null>;
 
 export function FileRowsStep({
@@ -50,8 +53,7 @@ export function FileRowsStep({
   );
   const found = useMemo(() => {
     if (!isSearching) return rows;
-    const matches = rowSearch(search);
-    return rows.filter((_, index) => matches(searchable[index]));
+    return searchable.filter(rowSearch(search)).map(({row}) => row);
   }, [isSearching, rows, search, searchable]);
   const show = (next: number) => {
     onView({count: next});
@@ -67,7 +69,7 @@ export function FileRowsStep({
       title={fileRowsTitle(files)}
       description={<FileWords files={files} />}
       total={rows.length}
-      found={isSearching ? found.length : null}
+      found={isSearching ? {count: found.length, text: search} : null}
       view={view}
       typed={typed}
       onType={type}
@@ -83,14 +85,12 @@ export function FileRowsStep({
       {found.slice(0, count).map((row, index) => (
         <li key={index}>
           <PaymentPreview
-            title={row.name}
-            detail={[
+            title={withoutIbans(row.name)}
+            detail={dotted([
               formatBankTransactionCompactDate(row.date),
-              accounts.length > 1 && names[row.account],
+              accounts.length > 1 && withoutAccountNumbers(names[row.account] ?? ''),
               OUTCOME_WORDS[row.outcome],
-            ]
-              .filter(Boolean)
-              .join(' · ')}
+            ])}
             amount={row.amount}
             currency={row.currency}
           />

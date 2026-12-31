@@ -117,7 +117,7 @@ test.beforeEach(async ({page, bankData}) => addMonth(page, bankData));
 for (const [value, label, titles] of [
   ['SPENDING', 'Spending', SPENDING],
   ['INCOME', 'Income', ['Example Employer']],
-  ['INTERNAL', 'Internal movements', [...OWN_TRANSFER, ...EXCHANGE]],
+  ['INTERNAL', 'Own transfers and exchanges', [...OWN_TRANSFER, ...EXCHANGE]],
   ['CURRENCY_EXCHANGE', 'Currency exchange', EXCHANGE],
   ['OWN_TRANSFER', 'Own transfer', OWN_TRANSFER],
 ] as const) {
@@ -186,11 +186,11 @@ test('on a phone, Type keeps the flows a link set, adds one, keeps the link’s 
     categoryStatuses: JSON.stringify(['FAILED']),
   });
   await page.goto(`/transactions?${params}`);
-  await expect(filterChip(page, 'Categorization failed')).toBeVisible();
+  await expect(filterChip(page, "Couldn't be categorized")).toBeVisible();
   const filters = filterPanel(page);
   await filters.open('Type');
   for (const label of ['Spending', 'Income']) await pressed(page, label, 'true');
-  await filters.choice('Internal movements').click();
+  await filters.choice('Own transfers and exchanges').click();
   await filters.close();
   await expect.poll(() => cashFlows(page)).toEqual(['SPENDING', 'INCOME', 'INTERNAL']);
   expect(new URL(page.url()).searchParams.get('baseAmount')).toBe('MISSING');
@@ -350,24 +350,24 @@ test.describe('filters picked in the Filters pop-up', () => {
     await expect(rows).toHaveCount(3);
 
     await filters.open('Category source');
-    await filters.choice('Manual').click();
+    await filters.choice('Chosen by you').click();
     const manual = filteredListResponse(page, {
       'filter[categorySources][]': 'MANUAL',
       'filter[amount][max]': '20',
     });
     await filters.close();
     expect((await manual).ok()).toBe(true);
-    await expect(chips).toHaveText(['€10 – €20', 'Spending', 'Manual']);
+    await expect(chips).toHaveText(['€10 – €20', 'Spending', 'Chosen by you']);
     await expect(rows).toHaveCount(1);
-    for (const chip of ['Manual, From your history', 'Manual']) {
+    for (const chip of ['Chosen by you, Based on your choices', 'Chosen by you']) {
       await page.getByRole('button', {name: /, edit category source$/}).click();
       await expect(filters.heading('Category source')).toBeVisible();
-      await filters.choice('From your history').click();
+      await filters.choice('Based on your choices').click();
       await filters.close();
       await expect(filterChip(page, chip)).toBeVisible();
     }
 
-    await filterChip(page, 'Manual').click();
+    await filterChip(page, 'Chosen by you').click();
     await expect(page).not.toHaveURL(/categorySources/);
     await expect(chips).toHaveText(['€10 – €20', 'Spending']);
     await expect(page.getByRole('button', {name: 'Spending, edit type'})).toBeFocused();
@@ -379,7 +379,7 @@ test.describe('filters picked in the Filters pop-up', () => {
       `${SPENDING_URL}&amount=${searchParam({min: 10, max: 20})}&categorySources=${searchParam(['MANUAL'])}`,
     );
     const {chips, clearAll} = transactionList(page);
-    await expect(chips).toHaveText(['€10 – €20', 'Spending', 'Manual']);
+    await expect(chips).toHaveText(['€10 – €20', 'Spending', 'Chosen by you']);
     await clearAll.click();
     await expect(chips).toHaveCount(0);
     await expect(page).not.toHaveURL(/cashFlows|amount|categorySources/);
@@ -402,27 +402,27 @@ for (const width of [1440, 390]) {
     await expect(page).toHaveURL(/transactions/);
     const dateParam = new URL(page.url()).searchParams.get('date');
     const filters = filterPanel(page);
-    const parent = filters.choice('Internal movements');
+    const parent = filters.choice('Own transfers and exchanges');
     const exchange = filters.choice('Currency exchange');
     await filters.open('Type');
     await parent.click();
-    for (const name of ['Internal movements', 'Currency exchange', 'Own transfer'])
+    for (const name of ['Own transfers and exchanges', 'Currency exchange', 'Own transfer'])
       await pressed(page, name, 'true');
     await exchange.click();
-    await pressed(page, 'Internal movements', 'mixed');
+    await pressed(page, 'Own transfers and exchanges', 'mixed');
     await filters.close();
     await expect.poll(() => cashFlows(page)).toEqual(['SPENDING', 'OWN_TRANSFER']);
 
     await filters.open('Type');
     await exchange.click();
-    await pressed(page, 'Internal movements', 'true');
+    await pressed(page, 'Own transfers and exchanges', 'true');
     await filters.close();
     await expect.poll(() => cashFlows(page)).toEqual(['SPENDING', 'INTERNAL']);
-    await expect(filterChip(page, 'Spending, Internal movements')).toBeVisible();
+    await expect(filterChip(page, 'Spending, Own transfers and exchanges')).toBeVisible();
 
     await filters.open('Type');
     await parent.click();
-    for (const name of ['Internal movements', 'Currency exchange', 'Own transfer'])
+    for (const name of ['Own transfers and exchanges', 'Currency exchange', 'Own transfer'])
       await pressed(page, name, 'false');
     await filters.close();
     await expect.poll(() => cashFlows(page)).toEqual(['SPENDING']);
@@ -434,19 +434,19 @@ for (const width of [1440, 390]) {
   for (const {values, chip, start, clicks} of [
     {
       values: ['INTERNAL'],
-      chip: 'Internal movements',
+      chip: 'Own transfers and exchanges',
       start: 'true',
       clicks: [['Currency exchange', 'mixed']],
     },
     {
       values: ['CURRENCY_EXCHANGE', 'OWN_TRANSFER'],
-      chip: 'Internal movements',
+      chip: 'Own transfers and exchanges',
       start: 'true',
       clicks: [['Currency exchange', 'mixed']],
     },
     {
       values: ['INTERNAL', 'CURRENCY_EXCHANGE'],
-      chip: 'Internal movements',
+      chip: 'Own transfers and exchanges',
       start: 'true',
       clicks: [['Currency exchange', 'mixed']],
     },
@@ -455,7 +455,7 @@ for (const width of [1440, 390]) {
       chip: 'Currency exchange',
       start: 'mixed',
       clicks: [
-        ['Internal movements', 'true'],
+        ['Own transfers and exchanges', 'true'],
         ['Currency exchange', 'mixed'],
       ],
     },
@@ -473,10 +473,10 @@ for (const width of [1440, 390]) {
       await expect(filterChip(page, chip)).toBeVisible();
       const filters = filterPanel(page);
       await filters.open('Type');
-      await pressed(page, 'Internal movements', start);
+      await pressed(page, 'Own transfers and exchanges', start);
       for (const [option, parentState] of clicks) {
         await filters.choice(option).click();
-        await pressed(page, 'Internal movements', parentState);
+        await pressed(page, 'Own transfers and exchanges', parentState);
       }
       await filters.close();
       await expect.poll(() => cashFlows(page)).toEqual(['OWN_TRANSFER']);
@@ -486,7 +486,7 @@ for (const width of [1440, 390]) {
 
       await filters.open('Type');
       await filters.choice('Own transfer').click();
-      await pressed(page, 'Internal movements', 'false');
+      await pressed(page, 'Own transfers and exchanges', 'false');
       await filters.close();
       await expect.poll(() => new URL(page.url()).searchParams.has('cashFlows')).toBe(false);
     });
@@ -616,7 +616,7 @@ test('a merchant found by name in Merchant lists its transactions, and one that 
   await filters.open('Merchant');
   const search = filters.root.getByRole('combobox', {name: 'Find merchant'});
   await search.fill('zzqx');
-  await expect(filters.root.getByText('No matching merchant')).toBeVisible();
+  await expect(filters.root.getByText('No merchant called "zzqx"')).toBeVisible();
   await search.fill('Example Store');
   await filters.root.getByRole('option', {name: /^Example Store/}).click();
   await filters.close();

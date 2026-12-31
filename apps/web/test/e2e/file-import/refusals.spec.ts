@@ -57,7 +57,7 @@ test.describe('files an import refuses', () => {
       ),
     ]);
 
-    await expect(files.alert.getByText("This file couldn't be read")).toBeVisible();
+    await expect(files.alert.getByText("Couldn't read this file")).toBeVisible();
     await expect(files.alert).toContainText('statement-march.xml');
     await expect(files.alert).toContainText(
       'It may be incomplete or protected with a password. Download it again from your bank. Neither file was imported. You can import the other one without it.',
@@ -206,7 +206,7 @@ test.describe('files an import refuses', () => {
     await files.open();
     await files.fileInput.setInputFiles([statementFile('transactions.csv', UNKNOWN_TABLE)]);
 
-    await expect(files.alert.getByText("This file's layout isn't known yet")).toBeVisible();
+    await expect(files.alert.getByText('This file is new to Wisp')).toBeVisible();
     await expect(files.alert).toContainText(
       'Try another export format from your bank, such as CAMT.053 or MT940. Nothing was imported.',
     );
@@ -231,7 +231,7 @@ test.describe('files an import refuses', () => {
     await expect(files.alert.getByText('This file is empty')).toBeVisible();
     await expect(files.alert).toContainText('empty.csv');
     await expect(files.alert).toContainText(
-      "There's nothing in it to read. Download it again from your bank. Neither file was imported.",
+      'Download it again from your bank. Neither file was imported.',
     );
     expect(previews).toBe(0);
 
@@ -275,7 +275,7 @@ test.describe('files an import refuses', () => {
       try {
         await again.focus();
         await again.press('Enter');
-        await expect(files.alert.getByRole('button', {name: 'Reading your file'})).toBeFocused();
+        await expect(files.alert.getByRole('button', {name: 'Reading your file…'})).toBeFocused();
         await expect(other).toHaveAttribute('aria-disabled', 'true');
         expect(layoutShifts(before, await place())).toEqual([]);
         await files.dropUnreadableFolder(files.alert);
@@ -290,7 +290,7 @@ test.describe('files an import refuses', () => {
       try {
         await other.focus();
         await files.fileInput.setInputFiles([APRIL, statementFile('statement-may.xml', MAY)]);
-        await expect(files.alert.getByRole('button', {name: 'Reading your files'})).toBeFocused();
+        await expect(files.alert.getByRole('button', {name: 'Reading your files…'})).toBeFocused();
         await expect(files.alert.getByText("Couldn't import this file")).toBeHidden();
         expect(layoutShifts(before, await place())).toEqual([]);
         await files.sheet.getByRole('button', {name: 'Chosen files 2'}).click();

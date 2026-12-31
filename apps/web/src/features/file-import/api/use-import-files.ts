@@ -1,13 +1,14 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 import type {BankImportSummary} from '@wisp/contracts';
 
+import {invalidateAfterImportChange} from '@/features/banking/api/invalidate-after-import-change';
 import {HttpError, NetworkError, SessionChangedError, api, isAuthError} from '@/utils/api';
 
 import {isApiServerError} from '../utils/import-availability';
 import type {PickedBankId} from '../utils/picked-bank';
 import {provesNothingSaved} from '../utils/refusal-copy';
 import {startWithoutAnswers} from './use-bank-import-doubtful-rows';
-import {invalidateAfterImportChange, storeImportSummary} from './use-bank-imports';
+import {storeImportSummary} from './use-bank-imports';
 
 export type ImportFilesRequest = {
   files: readonly File[];

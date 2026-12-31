@@ -4,7 +4,8 @@ import {
   COLUMNS_TITLE,
   FOUND_TITLE,
   type ImportStep,
-} from '@/features/file-import/components/use-file-import';
+} from '@/features/file-import/utils/import-step';
+import {countLabel} from '@/utils/count-label';
 
 const STATES: Partial<Record<ImportStep['kind'], string>> = {
   reading: 'Reading…',
@@ -32,5 +33,5 @@ export function leftImport(step: ImportStep) {
   const state = stateOf(step);
   const names = namesOf(step);
   if (state === undefined || names.length === 0) return null;
-  return {files: names.length === 1 ? names[0] : `${names.length} files`, state};
+  return {files: names.length === 1 ? names[0] : countLabel(names.length, 'file'), state};
 }

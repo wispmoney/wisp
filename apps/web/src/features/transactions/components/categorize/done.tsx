@@ -6,7 +6,8 @@ import {
   formatBankTransactionCategory,
   resolveBankTransactionDisplayTitle,
 } from '@/features/banking/utils/formatters';
-import {countLabel} from '@/features/merchants/utils/merchant-format';
+import {countLabel} from '@/utils/count-label';
+import {dotted} from '@/utils/dotted';
 
 import type {CategorizeList} from '../../api/every-transaction';
 import {type Place, type Walk, paymentsSkipped, whereItWent} from '../../utils/categorize-walk';
@@ -47,8 +48,8 @@ export function Done({
   };
   const heading = () => {
     if (walk.unconfirmed.length > 0)
-      return `${countLabel(walk.unconfirmed.length, 'payment')} not confirmed`;
-    return skipped > 0 ? `${countLabel(skipped, 'payment')} skipped` : 'All done';
+      return `${countLabel(walk.unconfirmed.length, 'transaction')} not confirmed`;
+    return skipped > 0 ? `${countLabel(skipped, 'transaction')} skipped` : 'All done';
   };
   return (
     <section aria-labelledby='categorize-done' className='pt-8 wide:pt-6'>
@@ -66,13 +67,13 @@ export function Done({
           <li key={step.id}>
             <Row
               look='wrapped'
-              leading={<CategoryChoiceMark category={markOf(places[0][0])} />}
+              leading={places[0] && <CategoryChoiceMark category={markOf(places[0][0])} />}
               title={resolveBankTransactionDisplayTitle(step.payments[0])}
               detail={places
                 .map(([place, count]) =>
                   step.payments.length === 1 && places.length === 1 && count === 1
                     ? nameOf(place)
-                    : `${nameOf(place)} · ${countLabel(count, 'payment')}`,
+                    : dotted([nameOf(place), countLabel(count, 'payment')]),
                 )
                 .join(', ')}
               onClick={() => onStep(at)}

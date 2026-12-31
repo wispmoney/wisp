@@ -1,4 +1,3 @@
-import {FailedLoad} from '@/components/core/failed-load';
 import {PropertyGroup} from '@/components/core/property-row';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {useBankSync} from '@/hooks/use-current-account';
@@ -20,11 +19,7 @@ export function NotificationSettings() {
     <div className='flex flex-col gap-8'>
       {bankSync && (
         <PropertyGroup title='Notifications on this device'>
-          {failure ? (
-            <FailedLoad title="Couldn't load notification settings" failure={failure} />
-          ) : (
-            <BankAlerts settings={read.data} />
-          )}
+          <BankAlerts settings={read.data} failure={failure} />
         </PropertyGroup>
       )}
       {importShown && <ImportReminders />}

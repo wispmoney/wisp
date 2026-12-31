@@ -1,9 +1,9 @@
-import type {Page} from '@playwright/test';
 import {type Session} from '@wisp/contracts';
 
-import {expect, profileSettings, securitySettings, settingsDialog, test} from '../../fixtures';
-import {holdRequests, mockApi} from '../../utils/api-mocks';
-import {animationsSettled, expectTheme, storeTheme} from '../../utils/layout';
+import {expect, loginSettings, settingsDialog, test} from '../../fixtures';
+import {mockApi} from '../../utils/api-mocks';
+import {pauseInstalledClock} from '../../utils/clock';
+import {animationsSettled, boxOf, expectTheme, storeTheme} from '../../utils/layout';
 import {OTHER_DEVICE, logInOnOtherDevice} from '../../utils/other-device';
 
 test.use({
@@ -11,8 +11,6 @@ test.use({
   hasTouch: true,
   isMobile: true,
 });
-
-const holdNameSave = (page: Page) => holdRequests(page, '**/accounts/me', {method: 'PATCH'});
 
 test('a logged-in device and its log-out confirmation wrap long IPv6 and location values on a phone', async ({
   page,
@@ -32,8 +30,8 @@ test('a logged-in device and its log-out confirmation wrap long IPv6 and locatio
       isCurrent: true,
     },
   ]);
-  await page.goto('/settings/security');
-  const row = securitySettings(page).thisDevice;
+  await page.goto('/settings/login');
+  const row = loginSettings(page).thisDevice;
   await expect(row).toContainText(location);
   await animationsSettled(settingsDialog(page).root);
   const logOut = row.getByRole('button', {name: /^Log out Safari on a phone/});
@@ -65,49 +63,29 @@ test('a logged-in device and its log-out confirmation wrap long IPv6 and locatio
   await expect(logOut).toBeFocused();
 });
 
-test('a pending name save keeps running when its form is left, and the form opened again waits for it', async ({
+test('a double tap on a row opens its sheet and leaves it open, though the second tap lands beside it', async ({
   page,
   freshAccount: _account,
 }) => {
-  const release = await holdNameSave(page);
-  const profile = profileSettings(page);
-  await page.goto('/settings/profile');
-  const settings = settingsDialog(page).root;
-  await expect(profile.changeName).toBeVisible();
-  await animationsSettled(settings);
-  expect((await profile.changeName.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await profile.changeName.tap();
-  await expect(profile.nameForm).toBeVisible();
-  await profile.nameInput.fill('Another Example');
-  expect((await profile.saveName.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  const saving = profile.nameForm.getByRole('button', {name: 'Saving…'});
-  try {
-    await profile.saveName.tap();
-    await settingsDialog(page).closeForm.tap();
-    await expect(profile.nameForm).toBeHidden();
-    await profile.changeName.tap();
-    await expect(saving).toBeDisabled();
-  } finally {
-    release();
-  }
-  await expect(profile.saveName).toBeEnabled();
-  await expect(profile.nameInput).toHaveValue('Another Example');
-  await settingsDialog(page).closeForm.tap();
-  await expect(page.getByText('Name saved.', {exact: true})).toBeVisible();
-  await expect(profile.name).toContainText('Another Example');
-  await expect(profile.changeName).toBeFocused();
-});
-
-test('a successful name save returns keyboard focus to Change name', async ({
-  page,
-  freshAccount: _account,
-}) => {
-  const profile = profileSettings(page);
-  await page.goto('/settings/profile');
-  await profile.rename('Another Example');
-  await expect(profile.nameForm).toBeHidden();
-  await expect(profile.changeName).toBeFocused();
-  await expect(profile.name).toContainText('Another Example');
+  await page.clock.install();
+  await page.goto('/settings/login');
+  const row = settingsDialog(page).root.getByRole('button', {
+    name: /^Email /,
+  });
+  await row.click({trial: true});
+  const {x, y, width, height} = await boxOf(row);
+  const [atX, atY] = [x + width / 2, y + height / 2];
+  await pauseInstalledClock(page);
+  await page.touchscreen.tap(atX, atY);
+  await page.clock.runFor(150);
+  await page.touchscreen.tap(atX, atY);
+  const sheet = page.getByRole('dialog', {name: 'Change email', exact: true});
+  await animationsSettled(sheet);
+  expect((await boxOf(sheet)).y).toBeGreaterThan(atY);
+  await page.clock.runFor(1_000);
+  await page.touchscreen.tap(atX, atY);
+  await page.clock.resume();
+  await expect(sheet).toBeHidden();
 });
 
 for (const theme of ['light', 'dark'] as const) {
@@ -118,10 +96,10 @@ for (const theme of ['light', 'dark'] as const) {
   }) => {
     await logInOnOtherDevice(playwright, freshAccount);
     await storeTheme(page, theme);
-    await page.goto('/settings/security');
+    await page.goto('/settings/login');
     await expectTheme(page, theme);
-    await expect(securitySettings(page).otherDevices).toContainText(OTHER_DEVICE);
-    await securitySettings(page)
+    await expect(loginSettings(page).otherDevices).toContainText(OTHER_DEVICE);
+    await loginSettings(page)
       .otherDevices.getByRole('button', {name: /^Log out /})
       .click();
     const confirm = page

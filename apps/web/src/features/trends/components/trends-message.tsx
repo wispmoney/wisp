@@ -1,6 +1,7 @@
 import type {ReactNode} from 'react';
 
 import {AddFirstData} from '@/features/add-data/components/add-first-data';
+import {AllHiddenMessage} from '@/features/banking/components/all-hidden-message';
 import {FirstFetchFailedMessage} from '@/features/banking/components/first-fetch-failed';
 import {FirstFetchMessage} from '@/features/banking/components/first-fetch-message';
 import type {PageState} from '@/features/banking/utils/page-state';
@@ -18,9 +19,13 @@ export function trendsMessage(state: PageState): ReactNode {
     case 'recalculating':
       return <RecalculatingTotals currency={state.currency} />;
     case 'firstFetch':
-      return <FirstFetchMessage connections={state.connections} />;
+      return <FirstFetchMessage page='trends' connections={state.connections} now={state.now} />;
     case 'bankFailed':
-      return <FirstFetchFailedMessage connections={state.connections} />;
+      return (
+        <FirstFetchFailedMessage page='trends' connections={state.connections} now={state.now} />
+      );
+    case 'allHidden':
+      return <AllHiddenMessage page='trends' />;
     case 'unread':
     case 'failed':
     case 'offline':

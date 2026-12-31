@@ -1,7 +1,7 @@
 import {type Page, expect, test} from '@playwright/test';
 
 import {openCatalogue} from '../utils/catalogue';
-import {animationsSettled, boxOf} from '../utils/layout';
+import {animationsSettled, atLargeText, boxOf} from '../utils/layout';
 import {watchSteps} from '../utils/steps';
 
 const SCREENS = {phone: {width: 390, height: 844}, wide: {width: 1280, height: 900}};
@@ -234,4 +234,37 @@ test('a step takes the place of the last one without moving under reduced motion
   await demo.getByRole('button', {name: 'Previous step'}).click();
   await expect(demo.locator('[data-step]')).toHaveText('Example Shop');
   await expect(demo.locator('[data-step]')).toHaveCSS('animation-name', 'none');
+});
+
+test('a title longer than two lines shows two of them, with room for tall letters and nothing of the third', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 320, height: 900});
+  await openSteps(page);
+  const titles = page.locator('[data-sample="identity-cut"]').getByRole('heading');
+  await expect(titles).toHaveCount(2);
+  const check = async () => {
+    for (const title of await titles.all()) {
+      const {above, below, line} = await title.evaluate((heading) => {
+        const words = document.createRange();
+        words.selectNodeContents(
+          document.createTreeWalker(heading, NodeFilter.SHOW_TEXT).nextNode()!,
+        );
+        const tops = [...new Set([...words.getClientRects()].map(({top}) => Math.round(top)))];
+        const box = heading.getBoundingClientRect();
+        const size = parseFloat(getComputedStyle(heading).fontSize);
+        const lines = tops.filter((top) => top > box.top - 1).sort((one, other) => one - other);
+        return {
+          above: (lines[0] - box.top) / size,
+          below: (lines[2] - box.bottom) / size,
+          line: (lines[1] - lines[0]) / size,
+        };
+      });
+      expect(above).toBeGreaterThan(0.2);
+      expect(below).toBeGreaterThan(0.3);
+      expect(line).toBeLessThan(1.5);
+    }
+  };
+  await check();
+  await atLargeText(page, check);
 });

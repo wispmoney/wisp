@@ -4,10 +4,10 @@ import {CircleAlert, FileCheck, LoaderCircle} from 'lucide-react';
 import {useId} from 'react';
 
 import {Button} from '@/components/core/button';
-import {FailedLoad} from '@/components/core/failed-load';
+import {FailedLoad, FailedLoadRoom} from '@/components/core/failed-load';
 import {HoldRoom} from '@/components/core/hold-room';
 import {PropertyGroup} from '@/components/core/property-row';
-import {RowBones} from '@/components/core/row-bones';
+import {type BoneRows, RowBones} from '@/components/core/row-bones';
 import {TaskRow} from '@/components/core/task-row';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useHeldFailure} from '@/hooks/use-held-failure';
@@ -29,14 +29,14 @@ const said = ({title, detail}: {title: string; detail?: string}) =>
   detail ? `${title}. ${detail}` : title;
 
 const EXPLAINED = (
-  <p className='flex h-full items-center text-copy text-balance text-ink-quiet'>
+  <p className='flex h-full items-center text-copy text-pretty text-ink-quiet'>
     A copy of everything in your account, to keep or to take elsewhere.
   </p>
 );
 const PREPARING = (
   <TaskRow icon={<LoaderCircle className='motion-safe:animate-spin' />} {...WORDS.building} />
 );
-const FAILED = <TaskRow urgent icon={<CircleAlert />} {...WORDS.failed} />;
+const FAILED = <TaskRow tone='negative' icon={<CircleAlert />} {...WORDS.failed} />;
 
 function Ready({
   expiresAt,
@@ -58,25 +58,23 @@ function Ready({
           {online ? available : OFFLINE}
         </HoldRoom>
       }
-      action={
-        <Button
-          variant='text'
-          bleeds='end'
-          waitsAt='middle'
-          busy={busy}
-          busyLabel='Downloading…'
-          locked={!online}
-          onClick={onDownload}
-        >
-          Download
-        </Button>
-      }
+      action={{
+        label: 'Download',
+        press: {busy, busyLabel: 'Downloading…', locked: !online, onClick: onDownload},
+      }}
     />
   );
 }
 
-const EXPORT_WORDS = [{...WORDS.ready, detail: 'Available until Wed 30 Sep, 00:00.'}];
-const ROOM = [EXPLAINED, PREPARING, FAILED, <Ready key='ready' expiresAt={LONGEST_UNTIL} />];
+const EXPORT_WORDS: BoneRows = [{...WORDS.ready, detail: 'Available until Wed 30 Sep, 00:00.'}];
+const LOAD_FAILED = "Couldn't load your export";
+const ROOM = [
+  EXPLAINED,
+  PREPARING,
+  FAILED,
+  <Ready key='ready' expiresAt={LONGEST_UNTIL} />,
+  <FailedLoadRoom key='not-loaded' title={LOAD_FAILED} />,
+];
 
 function LatestExport({latest}: {latest: DataExport | null}) {
   const download = useDownloadDataExport();
@@ -108,8 +106,7 @@ export function DataExportSettings() {
 
   const state = () => {
     if (latest !== undefined) return <LatestExport latest={latest} />;
-    if (failure)
-      return <FailedLoad size='line' title="Couldn't load your export" failure={failure} />;
+    if (failure) return <FailedLoad size='line' title={LOAD_FAILED} failure={failure} />;
     return <RowBones look='wrapped' rows={EXPORT_WORDS} count={1} />;
   };
   return (

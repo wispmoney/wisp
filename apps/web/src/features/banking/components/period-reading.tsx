@@ -2,7 +2,9 @@ import {Link} from '@tanstack/react-router';
 import {ChevronRight} from 'lucide-react';
 import {type ReactNode, useMemo} from 'react';
 
+import {EmptyChart} from '@/components/charts/empty-chart';
 import type {ZeroLine} from '@/components/charts/value-scale';
+import type {EmptyWords} from '@/components/core/empty-text';
 import {HoldRoom} from '@/components/core/hold-room';
 import {WordBone} from '@/components/core/line-bone';
 import {Total, TotalBone} from '@/components/core/total';
@@ -13,16 +15,26 @@ import type {PickedDay} from '@/hooks/use-picked-day';
 import {cn} from '@/utils/cn';
 import {dayLabel, daysBetween, longDayLabel} from '@/utils/day-labels';
 import type {FigureText} from '@/utils/figure-text';
+import {spokenAmount, useAmountsHidden} from '@/utils/hidden-amounts';
 import {centsMoney} from '@/utils/money';
 
 import {useReadDay} from '../hooks/use-read-day';
-import {type ReadingDay, type ReadingDays, longestFigure} from '../utils/reading-days';
+import {
+  type ReadingDay,
+  type ReadingDays,
+  coveredPoints,
+  longestFigure,
+} from '../utils/reading-days';
 import type {ShownPeriod} from '../utils/shown-period';
 import type {DayLinks} from './day-by-day';
 import {FigureBesideReset, Reason} from './figure-beside-reset';
+import {ReadingHead} from './reading-head';
 import {type LineWords, ReadingLine} from './reading-line';
+import {TooFewPoints} from './too-few-points';
 
 export type ReadingWords = LineWords & {figure?: (day: string) => string};
+
+const ONE_POINT_DAYS = {day: 1, week: 1, month: 28};
 
 type PeriodReadingProps = {
   view: 'spending' | 'income' | 'left-over' | 'balance';
@@ -37,6 +49,7 @@ type PeriodReadingProps = {
   areDatesKnown?: boolean;
   words: ReadingWords;
   linksOf: (day: ReadingDay) => DayLinks;
+  pointEach?: keyof typeof ONE_POINT_DAYS;
   isDated?: boolean;
   drawsCompared?: boolean;
   nameOf?: (date: string) => string;
@@ -48,8 +61,10 @@ type PeriodReadingProps = {
   figureRoom?: ReactNode;
   reasonRoom?: string[];
   hasNoChart?: boolean;
+  hasNoLine?: boolean;
   inFigurePlace?: (day: ReadingDay) => ReactNode;
   delta: (day: ReadingDay | undefined) => ReactNode;
+  nothing?: EmptyWords;
   children?: (day: ReadingDay | undefined) => ReactNode;
 };
 
@@ -71,6 +86,7 @@ export function PeriodReading({
   areDatesKnown = false,
   words,
   linksOf,
+  pointEach = 'day',
   isDated = false,
   drawsCompared = false,
   nameOf = dayLabel,
@@ -82,8 +98,10 @@ export function PeriodReading({
   figureRoom,
   reasonRoom = [],
   hasNoChart = false,
+  hasNoLine = false,
   inFigurePlace,
   delta,
+  nothing,
   children,
 }: PeriodReadingProps) {
   const linkFrom = useOpenerLinks(part);
@@ -94,17 +112,21 @@ export function PeriodReading({
   const readDay = useReadDay(days, counted, pickedDay, {picksRest: Boolean(figuresAtRest)});
   const {day, isPicked, isRead} = readDay;
   const links = day && linksOf(day);
+  const isOnePoint = isLoading
+    ? datesOf(period, today).length <= ONE_POINT_DAYS[pointEach]
+    : coveredPoints(days).length === 1;
 
+  const hidden = useAmountsHidden();
   const longest = useMemo(
-    () => longestFigure(currency, [...days, ...roomFor]),
-    [currency, days, roomFor],
+    () => longestFigure(currency, hidden ? days.slice(-1) : [...days, ...roomFor]),
+    [currency, days, hidden, roomFor],
   );
 
-  const read = (
-    <>
+  const head = (
+    <ReadingHead>
       {above &&
         (isRoomKnown ? (
-          above(isRead ? day : null)
+          above((isRead && day) || null)
         ) : (
           <div className='flex min-h-link items-center font-text text-delta'>
             <WordBone className='w-24' />
@@ -131,25 +153,51 @@ export function PeriodReading({
         onReset={pickedDay.reset}
       />
       {delta(day)}
-      <ReadingLine
-        name={`${view}-chart`}
-        part={part}
-        read={readDay}
-        pickedDay={pickedDay}
-        isLoading={isLoading}
-        loadingDates={isOutline || areDatesKnown ? datesOf(period, today) : undefined}
-        roomFor={roomFor}
-        currency={currency}
-        fallbackCurrency={fallbackCurrency}
-        words={words}
-        linksOf={linksOf}
-        isDated={isDated}
-        drawsCompared={drawsCompared}
-        nameOf={nameOf}
-        zero={zero}
-        pageStep={pageStep}
-        hasNoChart={hasNoChart}
+    </ReadingHead>
+  );
+  if (nothing)
+    return (
+      <EmptyChart
+        {...nothing}
+        room={head}
+        hasNoChart={hasNoLine}
+        dates={daysBetween(period.start, period.end).map((date) => ({
+          key: date,
+          label: nameOf(date),
+        }))}
       />
+    );
+  const read = (
+    <>
+      {head}
+      {!hasNoLine && isOnePoint && (
+        <TooFewPoints>
+          {period.isRunning
+            ? `The line starts once there's a second ${pointEach}.`
+            : `A line needs at least two ${pointEach}s${days.length > 1 ? ' without missing data' : ''}.`}
+        </TooFewPoints>
+      )}
+      {!hasNoLine && !isOnePoint && (
+        <ReadingLine
+          name={`${view}-chart`}
+          part={part}
+          read={readDay}
+          pickedDay={pickedDay}
+          isLoading={isLoading}
+          loadingDates={isOutline || areDatesKnown ? datesOf(period, today) : undefined}
+          roomFor={roomFor}
+          currency={currency}
+          fallbackCurrency={fallbackCurrency}
+          words={words}
+          linksOf={linksOf}
+          isDated={isDated}
+          drawsCompared={drawsCompared}
+          nameOf={nameOf}
+          zero={zero}
+          pageStep={pageStep}
+          hasNoChart={hasNoChart}
+        />
+      )}
       {children?.(day)}
     </>
   );
@@ -203,7 +251,7 @@ function ReadingFigure({
       return (
         <Link
           {...link}
-          aria-label={`${words.figure(longDayLabel(day.date))}, ${centsMoney(day.through!, currency)}. Show these transactions`}
+          aria-label={`${words.figure(longDayLabel(day.date))}, ${spokenAmount(centsMoney(day.through!, currency))}. Show these transactions`}
           data-testid={`${view}-figure`}
           className='group hit-area inline-flex min-h-control max-w-full items-center gap-2.5 rounded-focus align-top focus-inside hit-side'
         >
@@ -231,17 +279,16 @@ function ReadingFigure({
       {figure()}
     </FigureBesideReset>
   );
-  const room = [
-    figureRoom,
-    ...reasonRoom.map((words) => (
-      <FigureBesideReset key={words}>
-        <Reason>{words}</Reason>
-      </FigureBesideReset>
-    )),
-  ];
+  const room = [figureRoom, ...reasonRoom.map((words) => <ReasonRoom key={words} words={words} />)];
   return (
     <div className={cn('grid min-h-reading', isAtRest ? 'items-end' : 'items-center')}>
       <HoldRoom room={room}>{line}</HoldRoom>
     </div>
   );
 }
+
+export const ReasonRoom = ({words}: {words: string}) => (
+  <FigureBesideReset>
+    <Reason>{words}</Reason>
+  </FigureBesideReset>
+);

@@ -3,17 +3,11 @@ import {ChartColumn, CircleHelp, LogOut} from 'lucide-react';
 import type {Ref} from 'react';
 
 import {Row, RowLink} from '@/components/core/row';
-import {PROFILE_INITIAL, initialOf} from '@/components/shared/layout/profile-look';
-import {useCurrentAccount, useIsOperator} from '@/hooks/use-current-account';
+import {useIsOperator} from '@/hooks/use-current-account';
 import {useIsWide} from '@/hooks/use-is-wide';
 import {useLogOut} from '@/hooks/use-logout';
 
-import {
-  PROFILE_SECTION,
-  SETTINGS_GROUPS,
-  type SettingsSection,
-  type SettingsSectionKey,
-} from '../sections';
+import {SETTINGS_SECTIONS, type SettingsSection, type SettingsSectionKey} from '../sections';
 
 function useSectionLink(current: SettingsSectionKey | undefined) {
   const wide = useIsWide();
@@ -29,33 +23,6 @@ function useSectionLink(current: SettingsSectionKey | undefined) {
   });
 }
 
-function Identity({current}: {current: SettingsSectionKey | undefined}) {
-  const {currentAccount} = useCurrentAccount({skipFetch: true});
-  const link = useSectionLink(current)(PROFILE_SECTION);
-  const wide = useIsWide();
-  if (!currentAccount) return null;
-  const {name, email} = currentAccount;
-  const under = wide ? <span aria-hidden>Profile</span> : email;
-  return (
-    <RowLink
-      look='place'
-      {...link}
-      leading={
-        <span aria-hidden className={PROFILE_INITIAL}>
-          {initialOf(name) ?? <PROFILE_SECTION.icon />}
-        </span>
-      }
-      title={
-        <>
-          {name || email}
-          <span className='sr-only'> Profile</span>
-        </>
-      }
-      detail={wide || name ? under : undefined}
-    />
-  );
-}
-
 export function SectionList({
   ref,
   current,
@@ -67,26 +34,18 @@ export function SectionList({
   const linkTo = useSectionLink(current);
   return (
     <nav ref={ref} aria-label='Settings sections'>
-      <Identity current={current} />
-      {SETTINGS_GROUPS.map(({label, sections}) => (
-        <div key={label} className='mt-6'>
-          <p aria-hidden className='pb-1.5 font-text text-group text-ink-quiet'>
-            {label}
-          </p>
-          <ul aria-label={label}>
-            {sections.map((section) => (
-              <li key={section.key}>
-                <RowLink
-                  look='place'
-                  {...linkTo(section)}
-                  leading={<section.icon aria-hidden />}
-                  title={section.label}
-                />
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+      <ul>
+        {SETTINGS_SECTIONS.map((section) => (
+          <li key={section.key}>
+            <RowLink
+              look='place'
+              {...linkTo(section)}
+              leading={<section.icon aria-hidden />}
+              title={section.label}
+            />
+          </li>
+        ))}
+      </ul>
       <ul aria-label='More' className='mt-3 border-t border-rule pt-3'>
         {isOperator && (
           <li>

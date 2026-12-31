@@ -21,10 +21,10 @@ type ChoiceRowsProps<Value extends string> = {
   value: Value | null;
   onValueChange: (value: Value) => void;
   busy?: boolean;
+  locked?: boolean;
   disabled?: boolean;
-  failure?: FailureInPlace;
   ref?: Ref<HTMLElement>;
-};
+} & ({failure: FailureInPlace; hint?: ReactNode} | {failure?: undefined; hint?: undefined});
 
 export function ChoiceRows<Value extends string>({
   rows,
@@ -32,8 +32,10 @@ export function ChoiceRows<Value extends string>({
   value,
   onValueChange,
   busy = false,
+  locked = false,
   disabled = false,
   failure,
+  hint,
   ref,
 }: ChoiceRowsProps<Value>) {
   const id = useId();
@@ -48,12 +50,12 @@ export function ChoiceRows<Value extends string>({
     <RadioGroup
       value={value}
       onValueChange={(next: Value | null) => next !== null && onValueChange(next)}
-      readOnly={busy}
+      readOnly={busy || locked}
       disabled={disabled}
       aria-label={failure ? undefined : label}
       aria-labelledby={failure ? labelId : undefined}
       aria-invalid={failed || undefined}
-      aria-describedby={failed ? lineId : undefined}
+      aria-describedby={failed || hint !== undefined ? lineId : undefined}
       className='flex flex-col'
     >
       {rows.map((row, index) => (
@@ -63,6 +65,7 @@ export function ChoiceRows<Value extends string>({
           {...row}
           checked={row.value === value}
           busy={busy}
+          locked={locked}
         />
       ))}
     </RadioGroup>
@@ -71,9 +74,14 @@ export function ChoiceRows<Value extends string>({
   return (
     <FieldFrame
       label={label}
+      hint={hint}
       failure={failure}
       lineId={lineId}
-      name={(text) => <span id={labelId}>{text}</span>}
+      name={(text) => (
+        <span id={labelId} className='font-display text-heading text-balance text-ink'>
+          {text}
+        </span>
+      )}
     >
       {group}
     </FieldFrame>
@@ -87,8 +95,14 @@ function RowChoice<Value extends string>({
   mark,
   checked,
   busy,
+  locked,
   ref,
-}: ChoiceRow<Value> & {checked: boolean; busy: boolean; ref?: Ref<HTMLElement>}) {
+}: ChoiceRow<Value> & {
+  checked: boolean;
+  busy: boolean;
+  locked: boolean;
+  ref?: Ref<HTMLElement>;
+}) {
   const titleId = useId();
   const detailId = useId();
   return (
@@ -99,15 +113,15 @@ function RowChoice<Value extends string>({
       render={<button type='button' />}
       aria-labelledby={titleId}
       aria-describedby={detail ? detailId : undefined}
-      aria-disabled={busy || undefined}
-      className={cn(CHOICE, detail && 'min-h-choice-lines')}
+      aria-disabled={busy || locked || undefined}
+      className={cn(CHOICE, detail && 'min-h-choice-lines', busy && 'opacity-50')}
     >
       <ChoiceLabel mark={mark} checked={checked}>
         <span id={titleId} className='block'>
           {title}
         </span>
         {detail && (
-          <span id={detailId} className='block text-detail text-balance text-ink-quiet'>
+          <span id={detailId} className='block text-detail text-pretty text-ink-quiet'>
             {detail}
           </span>
         )}

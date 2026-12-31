@@ -27,7 +27,7 @@ import {
   worstCase,
   worstConnections,
 } from '../../data/home-worst-case.data';
-import {expect, home, sidebar, test} from '../../fixtures';
+import {expect, home, sidebar, test, toDo} from '../../fixtures';
 import {SETTLED_REPORTING_CURRENCY, mockApi} from '../../utils/api-mocks';
 import {
   atLargeText,
@@ -36,7 +36,6 @@ import {
   capturePolish,
   expectLoaded,
   expectNoHorizontalOverflow,
-  expectPanelBesidePage,
   expectPhoneTargets,
   expectTheme,
   gapBetween,
@@ -64,25 +63,23 @@ const layouts = [
   {width: 320, theme: 'dark'},
 ] as const;
 
-const SECTION_SPACE = 32;
+const MESSAGE_SPACE = 8;
 const PHONE_HEADER_LINE = 1;
 const WIDE = 1000;
 
 const WIDE_SECTIONS = [
   'Spending',
-  'Needs you',
   'Latest transactions',
   'Total balance',
   'By category',
   'Stands out this month',
-  'Coming up',
+  'Upcoming',
 ];
 const PHONE_SECTIONS = [
   'Spending',
   'By category',
-  'Needs you',
   'Stands out this month',
-  'Coming up',
+  'Upcoming',
   'Latest transactions',
 ];
 
@@ -123,7 +120,7 @@ async function expectHomeFits(page: Page, name: string, width: number, theme: st
 
 async function expectAwaitedRow(page: Page) {
   const row = home(page)
-    .section('Coming up')
+    .section('Upcoming')
     .getByRole('link', {name: /No data yet from/});
   await expect(row).toHaveAccessibleName(new RegExp(UNBROKEN_BANK));
   const line = await row
@@ -218,7 +215,7 @@ for (const [width, height] of [
   [1440, 900],
   [1480, 687],
 ])
-  test(`in a window of ${width} x ${height}px, a full month with five accounts and nothing that needs the owner ends with the latest transactions, below the side column`, async ({
+  test(`in a window of ${width} x ${height}px, a full month with five accounts ends with the latest transactions, below the side column`, async ({
     page,
     bankData,
   }) => {
@@ -227,10 +224,9 @@ for (const [width, height] of [
     await page.clock.setFixedTime(FULL_MONTH_NOW);
     await page.goto('/');
     const {balance, latest, section} = home(page);
-    const coming = section('Coming up');
+    const coming = section('Upcoming');
     await expect(latest.getByRole('listitem').first()).toContainText('Example Employer');
     await expectLoaded(page);
-    await expect(section('Needs you')).toHaveCount(0);
     for (const [part, rows] of [
       [balance, 5],
       [section('By category'), 6],
@@ -265,16 +261,7 @@ test.describe('with worst-case data', () => {
       await expectHomeFits(page, 'worst-case', width, theme);
       await expectAwaitedRow(page);
       await expectFitsAtLargeText(page, width, theme);
-      await expect(home(page).section('Needs you').getByRole('listitem')).toContainText([
-        'Reconnect Example Cooperative Savings and Loan Association of the Netherlands',
-        'Reconnect Example Cooperative Savings and Loan Association of Luxembourg',
-        'Import your Example Joint Household Account With A Very Long Name Number 1 statement',
-        'Import your Example Joint Household Account With A Very Long Name Number 2 statement',
-        '1,284 uncategorized transactions',
-        '52,840 transactions will be categorized from 28 Oct 2027',
-        'Set an import reminder',
-      ]);
-      await expect(home(page).section('Coming up').getByRole('listitem')).toHaveCount(3);
+      await expect(home(page).section('Upcoming').getByRole('listitem')).toHaveCount(3);
       await expect(home(page).section('Stands out this month').getByRole('listitem')).toHaveCount(
         3,
       );
@@ -293,34 +280,29 @@ test.describe('with worst-case data', () => {
     });
   }
 
-  const pressesToLeaveOut = (width: number) =>
-    width < 1000 ? [/accounts have no data after/, 'Leave them out'] : ['Leave them out'];
-
   for (const {width, theme} of layouts)
-    test(`Home’s notes about late, out-of-date and new accounts fit worst-case names at ${width}px in ${theme}`, async ({
+    test(`Home’s notes about late and out-of-date accounts and missing days fit worst-case names at ${width}px in ${theme}`, async ({
       page,
     }) => {
       await openHome(page, width, theme);
       await mockSyntheticHome(page, {history: worstCase(), connections: worstConnections()});
       await mockWorstHome(page);
       await page.goto('/');
-      const {delta, heldBack, outOfDate, scopeBand} = home(page);
-      await expect(heldBack).toBeVisible();
-      await expect(outOfDate).toBeVisible();
-      await expect(delta).toContainText('counts from');
+      const {delta, noRecentData, scopeBand} = home(page);
+      await expect(noRecentData).toHaveText('3 accounts have no recent data');
+      await expect(delta).toContainText('has no data for 1 Nov');
       await expectLoaded(page);
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenOnHome(page), 'account notes').toEqual({amounts: [], outside: []});
-      await heldBack.getByRole('button', {name: /accounts have no data/}).click();
-      const behind = page.getByRole('dialog', {name: /accounts have no data/});
-      await expect(behind.getByRole('listitem')).toHaveCount(2);
-      expect.soft(await widerThanItself(behind), 'the list of accounts').toBe(false);
-      await page.keyboard.press('Escape');
-      for (const name of pressesToLeaveOut(width)) await page.getByRole('button', {name}).click();
+      await expectPhoneTargets(page, width);
+      await noRecentData.click();
+      const list = page.getByRole('dialog', {name: '3 accounts have no recent data'});
+      await expect(list.getByRole('listitem')).toHaveCount(3);
+      expect.soft(await widerThanItself(list), 'the list of accounts').toBe(false);
+      await list.getByRole('button', {name: 'Leave them out'}).click();
       await expect(scopeBand).toBeVisible();
       await expectNoHorizontalOverflow(page);
       expect.soft(await brokenOnHome(page), 'scope band').toEqual({amounts: [], outside: []});
-      await expectPhoneTargets(page, width);
     });
 
   for (const width of [390, 1000, 1440])
@@ -345,11 +327,10 @@ test.describe('with worst-case data', () => {
     });
 
   for (const [state, settings] of Object.entries({
-    'before a currency is chosen': {currency: null, setupRequired: true},
     'whose currency has no exchange rates': {setupRequired: true, currencyUnavailable: true},
     'while totals are recalculated': {recalculating: true},
   }))
-    test(`on a phone ${state}, the message on Home stands a section's space under the balance`, async ({
+    test(`on a phone ${state}, the message on Home stands close under the balance`, async ({
       page,
     }) => {
       await page.setViewportSize({width: 390, height: 844});
@@ -365,7 +346,7 @@ test.describe('with worst-case data', () => {
         .getByRole('region', {name: /^(Which currency should totals use\?|Recalculating totals)/});
       await expect(message).toBeVisible();
       expect(await gapBetween(home(page).phoneBalance, message)).toBeCloseTo(
-        SECTION_SPACE + PHONE_HEADER_LINE,
+        MESSAGE_SPACE + PHONE_HEADER_LINE,
         0,
       );
     });
@@ -381,17 +362,16 @@ test.describe('with worst-case data', () => {
       const {chart, section} = home(page);
       await expect(chart).toBeVisible();
       await expectLoaded(page);
-      const needs = section('Needs you');
-      const before = await boxOf(needs);
+      const first = section('Latest transactions').getByRole('link').first();
+      const before = await boxOf(first);
       await section('Latest transactions').getByRole('link').last().focus();
-      await expect.poll(async () => (await boxOf(needs)).y).toBeLessThan(before.y - 200);
+      await expect.poll(async () => (await boxOf(first)).y).toBeLessThan(before.y - 200);
       await expect(chart).not.toBeInViewport();
       await expect(sidebar(page).topBar).toBeInViewport({ratio: 1});
-      const action = needs.getByRole('button', {name: 'Reconnect'}).first();
-      await action.focus();
+      await first.focus();
       const bar = await boxOf(sidebar(page).topBar);
       await expect
-        .poll(async () => (await boxOf(action)).y)
+        .poll(async () => (await boxOf(first)).y)
         .toBeGreaterThanOrEqual(bar.y + bar.height);
     });
 });
@@ -410,7 +390,6 @@ const shellData = {
 type ShellData = (typeof shellData)[keyof typeof shellData];
 
 const WORST_ACCOUNT = createAccount({
-  name: 'Aleksandra Wiśniewska-Kowalczyk von Hohenberg-Ostrowska',
   email: 'bartholomew.fitzgerald@northwind-industries-holdings.example.com',
 });
 
@@ -453,11 +432,11 @@ async function expectDesktopShell(page: Page, data: ShellData, theme: 'light' | 
   expect((await boxOf(wordmark)).x).toBe(72);
   expect(title.y).toBeGreaterThanOrEqual(62);
   expect.soft(await outside(topBar, 'a, button, span')).toEqual([]);
-  const profile = await boxOf(topBar.locator(settings));
-  expect(profile).toMatchObject({width: 34, height: 34});
-  expect(profile.x + profile.width).toBe(1440 - 72);
+  const gear = await boxOf(topBar.locator(settings));
+  expect(gear).toMatchObject({width: 36, height: 36});
+  expect(gear.x + gear.width).toBe(1440 - 72);
   await expect(shownBadge(item('Transactions, '), data)).toBeVisible();
-  await expect(item('Accounts').locator('i')).toHaveCount(Number(data.bankProblem));
+  await expect(toDo(page).dot).toHaveCount(Number(data.bankProblem));
 }
 
 async function expectPhoneShell(
@@ -477,7 +456,9 @@ async function expectPhoneShell(
     width: width - 2 * side,
     height: 58,
   });
-  expect(title.x).toBe(16);
+  const back = await boxOf(page.getByRole('link', {name: 'Back to Home'}));
+  expect(back.x).toBe((await boxOf(page.getByRole('region', {name: 'Total balance'}))).x);
+  expect(title.x).toBeGreaterThan(back.x + back.width);
   expect.soft(await smallTargets(header)).toEqual([]);
   expect.soft(await smallTargets(navigation)).toEqual([]);
   const transactions = item('Transactions, ');
@@ -493,13 +474,17 @@ for (const theme of ['light', 'dark'] as const) {
     await expectDesktopShell(page, shellData.demo, theme);
   });
 
-  for (const width of [390, 320]) {
-    test(`the shell fits demo data at ${width}px in ${theme}`, async ({page, bankData}) => {
-      await bankData(homeBankData());
-      await page.clock.setFixedTime(HOME_NOW);
-      await expectPhoneShell(page, shellData.demo, width, theme);
-    });
-  }
+  test.describe('on a phone', () => {
+    test.use({hasTouch: true});
+
+    for (const width of [390, 320]) {
+      test(`the shell fits demo data at ${width}px in ${theme}`, async ({page, bankData}) => {
+        await bankData(homeBankData());
+        await page.clock.setFixedTime(HOME_NOW);
+        await expectPhoneShell(page, shellData.demo, width, theme);
+      });
+    }
+  });
 }
 
 test.describe('with a worst-case account', () => {
@@ -511,12 +496,16 @@ test.describe('with a worst-case account', () => {
       await expectDesktopShell(page, shellData['worst-case'], theme);
     });
 
-    for (const width of [390, 320]) {
-      test(`the shell fits worst-case data at ${width}px in ${theme}`, async ({page}) => {
-        await mockWorstShell(page);
-        await expectPhoneShell(page, shellData['worst-case'], width, theme);
-      });
-    }
+    test.describe('on a phone', () => {
+      test.use({hasTouch: true});
+
+      for (const width of [390, 320]) {
+        test(`the shell fits worst-case data at ${width}px in ${theme}`, async ({page}) => {
+          await mockWorstShell(page);
+          await expectPhoneShell(page, shellData['worst-case'], width, theme);
+        });
+      }
+    });
   }
 });
 
@@ -558,7 +547,7 @@ for (const width of [1440, 1024]) {
     await expect(railOf(payment)).toBeInViewport();
     await expectNoHorizontalOverflow(page);
     await page.goto(`${payment.path}&payment=${details.id}`);
-    await expectPanelBesidePage(page, railOf(payment), 'a payment opened from it');
+    await expect(page.getByRole('complementary', {name: 'Transaction'})).toBeInViewport();
     await expectNoHorizontalOverflow(page);
   });
 }

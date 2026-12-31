@@ -1,4 +1,4 @@
-import {BANK_LIST, type Bank, OTHER_BANK_ID} from '@wisp/contracts';
+import {BANK_LIST, type Bank, OTHER_BANK_ID, shownBankNames} from '@wisp/contracts';
 
 import {browserRegion, countryName} from '@/utils/countries';
 import {matchesSearch} from '@/utils/text-search';
@@ -6,7 +6,7 @@ import {matchesSearch} from '@/utils/text-search';
 export type PickedBankId = string | null;
 
 export const UNTESTED_NOTE =
-  "No file from this bank has been read yet. If one can't be read straight away, you'll be asked to check its columns once.";
+  "Files from this bank haven't been tested yet. You may have to check the columns once.";
 
 export function pickedBank(id: PickedBankId): Bank | null {
   return BANK_LIST.find((bank) => bank.id === id) ?? null;
@@ -60,8 +60,8 @@ export const PICKER_BANK_COUNTS = PICKER_COUNTRIES.map(
   (code) => [code, BANK_LIST.filter((bank) => bank.country === code).length] as const,
 );
 
-const [FIRST_COUNTRY] = [...PICKER_COUNTRIES].sort((left, right) =>
-  countryName(left).localeCompare(countryName(right)),
+const FIRST_COUNTRY = PICKER_COUNTRIES.reduce((first, code) =>
+  countryName(code).localeCompare(countryName(first)) < 0 ? code : first,
 );
 
 const TIME_ZONE_COUNTRIES: Record<string, (typeof PICKER_COUNTRIES)[number]> = {
@@ -123,6 +123,8 @@ export function pickerBanks(country: string | null, query: string): readonly Ban
           ...BANK_LIST.filter((bank) => bank.country === null),
         ];
   return query
-    ? listed.filter((bank) => matchesSearch(`${bank.name} ${bankWhere(bank)}`, query))
+    ? listed.filter((bank) =>
+        matchesSearch(`${shownBankNames(bank.name).join(' ')} ${bankWhere(bank)}`, query),
+      )
     : listed;
 }

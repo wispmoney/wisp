@@ -7,18 +7,18 @@ export function home(page: Page) {
   const spending = section('Spending');
   const chart = spending.getByRole('slider', {name: 'Spending up to and including the day'});
   const line = (text: RegExp) => spending.getByRole('paragraph').filter({hasText: text});
-  const showAll = page.getByRole('link', {name: 'Show all accounts'});
+  const showAll = page.getByRole('button', {name: /^Remove account, /});
   const reset = spending.getByRole('button', {name: 'Reset'});
   const phoneBalance = page
     .getByTestId('page-title-row')
-    .getByRole('link', {name: /^\d+ accounts?\b/});
+    .getByRole('link', {name: /^(\d+ accounts?\b|Total balance\b|No total, )/});
   return {
     title,
     section,
     spending,
     latest: section(/^(Latest transactions|Up to .+)$/),
     figure: spending.getByRole('link', {name: /^Spending up to and including /}),
-    delta: line(/\busual\b|^No data for /),
+    delta: line(/\busual\b|^No data for | no data for /),
     periodButton: spending.getByRole('button', {name: /^Period, /}),
     previousPeriod: spending.getByRole('button', {name: /^Previous /}),
     nextPeriod: spending.getByRole('button', {name: /^Next /}),
@@ -33,12 +33,14 @@ export function home(page: Page) {
     missingDays: chart.locator('svg > rect'),
     dayPin: chart.locator('[data-chart-pin]'),
     flow: (name: 'Income' | 'Left over') => spending.getByRole('link', {name}),
-    onlyDay: spending.getByRole('link', {name: /^Only /}),
+    onlyDay: spending.getByRole('link', {name: /^On \d+ \w+: /}),
     dayByDay: spending.getByRole('button', {name: 'Day by day'}),
     dayTable: page.getByRole('table', {name: /^Spending by day/}),
-    heldBack: line(/ has no data after .+Leave out |^\d+ accounts have no data after /),
-    outOfDate: line(/Its transactions still count\.$/),
-    scopeBand: spending.getByRole('paragraph').filter({has: showAll}),
+    heldBack: line(/ has no data after .+Leave (out |it out)/),
+    outOfDate: line(/ has no data after \d+\s\w+$/),
+    noRecentData: spending.getByRole('button', {name: /^\d+ accounts have no recent data$/}),
+    scopeBand: spending.getByRole('group', {name: 'Filters in force'}),
+    chosenAccounts: spending.getByRole('button', {name: /, edit account$/}),
     showAll,
     balance: section('Total balance').or(phoneBalance).filter({visible: true}),
     phoneBalance,

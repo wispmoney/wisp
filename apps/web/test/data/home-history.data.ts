@@ -32,9 +32,10 @@ import type {
 
 import {fulfillJson, mockApi, mockBankConnections} from '../utils/api-mocks';
 import {createAccount} from './account.data';
+import {ofTwelveMonths} from './recurring.data';
 import {askedPeriod, reportScope} from './report-scope.data';
 
-export const HOME_ACCOUNT_ID = '00000000-0000-4000-8000-0000000000a1';
+const HOME_ACCOUNT_ID = '00000000-0000-4000-8000-0000000000a1';
 const homeScope = (from: string, through: string | null) =>
   reportScope(from, through, [HOME_ACCOUNT_ID]);
 
@@ -122,8 +123,8 @@ export async function mockSyntheticHome(
 }
 
 export const HOME_NOW = new Date('2026-11-05T12:00:00.000Z');
-export const HOME_TODAY = '2026-11-05';
-export const HOME_FIRST_MONTH = '2024-12';
+const HOME_TODAY = '2026-11-05';
+const HOME_FIRST_MONTH = '2024-12';
 
 export const USUAL_SPENDING = {
   HOUSING_AND_UTILITIES: 1200,
@@ -134,8 +135,8 @@ export const USUAL_SPENDING = {
   HEALTH: 10,
 } as const;
 
-export const BONUS = {month: '2025-06', date: '2025-06-20', amount: 4000};
-export const FLIGHT = {month: '2026-03', date: '2026-03-12', amount: 1500};
+const BONUS = {month: '2025-06', date: '2025-06-20', amount: 4000};
+const FLIGHT = {month: '2026-03', date: '2026-03-12', amount: 1500};
 
 export type HomeHistoryOptions = {
   spending?: (month: string) => Record<string, number>;
@@ -163,10 +164,10 @@ const daysIn = (month: string) =>
 const monthEnd = (month: string) =>
   month === HOME_TODAY.slice(0, 7) ? HOME_TODAY : `${month}-${pad(daysIn(month))}`;
 
-export const HOME_MONTHS = monthsBetween(HOME_FIRST_MONTH, HOME_TODAY.slice(0, 7));
+const HOME_MONTHS = monthsBetween(HOME_FIRST_MONTH, HOME_TODAY.slice(0, 7));
 const RUNNING = HOME_TODAY.slice(0, 7);
 
-export const EMPLOYER = `k_${'e1'.repeat(16)}`;
+const EMPLOYER = `k_${'e1'.repeat(16)}`;
 export const BONUS_SOURCE = `k_${'b1'.repeat(16)}`;
 
 const defaultSpending = (month: string): Record<string, number> => {
@@ -224,6 +225,10 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
     baseCurrency: 'EUR',
     interval: 'month',
     periods: trendPeriods,
+    knownDays: {
+      from: `${firstMonth}-01`,
+      to: trendPeriods[trendPeriods.length - 1]?.end ?? `${firstMonth}-01`,
+    },
     scope: homeScope(`${firstMonth}-01`, trendPeriods[trendPeriods.length - 1]?.end ?? null),
   };
   const flow: ScopedBankTransactionCashFlow = {
@@ -331,6 +336,7 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
   const dayEnds = (from: string, to: string, asOf: string): ScopedBankBalanceTrend => ({
     baseCurrency: 'EUR',
     interval: 'day',
+    knownDays: {from: `${firstMonth}-01`, to},
     scope: homeScope(from, to),
     periods: days(from, to).map((day) => {
       const total = money(
@@ -623,6 +629,7 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
         {
           bankAccountId: HOME_ACCOUNT_ID,
           source: 'sync',
+          coveredFrom: start,
           coveredThrough: asOf,
           ranges: [{from: start, to: asOf}],
         },
@@ -680,9 +687,9 @@ const RECURRING_SERIES_BASE = {
   dueAfterNextMonth: [],
 } satisfies Partial<RecurringSeries>;
 
-export const RENT_KEY = 'a1'.repeat(16);
-export const ENERGY_KEY = 'b2'.repeat(16);
-export const PHONE_KEY = 'c3'.repeat(16);
+const RENT_KEY = 'a1'.repeat(16);
+const ENERGY_KEY = 'b2'.repeat(16);
+const PHONE_KEY = 'c3'.repeat(16);
 
 export function homeRecurring() {
   const series = (
@@ -697,6 +704,7 @@ export function homeRecurring() {
     typicalAmount: amount,
     latestAmount: amount,
     monthlyEquivalent: amount,
+    yearlyEquivalent: ofTwelveMonths(amount),
     nextExpectedDate: '2026-12-01',
     anchorDay: 1,
     ...extra,
@@ -726,6 +734,7 @@ export function homeRecurring() {
     expenses: {
       series: expenses,
       monthlyTotal: '1250.00',
+      yearlyTotal: '15000.00',
       unconvertedCount: 0,
       thisMonth: {month: '2026-11', paid: '1200.00', remaining: '50.00'},
       nextMonth: {month: '2026-12', remaining: '1250.00'},
@@ -734,6 +743,7 @@ export function homeRecurring() {
     income: {
       series: [],
       monthlyTotal: '3000.00',
+      yearlyTotal: '36000.00',
       unconvertedCount: 0,
       thisMonth: {month: '2026-11', paid: '0.00', remaining: '3000.00'},
       nextMonth: {month: '2026-12', remaining: '0.00'},
@@ -753,6 +763,7 @@ export const HOME_REVIEW_COUNTS: BankTransactionReviewCounts = {
   waiting: 0,
   waitingUntil: null,
   waitingLast: null,
+  uncategorizedNewestAt: '2026-11-04T09:00:00.000Z',
 };
 
 const NOVEMBER = {
@@ -762,15 +773,15 @@ const NOVEMBER = {
   end: '2026-11-30',
 } as const;
 
-export const NO_STANDS_OUT: ScopedStandsOut = {
+const NO_STANDS_OUT: ScopedStandsOut = {
   baseCurrency: 'EUR',
   ...NOVEMBER,
   items: [],
   scope: homeScope(NOVEMBER.start, HOME_TODAY),
 };
-export const GYM_KEY = 'e5'.repeat(16);
+const GYM_KEY = 'e5'.repeat(16);
 
-export const seriesLine = (key: string, name: string, amount: string): RecurringSeriesLine => ({
+const seriesLine = (key: string, name: string, amount: string): RecurringSeriesLine => ({
   key,
   name,
   direction: 'EXPENSE',
@@ -798,6 +809,7 @@ export function homeStandsOut(): ScopedStandsOut {
         spending: '310.00',
         usual: '190.00',
         through: '2026-11-05',
+        isNew: false,
       },
       {
         kind: 'PRICE_RISE',
@@ -868,7 +880,7 @@ export function rankingPage(
   };
 }
 
-export const homeRanking = (query: URLSearchParams) =>
+const homeRanking = (query: URLSearchParams) =>
   rankingPage(
     [
       rankedMerchant(`k_${'e5'.repeat(16)}`, 'Example Landlord', '1200.00', {
@@ -962,7 +974,7 @@ function askedDays(query: URLSearchParams, history: HomeHistory) {
 const paceFor = (history: HomeHistory, asOf: string, interval: string, period: string) =>
   interval === 'year' ? history.yearPaceOf(asOf, period) : history.paceOf(asOf, period || asOf);
 
-export async function mockHistoryEndpoints(page: Page, history: HomeHistory = homeHistory()) {
+async function mockHistoryEndpoints(page: Page, history: HomeHistory = homeHistory()) {
   await page.route('**/bank-transactions/balance-trend?**', (route) => {
     const query = params(route);
     const asOf = query.get('asOf')!;
@@ -1061,7 +1073,7 @@ export async function mockHistoryEndpoints(page: Page, history: HomeHistory = ho
   });
 }
 
-export async function mockHomeHistory(
+async function mockHomeHistory(
   page: Page,
   history: HomeHistory = homeHistory(),
   {transactionsPerMonth = 15}: {transactionsPerMonth?: number} = {},

@@ -10,7 +10,7 @@ import type {
 import {type CashFlowOptions, HOME_NOW, cashFlowBankData} from '../data/home-bank-data.data';
 import {API_URL, APP_ORIGIN_HEADERS} from '../fixtures';
 import {bankSync, fulfillJson} from './api-mocks';
-import {animationsSettled, boxOf, expectLoaded} from './layout';
+import {allOf, animationsSettled, boxOf, expectLoaded, outside} from './layout';
 
 export type BankData = (data: TestBankDataRequest) => Promise<unknown>;
 
@@ -46,7 +46,9 @@ export function spent(page: Page) {
   return {
     label: figure.getByRole('paragraph').filter({hasText: /^Spent/}),
     amount: figure.getByRole('link', {name: /^Spending up to and including /}),
-    delta: figure.getByRole('paragraph').filter({hasText: /\b(than|as|with) |^No data for /}),
+    delta: figure
+      .getByRole('paragraph')
+      .filter({hasText: /\b(than|as|with) |^No data for | no data for /}),
     chart: figure.getByRole('slider', {name: 'Spending up to and including the day'}),
   };
 }
@@ -63,7 +65,7 @@ export async function expectSpent(
 }
 const VIEWS = {
   income: {region: /^Income in /, label: /^Income/},
-  'left-over': {region: /^Left over in /, label: /^(Left over( so far.*)?|To .*)$/},
+  'left-over': {region: /^Left over in /, label: /^(Left over(( so far)?, to .*)?|To .*)$/},
   balance: {region: /^Balance in /, label: /^Balance/},
 } as const;
 export function viewed(page: Page, view: keyof typeof VIEWS) {
@@ -78,9 +80,9 @@ export function viewed(page: Page, view: keyof typeof VIEWS) {
       .filter({visible: true})
       .first(),
     figureLink: figure.getByRole('link', {name: / up to and including /}),
-    delta: paragraphs.filter({hasText: /\b(than|as|with|once|ends on|missing)\b/}),
+    delta: paragraphs.filter({hasText: /\b(than|as|with|once|missing)\b/}),
     chart: figure.getByRole('slider'),
-    dayLink: figure.getByRole('link', {name: /^(Only|Transactions,) /}),
+    dayLink: figure.getByRole('link', {name: /^(On \d|Transactions, )/}),
   };
 }
 export async function expectViewed(
@@ -225,3 +227,19 @@ export const reportPlaces = async (page: Page) => {
   await expectLoaded(page);
   return reportLines(page);
 };
+
+export async function expectPeriodControlsFit(page: Page, width: number) {
+  const controls = page.getByRole('main').getByRole('button', {
+    name: /^(Previous (week|month|year|period)|Period, |Next |Filter by account)/,
+  });
+  await expect(controls).toHaveCount(4);
+  const boxes = await Promise.all((await allOf(controls)).map(boxOf));
+  const ends = boxes.map((box) => box.x + box.width);
+  expect.soft(boxes[0].x).toBeGreaterThanOrEqual(0);
+  expect.soft(ends[3]).toBeLessThanOrEqual(width);
+  for (const [index, box] of boxes.slice(1).entries())
+    expect.soft(box.x).toBeGreaterThanOrEqual(ends[index]);
+  for (const box of boxes)
+    expect.soft(box.y + box.height / 2).toBeCloseTo(boxes[0].y + boxes[0].height / 2, 0);
+  expect.soft(await outside(controls.nth(1), 'span, svg')).toEqual([]);
+}

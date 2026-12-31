@@ -97,7 +97,7 @@ ruleTester.run('layers/imports', layers.rules.imports, {
     },
     {
       name: 'a screen reads another screen',
-      filename: inSrc('features/home/utils/needs.ts'),
+      filename: inSrc('features/home/utils/sections.ts'),
       code: `import {ownerBanks} from '@/features/accounts/utils/account-labels';`,
       errors: [{messageId: 'screens', data: {from: 'home', to: 'accounts'}}],
     },
@@ -125,7 +125,7 @@ ruleTester.run('layers/imports', layers.rules.imports, {
     },
     {
       name: 'bank data reads a component of a screen and of two parts',
-      filename: inSrc('features/banking/components/bank-transaction-details.tsx'),
+      filename: inSrc('features/banking/components/transaction-list-row.tsx'),
       code: [
         `import {RecurringPage} from '@/features/upcoming/components/recurring-page';`,
         `import {ConnectBankSteps} from '@/features/add-data/components/connect-bank-steps';`,

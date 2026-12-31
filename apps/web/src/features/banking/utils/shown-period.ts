@@ -6,9 +6,10 @@ import {
 } from '@wisp/contracts';
 import {format, parseISO} from 'date-fns';
 
-import {datedRangeLabel} from '@/utils/day-labels';
+import {datedRangeLabel, dayLabel, daysAfter} from '@/utils/day-labels';
 
 import type {PeriodSearch} from '../types/report-search';
+import {monthName} from './owner-months';
 import {type DayRange, neighbour, periodAround, rangeProblem} from './report-period';
 
 export type ShownPeriod = {
@@ -69,18 +70,34 @@ export const periodSearch = ({interval, period, to}: ReportPeriodQuery): PeriodS
   to,
 });
 
+export const soFar = ({isRunning}: {isRunning?: boolean}) => (isRunning ? ' so far' : '');
+
+export const nameUntil = (name: string, period: {isRunning: boolean}, day: string) =>
+  `${name}${soFar(period)}, to ${dayLabel(day)}`;
+
+export const totalColumn = ({isRunning}: {isRunning: boolean}) =>
+  isRunning ? 'Total so far' : 'Total by then';
+
 export function shortName(period: ShownPeriod) {
   return isCalendarMonth(period) ? format(parseISO(period.start), 'MMM yyyy') : period.name;
 }
 
-export const shortestName = (period: ShownPeriod) =>
-  isCalendarMonth(period) ? shortName(period) : format(parseISO(period.start), 'd MMM yyyy');
+export function phoneName(period: ShownPeriod) {
+  const {start, end} = period;
+  const yearOf = (day: string) => Number(day.slice(0, 4));
+  if (yearOf(start) === yearOf(end)) return shortName(period);
+  const isUnderAYear = daysAfter(end, 1) < `${yearOf(start) + 1}${start.slice(4)}`;
+  const [from, to] = isUnderAYear ? ['d MMM', 'd MMM yyyy'] : ["d MMM ''yy", "d MMM ''yy"];
+  return `${format(parseISO(start), from)} – ${format(parseISO(end), to)}`;
+}
 
-function comparisonsOf({interval}: ShownPeriod): readonly SpendingComparison[] {
+function comparisonsOf({
+  interval,
+}: ShownPeriod): readonly [SpendingComparison, ...SpendingComparison[]] {
   if (interval === 'custom') return ['previous'];
-  return SPENDING_COMPARISONS.filter(
-    (value) => value !== 'lastYear' || interval === 'month' || interval === 'quarter',
-  );
+  return interval === 'month' || interval === 'quarter'
+    ? SPENDING_COMPARISONS
+    : ['usual', 'previous'];
 }
 
 export function comparisonOf(compare: SpendingComparison | undefined, period: ShownPeriod) {
@@ -115,10 +132,13 @@ export function comparedPeriod(
 export function comparedName(period: ShownPeriod, value: SpendingComparison, calendar: Calendar) {
   if (value === 'usual') return 'usual';
   const earlier = comparedPeriod(period, value, calendar);
-  return value === 'previous' && isCalendarMonth(earlier)
-    ? format(parseISO(earlier.start), 'MMMM')
-    : earlier.name;
+  return value === 'previous' && isCalendarMonth(earlier) ? nameWithoutYear(earlier) : earlier.name;
 }
+
+export const nameWithoutYear = (month: ShownPeriod) =>
+  isCalendarMonth(month)
+    ? format(parseISO(month.start), 'MMMM')
+    : `${dayLabel(month.start)} – ${dayLabel(month.end)}`;
 
 export const monthNames = (
   {start}: ShownPeriod,
@@ -131,6 +151,7 @@ export const monthNames = (
   });
 
 export const LONGEST_RANGE_IN_A_YEAR = '28 Sep – 28 Sep';
+export const LONGEST_PHONE_RANGES = ["28 Sep '28 – 28 Sep '28", '28 Sep – 28 Sep 2028'];
 
 export function longestNames(
   period: ShownPeriod,
@@ -141,7 +162,7 @@ export function longestNames(
   return isCalendarYear(period) ? ['2000'] : [`${LONGEST_RANGE_IN_A_YEAR} 2026`];
 }
 
-export function nameInSentence(period: ShownPeriod) {
-  if (isCalendarMonth(period)) return ` in ${format(parseISO(period.start), 'MMMM')}`;
+export function datedInSentence(period: ShownPeriod, today: string) {
+  if (isCalendarMonth(period)) return ` in ${monthName(period.start, today)}`;
   return isCalendarYear(period) ? ` in ${period.name}` : `, ${period.name}`;
 }

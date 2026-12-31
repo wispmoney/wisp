@@ -8,6 +8,7 @@ import {useState} from 'react';
 
 import {Choice, ChoiceBones} from '@/components/core/choice';
 import {DateRange, type DateRangeValue} from '@/components/core/date-range';
+import {EmptyText} from '@/components/core/empty-text';
 import {FailedLoad} from '@/components/core/failed-load';
 import {AmountField} from '@/components/core/field';
 import {FieldPair} from '@/components/core/field-pair';
@@ -39,9 +40,11 @@ import {formatBankTransactionCategorySource} from '@/features/banking/utils/form
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useMerchantOptions} from '@/features/merchants/api/use-merchant-options';
 import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
+import {useAnsweredText} from '@/hooks/use-answered-text';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useMonthStartDay} from '@/hooks/use-month-start-day';
+import {withoutIbans} from '@/utils/account-numbers';
 import {HttpError} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {currencySign} from '@/utils/format-currency';
@@ -105,13 +108,17 @@ export function MerchantPane({filters, onChange}: PaneProps) {
   const [query, setQuery] = useState('');
   const search = useDebouncedValue(query);
   const merchants = useMerchantOptions(search);
+  const searched = useAnsweredText(search, merchants);
   const chosen = useGetMerchant(filters.merchantGroup);
   const listed = merchants.data ?? [];
   const chosenMissing =
     !search.trim() &&
     filters.merchantGroup !== undefined &&
     !listed.some(({id}) => id === filters.merchantGroup);
-  const chosenIsGone = chosen.error instanceof HttpError && chosen.error.status === 404;
+  const [goneId, setGoneId] = useState<string>();
+  const chosenIsGone = goneId !== undefined && goneId === filters.merchantGroup;
+  if (!chosenIsGone && chosen.error instanceof HttpError && chosen.error.status === 404)
+    setGoneId(filters.merchantGroup);
   const waitsForChosen = !merchants.isPending && chosenMissing && !chosen.merchant && !chosenIsGone;
   const loading = merchants.isPending || waitsForChosen;
   const shown = loading
@@ -119,7 +126,7 @@ export function MerchantPane({filters, onChange}: PaneProps) {
     : [...(chosenMissing && chosen.merchant ? [chosen.merchant] : []), ...listed];
   const items = shown.map((merchant) => ({
     value: merchant.id,
-    label: merchant.name,
+    label: withoutIbans(merchant.name),
     mark: <MerchantMark merchant={merchant} size='choice' />,
   }));
   const failure = useHeldFailure(waitsForChosen ? {...chosen, data: chosen.merchant} : merchants, {
@@ -130,13 +137,14 @@ export function MerchantPane({filters, onChange}: PaneProps) {
     <SearchList
       label='Find merchant'
       items={failure ? [] : items}
-      empty={query.trim() ? 'No matching merchant' : 'No merchants yet'}
+      what='merchant'
+      empty='No merchants yet'
       answer={{
         pending: loading,
         loading: 'Loading merchants…',
         failed: "Couldn't load merchants",
         failure,
-        searches: true,
+        searched,
       }}
       value={filters.merchantGroup ?? null}
       onValueChange={(merchantGroup) => onChange({merchantGroup})}
@@ -163,7 +171,7 @@ export function CategoryPane({filters, onChange}: PaneProps) {
       multiple
       label='Find category'
       items={items}
-      empty='No matching category'
+      what='category'
       value={filters.categories ?? []}
       onValueChange={(values) =>
         onChange({categories: orNone(values.filter(isBankTransactionCategoryFilterValue))})
@@ -255,23 +263,27 @@ export function AccountPane({filters, onChange}: PaneProps) {
         <ChoiceBones marked label='Loading accounts…' count={BONES} />
       </div>
     );
-  if (accounts.length > SEARCHED_ACCOUNTS)
+  if (accounts.length === 0)
     return (
       <div data-fills={fills || undefined}>
-        <SearchList
-          multiple
-          label='Find account'
-          items={accounts.map((account) => ({
-            value: account.id,
-            label: account.name,
-            keywords: account.bankName ?? undefined,
-            mark: markOf(account),
-          }))}
-          empty='No matching account'
-          value={filters.bankAccountIds ?? []}
-          onValueChange={(bankAccountIds) => onChange({bankAccountIds: orNone(bankAccountIds)})}
-        />
+        <EmptyText title='No accounts to choose' />
       </div>
+    );
+  if (accounts.length > SEARCHED_ACCOUNTS)
+    return (
+      <SearchList
+        multiple
+        label='Find account'
+        items={accounts.map((account) => ({
+          value: account.id,
+          label: account.name,
+          keywords: [account.realName, account.bankName].filter(Boolean).join(' '),
+          mark: markOf(account),
+        }))}
+        what='account'
+        value={filters.bankAccountIds ?? []}
+        onValueChange={(bankAccountIds) => onChange({bankAccountIds: orNone(bankAccountIds)})}
+      />
     );
   return (
     <div data-fills={fills || undefined} className='flex flex-col'>
@@ -316,13 +328,14 @@ export function TypePane({filters, onChange}: PaneProps) {
 }
 
 export function TagsPane({filters, onChange}: PaneProps) {
-  const {tags, options, answer} = useTagOptions();
+  const {options, answer} = useTagOptions();
   return (
     <SearchList
       multiple
       label='Find tag'
       items={options}
-      empty={tags?.length === 0 ? 'No tags yet' : 'No matching tag'}
+      what='tag'
+      empty='No tags yet'
       answer={answer}
       value={filters.tagIds ?? []}
       onValueChange={(tagIds) => onChange({tagIds: orNone(tagIds)})}
@@ -352,7 +365,7 @@ export function SourcePane({filters, onChange}: PaneProps) {
 export function SortPane({sort, onChange}: {sort: Sort; onChange: (sort: Sort) => void}) {
   const current = sortIdOf(sort);
   return (
-    <div className='flex flex-col'>
+    <div data-ends-in-rows className='flex flex-col'>
       {SORT_IDS.map((id) => (
         <Choice key={id} checked={id === current} onClick={() => onChange(SORTS[id].sort)}>
           {SORTS[id].label}

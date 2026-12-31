@@ -1,61 +1,46 @@
 import type {BankConnection} from '@wisp/contracts';
-import {CircleAlert} from 'lucide-react';
 import {use} from 'react';
 
-import {TextLink} from '@/components/core/button';
 import {OpenMessage} from '@/components/core/open-message';
-import {StateBlock} from '@/components/core/state-block';
 import {PageStatus, usePageQuestion} from '@/components/shared/page-status';
 import {useBankSync} from '@/hooks/use-current-account';
 
 import {firstFetchAdvice, firstFetchFailure} from '../utils/first-fetch';
-
-type FailedProps = {connections: readonly BankConnection[]};
-
-const openAccounts = <TextLink to='/accounts'>Open Accounts</TextLink>;
+import {type MessagePage, OpenAccounts} from './open-accounts';
 
 const NO_BANK_SYNC = "Bank sync isn't available yet.";
 
-function useAdvice(connections: FailedProps['connections'], place: string) {
+function useAdvice(connections: readonly BankConnection[], now: number) {
   if (!useBankSync()) return NO_BANK_SYNC;
-  return (
-    firstFetchAdvice(connections, place) ??
-    "Wisp tries again on its own. You don't need to do anything."
-  );
+  return firstFetchAdvice(connections, now) ?? 'Wisp keeps trying.';
 }
 
-export function FirstFetchFailed({connections}: FailedProps) {
-  return (
-    <StateBlock
-      announced
-      icon={<CircleAlert />}
-      title={firstFetchFailure(connections)}
-      detail={useAdvice(connections, 'in Accounts')}
-      action={openAccounts}
-    />
-  );
+export function SaysFirstFetchFailed({connections}: {connections: readonly BankConnection[]}) {
+  usePageQuestion(firstFetchFailure(connections));
+  return null;
 }
 
 export function FirstFetchFailedMessage({
   connections,
-  isInAccounts = false,
-}: FailedProps & {isInAccounts?: boolean}) {
+  now,
+  page,
+}: {
+  connections: readonly BankConnection[];
+  now: number;
+  page: MessagePage;
+}) {
   const title = firstFetchFailure(connections);
   usePageQuestion(title);
   const {waitingHeading} = use(PageStatus)!;
-  const advice = useAdvice(connections, isInAccounts ? 'below' : 'in Accounts');
+  const advice = useAdvice(connections, now);
   return (
     <OpenMessage
       kind='failure'
       aria-label={title}
       title={title}
       titleRef={waitingHeading}
-      detail={
-        <>
-          {advice}
-          {!isInAccounts && <span className='mt-1 block'>{openAccounts}</span>}
-        </>
-      }
+      detail={advice}
+      action={page !== 'accounts' && <OpenAccounts />}
     />
   );
 }

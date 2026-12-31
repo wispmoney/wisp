@@ -8,6 +8,7 @@ import type {
 import {bankImportLayoutErrorMessage} from '@wisp/contracts';
 
 import {dateExample, dayCount, layoutProposal} from '../../data/bank-import-layout-proposal.data';
+import {withIban} from '../../data/home-bank-data.data';
 import {API_URL, addDataPage, expect, test} from '../../fixtures';
 import {columnCheck} from '../../parts/column-check';
 import {fulfillJson, holdRequests, loseReplies} from '../../utils/api-mocks';
@@ -24,6 +25,7 @@ import {
   sentForm,
   statement,
 } from '../../utils/file-import';
+import {setAmountsHidden} from '../../utils/hidden-amounts';
 import {
   animationsSettled,
   atLargeText,
@@ -53,13 +55,14 @@ const layoutRefused = (
 };
 
 const unreadable = layoutRefused(400, {code: 'layout_unreadable'});
+const FILE = 'NL91ABNA0417164300_export.csv';
 const CHANGED = {code: 'preview_changed'} as const;
 
 const mappingIn = (request: Request) =>
   JSON.parse(sentForm(request).fields.mapping) as CorrectBankImportLayoutProposalRequest;
 
 function columnChanges(page: Page) {
-  const {root} = addDataPage(page);
+  const {root, alert} = addDataPage(page);
   const named = (label: string) => page.getByRole('button', {name: new RegExp(`^${label}, `)});
   const row = (label: string) => root.getByRole('listitem').filter({has: named(label)});
   const choice = (label: string) => row(label).getByRole('button');
@@ -72,7 +75,7 @@ function columnChanges(page: Page) {
     choice,
     word: (direction: 'out' | 'in') =>
       root.getByRole('textbox', {name: `Word in the file for money ${direction}`}),
-    problem: root.getByRole('alert'),
+    problem: alert,
     warning: root.getByRole('status').filter({hasText: /./}),
     show: root.getByRole('button', {name: 'Show transactions'}),
     async choose(label: string, option: string) {
@@ -107,7 +110,7 @@ async function openColumns(
   });
   await page.goto('/accounts');
   const dialog = await openImport(page);
-  await dialog.getByTestId('bank-import-file-input').setInputFiles([statement('export.csv')]);
+  await dialog.getByTestId('bank-import-file-input').setInputFiles([statement(FILE)]);
   await dialog.getByRole('button', {name: 'Work out the columns'}).click();
   const [check, changes] = [columnCheck(page), columnChanges(page)];
   await changes.open.click();
@@ -164,7 +167,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     await expect(check.heading).toBeFocused();
     await expect(check.rows.first()).toContainText('Sample Books');
     await expect(check.bank).toHaveText('Example Bank');
-    expect(sentForm(corrections[0]).files).toEqual(['export.csv']);
+    expect(sentForm(corrections[0]).files).toEqual([FILE]);
     expect(mappingIn(corrections[0])).toEqual({
       ...mapping,
       columns: expect.arrayContaining(
@@ -176,6 +179,50 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     await page.keyboard.press('Enter');
     await importFound(dialog);
     expect(api.confirms).toEqual([{bankName: 'Example Bank', version: 'corrected'}]);
+  });
+
+  test("while amounts are hidden, the file's rows and totals show theirs under a line that says so", async ({
+    page,
+  }) => {
+    await setAmountsHidden(page);
+    const {preview, mapping, fileColumns, dateExample} = layoutProposal();
+    const ownWords: Record<number, object> = {
+      3: {example: `${withIban('Example Shop').slice(0, -1)}…`},
+      4: {example: withIban('Card payment')},
+      6: {header: withIban('Haben')},
+    };
+    const withOwn = <Column extends {column: number}>(column: Column) =>
+      Object.assign(column, ownWords[column.column]);
+    const {dialog, check, changes} = await openColumns(page, {
+      mapping: {...mapping, columns: mapping.columns.map(withOwn)},
+      fileColumns: fileColumns.map(withOwn),
+      dateExample: {...dateExample, written: withIban('02.03.2026')},
+      preview: {
+        ...preview,
+        firstRows: preview.firstRows.map((row) => ({...row, balanceAfter: '1250.00'})),
+      },
+    });
+    const line = dialog.getByText('Amounts are visible here so you can check them.');
+    await expect(changes.row('Soll')).toContainText('12,50');
+    await expect(changes.row('Auftraggeber/Empfänger')).toContainText('Example Shop ••…');
+    await expect(changes.choice('Haben ••4300')).toBeVisible();
+    await expect(line).toBeVisible();
+    await changes.choose('Verwendungszweck', 'Date');
+    await expect(changes.dates).toContainText('Card payment ••4300');
+    await expect(dialog).toContainText("Card payment ••4300 doesn't fit this date order.");
+    await expect(dialog).not.toContainText(/NL91/);
+    await page.goBack();
+    await expect(line).toBeVisible();
+    await expect(check.rows.first()).toContainText('-€12.50');
+    await expect(check.rows.first()).toContainText('Balance €1,250.00');
+    await expect(check.rows.nth(2)).toContainText('+€2,500.00');
+    await expect(check.totals).toContainText(/Money in\+€[\d,]+\.\d\dMoney out-€[\d,]+\.\d\d/);
+    await expect(check.dates).toContainText('02.03.2026 ••4300');
+    await check.howRead.click();
+    await expect(dialog.getByText('Column 6 "Haben ••4300"', {exact: true})).toBeVisible();
+    await expect(dialog).not.toContainText(/NL91/);
+    const [said, firstRow] = [await boxOf(line), await boxOf(check.rows.first())];
+    expect(said.y + said.height).toBeLessThanOrEqual(firstRow.y);
   });
 
   test('two amount columns take the place of one, and Show transactions waits for both', async ({
@@ -198,7 +245,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     await expect(changes.show).toBeDisabled();
     await expect(changes.choice('Minus means')).toHaveCount(0);
     await changes.choose('Haben', 'Money in');
-    await expect(changes.problem).toHaveText('');
+    await expect(changes.problem).toHaveCount(0);
     await changes.show.click();
 
     await expect(check.confirm).toBeEnabled();
@@ -283,13 +330,13 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     const showAt = await boxOf(changes.show);
 
     const release = await holdRequests(page, CORRECTED);
-    const reading = page.getByRole('button', {name: 'Reading your file'});
+    const reading = page.getByRole('button', {name: 'Reading your file…'});
     try {
       await page.keyboard.press('Enter');
       await expect(reading).toBeFocused();
       await expect(changes.choice('Valuta')).toHaveAttribute('aria-disabled', 'true');
       await expectPointers(page, {off: 2});
-      await expect(changes.problem).toHaveText('');
+      await expect(changes.problem).toHaveCount(0);
       expect(layoutShifts(showAt, await boxOf(reading))).toEqual([]);
     } finally {
       release();
@@ -352,7 +399,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     });
     await changes.choose('Valuta', 'Value date');
     await changes.show.click();
-    const alert = dialog.getByRole('alert');
+    const {alert} = addDataPage(page);
     await expect(alert.getByText('This preview has expired')).toBeVisible();
     await expect(dialog.getByRole('button', {name: 'Work out the columns'})).toBeVisible();
     await expect(alert).toContainText('export.csv');
@@ -439,7 +486,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     const release = await holdRequests(page, CORRECTED);
     try {
       await changes.show.click();
-      await expect(page.getByRole('button', {name: 'Reading your file'})).toBeFocused();
+      await expect(page.getByRole('button', {name: 'Reading your file…'})).toBeFocused();
       await addDataPage(page).back.click();
       await expect(check.heading).toBeFocused();
     } finally {
@@ -639,7 +686,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     );
     await expect(changes.show).toBeDisabled();
     await changes.choose('Haben', 'Money in');
-    await expect(changes.problem).toHaveText('');
+    await expect(changes.problem).toHaveCount(0);
     await changes.show.click();
 
     await expect(check.confirm).toBeEnabled();
@@ -654,7 +701,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     await changes.choose('Valuta', 'Value date');
     await context.setOffline(true);
     await changes.show.click();
-    await expect(changes.problem).toHaveText("Can't reach Wisp. Try again later.");
+    await expect(changes.problem).toHaveText("Can't reach Wisp. Try again in a moment.");
     await expect(changes.choice('Valuta')).toHaveAccessibleName('Valuta, Value date');
     expect(corrections).toHaveLength(0);
     await context.setOffline(false);
@@ -663,7 +710,7 @@ test.describe('changing the columns Wisp worked out, against a mocked column map
     await check.chooseBank('ING');
     await context.setOffline(true);
     await check.confirm.click();
-    await expect(check.failure).toHaveText("Can't reach Wisp. Try again later.");
+    await expect(check.failure).toHaveText("Can't reach Wisp. Try again in a moment.");
     await expect(check.bank).toHaveText('ING');
     expect(api.confirms).toHaveLength(0);
     await context.setOffline(false);

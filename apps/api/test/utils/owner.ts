@@ -23,10 +23,6 @@ export function uniquePassword(): string {
 	return randomBytes(9).toString('base64url');
 }
 
-export function uniqueName(): string {
-	return `Example User ${randomUUID().slice(0, 8)}`;
-}
-
 export function createAccountCredentials(): SignUpRequest {
 	return {
 		email: uniqueEmail(),

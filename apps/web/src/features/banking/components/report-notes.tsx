@@ -1,144 +1,88 @@
-import type {LinkComponentProps} from '@tanstack/react-router';
 import {Clock3} from 'lucide-react';
+import {Fragment, type ReactNode} from 'react';
 
-import {Button, TextLink} from '@/components/core/button';
+import {Button} from '@/components/core/button';
 import {HoldRoom} from '@/components/core/hold-room';
-import {useWide} from '@/components/core/use-wide';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {cn} from '@/utils/cn';
-import {opensNewTab} from '@/utils/opens-new-tab';
 
 import {
-  type MissingDataLine,
+  type MissingData,
   type ScopeNotes,
-  listedAccounts,
-  missingDataWords,
-  noteLines,
+  leaveOutWords,
+  missingDataGroups,
+  missingDataOf,
+  missingDataTitle,
 } from '../utils/scope-notes';
 import {AccountsButton} from './accounts-button';
 
 const TEXT_ROW = 'flex flex-wrap items-center gap-x-6 font-text';
-const LINE_IDS = {
-  behind: 'held-back',
-  'out-of-date': 'out-of-date',
-  'no-data': 'no-data-yet',
-  mixed: 'no-recent-data',
-} as const;
 
 type NotesProps = {
   notes: ScopeNotes;
   names: (id: string) => string;
-  onLeaveOut: (rest: string[]) => void;
-  showAll: Pick<LinkComponentProps<'a'>, 'to' | 'search'>;
-  onShowAll: () => void;
+  onLeaveOut?: (rest: string[]) => void;
+  live: boolean;
 };
 
-type LiveProps = {live: boolean};
-
-function Notes({notes, live, ...rest}: NotesProps & LiveProps) {
-  return noteLines(notes).map((note) =>
-    note.kind === 'chosen' ? (
-      <ChosenLine key='chosen' accounts={note.accounts} live={live} {...rest} />
-    ) : (
-      <MissingLine key={note.kind} note={note} others={notes.others} live={live} {...rest} />
-    ),
-  );
-}
-
-function ChosenLine({
-  accounts,
-  names,
-  showAll,
-  onShowAll,
-  live,
-}: Pick<NotesProps, 'names' | 'showAll' | 'onShowAll'> & LiveProps & {accounts: string[]}) {
+function Notes({notes, onLeaveOut, ...rest}: NotesProps) {
+  const missing = missingDataOf(notes);
   return (
-    <p
-      data-testid={live ? 'scope-band' : undefined}
-      className={cn(TEXT_ROW, 'min-h-control text-control text-ink-soft')}
-    >
-      {accounts.length > 1 ? (
-        <AccountsButton
-          title={`${accounts.length} accounts chosen`}
-          accounts={accounts.map((id) => ({id, name: names(id)}))}
-          live={live}
-        />
-      ) : (
-        <span className='min-w-0 wrap-anywhere'>{accounts.map(names)}</span>
-      )}{' '}
-      <TextLink
-        {...showAll}
-        data-report-opener={live ? 'show-all' : undefined}
-        onClick={(event) => {
-          if (opensNewTab(event)) return;
-          event.preventDefault();
-          onShowAll();
-        }}
-      >
-        Show all accounts
-      </TextLink>
-    </p>
+    missing && (
+      <MissingLine
+        missing={missing}
+        onLeaveOut={onLeaveOut && (() => onLeaveOut(notes.others))}
+        {...rest}
+      />
+    )
   );
 }
 
 function MissingLine({
-  note,
-  others,
+  missing,
   names,
   onLeaveOut,
   live,
-}: Pick<NotesProps, 'names' | 'onLeaveOut'> &
-  LiveProps & {note: MissingDataLine; others: string[]}) {
+}: Pick<NotesProps, 'names' | 'live'> & {missing: MissingData; onLeaveOut?: () => void}) {
   const today = useLocalDate();
-  const wide = useWide();
-  const {title, effect, leaveOut} = missingDataWords(note, names, today);
-  const isInList = note.accounts.length > 1 && !wide;
-  const words = effect === undefined || isInList ? title : `${title}.`;
-  const opener = live ? 'leave-out' : undefined;
-  const leave =
-    leaveOut === undefined ? undefined : {label: leaveOut, onPress: () => onLeaveOut(others)};
+  const {behind, old, empty} = missing;
+  const title = missingDataTitle(missing, names, today);
+  const isHeldBack = behind.length > 0;
+  const opener = live && isHeldBack && onLeaveOut ? 'leave-out' : undefined;
+  const leaveOut = isHeldBack && onLeaveOut && leaveOutWords(behind, names);
+  const isOne = behind.length + old.length + empty.length === 1;
   return (
     <p
-      data-testid={live ? LINE_IDS[note.kind] : undefined}
       className={cn(
         TEXT_ROW,
         'min-h-control text-control',
-        leaveOut ? 'text-negative' : 'text-ink-quiet',
+        isHeldBack ? 'text-attention' : 'text-ink-quiet',
       )}
     >
       <span className='inline-flex min-w-0 items-center gap-1.5 wrap-anywhere'>
-        {leaveOut && <Clock3 aria-hidden className='size-3.75 shrink-0 icon-stroke' />}
-        <span className='flex min-w-0 flex-wrap items-center gap-x-1'>
-          {note.accounts.length > 1 ? (
-            <AccountsButton
-              title={title}
-              accounts={listedAccounts(note, names, today)}
-              bleeds={effect && !isInList ? 'words' : undefined}
-              live={live}
-              {...(isInList && {
-                note: effect,
-                action: leave,
-                'data-report-opener': leave && opener,
-              })}
-            >
-              {words}
-            </AccountsButton>
-          ) : (
-            <span className='min-w-0'>{words}</span>
-          )}
-          {effect && !isInList && (
-            <>
-              {' '}
-              <span className='min-w-0'>{effect}</span>
-            </>
-          )}
-        </span>
+        {isHeldBack && <Clock3 aria-hidden className='size-3.75 shrink-0 icon-stroke' />}
+        {isOne ? (
+          <span className='min-w-0'>{title}</span>
+        ) : (
+          <AccountsButton
+            title={title}
+            names={names}
+            groups={(listNames) => missingDataGroups(missing, listNames, today, onLeaveOut)}
+            live={live}
+            data-report-opener={opener}
+          />
+        )}
       </span>
-      {leave && !isInList && (
+      {isOne && leaveOut && (
         <>
           {' '}
-          <Button variant='text' data-report-opener={opener} onClick={leave.onPress}>
-            {leave.label}
+          <Button
+            variant='text'
+            aria-label={leaveOut.spoken}
+            data-report-opener={opener}
+            onClick={onLeaveOut}
+          >
+            {leaveOut.label}
           </Button>
         </>
       )}
@@ -149,14 +93,23 @@ function MissingLine({
 export function ReportNotes({
   shown,
   reachable,
+  chip,
   ...rest
-}: Omit<NotesProps, 'notes'> & {shown: ScopeNotes | undefined; reachable: ScopeNotes[]}) {
+}: Pick<NotesProps, 'names' | 'onLeaveOut'> & {
+  shown: ScopeNotes | undefined;
+  reachable: ScopeNotes[];
+  chip?: {place: ReactNode; room: (accounts: string[]) => ReactNode};
+}) {
   return (
     <HoldRoom
       room={reachable.map((notes, i) => (
-        <Notes key={i} notes={notes} live={false} {...rest} />
+        <Fragment key={i}>
+          {notes.chosen && chip?.room(notes.chosen)}
+          <Notes notes={notes} live={false} {...rest} />
+        </Fragment>
       ))}
     >
+      {chip?.place}
       {shown && <Notes notes={shown} live {...rest} />}
     </HoldRoom>
   );

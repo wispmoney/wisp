@@ -21,15 +21,16 @@ import {
   useCorrectionAttempt,
 } from '@/features/banking/api/use-correction-attempt';
 import {getSessionSignal, isReportedElsewhere} from '@/utils/api';
+import {formatCount} from '@/utils/count';
 import {saveFailureText, saveFailureTexts, whenToTryAgain} from '@/utils/save-failure';
 
 export type Filing = {category: BankTransactionCategory; transactionIds: string[]};
 
 type Answer = {updated: number} & BankTransactionUndoReference;
 
-const NOT_SAVED = "Couldn't save the transaction category. Try again.";
+const NOT_SAVED = "Couldn't save the category. Try again.";
 const partNotSaved = (left: number, all: number, again: string) =>
-  `Couldn't categorize ${left.toLocaleString()} of ${all.toLocaleString()} payments. ${again}`;
+  `Couldn't categorize ${formatCount(left)} of ${formatCount(all)} transactions. ${again}`;
 const NOT_CONFIRMED = `${UNCONFIRMED_SAVE}. Try again.`;
 const SAVE_FAILURES: [string, ...string[]] = [NOT_CONFIRMED, ...saveFailureTexts(NOT_SAVED)];
 export const saveFailureRoom = (payments: number): [string, ...string[]] =>
@@ -74,11 +75,15 @@ export function useCategorizeSave({
   onRepeatRefused: (transactionIds: string[]) => void;
 }) {
   const queryClient = useQueryClient();
-  const arrived = useRef<string[]>([]);
   const {mutateAsync, isPending} = useMutation({
     meta: {savesChange: true},
-    mutationFn: async (attempt: CorrectionAttempt<Filing>) => {
-      arrived.current = [];
+    mutationFn: async ({
+      attempt,
+      arrived,
+    }: {
+      attempt: CorrectionAttempt<Filing>;
+      arrived: string[];
+    }) => {
       for (const part of partsOf(attempt)) {
         await writeTransactions<Answer>(queryClient, {
           kind: 'category',
@@ -92,11 +97,13 @@ export function useCategorizeSave({
           changedSomething: replacesUndo,
           refresh: () => invalidateBankDerivedData(queryClient),
         });
-        arrived.current.push(...part.transactionIds);
+        arrived.push(...part.transactionIds);
       }
     },
   });
-  const {unconfirmed, save, repeat, end} = useCorrectionAttempt<Filing, void>(mutateAsync);
+  const {unconfirmed, save, repeat, end} = useCorrectionAttempt<Filing, void>((attempt) =>
+    mutateAsync({attempt, arrived: []}),
+  );
   const [sent, setSent] = useState<Filing | null>(null);
   const [failure, setFailure] = useState<string>();
 
@@ -121,17 +128,21 @@ export function useCategorizeSave({
     };
   }, [open]);
 
-  const settle = async (filing: Filing, answer: Promise<void>, isRepeat = false) => {
+  const settle = async (
+    filing: Filing,
+    start: (send: (attempt: CorrectionAttempt<Filing>) => Promise<void>) => Promise<void>,
+    isRepeat = false,
+  ) => {
+    const saved: string[] = [];
     setFailure(undefined);
     setSent(filing);
     const report = (text: string) =>
       isOpen.current ? setFailure(text) : void notice.failure(text);
     try {
-      await answer;
+      await start((attempt) => mutateAsync({attempt, arrived: saved}));
       if (isOpen.current) onSaved(filing);
     } catch (error) {
       if (isReportedElsewhere(error)) return setSent(null);
-      const saved = arrived.current;
       if (isOpen.current && saved.length > 0) onPartSaved({...filing, transactionIds: saved});
       const left = filing.transactionIds.filter((id) => !saved.includes(id));
       if (error instanceof UnconfirmedSaveError) {
@@ -153,9 +164,9 @@ export function useCategorizeSave({
     isSaving: isPending,
     isUnconfirmed: unconfirmed !== null,
     failure,
-    save: (filing: Filing) => void settle(filing, save(filing)),
+    save: (filing: Filing) => void settle(filing, (send) => save(filing, send)),
     sendAgain: () => {
-      if (unconfirmed) void settle(unconfirmed, repeat(unconfirmed), true);
+      if (unconfirmed) void settle(unconfirmed, (send) => repeat(unconfirmed, send), true);
     },
     forgetFailure: () => setFailure(undefined),
     leave,

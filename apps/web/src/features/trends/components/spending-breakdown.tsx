@@ -1,11 +1,5 @@
 import type {ScopedPeriodSpending} from '@wisp/contracts';
-import {
-  type ReactNode,
-  type SyntheticEvent,
-  useEffectEvent,
-  useLayoutEffect,
-  useState,
-} from 'react';
+import {type ReactNode, type SyntheticEvent, useRef, useState} from 'react';
 
 import {FailedLoad} from '@/components/core/failed-load';
 import {WordBone} from '@/components/core/line-bone';
@@ -17,7 +11,8 @@ import {useReportingCurrency} from '@/features/reporting-currency/api/use-report
 import {ROWS_AT_ONCE, useGrownList} from '@/hooks/use-grown-list';
 import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
 import {useHeldSwap} from '@/hooks/use-held-swap';
-import type {KeptRoom} from '@/hooks/use-kept-room';
+import {type KeptRoom, useSettledRoom} from '@/hooks/use-kept-room';
+import {cn} from '@/utils/cn';
 
 import {useMerchants, useTagTotals} from '../api/report-reads';
 import {usePrefetchReport} from '../api/use-prefetch-report';
@@ -30,6 +25,7 @@ import {BreakdownText, PART} from './report-rows';
 import {CategoryRows, MerchantRows, TagRows} from './spending-rows';
 import {UncountedNote} from './uncounted-note';
 
+const UNDER_TABS = 'pb-1.5';
 const LABELS: Record<Grouping, string> = {category: 'Category', merchant: 'Merchant', tag: 'Tag'};
 const COUNTS = {category: 'categories', merchant: 'merchants', tag: 'tagRows'} as const;
 const THINGS = {category: 'categories', merchant: 'merchants', tag: 'tags'} as const;
@@ -64,11 +60,11 @@ export function SpendingBreakdown({
   const {data: merchants, read: merchantsRead} = useMerchants(today, choice, by === 'merchant');
   const {data: tags, read: tagsRead} = useTagTotals(today, choice, by === 'tag');
   const merchantsFailure = useHeldFailure(merchantsRead, {
-    scope: round,
+    scope: `${round} ${by}`,
     section: {missing: !merchants, reads: [reporting]},
   });
   const tagsFailure = useHeldFailure(tagsRead, {
-    scope: round,
+    scope: `${round} ${by}`,
     section: {missing: !tags, reads: [reporting]},
   });
   const hasSettled = (answer: unknown, failed: unknown) => Boolean(answer ?? failed);
@@ -83,10 +79,12 @@ export function SpendingBreakdown({
   const failures = {category: categoriesFailure, merchant: merchantsFailure, tag: tagsFailure};
   const failure = failures[shownBy];
   const isShown = isGroupedReady || isHeld;
-  const keepPlace = useEffectEvent(() => room.keepPlace(columns));
-  useLayoutEffect(() => {
-    if (isGroupedReady) keepPlace();
-  }, [by, isGroupedReady]);
+  const tabsPlace = useRef<HTMLDivElement>(null);
+  useSettledRoom(room, columns, {
+    isSettled: isGroupedReady && !isTogether,
+    answer: `${round} ${by}`,
+    start: tabsPlace,
+  });
   const grown = useGrownList('report', `${shownBy} ${round}`);
   const wide = useWide();
   const prefetch = usePrefetchReport(today);
@@ -107,27 +105,27 @@ export function SpendingBreakdown({
     ),
     tag: tags && <TagRows answer={tags} accounts={accounts} {...{spending, grown}} {...shared} />,
   };
-  const count = remembered[COUNTS[shownBy]];
+  const count = Math.min(remembered[COUNTS[shownBy]], ROWS_AT_ONCE);
+  const isMarked = shownBy !== 'tag';
+  const taggedLine = shownBy === 'tag' && (
+    <BreakdownText>
+      <WordBone words='€100.00 tagged · 10% of your spending' />
+    </BreakdownText>
+  );
   const content = () => {
-    if (!isByKnown)
-      return <LoadingRows label='Loading your spending' count={remembered.categories} />;
-    if (isShown && rows[shownBy]) return rows[shownBy];
-    if (isShown && failure) {
+    if (isByKnown && isShown && rows[shownBy]) return rows[shownBy];
+    if (isByKnown && isShown && failure) {
       if (shownBy === 'category' && figures.failure)
         return <BreakdownText>Your categories appear once your spending loads.</BreakdownText>;
       return <FailedLoad title={`Couldn't load your ${THINGS[shownBy]}`} failure={failure} />;
     }
     return (
       <>
-        {shownBy === 'tag' && (
-          <BreakdownText>
-            <WordBone className='w-48' />
-          </BreakdownText>
-        )}
+        {taggedLine}
         <LoadingRows
-          label={`Loading spending by ${shownBy}`}
-          count={Math.min(count, ROWS_AT_ONCE)}
-          marked={shownBy !== 'tag'}
+          label={isByKnown ? `Loading spending by ${shownBy}` : 'Loading your spending'}
+          count={count}
+          marked={isMarked}
         />
       </>
     );
@@ -136,13 +134,18 @@ export function SpendingBreakdown({
     ? ['category', 'merchant', 'tag']
     : ['category', 'merchant'];
   const tabs = (
-    <div className='pb-1.5' onPointerOver={readAhead} onFocus={readAhead}>
+    <div
+      ref={tabsPlace}
+      className={cn('scroll-mt-(--group-top)', UNDER_TABS)}
+      onPointerOver={readAhead}
+      onFocus={readAhead}
+    >
       {isKnown ? (
         <Tabs
           label='Group by'
           value={by}
           onValueChange={(next) => {
-            room.keepWhole(columns);
+            room.keepPlace(columns);
             onGroup(next === 'category' ? undefined : (next as 'merchant' | 'tag'));
           }}
           items={offered.map((value) => ({value, label: LABELS[value], 'data-grouping': value}))}
@@ -170,7 +173,16 @@ export function SpendingBreakdown({
       columns={columns}
       label={sectionName}
       isTogether={isTogether}
-      count={remembered.categories}
+      count={count}
+      marked={isMarked}
+      aboveRows={
+        <>
+          <div className={UNDER_TABS}>
+            <TabsBone />
+          </div>
+          {taggedLine}
+        </>
+      }
     >
       {wide ? <SidePlace list={section} panel={merchantPanel} /> : section}
     </BreakdownPlace>

@@ -1,6 +1,7 @@
 import {APIRequestContext, type Page, test as base, expect} from '@playwright/test';
 import type {
   AccountUpdateRequest,
+  ClosedTaskList,
   EmailVerifyRequest,
   ImportReminderList,
   LatestDataExportResponse,
@@ -21,14 +22,13 @@ const env = loadEnv('development', process.cwd(), '');
 export const API_URL = env.VITE_API_URL;
 export const APP_ORIGIN_HEADERS = {Origin: new URL(env.VITE_APP_URL).origin};
 
-export type TestAccount = {name: string; email: string; password: string};
+export type TestAccount = {email: string; password: string};
 
 export async function createUnverifiedAccount(
   request: APIRequestContext,
   email = EmailUtils.uniqueAddress().toLowerCase(),
 ): Promise<TestAccount> {
   const account = {
-    name: '',
     email,
     password: PASSWORD,
   };
@@ -65,7 +65,6 @@ export async function logIn(request: APIRequestContext, account: TestAccount) {
 }
 
 type Fixtures = {
-  named: boolean;
   inSetup: boolean;
   defaultApi: void;
   freshAccount: TestAccount;
@@ -73,7 +72,7 @@ type Fixtures = {
   bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
 };
 
-export async function mockDefaultApi(page: Page) {
+async function mockDefaultApi(page: Page) {
   await mockBankConnections(page, []);
   await mockEmptyHome(page);
   await mockFileImportOff(page, API_URL);
@@ -83,6 +82,7 @@ export async function mockDefaultApi(page: Page) {
   });
   await mockApi<TagWithCount[]>(page, `${API_URL}/tags`, []);
   await mockApi<ImportReminderList>(page, `${API_URL}/import-reminders`, {reminders: []});
+  await mockApi<ClosedTaskList>(page, `${API_URL}/closed-tasks`, {tasks: []});
   await mockApi<SupportBanner>(page, `${API_URL}/support-banner`, {text: null});
   await mockApi<LatestDataExportResponse>(page, `${API_URL}/data-exports/latest`, {export: null});
 }
@@ -112,21 +112,18 @@ export const test = base.extend<Fixtures>({
     },
     {auto: true},
   ],
-  named: [true, {option: true}],
   inSetup: [false, {option: true}],
-  freshAccount: async ({page, named: isNamed, inSetup}, provide) => {
+  freshAccount: async ({page, inSetup}, provide) => {
     const account = await createVerifiedAccount(page.request);
     await logIn(page.request, account);
-    const name = isNamed ? 'Robin Sample' : '';
-    const started = await page.request.patch(`${API_URL}/accounts/me`, {
-      data: {
-        ...(isNamed && {name}),
-        ...(!inSetup && {setupDone: true}),
-      } satisfies AccountUpdateRequest,
-      headers: APP_ORIGIN_HEADERS,
-    });
-    expect(started.status()).toBe(200);
-    await provide({...account, name});
+    if (!inSetup) {
+      const started = await page.request.patch(`${API_URL}/accounts/me`, {
+        data: {setupDone: true} satisfies AccountUpdateRequest,
+        headers: APP_ORIGIN_HEADERS,
+      });
+      expect(started.status()).toBe(200);
+    }
+    await provide(account);
   },
   unverifiedAccount: async ({page}, provide) => {
     const account = await createUnverifiedAccount(page.request);
@@ -148,22 +145,24 @@ export const test = base.extend<Fixtures>({
 export {expect};
 export {accountDeletion} from './parts/account-deletion';
 export {accountsPage} from './parts/accounts-page';
-export {addDataPage} from './parts/add-data-page';
+export {addDataPage, openStatementStep} from './parts/add-data-page';
 export {categorizeWalk} from './parts/categorize-walk';
 export {duplicates} from './parts/duplicates';
 export {filterPanel} from './parts/filter-panel';
 export {home, onlyMainAccount} from './parts/home';
 export {loginForm} from './parts/login-form';
+export {loginSettings} from './parts/login-settings';
 export {merchantDetails, merchantPanel} from './parts/merchant-details';
+export {monthStart} from './parts/month-start';
 export {organizeSheet} from './parts/organize-sheet';
-export {paymentDetails} from './parts/payment-details';
-export {profileSettings} from './parts/profile-settings';
-export {securitySettings} from './parts/security-settings';
+export {preferencesSettings} from './parts/preferences-settings';
 export {bulkEditing, messages, notice, transactionsMenu} from './parts/bulk-editing';
+export {openQuickSearch, quickSearch} from './parts/quick-search';
 export {settingsDialog} from './parts/settings-dialog';
 export {sidebar} from './parts/sidebar';
 export {signupForm} from './parts/signup-form';
 export {statementImport} from './parts/statement-import';
+export {toDo} from './parts/to-do';
 export {transactionDetails} from './parts/transaction-details';
 export {sortMenu, transactionList} from './parts/transaction-list';
 export {rowParts, transactionRow} from './parts/transaction-row';

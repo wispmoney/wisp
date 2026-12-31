@@ -1,7 +1,9 @@
-import {BANK_LIST, type Bank} from '@wisp/contracts';
+import {BANK_LIST, type Bank, bankNameSpelling, bankShortName} from '@wisp/contracts';
 import {expect, test} from 'vitest';
 
-import {catalogMatch} from '../../src/features/banking/utils/listed-banks';
+import {catalogMatch, listedBankNamed} from '../../src/features/banking/utils/listed-banks';
+import {guessedBankChoice} from '../../src/features/file-import/utils/layout-mapping';
+import {pickerBanks} from '../../src/features/file-import/utils/picked-bank';
 
 const bank = (fields: Pick<Bank, 'name' | 'country'> & Partial<Pick<Bank, 'logoCountry'>>) =>
   fields;
@@ -29,4 +31,26 @@ test('every listed bank of several countries names the home country its logo is 
   expect(
     BANK_LIST.filter((listed) => listed.country === null && !listed.logoCountry).map(({id}) => id),
   ).toEqual([]);
+});
+
+test.each(['Santander Bank Polska', 'Erste  Bank polska', 'Erste Bank Polska (Santander)'])(
+  'a renamed bank is found by %s: in the list, its logo and the search',
+  (name) => {
+    const renamed = listedBankNamed(name)!;
+    expect(renamed.id).toBe('santander-pl');
+    expect(bankShortName(renamed)).toBe('Erste Bank Polska');
+    const other = {name: 'Santander Consumer Bank', country: 'PL'};
+    const itself = {name, country: 'PL'};
+    expect(catalogMatch(renamed, [other, itself])).toBe(itself);
+    expect(pickerBanks('PL', bankNameSpelling(name))).toEqual([renamed]);
+    expect(listedBankNamed(other.name)).toBeUndefined();
+  },
+);
+
+test.each([
+  ['Santander Bank Polska', 'Santander Bank Polska'],
+  ['Erste Bank Polska (Santander)', 'Santander Bank Polska'],
+  ['Erste Bank Polska', 'Erste Bank Polska'],
+])('a file guessed as %s goes to the bank the owner has as %s', (guess, chosen) => {
+  expect(guessedBankChoice(guess, ['Erste Bank Polska', 'Santander Bank Polska'])).toBe(chosen);
 });

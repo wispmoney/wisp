@@ -1,4 +1,6 @@
+import {formatCompactCount, formatCount} from '@/utils/count';
 import {formatCompactMoney, formatWholeMoney} from '@/utils/money';
+import {pairsOf} from '@/utils/pairs-of';
 
 import {axisTicks} from './chart-axis';
 
@@ -49,11 +51,23 @@ const placeBetween = (min: number, max: number, top: number) => (cents: number) 
 
 export function paymentScale(values: readonly number[], top: number) {
   const ticks = axisTicks(0, Math.max(0, ...values)).map((amount) => Math.round(amount * 100));
-  return {ticks, y: placeBetween(ticks[0], ticks[ticks.length - 1], top)};
+  return {ticks, y: placeBetween(Math.min(...ticks), Math.max(...ticks), top)};
 }
 
 export const indexScale = (count: number) => (index: number) =>
   count <= 1 ? PLOT_WIDTH : (PLOT_WIDTH * index) / (count - 1);
+
+export function placeScale(places: readonly number[]) {
+  const last = places[places.length - 1] ?? 0;
+  return {
+    x: (index: number) => indexScale(last + 1)(places[index] ?? index),
+    indexAt: (share: number) =>
+      places.reduce((nearest, place, index) => {
+        const away = (one: number) => Math.abs(one - share * last);
+        return away(place) < away(places[nearest]!) ? index : nearest;
+      }, 0),
+  };
+}
 
 export const shareFromTop = (y: number) => `${(y / PLOT_HEIGHT) * 100}%`;
 
@@ -61,19 +75,47 @@ export const shareFromLeft = (x: number) => `${(x / PLOT_WIDTH) * 100}%`;
 
 export type Point = {index: number; cents: number};
 
+export function highestBetween(
+  points: readonly Point[],
+  [from, to]: readonly [number, number],
+  x: (index: number) => number,
+  y: (cents: number) => number,
+) {
+  const heights = pairsOf(points).flatMap(({before, item}) => {
+    const [start, end] = [x(before.index), x(item.index)];
+    if (end < from || start > to) return [];
+    const top = y(before.cents);
+    return [from, to].map((place) => {
+      const along = Math.min(1, Math.max(0, (place - start) / (end - start)));
+      const at = alongCurve(along);
+      return top + (y(item.cents) - top) * at * at * (3 - 2 * at);
+    });
+  });
+  return Math.min(...heights);
+}
+
+function alongCurve(share: number) {
+  let [low, high] = [0, 1];
+  for (let step = 0; step < 20; step++) {
+    const at = (low + high) / 2;
+    if (1.5 * at * (1 - at) + at ** 3 < share) low = at;
+    else high = at;
+  }
+  return high;
+}
+
 export function smoothPath(
   points: readonly Point[],
   x: (index: number) => number,
   y: (cents: number) => number,
 ) {
-  return points
-    .map(({index, cents}, at) => {
-      if (at === 0) return `M${x(index)} ${y(cents)}`;
-      const previous = points[at - 1];
-      const middle = (x(previous.index) + x(index)) / 2;
-      return `C${middle} ${y(previous.cents)} ${middle} ${y(cents)} ${x(index)} ${y(cents)}`;
-    })
-    .join(' ');
+  const [first] = points;
+  if (!first) return '';
+  const curves = pairsOf(points).map(({before, item: {index, cents}}) => {
+    const middle = (x(before.index) + x(index)) / 2;
+    return `C${middle} ${y(before.cents)} ${middle} ${y(cents)} ${x(index)} ${y(cents)}`;
+  });
+  return [`M${x(first.index)} ${y(first.cents)}`, ...curves].join(' ');
 }
 
 export function runsOf<T>(items: readonly T[], keep: (item: T) => boolean) {
@@ -88,8 +130,13 @@ export function runsOf<T>(items: readonly T[], keep: (item: T) => boolean) {
 }
 
 export function axisLabels(ticks: readonly number[], currency: string | null, wide: boolean) {
-  const values = currency === null ? ticks : ticks.map((cents) => cents / 100);
-  const short = values.map((value) => formatCompactMoney(value, currency));
-  const isExact = values.every((value, i) => formatCompactMoney(value, currency, 9) === short[i]);
-  return isExact && !wide ? short : values.map((value) => formatWholeMoney(value, currency));
+  const compact = (tick: number, digits?: number) =>
+    currency === null
+      ? formatCompactCount(tick, digits)
+      : formatCompactMoney(tick / 100, currency, digits);
+  const whole = (tick: number) =>
+    currency === null ? formatCount(tick) : formatWholeMoney(tick / 100, currency);
+  const short = ticks.map((tick) => compact(tick));
+  const isExact = ticks.every((tick, i) => compact(tick, 9) === short[i]);
+  return isExact && !wide ? short : ticks.map(whole);
 }

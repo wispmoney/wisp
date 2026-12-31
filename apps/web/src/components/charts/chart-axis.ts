@@ -1,4 +1,4 @@
-import {getFormatter} from '@/utils/money';
+import {pairsOf} from '@/utils/pairs-of';
 
 const STEPS = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
 
@@ -22,14 +22,6 @@ export function axisTicks(minCents: number, maxCents: number) {
   return Array.from({length: last - first + 1}, (_, index) => (first + index) * step);
 }
 
-export function axisFormatter(currency: string | null) {
-  return getFormatter(`axis:${currency ?? ''}`, {
-    notation: 'compact',
-    maximumFractionDigits: 1,
-    ...(currency ? {style: 'currency', currency, currencyDisplay: 'narrowSymbol'} : {}),
-  });
-}
-
 const LABEL_GAP = 8;
 
 export function spacedTicks(
@@ -44,7 +36,7 @@ export function spacedTicks(
   let every = 1;
   while (
     every < indexes.length &&
-    everyNth(every).some((index, at, kept) => at > 0 && xOf(index) - xOf(kept[at - 1]) < room)
+    pairsOf(everyNth(every)).some(({before, item}) => xOf(item) - xOf(before) < room)
   )
     every++;
   const placed = everyNth(every).map((index) => {
@@ -55,10 +47,15 @@ export function spacedTicks(
     const left = {start: x, middle: x - labelWidth / 2, end: x - labelWidth}[anchor];
     return {index, anchor, left};
   });
-  const [first] = placed;
-  const kept = placed.slice(-1);
-  for (const label of placed.slice(1, -1).reverse())
-    if (label.left + room <= kept[0].left && label.left >= first.left + room) kept.unshift(label);
-  if (placed.length > 1 && first.left + room <= kept[0].left) kept.unshift(first);
+  const [first, ...others] = placed;
+  let next = others.pop();
+  if (!first || !next) return placed;
+  const kept = [next];
+  for (const label of others.reverse()) {
+    if (label.left + room > next.left || label.left < first.left + room) continue;
+    kept.unshift(label);
+    next = label;
+  }
+  if (first.left + room <= next.left) kept.unshift(first);
   return kept;
 }

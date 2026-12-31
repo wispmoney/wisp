@@ -1,8 +1,11 @@
 import {Toast} from '@base-ui/react/toast';
 
+import {withoutAccountNumbers} from '@/utils/account-numbers';
+import {onAmountsHidden} from '@/utils/hidden-amounts';
+
 type NoticeKind = 'plain' | 'failure' | 'warning' | 'waiting';
 
-export type NoticeAction = {label: string; run: () => unknown};
+type NoticeAction = {label: string; run: () => unknown};
 
 type NoticeOptions = {
   id?: string;
@@ -30,7 +33,9 @@ type Raise = (title: string, options?: NoticeOptions) => string;
 
 const raise =
   (kind: NoticeKind): Raise =>
-  (title, {id, description, action, stays = false, outlivesSession = false} = {}) => {
+  (said, {id, description: more, action, stays = false, outlivesSession = false} = {}) => {
+    const title = withoutAccountNumbers(said);
+    const description = more && withoutAccountNumbers(more);
     const text = [kind, title, description, action && [action.label, id]].join('\n');
     const copy = kind === 'waiting' ? undefined : copyOf(text);
     if (id && copy && copy !== id) noticeManager.close(copy);
@@ -60,19 +65,12 @@ export const notice = Object.assign(raise('plain'), {
   },
 });
 
+onAmountsHidden(() => {
+  for (const id of live.keys()) noticeManager.close(id);
+});
+
 export const isInNotices = (place: EventTarget | null) =>
   place instanceof Element && place.closest('[data-notices]') !== null;
-
-const pressesOnNotices = new WeakSet<Event>();
-
-export const rememberPress = ({nativeEvent}: {nativeEvent: Event}) =>
-  void pressesOnNotices.add(nativeEvent);
-
-// Radix: on a touch screen, reports a press outside a dialog at the next click, when the pressed notice may be gone.
-export function keepOpenForNotices(event: KeyboardEvent | CustomEvent<{originalEvent: Event}>) {
-  const cause = event instanceof CustomEvent ? event.detail.originalEvent : event;
-  if (pressesOnNotices.has(cause) || isInNotices(event.target)) event.preventDefault();
-}
 
 export function ignoresNotices<Details extends {event: Event; cancel: () => void}>(
   onOpenChange: (open: boolean, details: Details) => void,
