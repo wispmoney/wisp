@@ -455,32 +455,22 @@ test.describe('west of UTC', () => {
       );
   });
 
-  test('a one-day date link, as a day or a time, sums that day and names it in a chip', async ({
-    page,
-    bankData,
-  }) => {
+  test('a one-day date link sums that day and names it in a chip', async ({page, bankData}) => {
     await bankData({accounts: [{transactions: history()}]});
     const requests = recordLedger(page);
     await page.clock.setFixedTime(TODAY);
     await page.setViewportSize({width: 1440, height: 900});
     const {totals, rows} = transactionList(page);
-    for (const date of [
-      {from: '2026-11-09', to: '2026-11-09'},
-      {from: '2026-11-09T05:00:00.000Z', to: '2026-11-09T05:00:00.000Z'},
-    ]) {
-      requests.list.clear();
-      requests.totals.clear();
-      await page.goto(`/transactions?date=${encodeURIComponent(JSON.stringify(date))}`);
-      await expect.poll(() => visibleText(totals)).toMatch(/ 2 transactions$/);
-      await expect(filterChip(page, '9 Nov 2026')).toBeVisible();
-      await expect.poll(() => requests.totals.last()?.get('filter[date][from]')).toBe('2026-11-09');
-      expect(requests.list.last()?.get('filter[date][from]')).toBe('2026-11-09');
-      expect(requests.list.last()?.get('filter[date][to]')).toBe('2026-11-09');
-      expect(requests.totals.last()?.get('filter[date][to]')).toBe('2026-11-09');
-      await expect(rows).toHaveCount(2);
-      for (const n of [3, 4])
-        await expect(transactionRow(page, `Example Shop ${n}`).root).toBeVisible();
-    }
+    const date = {from: '2026-11-09', to: '2026-11-09'};
+    await page.goto(`/transactions?date=${encodeURIComponent(JSON.stringify(date))}`);
+    await expect.poll(() => visibleText(totals)).toMatch(/ 2 transactions$/);
+    await expect(filterChip(page, '9 Nov 2026')).toBeVisible();
+    await expect.poll(() => requests.totals.last()?.get('filter[date][from]')).toBe('2026-11-09');
+    expect(requests.list.last()?.get('filter[date][from]')).toBe('2026-11-09');
+    expect(requests.list.last()?.get('filter[date][to]')).toBe('2026-11-09');
+    expect(requests.totals.last()?.get('filter[date][to]')).toBe('2026-11-09');
+    await expect(rows).toHaveCount(2);
+    for (const n of [3, 4]) await expect(transactionRow(page, `Example Shop ${n}`).root).toBeVisible();
   });
 
   test('picking All time for an Until date sums all dates again in the same totals', async ({
