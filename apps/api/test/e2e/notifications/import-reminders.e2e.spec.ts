@@ -12,6 +12,7 @@ import {DataSource, Repository} from 'typeorm';
 import {EmailJobData, EmailService} from '@core/email/email.service';
 import {EMAIL_QUEUE} from '@core/queue/queue.constants';
 import {Clock} from '@core/time/clock';
+import {ACCOUNT_DELETED_EMAIL_SUBJECT} from '@modules/account/account-deletion.service';
 import {BankImport} from '@modules/file-import/importing/bank-import.entity';
 import {
 	IMPORT_REMINDER_QUEUE,
@@ -24,7 +25,7 @@ import {enableFileImportE2e, getApp, webOrigin, withRequestLimitsE2e} from '../.
 import {expectInvalidField, uniqueEmail} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 import {importFile} from '../../utils/import-utils';
-import {runJob, waitForIdleQueue} from '../../utils/job-utils';
+import {runJob} from '../../utils/job-utils';
 import {createOwner} from '../../utils/owner';
 import {waitForLocks} from '../../utils/wait-utils';
 
@@ -207,7 +208,7 @@ Turn off this reminder ( ${turnOffUrl} ) Wisp's official addresses ( ${webOrigin
 
 	it('sends no reminder to an owner who deletes the account while it is being queued', async () => {
 		const owner = await ownerWithOneAccount(IMPORTED_AT);
-		const {email, password} = owner.credentials;
+		const {password} = owner.credentials;
 		await owner.agent.put(`/import-reminders/${owner.bankAccountId}`).send({day: 5}).expect(200);
 		const emails = app.get(EmailService);
 		const send = emails.send.bind(emails);
@@ -219,11 +220,17 @@ Turn off this reminder ( ${turnOffUrl} ) Wisp's official addresses ( ${webOrigin
 		});
 		const queue = app.get<Queue<EmailJobData>>(getQueueToken(EMAIL_QUEUE));
 
-		await runAt(at('2027-02-05'), email);
-		await deletion;
-		await waitForIdleQueue(EMAIL_QUEUE);
+		await queue.pause();
+		try {
+			now.mockReturnValue(at('2027-02-05'));
+			await runJob({queue: IMPORT_REMINDER_QUEUE, job: SEND_IMPORT_REMINDERS_JOB});
+			await deletion;
 
-		expect((await queue.getJobs()).filter(({data}) => data.accountId === owner.id)).toEqual([]);
+			const waiting = (await queue.getWaiting()).filter(({data}) => data.accountId === owner.id);
+			expect(waiting.map(({data}) => data.subject)).toEqual([ACCOUNT_DELETED_EMAIL_SUBJECT]);
+		} finally {
+			await queue.resume();
+		}
 	}, 30_000);
 
 	it('names no next email day while file import, and with it the reminder job, is off', async () => {
