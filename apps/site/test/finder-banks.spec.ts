@@ -22,7 +22,7 @@ const BANKS = finderBanks({
   syncList: {
     NL: ['EXAMPLE Bank N.V.', 'Traveller', 'Mockbank'],
     DE: ['Samplekasse Mockstadt', 'City Samplekasse Demoburg', 'Samplekassen Service', 'Example'],
-    AT: ['Traveller', 'Mockbank'],
+    AT: ['Traveller', 'Mockbank', 'Samplekasse Elsewhere'],
     GB: ['Mockbank of London'],
   },
   logoOf: (country, name) => (name === 'Mockbank' ? `/${country}.png` : undefined),
@@ -53,6 +53,9 @@ test("a member of a tested group has the group's guide, and a bank of the same n
     {name: 'Samplekassen Service', country: 'DE', listed: ['DE']},
   ]);
   expect(named('Example')).toEqual([{name: 'Example', country: 'DE', listed: ['DE']}]);
+  expect(named('Samplekasse Elsewhere')).toEqual([
+    {name: 'Samplekasse Elsewhere', country: 'AT', listed: ['AT']},
+  ]);
 });
 
 test('a bank only bank sync lists has no guide, an untested bank neither, and no UK bank is there', () => {
@@ -89,13 +92,13 @@ test('finds banks by every word of the name, the country in English and its own 
 
   expect(found('mockbank')).toEqual(['Mockbank AT', 'Mockbank NL']);
   expect(found('bank mock österreich')).toEqual(['Mockbank AT']);
-  expect(found('osterreich')).toEqual(['Mockbank AT']);
+  expect(found('osterreich')).toEqual(['Mockbank AT', 'Samplekasse Elsewhere AT']);
   expect(found('nl')).toEqual(['Example (also Old Example) NL', 'Mockbank NL', 'Untested Bank NL']);
   expect(found('Nederland')).toEqual(found('nl'));
   expect(found('netherl')).toEqual(found('nl'));
   expect(found('example')).toEqual(['Example (also Old Example) NL', 'Example DE']);
   expect(found('demoburg samplekasse')).toEqual(['City Samplekasse Demoburg DE']);
-  expect(found('', 'AT')).toEqual(['Traveller null', 'Mockbank AT']);
+  expect(found('', 'AT')).toEqual(['Traveller null', 'Mockbank AT', 'Samplekasse Elsewhere AT']);
   expect(found('traveller', 'DE')).toEqual(['Traveller null']);
   expect(found('no such bank')).toEqual([]);
 });
