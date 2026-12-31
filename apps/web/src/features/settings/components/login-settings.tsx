@@ -35,15 +35,17 @@ export function LoginSettings() {
     <div className='flex flex-col gap-8'>
       <div ref={rows}>
         <PropertyGroup>
-          <PropertyRow
-            data-setting='email'
-            label='Email'
-            value={<EmailAddress>{email}</EmailAddress>}
-            onClick={({currentTarget}) => {
-              setCancelled(false);
-              openForm({form: 'change-email'}, currentTarget);
-            }}
-          />
+          {email && (
+            <PropertyRow
+              data-setting='email'
+              label='Email'
+              value={<EmailAddress>{email}</EmailAddress>}
+              onClick={({currentTarget}) => {
+                setCancelled(false);
+                openForm({form: 'change-email'}, currentTarget);
+              }}
+            />
+          )}
           {waiting && (
             <WaitingEmailRow
               waiting={waiting}

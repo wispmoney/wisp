@@ -4,6 +4,7 @@ export function createAccount(overrides: Partial<Account> = {}): Account {
   return {
     id: '00000000-0000-4000-8000-000000000001',
     email: 'user@example.com',
+    isDemo: false,
     isEmailVerified: true,
     baseCurrency: null,
     timeZone: 'Europe/Amsterdam',

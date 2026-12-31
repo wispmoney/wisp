@@ -1,4 +1,4 @@
-import {AUTH_ERROR_COPY, AUTH_ERROR_MESSAGES, type Account} from '@wisp/contracts';
+import {AUTH_ERROR_COPY, AUTH_ERROR_MESSAGES} from '@wisp/contracts';
 import {useState} from 'react';
 
 import {Button, ButtonLink, TextLink} from '@/components/core/button';
@@ -22,7 +22,7 @@ const RESET_FAILED = "Couldn't reset your password. Try again.";
 
 type ResetPasswordVerifyProps = {
   token: string;
-  email: Account['email'];
+  email: string;
 };
 
 export function ResetPasswordVerify({token, email}: ResetPasswordVerifyProps) {

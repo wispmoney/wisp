@@ -101,5 +101,12 @@ export function createOperatorWebVitals(): OperatorWebVitals {
 export function createOperatorSettings(
   overrides: Partial<OperatorControlSettings> = {},
 ): OperatorControlSettings {
-  return {supportBanner: '', signUpDailyLimit: 100, ...overrides};
+  return {
+    supportBanner: '',
+    signUpDailyLimit: 100,
+    demoOpen: false,
+    demoLimit: 2000,
+    demosAlive: 0,
+    ...overrides,
+  };
 }
