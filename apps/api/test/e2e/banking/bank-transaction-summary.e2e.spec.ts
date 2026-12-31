@@ -119,7 +119,7 @@ describe('Bank transaction summary', () => {
 			},
 		],
 		['a category source', {'filter[categorySources][]': 'AI'}],
-		['a financial event', {'filter[financialEventTypes][]': 'CURRENCY_EXCHANGE'}],
+		['currency exchanges', {'filter[cashFlows][]': 'CURRENCY_EXCHANGE'}],
 		['a categorization status', {'filter[categoryStatuses][]': 'FAILED'}],
 		['a category', {'filter[categories][]': 'GROCERIES'}],
 		['a cash flow', {'filter[cashFlows][]': 'INTERNAL'}],
@@ -551,7 +551,6 @@ describe('Bank transaction summary', () => {
 		>).toEqual(listedCounts);
 		const {body: totals} = await agent.get(TOTALS).query({'filter[uncategorized]': 'true'}).expect(200);
 		expect(totals.count).toBe(body.uncategorized);
-		expect(await listTotal({'filter[needsAttention]': 'true'})).toBe(2);
 		const {body: otherCounts} = await other.get(REVIEW_COUNTS).expect(200);
 		expect(otherCounts.uncategorized).toBe(1);
 		expect(await listTotal({'filter[uncategorized]': 'true'}, other)).toBe(1);

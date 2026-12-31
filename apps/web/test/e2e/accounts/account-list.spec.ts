@@ -1,7 +1,6 @@
 import type {Page} from '@playwright/test';
 import type {
   BankConnection,
-  BankLogo,
   ReportingCurrencyUpdateRequest,
   TestBankAccountInput,
   TestBankDataRequest,
@@ -25,7 +24,6 @@ import {
   fulfillError,
   fulfillJson,
   loseConnection,
-  mockApi,
   mockBankRefresh,
   rateLimited,
   routeBankConnectionsApi,
@@ -71,7 +69,6 @@ type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
 async function dailySpending(page: Page, bankData: BankData) {
   await mockBankRefresh(page);
   await mockBankLogos(page, [{name: BANK, country: 'NL', logoUrl: LOGO_URL}]);
-  await mockApi<BankLogo>(page, `${API_URL}/bank-connections/aspsps/logos/**`, {url: LOGO_URL});
   const {bankAccounts} = await bankData({
     bankName: BANK,
     syncedAt: new Date(Date.now() - 35 * DAY).toISOString(),

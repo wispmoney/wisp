@@ -11,7 +11,6 @@ export const filtersSchema = bankTransactionFilterSchema
 		bankAccountIds: true,
 		categories: true,
 		categorySources: true,
-		financialEventTypes: true,
 		cashFlows: true,
 		baseAmount: true,
 		categoryStatuses: true,

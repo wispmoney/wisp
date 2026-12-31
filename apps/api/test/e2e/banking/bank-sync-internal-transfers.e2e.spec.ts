@@ -208,7 +208,7 @@ describe('Own transfers and currency exchanges in a bank sync', () => {
 		});
 		const listResponse = await agent
 			.get('/bank-transactions')
-			.query({'filter[financialEventTypes][]': 'CURRENCY_EXCHANGE'})
+			.query({'filter[cashFlows][]': 'CURRENCY_EXCHANGE'})
 			.expect(200);
 		expect(listResponse.body.transactions).toEqual(
 			expect.arrayContaining([
