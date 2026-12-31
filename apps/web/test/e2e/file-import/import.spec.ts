@@ -232,7 +232,7 @@ test.describe('importing statement files', () => {
     await expect(files.foundAccounts).toHaveCount(1);
     const found = files.foundAccounts.first();
     await expect(found).toContainText('Matched');
-    await expect(found).toContainText('Example Bank · Current account · EUR · 5 transactions');
+    await expect(found).toContainText('Example Bank · Current account · ••4300 · EUR · 5 transactions');
     await expect(found.getByRole('textbox', {name: 'Account name'})).toHaveValue('Example Holder');
     await expect(dialog.getByRole('button', {name: 'Import 3 transactions'})).toBeEnabled();
     expect(sent.previews.map((request) => sentForm(request).files)).toEqual([
@@ -280,7 +280,7 @@ test.describe('importing statement files', () => {
     await expect(dialog.getByText(RANGE, {exact: true})).toBeVisible();
     await expect(files.wentTo).toHaveCount(1);
     await expect(files.wentTo).toContainText('Example everyday account');
-    await expect(files.wentTo).toContainText('Current account · EUR · Example Bank');
+    await expect(files.wentTo).toContainText('Current account · ••4300 · EUR · Example Bank');
     await expect(dialog.getByRole('button', {name: /^1 possible duplicate/})).toBeVisible();
     await expect(dialog.getByRole('button', {name: 'Delete import'})).toBeVisible();
     await expect(files.balance).toHaveCount(0);
