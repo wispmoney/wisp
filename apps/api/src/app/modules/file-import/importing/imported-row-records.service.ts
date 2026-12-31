@@ -396,7 +396,7 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 			FROM (${LISTED_PENDING_SQL}) listed
 			JOIN "bank_transactions" t ON t."id"::text = listed."transactionId"
 			WHERE t."bankAccountId" = $2::uuid AND ${ownedBankAccountSql('$1', '$2::uuid')} AND ${sqlPending('t')}
-				AND listed."bookedOn" IS NOT NULL
+				AND t."bookingDate" IS NOT NULL AND listed."bookedOn" IS NOT NULL
 			ORDER BY listed."transactionId", listed."bookedOn", listed."balanceAfter" IS NULL, listed."importedAt"`,
 			[ownerId, bankAccountId],
 		);

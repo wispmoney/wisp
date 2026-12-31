@@ -155,7 +155,7 @@ export class FileAccountBalanceService {
 		account: StatedAccount,
 	): Promise<BalanceAnchor | null> {
 		return newerBalanceAnchor(
-			await this.findFileAnchor(manager, ownerId, account.id),
+			await this.findFileAnchor(manager, ownerId, account),
 			account.statedBalanceAmount !== null && account.statedBalanceDate !== null
 				? {
 						date: account.statedBalanceDate,
@@ -169,9 +169,10 @@ export class FileAccountBalanceService {
 	private async findFileAnchor(
 		manager: EntityManager,
 		ownerId: Account['id'],
-		bankAccountId: BankAccount['id'],
+		account: StatedAccount,
 	): Promise<FileAnchor | null> {
-		const listed = await this.importedRowRecords.records.findListedPending(manager, ownerId, bankAccountId);
+		const {id: bankAccountId} = account;
+		const listed = await this.findListedPending(manager, ownerId, account);
 		const rowAnchor = await this.findRowAnchor(manager, ownerId, bankAccountId, listed);
 		const statement = await this.importedRowRecords.records.findNewestClosingBalance(
 			manager,
@@ -191,6 +192,15 @@ export class FileAccountBalanceService {
 			{...rowAnchor, addedSince: [addedSince, ...listedSince.map(({amount}) => amount)]},
 			statement,
 		);
+	}
+
+	private async findListedPending(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		{id, removedBankPeriods}: StatedAccount,
+	): Promise<ListedPendingPayment[]> {
+		if (readRemovedBankPeriods(removedBankPeriods).length === 0) return [];
+		return this.importedRowRecords.records.findListedPending(manager, ownerId, id);
 	}
 
 	private async findRowAnchor(
@@ -240,15 +250,13 @@ export class FileAccountBalanceService {
 	private async balanceFrom(
 		manager: EntityManager,
 		ownerId: Account['id'],
-		{id: bankAccountId, removedBankPeriods}: StatedAccount,
+		account: StatedAccount,
 		anchor: BalanceAnchor,
 	): Promise<FileAccountBalance> {
-		const kept = readRemovedBankPeriods(removedBankPeriods);
-		const isTyped = kept.length > 0 && !periodWithCurrent(kept);
-		const listed =
-			anchor.source === 'file' || isTyped
-				? await this.importedRowRecords.records.findListedPending(manager, ownerId, bankAccountId)
-				: [];
+		const {id: bankAccountId} = account;
+		const isOfRemovedBank =
+			anchor.source === 'stated' && periodWithCurrent(readRemovedBankPeriods(account.removedBankPeriods));
+		const listed = isOfRemovedBank ? [] : await this.findListedPending(manager, ownerId, account);
 		const bookedSince = listed.filter(({bookedOn}) => bookedOn > anchor.date);
 		const lastBooked = bookedSince.reduce((last, {bookedOn}) => laterDate(last, bookedOn), anchor.date);
 		const {amount, reported} = (await manager

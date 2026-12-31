@@ -87,7 +87,7 @@ describe('Balances of an account whose bank was removed', () => {
 			name: `a removed bank that reported ${balance} where the next day’s statement opens at 900.00`,
 			sources: [keptBank(balance), OCTOBER],
 			today: '950.00',
-			expected: {'2025-06-15': null, '2025-09-30': '900.00', '2025-10-05': '900.00', '2025-10-10': '950.00'},
+			expected: {'2025-06-15': '850.00', '2025-09-30': '900.00', '2025-10-05': '900.00', '2025-10-10': '950.00'},
 		})),
 		{
 			name: 'a removed bank whose balance is from before its synced days, and a statement after a gap',
