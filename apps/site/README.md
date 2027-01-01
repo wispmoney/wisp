@@ -36,10 +36,13 @@ Add it to `src/pages` with one of the layouts in `src/layouts`: `reading.astro` 
 - Prices and limits come from `src/prices.ts`.
 - A change people notice gets an entry at the top of `src/changelog.ts`, once it is released: the day it reached production.
 - `/security` is written for people who aren't technical: each claim is true of the code, the server and the privacy notice, and no claim links to code. The tests fail when a linked section of the app's pages is gone.
-- Only Umami's hosts may be called besides the site itself (`nginx/security-headers.conf`).
+- Only Umami's hosts may be called besides the site itself (`nginx/security-headers.conf`), and the app's server from the preview (`nginx/preview-headers.conf`).
 
 ## Homepage
 
+- The preview in the hero is the app itself: `apps/web/preview.config.ts` builds the app's root and five of its pages into the site, and `src/components/home/app-preview.astro` shows that in a frame. A changed screen changes the preview. What a preview has no use for (search, details, device alerts) is in `apps/web/src/preview/left-out.tsx`.
+- Its figures are the [example account's](../api/docs/demo-accounts.md#the-public-sites-answers), which the app's server prepares each day. The build draws Home at three widths from `apps/web/preview/answers.json`; the visitor sees that first, and keeps it when the server can't be reached. CI replaces the file with that day's answers from the API of the same commit before it builds the image. The one in the repository is for builds on your machine: `scripts/take-example-answers.sh` renews it from a running E2E stack.
+- The preview is view only: `apps/web/src/preview/view-only.ts` stops every control that doesn't open one of the five screens. The page keeps scrolling until the visitor presses the preview or moves into it by keyboard.
 - The amounts in its pictures come from the example account (`src/home-figures.ts`), counted up to the day the site is built. The next bills come from `exampleBills`, which the API's tests compare with what Upcoming lists.
 - A picture that moves is a `moment.astro` with a `replay` label. Its plain styles are its last frame, which is what people see without scripts or with reduced motion; the steps before it are in `src/styles/site.css`.
 - The two newest changes come from `src/changelog.ts`, and the plans from `src/components/plans.astro`, which the pricing page shows too.
@@ -58,14 +61,18 @@ Which banks have bank sync comes from `src/banks/sync-list.json`: bank names by 
 
 ## Tests
 
-The tests walk every built page in the production image as published and with sign-up and bank sync on, and check the finder without the bank sync list too:
+The preview's tests read the example account from a running API, so start the [web app's E2E stack](../web/docs/env-boundaries.md#e2e-stack) first. The tests walk every built page in the production image as published and with sign-up and bank sync on, and check the finder without the bank sync list too:
 
 ```bash
+npm --prefix ../web run docker:test:up
+scripts/take-example-answers.sh
 npx playwright install chromium
 npm run images:build
 npm run images:start
 npm run test:walk
 npm run images:stop
 ```
+
+The second command also changes `apps/web/preview/answers.json`; leave that out of a commit that isn't about the built figures.
 
 `SITE_CLOSED_PORT`, `SITE_OPEN_PORT` and `SITE_UNLISTED_PORT` move the servers from ports 4321, 4322 and 4323, and `SITE_NAME` renames the images and containers, so that two checkouts can run side by side.

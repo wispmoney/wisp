@@ -12,7 +12,11 @@ export default defineConfig({
   use: {...devices['Desktop Chrome'], trace: 'retain-on-failure'},
   projects: [
     {name: 'closed', use: {baseURL: served(process.env.SITE_CLOSED_PORT, 4321)}},
-    {name: 'open', use: {baseURL: served(process.env.SITE_OPEN_PORT, 4322)}},
+    {
+      name: 'open',
+      testIgnore: 'preview*.spec.ts',
+      use: {baseURL: served(process.env.SITE_OPEN_PORT, 4322)},
+    },
     {
       name: 'unlisted',
       testMatch: 'guides.spec.ts',

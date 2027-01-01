@@ -360,6 +360,17 @@
   background: var(--color-paper);
 }
 
+@utility site-preview-opening {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  visibility: hidden;
+  [data-opening] & {
+    visibility: visible;
+  }
+}
+
 @utility site-chapter {
   padding-top: var(--spacing-site-chapter);
 }

@@ -1,1 +1,28 @@
-<div data-app-preview aria-hidden='true' class='site-preview'></div>
+---
+import {PREVIEW} from '../../addresses';
+---
+
+<div data-app-preview class='site-preview relative overflow-hidden text-left'>
+  <button
+    type='button'
+    data-preview-cover
+    aria-label='Look around in Wisp'
+    class='absolute inset-0 cursor-default rounded-[inherit] focus-ring focus-inside'
+  >
+    <span class='site-preview-opening rounded-full bg-ink px-4 py-2 text-site-note text-paper'>
+      Opening Wisp…
+    </span>
+  </button>
+  <iframe
+    src={PREVIEW}
+    title='Wisp with an example account'
+    tabindex='-1'
+    class='block size-full'
+  ></iframe>
+  <span data-preview-status role='status' class='sr-only'></span>
+  <span data-preview-after tabindex='-1'></span>
+</div>
+
+<script>
+  import './app-preview';
+</script>
