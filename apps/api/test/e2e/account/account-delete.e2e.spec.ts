@@ -443,7 +443,12 @@ describe('AccountController - DELETE /accounts/me', () => {
 			connection,
 		} = await connectBank(provider, {sessionId: 'account-delete-replaced'});
 		await listenOnLoopback();
-		deleteSession.mockRejectedValueOnce(new EnableBankingClientError('ASPSP_ERROR', 503));
+		let refusals = 0;
+		deleteSession.mockImplementation(async (sessionId) => {
+			if (sessionId !== 'account-delete-saved-meanwhile' || refusals > 0) return;
+			refusals++;
+			throw new EnableBankingClientError('ASPSP_ERROR', 503);
+		});
 		const callback = dataSource.createQueryRunner();
 
 		try {
@@ -695,9 +700,9 @@ describe('AccountController - DELETE /accounts/me', () => {
 		expect({
 			...(await access()),
 			closedAtBank: deleteSession.mock.calls.map(([closed]) => closed),
-			pendingCloses: await pendingProviderDeletes(app, sessionId),
+			pendingProviderDeletes: await pendingProviderDeletes(app, sessionId),
 			connection: (await connectionRepository.findOneByOrFail({id: connection.id})).status,
-		}).toEqual({login: 200, token: 200, closedAtBank: [], pendingCloses: [], connection: 'AUTHORIZED'});
+		}).toEqual({login: 200, token: 200, closedAtBank: [], pendingProviderDeletes: [], connection: 'AUTHORIZED'});
 	});
 
 	it.each([

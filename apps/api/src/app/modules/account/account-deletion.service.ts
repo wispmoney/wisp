@@ -79,8 +79,18 @@ export class AccountDeletionService {
 		});
 		if (!sessionsToClose) return false;
 		void this.pendingProviderDeletes.closeRecorded(sessionsToClose);
-		await this.endLogins(accountId);
-		await this.removeLeftovers(accountId);
+		await this.tryAfterDeletion(
+			() => this.sessionService.revokeAllOtherSessions(accountId, null),
+			"Failed to end the account's sessions during account deletion.",
+		);
+		await this.tryAfterDeletion(
+			() => removeAccountRedisKeys(this.redis, this.configService, accountId),
+			"Failed to remove the account's Redis keys during account deletion.",
+		);
+		await this.tryAfterDeletion(
+			() => this.accountJobs.removeAll(accountId),
+			"Failed to remove some of the account's queued jobs during account deletion.",
+		);
 		return true;
 	}
 
@@ -96,47 +106,27 @@ export class AccountDeletionService {
 		);
 	}
 
-	private async endLogins(accountId: Account['id']): Promise<void> {
-		try {
-			await withTimeout(
-				this.sessionService.revokeAllOtherSessions(accountId, null),
-				AFTER_DELETION_STEP_TIMEOUT_MS,
-			);
-		} catch {
-			this.logger.warn("Failed to end the account's sessions during account deletion.");
-		}
+	private sendFarewellEmail(account: Account): Promise<void> {
+		return this.tryAfterDeletion(
+			() =>
+				this.emailService.send(
+					{
+						to: emailOf(account),
+						subject: ACCOUNT_DELETED_EMAIL_SUBJECT,
+						template: 'account-deleted',
+						context: {},
+					},
+					account.id,
+				),
+			'Failed to enqueue the account-deleted email.',
+		);
 	}
 
-	private async removeLeftovers(accountId: Account['id']): Promise<void> {
+	private async tryAfterDeletion(step: () => Promise<unknown>, warning: string): Promise<void> {
 		try {
-			await withTimeout(
-				removeAccountRedisKeys(this.redis, this.configService, accountId),
-				AFTER_DELETION_STEP_TIMEOUT_MS,
-			);
+			await withTimeout(step(), AFTER_DELETION_STEP_TIMEOUT_MS);
 		} catch {
-			this.logger.warn("Failed to remove the account's Redis keys during account deletion.");
-		}
-		try {
-			await withTimeout(this.accountJobs.removeAll(accountId), AFTER_DELETION_STEP_TIMEOUT_MS);
-		} catch {
-			this.logger.warn("Failed to remove some of the account's queued jobs during account deletion.");
-		}
-	}
-
-	private async sendFarewellEmail(account: Account): Promise<void> {
-		try {
-			const queued = this.emailService.send(
-				{
-					to: emailOf(account),
-					subject: ACCOUNT_DELETED_EMAIL_SUBJECT,
-					template: 'account-deleted',
-					context: {},
-				},
-				account.id,
-			);
-			await withTimeout(queued, AFTER_DELETION_STEP_TIMEOUT_MS);
-		} catch {
-			this.logger.warn('Failed to enqueue the account-deleted email.');
+			this.logger.warn(warning);
 		}
 	}
 }
