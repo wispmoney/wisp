@@ -13,7 +13,7 @@ const known = (id: string, name: string, country: string | null, more = {}) => (
 
 const BANKS = finderBanks({
   known: [
-    known('example', 'Example (also Old Example)', 'NL'),
+    known('example', 'Example (also Old Example)', 'NL', {memberNames: ['Old Example']}),
     known('group', 'Samplekasse', 'DE', {memberNames: ['Samplekasse', 'City Samplekasse']}),
     known('traveller', 'Traveller', null),
     known('untested', 'Untested Bank', 'NL', {status: 'unverified'}),

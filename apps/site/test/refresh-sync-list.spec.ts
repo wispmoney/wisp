@@ -16,11 +16,13 @@ const answer = [
   {name: 'Bank Without Logo', country: 'AT', logo: null},
 ];
 
-type Saved = {logos: string; banks: Record<string, string[]>};
+type Saved = {logos: string | null; banks: Record<string, string[]>};
 
 function saved(folder: string) {
   const {logos, banks} = JSON.parse(readFileSync(`${folder}/sync-list.json`, 'utf8')) as Saved;
-  const files = readdirSync(`${folder}/logos/${logos}`, {recursive: true, encoding: 'utf8'});
+  const files = logos
+    ? readdirSync(`${folder}/logos/${logos}`, {recursive: true, encoding: 'utf8'})
+    : [];
   const pictures = files
     .filter((file) => /\.\w+$/.test(file))
     .map((file) => [file, readFileSync(`${folder}/logos/${logos}/${file}`, 'base64')]);
@@ -160,14 +162,32 @@ test('a removed name the provider does not have stops the refresh before it chan
   expect(existsSync(folder)).toBe(false);
 });
 
-test("a refresh stops before it changes anything when a removed bank's logo can't be read, and names the bank", async ({}, info) => {
+test('a list without any logo says so, and the logos of the list before it go', async ({}, info) => {
   const folder = info.outputPath('banks');
-  await expect(
-    refreshSyncList({
-      answer: [...answer, {name: 'Copy', country: 'NL', logo: PICTURE}],
-      folder,
-      removed: ['Example Bank'],
-    }),
-  ).rejects.toThrow(/Couldn't read the logo of AT Example Bank/);
+  const bank = {name: 'Sample Bank', country: 'NL'};
+  await refreshSyncList({answer: [bank], folder, removed: []});
+  const without = {banks: {NL: ['Sample Bank']}, logos: null};
+  const list = () => JSON.parse(readFileSync(`${folder}/sync-list.json`, 'utf8')) as Saved;
+  expect(list()).toEqual(without);
+
+  await refreshSyncList({answer: [{...bank, logo: PICTURE}], folder, removed: []});
+  expect(Object.keys(saved(folder).logos)).toEqual(['NL/sample-bank.png']);
+  await refreshSyncList({answer: [bank], folder, removed: []});
+  expect(list()).toEqual(without);
+  expect(readdirSync(`${folder}/logos`)).toEqual([]);
+});
+
+test('a refresh stops before it changes anything when a removed bank has no readable logo, and names the bank', async ({}, info) => {
+  const folder = info.outputPath('banks');
+  const copy = {name: 'Copy', country: 'NL', logo: PICTURE};
+  for (const logo of ['data:text/html,none', null, undefined])
+    await expect(
+      refreshSyncList({
+        answer: [{name: 'Gone Bank', country: 'AT', logo}, copy],
+        folder,
+        removed: ['Gone Bank'],
+      }),
+      String(logo),
+    ).rejects.toThrow(/Couldn't read the logo of AT Gone Bank/);
   expect(existsSync(folder)).toBe(false);
 });

@@ -26,9 +26,6 @@ const isMember = ({memberNames = []}: KnownBank, name: string) =>
 
 const namesOf = (bank: KnownBank) => shownBankNames(bankShortName(bank));
 
-const inBrackets = ({name}: KnownBank) =>
-  (/\(also (.*)\)$/.exec(name)?.[1] ?? '').split(/, | and /).filter(Boolean);
-
 const isSameBank = (bank: KnownBank, name: string) =>
   namesOf(bank).some((own) => isSameName(own, name));
 
@@ -80,7 +77,11 @@ export function finderBanks({
     const own = itself(bank);
     const members = listed.filter((entry) => isIn(bank, entry) && isMember(bank, entry.name));
     const countries = [...new Set([...own, ...members].map(({country}) => country))];
-    const names = new Set([...namesOf(bank), ...inBrackets(bank), ...own.map(({name}) => name)]);
+    const names = new Set([
+      ...namesOf(bank),
+      ...(bank.memberNames ?? []),
+      ...own.map(({name}) => name),
+    ]);
     names.delete(bank.name);
     names.delete(bankShortName(bank));
     const logo = own.find((entry) => entry.logo)?.logo;

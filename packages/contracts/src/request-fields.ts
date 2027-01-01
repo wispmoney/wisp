@@ -82,7 +82,7 @@ function isEmailAddress(value: string): boolean {
 export const emailAddress = () => z.string().trim().toLowerCase().refine(isEmailAddress, 'Must be an email address.');
 
 /** ISO 3166-1 alpha-2 codes, upper case. */
-const COUNTRY_CODES: ReadonlySet<string> = new Set([
+export const ISO_COUNTRY_CODES: ReadonlySet<string> = new Set([
 	'AD',
 	'AE',
 	'AF',
@@ -339,4 +339,4 @@ export const countryCode = () =>
 	z
 		.string()
 		.regex(/^[A-Z]{2}$/)
-		.refine((code) => COUNTRY_CODES.has(code), 'Must be an ISO 3166-1 alpha-2 country code.');
+		.refine((code) => ISO_COUNTRY_CODES.has(code), 'Must be an ISO 3166-1 alpha-2 country code.');
