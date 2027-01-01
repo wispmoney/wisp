@@ -22,7 +22,7 @@ const AT_ONCE = 10;
 const WAITING_ROWS = 5;
 const LONGEST_NAME = 80;
 
-export type TestedBank = {shortName: string; bank: FinderBank};
+type TestedBank = {shortName: string; bank: FinderBank};
 export type BankFinderProps = {
   tested: {place: string; banks: TestedBank[]}[];
   countries: FinderCountry[];
