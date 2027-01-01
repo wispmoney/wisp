@@ -356,7 +356,9 @@ test('an account with money before its history leaves only the days it counts on
   await expect(table.getByRole('row', {name: /^10 October/})).toContainText('€');
   await expect(table.getByRole('row', {name: /^9 October/})).toContainText('€');
   await page.keyboard.press('Escape');
-  await expect(balance.region.getByText('Later account counts from 10 Oct')).toBeVisible();
+  await expect(
+    balance.region.getByText('Later account counts from 10 Oct').filter({visible: true}),
+  ).toHaveCount(1);
   for (let day = 31; day > 9; day--) await balance.chart.press('ArrowLeft');
   await expect(balance.label).toHaveText('Balance on 9 Oct');
   await expect(balance.delta).toHaveText(/ less than on 30 Sep$/);

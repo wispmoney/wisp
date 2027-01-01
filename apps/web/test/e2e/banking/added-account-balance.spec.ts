@@ -34,16 +34,15 @@ async function addTo(page: Page, bankData: BankData, ...added: TestBankAccountIn
   await bankData({bankName: 'Example Savings Bank', accounts: added});
 }
 
-const table = (page: Page) => page.getByRole('table', {name: /at the end of each day/});
+const note = 'Savings counts from 28 Dec';
 
 for (const width of [390, 1440])
-  test(`at ${width}px savings added to two years of history keep the line before them on Accounts and in Trends, which say from when they count and never that money came in`, async ({
+  test(`at ${width}px savings added to two years of history keep the line before them on Accounts, which says from when they count and never that money came in`, async ({
     page,
     bankData,
   }) => {
     await page.setViewportSize({width, height: 900});
     await addTo(page, bankData, SAVINGS);
-    const note = 'Savings counts from 28 Dec';
     const {total, balanceLine, balanceRange, balanceNote, readLabel, totalFigure, ...accounts} =
       accountsPage(page);
 
@@ -59,30 +58,36 @@ for (const width of [390, 1440])
     await expect(readLabel(total)).toHaveText('Total balance on 27 Dec');
     await expect(totalFigure).toHaveText('€100.00');
     await accounts.openTable(total).click();
-    const row = (name: RegExp) => table(page).getByRole('row', {name});
-    await expect(row(/^28 December/)).toHaveText(/€1,000\.00$/);
-    await expect(row(/^27 December/)).toHaveText(/€100\.00€0\.00$/);
-    await expect(table(page)).not.toContainText('900');
+    const row = (name: RegExp) => accounts.balanceTable.getByRole('row', {name});
+    await expect(row(/^28 Dec so far/)).toHaveText(/€1,000\.00$/);
+    await expect(row(/^27 Dec/)).toHaveText(/€100\.00€0\.00$/);
+    await expect(accounts.balanceTable).not.toContainText('900');
     await page.keyboard.press('Escape');
     await balanceRange(total).getByRole('tab', {name: 'All time'}).click();
     await expect(total.getByText(note)).toBeVisible();
     await expect(balanceNote(total)).toHaveCount(0);
-
-    await page.goto('/trends?view=balance');
-    const balance = viewed(page, 'balance');
-    await expect(balance.region.getByText(note)).toBeVisible();
-    await expect(balance.amount).toHaveText('€1,000.00');
-    await expect(balance.delta).toHaveText('Not enough history to compare with 30 Nov');
-    await balance.chart.press('ArrowLeft');
-    await expect(balance.label).toHaveText('Balance on 27 Dec');
-    await expect(balance.amount).toHaveText('€100.00');
-    await expect(balance.delta).toHaveText('€2.00 more than on 30 Nov');
-    await expect(balance.region).not.toContainText('900');
-
-    await page.goto('/trends?view=balance&period=2026-11-01');
-    await expect(balance.label).toHaveText('Balance on 30 Nov');
-    await expect(balance.region.getByText(note)).toHaveCount(0);
   });
+
+test('savings added to two years of history keep the line before them in Trends, where a day without them is compared and one with them is not', async ({
+  page,
+  bankData,
+}) => {
+  await addTo(page, bankData, SAVINGS);
+  await page.goto('/trends?view=balance');
+  const balance = viewed(page, 'balance');
+  await expect(balance.region.getByText(note)).toBeVisible();
+  await expect(balance.amount).toHaveText('€1,000.00');
+  await expect(balance.delta).toHaveText('Not enough history to compare with 30 Nov');
+  await balance.chart.press('ArrowLeft');
+  await expect(balance.label).toHaveText('Balance on 27 Dec');
+  await expect(balance.amount).toHaveText('€100.00');
+  await expect(balance.delta).toHaveText('€2.00 more than on 30 Nov');
+  await expect(balance.region).not.toContainText('900');
+
+  await page.goto('/trends?view=balance&period=2026-11-01');
+  await expect(balance.label).toHaveText('Balance on 30 Nov');
+  await expect(balance.region.getByText(note)).toHaveCount(0);
+});
 
 test('several added accounts are listed with their first days from one line on Accounts and in Trends, without one that started at zero', async ({
   page,
@@ -97,7 +102,7 @@ test('several added accounts are listed with their first days from one line on A
       alias: 'Holiday',
       balance: '300.00',
       transactionsFetchedThrough: ADDED,
-      transactions: [paid('2026-12-10', '50.00', 'Example Transfer', 'OTHER')],
+      transactions: [paid('2026-12-10', '50.00', 'Example Transfer', 'TRANSFER_IN')],
     },
     {
       alias: 'New card',
@@ -112,8 +117,8 @@ test('several added accounts are listed with their first days from one line on A
     await page.getByRole('button', {name: words}).click();
     const list = page.getByRole('dialog', {name: words});
     await expect(list.getByRole('listitem')).toHaveText([
-      /^HolidayFrom 10 Dec$/,
-      /^SavingsFrom 28 Dec$/,
+      'HolidayFrom 10 Dec',
+      'SavingsFrom 28 Dec',
     ]);
     await page.keyboard.press('Escape');
     await expect(list).toBeHidden();
