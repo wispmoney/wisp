@@ -24,6 +24,7 @@ import type {
 import {getApp} from '../setup/e2e.setup';
 import {fetchedTransactions} from './banking-utils';
 import {TestOwner, createOwner, storeBankData} from './owner';
+import {syncLeaseHeld} from './sync-lease';
 import {waitFor} from './wait-utils';
 
 export const PROVIDER_BANK = {name: 'ABN AMRO', country: 'NL'};
@@ -138,8 +139,8 @@ export function connectionsOf(accountId: Account['id'], status: BankConnection['
 		.find({where: {accountId, status}, order: {createdAt: 'ASC'}});
 }
 
-export function finishedSyncs(connectionId: BankConnection['id'], count = 1): Promise<BankSyncRun[]> {
-	return waitFor(
+export async function finishedSyncs(connectionId: BankConnection['id'], count = 1): Promise<BankSyncRun[]> {
+	const finished = await waitFor(
 		() =>
 			getApp()
 				.get(DataSource)
@@ -147,6 +148,11 @@ export function finishedSyncs(connectionId: BankConnection['id'], count = 1): Pr
 				.find({where: {bankConnection: {id: connectionId}, status: 'SUCCEEDED'}, order: {startedAt: 'ASC'}}),
 		(runs) => runs.length === count,
 	);
+	await waitFor(
+		() => syncLeaseHeld(connectionId),
+		(held) => !held,
+	);
+	return finished;
 }
 
 export function returnFromBank(query: Record<string, string | undefined>, result: BankConnectionCallbackResult) {

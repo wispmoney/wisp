@@ -94,7 +94,7 @@ Until the timer is back on, nothing else is deployed, updates of the pinned imag
 
 A restore replaces the whole database, so everything written since the backup is lost. The steps are in [`docs/backups.md`](../docs/backups.md): Restoring by hand, or Rebuilding the server from Helsinki when the server itself is gone. If a release damaged the data, Restoring by hand also starts the last good release before it; don't go back separately first.
 
-Besides the off-site backups, the server keeps the three newest dumps taken before API deploys, in `/var/lib/wisp-deploy/pre-deploy-backups`. A few releases later, the one you need may be gone.
+The server also keeps the three newest dumps taken before API deploys, for at most 30 days, in `/var/lib/wisp-deploy/pre-deploy-backups`. The one you need may be gone.
 
 ## What gets installed
 
@@ -173,7 +173,7 @@ Each is sent at most once a day, and a failed run once a day per kind of error. 
 
 ### Backups
 
-`wisp-backup.timer` (`ops/systemd/`) schedules `backup.sh`. Each run takes a validated `pg_dump` into `~/backups/wisp` (delete manual `wisp-pre-*.dump` files within 30 days) and uploads it with restic over SFTP to the Hetzner Storage Box in Helsinki, encrypted; retention is in `backup.sh`. A failed dump, upload or prune fails the unit; a failed upload keeps the local dump. The Storage Box's automatic snapshots (Hetzner console) keep copies the server cannot delete.
+`wisp-backup.timer` (`ops/systemd/`) schedules `backup.sh`. Each run takes a validated `pg_dump` into `~/backups/wisp` and uploads it with restic over SFTP to the Hetzner Storage Box in Helsinki, encrypted; retention is in `backup.sh` and the unit. It also deletes server dumps older than 30 days ([`docs/backups.md`](../docs/backups.md), Dumps on the server). A failed dump, upload, prune or deletion fails the unit; a failed upload keeps the local dump. The Storage Box's automatic snapshots (Hetzner console) keep copies the server cannot delete.
 
 Restic reads `RESTIC_REPOSITORY` (such as `sftp:u000000.your-storagebox.de:wisp`) and `RESTIC_PASSWORD` (letters and digits, typed by the owner, who keeps a copy off the server) from `/etc/wisp/backup.env` (mode 600, owned by the deploy user). Setting up the repository, restoring by hand and rebuilding a lost server from Helsinki are in [`docs/backups.md`](../docs/backups.md).
 
