@@ -1,4 +1,4 @@
-import {afterEach, expect, test} from 'vitest';
+import {afterEach, beforeEach, expect, test, vi} from 'vitest';
 
 import {itemAmount} from '../../src/features/banking/utils/recurring-month';
 import {standsOutWords} from '../../src/features/home/utils/stands-out';
@@ -10,9 +10,14 @@ import {spokenPayments} from '../../src/features/upcoming/utils/words';
 import {recurringSeries} from '../data/recurring.data';
 import {hideAmounts} from './amounts-switch';
 
-afterEach(() => hideAmounts(false));
-
 const NOW = new Date('2026-12-17T12:00:00').getTime();
+
+beforeEach(() => void vi.useFakeTimers({now: NOW, toFake: ['Date']}));
+afterEach(() => {
+  vi.useRealTimers();
+  hideAmounts(false);
+});
+
 const TODAY = '2026-12-17';
 const priceChange = {amount: '2.00', since: '2026-11-03'};
 const gym = recurringSeries({key: 'gym', name: 'Example Gym', priceChange, currency: 'EUR'});
