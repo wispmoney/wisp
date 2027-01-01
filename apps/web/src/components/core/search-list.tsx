@@ -12,6 +12,7 @@ import {
 
 import type {Failure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
+import {isComposing} from '@/utils/is-composing';
 import {scrollerOf} from '@/utils/scroller-of';
 import {matchesWordStart} from '@/utils/text-search';
 
@@ -91,7 +92,8 @@ type Shared = {
   folded?: Folded;
   leadsOn?: boolean;
   off?: boolean;
-  quick?: boolean;
+  fromWordStart?: boolean;
+  enterTakesOnlyMatch?: boolean;
   line?: ReactNode;
   ownScroll?: {
     startsOverWith?: string;
@@ -116,7 +118,16 @@ const OwnNote = ({note, clear}: {note: NoteOf; clear: () => void}) => note(clear
 export function SearchList(props: SearchListProps) {
   const {what, help, hasOwnStep = false} = props;
   const {label, empty, instead, defaultQuery, maxLength, onQueryChange, multiple = false} = props;
-  const {folded, leadsOn = false, off = false, quick = false, line, answer, ownScroll} = props;
+  const {
+    folded,
+    leadsOn = false,
+    off = false,
+    fromWordStart = false,
+    enterTakesOnlyMatch = false,
+    line,
+    answer,
+    ownScroll,
+  } = props;
   const lineId = useId();
   const saves = props.multiple ? undefined : props.saves;
   const [query, setQuery] = useState(defaultQuery ?? '');
@@ -141,8 +152,8 @@ export function SearchList(props: SearchListProps) {
       props.onValueChange([...unlisted, ...(next as SearchItem[]).map((item) => item.value)]);
     else if (next) props.onValueChange((next as SearchItem).value);
   };
-  const quickFilter = quick ? startsWord : undefined;
-  const filter = onQueryChange ? null : quickFilter;
+  const ownFilter = fromWordStart ? startsWord : undefined;
+  const filter = onQueryChange ? null : ownFilter;
   const clear = () => {
     setQuery('');
     onQueryChange?.('');
@@ -252,9 +263,7 @@ export function SearchList(props: SearchListProps) {
       multiple={multiple}
       value={multiple ? selected : (!saves && selected[0]) || null}
       onValueChange={change}
-      itemToStringLabel={({label, keywords}: SearchItem) =>
-        keywords ? `${label} ${keywords}` : label
-      }
+      itemToStringLabel={searchedText}
       isItemEqualToValue={(item: SearchItem, value: SearchItem) => item.value === value.value}
       autoHighlight={saves !== undefined}
       highlightItemOnHover={false}
@@ -267,9 +276,8 @@ export function SearchList(props: SearchListProps) {
         data-marks-row={marksRow || undefined}
         className='flow-root'
         onPointerDownCapture={() => setMarksRow(false)}
-        onKeyDownCapture={({key, currentTarget}) => {
+        onKeyDownCapture={({key}) => {
           if (key === 'ArrowDown' || key === 'ArrowUp') setMarksRow(true);
-          if (key === 'Enter' && quick && query.trim()) pressOnlyOption(currentTarget);
         }}
       >
         <div className={cn(PINNED_SEARCH, 'pb-search-gap')}>
@@ -286,7 +294,15 @@ export function SearchList(props: SearchListProps) {
             label={label}
             text={query}
             maxLength={maxLength}
-            input={<Combobox.Input aria-describedby={line ? lineId : undefined} />}
+            input={
+              <Combobox.Input
+                aria-describedby={line ? lineId : undefined}
+                onKeyDown={({key, nativeEvent}) => {
+                  if (!enterTakesOnlyMatch || !query.trim()) return;
+                  if (key === 'Enter' && !isComposing(nativeEvent)) pressOnlyOption(list.current!);
+                }}
+              />
+            }
             onClear={clear}
             fromRow={wasFolded}
           />
@@ -338,8 +354,8 @@ export function SearchList(props: SearchListProps) {
   );
 }
 
-const textOf = ({label, keywords = ''}: SearchItem) => `${label} ${keywords}`;
-const startsWord = (item: SearchItem, query: string) => matchesWordStart(textOf(item), query);
+const searchedText = ({label, keywords}: SearchItem) => (keywords ? `${label} ${keywords}` : label);
+const startsWord = (item: SearchItem, query: string) => matchesWordStart(searchedText(item), query);
 
 function pressOnlyOption(list: HTMLElement) {
   const options = list.querySelectorAll<HTMLElement>('[role="option"]');

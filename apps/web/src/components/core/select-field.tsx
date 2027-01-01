@@ -157,7 +157,7 @@ export function SelectField(props: SelectFieldProps) {
           options={options}
           search={search}
           value={value}
-          quick={look === 'bar'}
+          isBar={look === 'bar'}
           onChoose={choose}
         />
       </Layer>
@@ -230,13 +230,13 @@ function LongOptions({
   options,
   search: {label, what, help, empty, state},
   value,
-  quick,
+  isBar,
   onChoose,
 }: {
   options: SearchItem[];
   search: LongList;
   value: string | null;
-  quick: boolean;
+  isBar: boolean;
   onChoose: (value: string) => void;
 }) {
   const instead = () => {
@@ -252,7 +252,8 @@ function LongOptions({
         instead={instead()}
         items={state ? [] : options}
         value={value}
-        quick={quick}
+        fromWordStart={isBar}
+        enterTakesOnlyMatch={isBar}
         onValueChange={onChoose}
       />
     </div>
