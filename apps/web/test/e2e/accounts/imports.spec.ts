@@ -549,7 +549,7 @@ test.describe('imports in Settings and on Accounts', () => {
         iban: EXAMPLE_IBAN,
         opening: '322.50',
         closing: '310.00',
-        entries: [shopping('2026-10-30')],
+        entries: [shopping('2024-10-30')],
       }),
     );
     const accounts = accountsPage(page);
@@ -560,7 +560,7 @@ test.describe('imports in Settings and on Accounts', () => {
 
     await accounts.account('Example Statement').click();
     await expect(accounts.panelBalance).toHaveText('€310.00');
-    await expect(accounts.edit('Balance')).toHaveText('BalanceFrom your statement of 30 Oct');
+    await expect(accounts.edit('Balance')).toHaveText('BalanceFrom your statement of 30 Oct 2024');
   });
 
   for (const {width, height} of [

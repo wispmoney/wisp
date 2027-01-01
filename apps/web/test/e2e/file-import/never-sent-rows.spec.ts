@@ -113,6 +113,7 @@ test.describe('transactions a bank never sent', () => {
     page,
     bankData,
   }) => {
+    await page.clock.setFixedTime(TODAY);
     const release = await holdRequests(page, `${API_URL}/bank-imports/*/never-sent-rows/add`);
     const {files, adds, neverSentReads} = await importJune(page, bankData);
     const {neverSent, sheet} = files;
