@@ -40,7 +40,8 @@ async function readLogo(address: string) {
     const extension = EXTENSIONS[type];
     if (!response.ok || !extension) return undefined;
     const picture = Buffer.from(await response.arrayBuffer());
-    return picture.length > LARGEST_LOGO ? undefined : {picture, extension};
+    const isPicture = picture.length > 0 && picture.length <= LARGEST_LOGO;
+    return isPicture ? {picture, extension} : undefined;
   } catch {
     return undefined;
   }

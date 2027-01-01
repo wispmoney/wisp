@@ -113,7 +113,8 @@ function countriesBeside(one: Ready, words: readonly Word[]) {
   let named: string[] | undefined;
   for (const word of words) {
     if (`${one.text} `.includes(` ${word.text} `)) continue;
-    if (!word.isCode && hasWord(one, word, false)) continue;
+    const mayBeName = !word.isCode || words.length === 1;
+    if (mayBeName && hasWord(one, word, words.length === 1)) continue;
     named = (named ?? [...word.places]).filter((code) => word.places.has(code));
     if (named.length === 0) return undefined;
   }
@@ -201,8 +202,17 @@ const placesStarting = (places: readonly Place[], start: string) =>
       begins(names, start, SHORTEST_COUNTRY) || begins(abroad, start, SHORTEST_COUNTRY_ABROAD),
   );
 
+function codeBesideBank({banks, places}: FinderList, typed: readonly string[]) {
+  const words = withoutBankWords(typed);
+  return places.find(({code}) => {
+    const others = words.filter((word) => word !== code);
+    if (others.length === 0 || others.length === words.length) return false;
+    return banks.some(({text}) => others.every((word) => text.includes(` ${word}`)));
+  });
+}
+
 export function countryWithoutBanks(
-  {places}: FinderList,
+  {banks, places}: FinderList,
   {query, country}: Asked,
 ): FinderCountry | undefined {
   const asked = wordsOf(query).join(' ');
@@ -218,10 +228,12 @@ export function countryWithoutBanks(
     .filter(({length}) => length > 0)
     .sort((left, right) => right.length - left.length);
   const starting = placesStarting(places, asked);
+  const coded = codeBesideBank({banks, places}, wordsOf(query));
   const named =
     places.find(({code}) => code === asked) ??
     longest?.place ??
     (starting.length === 1 ? starting[0] : undefined) ??
+    coded ??
     places.find((place) => place.country.code === country);
   return named && !named.country.hasBanks ? named.country : undefined;
 }
