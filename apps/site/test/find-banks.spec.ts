@@ -134,7 +134,7 @@ test('a typed country counts over the chosen one', () => {
     expect(answered(query, 'CH'), query).toBeUndefined();
   }
   expect(found('Revolut Netherlands', 'NL')).toEqual(['Revolut -']);
-  for (const query of ['ING DE', 'DE ING', 'ING DE Bank'])
+  for (const query of ['ING DE', 'DE ING', 'ING DE Bank', 'Deutsche Bank DE', 'Bank of Portugal'])
     expect(answered(query, 'CH'), query).toBeUndefined();
   for (const query of ['ING CH', 'CH ING', 'ING CH Bank'])
     for (const country of [null, 'NL', 'CH'])
