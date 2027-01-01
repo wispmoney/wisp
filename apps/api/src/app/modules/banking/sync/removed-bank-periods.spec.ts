@@ -41,6 +41,14 @@ describe('readRemovedBankPeriods', () => {
 			stored: [{...JUNE, holdsCurrent: 'yes'}],
 			read: [{...JUNE, holdsCurrent: false}],
 		},
+		{
+			name: 'whether the balance on screen was booked only',
+			stored: [
+				{...JUNE, isBookedOnly: true},
+				{...JUNE, isBookedOnly: 'yes'},
+			],
+			read: [{...JUNE, isBookedOnly: true}, JUNE],
+		},
 	])('reads $name', ({stored, read}) => {
 		expect(readRemovedBankPeriods(stored)).toEqual(read);
 	});
