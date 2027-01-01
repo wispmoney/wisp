@@ -1,4 +1,5 @@
 import {FailedLoad} from '@/components/core/failed-load';
+import {LineStarts} from '@/features/banking/components/line-starts';
 import {PeriodReading} from '@/features/banking/components/period-reading';
 import {Comparison, DeltaBone} from '@/features/banking/components/spending-comparison';
 import {useHasLine} from '@/features/banking/hooks/use-has-line';
@@ -15,7 +16,12 @@ import {datedRangeLabel, dayLabel, longDayLabel} from '@/utils/day-labels';
 import {useBalance, useBalanceOn} from '../api/report-reads';
 import {useFirstDrawnWith} from '../hooks/use-first-drawn-with';
 import {useSettledOnce} from '../hooks/use-settled-once';
-import {type MissingOn, areOfOneMoment, balanceComparison} from '../utils/balance-comparison';
+import {
+  type BalanceComparison,
+  type MissingOn,
+  areOfOneMoment,
+  balanceComparison,
+} from '../utils/balance-comparison';
 import {balanceDays, balanceInterval} from '../utils/balance-days';
 import type {KnownBalance} from '../utils/known-balances';
 import {missingRateRooms} from '../utils/missing-rate-rooms';
@@ -55,7 +61,6 @@ export function BalanceReading(figures: ReadingProps) {
       },
       picked,
     );
-  const comparison = comparisonOn(pickedDay.day);
   const atRest = comparisonOn();
   const isEarlierInTime = useFirstDrawnWith(
     `${round} ${against.day}`,
@@ -70,13 +75,13 @@ export function BalanceReading(figures: ReadingProps) {
     atRest.missing.days.length > 1
       ? atRest.missing
       : undefined;
-  const isSentenceKnown = useSettledOnce(comparison.is !== 'loading');
+  const isSentenceKnown = useSettledOnce(comparisonOn(pickedDay.day).is !== 'loading');
   const missingOn = ({days, on}: MissingOn, opens = true) => ({missingDays: days, on, opens});
   const missingRate = (on: KnownBalance | undefined) =>
     lacksRateFor(
       withoutRate(on?.accounts ?? []).flatMap(({id}) => figures.currencies.get(id) ?? []),
     );
-  const uncompared = (): Uncompared | undefined => {
+  const uncomparedIn = (comparison: BalanceComparison): Uncompared | undefined => {
     if (comparison.is === 'loading') return 'waiting';
     if (comparison.is === 'failed') return 'failed';
     if (comparison.is !== 'not-comparable') return undefined;
@@ -89,8 +94,11 @@ export function BalanceReading(figures: ReadingProps) {
     current: {failure, failedTitle: FAILED},
     earlier: {failure: earlierFailure},
   };
-  const compared = comparison.is === 'known' ? comparison.cents : null;
-  const days = known && balanceDays(known, period, {compared, today});
+  const comparedOn = (day: string) => {
+    const comparison = comparisonOn(day);
+    return comparison.is === 'known' ? comparison.cents : null;
+  };
+  const days = known && balanceDays(known, period, {comparedOn, today});
   const lacksEveryRate =
     days?.counted?.lacksRate === true && days.days.every(({through}) => through === null);
   const lacksBalance = known !== undefined && !known.hasBalance;
@@ -121,7 +129,7 @@ export function BalanceReading(figures: ReadingProps) {
   const noTotalOn = (date: string) =>
     noTotal(missingRate(known?.days.find((day) => day.date === date)));
 
-  const words = (day: ReadingDay | undefined) => {
+  const words = (day: ReadingDay | undefined, comparison: BalanceComparison) => {
     if (!reading || !isSentenceKnown) return <DeltaBone isBalance />;
     if (!day) return null;
     if (day.lacksRate) return null;
@@ -130,7 +138,7 @@ export function BalanceReading(figures: ReadingProps) {
       <Comparison
         moreIsGood
         isBalance
-        uncompared={uncompared()}
+        uncompared={uncomparedIn(comparison)}
         compared={day.compared}
         through={day.through}
         newAccounts={[]}
@@ -178,16 +186,30 @@ export function BalanceReading(figures: ReadingProps) {
       hasNoChart={lacksEveryRate}
       hasNoLine={hasLine === false}
       inFigurePlace={(day) => day.lacksRate && noTotalOn(day.date)}
-      delta={(day) => (
-        <EarlierDelta
-          figures={figures}
-          {...(comparison.is === 'failed' && day?.through != null && failures[comparison.request])}
-          listed={listed && missingOn(listed)}
-          data-testid='balance-delta'
-        >
-          {words(day)}
-        </EarlierDelta>
+      delta={(day) => {
+        const comparison = comparisonOn(day?.date);
+        return (
+          <EarlierDelta
+            figures={figures}
+            {...(comparison.is === 'failed' &&
+              day?.through != null &&
+              failures[comparison.request])}
+            listed={listed && missingOn(listed)}
+            data-testid='balance-delta'
+          >
+            {words(day, comparison)}
+          </EarlierDelta>
+        );
+      }}
+    >
+      {() => (
+        <LineStarts
+          started={known?.started}
+          chosen={choice.accounts}
+          start={period.start}
+          end={period.end}
+        />
       )}
-    />
+    </PeriodReading>
   );
 }

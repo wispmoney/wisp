@@ -5,6 +5,7 @@ import {FailedLoad} from '@/components/core/failed-load';
 import {HoldRoom} from '@/components/core/hold-room';
 import {Tabs} from '@/components/core/tabs';
 import {useGetBankBalanceTrend} from '@/features/banking/api/use-get-bank-balance-trend';
+import {LineStarts} from '@/features/banking/components/line-starts';
 import {type LineWords, ReadingLine} from '@/features/banking/components/reading-line';
 import {DELTA, DeltaBone} from '@/features/banking/components/spending-comparison';
 import {TooFewPoints} from '@/features/banking/components/too-few-points';
@@ -109,7 +110,7 @@ export function useBalanceOverTime({
     now,
     runningSince: periodStart?.(today) ?? today,
   });
-  const {currency, days, covered, since, noRateAfter} = readings;
+  const {currency, days, covered, since, started, noRateAfter} = readings;
   const lastWithTotal = noRateAfter && days.find(({date}) => date === noRateAfter.date);
   const readDay = useReadDay(days, lastWithTotal ?? covered ?? null, pickedDay, {picksRest: true});
   const day = readDay.isRead ? days.find(({date}) => date === readDay.day?.date) : undefined;
@@ -254,6 +255,7 @@ export function useBalanceOverTime({
         >
           {whyItStops}
         </HoldRoom>
+        {!onlyAccount && <LineStarts started={trend && started} start={from} end={today} />}
         {!onlyAccount && <TotalNotes scope={trend?.scope} />}
       </>
     ),

@@ -4,6 +4,7 @@ import {type AccountEntry, accountBalance} from '@/features/banking/utils/accoun
 import {
   balancesOf,
   knowsSameAccounts,
+  startedOnLine,
   unknownIn,
   withoutRate,
 } from '@/features/banking/utils/known-accounts';
@@ -135,6 +136,12 @@ export function balanceReadings(
   const first = all.findIndex(({day, hasGap}) => day.known || day.lacksRate || hasGap);
   const points = first < 0 ? [] : all.slice(first);
   const known = points.filter(({day}) => day.known);
+  const started = trend
+    ? startedOnLine(
+        known.map(({accounts}) => accounts),
+        trend.scope,
+      )
+    : [];
   const latest = known.pop();
   const start = known.find(
     ({day, accounts}) => !day.carriedFrom && knowsSameAccounts(accounts, latest!.accounts),
@@ -180,6 +187,7 @@ export function balanceReadings(
     mostToSay: Math.max(Math.abs(now?.cents ?? 0), ...changes),
     covered,
     since: start?.day.date,
+    started,
     noRateAfter,
     atRest,
     on: ({date, through, compared, carriedFrom}: BalanceLineDay): BalanceReading => ({
