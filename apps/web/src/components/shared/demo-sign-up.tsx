@@ -1,10 +1,8 @@
-import type {ComponentProps} from 'react';
-
 import {ButtonLink} from '@/components/core/button';
 import {demoSource} from '@/utils/demo-source';
 
-export const DemoSignUpButton = (props: Pick<ComponentProps<typeof ButtonLink>, 'width'>) => (
-  <ButtonLink to='/signup' search={demoSource()} {...props}>
+export const DemoSignUpButton = () => (
+  <ButtonLink to='/signup' search={demoSource()}>
     Sign up free
   </ButtonLink>
 );
