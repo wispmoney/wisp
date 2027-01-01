@@ -21,6 +21,7 @@ import {
 } from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {mockApi} from '../../utils/api-mocks';
+import {startButton} from '../../utils/demo';
 import {expectNoAmounts, hideAmountsElsewhere} from '../../utils/hidden-amounts';
 import {expectLoaded} from '../../utils/layout';
 import {expectPointers} from '../../utils/mouse-pointer';
@@ -124,6 +125,15 @@ const PAGES: PageScan[] = [
     },
   },
   {route: '/help', visit: withHistory('/help')},
+  {route: '/demo', visit: signedOut('/demo', (page) => [startButton(page)])},
+  {
+    route: '/demo',
+    showing: ' for someone logged in',
+    visit: async (page) => {
+      await signUp(page);
+      return {url: '/demo', ready: [page.getByRole('button', {name: 'Log out and try the demo'})]};
+    },
+  },
   {
     route: '/settings/',
     width: 390,

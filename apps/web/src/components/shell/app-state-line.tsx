@@ -8,6 +8,7 @@ import {isSavedBankData} from '@/features/banking/api/saved-bank-data';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useIsDemo} from '@/hooks/use-current-account';
 import {useLocalDate} from '@/hooks/use-local-date';
+import {cn} from '@/utils/cn';
 import {momentLabel} from '@/utils/day-labels';
 import {lastRefreshOf} from '@/utils/last-refresh';
 
@@ -39,7 +40,7 @@ export function AppStateLine({place, className}: {place: 'bar' | 'strip'; classN
   useLocalDate();
   const time = updatedAt > 0 && momentLabel(updatedAt);
   return (
-    <div className={className}>
+    <div className={cn(className, isDemo && place === 'strip' && 'min-h-7 pt-1.5')}>
       <div role='status'>
         {!isOnline && (
           <StateLine
