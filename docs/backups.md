@@ -78,7 +78,7 @@ Everything written after the snapshot is lost; the `wisp-pre-restore-*.dump` hol
 
 The privacy notice promises that backups are gone within 45 days, and the Storage Box's own snapshots already add about 10 to restic's 30. So each run of `wisp-backup.service` also deletes dumps older than 30 days on the server, from `~/backups/wisp` and `/var/lib/wisp-deploy/pre-deploy-backups`, even when nothing is deployed.
 
-- It deletes only files named `wisp-<date>-<time>.dump` or `wisp-pre-*.dump`. Name a dump made by hand `wisp-pre-<reason>.dump`, with only letters, digits, dots, dashes and underscores. Delete any other copy, such as a `restore.dump`, yourself.
+- It deletes only files named `wisp-<date>-<time>.dump` or `wisp-pre-*.dump`. Name a dump made by hand `wisp-pre-<reason>.dump`. Delete any other copy, such as a `restore.dump`, yourself.
 - It deletes nothing until its own new dump has passed its check.
 - A dump it can't delete doesn't stop the upload, but the run then fails and sends the failure email.
 

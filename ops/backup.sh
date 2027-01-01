@@ -39,9 +39,9 @@ trap cleanup EXIT
 
 delete_expired_dumps() {
     local dir=$1 expired path result=0
-    [[ -e $dir || -L $dir ]] || return 0
+    [[ -e $dir || -L $dir || ! -x ${dir%/*} ]] || return 0
     if [[ -L $dir || ! -d $dir ]] || ! expired=$(find "$dir" -maxdepth 1 -type f -mmin "+$((MAX_AGE_DAYS * 24 * 60))" \
-        -regextype posix-extended -regex '.*/wisp-([0-9]{8}-[0-9]{6}|pre-[A-Za-z0-9._-]+)\.dump'); then
+        -regextype posix-extended -regex '.*/wisp-([0-9]{8}-[0-9]{6}|pre-[^/]+)\.dump'); then
         log "FAIL could not read $dir to delete dumps older than $MAX_AGE_DAYS days"
         return 1
     fi
@@ -103,11 +103,11 @@ archives = [
     and path.is_file()
     and not path.is_symlink()
 ]
-archives.sort(key=lambda path: (path.stat().st_mtime_ns, path.name), reverse=True)
+archives.sort(key=lambda path: path.name, reverse=True)
 with log_path.open('a', encoding='utf-8') as log:
     stamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     for old in archives[keep:]:
-        old.unlink()
+        old.unlink(missing_ok=True)
         log.write(f'{stamp} PRUNED {old}\n')
 PY
 

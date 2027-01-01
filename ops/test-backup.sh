@@ -182,14 +182,16 @@ test_failed_dump_exits_with_an_error_and_uploads_nothing() {
 
 test_regular_backup_deletes_dumps_older_than_30_days_in_both_folders() {
     local dir name
+    local other_files=(restore.dump notes.txt wisp-20260101-063000.dump.bak other-wisp-pre-restore.dump
+        older/wisp-20260101-063000.dump)
     dump_aged 31 "$SB/elsewhere.dump"
     for dir in "$SB/backups" "$SB/deploy-backups"; do
         dump_aged 31 "$dir/wisp-20260101-063000.dump"
         dump_aged 29 "$dir/wisp-20260103-063000.dump"
         dump_aged 31 "$dir/wisp-pre-restore-20260101-070000.dump"
+        dump_aged 31 "$dir/wisp-pre-release 2026-01-01T07:00:00.dump"
         dump_aged 29 "$dir/wisp-pre-restore-20260103-070000.dump"
-        for name in restore.dump notes.txt wisp-20260101-063000.dump.bak other-wisp-pre-restore.dump \
-            older/wisp-20260101-063000.dump; do
+        for name in "${other_files[@]}"; do
             dump_aged 31 "$dir/$name"
         done
         mkdir "$dir/wisp-pre-folder.dump"
@@ -202,8 +204,8 @@ test_regular_backup_deletes_dumps_older_than_30_days_in_both_folders() {
     for dir in "$SB/backups" "$SB/deploy-backups"; do
         expect_deleted "$dir/wisp-20260101-063000.dump"
         expect_deleted "$dir/wisp-pre-restore-20260101-070000.dump"
-        for name in wisp-20260103-063000.dump wisp-pre-restore-20260103-070000.dump restore.dump notes.txt \
-            wisp-20260101-063000.dump.bak other-wisp-pre-restore.dump older/wisp-20260101-063000.dump \
+        expect_deleted "$dir/wisp-pre-release 2026-01-01T07:00:00.dump"
+        for name in "${other_files[@]}" wisp-20260103-063000.dump wisp-pre-restore-20260103-070000.dump \
             wisp-pre-folder.dump wisp-20260101-080000.dump; do
             expect_kept "$dir/$name"
         done
@@ -251,6 +253,16 @@ test_regular_backup_deletes_nothing_through_a_linked_deploy_folder() {
     expect_status 1
     expect_output "FAIL could not read $SB/deploy-backups"
     expect_kept "$SB/elsewhere/wisp-20260101-063000.dump"
+}
+
+test_regular_backup_fails_when_it_cannot_look_for_the_deploy_folder() {
+    trap 'chmod 700 "$SB/closed"' EXIT
+    dump_aged 31 "$SB/closed/deploy-backups/wisp-20260101-063000.dump"
+    chmod 000 "$SB/closed"
+    EXTRA_ENV="MAX_AGE_DAYS=30 DEPLOY_BACKUP_DIR=$SB/closed/deploy-backups" run backup.sh
+    expect_status 1
+    expect_output "FAIL could not read $SB/closed/deploy-backups"
+    expect_event 'restic forget'
 }
 
 test_backup_unit_clears_the_folder_deploys_back_up_into() {
