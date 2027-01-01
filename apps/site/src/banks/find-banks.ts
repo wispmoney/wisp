@@ -204,8 +204,11 @@ const placesStarting = (places: readonly Place[], start: string) =>
 
 function codeBesideBank({banks, places}: FinderList, typed: readonly string[]) {
   const words = withoutBankWords(typed);
+  const codes = new Set(places.map(({code}) => code));
+  const inName = (text: string, word: string) =>
+    codes.has(word) ? `${text} `.includes(` ${word} `) : text.includes(` ${word}`);
   const nameABank = (some: readonly string[]) =>
-    banks.some(({text}) => some.every((word) => text.includes(` ${word}`)));
+    banks.some(({text}) => some.every((word) => inName(text, word)));
   if (nameABank(words)) return undefined;
   return places.find(({code}) => {
     const others = words.filter((word) => word !== code);
