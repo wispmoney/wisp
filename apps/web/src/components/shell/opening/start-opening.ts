@@ -87,6 +87,15 @@ function keepRooms(frame: HTMLElement, page: OpeningKind) {
   }
 }
 
+function keepMonthRoom(frame: HTMLElement) {
+  const inThisYear = (month: string) =>
+    month.replace(/^(\p{L}+) \d{4}$/u, `$1 ${new Date().getFullYear()}`);
+  for (const {dataset} of frame.querySelectorAll<HTMLElement>('[data-month-room] *')) {
+    if (dataset.label) dataset.label = inThisYear(dataset.label);
+    if (dataset.words) dataset.words = inThisYear(dataset.words);
+  }
+}
+
 function placeDays(frame: HTMLElement) {
   const calendar = frame.querySelector<HTMLElement>('[data-days]');
   if (!calendar) return;
@@ -193,6 +202,7 @@ function draw(
 
   try {
     keepRooms(frame, kind);
+    keepMonthRoom(frame);
     root.after(frame);
     placeDays(frame);
     placePills(frame);

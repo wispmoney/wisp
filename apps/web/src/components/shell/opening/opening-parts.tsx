@@ -69,7 +69,7 @@ const {today} = CALENDAR;
 const month = shownPeriod({}, CALENDAR);
 
 export const StepperBones = () => (
-  <div className='flex items-center max-wide:-ml-step-bleed'>
+  <div data-month-room className='flex items-center max-wide:-ml-step-bleed'>
     <IconButton data-part='previous' label='Previous' icon={<ChevronLeft />} variant='step' />
     <Button variant='period' trailingIcon={<ChevronDown />}>
       <span className='max-wide:hidden'>
