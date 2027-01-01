@@ -36,6 +36,7 @@ const ONE_OF_EACH_KIND = [
   MISSING,
   '/guides',
   '/guides/any',
+  '/guides/bank-sync',
   '/guides/ing-nl',
 ];
 

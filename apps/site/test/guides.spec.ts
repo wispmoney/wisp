@@ -1,6 +1,7 @@
 import {type APIRequestContext, type Page, expect, test} from '@playwright/test';
 import {FIND_EXPORT_STEPS, OFFERED_BANKS, bankShortName} from '@wisp/contracts';
 
+import type {FinderBank} from '../src/banks/finder-banks';
 import syncList from '../src/banks/sync-list.json' with {type: 'json'};
 import {countVisits} from './count-visits';
 
@@ -59,7 +60,7 @@ test('every tested bank is on the page, and a search finds the others with how e
     await expect(row('ING')).toContainText('Germany · Statement files');
     await search.fill(`${SYNC_ONLY} netherlands`);
     await expect(row(SYNC_ONLY).first()).toContainText(`Netherlands · ${BOTH}`);
-    await expect(row(SYNC_ONLY).first()).toHaveAttribute('href', '/guides/any#bank-sync');
+    await expect(row(SYNC_ONLY).first()).toHaveAttribute('href', '/guides/bank-sync');
     for (const asked of ['Sweden', 'sverige', 'SE']) {
       await search.fill(asked);
       await expect(rows.first(), asked).toContainText('Handelsbanken');
@@ -158,12 +159,7 @@ test('every tested bank has a guide with its own title and all its steps, and no
   request,
 }, {project}) => {
   const showsSync = await readsSyncList(request);
-  const published = (await (await request.get('/guides/banks.json')).json()) as {
-    name: string;
-    country: string | null;
-    guide?: string;
-    listed?: string[];
-  }[];
+  const published = (await (await request.get('/guides/banks.json')).json()) as FinderBank[];
   const withSync = new Set(published.flatMap(({guide, listed}) => (guide && listed ? guide : [])));
   const titles = new Set<string>();
   for (const bank of TESTED) {
@@ -205,23 +201,27 @@ test('every tested bank has a guide with its own title and all its steps, and no
   expect(published.filter(({country}) => country === 'GB')).toEqual([]);
   const sitemap = await (await request.get('/sitemap-0.xml')).text();
   const listed = [...sitemap.matchAll(/\/guides\/([\w-]{3,})</g)].map(([, id]) => id!);
-  expect(listed.filter((id) => id !== 'any').toSorted()).toEqual([...guides].toSorted());
+  expect(listed.filter((id) => !['any', 'bank-sync'].includes(id)).toSorted()).toEqual(
+    [...guides].toSorted(),
+  );
 });
 
-test('the page for any bank shows bank sync only to who came for a bank that has it', async ({
+test('a bank without a guide gets the steps for any bank, with bank sync when it has it', async ({
   page,
   request,
 }) => {
   const showsSync = await readsSyncList(request);
   await countVisits(page);
-  const sync = page.getByRole('heading', {name: 'With bank sync'});
-  const files = page.getByRole('heading', {name: 'With a statement file'});
-  await page.goto('/guides/any');
-  await expect(files).toBeVisible();
-  await expect(sync).toBeVisible({visible: !showsSync});
-  await page.goto('/guides/any#bank-sync');
-  await expect(sync).toBeVisible();
-  await expect(files).toBeVisible();
+  for (const [path, hasSync] of [
+    ['/guides/any', !showsSync],
+    ['/guides/bank-sync', true],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', {name: 'With a statement file'})).toBeVisible();
+    await expect(page.getByRole('heading', {name: 'With bank sync'})).toBeVisible({
+      visible: hasSync,
+    });
+  }
 });
 
 test('sign-up from a guide says it came from a guide, or from where the visitor came', async ({

@@ -35,7 +35,7 @@ const answerSchema = z.array(
 
 const pageSchema = z.object({
   data: z.array(z.unknown()),
-  meta: z.object({last_page: z.int().min(1), total: z.int().min(1)}),
+  meta: z.object({current_page: z.int(), last_page: z.int().min(1), total: z.int().min(1)}),
 });
 
 export async function readInstitutions(address: string, token: string): Promise<unknown[]> {
@@ -54,6 +54,8 @@ export async function readInstitutions(address: string, token: string): Promise<
     if (!parsed.success)
       throw new Error(`Page ${page} has another shape: ${z.prettifyError(parsed.error)}`);
     const {data, meta} = parsed.data;
+    if (meta.current_page !== page)
+      throw new Error(`Asked Synci for page ${page} and got page ${meta.current_page}.`);
     all.push(...data);
     last = meta.last_page;
     if (page === last && all.length !== meta.total)

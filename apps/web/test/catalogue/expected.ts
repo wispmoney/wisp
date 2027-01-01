@@ -3768,6 +3768,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: 'label',
       both: {height: 46, borderRadius: '16px'},
       wide: {height: 54, borderRadius: '12px'},
+      ...paint('backgroundColor', PAPER),
     },
     {
       sample: 'search-none',

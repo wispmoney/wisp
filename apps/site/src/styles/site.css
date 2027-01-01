@@ -220,19 +220,8 @@
   }
 }
 
-@utility site-with-sync {
-  scroll-margin-top: 100vh;
-  &:not(:target) {
-    display: none;
-  }
-}
-
 @utility site-unlisted {
   :has([data-no-bank]) + & {
     display: none;
   }
-}
-
-@utility site-search {
-  --color-surface: var(--color-paper);
 }

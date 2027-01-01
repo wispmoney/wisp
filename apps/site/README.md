@@ -42,7 +42,7 @@ Add it to `src/pages` with one of the layouts in `src/layouts`: `reading.astro` 
 
 Every guide is made from `OFFERED_BANKS` in `packages/contracts/src/banks.ts`, the banks the app offers: a verified bank gets a page, the others don't. Correct a step there, never here. `exportSteps.unconfirmed` shows the general steps for any bank instead of the bank's own, with the line that the names in its menu may differ, and `memberNames` gives the banks of a group the group's guide.
 
-Each bank can be added with bank sync, statement files or both, and its page shows each way it has. The site describes bank sync as it will work: `BANK_SYNC_LIVE` changes only the Plus button. A bank without a guide opens `/guides/any`, whose address ends in `#bank-sync` when the bank has bank sync.
+Each bank can be added with bank sync, statement files or both, and its page shows each way it has. The site describes bank sync as it will work: `BANK_SYNC_LIVE` changes only the Plus button. A bank without a guide opens `/guides/bank-sync` when it has bank sync, and `/guides/any` when it doesn't.
 
 Which banks have bank sync comes from `src/banks/sync-list.json`: bank names by country code, and the folder that holds their logos. **The list in the repository is invented** (`scripts/invent-sync-list.ts`), and the site must not go live on it. The real one is the list of the provider that bank sync will run on:
 

@@ -31,7 +31,7 @@ export type BankFinderProps = {
 
 export function BankFinder({tested, countries, showsSync}: BankFinderProps) {
   const root = useRef<HTMLDivElement>(null);
-  const results = useRef<HTMLUListElement>(null);
+  const firstNew = useRef<HTMLAnchorElement>(null);
   const {banks, failure} = useBankList();
   const [query, setQuery] = useState('');
   const [room, setRoom] = useState(AT_ONCE);
@@ -64,7 +64,7 @@ export function BankFinder({tested, countries, showsSync}: BankFinderProps) {
   };
   const showMore = () => {
     flushSync(() => setRoom(room + AT_ONCE));
-    results.current!.children[room]!.querySelector('a')!.focus();
+    firstNew.current?.focus();
   };
   const count = () => {
     if (!searched) return '';
@@ -76,17 +76,15 @@ export function BankFinder({tested, countries, showsSync}: BankFinderProps) {
 
   return (
     <div ref={root} id='finder' className='reading-own mt-8 font-text'>
-      <div className='site-search'>
-        <SearchField
-          size='large'
-          label='Bank or country'
-          text={query}
-          maxLength={LONGEST_NAME}
-          autoComplete='off'
-          onChange={({currentTarget}) => search(currentTarget.value)}
-          onClear={() => search('')}
-        />
-      </div>
+      <SearchField
+        size='large'
+        label='Bank or country'
+        text={query}
+        maxLength={LONGEST_NAME}
+        autoComplete='off'
+        onChange={({currentTarget}) => search(currentTarget.value)}
+        onClear={() => search('')}
+      />
       <p role='status' className='sr-only'>
         {count()}
       </p>
@@ -129,13 +127,14 @@ export function BankFinder({tested, countries, showsSync}: BankFinderProps) {
         </div>
       )}
       {found && found.length > 0 && (
-        <ul ref={results} className='mt-4'>
-          {found.slice(0, room).map(({bank, isListed}) => (
+        <ul className='mt-4'>
+          {found.slice(0, room).map(({bank, isListed}, index) => (
             <BankLink
               key={`${bank.country} ${bank.name}`}
               bank={bank}
               place={placeOf(bank.country)}
               hasSync={isListed}
+              linkRef={index === room - AT_ONCE ? firstNew : undefined}
               showsSync={showsSync}
             />
           ))}
