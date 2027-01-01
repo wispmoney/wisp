@@ -141,8 +141,9 @@ const SECTIONS: DocumentSection[] = [
             your bank gives it, and the bank&apos;s name and country. It also sends some of your
             other transactions: ones at the same merchant, and ones with the same person or
             business, whether the money came in or went out. They go with their date, amount,
-            currency and category, and some with their text. For the same merchant, Wisp adds how
-            many transactions you put in each category yourself.
+            currency and category. Some also go with their text and whether you or the AI chose the
+            category. For the same merchant, Wisp adds how many transactions you put in each
+            category yourself.
           </li>
           <li>
             If another merchant has a similar name, categorizing sends that name and how many
