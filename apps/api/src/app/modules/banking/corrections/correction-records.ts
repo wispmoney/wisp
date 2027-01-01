@@ -1,6 +1,7 @@
 import {
 	BANK_TRANSACTION_UNDO_WINDOW_MS,
 	type BankTransactionCategory,
+	type BankTransactionFollowUpsLeft,
 	type BankTransactionUndoReference,
 } from '@wisp/contracts';
 import {type EntityManager, IsNull} from 'typeorm';
@@ -35,7 +36,9 @@ export function canBeUndone({restored, replacedAt, createdAt}: CorrectionUndo, n
 
 export type CorrectionSave = {id: string; hash: string};
 
-export type SavedCorrection = {updated: number} & BankTransactionUndoReference;
+export type SavedCorrection = {updated: number} & BankTransactionFollowUpsLeft & BankTransactionUndoReference;
+
+export const followUpsLeft = (leftAsIs: number): BankTransactionFollowUpsLeft => (leftAsIs > 0 ? {leftAsIs} : {});
 
 export function undoReference({id, createdAt}: Pick<CorrectionUndo, 'id' | 'createdAt'>) {
 	return {undoId: id, undoableUntil: undoWindowEnd(createdAt).toISOString()};
@@ -94,12 +97,16 @@ export async function recordCorrection(
 	ownerId: Account['id'],
 	correction: Correction,
 	rows: ReadonlyArray<CorrectedRow | CorrectedCategoryRow>,
-	{changesFollow = false, save}: {changesFollow?: boolean; save?: CorrectionSave} = {},
+	{
+		changesFollow = false,
+		leftAsIs = 0,
+		save,
+	}: {changesFollow?: boolean; leftAsIs?: number; save?: CorrectionSave} = {},
 ): Promise<SavedCorrection> {
-	const saved = {saveId: save?.id, saveHash: save?.hash};
+	const saved = {saveId: save?.id, saveHash: save?.hash, leftAsIs};
 	if (rows.length === 0 && !changesFollow) {
 		if (save) await manager.getRepository(CorrectionUndo).insert({accountId: ownerId, restored: 0, ...saved});
-		return {updated: 0};
+		return {updated: 0, ...followUpsLeft(leftAsIs)};
 	}
 	await deleteRecordedRows(manager, ownerId);
 	await manager
@@ -110,7 +117,7 @@ export async function recordCorrection(
 		.insert({accountId: ownerId, correction, ...saved});
 	const [recorded] = generatedMaps as Array<Pick<CorrectionUndo, 'id' | 'createdAt'>>;
 	const updated = await addCorrectedRows(manager, ownerId, recorded.id, rows);
-	return {updated, ...undoReference(recorded)};
+	return {updated, ...followUpsLeft(leftAsIs), ...undoReference(recorded)};
 }
 
 export async function addCorrectedRows(
@@ -139,6 +146,15 @@ export async function addCorrectedRows(
 		.setParameters({added: added.length})
 		.execute();
 	return added.length;
+}
+
+export async function recordFollowUpsLeft(
+	manager: EntityManager,
+	ownerId: Account['id'],
+	undoId: CorrectionUndo['id'],
+	leftAsIs: number,
+): Promise<void> {
+	await manager.getRepository(CorrectionUndo).update({id: undoId, accountId: ownerId}, {leftAsIs});
 }
 
 export async function findCorrection(

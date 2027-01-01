@@ -4,6 +4,7 @@ import {getApp} from '../../setup/e2e.setup';
 import {createOwner} from '../../utils/owner';
 
 const MIGRATION_NAME = 'AddSignUpLimits20261202120000';
+const LATER_MIGRATION_NAME = 'AddDemoAccounts20261231100000';
 const TABLES = ['accounts', 'operator_settings', 'sign_up_days'];
 
 async function schemaOf(runner: QueryRunner) {
@@ -34,6 +35,7 @@ describe('AddSignUpLimits migration', () => {
 		const runner = ds.createQueryRunner();
 		await runner.startTransaction();
 		try {
+			await ds.migrations.find(({name}) => name === LATER_MIGRATION_NAME)!.down(runner);
 			const synchronized = await schemaOf(runner);
 			const state = async (id: string): Promise<Record<string, unknown>> =>
 				(await runner.query('SELECT to_jsonb(a) AS state FROM accounts a WHERE a."id" = $1', [id]))[0].state;

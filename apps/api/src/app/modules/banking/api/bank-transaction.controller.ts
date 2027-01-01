@@ -294,7 +294,7 @@ export class BankTransactionController {
 			account.id,
 			toBulkSelection(dto),
 			dto.category,
-			dto.scope,
+			dto.followUps,
 			correctionSave('bulk-category', dto),
 		);
 	}
@@ -373,7 +373,7 @@ export class BankTransactionController {
 			account.id,
 			id,
 			dto.category,
-			dto.applyToTransactionIds,
+			dto.followUps,
 			correctionSave('category', {...dto, id}),
 		);
 	}

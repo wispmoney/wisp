@@ -26,7 +26,7 @@ export const useLogIn = ({redirectTo, onAccepted}: LogInOptions) => {
       const returnAddress = returnAddressOf(account.id);
       signIn(account);
 
-      if (!account.isEmailVerified) {
+      if (!account.isEmailVerified && account.email) {
         rememberSignUpPassword(account.email, password);
         return navigate({to: '/verify-email', search: {email: account.email}, replace: true});
       }

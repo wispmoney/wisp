@@ -55,9 +55,8 @@ const partsOf = ({transactionIds, saveId, category}: CorrectionAttempt<Filing>) 
       return {
         transactionIds: transactionIds.slice(from, from + BANK_TRANSACTION_BULK_MAX_IDS),
         category,
-        scope: 'SELECTED' as const,
         saveId: saveIdOf(saveId, part),
-      };
+      } satisfies BankTransactionBulkCategoryUpdate;
     },
   );
 

@@ -29,19 +29,22 @@ function pending(
   const {selection, selected, step, category, tag, leaveOut} = draft;
   const count = transactionCount(selected);
   const picked = preview?.selected ?? selected;
-  const similar = similarToChange(draft, preview).length;
+  const similar = similarToChange(draft, preview);
   switch (step) {
     case 'category':
       return null;
     case 'review':
       return {
-        label: `Update ${transactionCount(picked + similar)}`,
+        label: `Update ${transactionCount(picked + similar.length)}`,
         edit: {
           kind: 'category',
           selection,
           selected: picked,
           category: category!,
-          scope: similar > 0 ? 'ALL' : 'SELECTED',
+          followUps: similar.map(({id, appliedCategory}) => ({
+            transactionId: id,
+            category: appliedCategory,
+          })),
         },
       };
     case 'tags':

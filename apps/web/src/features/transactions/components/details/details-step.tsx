@@ -59,9 +59,9 @@ import {
   detailsMessage,
   inTotalsLabel,
   isMovement,
-  messageText,
   movementLabel,
   saysMoreInTotals,
+  spokenMessage,
 } from '../../utils/details';
 import {DetailsBones} from './details-bones';
 import {PaymentsAround} from './payments-around';
@@ -158,7 +158,7 @@ export function DetailsStep({
   return (
     <>
       <p role='status' className='sr-only'>
-        {message && !undoing ? messageText(message) : announced}
+        {message && !undoing ? spokenMessage(message) : announced}
       </p>
       {message && (
         <PinnedMessage

@@ -10,10 +10,13 @@ const CONTROL_LABELS: Record<OperatorControl, string> = {
   support_banner: 'Support banner',
   sign_up_daily_limit: 'Daily sign-up limit',
   not_counted: 'Not counted',
+  demo_open: 'Demo',
+  demo_limit: 'Demos at once',
 };
 
 function changeValue({control, value}: OperatorChange) {
   if (control === 'not_counted') return value === 'set' ? 'Left out' : 'Counted again';
+  if (control === 'demo_open') return value === 'open' ? 'Opened' : 'Closed';
   if (control === 'support_banner' && value === '') return 'Removed';
   return value;
 }

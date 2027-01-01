@@ -8,7 +8,10 @@ export type Account = {
 	id: string;
 	/** Always empty: an app opened before names were removed fails without it. */
 	name?: '';
-	email: string;
+	/** Null only for a demo. */
+	email: string | null;
+	/** Whether this is a demo: a throwaway account that is deleted an hour after its last use. */
+	isDemo: boolean;
 	isEmailVerified: boolean;
 	/** The reporting currency (`GET /reporting-currency`); null until one is set. */
 	baseCurrency: string | null;

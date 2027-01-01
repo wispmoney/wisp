@@ -99,7 +99,7 @@ export function useVerifyEmail({email = '', linkCode, asksOtherTab}: SignUpConfi
   const stayBehind = async (code: string) => {
     if (linkCode && linkCode !== code) {
       const account = await readLogin();
-      if (!account || normalizeEmail(account.email) !== normalizeEmail(email)) return;
+      if (!account?.email || normalizeEmail(account.email) !== normalizeEmail(email)) return;
     }
     setOtherTabGoesOn(true);
     void learnLogin();
@@ -137,7 +137,8 @@ export function useVerifyEmail({email = '', linkCode, asksOtherTab}: SignUpConfi
 
   const foundConfirmed =
     openedSignedOut &&
-    !!currentAccount?.isEmailVerified &&
+    !!currentAccount?.email &&
+    currentAccount.isEmailVerified &&
     normalizeEmail(currentAccount.email) === normalizeEmail(email);
 
   return {

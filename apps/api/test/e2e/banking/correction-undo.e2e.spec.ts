@@ -18,6 +18,7 @@ import {
 	recordedCorrection,
 	undoPath,
 } from '../../utils/correction-undo-utils';
+import {followUps, previewedBulkFollowUps} from '../../utils/follow-ups';
 import {listenOnLoopback} from '../../utils/http-server';
 import {runJob} from '../../utils/job-utils';
 import {deleteStoredRow, storeNamedRows} from '../../utils/named-rows';
@@ -51,7 +52,7 @@ describe('Undo a category correction', () => {
 
 		const saved = await agent
 			.patch(`/bank-transactions/${ids.corrected}/category`)
-			.send({category: 'TRAVEL', applyToTransactionIds: [ids.follower, ids.uncategorized]})
+			.send({category: 'TRAVEL', followUps: followUps('TRAVEL', ids.follower, ids.uncategorized)})
 			.expect(200);
 
 		await agent.post(undoPath(saved.body.undoId)).expect(200, {restored: 3, skipped: 0});
@@ -80,9 +81,10 @@ describe('Undo a category correction', () => {
 		});
 		const before = await stored();
 
+		const request = {filter: {date: {from: '2026-09-01', to: '2026-09-30'}}, category: 'TRAVEL' as const};
 		const saved = await agent
 			.patch('/bank-transactions/bulk-category')
-			.send({filter: {date: {from: '2026-09-01', to: '2026-09-30'}}, category: 'TRAVEL', scope: 'ALL'})
+			.send({...request, followUps: await previewedBulkFollowUps(agent, request)})
 			.expect(200);
 
 		await waitFor(
@@ -103,7 +105,7 @@ describe('Undo a category correction', () => {
 		});
 		const saved = await agent
 			.patch('/bank-transactions/bulk-category')
-			.send({transactionIds: Object.values(ids), category: 'TRAVEL', scope: 'SELECTED'})
+			.send({transactionIds: Object.values(ids), category: 'TRAVEL'})
 			.expect(200);
 		await storeBankData(agent, {
 			accounts: [{iban: SAVINGS_IBAN, transactions: [bankRow('2026-09-09', '11.00')]}],
@@ -118,33 +120,36 @@ describe('Undo a category correction', () => {
 	});
 
 	it.each([
-		{how: 'applied to', category: 'TRAVEL'},
-		{how: 'sent back to the model', category: 'NEEDS_REVIEW'},
-	])('leaves a row the category was $how alone once it carries a choice moved there since', async ({category}) => {
-		const {agent, ids, read} = await model.seed({
-			corrected: chosenRow('2026-09-10', '-10.00', 'HEALTH'),
-			follower: followingRow('2026-09-09', '-11.00', 'HEALTH'),
-		});
-		const saved = await agent
-			.patch(`/bank-transactions/${ids.corrected}/category`)
-			.send({category, applyToTransactionIds: [ids.follower]})
-			.expect(200);
+		{how: 'applied to', category: 'TRAVEL' as const, previewed: 'TRAVEL' as const},
+		{how: 'sent back to the model', category: 'NEEDS_REVIEW' as const, previewed: null},
+	])(
+		'leaves a row the category was $how alone once it carries a choice moved there since',
+		async ({category, previewed}) => {
+			const {agent, ids, read} = await model.seed({
+				corrected: chosenRow('2026-09-10', '-10.00', 'HEALTH'),
+				follower: followingRow('2026-09-09', '-11.00', 'HEALTH'),
+			});
+			const saved = await agent
+				.patch(`/bank-transactions/${ids.corrected}/category`)
+				.send({category, followUps: followUps(previewed, ids.follower)})
+				.expect(200);
 
-		await waitFor(
-			() => read('follower'),
-			(row) => row.categoryStatus === 'COMPLETED',
-		);
-		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": a sync that replaces a row moves its choice this way, and no route can give the same row one without editing it.
-		await bankingRepositories().transactionRows.update(ids.follower, {
-			category: 'GIFTS_AND_DONATIONS',
-			categorySource: 'MANUAL',
-		});
+			await waitFor(
+				() => read('follower'),
+				(row) => row.categoryStatus === 'COMPLETED',
+			);
+			// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": a sync that replaces a row moves its choice this way, and no route can give the same row one without editing it.
+			await bankingRepositories().transactionRows.update(ids.follower, {
+				category: 'GIFTS_AND_DONATIONS',
+				categorySource: 'MANUAL',
+			});
 
-		await agent.post(undoPath(saved.body.undoId)).expect(200, {restored: 1, skipped: 1});
+			await agent.post(undoPath(saved.body.undoId)).expect(200, {restored: 1, skipped: 1});
 
-		expect(await read('corrected')).toMatchObject({category: 'HEALTH', categorySource: 'MANUAL'});
-		expect(await read('follower')).toMatchObject({category: 'GIFTS_AND_DONATIONS', categorySource: 'MANUAL'});
-	});
+			expect(await read('corrected')).toMatchObject({category: 'HEALTH', categorySource: 'MANUAL'});
+			expect(await read('follower')).toMatchObject({category: 'GIFTS_AND_DONATIONS', categorySource: 'MANUAL'});
+		},
+	);
 
 	it('writes no row when the same category is saved again, and counts none as changed', async () => {
 		const {agent, ids, stored} = await model.seed({
@@ -163,7 +168,7 @@ describe('Undo a category correction', () => {
 		expect(one.body).not.toHaveProperty('undoId');
 		await agent
 			.patch('/bank-transactions/bulk-category')
-			.send({transactionIds: [ids.chosen], category: 'HEALTH', scope: 'ALL'})
+			.send({transactionIds: [ids.chosen], category: 'HEALTH', followUps: followUps(null, ids.waiting)})
 			.expect(200, {updated: 0});
 
 		await answer.calling;

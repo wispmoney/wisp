@@ -55,7 +55,7 @@ function EmailChange() {
   const pendingEmail = useQuery(pendingEmailQuery);
   const failure = useHeldFailure(pendingEmail);
   return (
-    currentAccount && (
+    currentAccount?.email && (
       <EmailChangeForm
         currentEmail={currentAccount.email}
         waitingEmail={pendingEmail.data?.email}

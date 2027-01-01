@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import {settleAll} from '@core/async/settle-all';
 import {ConfigurationService} from '@core/config/config.service';
 import {createWebUrl} from '@core/config/web-url';
+import {emailOf, passwordOf} from '@core/demo/demo-locks';
 import {EmailService} from '@core/email/email.service';
 import {authError} from '@core/errors/wisp.error';
 import {REDIS} from '@core/redis/redis.constants';
@@ -51,22 +52,22 @@ export class PasswordResetService {
 		this.EXPIRATION_MS = ms(this.configService.get('PASSWORD_RESET_EXPIRATION') as ms.StringValue);
 	}
 
-	async requestPasswordReset(email: Account['email']): Promise<void> {
+	async requestPasswordReset(email: string): Promise<void> {
 		await this.emailLimits.takePasswordReset(email);
 		this.afterAnswer.run('a password reset link', () => this.sendResetLink(email));
 	}
 
-	private async sendResetLink(email: Account['email']): Promise<void> {
+	private async sendResetLink(email: string): Promise<void> {
 		const account = await this.accountService.findByEmail(email);
 		if (!account) return;
 
 		const token = await this._createToken(account);
-		const resetUrl = this._createUrl(account.email, token);
+		const resetUrl = this._createUrl(emailOf(account), token);
 		const expiration = ms(this.EXPIRATION_MS, {long: true});
 
 		await this.emailService.send(
 			{
-				to: account.email,
+				to: emailOf(account),
 				subject: 'Reset your Wisp password',
 				template: 'reset-password',
 				context: {resetUrl, expiration},
@@ -75,7 +76,7 @@ export class PasswordResetService {
 		);
 	}
 
-	async resetPassword(password: Account['password'], token: string, userAgent: string | undefined): Promise<void> {
+	async resetPassword(password: string, token: string, userAgent: string | undefined): Promise<void> {
 		const tokenKey = passwordResetTokenKey(this.REDIS_KEY, hashSecret(token));
 		const stored = await this.redisClient.get(tokenKey);
 		const [accountId, credentialsMark] = stored?.split(':') ?? [];
@@ -83,7 +84,7 @@ export class PasswordResetService {
 
 		const account = await this.accountService.findById(accountId);
 		if (credentialsMark !== markOf(account)) throw resetError('invalid_token');
-		if (await this.accountService.isPasswordValid(account.password, password)) {
+		if (await this.accountService.isPasswordValid(passwordOf(account), password)) {
 			throw resetError('password_unchanged');
 		}
 		const hash = await this.accountService.hashPassword(password);
@@ -94,7 +95,7 @@ export class PasswordResetService {
 		await settleAll([
 			this.sessionService.revokeAllCredentials(accountId, null),
 			this.revokeForAccount(accountId),
-			this.logInTries.clear(account.email),
+			this.logInTries.clear(emailOf(account)),
 			this.securityEmailService.passwordChanged(account, userAgent),
 		]);
 	}
@@ -126,7 +127,7 @@ export class PasswordResetService {
 		return token;
 	}
 
-	private _createUrl(email: Account['email'], token: string) {
+	private _createUrl(email: string, token: string) {
 		return createWebUrl('/reset-password', this.WEB_BASE_URL, {email, token});
 	}
 }

@@ -7,6 +7,7 @@ import {EntityManager, QueryFailedError, Repository} from 'typeorm';
 import {ConfigurationService} from '@core/config/config.service';
 import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
 import {transactionWithDeadlockRetry} from '@core/database/transaction-with-deadlock-retry';
+import {emailOf, passwordOf} from '@core/demo/demo-locks';
 import {authError} from '@core/errors/wisp.error';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {ownedBankAccountSql} from '@modules/banking/owned-rows-sql';
@@ -57,11 +58,11 @@ export class AccountService {
 		return this.accountRepository.manager.transaction((manager) => withAccountLock(manager, id, action));
 	}
 
-	async findByEmail(email: Account['email']) {
+	async findByEmail(email: string) {
 		return await this.accountRepository.findOneBy({email});
 	}
 
-	async replaceUnconfirmedPassword(id: Account['id'], password: Account['password']): Promise<boolean> {
+	async replaceUnconfirmedPassword(id: Account['id'], password: string): Promise<boolean> {
 		const result = await this.accountRepository.update(
 			{id, isEmailVerified: false},
 			{password, passwordChangedAt: new Date()},
@@ -69,15 +70,15 @@ export class AccountService {
 		return result.affected === 1;
 	}
 
-	async replacePassword({id, email, password}: Account, newPassword: Account['password']): Promise<boolean> {
+	async replacePassword(account: Account, newPassword: string): Promise<boolean> {
 		const result = await this.accountRepository.update(
-			{id, email, password},
+			{id: account.id, email: emailOf(account), password: passwordOf(account)},
 			{password: newPassword, passwordChangedAt: new Date()},
 		);
 		return result.affected === 1;
 	}
 
-	async confirmEmail(id: Account['id'], checkedPassword: Account['password']): Promise<boolean> {
+	async confirmEmail(id: Account['id'], checkedPassword: string): Promise<boolean> {
 		const result = await this.accountRepository.update(
 			{id, password: checkedPassword, isEmailVerified: false},
 			{isEmailVerified: true},
@@ -85,19 +86,19 @@ export class AccountService {
 		return result.affected === 1;
 	}
 
-	emailExists(email: Account['email'], repository: Repository<Account>): Promise<boolean> {
+	emailExists(email: string, repository: Repository<Account>): Promise<boolean> {
 		return repository.existsBy({email});
 	}
 
-	hashPassword(password: string): Promise<Account['password']> {
+	hashPassword(password: string): Promise<string> {
 		return argon2.hash(password);
 	}
 
-	isPasswordValid(hash: Account['password'], password: Account['password']): Promise<boolean> {
+	isPasswordValid(hash: string, password: string): Promise<boolean> {
 		return argon2.verify(hash, password);
 	}
 
-	async verifyPassword(hash: Account['password'], password: Account['password']) {
+	async verifyPassword(hash: string, password: string) {
 		if (!(await this.isPasswordValid(hash, password))) {
 			throw authError(401, INVALID_PASSWORD_CODE);
 		}

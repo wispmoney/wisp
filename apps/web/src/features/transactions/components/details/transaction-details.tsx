@@ -1,6 +1,7 @@
 import type {
   BankTransaction,
   BankTransactionCategory,
+  BankTransactionCategoryFollowUp,
   RecurringSeriesDirection,
 } from '@wisp/contracts';
 import {type ReactNode, useEffect, useRef, useState} from 'react';
@@ -56,7 +57,7 @@ const PLACES: Record<Step, number> = {
 
 export type Draft = {
   category: BankTransactionCategory | null;
-  ticked: string[];
+  ticked: BankTransactionCategoryFollowUp[];
   note: string | null;
   tags: string[] | null;
   sent: Partial<Record<DraftKind, 'sent' | 'failed' | 'changed'>>;
@@ -114,6 +115,11 @@ export function TransactionSteps({
   const {transaction, ...reading} = useGetBankTransaction(transactionId);
   const unavailable = useHeldFailure({...reading, data: transaction});
   const impact = useCategoryImpact(transactionId, step === 'review' ? draft.category : null);
+  const ticked = draft.ticked.filter(
+    ({transactionId, category}) =>
+      category === impact.data?.category &&
+      impact.data.transactions.some(({id}) => id === transactionId),
+  );
   const change = (next: DraftChange) =>
     setDraft((current) => ({...current, ...(typeof next === 'function' ? next(current) : next)}));
   const back = (to: Step) => {
@@ -204,12 +210,15 @@ export function TransactionSteps({
     if (step === 'review' && (impact.data || impact.isPaused))
       return (
         <UpdateButton
-          count={1 + draft.ticked.length}
+          count={1 + ticked.length}
           phase={correction.phase}
           onUpdate={() =>
             void finishCorrection(
               transaction,
-              correction.save({category: draft.category!, applyToTransactionIds: draft.ticked}),
+              correction.save({
+                category: draft.category!,
+                followUps: ticked,
+              }),
             )
           }
           onCheck={() => void finishCorrection(transaction, correction.check())}
@@ -260,9 +269,16 @@ export function TransactionSteps({
             transaction={transaction}
             category={draft.category!}
             impact={impact}
-            ticked={draft.ticked}
+            ticked={ticked.map(({transactionId}) => transactionId)}
             phase={correction.phase}
-            onTick={(ticked) => change({ticked})}
+            onTick={(ids) =>
+              change({
+                ticked: ids.map((id) => ({
+                  transactionId: id,
+                  category: impact.data?.category ?? null,
+                })),
+              })
+            }
           />
         );
       case 'note':

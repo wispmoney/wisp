@@ -1,6 +1,7 @@
 import {OTHER_BANK_ID} from '@wisp/contracts';
 
 import {camt053} from '../../fixtures/statement-file.fixture';
+import {followUps} from '../../utils/follow-ups';
 
 export type SeededOwner = {
 	accountId: string;
@@ -94,6 +95,7 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 	{route: 'get /health', request: () => ({path: '/health'}), status: 200},
 	{route: 'get /support-banner', request: () => ({path: '/support-banner'}), status: 200},
 	{route: 'get /error-tracking', request: () => ({path: '/error-tracking'}), status: 200},
+	{route: 'post /demo', request: () => ({path: '/demo', body: {}}), status: 200},
 	{route: 'get /accounts/me', request: () => ({path: '/accounts/me'}), status: 200},
 	{route: 'get /accounts/me/ai-allowance', request: () => ({path: '/accounts/me/ai-allowance'}), status: 200},
 	{
@@ -373,7 +375,7 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		route: 'patch /bank-transactions/:id/category',
 		request: (a, b) => ({
 			path: `/bank-transactions/${b.transactionId}/category`,
-			body: {category: 'TRAVEL', applyToTransactionIds: [a.transactionId]},
+			body: {category: 'TRAVEL', followUps: followUps('TRAVEL', a.transactionId)},
 		}),
 		status: 200,
 	},
@@ -402,7 +404,7 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		route: 'patch /bank-transactions/bulk-category',
 		request: (a) => ({
 			path: '/bank-transactions/bulk-category',
-			body: {transactionIds: [a.transactionId], category: 'TRAVEL', scope: 'SELECTED'},
+			body: {transactionIds: [a.transactionId], category: 'TRAVEL'},
 		}),
 		status: 404,
 	},

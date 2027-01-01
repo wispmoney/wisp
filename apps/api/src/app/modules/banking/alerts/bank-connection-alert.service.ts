@@ -6,6 +6,7 @@ import {DataSource, EntityManager, QueryDeepPartialEntity} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {createWebUrl} from '@core/config/web-url';
+import {emailOf} from '@core/demo/demo-locks';
 import {EmailService} from '@core/email/email.service';
 import {safeErrorName} from '@core/errors/safe-error-name';
 import {bootstrapJobScheduler} from '@core/queue/job-scheduler';
@@ -181,7 +182,7 @@ export class BankConnectionAlertService implements OnModuleInit {
 		const isSyncAlert = alert === BANK_CONNECTION_ALERTS.SYNC_BROKEN;
 		const subject = EMAIL_SUBJECTS[alert](bankName);
 		return {
-			to: account.email,
+			to: emailOf(account),
 			subject,
 			template: isSyncAlert ? 'bank-sync-broken' : 'bank-consent-expiring',
 			context: {

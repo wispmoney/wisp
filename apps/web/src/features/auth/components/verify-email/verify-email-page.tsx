@@ -47,7 +47,7 @@ export function VerifyEmailPage({search, asksOtherTab}: VerifyEmailPageProps) {
   const {mutate: resendVerificationEmail, isPending: isResending} = useResendVerificationEmail();
   const navigate = useNavigate();
 
-  const email = search.email ?? currentAccount?.email;
+  const email = search.email ?? currentAccount?.email ?? undefined;
   const linkCode = search.code ? String(search.code) : undefined;
   const confirmation = useVerifyEmail({email, linkCode, asksOtherTab});
   useContinueWhenVerifiedElsewhere(isAuthenticated && confirmation.canBeConfirmedElsewhere);

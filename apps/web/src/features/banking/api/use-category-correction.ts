@@ -54,8 +54,8 @@ export type RefreshState = 'idle' | 'refreshing' | 'retrying' | 'failed';
 type CorrectionUndo = UndoReference & {ids: BankTransaction['id'][]};
 export type UndoState =
   | {kind: 'none'}
-  | {kind: 'unavailable'; updated: number}
-  | ({kind: 'ready'} & CorrectionUndo)
+  | {kind: 'unavailable'; updated: number; leftAsIs: number}
+  | ({kind: 'ready'; leftAsIs: number} & CorrectionUndo)
   | ({kind: 'undoing'} & CorrectionUndo)
   | ({kind: 'failed'} & CorrectionUndo)
   | ({kind: 'unknown'} & CorrectionUndo)
@@ -148,9 +148,13 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
   ): Promise<CorrectionOutcome> => {
     setRefresh('idle');
     try {
-      const {updated, ...saved} = await sent;
+      const {updated, leftAsIs, ...saved} = await sent;
       const reference = undoReference(saved, updated);
-      setUndo(reference ? {kind: 'ready', ids, ...reference} : {kind: 'unavailable', updated});
+      setUndo(
+        reference
+          ? {kind: 'ready', ids, leftAsIs, ...reference}
+          : {kind: 'unavailable', updated, leftAsIs},
+      );
       setPhase('idle');
       return 'saved';
     } catch (error) {

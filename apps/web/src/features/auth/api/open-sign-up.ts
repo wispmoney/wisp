@@ -114,7 +114,7 @@ async function confirmForTab(signUp: OpenSignUp, code: string, tab: string) {
 async function mayNotConfirm(email: string) {
   try {
     const account = await api.get<Account>('/accounts/me', {expectUnauthorized: true, quiet: true});
-    return normalizeEmail(account.email) !== email;
+    return account.email === null || normalizeEmail(account.email) !== email;
   } catch (error) {
     if (!(error instanceof HttpError && error.status === 401)) throw error;
     const hasSessionEnded = !!queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);

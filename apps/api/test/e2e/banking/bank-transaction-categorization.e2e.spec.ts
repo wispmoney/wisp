@@ -14,6 +14,7 @@ import {connectBank, finishedSyncs, mockBankProvider, synchronizeQueued} from '.
 import {bankRow, named} from '../../utils/bank-rows';
 import {bankingRepositories} from '../../utils/banking-repositories';
 import {MODEL_ANSWER, mockModelAnswers} from '../../utils/categorization-model';
+import {followUps} from '../../utils/follow-ups';
 import {runJob, waitForIdleQueue} from '../../utils/job-utils';
 import {categoryState, storeNamedRows, storedRow} from '../../utils/named-rows';
 import {createOwner} from '../../utils/owner';
@@ -239,7 +240,7 @@ describe('Bank transaction categorization', () => {
 
 		await agent
 			.patch(`/bank-transactions/${ids.chosen}/category`)
-			.send({category: 'TRAVEL', applyToTransactionIds: [ids.sibling]})
+			.send({category: 'TRAVEL', followUps: followUps('TRAVEL', ids.sibling)})
 			.expect(200);
 
 		const sibling = await storedRow(ids.sibling);
@@ -269,7 +270,7 @@ describe('Bank transaction categorization', () => {
 
 		await agent
 			.patch(`/bank-transactions/${ids.chosen}/category`)
-			.send({category: 'NEEDS_REVIEW', applyToTransactionIds: [ids.sibling]})
+			.send({category: 'NEEDS_REVIEW', followUps: followUps(null, ids.sibling)})
 			.expect(200);
 
 		const sibling = await waitFor(

@@ -9,7 +9,7 @@ const alert = {kind: 'example-failure', subject: 'Example failure', text: 'Somet
 
 function serviceWith(address: string | undefined, send: jest.Mock) {
 	return new OperatorAlertService(
-		{send} as unknown as EmailService,
+		{sendToOperator: send} as unknown as EmailService,
 		configurationWith({OPERATOR_ALERT_EMAIL: address}),
 	);
 }
