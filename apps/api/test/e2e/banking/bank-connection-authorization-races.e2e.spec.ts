@@ -25,7 +25,6 @@ import {BankingRepositories, bankingRepositories} from '../../utils/banking-repo
 import {listenOnLoopback} from '../../utils/http-server';
 import {createOwner} from '../../utils/owner';
 import {holdRedisCommand} from '../../utils/redis-hold';
-import {syncLeaseHeld} from '../../utils/sync-lease';
 import {holdRow, waitFor, waitForLocks} from '../../utils/wait-utils';
 
 const tabSession = (sessionId: string) =>
@@ -58,10 +57,6 @@ describe('Bank authorizations that overlap', () => {
 		await connectThroughBank(agent, provider, tabSession('session-connected-first'));
 		const [connected] = await connectionsOf(ownerId, 'AUTHORIZED');
 		await finishedSyncs(connected.id);
-		await waitFor(
-			() => syncLeaseHeld(connected.id),
-			(held) => !held,
-		);
 		provider.createSession.mockImplementationOnce(async () => {
 			await agent.delete(`/bank-connections/${connected.id}`).send({confirmation: 'DELETE'}).expect(204);
 			return tabSession('session-given-too-late');
