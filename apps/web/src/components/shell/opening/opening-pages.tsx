@@ -512,6 +512,7 @@ export const PAGES_OUTSIDE: Record<Outside, ReactNode> = {
   signup: accessPage('Create your account'),
   reset: stepPage({top: accessTop, title: 'Reset your password'}),
   link: stepPage({top: accessTop, title: 'Check your email'}),
+  demo: stepPage({top: accessTop, title: 'Try the demo'}),
   addData: stepPage({
     above: demoPlace,
     top: <WordBone words='Home' />,
