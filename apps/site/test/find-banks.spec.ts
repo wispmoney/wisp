@@ -102,8 +102,8 @@ test('a country without banks has its own answer, by any of its names or its cod
   expect(found('', 'CH')).toEqual([]);
   for (const [query, name] of [
     ['Uruguay', 'Uruguay'],
-    ["cote d'ivoire", 'Côte d’Ivoire'],
-    ['Ivory Coast', 'Côte d’Ivoire'],
+    ["cote d'ivoire", "Côte d'Ivoire"],
+    ['Ivory Coast', "Côte d'Ivoire"],
     ['trinidad and tobago', 'Trinidad & Tobago'],
     ['Saint Lucia', 'St. Lucia'],
     ['Papua New Guinea', 'Papua New Guinea'],

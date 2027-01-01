@@ -12,7 +12,7 @@ const WITH_ARTICLE =
   /^(Bahamas|British |Comoros|Gambia|Isle of |Maldives|Philippines|Seychelles|U\.S\. |United )|(Islands|Netherlands|Republic|Territories)$/;
 
 export const nameIn = (language: string, code: string) =>
-  new Intl.DisplayNames(language, {type: 'region'}).of(code) ?? code;
+  (new Intl.DisplayNames(language, {type: 'region'}).of(code) ?? code).replace(/[‘’]/g, "'");
 
 export const languagesOf = (code: string) =>
   SEVERAL_LANGUAGES[code] ?? [new Intl.Locale(`und-${code}`).maximize().language];

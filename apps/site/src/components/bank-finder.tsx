@@ -37,8 +37,14 @@ export type BankFinderProps = {
 
 type PageButtonsProps = {page: number; pages: number; onPage: (page: number) => void};
 
+const PageButtonsRoom = () => (
+  <span className='finder-pages'>
+    <span className='size-control' />
+  </span>
+);
+
 const PageButtons = ({page, pages, onPage}: PageButtonsProps) => (
-  <span className={cn('finder-pages tabular-nums', pages <= 1 && 'invisible')}>
+  <span className='finder-pages tabular-nums'>
     <IconButton
       label='Previous banks'
       icon={<ChevronLeft />}
@@ -148,7 +154,8 @@ export function BankFinder({examples, countries, showsSync, syncComesSoon}: Bank
           <span role='status' className={missing ? 'sr-only' : 'finder-count'}>
             {count()}
           </span>
-          {!missing && <PageButtons page={page} pages={pages} onPage={setPage} />}
+          {pages > 1 && <PageButtons page={page} pages={pages} onPage={setPage} />}
+          {pages <= 1 && !missing && <PageButtonsRoom />}
         </div>
         {!shown && !failure && (
           <ul aria-hidden>
