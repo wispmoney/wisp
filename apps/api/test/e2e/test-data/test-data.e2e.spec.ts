@@ -1,6 +1,7 @@
 import {INestApplication} from '@nestjs/common';
 import {ConfigService} from '@nestjs/config';
 import type {
+	Account,
 	BankAccount,
 	BankConnection,
 	BankTransactionCategoryImpact,
@@ -26,6 +27,7 @@ import {enableFileImportE2e, enableMerchantLogosE2e, getApp} from '../../setup/e
 import {createVerifiedAccount, expectInvalidField} from '../../utils/auth-utils';
 import {fetchedTransactions} from '../../utils/banking-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {createOwner} from '../../utils/owner';
 
 const HOLDER = 'Jane Example';
 const SAVINGS_IBAN = 'NL91ABNA0417164300';
@@ -777,4 +779,17 @@ describe('Test-mode bank data', () => {
 		expect(new Set(urls).size).toBe(1);
 		expect(urls[0]).not.toBe(market);
 	});
+});
+
+it('makes only the caller an operator', async () => {
+	const caller = await createOwner();
+	const bystander = await createOwner();
+	await caller.agent.post('/test-data/operator').expect(204);
+	for (const [{agent}, isOperator] of [
+		[caller, true],
+		[bystander, false],
+	] as const) {
+		const {body} = await agent.get('/accounts/me').expect(200);
+		expect((body as Account).isOperator).toBe(isOperator);
+	}
 });
