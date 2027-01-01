@@ -16,7 +16,7 @@ Wisp says the fact, then what you can do. It is friendly because it is clear, no
 | Not available   | Bank sync isn't available yet. You can add statements until then. | Upgrade to unlock bank sync!                       |
 
 - No praise, blame, jokes, apologies, exclamation marks or emoji.
-- The person is "you". Wisp is "Wisp", never "we" or "I". Two exceptions: a fault on Wisp's side ("Something went wrong on our side."), and the lines the maker signs on the public site's About page.
+- The person is "you". Wisp is "Wisp", never "we" or "I". One exception, for a fault on Wisp's side: "Something went wrong on our side."
 - Spending is never good or bad. Say more, less or the same.
 - Serious things (deleting, losing access, security) use the same voice with more facts, not more warning words.
 - Free and paid users see the same app. A paid feature says what it does and what it costs where someone reaches for it, and nowhere else.

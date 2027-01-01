@@ -25,20 +25,21 @@ import Reading from '../layouts/reading.astro';
 
   <h2>How connecting a bank works</h2>
   <p>
-    You approve it with your bank. A registered provider's page opens first and takes you to your
-    bank. Wisp never asks for your bank password.
+    You approve it with your bank. Enable Banking's page opens first and takes you to your bank.
+    Wisp never asks for your bank password.
   </p>
   <p>
-    Access doesn't last forever: your bank sets how long. Wisp tells you before it ends, and you
+    Access doesn't last forever. Your bank sets how long. Wisp tells you before it ends, and you
     decide whether to connect again.
   </p>
-  <ReadMore {...inPrivacyNotice('who-else-receives-data')} name='Who the provider is' />
+  <ReadMore {...inPrivacyNotice('who-else-receives-data')} name='Who Enable Banking is' />
 
   <h2>Where your data is</h2>
   <p>
-    Wisp stores your accounts and transactions in the EU, at the German hosting company Hetzner.
-    Every connection to Wisp is encrypted. So are the access your bank gives Wisp and the backups it
-    stores elsewhere.
+    Wisp stores your accounts and transactions in the EU, at the German hosting company Hetzner. The
+    AI service that helps sort your transactions works partly in the United States. Every connection
+    to Wisp is encrypted. So are the access your bank gives Wisp and the backups it stores
+    elsewhere.
   </p>
   <p>
     Wisp makes a backup every 6 hours and keeps it for up to 45 days. Once a month, a test restores
@@ -47,16 +48,15 @@ import Reading from '../layouts/reading.astro';
 
   <h2>Who can see it</h2>
   <p>
-    Nobody else who uses Wisp can reach your data. A test checks this on every change to Wisp. The
-    developer who runs Wisp can reach the place where it is stored, and your transactions are not
-    encrypted separately there.
+    Nobody else who uses Wisp can reach your data. Tests check this before a change to how Wisp
+    handles data goes live. The developer who runs Wisp can reach the place where it is stored, and
+    your transactions are not encrypted separately there.
   </p>
   <p>
-    To sort your transactions into categories, Wisp sends their details to an AI service, which
-    works partly in the United States. It may not train its models on them. Wisp first removes the
-    email addresses, IBANs, card numbers and phone numbers it recognizes. Some can get through, and
-    so can names. You can turn AI categorization off in Preferences. Finding merchants and reading
-    unknown files keep using the service.
+    To sort your transactions into categories, Wisp sends their details to an AI service. It may not
+    train its models on them. Wisp first removes the email addresses, IBANs, card numbers and phone
+    numbers it recognizes. Some can get through, and so can names. You can turn AI categorization
+    off in Preferences. Finding merchants and reading unknown files keep using the service.
   </p>
   <ReadMore
     {...inPrivacyNotice('what-goes-to-the-ai-service')}
@@ -94,6 +94,5 @@ import Reading from '../layouts/reading.astro';
     working days.
   </p>
   <ReadMore {...REPORT_A_PROBLEM} />
-  <p class='mt-4'>The code of Wisp is public.</p>
   <ReadMore {...SOURCE_CODE} />
 </Reading>
