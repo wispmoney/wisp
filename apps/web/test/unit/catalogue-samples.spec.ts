@@ -15,11 +15,13 @@ const EXCEPTIONS = {
     'only where the keyboard goes': [
       'tabIndex',
       'returnTo',
+      'startsInSearch',
       'TextField refused',
       'CodeField refused',
       'PasswordField refused',
       'AmountField refused',
     ],
+    'only what typing and Enter find': ['SearchList quick'],
     'only hands out the element': ['ref', 'titleRef', 'amountRef', 'cancelRef', 'closeRef'],
     'only tells the screen what happened': ['onClosed', 'onLight', 'onOpenChange', 'onQueryChange'],
     'only decides whether it opens': ['addsTo'],

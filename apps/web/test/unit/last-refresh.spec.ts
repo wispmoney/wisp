@@ -16,7 +16,8 @@ class HttpError extends Error {
 }
 const ACCOUNT_KEY = ['example-account'];
 const {load} = createHookHarness({
-  '@/utils/api': {HttpError, hasLeftPage: () => false, onAccountChangeElsewhere: () => {}},
+  '@/utils/api': {hasLeftPage: () => false, onAccountChangeElsewhere: () => {}},
+  '@/utils/request-errors': {HttpError},
   '@/components/core/notice': {notice: {close: () => {}, warning: () => {}}},
   '@/hooks/use-current-account': {CURRENT_ACCOUNT_KEY: ACCOUNT_KEY},
   '@/utils/known-sizes': {},

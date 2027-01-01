@@ -10,7 +10,8 @@ import {
 } from '@wisp/contracts';
 
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
-import {HttpError, api, errorCode} from '@/utils/api';
+import {api, errorCode} from '@/utils/api';
+import {HttpError} from '@/utils/request-errors';
 import {useWritesTo} from '@/utils/unconfirmed-write';
 
 import {handOverOutsideCache} from './hand-over-outside-cache';

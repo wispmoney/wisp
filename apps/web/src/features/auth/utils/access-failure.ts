@@ -1,5 +1,5 @@
 import type {FormMessageContent} from '@/components/core/form-message';
-import {HttpError, NetworkError} from '@/utils/api';
+import {HttpError, NetworkError} from '@/utils/request-errors';
 import {saveFailureText} from '@/utils/save-failure';
 
 export const asFailure = (text: string): FormMessageContent => ({kind: 'failure', text});

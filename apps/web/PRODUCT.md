@@ -92,5 +92,6 @@ Only what the person must act on. Email and push cover reconnecting a bank and a
 ## Brand and claims
 
 - The product is Wisp, trade name Wisp Money.
-- Public copy speaks to the whole EU, leads with what Wisp does rather than privacy, and names no bank.
+- Public copy speaks to the whole EU, and leads with what Wisp does rather than privacy.
+- Public copy names banks only in the public site's bank finder and guides, beside a line that Wisp isn't affiliated with them. It names no UK bank, and calls only a verified bank tested.
 - Never make up testimonials, customers, benchmarks or certificates.

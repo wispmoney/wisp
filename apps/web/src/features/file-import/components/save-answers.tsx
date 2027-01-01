@@ -13,12 +13,13 @@ import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatt
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {useGrownList} from '@/hooks/use-grown-list';
 import {useMounted} from '@/hooks/use-mounted';
-import {HttpError, NetworkError, SessionChangedError, errorCode} from '@/utils/api';
+import {SessionChangedError, errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {formatCount} from '@/utils/count';
 import {countLabel} from '@/utils/count-label';
 import {dotted} from '@/utils/dotted';
 import {pageLanded} from '@/utils/page-changes';
+import {HttpError, NetworkError} from '@/utils/request-errors';
 
 import {useResolveDoubtfulRow} from '../api/use-bank-import-doubtful-rows';
 import {

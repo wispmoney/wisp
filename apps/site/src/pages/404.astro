@@ -1,10 +1,10 @@
 ---
-import {HELP} from '../addresses';
+import {BANK_GUIDES, HELP} from '../addresses';
 import LinkRows from '../components/link-rows.astro';
 import Reading from '../layouts/reading.astro';
 ---
 
 <Reading title="This page doesn't exist" description='The link may be old or mistyped.'>
   <p>The link may be old or mistyped.</p>
-  <LinkRows links={[{name: 'Home', href: '/'}, HELP]} />
+  <LinkRows links={[{name: 'Home', href: '/'}, BANK_GUIDES, HELP]} />
 </Reading>

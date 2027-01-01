@@ -7,7 +7,7 @@ import {Button, ButtonLink, InlineLink} from '@/components/core/button';
 import {StepLinks} from '@/components/core/step-form';
 import {currentAccountQuery, useCurrentAccount} from '@/hooks/use-current-account';
 import {useLogOut} from '@/hooks/use-logout';
-import type {HttpError} from '@/utils/api';
+import type {HttpError} from '@/utils/request-errors';
 
 import {useResendVerificationEmail} from '../../api/use-resend-verification-email';
 import {firstPageOf, useContinueVerified, useVerifyEmail} from '../../api/use-verify-email';

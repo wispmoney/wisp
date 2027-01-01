@@ -998,7 +998,16 @@ jobs:
                   load: true
                   tags: wisp-site:open
 
-            - name: Start both images
+            - name: Build the image without the bank sync list
+              uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+              with:
+                  context: .
+                  file: apps/site/Dockerfile.production
+                  build-args: SYNC_LIST_SHOWN=false
+                  load: true
+                  tags: wisp-site:unlisted
+
+            - name: Start the images
               run: apps/site/scripts/serve-images.sh start
 
             - name: Check the text on the pages

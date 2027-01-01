@@ -3,7 +3,8 @@ import {useCallback, useEffect, useEffectEvent, useRef, useState} from 'react';
 
 import {notice} from '@/components/core/notice';
 import {useIsOnline} from '@/hooks/use-connection';
-import {HttpError, api, isReportedElsewhere} from '@/utils/api';
+import {api, isReportedElsewhere} from '@/utils/api';
+import {HttpError} from '@/utils/request-errors';
 
 import {mayHaveArrived} from './transaction-writes';
 

@@ -6,7 +6,8 @@ import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {merchantQueryKeys} from '@/features/banking/api/merchant-query-keys';
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
 import {recurringQueryKeys} from '@/features/banking/api/recurring-query-keys';
-import {NetworkError, api} from '@/utils/api';
+import {api} from '@/utils/api';
+import {NetworkError} from '@/utils/request-errors';
 
 const MONEY_QUERY_ROOTS = [
   dashboardQueryKeys.root,

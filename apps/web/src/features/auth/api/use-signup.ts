@@ -2,9 +2,10 @@ import {useMutation} from '@tanstack/react-query';
 import {useNavigate} from '@tanstack/react-router';
 import type {SignUpRequest} from '@wisp/contracts';
 
-import {HttpError, api} from '@/utils/api';
+import {api} from '@/utils/api';
 import {arrivedFrom} from '@/utils/arrived-from';
 import {normalizeEmail} from '@/utils/normalize-email';
+import {HttpError} from '@/utils/request-errors';
 import {browserTimeZone} from '@/utils/time-zones';
 
 import {rememberSignUpPassword} from './open-sign-up';

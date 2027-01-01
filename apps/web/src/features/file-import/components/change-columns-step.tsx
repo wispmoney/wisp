@@ -13,7 +13,7 @@ import {PropertyControl} from '@/components/core/property-row';
 import {Select, type ShortOption} from '@/components/core/select';
 import {StepAction} from '@/components/core/step-form';
 import {StepHint} from '@/components/core/step-page';
-import {NetworkError} from '@/utils/api';
+import {NetworkError} from '@/utils/request-errors';
 
 import {
   type ColumnsDraft,

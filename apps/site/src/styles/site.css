@@ -3,13 +3,63 @@
 @import '../../../web/src/index.css';
 
 @source not '../../../web/src';
+@source '../../../web/src/components/core/after-first-focus.ts';
+@source '../../../web/src/components/core/bone-look.ts';
 @source '../../../web/src/components/core/button.tsx';
+@source '../../../web/src/components/core/choice.tsx';
+@source '../../../web/src/components/core/closed-first.tsx';
+@source '../../../web/src/components/core/copy-button.tsx';
+@source '../../../web/src/components/core/copy-failure.ts';
+@source '../../../web/src/components/core/edge-fades.tsx';
+@source '../../../web/src/components/core/empty-text.tsx';
+@source '../../../web/src/components/core/failed-load.tsx';
+@source '../../../web/src/components/core/field.tsx';
+@source '../../../web/src/components/core/figure.tsx';
+@source '../../../web/src/components/core/gives-way.tsx';
 @source '../../../web/src/components/core/icon-button.tsx';
 @source '../../../web/src/components/core/icon-in-line.tsx';
+@source '../../../web/src/components/core/keep-focus-clear.ts';
+@source '../../../web/src/components/core/layer-intro-place.ts';
+@source '../../../web/src/components/core/layer-motion.ts';
+@source '../../../web/src/components/core/layer.tsx';
+@source '../../../web/src/components/core/line-bone.tsx';
 @source '../../../web/src/components/core/line-fit-copy.tsx';
+@source '../../../web/src/components/core/line-fit.ts';
+@source '../../../web/src/components/core/list-room.tsx';
+@source '../../../web/src/components/core/mark.tsx';
+@source '../../../web/src/components/core/menu.tsx';
+@source '../../../web/src/components/core/move-in.ts';
+@source '../../../web/src/components/core/moved-content.ts';
+@source '../../../web/src/components/core/no-matches.tsx';
+@source '../../../web/src/components/core/notice.ts';
+@source '../../../web/src/components/core/numbered-steps.tsx';
+@source '../../../web/src/components/core/page-marks.ts';
+@source '../../../web/src/components/core/pinned-search.ts';
+@source '../../../web/src/components/core/popup-content.tsx';
+@source '../../../web/src/components/core/popup-geometry.ts';
 @source '../../../web/src/components/core/popup.ts';
+@source '../../../web/src/components/core/scroll-area.tsx';
+@source '../../../web/src/components/core/scroll-edge.tsx';
+@source '../../../web/src/components/core/search-list.tsx';
+@source '../../../web/src/components/core/select-bar.tsx';
+@source '../../../web/src/components/core/select-field.tsx';
+@source '../../../web/src/components/core/select-look.ts';
+@source '../../../web/src/components/core/select.tsx';
+@source '../../../web/src/components/core/state-block.tsx';
+@source '../../../web/src/components/core/step-movement.tsx';
 @source '../../../web/src/components/core/text-look.ts';
+@source '../../../web/src/components/core/tooltip.tsx';
+@source '../../../web/src/components/core/use-measured.ts';
+@source '../../../web/src/components/core/use-popup-place.ts';
+@source '../../../web/src/components/core/use-retry.ts';
+@source '../../../web/src/components/core/use-step-focus.ts';
+@source '../../../web/src/components/core/use-step-slide.ts';
+@source '../../../web/src/components/core/use-wide.ts';
+@source '../../../web/src/components/core/widest-label.tsx';
 @source '../../../web/src/components/core/wordmark.tsx';
+@source '../../../web/src/components/shared/load-failure.ts';
+@source '../../../web/src/features/banking/components/bank-mark-face.tsx';
+@source '../../../web/src/features/banking/components/country-flag.tsx';
 
 @theme {
   --color-site-page: #f9f6f4;
@@ -36,6 +86,11 @@
   --spacing-site-change-top: 2.25rem;
   --spacing-site-plan-side: clamp(1.25rem, 3vw, 2rem);
   --radius-site-plan: 24px;
+  --spacing-site-finder-line: 3.4375rem;
+  --spacing-site-finder-row: 4.875rem;
+  --spacing-site-finder-country: 13.625rem;
+  --radius-site-card: 22px;
+  --shadow-site-card: 0 12px 50px #11091c0b;
   --text-site-nav: 0.935rem;
   --text-site-nav--line-height: 1.5;
   --text-site-nav--letter-spacing: var(--text-nav--letter-spacing);
@@ -187,4 +242,152 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
+}
+
+@utility site-two-columns {
+  @media (width > 720px) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: --spacing(7.5);
+  }
+}
+
+@utility finder-card {
+  container: finder / inline-size;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-site-card);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-site-card);
+  padding: --spacing(4) --spacing(4) --spacing(1);
+  @media (width > 720px) {
+    padding: --spacing(6) --spacing(7) --spacing(2);
+  }
+}
+
+@utility finder-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: --spacing(3);
+  @container finder (width >= 30rem) {
+    grid-template-columns: minmax(0, 1fr) var(--spacing-site-finder-country);
+  }
+}
+
+@utility finder-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: --spacing(3);
+  min-height: var(--spacing-touch);
+  padding-block: --spacing(1);
+  @container finder (width >= 30rem) {
+    min-height: var(--spacing-site-finder-line);
+  }
+}
+
+@utility finder-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: --spacing(3);
+  align-items: center;
+  padding-block: --spacing(2);
+  @container finder (width >= 30rem) {
+    grid-template-columns: auto minmax(0, 1.5fr) minmax(0, 1.5fr) minmax(0, 1fr);
+    align-content: center;
+    column-gap: --spacing(3.5);
+    min-height: var(--spacing-site-finder-row);
+  }
+}
+
+@utility finder-mark {
+  grid-area: 1 / 1 / span 3 / auto;
+  @container finder (width < 18rem) {
+    display: none;
+  }
+  @container finder (width >= 30rem) {
+    grid-row-end: span 2;
+  }
+}
+
+@utility finder-name {
+  grid-area: 1 / 2;
+  @container finder (width < 18rem) {
+    grid-column-start: 1;
+    grid-column-end: span 2;
+  }
+  @container finder (width >= 30rem) {
+    align-self: end;
+  }
+}
+
+@utility finder-files {
+  grid-area: 2 / 2;
+  @container finder (width < 18rem) {
+    grid-column-start: 1;
+    grid-column-end: span 2;
+  }
+  @container finder (width >= 30rem) {
+    grid-area: 1 / 3;
+    align-self: end;
+  }
+}
+
+@utility finder-link {
+  grid-area: 1 / 3 / span 2 / auto;
+  @container finder (width < 15rem) {
+    grid-area: 4 / 1 / auto / -1;
+  }
+  @container finder (width >= 30rem) {
+    grid-area: 2 / 3;
+  }
+}
+
+@utility finder-more {
+  grid-area: 3 / 2 / auto / -1;
+  @container finder (width < 18rem) {
+    grid-column-start: 1;
+  }
+  @container finder (width >= 30rem) {
+    display: contents;
+  }
+}
+
+@utility finder-place {
+  @container finder (width >= 30rem) {
+    grid-area: 2 / 2;
+  }
+}
+
+@utility finder-sync {
+  @container finder (width < 30rem) {
+    &::before {
+      content: ' · ';
+    }
+    &::after {
+      content: ': ';
+    }
+  }
+  @container finder (width >= 30rem) {
+    grid-area: 1 / 4;
+    align-self: end;
+  }
+}
+
+@utility finder-answer {
+  @container finder (width >= 30rem) {
+    grid-area: 2 / 4;
+  }
+}
+
+@utility finder-note {
+  display: flex;
+  gap: --spacing(2.5);
+  margin: --spacing(5.5) --spacing(1) --spacing(3);
+}
+
+@utility file-to-choose {
+  @apply flex items-center rounded-input bg-surface text-ink-soft;
+  gap: --spacing(4.25);
+  padding: --spacing(5) --spacing(6);
+  margin-bottom: --spacing(5);
 }

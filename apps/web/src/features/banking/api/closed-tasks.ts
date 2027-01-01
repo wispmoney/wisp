@@ -16,7 +16,8 @@ import {useMemo} from 'react';
 
 import {notice} from '@/components/core/notice';
 import {useNow} from '@/hooks/use-now';
-import {type HttpError, api, wasToasted} from '@/utils/api';
+import {api, wasToasted} from '@/utils/api';
+import {type HttpError} from '@/utils/request-errors';
 import {useWritesTo} from '@/utils/unconfirmed-write';
 
 import {type OpenTask, isSameTask, isTaskClosed, waitingTask} from '../utils/closed-tasks';

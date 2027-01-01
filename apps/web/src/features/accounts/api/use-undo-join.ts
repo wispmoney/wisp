@@ -2,7 +2,8 @@ import {useMutation, useQueryClient} from '@tanstack/react-query';
 
 import {invalidateAfterImportChange} from '@/features/banking/api/invalidate-after-import-change';
 import {dropJoinUndo} from '@/features/banking/api/use-get-all-bank-connections';
-import {type HttpError, NetworkError, api} from '@/utils/api';
+import {api} from '@/utils/api';
+import {type HttpError, NetworkError} from '@/utils/request-errors';
 
 import {forgetJoin} from './use-join-accounts';
 

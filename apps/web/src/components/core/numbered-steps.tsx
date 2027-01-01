@@ -4,9 +4,18 @@ import {cn} from '@/utils/cn';
 
 export type NumberedStep = {id: string; title: ReactNode; body?: ReactNode};
 
-type NumberedStepsProps = {label?: string; steps: readonly (string | NumberedStep)[]};
+const LOOKS = {
+  list: {step: 'gap-3 text-copy', count: 'size-7 text-detail'},
+  reading: {step: 'gap-4', count: 'size-9 text-control'},
+} as const;
 
-export function NumberedSteps({label, steps}: NumberedStepsProps) {
+type NumberedStepsProps = {
+  label?: string;
+  look?: keyof typeof LOOKS;
+  steps: readonly (string | NumberedStep)[];
+};
+
+export function NumberedSteps({label, look = 'list', steps}: NumberedStepsProps) {
   const all = steps.map((step) => (typeof step === 'string' ? {id: step, title: step} : step));
   const haveBodies = all.some(({body}) => body !== undefined);
   return (
@@ -16,14 +25,18 @@ export function NumberedSteps({label, steps}: NumberedStepsProps) {
         <li
           key={id}
           className={cn(
-            'flex gap-3 font-text text-copy text-ink first:pt-0',
+            'flex font-text text-ink first:pt-0',
+            LOOKS[look].step,
             haveBodies ? 'py-2.5' : 'py-1.75',
           )}
         >
           {all.length > 1 && (
             <span
               aria-hidden
-              className='grid size-7 shrink-0 place-items-center rounded-full bg-tint text-detail font-semibold text-action tabular-nums'
+              className={cn(
+                'grid shrink-0 place-items-center rounded-full bg-tint font-semibold text-action tabular-nums',
+                LOOKS[look].count,
+              )}
             >
               {index + 1}
             </span>

@@ -12,8 +12,9 @@ import {
 import {format} from 'date-fns';
 
 import {describeFailure, rateLimitDescription} from '@/components/shared/load-failure';
-import {HttpError, NetworkError, errorCode} from '@/utils/api';
+import {errorCode} from '@/utils/api';
 import {formatCount} from '@/utils/count';
+import {HttpError, NetworkError} from '@/utils/request-errors';
 
 import {layoutBank} from './supported-files';
 

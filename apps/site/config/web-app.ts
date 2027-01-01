@@ -1,12 +1,15 @@
 import path from 'node:path';
 import type {Plugin} from 'vite';
 
-import {fontLicencesPlugin} from '../../web/config/font-licences';
+import {licencesPlugin} from '../../web/config/licences';
 
+const CONTRACTS = path.resolve(import.meta.dirname, '../../../packages/contracts/src');
 const WEB_SOURCE = path.resolve(import.meta.dirname, '../../web/src');
 
 export const WEB_ALIASES = {
   '@': WEB_SOURCE,
+  '@wisp/contracts': CONTRACTS,
+  zod: path.resolve(import.meta.dirname, '../node_modules/zod'),
   '@tanstack/react-router': path.resolve(import.meta.dirname, '../src/link.tsx'),
 };
 
@@ -24,4 +27,4 @@ export function webPicturesPlugin(): Plugin {
 }
 
 // Vite: each app installs its own copy, and TypeScript holds their plugin types for different ones.
-export const webFontLicencesPlugin = () => fontLicencesPlugin() as Plugin;
+export const webLicencesPlugin = () => licencesPlugin() as Plugin;

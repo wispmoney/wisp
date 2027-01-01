@@ -2,7 +2,7 @@ import {tooManyRequestsMessage} from '@wisp/contracts';
 import {CloudOff, WifiOff} from 'lucide-react';
 
 import {DEVICE_OFFLINE} from '@/hooks/use-held-failure';
-import {HttpError, NetworkError} from '@/utils/api';
+import {HttpError, NetworkError} from '@/utils/request-errors';
 
 const isDeviceOffline = (error: unknown) => !navigator.onLine || error === DEVICE_OFFLINE;
 

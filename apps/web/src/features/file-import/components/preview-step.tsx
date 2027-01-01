@@ -15,11 +15,12 @@ import {StepHint} from '@/components/core/step-page';
 import {useWide} from '@/components/core/use-wide';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
-import {HttpError, errorCode} from '@/utils/api';
+import {errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {currencyLabel} from '@/utils/currency-names';
 import {currencyOptions} from '@/utils/currency-options';
 import {CURRENCY_SEARCH} from '@/utils/currency-search';
+import {HttpError} from '@/utils/request-errors';
 
 import {readingWords} from '../utils/import-format';
 import {COLUMNS_TITLE, type ImportStep} from '../utils/import-step';

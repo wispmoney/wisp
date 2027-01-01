@@ -6,8 +6,9 @@ import {useCallback, useEffect, useEffectEvent, useState} from 'react';
 import {focusPageHeading} from '@/components/shared/page-status';
 import {CURRENT_ACCOUNT_KEY, isInSetup, useCurrentAccount} from '@/hooks/use-current-account';
 import {signIn} from '@/query-client';
-import {type HttpError, api} from '@/utils/api';
+import {api} from '@/utils/api';
 import {normalizeEmail} from '@/utils/normalize-email';
+import {type HttpError} from '@/utils/request-errors';
 
 import {type SignUpAnswer, hearSignUpTabs, tellSignUpTabs} from '../utils/sign-up-tabs';
 import {

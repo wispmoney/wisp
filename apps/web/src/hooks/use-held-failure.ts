@@ -1,7 +1,7 @@
 import type {FetchStatus} from '@tanstack/react-query';
 import {useEffect, useState} from 'react';
 
-import {NetworkError} from '@/utils/api';
+import {NetworkError} from '@/utils/request-errors';
 
 export const DEVICE_OFFLINE = new NetworkError();
 export const WISP_UNREACHABLE = new NetworkError();

@@ -4,7 +4,8 @@ import {
   type BankTransactionUndoReference,
 } from '@wisp/contracts';
 
-import {HttpError, errorCode} from '@/utils/api';
+import {errorCode} from '@/utils/api';
+import {HttpError} from '@/utils/request-errors';
 
 import {mayHaveArrived} from './transaction-writes';
 

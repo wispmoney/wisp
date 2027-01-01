@@ -33,6 +33,7 @@
   --color-action: #98335a;
   --color-on-action: var(--color-paper);
   --color-tint: #f6e8ed;
+  --color-field-edge: color-mix(in srgb, var(--color-ink) 17%, var(--color-paper));
   --color-row-hover: color-mix(in srgb, var(--color-ink) 4%, var(--color-paper));
   --color-row-selected: #f6e8ed;
   --color-row-selected-hover: color-mix(in srgb, var(--color-ink) 4%, var(--color-row-selected));
@@ -558,6 +559,7 @@
   --spacing-swatch: 28px;
   --spacing-swatch-room: calc((var(--spacing-touch) - var(--spacing-swatch)) / 2);
   --spacing-field: 46px;
+  --spacing-field-large: 54px;
   --spacing-beside-action: 9rem;
   --spacing-label-row: calc(
     var(--text-field-label--line-height) * var(--text-field-label) + --spacing(1.5)

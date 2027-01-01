@@ -1,0 +1,65 @@
+---
+import {OTHER_BANK_EXPORT_STEPS, bankShortName} from '@wisp/contracts';
+
+import {NumberedSteps} from '@/components/core/numbered-steps';
+
+import {logoOfTested} from '../../banks/finder-data';
+import {PLACES, guideAddress, placeName, placeSlug, testedIn} from '../../banks/guides';
+import {BackTo} from '../../components/guide-links';
+import LinkRows from '../../components/link-rows.astro';
+import {SignUpButton} from '../../components/open-app';
+import OwnersLine from '../../components/owners-line.astro';
+import Reading from '../../layouts/reading.astro';
+
+export const getStaticPaths = () =>
+  PLACES.map((place) => ({params: {country: placeSlug(place)}, props: {place}}));
+
+const {place} = Astro.props;
+const isAny = place === null;
+const heading = placeName(place);
+---
+
+<Reading
+  title={isAny ? 'Bank statement guides for any country' : `Bank statement guides for ${heading}`}
+  description={
+    isAny
+      ? 'Download a statement from a bank that works across countries, and see which files Wisp reads from any bank.'
+      : `Download a statement from each bank in ${heading} that Wisp has tested, step by step.`
+  }
+  {heading}
+>
+  <BackTo slot='above' to='/guides' name='All bank guides' />
+  <p>
+    {isAny
+      ? 'These banks work the same way in every country. '
+      : 'Wisp has tested statement files from these banks. '}
+    Other banks work too. Add their CSV or Excel export.
+  </p>
+  <LinkRows
+    links={testedIn(place).map((bank) => ({
+      name: bank.name,
+      href: guideAddress(bank),
+      bank: {name: bankShortName(bank), logo: logoOfTested(bank.id)},
+    }))}
+  />
+  {isAny && (
+    <section id='files'>
+      <h2>Files from any bank</h2>
+      <p>
+        Wisp reads CAMT.053, MT940 and OFX files from any bank. A CSV or Excel export works too. You
+        see the transactions before anything is imported. A PDF or a screenshot can't be added.
+      </p>
+      <div class='reading-own'>
+        <NumberedSteps
+          look='reading'
+          label='How to get a file from any bank'
+          steps={OTHER_BANK_EXPORT_STEPS}
+        />
+      </div>
+    </section>
+  )}
+  <div class='my-10'>
+    <SignUpButton source='guide' />
+  </div>
+  <OwnersLine />
+</Reading>

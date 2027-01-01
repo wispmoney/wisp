@@ -4,7 +4,8 @@ import {useEffect} from 'react';
 
 import {useBankSync} from '@/hooks/use-current-account';
 import {endExpiredSession} from '@/query-client';
-import {HttpError, api} from '@/utils/api';
+import {api} from '@/utils/api';
+import {HttpError} from '@/utils/request-errors';
 
 import {bankQueryKeys} from './query-keys';
 

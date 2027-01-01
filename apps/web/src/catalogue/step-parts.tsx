@@ -748,6 +748,11 @@ function FileParts() {
           </StepHint>
         </div>
       </Specimen>
+      <Specimen state='Steps in a reading page, in the size of its text'>
+        <div data-sample='numbered-steps-reading' className='text-choice'>
+          <NumberedSteps look='reading' label='Sample steps to read' steps={STEPS} />
+        </div>
+      </Specimen>
       <Specimen state='A single step'>
         <div data-sample='numbered-steps-single'>
           <NumberedSteps label='Sample step' steps={STEPS.slice(0, 1)} />

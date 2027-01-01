@@ -54,9 +54,9 @@ import {RowTooltip, Tooltip} from '@/components/core/tooltip';
 import {Unfold} from '@/components/core/unfold';
 import {TagLabels} from '@/features/banking/components/row-signs';
 import {TagLabel} from '@/features/banking/components/tag-label';
-import {HttpError} from '@/utils/api';
 import {inTurn} from '@/utils/in-turn';
 import {offlineReason} from '@/utils/offline-reason';
+import {HttpError} from '@/utils/request-errors';
 import {PAGE_LOADED_AT} from '@/utils/saved-data';
 
 import {Chapter, ForcedWithin, LONG_NAME, Specimen, Specimens, Typed, UNBROKEN} from './parts';
@@ -1773,6 +1773,13 @@ function FieldStates() {
                 {...typed}
               />
             )}
+          </Typed>
+        </div>
+      </Specimen>
+      <Specimen state='Search, large, at the top of a page of its own'>
+        <div data-sample='search-large'>
+          <Typed>
+            {(typed) => <SearchField size='large' label='Search all examples' {...typed} />}
           </Typed>
         </div>
       </Specimen>

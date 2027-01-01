@@ -2,7 +2,8 @@ import {QueryClient} from '@tanstack/react-query';
 import {afterEach, beforeEach, expect, test, vi} from 'vitest';
 
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
-import {HttpError, NetworkError, SessionChangedError} from '@/utils/api';
+import {SessionChangedError} from '@/utils/api';
+import {HttpError, NetworkError} from '@/utils/request-errors';
 import {sendOrFind} from '@/utils/unconfirmed-write';
 
 const lost = new NetworkError(true, true);

@@ -4,7 +4,8 @@ import {type AccountDeleteRequest, INVALID_PASSWORD_CODE} from '@wisp/contracts'
 import {notice} from '@/components/core/notice';
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {signOut} from '@/query-client';
-import {HttpError, api} from '@/utils/api';
+import {api} from '@/utils/api';
+import {HttpError} from '@/utils/request-errors';
 import {useWritesTo} from '@/utils/unconfirmed-write';
 
 const DELETE_ACCOUNT_KEY = ['account', 'delete'];

@@ -4,7 +4,8 @@ import {format} from 'date-fns';
 import {notice} from '@/components/core/notice';
 import {appendBankTransactionFilterParams} from '@/features/banking/api/bank-transaction-filter-params';
 import type {BankTransactionFilterParams} from '@/features/banking/types/bank-transaction';
-import {HttpError, api, wasToasted} from '@/utils/api';
+import {api, wasToasted} from '@/utils/api';
+import {HttpError} from '@/utils/request-errors';
 
 export function useExportView() {
   return useMutation<void, HttpError, BankTransactionFilterParams>({

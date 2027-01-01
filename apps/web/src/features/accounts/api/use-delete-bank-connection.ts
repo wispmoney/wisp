@@ -6,7 +6,8 @@ import {
   type BankRemoval,
   DELETE_BANK_CONNECTION_KEY,
 } from '@/features/banking/api/running-bank-removal';
-import {HttpError, api} from '@/utils/api';
+import {api} from '@/utils/api';
+import {HttpError} from '@/utils/request-errors';
 
 export const useDeleteBankConnection = () => {
   const queryClient = useQueryClient();

@@ -1,4 +1,4 @@
-import {HttpError, NetworkError} from '@/utils/api';
+import {HttpError, NetworkError} from '@/utils/request-errors';
 
 import {LostImportError} from '../api/use-import-files';
 import {type ImportFailure, describeRefusal, toBankImportError} from './refusal-copy';

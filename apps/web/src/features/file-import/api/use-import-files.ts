@@ -2,7 +2,8 @@ import {useMutation, useQueryClient} from '@tanstack/react-query';
 import type {BankImportSummary} from '@wisp/contracts';
 
 import {invalidateAfterImportChange} from '@/features/banking/api/invalidate-after-import-change';
-import {HttpError, NetworkError, SessionChangedError, api, isAuthError} from '@/utils/api';
+import {SessionChangedError, api, isAuthError} from '@/utils/api';
+import {HttpError, NetworkError} from '@/utils/request-errors';
 
 import {isApiServerError} from '../utils/import-availability';
 import type {PickedBankId} from '../utils/picked-bank';

@@ -2,7 +2,8 @@ import {type QueryClient, type QueryFilters, useQueryClient} from '@tanstack/rea
 import type {Account} from '@wisp/contracts';
 
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
-import {HttpError, NetworkError, SessionChangedError, isReportedElsewhere} from '@/utils/api';
+import {SessionChangedError, isReportedElsewhere} from '@/utils/api';
+import {HttpError, NetworkError} from '@/utils/request-errors';
 
 export function isUnconfirmed(error: unknown) {
   if (error instanceof NetworkError) return error.sent;

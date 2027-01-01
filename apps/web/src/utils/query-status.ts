@@ -1,6 +1,6 @@
 import type {FetchStatus} from '@tanstack/react-query';
 
-import {NetworkError} from './api';
+import {NetworkError} from './request-errors';
 
 type QueryResult = {
   data: unknown;

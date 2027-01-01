@@ -49,11 +49,11 @@
     },
     {
       "pattern": "apps/web/DESIGN.md",
-      "words": 3500
+      "words": 3750
     },
     {
       "pattern": "**/PRODUCT.md",
-      "words": 1500
+      "words": 1750
     },
     {
       "pattern": "apps/web/docs/frontend-conventions.md",

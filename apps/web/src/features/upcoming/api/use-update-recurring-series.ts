@@ -11,7 +11,8 @@ import {SIGNED_LISTS} from '@/features/banking/api/signed-lists';
 import {allSeries, withHidden} from '@/features/banking/utils/hidden-series';
 import {useFailureReport} from '@/hooks/use-failure-report';
 import {useLocalDate} from '@/hooks/use-local-date';
-import {HttpError, api} from '@/utils/api';
+import {api} from '@/utils/api';
+import {HttpError} from '@/utils/request-errors';
 
 import {relinkedSeries} from '../utils/relinked-series';
 import {
