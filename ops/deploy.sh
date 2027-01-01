@@ -4,7 +4,8 @@ set -Eeuo pipefail
 shopt -s inherit_errexit
 
 usage() {
-    echo "usage: $(basename "$0") <production|staging> [--api TAG] [--web TAG] [--site TAG]" >&2
+    echo "usage: $(basename "$0") staging <pr-NUMBER|main>" >&2
+    echo "       $(basename "$0") <production|staging> [--api TAG] [--web TAG] [--site TAG]" >&2
     exit 2
 }
 
@@ -12,6 +13,13 @@ TARGET=${1:-}
 [[ $TARGET == production || $TARGET == staging ]] || usage
 shift
 declare -A REQUESTED=()
+WHOLE_TAG=''
+if [[ $TARGET == staging && ${1:-} =~ ^(pr-[0-9]+|main)$ ]]; then
+    (($# == 1)) || usage
+    WHOLE_TAG=$1
+    REQUESTED=([api]=$1 [web]=$1 [site]=$1)
+    shift
+fi
 while (($#)); do
     case $1 in
         --api | --web | --site)
@@ -34,6 +42,9 @@ SCRIPT_DIR=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
 source "$SCRIPT_DIR/targets/$TARGET.env"
 [[ -n $DEFAULT_TAG || ${#REQUESTED[@]} -gt 0 ]] || usage
 [[ -z ${REQUESTED[site]:-} || -n ${SITE_HEALTH_URL:-} ]] || die "$TARGET runs no site"
+for tag in "${REQUESTED[@]}"; do
+    [[ $TARGET != production || $tag != pr-* ]] || die "production never runs a PR image: $tag"
+done
 # ops/README.md, "Production": the unit timeout covers four of these waits.
 WAIT_TIMEOUT=${WAIT_TIMEOUT:-120}
 
@@ -61,6 +72,34 @@ retry_pull() {
         ((attempt < 3)) || return 1
         log "pull failed (attempt $attempt of 3); retrying in $((attempt * 15))s" >&2
         sleep $((attempt * 15))
+    done
+}
+
+image_status() {
+    local repo=wispmoney/$1 token
+    token=$(curl --fail --silent --show-error --max-time 30 --retry 3 --retry-all-errors \
+        "https://ghcr.io/token?scope=repository:$repo:pull" | sed -nE 's/.*"token":"([^"]+)".*/\1/p') || return 1
+    curl --head --silent --show-error --max-time 30 --retry 3 --retry-all-errors --output /dev/null \
+        --write-out '%{http_code}' --header "Authorization: Bearer $token" \
+        --header 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json' \
+        "https://ghcr.io/v2/$repo/manifests/$2"
+}
+
+use_main_for_unbuilt_apps() {
+    local app http
+    local -a unbuilt=()
+    for app in api web site; do
+        http=$(image_status "$app" "$WHOLE_TAG") || die "could not check $(repository "$app"):$WHOLE_TAG"
+        case $http in
+            200) ;;
+            404) unbuilt+=("$app") ;;
+            *) die "could not check $(repository "$app"):$WHOLE_TAG (HTTP $http)" ;;
+        esac
+    done
+    ((${#unbuilt[@]} < ${#REQUESTED[@]})) || die "$WHOLE_TAG has no images: it built none, or they were cleaned up"
+    for app in "${unbuilt[@]}"; do
+        log "$WHOLE_TAG has no $app image; using main"
+        REQUESTED[$app]=main
     done
 }
 
@@ -117,10 +156,9 @@ rollout_site() {
 }
 
 deploy_site() {
-    local previous image
-    [[ -n ${REQUESTED[site]:-} ]] || return 0
+    local previous image=$1
+    [[ -n $image ]] || return 0
     previous=$(sed -n 's/^WISP_SITE_IMAGE=//p' "$IMAGES_FILE")
-    image=$(resolve site "${REQUESTED[site]}")
     log "deploying site $(revision "$image") (${image#*@})"
     if rollout_site "$image"; then
         log 'site deployed and healthy'
@@ -179,6 +217,11 @@ update_pinned() {
     log "updated ${changed[*]}"
 }
 
+[[ $WHOLE_TAG != pr-* ]] || use_main_for_unbuilt_apps
+
+site_image=''
+[[ -z ${REQUESTED[site]:-} ]] || site_image=$(resolve site "${REQUESTED[site]}")
+
 if ! grep -qs '^WISP_API_IMAGE=' "$IMAGES_FILE"; then
     first_api=$(resolve api "${REQUESTED[api]:-$DEFAULT_TAG}")
     first_web=$(resolve web "${REQUESTED[web]:-$DEFAULT_TAG}")
@@ -189,15 +232,13 @@ if ! grep -qs '^WISP_API_IMAGE=' "$IMAGES_FILE"; then
         die 'first start failed; the next run starts over'
     fi
     log 'first start: healthy'
-    deploy_site
+    deploy_site "$site_image"
     exit 0
 fi
 
 # shellcheck disable=SC2086 # space-separated service list
 update_pinned compose app ${PINNED_SERVICES:-}
 [[ -z ${TAILSCALE_COMPOSE_FILE:-} ]] || update_pinned tailscale_compose tailscale tailscale
-
-deploy_site
 
 current_api=$(running_image api)
 current_web=$(running_image web)
@@ -208,6 +249,8 @@ for component in api web; do
     [[ -n $tag ]] || continue
     target[$component]=$(resolve "$component" "$tag")
 done
+
+deploy_site "$site_image"
 
 api_changed=0
 web_changed=0
