@@ -296,6 +296,11 @@
   }
 }
 
+@utility demo-line-room {
+  --spacing-below-chrome: calc(100dvh - var(--spacing-chrome) - var(--spacing-demo-line));
+  --spacing-side-height: calc(var(--spacing-below-chrome) - 2 * var(--spacing-page-top));
+}
+
 @utility pinned-height {
   max-height: calc(
     var(--pinned-window, var(--spacing-below-chrome)) - var(--pinned-above, 0px) -

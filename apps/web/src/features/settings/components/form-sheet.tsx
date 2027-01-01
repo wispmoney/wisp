@@ -1,5 +1,5 @@
 import {useQuery} from '@tanstack/react-query';
-import {DEMO_ERROR_MESSAGES} from '@wisp/contracts';
+import {type ChangeRoute, DEMO_ERROR_MESSAGES} from '@wisp/contracts';
 import {type ReactNode, type RefObject, useId, useState} from 'react';
 
 import {Layer} from '@/components/core/layer';
@@ -28,7 +28,7 @@ import {
 
 type SettingsFormEntry = {
   title: string;
-  sends: string;
+  sends: ChangeRoute;
   content: (form: OpenedForm) => ReactNode;
 };
 

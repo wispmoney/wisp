@@ -14,6 +14,7 @@ import {Button, InlineLink, TextLink} from '@/components/core/button';
 import {ChoiceBones} from '@/components/core/choice';
 import {CodeBlock} from '@/components/core/code-block';
 import {CountStrip} from '@/components/core/count-strip';
+import {DemoRow} from '@/components/core/demo-row';
 import {DropArea} from '@/components/core/drop-area';
 import {TextField} from '@/components/core/field';
 import {FailingLine} from '@/components/core/gives-way';
@@ -25,7 +26,6 @@ import {Row} from '@/components/core/row';
 import {WayBone} from '@/components/core/row-bones';
 import {AppScroller, ScrollArea} from '@/components/core/scroll-area';
 import {SearchList} from '@/components/core/search-list';
-import {StateLine} from '@/components/core/state-line';
 import {StepAction, StepForm, StepLinks, StepNote, StepPhrase} from '@/components/core/step-form';
 import {StepFrame, StepHint, StepPage, StepPoint, StepSheet} from '@/components/core/step-page';
 import {StepPanel} from '@/components/core/step-panel';
@@ -132,7 +132,11 @@ const second = (moves: Moves) => ({
 
 const DEMO_LINE = (
   <div data-line-above=''>
-    <StateLine look='demo' place='strip' parts={['made-up data']} />
+    <DemoRow>
+      <InlineLink isAlone to='/'>
+        Sign up free
+      </InlineLink>
+    </DemoRow>
   </div>
 );
 

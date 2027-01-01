@@ -3,6 +3,7 @@ import {ArrowLeft, Ellipsis, Repeat, SlidersHorizontal} from 'lucide-react';
 import type {ReactNode} from 'react';
 
 import {Button} from '@/components/core/button';
+import {DEMO_ROW} from '@/components/core/demo-row';
 import {FIELD_LOOK} from '@/components/core/field';
 import {Figure} from '@/components/core/figure';
 import {FormMessage} from '@/components/core/form-message';
@@ -410,13 +411,17 @@ const settingsPage = (isSection: boolean): OpeningPage => ({
   ),
 });
 
+const demoPlace = <div data-demo-place='' className={DEMO_ROW} />;
+
 function stepPage({
+  above,
   top,
   title,
   ribbon = 'room',
   isRibbonTall,
   children,
 }: {
+  above?: ReactNode;
   top: ReactNode;
   title: string;
   ribbon?: StepRibbon;
@@ -424,7 +429,7 @@ function stepPage({
   children?: ReactNode;
 }) {
   return (
-    <StepSheet top={top}>
+    <StepSheet above={above} top={top}>
       <div className={stepColumns(ribbon)}>
         <div className='step-lead'>
           <RibbonPlace ribbon={ribbon} isTall={isRibbonTall} />
@@ -507,7 +512,12 @@ export const PAGES_OUTSIDE: Record<Outside, ReactNode> = {
   signup: accessPage('Create your account'),
   reset: stepPage({top: accessTop, title: 'Reset your password'}),
   link: stepPage({top: accessTop, title: 'Check your email'}),
-  addData: stepPage({top: <WordBone words='Home' />, title: 'Add data', ribbon: 'sweep'}),
+  addData: stepPage({
+    above: demoPlace,
+    top: <WordBone words='Home' />,
+    title: 'Add data',
+    ribbon: 'sweep',
+  }),
   setup: stepPage({
     top: (
       <>
@@ -519,6 +529,10 @@ export const PAGES_OUTSIDE: Record<Outside, ReactNode> = {
     ribbon: 'sweep',
     isRibbonTall: true,
   }),
-  step: stepPage({top: <WordBone words='Accounts' />, title: 'Add your data'}),
+  step: stepPage({
+    above: demoPlace,
+    top: <WordBone words='Accounts' />,
+    title: 'Add your data',
+  }),
   document: documentPage,
 };

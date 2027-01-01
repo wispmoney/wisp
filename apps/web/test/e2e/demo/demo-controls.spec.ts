@@ -1,6 +1,8 @@
 import type {Page} from '@playwright/test';
 
-import {expect, test} from '../../fixtures';
+import {API_URL, expect, test} from '../../fixtures';
+import {expectSaidOnce} from '../../utils/access-pages';
+import {errorReply} from '../../utils/api-mocks';
 import {busyPage, pressTryTheDemo, startDemo} from '../../utils/demo';
 import {becomeOperator, setDemo} from '../../utils/operator';
 
@@ -41,6 +43,14 @@ test('the operator closes the demo and sets its limit, visitors get the busy pag
   await page.goto('/stats');
   await expect(controls.getByText(/^[1-9][\d,]* demos? exists? now\./)).toBeVisible();
 
+  await errorReply(page, `${API_URL}/operator/settings`, {
+    status: 503,
+    method: 'PATCH',
+    times: 1,
+  });
+  await open.click();
+  await expectSaidOnce(page, page.getByText("Couldn't save. Try again."));
+  await expect(open).toBeChecked();
   await open.click();
   await expect(open).not.toBeChecked();
   await expect(open).toHaveAccessibleDescription('Visitors see the busy page.');

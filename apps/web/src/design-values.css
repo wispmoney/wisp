@@ -596,6 +596,7 @@
   --spacing-figure: 14.5rem;
   --spacing-pair: 7cqi;
   --spacing-below-chrome: calc(100dvh - var(--spacing-chrome));
+  --spacing-demo-line: var(--spacing-touch);
   --spacing-side-height: calc(var(--spacing-below-chrome) - 2 * var(--spacing-page-top));
   --spacing-side-lead: 1.25rem;
   --spacing-page: 680px;
@@ -965,6 +966,7 @@
 
       --spacing-page: 1536px;
       --spacing-chrome: calc(var(--spacing-mast) + var(--spacing-hairline));
+      --spacing-demo-line: 2.25rem;
       --icon-stroke-current: 2.2;
 
       --focus-width: 2px;
@@ -975,6 +977,7 @@
   }
   @media (width >= 1000px) and (pointer: coarse) {
     :root {
+      --spacing-demo-line: var(--spacing-touch);
       --spacing-option: var(--spacing-touch);
       --inset-option: 3px calc(var(--spacing-past-option) * -1);
       --spacing-field: var(--spacing-touch);

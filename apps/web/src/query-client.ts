@@ -24,13 +24,14 @@ import {
   reportRateLimit,
   reportSessionExpired,
 } from '@/utils/api';
-import {demoSource, keepDemoSource} from '@/utils/demo-source';
+import {demoSource, forgetDemo, rememberDemo} from '@/utils/demo-source';
 import {trackRefreshes} from '@/utils/last-refresh';
 import {dropSavedData, isAccountQuery} from '@/utils/offline-storage';
 import {pageLanded} from '@/utils/page-changes';
 import {HttpError} from '@/utils/request-errors';
 import {forgetReturnPage, keepPageForLogin} from '@/utils/return-page';
 import {OFFLINE_LIMIT_MS, loadedThisPage} from '@/utils/saved-data';
+import type {SourceTagSearch} from '@/utils/source-tag';
 import {forgetTabVisit, noteTabAccount} from '@/utils/tab-account';
 import {confirmSaved} from '@/utils/vibration';
 
@@ -55,7 +56,7 @@ function pages() {
 function changeAccount(account: Account | null) {
   const {router} = pages();
   changeSession(!!account);
-  if (!account?.isDemo) keepDemoSource({});
+  if (account && !account.isDemo) forgetDemo();
   void queryClient.cancelQueries();
   dropSavedData(queryClient, account);
   if (account) queryClient.setQueryData(CURRENT_ACCOUNT_KEY, account);
@@ -91,12 +92,17 @@ const isInDemo = () => !!queryClient.getQueryData<Account | null>(CURRENT_ACCOUN
 
 function signOutOfDemo({expired}: {expired: boolean}) {
   const {router} = pages();
-  const source = demoSource();
   forgetTabVisit();
   changeAccount(null);
-  if (!expired) return void router.navigate({to: '/login', search: source});
-  if (router.latestLocation.pathname === '/demo') return;
-  void router.navigate({to: '/demo', search: {ended: true, ...source}, replace: true});
+  if (expired) void router.invalidate();
+  else void router.navigate({to: '/login', search: demoSource()});
+}
+
+export function leaveForDemo(source: SourceTagSearch) {
+  forgetTabVisit();
+  changeAccount(null);
+  rememberDemo(source);
+  announceAccountChange(null);
 }
 
 export function signOutHere({expired = false} = {}) {
@@ -116,7 +122,9 @@ export function endDemoForSignUp() {
 }
 
 export function signOut({expired = false} = {}) {
+  const endsDemo = isInDemo() && !expired;
   signOutHere({expired});
+  if (endsDemo) forgetDemo();
   announceAccountChange(null, {expired});
 }
 

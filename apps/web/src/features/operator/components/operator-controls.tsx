@@ -20,6 +20,7 @@ import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {emailSchema} from '@/types/validation';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
+import {countLabel} from '@/utils/count-label';
 
 import {useSetNotCounted, useUpdateOperatorSettings} from '../api/use-operator-panels';
 import {ChangeLog} from './change-log';
@@ -47,7 +48,7 @@ const DEMO = {
   closed: 'Visitors see the busy page.',
   limited: (limit: number) => `Limit saved: ${limit} at once.`,
   about: (alive = 0) =>
-    `${alive.toLocaleString()} ${alive === 1 ? 'demo exists' : 'demos exist'} now. At the limit, visitors see the busy page and you get an email.`,
+    `${countLabel(alive, 'demo exists', 'demos exist')} now. At the limit, visitors see the busy page and you get an email.`,
 };
 const NOT_COUNTED = {
   unknown: 'No account has this email.',

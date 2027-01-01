@@ -3,19 +3,28 @@ import {DEMO_ERROR_COPY} from '@wisp/contracts';
 
 import {addDataPage, expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {demoLine, startButton, startDemo} from '../../utils/demo';
+import {demoLine, signUpFree, startButton, startDemo} from '../../utils/demo';
+import {focusedOutlineFaults} from '../../utils/focus';
 import {
   atLargeText,
+  atUsualText,
   expectLoaded,
   expectNoHorizontalOverflow,
   expectTheme,
-  isUncovered,
+  pressableHeight,
   storeTheme,
 } from '../../utils/layout';
+import {offlineStatus} from '../../utils/saved-data';
 
-const signUpFree = (page: Page) =>
-  page.getByRole('link', {name: 'Sign up free', exact: true}).filter({visible: true});
 const {title} = DEMO_ERROR_COPY.needs_real_account;
+
+async function expectWhole(page: Page, where: string) {
+  const link = signUpFree(page).first();
+  const reach = page.viewportSize()!.width < 1000 ? 43 : 28;
+  await link.focus();
+  expect(await focusedOutlineFaults(page), where).toEqual([]);
+  expect(await pressableHeight(link), where).toBeGreaterThanOrEqual(reach);
+}
 
 const IN_DEMO: [string, (page: Page) => Promise<void>][] = [
   ['/', (page) => expect(page.getByRole('heading', {name: 'Latest transactions'})).toBeVisible()],
@@ -36,18 +45,26 @@ for (const {width, theme} of [
   {width: 1440, theme: 'light'},
 ] as const) {
   test.describe(`at ${width}px in ${theme}`, () => {
-    test.use({viewport: {width, height: width < 640 ? 740 : 900}});
+    test.use({viewport: {width, height: width < 640 ? 740 : 900}, hasTouch: width < 1000});
 
     test('the demo and each place that needs a real account fit, also with 150% text, and pass the accessibility scan', async ({
       page,
     }) => {
-      test.setTimeout(60_000);
+      test.setTimeout(90_000);
       await storeTheme(page, theme);
       const check = async () => {
         await expectNoHorizontalOverflow(page);
         await expectAccessible(page);
         await atLargeText(page, () => expectNoHorizontalOverflow(page));
       };
+      const checkLine = (where: string) =>
+        atLargeText(page, async () => {
+          await expectWhole(page, `${where} with 150% text`);
+          const size = await demoLine(page).evaluate((line) =>
+            parseFloat(getComputedStyle(line).fontSize),
+          );
+          expect(size, where).toBeGreaterThanOrEqual(width < 1000 ? 12.8 : 19.2);
+        });
 
       for (const path of ['/demo', '/demo?ended=true']) {
         await page.goto(path);
@@ -62,9 +79,20 @@ for (const {width, theme} of [
         await showing(page);
         await expectLoaded(page);
         await expect(demoLine(page)).toBeVisible();
-        expect(await isUncovered(signUpFree(page).first()), path).toBe(true);
+        await expectWhole(page, path);
         await check();
+        await checkLine(path);
       }
+      await page.goto('/');
+      await expectLoaded(page);
+      await page.context().setOffline(true);
+      for (const at of [atUsualText, atLargeText])
+        await at(page, async () => {
+          await expect(offlineStatus(page)).toBeVisible();
+          await expectWhole(page, 'offline');
+          await expectNoHorizontalOverflow(page);
+        });
+      await page.context().setOffline(false);
       await page.goto('/settings/login?form=change-email');
       await expect(page.getByRole('dialog').getByText(title)).toBeVisible();
       await expectLoaded(page);

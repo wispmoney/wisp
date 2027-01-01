@@ -31,11 +31,14 @@ export const DEMO_ERROR_COPY: Record<typeof DEMO_REFUSED_CODE, ErrorCopy> = {
 
 export const DEMO_ERROR_MESSAGES: Record<typeof DEMO_REFUSED_CODE, string> = errorMessages(DEMO_ERROR_COPY);
 
+/** A request that changes something, as `METHOD /route`. */
+export type ChangeRoute = `${'POST' | 'PUT' | 'PATCH' | 'DELETE'} /${string}`;
+
 /**
- * Every change a demo may make, as `METHOD /route`. The API refuses a demo any other, and the web app says so where the
+ * Every change a demo may make. The API refuses a demo any other, and the web app says so where the
  * change starts.
  */
-export const DEMO_CHANGES: ReadonlySet<string> = new Set([
+export const DEMO_CHANGES: ReadonlySet<ChangeRoute> = new Set<ChangeRoute>([
 	'PATCH /accounts/me',
 	'DELETE /accounts/me',
 	'POST /auth/logout',
@@ -71,7 +74,7 @@ export const DEMO_CHANGES: ReadonlySet<string> = new Set([
 	'POST /web-vitals',
 ]);
 
-export const demoMayDo = (change: string): boolean => DEMO_CHANGES.has(change);
+export const demoMayDo = (change: ChangeRoute): boolean => DEMO_CHANGES.has(change);
 
 /** Whether a demo may save these settings: turning on AI needs a real account. */
 export const demoMaySave = ({aiCategorizationEnabled}: AccountUpdateRequest): boolean => !aiCategorizationEnabled;

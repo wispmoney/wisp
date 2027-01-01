@@ -2,6 +2,7 @@ import {Injectable} from '@nestjs/common';
 import {InjectDataSource} from '@nestjs/typeorm';
 import {
 	type AccountUpdateRequest,
+	type ChangeRoute,
 	DEMO_ERROR_MESSAGES,
 	DEMO_REFUSED_CODE,
 	demoMayDo,
@@ -22,7 +23,7 @@ const READS = new Set(['GET', 'HEAD', 'OPTIONS']);
 export function ensureOpenToDemo(account: Account, request: Request): void {
 	if (!isDemo(account) || READS.has(request.method)) return;
 	const {path} = request.route as {path: string};
-	if (!demoMayDo(`${request.method} ${path}`)) throw needsRealAccount();
+	if (!demoMayDo(`${request.method} ${path}` as ChangeRoute)) throw needsRealAccount();
 }
 
 export function ensureDemoMaySave(account: Account, update: AccountUpdateRequest): void {

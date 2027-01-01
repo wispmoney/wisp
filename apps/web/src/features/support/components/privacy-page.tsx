@@ -288,8 +288,8 @@ const SECTIONS: DocumentSection[] = [
           </li>
           <li>
             While you try the demo, your browser keeps the link that brought you to Wisp, so sign-up
-            can tell where you came from. It is removed when you sign up or log in, or when Wisp
-            next opens after the demo has ended.
+            can tell where you came from. It stays after the demo ends, until you sign up or log in,
+            or log out of the demo or delete it.
           </li>
           <li>The app&apos;s own files are saved so it opens fast. They hold no data of yours.</li>
         </ul>

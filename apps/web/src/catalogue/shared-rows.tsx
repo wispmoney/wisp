@@ -20,6 +20,7 @@ import {type ComponentProps, Fragment, type ReactNode, useId, useState} from 're
 
 import {EmptyChart} from '@/components/charts/empty-chart';
 import {Button, ButtonLink, InlineAnchor, InlineLink} from '@/components/core/button';
+import {DemoRow} from '@/components/core/demo-row';
 import {EmptyText, EmptyTextRoom} from '@/components/core/empty-text';
 import {FactsList} from '@/components/core/facts-list';
 import {FailedLineRoom, FailedLoad, FailedLoadRoom} from '@/components/core/failed-load';
@@ -1402,20 +1403,6 @@ function StateLines() {
               <StateLine look='stale' place={place} parts={['from 12 Nov, 13:00']} />
             </div>
           </Specimen>
-          <Specimen state={`The demo, ${where}`}>
-            <div data-sample={`state-line-${place}-demo`}>
-              <StateLine
-                look='demo'
-                place={place}
-                parts={['made-up data']}
-                action={
-                  <InlineLink data-sample={`link-inline-alone-${place}`} isAlone to='/'>
-                    Sign up free
-                  </InlineLink>
-                }
-              />
-            </div>
-          </Specimen>
           <Specimen state={`Offline ${where}, with little room`}>
             <div data-sample={`state-line-${place}-narrow`} className={narrow}>
               <StateLine
@@ -1427,6 +1414,15 @@ function StateLines() {
           </Specimen>
         </Fragment>
       ))}
+      <Specimen state='The demo, above every page'>
+        <div data-sample='demo-row'>
+          <DemoRow>
+            <InlineLink data-sample='link-inline-alone' isAlone to='/'>
+              Sign up free
+            </InlineLink>
+          </DemoRow>
+        </div>
+      </Specimen>
     </Specimens>
   );
 }

@@ -119,8 +119,6 @@ export function ImportReminders() {
   );
 }
 
-const useReminderLocked = () => useLockedInDemo('PUT /import-reminders/:bankAccountId');
-
 function ReminderGroup({
   accounts,
   awaitsList,
@@ -131,7 +129,7 @@ function ReminderGroup({
   refreshFailure: Failure | undefined;
 }) {
   const online = useIsOnline();
-  const isLocked = useReminderLocked();
+  const isLocked = useLockedInDemo('PUT /import-reminders/:bankAccountId');
   const update = useUpdateImportReminders();
   const asked = useReminderSave();
   const dayFailure = useFailureInPlace(SAVE_FAILED);

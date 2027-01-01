@@ -32,7 +32,7 @@ import {useFileChoice} from './use-file-choice';
 const KEPT = 'Wisp saves the transactions, not the file.';
 const KEPT_LINE =
   'flex max-w-full justify-center text-center font-text text-detail text-balance text-ink-quiet';
-const DEMO_IMPORT = `${DEMO_ERROR_COPY.needs_real_account.title}. Sign up free and import your own file.`;
+const DEMO_IMPORT = `${DEMO_ERROR_COPY.needs_real_account.title}. Sign\u00a0up\u00a0free and import your own file.`;
 const NAMES_THE_FILES: readonly RefusalCode[] = ['unsupported_format', 'layout_limit_reached'];
 const READ_BY_OTHER_FORMATS: readonly RefusalCode[] = [
   'unsupported_format',

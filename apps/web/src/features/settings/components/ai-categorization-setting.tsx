@@ -1,4 +1,4 @@
-import {type AiAllowance as Allowance, DEMO_ERROR_MESSAGES, demoMaySave} from '@wisp/contracts';
+import {type AiAllowance as Allowance, DEMO_ERROR_MESSAGES} from '@wisp/contracts';
 import {useState} from 'react';
 
 import {InlineLink} from '@/components/core/button';
@@ -8,7 +8,7 @@ import {WordBone} from '@/components/core/line-bone';
 import {Switch, SwitchRoom} from '@/components/core/switch';
 import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
 import {useIsOnline} from '@/hooks/use-connection';
-import {useCurrentAccount, useIsDemo} from '@/hooks/use-current-account';
+import {useCurrentAccount, useLockedInDemo} from '@/hooks/use-current-account';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
@@ -42,7 +42,7 @@ export function AiCategorizationSetting() {
   const {currentAccount} = useCurrentAccount({skipFetch: true});
   const {updateAiCategorization, isPending} = useUpdateAiCategorization();
   const online = useIsOnline();
-  const isLocked = useIsDemo() && !demoMaySave({aiCategorizationEnabled: true});
+  const isLocked = useLockedInDemo('PATCH /accounts/me', {aiCategorizationEnabled: true});
   const failure = useFailureInPlace(SETTING_SAVE_FAILED);
   const [asked, setAsked] = useState<boolean>();
   const saved = currentAccount?.aiCategorizationEnabled !== false;

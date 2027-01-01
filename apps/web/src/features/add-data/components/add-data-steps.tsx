@@ -330,7 +330,7 @@ export function AddDataSteps({
       <YourData onOpen={() => (leavesAfterSkip.current = false)}>
         {(yourData) => (
           <StepFrame
-            above={isDemo && <DemoLine place='strip' />}
+            above={isDemo && <DemoLine />}
             label='Add data'
             step={addressKey(search.step === 'importing' ? {...search, step: 'check'} : search)}
             place={position}

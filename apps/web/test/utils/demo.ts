@@ -13,6 +13,9 @@ const html = (body: string) => ({
 
 export const demoLine = (page: Page) =>
   page.getByText('made-up data', {exact: true}).filter({visible: true});
+export const signUpFree = (page: Page) =>
+  page.getByRole('link', {name: 'Sign up free', exact: true}).filter({visible: true});
+export const endedPage = (page: Page) => page.getByRole('heading', {name: 'Your demo has ended'});
 export const busyPage = (page: Page) => page.getByRole('heading', {name: 'The demo is busy'});
 export const offer = (page: Page) => page.getByRole('heading', {name: 'Try the demo', level: 1});
 export const startButton = (page: Page) =>

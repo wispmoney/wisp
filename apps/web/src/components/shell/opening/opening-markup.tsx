@@ -2,6 +2,7 @@ import {Search} from 'lucide-react';
 import type {ReactNode} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 
+import {DEMO_ROW} from '@/components/core/demo-row';
 import {IconButton} from '@/components/core/icon-button';
 import {WordmarkPicture} from '@/components/core/wordmark';
 import {cn} from '@/utils/cn';
@@ -9,7 +10,16 @@ import {cn} from '@/utils/cn';
 import {NavItemContent} from '../nav-item';
 import {NAV_ITEMS} from '../nav-items';
 import {NAV, NAV_ITEM} from '../nav-look';
-import {BAR, BAR_NAME, BAR_STATE, BAR_TOOLS, MAIN, SHELL, STATE_STRIP} from '../shell-look';
+import {
+  BAR,
+  BAR_NAME,
+  BAR_STATE,
+  BAR_TOOLS,
+  DEMO_PLACE,
+  MAIN,
+  SHELL,
+  STATE_STRIP,
+} from '../shell-look';
 import {OPENING_PAGES, PAGES_OUTSIDE} from './opening-pages';
 import {PhoneHeader, SettingsMark, ToDoMark} from './opening-parts';
 
@@ -35,6 +45,9 @@ const shell = (
       </div>
     </div>
     <div className={MAIN}>
+      <div data-demo-place='' className={DEMO_PLACE}>
+        <div className={DEMO_ROW} />
+      </div>
       <div className={STATE_STRIP} />
       <div data-page='' className='contents' />
       <div className='dock-fade z-15' />

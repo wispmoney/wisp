@@ -1,5 +1,6 @@
 import {redirect} from '@tanstack/react-router';
 
+import {demoSource, hadDemo} from './demo-source';
 import {keepPageForLogin} from './return-page';
 import {sourceTagOf} from './source-tag';
 
@@ -14,6 +15,8 @@ export function handleAuthenticatedRedirect(
   location?: {search: unknown; href: string},
 ) {
   if (!context.isAuthenticated) {
+    if (hadDemo())
+      throw redirect({to: '/demo', search: {ended: true, ...demoSource()}, replace: true});
     if (location) keepPageForLogin(location);
     throw redirect({to: '/login', search: sourceTagOf(location?.search)});
   }

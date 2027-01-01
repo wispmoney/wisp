@@ -5,7 +5,7 @@ import {IN_SETUP, LOW_WEEKS, readKnownSizes} from '@/utils/known-sizes';
 import {hasRowCounts} from '@/utils/remembered-counts';
 import {TITLE_FONT, hasFont, startFont} from '@/utils/start-font';
 import {readStorage} from '@/utils/storage';
-import {SAVED_DATA_KEY} from '@/utils/storage-keys';
+import {DEMO_KEY, SAVED_DATA_KEY} from '@/utils/storage-keys';
 import {textSizeNow} from '@/utils/text-size';
 
 import {type OpeningKind, isGuess, isOutside, openingKind} from './opening-kind';
@@ -199,6 +199,10 @@ function draw(
   };
   watch.observe(root, {childList: true, subtree: true});
   addEventListener('error', endWithoutCode, true);
+
+  const isInDemo =
+    readStorage('local', SAVED_DATA_KEY) !== null && readStorage('local', DEMO_KEY) !== null;
+  if (!isInDemo) frame.querySelectorAll('[data-demo-place]').forEach((place) => place.remove());
 
   try {
     keepRooms(frame, kind);

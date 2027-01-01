@@ -30,7 +30,7 @@ export function StepSheet({
   return (
     <div className='relative overflow-x-clip bg-paper'>
       <div className='step-frame font-text text-ink'>
-        {above && <div className='pt-2'>{above}</div>}
+        {above}
         {top && <header className='pinned-paper step-top'>{top}</header>}
         {children}
       </div>
