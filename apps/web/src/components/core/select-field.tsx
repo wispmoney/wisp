@@ -150,9 +150,16 @@ export function SelectField(props: SelectFieldProps) {
         title={label}
         opener={opener}
         field={look === 'bar' ? undefined : field}
+        startsInSearch={look === 'bar'}
         onClose={() => changeOpen(false)}
       >
-        <LongOptions options={options} search={search} value={value} onChoose={choose} />
+        <LongOptions
+          options={options}
+          search={search}
+          value={value}
+          quick={look === 'bar'}
+          onChoose={choose}
+        />
       </Layer>
     </>
   ) : (
@@ -223,11 +230,13 @@ function LongOptions({
   options,
   search: {label, what, help, empty, state},
   value,
+  quick,
   onChoose,
 }: {
   options: SearchItem[];
   search: LongList;
   value: string | null;
+  quick: boolean;
   onChoose: (value: string) => void;
 }) {
   const instead = () => {
@@ -243,6 +252,7 @@ function LongOptions({
         instead={instead()}
         items={state ? [] : options}
         value={value}
+        quick={quick}
         onValueChange={onChoose}
       />
     </div>

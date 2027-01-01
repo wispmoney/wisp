@@ -13,6 +13,7 @@ import {
 import type {Failure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
 import {scrollerOf} from '@/utils/scroller-of';
+import {matchesWordStart} from '@/utils/text-search';
 
 import {CHOICE, ChoiceBones, ChoiceEnd, ChoiceLabel, ChosenCheck, Tick} from './choice';
 import {EmptyText} from './empty-text';
@@ -90,6 +91,7 @@ type Shared = {
   folded?: Folded;
   leadsOn?: boolean;
   off?: boolean;
+  quick?: boolean;
   line?: ReactNode;
   ownScroll?: {
     startsOverWith?: string;
@@ -114,7 +116,7 @@ const OwnNote = ({note, clear}: {note: NoteOf; clear: () => void}) => note(clear
 export function SearchList(props: SearchListProps) {
   const {what, help, hasOwnStep = false} = props;
   const {label, empty, instead, defaultQuery, maxLength, onQueryChange, multiple = false} = props;
-  const {folded, leadsOn = false, off = false, line, answer, ownScroll} = props;
+  const {folded, leadsOn = false, off = false, quick = false, line, answer, ownScroll} = props;
   const lineId = useId();
   const saves = props.multiple ? undefined : props.saves;
   const [query, setQuery] = useState(defaultQuery ?? '');
@@ -139,6 +141,8 @@ export function SearchList(props: SearchListProps) {
       props.onValueChange([...unlisted, ...(next as SearchItem[]).map((item) => item.value)]);
     else if (next) props.onValueChange((next as SearchItem).value);
   };
+  const quickFilter = quick ? startsWord : undefined;
+  const filter = onQueryChange ? null : quickFilter;
   const clear = () => {
     setQuery('');
     onQueryChange?.('');
@@ -242,7 +246,7 @@ export function SearchList(props: SearchListProps) {
         setMarksRow(true);
         onQueryChange?.(next);
       }}
-      filter={onQueryChange ? null : undefined}
+      filter={filter}
       open
       items={groups ?? items}
       multiple={multiple}
@@ -263,8 +267,9 @@ export function SearchList(props: SearchListProps) {
         data-marks-row={marksRow || undefined}
         className='flow-root'
         onPointerDownCapture={() => setMarksRow(false)}
-        onKeyDownCapture={({key}) => {
+        onKeyDownCapture={({key, currentTarget}) => {
           if (key === 'ArrowDown' || key === 'ArrowUp') setMarksRow(true);
+          if (key === 'Enter' && quick && query.trim()) pressOnlyOption(currentTarget);
         }}
       >
         <div className={cn(PINNED_SEARCH, 'pb-search-gap')}>
@@ -331,6 +336,15 @@ export function SearchList(props: SearchListProps) {
       </div>
     </Combobox.Root>
   );
+}
+
+const textOf = ({label, keywords = ''}: SearchItem) => `${label} ${keywords}`;
+const startsWord = (item: SearchItem, query: string) => matchesWordStart(textOf(item), query);
+
+function pressOnlyOption(list: HTMLElement) {
+  const options = list.querySelectorAll<HTMLElement>('[role="option"]');
+  const [only] = options;
+  if (options.length === 1 && only && !only.hasAttribute('data-highlighted')) only.click();
 }
 
 const keepsLineRoom = (line: HTMLElement | null) => {

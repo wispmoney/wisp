@@ -51,6 +51,7 @@ export type LayerProps = {
   panel?: HTMLElement | null;
   above?: boolean;
   startsAtOpener?: boolean;
+  startsInSearch?: boolean;
   tall?: boolean;
   roomy?: boolean;
   fillsPhone?: boolean;
@@ -311,6 +312,7 @@ export function Layer({
   panel,
   above = false,
   startsAtOpener = false,
+  startsInSearch = false,
   tall = false,
   roomy = false,
   fillsPhone = false,
@@ -359,6 +361,8 @@ export function Layer({
     return canTakeFocusBack(target) ? target : true;
   };
   const titleUnlessFocused = () => (bodyNode.querySelector(':focus') ? false : titleRef.current);
+  const searchOrTitle = () =>
+    (startsInSearch && bodyNode.querySelector('input')) || titleUnlessFocused();
   const container = openerOf(opener)?.closest<HTMLElement>(FOCUS_TRAP) ?? undefined;
   const openerBox = useRef<DOMRect | undefined>(undefined);
   const anchor = {
@@ -518,7 +522,7 @@ export function Layer({
               className='z-40'
             >
               <Popover.Popup
-                initialFocus={titleUnlessFocused}
+                initialFocus={searchOrTitle}
                 finalFocus={returnFocus}
                 aria-label={title}
                 aria-describedby={introId}

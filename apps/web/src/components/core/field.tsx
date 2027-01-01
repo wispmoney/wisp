@@ -33,7 +33,8 @@ const FIELD_BOX = cn(
   FIELD_LOOK,
   'focus-inside field-ring field-filled flex min-h-field w-full items-center gap-2.5 font-text text-ink-quiet has-disabled:opacity-50 [&_svg]:size-field-glyph [&_svg]:shrink-0 [&_svg]:icon-stroke',
 );
-export const FIELD_LARGE = 'wide:[--spacing-field:var(--spacing-field-large)]';
+export const FIELD_LARGE =
+  'inset-ring inset-ring-field-edge wide:[--spacing-field:var(--spacing-field-large)]';
 const FIELD_INPUT =
   'h-field min-w-0 flex-1 bg-transparent text-field text-ink text-ellipsis outline-none placeholder:text-ink-quiet [&::-webkit-search-cancel-button]:appearance-none';
 

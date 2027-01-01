@@ -33,6 +33,7 @@
   --color-action: #98335a;
   --color-on-action: var(--color-paper);
   --color-tint: #f6e8ed;
+  --color-field-edge: color-mix(in srgb, var(--color-ink) 17%, var(--color-paper));
   --color-row-hover: color-mix(in srgb, var(--color-ink) 4%, var(--color-paper));
   --color-row-selected: #f6e8ed;
   --color-row-selected-hover: color-mix(in srgb, var(--color-ink) 4%, var(--color-row-selected));
