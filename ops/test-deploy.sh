@@ -90,7 +90,7 @@ case $1 in
         ;;
     pull)
         event "pull $2"
-        if pull_fails; then echo "Error response from daemon: lookup failed" >&2; exit 1; fi
+        if pull_fails || grep -qsxF "$2" "$FAKE/unpullable"; then echo "Error response from daemon: lookup failed" >&2; exit 1; fi
         component=${2#ghcr.io/wispmoney/}
         [[ -f $FAKE/tags/${component%%:*}_${component#*:} ]] || { echo "manifest unknown" >&2; exit 1; }
         echo "${component#*:}: Pulling from wispmoney/${component%%:*}"
@@ -171,6 +171,15 @@ esac
 EOF
     cat >"$SB/bin/curl" <<'EOF'
 #!/usr/bin/env bash
+case ${*: -1} in
+    https://ghcr.io/token*) echo '{"token":"anonymous"}'; exit 0 ;;
+    https://ghcr.io/v2/wispmoney/*)
+        path=${*: -1}
+        IFS=/ read -r app _ tag <<<"${path#https://ghcr.io/v2/wispmoney/}"
+        if [[ -e $FAKE/registry-fails ]]; then printf 503; elif [[ -f $FAKE/tags/${app}_$tag ]]; then printf 200; else printf 404; fi
+        exit 0
+        ;;
+esac
 echo "health ${*: -1}" >>"$FAKE/../events.log"
 [[ ! -e $FAKE/stopped-api && ! -e $FAKE/stopped-web ]] || exit 22
 ! grep -qxF "$(cat "$FAKE/containers/wisp-test-web-1")" "$FAKE/unreachable" || exit 22
@@ -193,6 +202,7 @@ EOF
 }
 
 deploy() { run_sandboxed bash "$SB/ops/deploy.sh" production "$@"; }
+stage() { run_sandboxed bash "$SB/ops/deploy.sh" staging "$@"; }
 
 expect_event() { grep -qxF -- "$1" "$SB/run.log" || fail "no event: $1"; }
 expect_events_in_order() {
@@ -201,10 +211,18 @@ expect_events_in_order() {
     [[ $(grep -xF -- "$expected" "$SB/run.log") == "$expected" ]] || fail "events not in order: $*"
 }
 expect_equal() { [[ $1 == "$2" ]] || fail "$3: got '$1', expected '$2'"; }
-expect_deployed() {
-    expect_equal "$(cat "$SB/state/deployed.env")" "$(printf 'WISP_API_IMAGE=%s\nWISP_WEB_IMAGE=%s' "$1" "$2")" 'deployed.env'
+expect_running() {
     expect_equal "$(container api)" "$1" 'running api image'
     expect_equal "$(container web)" "$2" 'running web image'
+}
+expect_deployed() {
+    expect_equal "$(cat "$SB/state/deployed.env")" "$(printf 'WISP_API_IMAGE=%s\nWISP_WEB_IMAGE=%s' "$1" "$2")" 'deployed.env'
+    expect_running "$1" "$2"
+}
+
+expect_running_with_site() {
+    expect_running "$1" "$2"
+    expect_equal "$(container site)" "$3" 'running site image'
 }
 
 test_healthy_deploy() {
@@ -418,6 +436,7 @@ runs_a_site() {
     image: ${WISP_SITE_IMAGE:-ghcr.io/wispmoney/site:main}
     profiles: [site]
 EOF
+    sed 's/^DEFAULT_TAG=.*/DEFAULT_TAG=/' "$SB/ops/targets/production.env" >"$SB/ops/targets/staging.env"
 }
 
 test_target_without_a_site_never_asks_for_its_image() {
@@ -454,29 +473,101 @@ test_site_deploys_alone_and_an_unhealthy_one_is_rolled_back() {
     publish site 1 pr-1
     publish site 2 pr-2
     site_ref 2 >"$SB/fake/unhealthy"
-    deploy --site pr-2
+    stage --site pr-2
     expect_status 1
     expect_events_in_order "compose up site $(site_ref 2)" 'compose rm site'
     expect_output 'it is removed again'
     expect_deployed "$(api_ref 1)" "$(web_ref 1)"
 
-    deploy --api main --web main --site pr-1
+    stage --api main --web main --site pr-1
     expect_status 0
     expect_events_in_order 'pull ghcr.io/wispmoney/site:pr-1' "compose up site $(site_ref 1)" 'health http://site.example.test/'
     expect_no_event '^(backup|compose up (api|web))'
     expect_equal "$(grep '^WISP_SITE_IMAGE=' "$SB/state/deployed.env")" "WISP_SITE_IMAGE=$(site_ref 1)" 'site image line'
 
-    deploy --site pr-2
+    stage --site pr-2
     expect_status 1
     expect_events_in_order "compose up site $(site_ref 2)" "compose up site $(site_ref 1)"
     expect_output 'site rolled back to the previous image'
     expect_equal "$(container site)" "$(site_ref 1)" 'running site image'
 
     publish web 2
-    deploy --web "$RELEASE_TAG"
+    stage --web "$RELEASE_TAG"
     expect_status 0
     expect_no_event 'compose .*site'
     expect_equal "$(grep '^WISP_SITE_IMAGE=' "$SB/state/deployed.env")" "WISP_SITE_IMAGE=$(site_ref 1)" 'site image line'
+}
+
+test_staging_deploys_a_pr_with_main_for_what_it_did_not_build() {
+    runs_a_site
+    publish site 1 main
+    publish api 2 pr-7
+    publish web 2 pr-8
+    publish site 2 pr-8
+    stage pr-7
+    expect_status 0
+    expect_output 'pr-7 has no web image; using main'
+    expect_output 'pr-7 has no site image; using main'
+    expect_running_with_site "$(api_ref 2)" "$(web_ref 1)" "$(site_ref 1)"
+
+    stage pr-8
+    expect_status 0
+    expect_output 'pr-8 has no api image; using main'
+    expect_running_with_site "$(api_ref 1)" "$(web_ref 2)" "$(site_ref 2)"
+
+    stage main
+    expect_status 0
+    expect_running_with_site "$(api_ref 1)" "$(web_ref 1)" "$(site_ref 1)"
+}
+
+test_staging_deploys_nothing_when_the_pr_images_are_missing_or_unknown() {
+    runs_a_site
+    publish site 1 main
+    stage pr-9
+    expect_status 1
+    expect_output 'pr-9 has no images'
+    expect_no_event '^(pull|backup|compose)'
+
+    publish api 2 pr-9
+    touch "$SB/fake/registry-fails"
+    stage pr-9
+    expect_status 1
+    expect_output 'could not check ghcr.io/wispmoney/api:pr-9 (HTTP 503)'
+    expect_no_event '^(pull|backup|compose)'
+    expect_deployed "$(api_ref 1)" "$(web_ref 1)"
+}
+
+test_staging_switches_nothing_until_every_image_is_pulled() {
+    runs_a_site
+    local app
+    for app in api web site; do publish "$app" 2 pr-7; done
+    for app in api web site; do
+        echo "ghcr.io/wispmoney/$app:pr-7" >"$SB/fake/unpullable"
+        stage pr-7
+        expect_status 1
+        expect_output "could not pull ghcr.io/wispmoney/$app:pr-7"
+        expect_no_event '^(backup|compose up)'
+    done
+
+    new_host
+    stage pr-7
+    expect_status 1
+    expect_no_event '^compose up'
+}
+
+test_production_refuses_pr_images() {
+    publish api 2 pr-7
+    publish web 2 pr-7
+    deploy --api pr-7 --web "$RELEASE_TAG"
+    expect_status 1
+    expect_output 'production never runs a PR image: pr-7'
+    deploy --web pr-7
+    expect_status 1
+    expect_output 'production never runs a PR image: pr-7'
+    deploy pr-7
+    expect_status 2
+    expect_equal "$(grep -cE '^(pull|backup|compose)' "$SB/events.log")" 0 'deploy events'
+    expect_deployed "$(api_ref 1)" "$(web_ref 1)"
 }
 
 run_tests deploy.sh
