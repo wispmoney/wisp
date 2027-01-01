@@ -43,11 +43,12 @@ test('a bank works with statement files, and bank sync has an answer of its own'
   const inSync = project.name === 'open' ? 'Available' : 'Planned';
   const {search, row, status, root} = await openFinder(page);
   await expect(status).toHaveText('Examples');
+  await expect(search).toBeFocused();
   await expect(root.getByText('Bank sync is part of Plus and is coming soon.')).toBeVisible({
     visible: showsSync && project.name === 'closed',
   });
 
-  await search.pressSequentially('sparkasse');
+  await page.keyboard.type('sparkasse');
   const tested = row('Sparkasse');
   await expect(tested).toContainText('Works with statement files');
   await expect(tested).toContainText('Germany');
@@ -105,17 +106,25 @@ test('a search that finds no bank offers the closest names, or says what works i
   await expect(search).toBeFocused();
 });
 
-test('whole results fit the first screen of a phone', async ({page}) => {
-  for (const [width, height, count] of [
-    [390, 844, 3],
-    [320, 640, 2],
-  ] as const) {
-    await page.setViewportSize({width, height});
-    const {rows} = await openFinder(page);
-    await page.evaluate(() => document.fonts.ready);
-    const box = (await rows.nth(count - 1).boundingBox())!;
-    expect(box.y + box.height, `${width} px`).toBeLessThanOrEqual(height);
-  }
+test.describe('on a phone', () => {
+  test.use({hasTouch: true, isMobile: true});
+
+  test('whole results fit the first screen of a phone, whose keyboard stays closed', async ({
+    page,
+  }) => {
+    for (const [width, height, count] of [
+      [390, 844, 3],
+      [320, 640, 2],
+    ] as const) {
+      await page.setViewportSize({width, height});
+      const {rows, status, search} = await openFinder(page);
+      await expect(status).toHaveText('Examples');
+      await expect(search).not.toBeFocused();
+      await page.evaluate(() => document.fonts.ready);
+      const box = (await rows.nth(count - 1).boundingBox())!;
+      expect(box.y + box.height, `${width} px`).toBeLessThanOrEqual(height);
+    }
+  });
 });
 
 test('a country is found by its name, its own name and its code, all by keyboard', async ({
