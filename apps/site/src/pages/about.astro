@@ -1,32 +1,27 @@
 ---
-import {CHANGELOG, PRICING, SOURCE_CODE, SUPPORT} from '../addresses';
-import LinkRows from '../components/link-rows.astro';
+import {PRICING, SUPPORT} from '../addresses';
 import {PlainLink, ReadMore} from '../components/text-links';
 import Reading from '../layouts/reading.astro';
 ---
 
-<Reading title='About Wisp' description='Who makes Wisp, why, and how it is paid for.'>
-  <p>Made by one developer in the Netherlands.</p>
+<Reading title='About Wisp' description='What Wisp does, who makes it and how it is paid for.'>
+  <p>Wisp brings your bank accounts together, so you can see where your money goes.</p>
 
-  <h2>Why Wisp?</h2>
+  <h2>All your accounts in one place</h2>
   <p>
-    You pay rent from one account, buy groceries from another and use a third when you travel. To
-    find out whether you spent more than usual, you need three bank apps and a spreadsheet. Wisp
-    puts those payments side by side and compares each month with your usual spending.
+    If you use more than one bank, each app shows only its own part. Wisp puts all your payments in
+    one list and sorts them into categories. You see which bills are coming and whether you're
+    spending more than usual.
   </p>
 
   <h2>How Wisp is paid for</h2>
   <p>
-    Free costs nothing and works with statement files. Plus costs money and adds bank sync. Wisp has
-    no advertising and sells no data.
+    Statement files are free. Plus costs money and adds bank sync. Wisp has no advertising and sells
+    no data.
   </p>
   <ReadMore href={PRICING.href} name='See pricing' />
 
-  <h2>Follow the work</h2>
-  <LinkRows links={[CHANGELOG, SOURCE_CODE]} />
-
-  <h2>Questions?</h2>
-  <p>I make Wisp on my own. Write to the support address and I'll answer you myself.</p>
+  <h2>Who makes Wisp</h2>
+  <p>Wisp is made by one developer in the Netherlands. Do you have a question? Write to support.</p>
   <PlainLink {...SUPPORT} />
-  <p class='mt-4 text-ink'>Eduard</p>
 </Reading>

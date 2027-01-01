@@ -20,7 +20,7 @@ const SCREENS = [
 const MISSING = '/no-such-page';
 const BUSY = '/busy';
 const SOURCE = 'https://github.com/wispmoney/wisp';
-const REPOSITORY = `${import.meta.dirname}/../../..`;
+const WEB_APP = `${import.meta.dirname}/../../web/src`;
 const pages = readdirSync(`${import.meta.dirname}/../dist`, {recursive: true, encoding: 'utf8'})
   .filter((file) => file.endsWith('.html'))
   .map((file) => `/${file.replace(/(^|\/)index\.html$|\.html$/, '')}`)
@@ -346,6 +346,8 @@ test('the sign-up and Plus buttons say what is open', async ({page}, {project}) 
   );
   await expectButton(free, signUp);
   await expectButton(plusPlan, getPlus);
+  for (const question of ['cancel Plus', 'my money back', 'my data after Plus'])
+    await expect(page.getByRole('heading', {name: question})).toBeVisible();
 
   await page.goto(BUSY);
   const main = page.getByRole('main');
@@ -353,9 +355,7 @@ test('the sign-up and Plus buttons say what is open', async ({page}, {project}) 
   await expectButton(main, signUp);
 });
 
-test('the changelog runs from new to old, and every change has its date and its commit', async ({
-  page,
-}) => {
+test('the changelog runs from new to old, and every change has its date', async ({page}) => {
   await countVisits(page);
   await page.goto('/changelog');
   const changes = page.getByRole('main').getByRole('listitem');
@@ -364,66 +364,59 @@ test('the changelog runs from new to old, and every change has its date and its 
       title: change.querySelector('h2')?.textContent,
       day: change.querySelector('time')?.dateTime ?? '',
       date: change.querySelector('time')?.textContent?.trim(),
-      link: change.querySelector('a')?.href,
-      words: change.querySelector('a')?.textContent,
-      spoken: change.querySelector('a')?.ariaLabel,
     })),
   );
   expect(shown.length).toBeGreaterThan(5);
   const days = shown.map(({day}) => day);
   expect(days).toEqual(days.toSorted().toReversed());
   expect(shown.at(-1)).toMatchObject({day: '2026-11-26', date: '26 November 2026'});
-  for (const {title, day, link, words, spoken} of shown) {
-    expect(day, title).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(link, title).toMatch(new RegExp(`^${SOURCE}/commit/[0-9a-f]{40}$`));
-    expect(words, title).toBe('View change');
-    expect(spoken).toBe(`View change: ${title}`);
-  }
+  for (const {title, day} of shown) expect(day, title).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 });
 
-const slugs = (titles: Iterable<RegExpMatchArray>, separator: RegExp) =>
-  [...titles].map(({groups}) =>
-    groups!.title!.toLowerCase().replace(separator, '-').replace(/^-|-$/g, ''),
-  );
+const SECTION_TITLE = /\b(?:title|question): (?<quote>['"])(?<title>.+?)\k<quote>/g;
 
 function leadsNowhere(link: string) {
-  const {origin, pathname, hash} = new URL(link);
-  const isInApp = origin === APP;
-  const file = isInApp
-    ? `apps/web/src/routes${pathname}.tsx`
-    : link.replace(`${SOURCE}/blob/main/`, '').split('#')[0]!;
-  if (!existsSync(`${REPOSITORY}/${file}`)) return true;
+  const {pathname, hash} = new URL(link);
+  if (!existsSync(`${WEB_APP}/routes${pathname}.tsx`)) return true;
   if (!hash) return false;
-  const read = (path: string) => readFileSync(`${REPOSITORY}/${path}`, 'utf8');
-  const sections = isInApp
-    ? slugs(
-        read(`apps/web/src/features/support/components${pathname}-page.tsx`).matchAll(
-          /\b(?:title|question): (?<quote>['"])(?<title>.+?)\k<quote>/g,
-        ),
-        /[^a-z0-9]+/g,
-      )
-    : slugs(read(file).matchAll(/^#+ (?<title>.+)$/gm), /[^\w-]+/g);
+  const page = readFileSync(`${WEB_APP}/features/support/components${pathname}-page.tsx`, 'utf8');
+  const sections = [...page.matchAll(SECTION_TITLE)].map(({groups}) =>
+    groups!
+      .title!.toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, ''),
+  );
   return !sections.includes(hash.slice(1));
 }
 
-test('every link to a proof or into the app leads to a file, page and section that exist', async ({
-  page,
-}) => {
+test('every link into the app leads to a page and a section that exist', async ({page}) => {
   await countVisits(page);
   for (const path of pages) {
     await page.goto(path);
     const links = await page
-      .locator(`a:is([href^="${SOURCE}/blob/main/"], [href^="${APP}/"])`)
+      .locator(`a[href^="${APP}/"]`)
       .evaluateAll((all) => all.map((link) => (link as HTMLAnchorElement).href));
-    if (path === '/security') {
-      const proofs = links.filter((link) => link.startsWith(SOURCE));
-      expect(proofs.length).toBeGreaterThan(5);
+    if (path === '/security')
       expect(links.map((link) => new URL(link).pathname)).toEqual(
         expect.arrayContaining(['/privacy', '/help']),
       );
-    }
     expect(links.filter(leadsNowhere), path).toEqual([]);
   }
+});
+
+test('only Security links to GitHub: the form for a problem, and the public code', async ({
+  page,
+}) => {
+  await countVisits(page);
+  const linking: Record<string, string[]> = {};
+  for (const path of pages) {
+    await page.goto(path);
+    const links = await page
+      .locator('a[href*="github.com"]')
+      .evaluateAll((all) => all.map((link) => (link as HTMLAnchorElement).href));
+    if (links.length > 0) linking[path] = links;
+  }
+  expect(linking).toEqual({'/security': [`${SOURCE}/security/advisories/new`, SOURCE]});
 });
 
 test('only the About page says who makes Wisp', async ({page}) => {
@@ -432,7 +425,7 @@ test('only the About page says who makes Wisp', async ({page}) => {
   for (const path of pages) {
     await page.goto(path);
     const words = await page.locator('html').innerText();
-    if (/one developer|Eduard/.test(words)) naming.push(path);
+    if (/one developer/.test(words)) naming.push(path);
   }
   expect(naming).toEqual(['/about']);
 });

@@ -12,6 +12,7 @@
 @source '../../../web/src/components/core/wordmark.tsx';
 
 @theme {
+  --color-site-page: #f9f6f4;
   --spacing-site-header: max(4.5rem, 72px);
   --spacing-site-gap: 6px;
   --spacing-site-reading: 740px;
@@ -95,6 +96,10 @@
 }
 
 @layer base {
+  html:not(.dark),
+  html:not(.dark) > body {
+    background-color: var(--color-site-page);
+  }
   html {
     scroll-padding-block: var(--spacing-focus-room);
   }

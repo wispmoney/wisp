@@ -1,6 +1,8 @@
 ---
+import {SECURITY} from '../addresses';
 import {PlusButton, SignUpButton} from '../components/open-app';
 import PlanCard from '../components/plan-card.astro';
+import {ReadMore} from '../components/text-links';
 import Reading from '../layouts/reading.astro';
 import {FREE, PLUS, inEuros} from '../prices';
 
@@ -38,4 +40,33 @@ const statementFiles = new Intl.ListFormat('en-GB').format(FREE.statementFiles);
       </PlanCard>
     </div>
   </div>
+  <p class='mt-6'>These are full prices. Nothing is added when you pay.</p>
+
+  <h2>Why does bank sync cost money?</h2>
+  <p>Wisp pays a provider for every bank you connect. Statement files don't have that cost.</p>
+
+  <h2>How do I cancel Plus?</h2>
+  <p>
+    You cancel it yourself in Settings. Bank sync goes on until the end of the time you paid for.
+  </p>
+
+  <h2>Can I get my money back?</h2>
+  <p>
+    Yes, all of it, within 14 days of the first time you get Plus. If you get Plus again later, you
+    pay for the days you used.
+  </p>
+  <p>
+    After those 14 days there is no refund, with one exception. When a yearly plan has renewed and
+    you cancel, you get back the whole months you haven't used.
+  </p>
+
+  <h2>What happens to my data after Plus?</h2>
+  <p>
+    Your accounts and transactions stay. Bank sync stops, and you can go on with statement files for
+    free.
+  </p>
+
+  <h2>Is my data safe?</h2>
+  <p>Wisp can only read your accounts, and never sells your data.</p>
+  <ReadMore href={SECURITY.href} name='How Wisp protects your data' />
 </Reading>

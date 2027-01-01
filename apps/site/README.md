@@ -32,8 +32,8 @@ Add it to `src/pages` with one of the layouts in `src/layouts`: `reading.astro` 
 - A component from the web app also needs a `@source` line in `src/styles/site.css`, or its styles are missing.
 - A link to the app takes `TO_APP` (`src/addresses.ts`). `src/source-tag.ts` then adds the source tag the visitor arrived with. It travels in the addresses and is never stored in the browser. `noreferrer` keeps the app from recording this site as the one that sent them.
 - Prices and limits come from `src/prices.ts`.
-- A change people notice gets an entry at the top of `src/changelog.ts`, once it is released: the day it reached production, and its commit on `main`.
-- A claim about security links to its proof with `ProofLinks`. The tests fail when the file or heading behind a link is gone, so moving one means updating the page.
+- A change people notice gets an entry at the top of `src/changelog.ts`, once it is released: the day it reached production.
+- `/security` is written for people who aren't technical: each claim is true of the code, the server and the privacy notice, and no claim links to code. The tests fail when a linked section of the app's pages is gone.
 - Only Umami's hosts may be called besides the site itself (`nginx/security-headers.conf`).
 
 ## Tests
