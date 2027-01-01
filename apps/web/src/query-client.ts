@@ -66,8 +66,9 @@ function changeAccount(account: Account | null) {
 
 function rememberPageShown() {
   const account = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
-  const isOfAnother = !!account && noteTabAccount(account).isAnother;
-  keepPageForLogin({href: isOfAnother ? '/' : pages().shownAddress()});
+  if (!account) return;
+  if (noteTabAccount(account).isAnother) forgetTabVisit();
+  else keepPageForLogin({href: pages().shownAddress()});
 }
 
 export function startAfreshForAnother(account: Account) {

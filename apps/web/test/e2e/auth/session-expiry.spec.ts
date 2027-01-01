@@ -33,6 +33,7 @@ import {
   refocus,
 } from '../../utils/saved-data';
 import {countAfterToasts} from '../../utils/toasts';
+import {LOGIN_PAGE} from '../../utils/url';
 
 const COFFEE: TestBankDataRequest = {
   accounts: [
@@ -194,6 +195,34 @@ test.describe('logging in again after the session expired', () => {
     await home(page).arrived();
   });
 
+  for (const {from, address} of [
+    {from: '/settings/preferences', address: '/settings/login?form=change-password'},
+    {from: '/transactions', address: '/settings/login?form=change-password'},
+    {from: '/transactions', address: '/trends'},
+  ])
+    test(`${address}, opened on the login page that took the place of ${from}, opens after logging in again`, async ({
+      page,
+      freshAccount,
+    }) => {
+      await page.goto(from);
+      await expect(
+        from === '/transactions'
+          ? transactionList(page).title
+          : settingsDialog(page).title('Preferences'),
+      ).toBeVisible();
+      await expect.poll(() => readSavedData(page)).not.toBe(null);
+      await expire(page);
+      await page.goto(address);
+      await expect(page).toHaveURL(LOGIN_PAGE);
+      await loginForm(page).submitWith(freshAccount.email, freshAccount.password);
+      await expect(page).toHaveURL(address);
+      await expect(
+        address === '/trends'
+          ? page.getByRole('heading', {level: 1, name: 'Trends'})
+          : settingsDialog(page).form('Change password'),
+      ).toBeVisible();
+    });
+
   for (const {where, logIn} of [
     {
       where: 'there',
@@ -221,6 +250,8 @@ test.describe('logging in again after the session expired', () => {
       await settingsDialog(page).open();
       await openTransaction(page, bankAccounts[0].transactionIds[0]);
       await expire(page);
+      await page.goto('/transactions?search=coffee');
+      await expect(page).toHaveURL(LOGIN_PAGE);
       await logIn(page, other);
       await home(page).arrived();
       await expect(page).toHaveURL('/');
@@ -228,6 +259,32 @@ test.describe('logging in again after the session expired', () => {
         await page.evaluate(() => JSON.stringify([{...localStorage}, {...sessionStorage}])),
       ).not.toContain('coffee');
     });
+
+  test('a tab left on one account’s page, opened again after another account’s session ended, opens Home for that other account', async ({
+    page,
+    context,
+    request,
+    freshAccount: _account,
+  }) => {
+    const other = await createVerifiedAccount(request);
+    const address = '/transactions?search=coffee';
+    await page.goto(address);
+    await expect(transactionList(page).search).toHaveValue('coffee');
+    await page.goto('about:blank');
+    const tab = await context.newPage();
+    await tab.goto('/');
+    await settingsDialog(tab).logOut();
+    await loginForm(tab).submitWith(other.email, other.password);
+    await home(tab).arrived();
+    await expect.poll(async () => JSON.stringify(await readSavedData(tab))).toContain(other.email);
+    expect((await logOutOnServer(tab)).status()).toBe(204);
+
+    await page.goto(address);
+    await expect(page).toHaveURL(LOGIN_PAGE);
+    await loginForm(page).submitWith(other.email, other.password);
+    await home(page).arrived();
+    await expect(page).toHaveURL('/');
+  });
 
   test('someone else who logs in where a Settings form was open gets that Settings page, without the form', async ({
     page,
