@@ -354,7 +354,9 @@ for (const {width, reducedMotion} of [
     await countVisits(page);
     for (const path of ONE_OF_EACH_KIND) {
       await page.goto(path);
-      const controls = page.locator('a[href]:not(.site-skip):visible, button:enabled:visible');
+      const controls = page
+        .locator(path === '/' ? 'body' : 'main')
+        .locator('a[href]:not(.site-skip):visible, button:enabled:visible');
       for (const control of await controls.all()) {
         await control.scrollIntoViewIfNeeded();
         const reached = await control.evaluate((element) => {

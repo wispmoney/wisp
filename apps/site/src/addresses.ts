@@ -36,7 +36,7 @@ export const PRIVACY_NOTICE: SiteLink = {
 };
 export const TERMS: SiteLink = {name: 'Terms', href: `${APP_URL}/terms`, ...TO_APP};
 
-export const PRODUCT: SiteLink = {name: 'Product', href: '/#product'};
+const PRODUCT: SiteLink = {name: 'Product', href: '/#product'};
 export const PRICING: SiteLink = {name: 'Pricing', href: '/pricing'};
 export const ABOUT: SiteLink = {name: 'About', href: '/about'};
 export const CHANGELOG: SiteLink = {name: 'Changelog', href: '/changelog'};
