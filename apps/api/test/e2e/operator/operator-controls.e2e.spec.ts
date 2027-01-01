@@ -15,6 +15,8 @@ import {clearSignUpCounts, expectInvalidField} from '../../utils/auth-utils';
 import {signedInOperator} from '../../utils/operator-utils';
 import {createAccountCredentials, createOwner} from '../../utils/owner';
 
+const UNCHANGED = {supportBanner: '', signUpDailyLimit: 100, demoOpen: false, demoLimit: 2000, demosAlive: 0};
+
 describe('Operator controls', () => {
 	let app: INestApplication;
 	let httpServer: Server;
@@ -36,7 +38,10 @@ describe('Operator controls', () => {
 	});
 
 	afterEach(async () => {
-		await operator.patch('/operator/settings').send({supportBanner: '', signUpDailyLimit: 100}).expect(200);
+		await operator
+			.patch('/operator/settings')
+			.send({supportBanner: '', signUpDailyLimit: 100, demoOpen: false, demoLimit: 2000})
+			.expect(200);
 	});
 
 	function signUp() {
@@ -66,7 +71,7 @@ describe('Operator controls', () => {
 	});
 
 	it('sets the banner every owner sees on Help, clears it with an empty text, and logs each change', async () => {
-		await operator.get('/operator/settings').expect(200, {supportBanner: '', signUpDailyLimit: 100});
+		await operator.get('/operator/settings').expect(200, UNCHANGED);
 		const text = 'Imports are slow today. Your data is safe.';
 		const before = Date.now();
 
@@ -74,8 +79,8 @@ describe('Operator controls', () => {
 			.patch('/operator/settings')
 			.send({supportBanner: `  ${text}\n`})
 			.expect(200, {
+				...UNCHANGED,
 				supportBanner: text,
-				signUpDailyLimit: 100,
 			});
 		await request(httpServer).get('/support-banner').expect(200, {text});
 
@@ -95,9 +100,11 @@ describe('Operator controls', () => {
 		['a negative daily limit', {signUpDailyLimit: -1}, 'signUpDailyLimit'],
 		['a daily limit that is not whole', {signUpDailyLimit: 2.5}, 'signUpDailyLimit'],
 		['a daily limit of null', {signUpDailyLimit: null}, 'signUpDailyLimit'],
+		['a negative number of demos', {demoLimit: -1}, 'demoLimit'],
+		['a demo switch that is neither on nor off', {demoOpen: 'yes'}, 'demoOpen'],
 	])('refuses %s, changing nothing', async (_, body, field) => {
 		expectInvalidField(await operator.patch('/operator/settings').send(body).expect(400), field);
-		await operator.get('/operator/settings').expect(200, {supportBanner: '', signUpDailyLimit: 100});
+		await operator.get('/operator/settings').expect(200, UNCHANGED);
 	});
 
 	it('pauses sign-up with the pause message once the daily limit is reached, closes it at once with 0, and logs each change', async () => {
@@ -122,6 +129,22 @@ describe('Operator controls', () => {
 			{control: 'sign_up_daily_limit', value: '100'},
 			{control: 'sign_up_daily_limit', value: '1'},
 		]);
+	});
+
+	it('opens and closes the demo and sets how many may exist at once, logging each change', async () => {
+		await operator
+			.patch('/operator/settings')
+			.send({demoOpen: true, demoLimit: 1500})
+			.expect(200, {...UNCHANGED, demoOpen: true, demoLimit: 1500});
+		await operator.patch('/operator/settings').send({demoOpen: false}).expect(200);
+
+		expect((await latestChanges(3)).map(({control, value}) => ({control, value}))).toEqual(
+			expect.arrayContaining([
+				{control: 'demo_open', value: 'closed'},
+				{control: 'demo_open', value: 'open'},
+				{control: 'demo_limit', value: '1500'},
+			]),
+		);
 	});
 
 	it('marks the account with an email as not counted and counted again, saying only whether the email matched', async () => {

@@ -3,6 +3,7 @@ import type {PersonalAccessToken} from '@wisp/contracts';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {createWebUrl} from '@core/config/web-url';
+import {emailOf} from '@core/demo/demo-locks';
 import {EmailService} from '@core/email/email.service';
 import {knownBrowserName} from '@core/session/user-agent';
 import {formatDateTime} from '@core/time/format-date-time';
@@ -71,7 +72,7 @@ export class SecurityEmailService {
 		try {
 			const time = formatDateTime(new Date(), account.timeZone);
 			const context = {...details, time, browser: knownBrowserName(userAgent)};
-			await this.emailService.send({to: account.email, subject, template, context}, account.id);
+			await this.emailService.send({to: emailOf(account), subject, template, context}, account.id);
 		} catch {
 			this.logger.warn(`The ${template} notice could not be queued.`);
 		}

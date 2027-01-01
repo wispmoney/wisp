@@ -7,6 +7,7 @@ import {IsNull, MoreThan, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
+import {emailOf} from '@core/demo/demo-locks';
 import {EmailService} from '@core/email/email.service';
 import {addAccountJob} from '@core/queue/add-account-job';
 import {Clock} from '@core/time/clock';
@@ -55,12 +56,15 @@ export class AddDataReminderService {
 		const account = await this.accounts.findOneBy({id: accountId, addDataReminderAt: new Date(at)});
 		if (!account || (await this.hasData(accountId))) return;
 		const context = addDataReminderEmail(account.statementBankId, this.configurationService.get('WEB_BASE_URL'));
-		await this.emailService.deliverNow({
-			to: account.email,
-			subject: context.subject,
-			template: 'add-data-reminder',
-			context,
-		});
+		await this.emailService.deliverNow(
+			{
+				to: emailOf(account),
+				subject: context.subject,
+				template: 'add-data-reminder',
+				context,
+			},
+			accountId,
+		);
 	}
 
 	private async hasData(accountId: Account['id']): Promise<boolean> {

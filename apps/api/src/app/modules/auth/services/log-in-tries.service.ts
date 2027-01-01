@@ -5,7 +5,6 @@ import {ConfigurationService} from '@core/config/config.service';
 import {keyedHash} from '@core/crypto/keyed-hash';
 import {WispError} from '@core/errors/wisp.error';
 import {SlidingWindowLimiter} from '@core/rate-limit/sliding-window-limiter';
-import {Account} from '@modules/account/account.entity';
 
 const MINUTE_MS = 60_000;
 const LOG_IN_WINDOWS = [
@@ -25,7 +24,7 @@ export class LogInTriesService {
 		this.secret = config.get('SESSION_SECRET');
 	}
 
-	async spendOneOn<T>(email: Account['email'], logIn: () => Promise<T>): Promise<T> {
+	async spendOneOn<T>(email: string, logIn: () => Promise<T>): Promise<T> {
 		const giveBack = await this.take(email);
 		try {
 			const loggedIn = await logIn();
@@ -37,14 +36,14 @@ export class LogInTriesService {
 		}
 	}
 
-	async take(email: Account['email']): Promise<() => Promise<void>> {
+	async take(email: string): Promise<() => Promise<void>> {
 		const [key, entry] = [this.keyOf(email), randomUUID()];
 		const waitMs = await this.limiter.takeOrGetWait(key, LOG_IN_WINDOWS, entry);
 		if (waitMs > 0) throw WispError.tooManyRequests(Math.ceil(waitMs / 1000));
 		return () => this.orLog(this.limiter.giveBack(key, entry));
 	}
 
-	async clear(email: Account['email']): Promise<void> {
+	async clear(email: string): Promise<void> {
 		await this.orLog(this.limiter.clear(this.keyOf(email)));
 	}
 
@@ -53,7 +52,7 @@ export class LogInTriesService {
 	}
 
 	// apps/api/docs/request-limits.md, "Keys": a count is stored under a keyed hash, never a plain hash of what it counts.
-	private keyOf(email: Account['email']): string {
+	private keyOf(email: string): string {
 		return `log-in-tries:${keyedHash(this.secret, email)}`;
 	}
 }

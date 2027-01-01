@@ -26,19 +26,19 @@ export class EmailLimitsService {
 		this.secret = config.get('SESSION_SECRET');
 	}
 
-	async takeSignUp(email: Account['email']): Promise<() => Promise<void>> {
+	async takeSignUp(email: string): Promise<() => Promise<void>> {
 		return this.take([this.count('sign-up-recipient', email, [FIVE_A_DAY])]);
 	}
 
-	async takeCodeResend(email: Account['email']): Promise<void> {
+	async takeCodeResend(email: string): Promise<void> {
 		await this.take([this.count('code-resend-recipient', email, [ONE_A_MINUTE, FIVE_A_DAY])]);
 	}
 
-	async takePasswordReset(email: Account['email']): Promise<void> {
+	async takePasswordReset(email: string): Promise<void> {
 		await this.take([this.count('reset-recipient', email, [ONE_A_MINUTE, FIVE_A_DAY])]);
 	}
 
-	async takeEmailChange(accountId: Account['id'], newEmail: Account['email']): Promise<void> {
+	async takeEmailChange(accountId: Account['id'], newEmail: string): Promise<void> {
 		await this.take([
 			this.count('email-change-account', accountId, [FIVE_AN_HOUR]),
 			this.count('email-change-recipient', newEmail, [FIVE_A_DAY]),

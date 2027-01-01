@@ -2,8 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import {Logger} from '@nestjs/common';
 import {createServer} from 'node:http';
 
-import type {AiUsageRecorder} from '@core/anthropic/ai-usage-recorder.service';
-
+import {claudeCalls} from '../../../../../../test/fixtures/claude-calls.fixture';
 import {configurationWith} from '../../../../../../test/fixtures/configuration.fixture';
 import {createWorkbook} from '../../../../../../test/fixtures/statement-file.fixture';
 import {statementFile} from '../../../../../../test/utils/import-files';
@@ -68,7 +67,8 @@ function mapperConfig(apiKey: string | null = 'synthetic-api-key') {
 
 function setup(apiKey?: string | null) {
 	const create = jest.fn();
-	return {mapper: new LayoutMapper(mapperConfig(apiKey), usage(), {messages: {create}} as never), create};
+	const config = mapperConfig(apiKey);
+	return {mapper: new LayoutMapper(config, claudeCalls(config, {create})), create};
 }
 
 const apiError = (status: number, type: string) =>
@@ -81,7 +81,6 @@ const apiError = (status: number, type: string) =>
 
 const input = () => toMapperInput(sampleTable(FIXTURE)!);
 const ACCOUNT_ID = '00000000-0000-4000-8000-0000000000a1';
-const usage = () => ({record: jest.fn()}) as unknown as AiUsageRecorder;
 
 describe('LayoutMapper', () => {
 	it('asks once, without tools and within 30 seconds, sending the header and nothing else of the file as written', async () => {
@@ -266,9 +265,9 @@ describe('LayoutMapper', () => {
 			jest.spyOn(console, method).mockImplementation(() => undefined),
 		);
 		try {
-			await expect(new LayoutMapper(mapperConfig(), usage()).mapLayout(input(), ACCOUNT_ID)).rejects.toEqual(
-				new LayoutMapperError('unavailable'),
-			);
+			await expect(
+				new LayoutMapper(mapperConfig(), claudeCalls(mapperConfig())).mapLayout(input(), ACCOUNT_ID),
+			).rejects.toEqual(new LayoutMapperError('unavailable'));
 			const logged = JSON.stringify(spies.flatMap((spy) => spy.mock.calls));
 			expect(logged).not.toContain('synthetic-leaked-statement-text');
 			expect(logged).not.toContain('synthetic-api-key');

@@ -9,6 +9,7 @@ How the API limits how often a request may be sent. The windows are in `src/app/
 - `src/app/core/rate-limit/sliding-window-limiter.ts` is used directly for what a window can't do: count only once a flow knows more than the request says, take several counts all or none, and start no block. Each request frees its place once it is as old as the window, and the wait told is the longest of all its counts. Lint refuses it outside the files `eslint.config.js` lists for its request-limits rule:
   - Emails (`src/app/modules/auth/services/email-limits.service.ts`), see "Emails" below.
   - Login tries (`src/app/modules/auth/services/log-in-tries.service.ts`), which a login gives back or clears by what it finds.
+  - Demo starts (`src/app/modules/demo/demo-start-limit.service.ts`), which count only once a demo was made. The route answers `busy` with a 200 in place of a 429 (`docs/demo-accounts.md`, "Limits").
   - The email telling an address's owner that someone tried to sign up with it, limited in silence, since a refusal would tell the caller something.
 
 ## Who is counted

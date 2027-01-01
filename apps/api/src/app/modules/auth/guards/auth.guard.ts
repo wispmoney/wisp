@@ -11,6 +11,7 @@ import {EMAIL_NOT_VERIFIED_CODE} from '@wisp/contracts';
 import {Request, Response} from 'express';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {ensureOpenToDemo} from '@core/demo/demo-locks';
 import {authError} from '@core/errors/wisp.error';
 import {accessTokenError} from '@core/personal-access-token/access-token.error';
 import {isMcpOriginAllowed} from '@core/personal-access-token/mcp-origin.middleware';
@@ -75,6 +76,7 @@ export class AuthGuard implements CanActivate {
 
 		// apps/api/docs/auth-and-sessions.md, "Origin checks": session writes need the web origin.
 		if (!SAFE_METHODS.has(request.method)) this.assertWebOrigin(request);
+		ensureOpenToDemo(user, request);
 
 		return true;
 	}

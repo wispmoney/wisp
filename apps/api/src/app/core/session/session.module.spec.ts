@@ -35,7 +35,12 @@ describe('SessionModule', () => {
 		const sessionMiddleware = new SessionMiddleware({} as SessionService);
 		new SessionModule(redisClient, config, sessionMiddleware).configure(consumer);
 
-		expect(RedisStore).toHaveBeenCalledWith({client: redisClient, prefix: 'wisp:session:', disableTouch: true});
+		expect(RedisStore).toHaveBeenCalledWith({
+			client: redisClient,
+			prefix: 'wisp:session:',
+			ttl: 86_400,
+			disableTouch: true,
+		});
 		expect(forRoutes).toHaveBeenCalledWith('*');
 	});
 });
