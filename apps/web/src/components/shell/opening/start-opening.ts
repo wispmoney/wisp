@@ -88,11 +88,12 @@ function keepRooms(frame: HTMLElement, page: OpeningKind) {
 }
 
 function keepMonthRoom(frame: HTMLElement) {
-  for (const label of frame.querySelectorAll<HTMLElement>('[data-label]'))
-    label.dataset.label = label.dataset.label!.replace(
-      /^(\p{L}+) \d{4}$/u,
-      `$1 ${new Date().getFullYear()}`,
-    );
+  const inThisYear = (month: string) =>
+    month.replace(/^(\p{L}+) \d{4}$/u, `$1 ${new Date().getFullYear()}`);
+  for (const {dataset} of frame.querySelectorAll<HTMLElement>('[data-month-room] *')) {
+    if (dataset.label) dataset.label = inThisYear(dataset.label);
+    if (dataset.words) dataset.words = inThisYear(dataset.words);
+  }
 }
 
 function placeDays(frame: HTMLElement) {

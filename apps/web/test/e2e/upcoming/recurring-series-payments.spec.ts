@@ -4,7 +4,7 @@ import type {
   TestBankDataResponse,
   TestBankTransactionInput,
 } from '@wisp/contracts';
-import {format} from 'date-fns';
+import {format, parseISO} from 'date-fns';
 
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
 import {expect, test, transactionDetails, transactionList} from '../../fixtures';
@@ -211,7 +211,7 @@ for (const {kind, name, rows, year, months} of histories) {
       newest.slice(0, await listedPayments(page, name).count()),
     );
     await expect(listedPayments(page, name).first()).toContainText(
-      format(rows[rows.length - 1].bookingDate!, 'd MMM'),
+      format(parseISO(rows[rows.length - 1].bookingDate!), 'd MMM'),
     );
 
     await detail(page)
