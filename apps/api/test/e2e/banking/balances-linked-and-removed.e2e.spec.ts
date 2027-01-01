@@ -48,7 +48,12 @@ describe('Balances of earlier days while a bank is linked and once it is removed
 		await sync({on: '2020-10-20', payments: [['2020-09-20', '5.00']], available});
 		await importFile(agent, fileOf(AUGUST));
 		await importFile(agent, fileOf(SEPTEMBER));
-		const expected = {'2020-08-31': '910.00', '2020-09-10': '900.00', '2020-09-20': available};
+		const expected = {
+			'2020-08-31': '910.00',
+			'2020-09-10': '900.00',
+			'2020-09-20': '905.00',
+			'2020-09-21': available,
+		};
 
 		const linked = await balancesOn(agent, Object.keys(expected));
 		await remove().expect(204);
@@ -96,22 +101,25 @@ describe('Balances of earlier days while a bank is linked and once it is removed
 	});
 
 	it.each([
-		['a later day', '2020-10-03', '2020-10-03T12:00:00Z'],
-		['the last covered day', '2020-09-30', '2020-09-30T18:00:00Z'],
-	])('are the same once a bank is removed whose last sync brought only a balance, of %s', async (_name, on, at) => {
-		const {agent, sync, remove} = await connectedBank({iban: EXAMPLE_IBAN});
-		await sync({on: '2020-09-30', payments: [['2020-06-20', '50.00']], booked: '900.00', available: '880.00'});
-		await sync({on, at, brings: 'only balances', booked: '850.00', available: '830.00'});
-		const expected = {'2020-06-25': '900.00', '2020-09-29': '900.00', [on]: '830.00'};
+		['a later day', '2020-10-03', '2020-10-03T12:00:00Z', {'2020-09-30': '900.00'}],
+		['the last covered day', '2020-09-30', '2020-09-30T18:00:00Z', {'2020-09-30': '830.00'}],
+	])(
+		'are the same once a bank is removed whose last sync brought only a balance, of %s',
+		async (_name, on, at, lastDay) => {
+			const {agent, sync, remove} = await connectedBank({iban: EXAMPLE_IBAN});
+			await sync({on: '2020-09-30', payments: [['2020-06-20', '50.00']], booked: '900.00', available: '880.00'});
+			await sync({on, at, brings: 'only balances', booked: '850.00', available: '830.00'});
+			const expected = {'2020-06-25': '900.00', '2020-09-29': '900.00', ...lastDay};
 
-		const linked = await balancesOn(agent, Object.keys(expected));
-		await remove().expect(204);
+			const linked = await balancesOn(agent, Object.keys(expected));
+			await remove().expect(204);
 
-		expect({linked, removed: await balancesOn(agent, Object.keys(expected))}).toEqual({
-			linked: expected,
-			removed: expected,
-		});
-	});
+			expect({linked, removed: await balancesOn(agent, Object.keys(expected))}).toEqual({
+				linked: expected,
+				removed: expected,
+			});
+		},
+	);
 
 	describe('beside a bank that sends only a booked balance', () => {
 		const PENDING = {

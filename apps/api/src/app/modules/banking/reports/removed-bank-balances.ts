@@ -59,17 +59,21 @@ export function periodsOnceRemoved(
 	const last = own.periods.at(-1);
 	const isNewOnLastDay = own.broughtBy === 'a sync without payments' && !isBalanceOf(last, current, own.ofCurrentDay);
 	const isAfterLastDay = current !== null && current.day > (last?.through ?? '');
+	const onScreen = current && countOn(current, current.holdsPending, payments);
 	const isAlone =
 		current !== null && ((isAfterLastDay && own.broughtBy !== 'the last sync with payments') || isNewOnLastDay);
 	const kindOfCurrent = current && !current.holdsPending ? {isBookedOnly: true as const} : {};
 	const periods = own.periods.map(({available, ...period}): RemovedBankPeriod => {
 		const holdsCurrent = current !== null && !isAlone && period.through === last!.through;
-		const shownOn = (day: string) => countOn(current!, current!.holdsPending, payments)(day).units;
-		const isCountedOver = current !== null && removed.length === 0 && !isAlone && available !== null;
-		const isShown = holdsCurrent || (isCountedOver && shownOn(available.day) === available.units);
-		const shown = current && isShown ? formatUnits(shownOn(addDays(period.from, -1))) : null;
+		const isCountedOver =
+			removed.length === 0 &&
+			!isAlone &&
+			available !== null &&
+			onScreen?.(available.day).units === available.units;
+		const isShown = holdsCurrent || isCountedOver;
+		const shown = onScreen && isShown ? formatUnits(onScreen(addDays(period.from, -1)).units) : null;
 		const sent = period.own ?? (holdsCurrent ? ownBalance(period, current, 'available', payments) : null);
-		return {...period, own: sent, removedAt, holdsCurrent, shown, ...(isShown && kindOfCurrent)};
+		return {...period, own: sent, removedAt, holdsCurrent, shown, ...(holdsCurrent && kindOfCurrent)};
 	});
 	const kept = [...settledPeriods(removed), ...periods];
 	if (!isAlone) return kept;
@@ -161,13 +165,14 @@ function balancesByDay(history: HistoryOnceRemoved, payments: Payments) {
 		]),
 		...sources.flatMap(({facts}) => facts.map(({day}) => addDays(day, 1))),
 		...unproven.flatMap(({from, through}) => [from, addDays(through, 1)]),
+		...payments.pendingDays,
 		currentFrom,
 	];
 	const countedByHand = current && !current.holdsPending ? [current.day, ...payments.pendingDays] : [];
 	const until = [currentFrom, ...countedByHand].sort().at(-1)!;
-	const lastDays = [
-		...new Set([...changes, ...payments.pendingDays, ...countedByHand].map((day) => addDays(day, -1))),
-	].filter((day) => day < until);
+	const lastDays = [...new Set([...changes, ...countedByHand].map((day) => addDays(day, -1)))].filter(
+		(day) => day < until,
+	);
 	return {lastDays, balanceOf};
 }
 

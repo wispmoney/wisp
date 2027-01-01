@@ -59,21 +59,17 @@ export function sourcesOf(history: HistoryOnceRemoved, payments: Payments): Sour
 	const synced = periodsWithPayments(removed);
 	const lastRemoved = synced.filter(({removedAt}) => removedAt === shownSince);
 	const lastDay = lastRemoved.reduce((last, {through}) => laterDate(last, through), '');
-	const isStillShown = ({from, shown}: Pick<RemovedBankPeriod, 'shown'> & {from: string}) =>
-		current !== null &&
-		shown !== null &&
-		countOn(current, current.holdsPending, payments)(addDays(from, -1)).units === toUnits(shown);
-	const asShown = lastRemoved
-		.filter(isStillShown)
-		.filter(
-			({from, removedAt}) =>
-				!statements.some((each) => each.arrived > removedAt && overlaps(each, {from, through: lastDay})),
-		)
-		.flatMap(({from, through, shown, removedAt: arrived}): Source[] => {
-			if (shown === null) return [];
-			const on = countOn({day: addDays(from, -1), units: toUnits(shown)}, current!.holdsPending, payments);
-			return [{from, through, rank: 'as shown', arrived, facts: [], on}];
-		});
+	const onScreen = current && countOn(current, current.holdsPending, payments);
+	const asShown = lastRemoved.flatMap(({from, through, shown, removedAt: arrived}): Source[] => {
+		const isStillShown =
+			onScreen !== null && shown !== null && onScreen(addDays(from, -1)).units === toUnits(shown);
+		const isOvertaken = statements.some(
+			(each) => each.arrived > arrived && overlaps(each, {from, through: lastDay}),
+		);
+		return isStillShown && !isOvertaken
+			? [{from, through, rank: 'as shown', arrived, facts: [], on: onScreen}]
+			: [];
+	});
 	const own = synced.flatMap((period) => (period.own ? {...period, own: period.own, arrived: period.removedAt} : []));
 	const ownSources = (kind: OwnBalance['kind'], facts: readonly Fact[]) =>
 		own.filter((period) => period.own.kind === kind).map((period) => ownSource(period, facts, payments));

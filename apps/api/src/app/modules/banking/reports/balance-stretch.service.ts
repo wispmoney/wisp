@@ -238,7 +238,7 @@ export class BalanceStretchService {
 		return {day, units: units - late, source: 'bank', holdsPending};
 	}
 
-	// apps/api/docs/totals-and-reports.md, "Balances over time": a bank counts payments by the day made, however late it books them.
+	// apps/api/docs/totals-and-reports.md, "What a removed bank leaves": an available balance counts payments by the day made, however late it books them.
 	private async findBookedLater(
 		manager: EntityManager,
 		ownerId: Account['id'],
