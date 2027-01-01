@@ -2,6 +2,7 @@ import {
   type BankTransactionCategory,
   type ExampleTransaction,
   exampleAccount,
+  exampleBills,
 } from '@wisp/contracts';
 
 import {toCents} from '@/utils/money';
@@ -21,12 +22,6 @@ const monthOf = (date: string) => date.slice(0, 7);
 const dateAt = (time: number) => new Date(time).toISOString().slice(0, 10);
 const daysBefore = (date: string, days: number) => dateAt(Date.parse(date) - days * DAY_MS);
 
-function monthAfter(date: string) {
-  const next = new Date(date);
-  next.setUTCMonth(next.getUTCMonth() + 1);
-  return dateAt(next.getTime());
-}
-
 const sumIn = (spent: readonly Spent[], category: BankTransactionCategory) =>
   sumOf(spent.filter((one) => one.category === category));
 
@@ -40,27 +35,13 @@ const spendingOf = (transactions: readonly ExampleTransaction[]): Spent[] =>
 
 const shown = ({name, category, date, cents}: Spent) => ({name, category, date, cents});
 
-function billsAfter(today: string, spending: readonly Spent[]) {
-  const debits = spending.filter(({type}) => type === 'DIRECT_DEBIT');
-  const bills = [...new Set(debits.map(({name}) => name))].flatMap((name) => {
-    const [last, before] = debits.filter((debit) => debit.name === name);
-    if (!last || last.cents !== before?.cents || monthAfter(before.date) !== last.date) return [];
-    const {category, cents} = last;
-    return [{name, category, cents, due: monthAfter(last.date)}];
-  });
-  return bills
-    .filter(({due}) => due > today)
-    .toSorted((left, right) => left.due.localeCompare(right.due))
-    .slice(0, ROWS_SHOWN);
-}
-
 function sortedPayment(
   today: string,
   spending: readonly Spent[],
   accounts: ReturnType<typeof exampleAccount>['accounts'],
 ) {
   const {name, date, cents, account, suggestions} = spending.find(
-    ({category}) => category === 'NEEDS_REVIEW',
+    ({category, suggestions: [first]}) => category === 'NEEDS_REVIEW' && first === 'SHOPPING',
   )!;
   const category = suggestions[0]!;
   const recent = spending.filter((one) => one.date > daysBefore(today, RECENT_DAYS));
@@ -106,7 +87,9 @@ export function homeFigures(today: string) {
   const bought = spending.filter(
     ({type, category}) => type === 'CARD_PAYMENT' && category !== 'NEEDS_REVIEW',
   );
-  const bills = billsAfter(today, spending);
+  const bills = exampleBills(today)
+    .slice(0, ROWS_SHOWN)
+    .map(({amount, ...bill}) => ({...bill, cents: toCents(amount)}));
   const year = yearOf(spending, today);
   return {
     newest: bought.slice(0, ROWS_SHOWN).map(shown),

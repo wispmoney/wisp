@@ -1,9 +1,9 @@
 ---
 import {MIN_USUAL_PERIODS, USUAL_PERIODS} from '@wisp/contracts';
-import {ChevronRight} from 'lucide-react';
 
 import {BANK_GUIDES, HELP, inPrivacyNotice} from '../../addresses';
 import {ReadMore} from '../text-links';
+import {Question} from './question';
 
 const QUESTIONS = [
   {
@@ -19,7 +19,7 @@ const QUESTIONS = [
   },
   {
     asked: 'What counts as usual spending?',
-    answer: `The average of your last complete months, up to the same day of the month. Wisp uses up to ${USUAL_PERIODS.month} months and needs at least ${MIN_USUAL_PERIODS}.`,
+    answer: `The average of your last complete months, up to the same day of the month. It uses up to ${USUAL_PERIODS.month} months and needs at least ${MIN_USUAL_PERIODS}.`,
   },
   {
     asked: 'Can I turn off AI categorization?',
@@ -42,21 +42,12 @@ const QUESTIONS = [
     </h2>
     <ReadMore {...HELP} name='More answers in Help' />
   </div>
-  <div class='min-w-0'>
+  <div class='min-w-0 border-b border-rule'>
     {QUESTIONS.map(({asked, answer, link}) => (
-      <details class='group border-b border-rule first:border-t'>
-        <summary class='row-surface flex min-h-14.5 cursor-pointer list-none items-center justify-between gap-4 py-4 text-site-row text-ink'>
-          {asked}
-          <ChevronRight
-            aria-hidden='true'
-            className='size-4.5 shrink-0 text-ink-quiet transition-transform duration-change ease-settle group-open:rotate-90 motion-reduce:transition-none'
-          />
-        </summary>
-        <div class='pr-8 pb-5 text-site-reading text-pretty text-ink-soft'>
-          <p>{answer}</p>
-          {link && <ReadMore {...link} />}
-        </div>
-      </details>
+      <Question asked={asked}>
+        <p>{answer}</p>
+        {link && <ReadMore {...link} />}
+      </Question>
     ))}
   </div>
 </section>

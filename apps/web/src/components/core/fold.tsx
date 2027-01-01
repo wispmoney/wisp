@@ -95,6 +95,21 @@ export function Fold({
   );
 }
 
+export function StaticFold({title, children}: {title: ReactNode; children: ReactNode}) {
+  return (
+    <details className='group/fold'>
+      <summary className={cn(FOLD, 'cursor-pointer list-none')}>
+        <FoldWords title={title} />
+        <ChevronRight
+          aria-hidden
+          className='size-4 shrink-0 icon-stroke text-ink-quiet transition-transform duration-change ease-settle group-open/fold:rotate-90 motion-reduce:transition-none'
+        />
+      </summary>
+      {children}
+    </details>
+  );
+}
+
 export function FoldStep({
   title,
   value,

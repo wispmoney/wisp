@@ -2,16 +2,8 @@
 import {SYNC_LIST_SHOWN} from 'astro:env/server';
 
 import {BANK_GUIDES} from '../../addresses';
-import {FINDER_COUNTRIES} from '../../banks/finder-data';
-import type {BankFinderProps} from '../bank-finder';
-import {finderHtml} from '../finder-in-page';
+import Finder from '../finder.astro';
 import {ReadMore} from '../text-links';
-
-const props: BankFinderProps = {
-  tested: [],
-  countries: FINDER_COUNTRIES,
-  showsSync: SYNC_LIST_SHOWN,
-};
 ---
 
 <section aria-labelledby='banks' class='site-bound site-chapter'>
@@ -27,13 +19,9 @@ const props: BankFinderProps = {
           : 'Bank sync depends on your bank.'}
       </p>
     </div>
-    <div data-finder={JSON.stringify(props)} set:html={finderHtml(props)} />
+    <Finder />
     <div class='mt-4 text-center'>
       <ReadMore href={BANK_GUIDES.href} name='See all tested banks' />
     </div>
   </div>
 </section>
-
-<script>
-  import '../start-finder';
-</script>

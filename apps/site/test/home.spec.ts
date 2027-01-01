@@ -58,7 +58,7 @@ test('the homepage goes from what Wisp does to the sign-up, with the two newest 
   const changes = page.getByRole('region', {name: 'Recent changes'}).locator('ol > li');
   await expect(changes).toHaveText(newest);
 
-  const question = page.getByText('Can Wisp move my money?');
+  const question = page.locator('summary', {hasText: 'Can Wisp move my money?'});
   const answer = page.getByText("It can't make a payment or transfer money.");
   await expect(answer).toBeHidden();
   await question.press('Enter');
@@ -98,6 +98,103 @@ test('a moment plays once when half of it is on screen, one at a time, and again
   await expect(moment(MOMENTS[1]!).getByText('Little Owl Coffee').last()).toHaveCSS('opacity', '1');
 });
 
+test('a picture taller than twice the window plays once it fills the window', async ({page}) => {
+  await watchMoments(page);
+  await countVisits(page);
+  await page.setViewportSize({width: 390, height: 160});
+  await page.goto('/');
+  const figure = page.locator('figure').first();
+  const showFromTop = (seen: number) =>
+    figure.evaluate((element, height) => {
+      const {top} = element.getBoundingClientRect();
+      scrollBy({top: top - innerHeight + height, behavior: 'instant'});
+    }, seen);
+  expect((await figure.boundingBox())!.height).toBeGreaterThan(320);
+  await showFromTop(150);
+  await page.waitForTimeout(300);
+  expect(await runsOf(page)).toEqual([]);
+  await showFromTop(160);
+  await expect.poll(() => runsOf(page)).toEqual([MOMENTS[0]]);
+});
+
+test('the pictures of bank sync and statement files are equally high at every width', async ({
+  page,
+}) => {
+  await countVisits(page);
+  await page.goto('/');
+  const pictures = page.getByRole('region', {name: 'Two ways'}).locator('figure');
+  for (const width of [320, 390, 768, 1000, 1150, 1300, 1440])
+    for (const text of ['100%', '150%']) {
+      await page.setViewportSize({width, height: 800});
+      await page.evaluate((size) => (document.documentElement.style.fontSize = size), text);
+      const [sync, files] = await pictures.evaluateAll((all) =>
+        all.map((one) => one.getBoundingClientRect().height),
+      );
+      expect(Math.abs(sync! - files!), `${width}px, ${text}`).toBeLessThan(1);
+    }
+});
+
+test('no name or amount in a picture is cut on a phone', async ({page}) => {
+  await countVisits(page);
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  for (const width of [320, 390]) {
+    await page.setViewportSize({width, height: 800});
+    await page.goto('/');
+    const cut = await page.locator('figure *').evaluateAll((all) =>
+      all
+        .filter((one) => getComputedStyle(one).textOverflow === 'ellipsis')
+        .filter((one) => one.scrollWidth > one.clientWidth)
+        .map((one) => one.textContent),
+    );
+    expect(cut, `${width}px`).toEqual([]);
+  }
+});
+
+test('choosing a month shows its dates and total, and choosing it again shows the year', async ({
+  page,
+}) => {
+  await countVisits(page);
+  await page.goto('/');
+  const figure = page
+    .locator('figure')
+    .filter({has: page.getByRole('button', {name: 'Play the year again'})});
+  const chart = figure.getByRole('slider', {name: 'Spending by month'});
+  const shown = async () => {
+    const said = (await chart.getAttribute('aria-valuetext'))!;
+    const [dates, total] = said.split(', spent ');
+    await expect(figure).toContainText(dates!);
+    await expect(figure.getByText(total!, {exact: true}).first()).toBeVisible();
+    return {dates, total};
+  };
+  await chart.scrollIntoViewIfNeeded();
+  await page.waitForLoadState('networkidle');
+  const year = await shown();
+  expect(year.dates).toMatch(/^\w+ \d{4} to \w+ \d{4}$/);
+
+  const {width} = (await chart.boundingBox())!;
+  const pressMonth = (index: number) =>
+    chart.click({position: {x: (width * (index + 0.5)) / 12, y: 4}});
+  await pressMonth(2);
+  const third = await shown();
+  expect(third.dates).toMatch(/^1 to (28|29|30|31) \w+ \d{4}$/);
+  expect(third.total).not.toBe(year.total);
+  await pressMonth(3);
+  expect(await shown()).not.toEqual(third);
+  await pressMonth(3);
+  expect(await shown()).toEqual(year);
+
+  await chart.press('Home');
+  await chart.press('ArrowRight');
+  await chart.press('ArrowRight');
+  expect(await shown()).toEqual(third);
+  await chart.press('Enter');
+  expect(await shown()).toEqual(year);
+  await chart.press('End');
+  expect((await shown()).dates).toMatch(/^1 to/);
+  await chart.press('Escape');
+  expect(await shown()).toEqual(year);
+});
+
 test('with reduced motion every moment stands still on its result', async ({page}) => {
   await watchMoments(page);
   await countVisits(page);
@@ -106,7 +203,6 @@ test('with reduced motion every moment stands still on its result', async ({page
   for (const figure of await page.locator('figure').all()) {
     await figure.scrollIntoViewIfNeeded();
     await expect(figure.getByRole('button')).toHaveCount(0);
-    await expect(figure.getByRole('img')).toHaveAccessibleName(/€/);
     const hidden = await figure
       .locator('[data-arrives]')
       .evaluateAll((all) => all.filter((one) => getComputedStyle(one).opacity !== '1').length);

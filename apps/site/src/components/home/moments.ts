@@ -1,49 +1,41 @@
-const moments = document.querySelectorAll<HTMLElement>('[data-moment]');
-const waiting = new Set<HTMLElement>();
+const unplayed = new Set(document.querySelectorAll<HTMLElement>('[data-moment]'));
 let playing: HTMLElement | undefined;
-let run = 0;
+let latestStart = 0;
 
 async function play(moment: HTMLElement) {
-  const own = ++run;
+  const thisStart = ++latestStart;
   if (playing) playing.dataset.moment = 'still';
-  waiting.delete(moment);
-  onceSeen.unobserve(moment);
+  unplayed.delete(moment);
   playing = moment;
   moment.dataset.moment = 'still';
   moment.getBoundingClientRect();
   moment.dataset.moment = 'playing';
   const ends = moment.getAnimations({subtree: true}).map(({finished}) => finished);
   await Promise.allSettled(ends);
-  if (own !== run) return;
+  if (thisStart !== latestStart) return;
   moment.dataset.moment = 'still';
   playing = undefined;
   playNext();
 }
 
-function playNext() {
-  const [next] = waiting;
-  if (next && !playing) void play(next);
+function isHalfSeenOrFillsWindow(moment: HTMLElement) {
+  const {top, bottom, height} = moment.getBoundingClientRect();
+  const seen = Math.min(bottom, innerHeight) - Math.max(top, 0);
+  return seen >= Math.min(height / 2, innerHeight);
 }
 
-const fillsHalf = ({intersectionRatio, intersectionRect, rootBounds}: IntersectionObserverEntry) =>
-  intersectionRatio >= 0.5 || intersectionRect.height >= (rootBounds?.height ?? Infinity) / 2;
+function playNext() {
+  if (playing) return;
+  const next = [...unplayed].find(isHalfSeenOrFillsWindow);
+  if (next) void play(next);
+}
 
-const onceSeen = new IntersectionObserver(
-  (entries) => {
-    for (const entry of entries) {
-      const moment = entry.target as HTMLElement;
-      if (fillsHalf(entry)) waiting.add(moment);
-      else waiting.delete(moment);
-    }
-    playNext();
-  },
-  {threshold: [0.1, 0.2, 0.3, 0.4, 0.5]},
-);
-
-for (const moment of moments) {
+for (const moment of unplayed) {
   const replay = moment.querySelector<HTMLElement>('[data-replay]')!;
   replay.hidden = false;
   replay.addEventListener('click', () => void play(moment));
   moment.dataset.moment = 'pending';
-  onceSeen.observe(moment);
 }
+playNext();
+addEventListener('scroll', playNext, {passive: true});
+addEventListener('resize', playNext);

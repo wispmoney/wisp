@@ -2,6 +2,8 @@ import AxeBuilder from '@axe-core/playwright';
 import {type Locator, type Page, expect, test} from '@playwright/test';
 import {existsSync, readFileSync, readdirSync} from 'node:fs';
 
+import {OFFICIAL_ADDRESSES_ID} from '@/features/support/constants';
+
 import {UMAMI_COUNT, UMAMI_SCRIPT, countVisits} from './count-visits';
 
 const APP = 'https://app.wispmoney.com';
@@ -22,6 +24,7 @@ const MISSING = '/no-such-page';
 const BUSY = '/busy';
 const FROM_SEARCH_ONLY = '/guides/bank-sync';
 const SOURCE = 'https://github.com/wispmoney/wisp';
+const HEADER = ['Product', 'Banks', 'Security', 'Pricing', 'Changelog', 'Help'];
 const WEB_APP = `${import.meta.dirname}/../../web/src`;
 const pages = readdirSync(`${import.meta.dirname}/../dist`, {recursive: true, encoding: 'utf8'})
   .filter((file) => file.endsWith('.html'))
@@ -237,7 +240,6 @@ test('on a phone the menu opens and closes by keyboard and by pressing outside i
   const menu = page.getByRole('button', {name: 'Menu', exact: true});
   const close = page.getByRole('button', {name: 'Close menu'});
   const links = page.getByRole('navigation', {name: 'Menu'});
-  const guides = links.getByRole('link', {name: 'Banks'});
   const help = links.getByRole('link', {name: 'Help'});
   await expect(help).toBeHidden();
   await expect(menu.locator('.lucide-menu')).toBeVisible();
@@ -246,19 +248,18 @@ test('on a phone the menu opens and closes by keyboard and by pressing outside i
   await expect(help).toBeVisible();
   await expect(close.locator('.lucide-x')).toBeVisible();
   await expect(close.locator('.lucide-menu')).toBeHidden();
-  await page.keyboard.press('Tab');
-  await expect(guides).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(help).toBeFocused();
+  await expect(links.getByRole('link').filter({visible: true})).toHaveText(HEADER);
+  for (const name of HEADER) {
+    await page.keyboard.press('Tab');
+    await expect(links.getByRole('link', {name})).toBeFocused();
+  }
   await expectAccessible(page, 'menu open');
   await page.keyboard.press('Escape');
   await expect(help).toBeHidden();
   await expect(menu).toBeFocused();
 
   await page.keyboard.press('Enter');
-  await page.keyboard.press('Tab');
-  await expect(guides).toBeFocused();
-  await page.keyboard.press('Tab');
+  for (const _ of HEADER) await page.keyboard.press('Tab');
   await expect(help).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(help).toBeHidden();
@@ -272,6 +273,65 @@ test('on a phone the menu opens and closes by keyboard and by pressing outside i
   await page.mouse.click(200, 700);
   await expect(help).toBeHidden();
   await expect(menu).toBeVisible();
+
+  await menu.click();
+  await links.getByRole('link', {name: 'Product'}).click();
+  await expect(page).toHaveURL('/#product');
+  await expect(help).toBeHidden();
+  await expect(
+    page.getByRole('heading', {name: 'From the month to the payment.'}),
+  ).toBeInViewport();
+});
+
+test('the header shows its links in one row where they fit, and in the menu where they do not', async ({
+  page,
+}) => {
+  await countVisits(page);
+  await page.goto('/');
+  const header = page.getByRole('banner');
+  const row = header.getByRole('navigation', {name: 'Wisp pages'});
+  const menu = header.getByRole('button', {name: 'Menu', exact: true});
+  for (const {width, text, fits} of [
+    {width: 999, text: '100%', fits: false},
+    {width: 1000, text: '100%', fits: true},
+    {width: 1000, text: '150%', fits: false},
+    {width: 1440, text: '100%', fits: true},
+    {width: 1440, text: '150%', fits: true},
+  ]) {
+    await page.setViewportSize({width, height: 800});
+    await page.evaluate((size) => (document.documentElement.style.fontSize = size), text);
+    await expect(row, `${width}px, ${text}`).toBeVisible({visible: fits});
+    await expect(menu, `${width}px, ${text}`).toBeVisible({visible: !fits});
+    if (!fits) continue;
+    await expect(row.getByRole('link')).toHaveText(HEADER);
+    const ends = await header
+      .locator('.site-bound > :is(a, nav, div)')
+      .evaluateAll((parts) =>
+        parts.map((part) => part.getBoundingClientRect()).map(({left, right}) => [left, right]),
+      );
+    expect(ends).toHaveLength(3);
+    for (const [index, [left]] of ends.entries())
+      expect(left! - (ends[index - 1]?.[1] ?? 0), `${width}px, ${text}`).toBeGreaterThanOrEqual(8);
+  }
+});
+
+test('the footer leads to every page, in four groups', async ({page}) => {
+  await countVisits(page);
+  await page.goto('/about');
+  const groups = await page
+    .getByRole('contentinfo')
+    .getByRole('region')
+    .evaluateAll((all) =>
+      all.map((group) =>
+        [...group.querySelectorAll('h2, a')].map((one) => one.textContent!.trim()),
+      ),
+    );
+  expect(groups).toEqual([
+    ['Product', 'Pricing', 'Banks', 'Log in'],
+    ['Company', 'About', 'Changelog', 'Public source code'],
+    ['Support', 'Help', 'Official addresses', 'Security', 'support@wispmoney.com'],
+    ['Legal', 'Privacy notice', 'Terms'],
+  ]);
 });
 
 for (const {width, reducedMotion} of [
@@ -396,6 +456,7 @@ function leadsNowhere(link: string) {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, ''),
   );
+  if (page.includes('id: OFFICIAL_ADDRESSES_ID')) sections.push(OFFICIAL_ADDRESSES_ID);
   return !sections.includes(hash.slice(1));
 }
 
@@ -414,15 +475,18 @@ test('every link into the app leads to a page and a section that exist', async (
   }
 });
 
-test('only the homepage and Security link to GitHub: the public code, and the form for a problem', async ({
+test('every footer links to the public code, and only the homepage and Security link to GitHub elsewhere', async ({
   page,
 }) => {
   await countVisits(page);
   const linking: Record<string, string[]> = {};
   for (const path of pages) {
     await page.goto(path);
+    await expect(
+      page.getByRole('contentinfo').getByRole('link', {name: 'Public source code'}),
+    ).toHaveAttribute('href', SOURCE);
     const links = await page
-      .locator('a[href*="github.com"]')
+      .locator('main a[href*="github.com"]')
       .evaluateAll((all) => all.map((link) => (link as HTMLAnchorElement).href));
     if (links.length > 0) linking[path] = links;
   }

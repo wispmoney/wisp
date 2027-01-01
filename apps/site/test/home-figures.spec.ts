@@ -16,25 +16,38 @@ test('the figures of one day are those of the example account', () => {
     {name: 'City Transit', category: 'TRANSPORTATION', date: '2026-06-17', cents: 3_15},
   ]);
   expect(sorting).toEqual({
-    name: 'QR Payment 8841',
-    date: '2026-06-15',
-    cents: 12_50,
-    account: 'Everyday',
-    uncategorized: {before: 45_40, after: 32_90},
-    chosen: {category: 'EATING_OUT', before: 278_65, after: 291_15},
+    name: 'MKTPLC 2207',
+    date: '2026-06-05',
+    cents: 24_90,
+    account: 'Credit card',
+    uncategorized: {before: 45_40, after: 20_50},
+    chosen: {category: 'SHOPPING', before: 332_41, after: 357_31},
   });
   expect({bills, billsTotal}).toEqual({
     bills: [
-      {name: 'Clean Rivers Fund', category: 'GIFTS_AND_DONATIONS', due: '2026-06-24', cents: 10_00},
       {
-        name: 'Brightline Internet',
-        category: 'HOUSING_AND_UTILITIES',
-        due: '2026-07-03',
-        cents: 39_50,
+        name: 'Clean Rivers Fund',
+        category: 'GIFTS_AND_DONATIONS',
+        date: '2026-06-24',
+        cents: 10_00,
+        isEstimate: false,
       },
-      {name: 'Tempo Gym', category: 'HEALTH', due: '2026-07-08', cents: 24_99},
+      {
+        name: 'Netflix',
+        category: 'ENTERTAINMENT',
+        date: '2026-07-01',
+        cents: 15_99,
+        isEstimate: false,
+      },
+      {
+        name: 'Linden Court Homes',
+        category: 'HOUSING_AND_UTILITIES',
+        date: '2026-07-02',
+        cents: 1_100_00,
+        isEstimate: false,
+      },
     ],
-    billsTotal: 74_49,
+    billsTotal: 1_125_99,
   });
   expect(groceries).toEqual({month: '2026-05', cents: 503_53});
   expect({from: year.from, to: year.to, total: year.total, parts: year.parts}).toEqual({
@@ -68,7 +81,7 @@ test('on every day of a year there is enough to show, and every total is the sum
     expect(sorting.uncategorized.after, today).toBeGreaterThanOrEqual(0);
     expect(bills, today).toHaveLength(3);
     expect(
-      bills.map(({due}) => due > today),
+      bills.map(({date}) => date > today),
       today,
     ).toEqual([true, true, true]);
     expect(sum(bills.map(({cents}) => cents)), today).toBe(billsTotal);

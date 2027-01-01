@@ -3219,6 +3219,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 50, borderTopWidth: 1, fontSize: 14.08},
     },
     {
+      sample: 'fold-static',
+      part: 'summary',
+      both: {height: 50, borderTopWidth: 1, fontSize: 14.08, fontWeight: '490'},
+      ...paint('color', INK_SOFT),
+    },
+    {
       sample: 'fold-step',
       part: 'button',
       both: {height: 50, borderTopWidth: 1, fontSize: 14.08, fontWeight: '490'},

@@ -1,3 +1,4 @@
+import {OFFICIAL_ADDRESSES_ID} from '@/features/support/constants';
 import {SUPPORT_EMAIL} from '@/utils/support-email';
 
 export const APP_URL = 'https://app.wispmoney.com';
@@ -24,8 +25,18 @@ export const inPrivacyNotice = (section: string) => ({
 const inHelp = (topic: string) => ({href: `${APP_URL}/help#${topic}`, ...TO_APP});
 export const HELP_WITH_LOGIN = inHelp('someone-else-may-have-logged-in');
 export const HELP_WITH_CATEGORY = inHelp('a-transaction-has-the-wrong-category');
-export const PRIVACY_NOTICE = {href: `${APP_URL}/privacy`, ...TO_APP};
+export const OFFICIAL_ADDRESSES: SiteLink = {
+  name: 'Official addresses',
+  ...inHelp(OFFICIAL_ADDRESSES_ID),
+};
+export const PRIVACY_NOTICE: SiteLink = {
+  name: 'Privacy notice',
+  href: `${APP_URL}/privacy`,
+  ...TO_APP,
+};
+export const TERMS: SiteLink = {name: 'Terms', href: `${APP_URL}/terms`, ...TO_APP};
 
+export const PRODUCT: SiteLink = {name: 'Product', href: '/#product'};
 export const PRICING: SiteLink = {name: 'Pricing', href: '/pricing'};
 export const ABOUT: SiteLink = {name: 'About', href: '/about'};
 export const CHANGELOG: SiteLink = {name: 'Changelog', href: '/changelog'};
@@ -35,4 +46,4 @@ export const SUPPORT: SiteLink = {name: SUPPORT_EMAIL, href: `mailto:${SUPPORT_E
 
 export const BANK_GUIDES: SiteLink = {name: 'Banks', href: '/guides'};
 
-export const HEADER_LINKS = [BANK_GUIDES, HELP];
+export const HEADER_LINKS = [PRODUCT, BANK_GUIDES, SECURITY, PRICING, CHANGELOG, HELP];

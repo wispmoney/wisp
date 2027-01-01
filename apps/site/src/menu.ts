@@ -10,3 +10,5 @@ function closeOnceLeft({relatedTarget: next}: FocusEvent) {
 }
 menu.addEventListener('focusout', closeOnceLeft);
 button.addEventListener('focusout', closeOnceLeft);
+for (const link of menu.querySelectorAll('a'))
+  link.addEventListener('click', () => menu.hidePopover());

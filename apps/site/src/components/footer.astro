@@ -7,15 +7,20 @@ import {
   CHANGELOG,
   HELP,
   LOG_IN,
+  OFFICIAL_ADDRESSES,
   PRICING,
+  PRIVACY_NOTICE,
   SECURITY,
+  SOURCE_CODE,
   SUPPORT,
+  TERMS,
 } from '../addresses';
 
 const GROUPS = [
   {title: 'Product', links: [PRICING, BANK_GUIDES, LOG_IN]},
-  {title: 'Company', links: [ABOUT, CHANGELOG]},
-  {title: 'Support', links: [HELP, SECURITY, SUPPORT]},
+  {title: 'Company', links: [ABOUT, CHANGELOG, SOURCE_CODE]},
+  {title: 'Support', links: [HELP, OFFICIAL_ADDRESSES, SECURITY, SUPPORT]},
+  {title: 'Legal', links: [PRIVACY_NOTICE, TERMS]},
 ];
 ---
 
@@ -25,7 +30,7 @@ const GROUPS = [
       <Wordmark />
     </div>
     {GROUPS.map(({title, links}) => (
-      <section aria-label={title} class='min-w-0 last:max-wide:col-span-2'>
+      <section aria-label={title} class='min-w-0 nth-last-2:max-wide:col-span-2'>
         <h2 class='text-site-heading text-ink'>{title}</h2>
         <ul class='mt-2 text-ink-quiet wide:pointer-fine:mt-site-footer-first'>
           {links.map(({name, ...link}) => (

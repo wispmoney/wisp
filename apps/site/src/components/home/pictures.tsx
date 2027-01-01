@@ -4,31 +4,44 @@ import type {CSSProperties, ReactNode} from 'react';
 
 import {BrandSymbol} from '@/components/core/brand-symbol';
 import {Figure, FigureRoom} from '@/components/core/figure';
-import {Mark} from '@/components/core/mark';
 import {PreviewRow} from '@/components/core/preview-row';
+import {PaymentMark} from '@/features/banking/components/merchant-mark';
 import {
   categoryColour,
   categoryLabel,
-  categoryMark,
 } from '@/features/banking/utils/bank-transaction-category-meta';
+import {formatEstimate} from '@/features/banking/utils/recurring-format';
 import {cn} from '@/utils/cn';
+import {centsToDecimal} from '@/utils/money';
 
 import type {homeFigures} from '../../home-figures';
-import {centsInEuros, dayInWords, monthInWords, shortMonth} from '../../words';
+import {centsInEuros, dayInWords, monthInWords} from '../../words';
 
 type Figures = ReturnType<typeof homeFigures>;
 type Spent = Figures['newest'][number];
 
 const at = (seconds: number) => ({'--at': `${seconds.toFixed(2)}s`}) as CSSProperties;
+export const billInEuros = ({
+  cents,
+  isEstimate,
+}: Pick<Figures['bills'][number], 'cents' | 'isEstimate'>) =>
+  isEstimate ? formatEstimate(cents / 100, 'EUR') : centsInEuros(cents);
 const moneyOut = (cents: number) => centsInEuros(-cents);
 
-const PaymentMark = ({category}: {category: BankTransactionCategory}) => {
-  const {icon: Icon, tone} = categoryMark(category);
-  return <Mark solid size='preview' icon={<Icon />} tone={tone} />;
-};
+const SpentMark = ({category}: {category: BankTransactionCategory}) => (
+  <PaymentMark
+    transaction={{merchantLogoUrl: null, category, cashFlowTreatment: 'EXPENSE'}}
+    size='preview'
+  />
+);
 
 const Panel = ({className, children}: {className?: string; children: ReactNode}) => (
-  <div className={cn('site-picture rounded-site-panel border border-rule bg-paper p-5', className)}>
+  <div
+    className={cn(
+      'site-picture rounded-site-panel border border-rule bg-paper px-site-panel-side py-5',
+      className,
+    )}
+  >
     {children}
   </div>
 );
@@ -42,7 +55,7 @@ const Arriving = ({spent, from}: {spent: Spent[]; from: number}) =>
       className='mb-1.5 rounded-site-row bg-surface px-4 last:mb-0'
     >
       <PreviewRow
-        leading={<PaymentMark category={category} />}
+        leading={<SpentMark category={category} />}
         title={name}
         detail={`${categoryLabel(category)} · ${dayInWords(date)}`}
         value={moneyOut(cents)}
@@ -52,7 +65,7 @@ const Arriving = ({spent, from}: {spent: Spent[]; from: number}) =>
 
 export const SyncPicture = ({newest}: Pick<Figures, 'newest'>) => (
   <div className='site-picture'>
-    <div className='mx-auto mb-6 flex w-2/3 items-center gap-3 text-ink-soft'>
+    <div className='mx-auto flex h-site-source w-2/3 items-center gap-3 text-ink-soft'>
       <Landmark className='size-7.5 icon-stroke' />
       <span className='relative flex-1 overflow-hidden py-1'>
         <span className='block site-wire' />
@@ -68,21 +81,23 @@ export const SyncPicture = ({newest}: Pick<Figures, 'newest'>) => (
 
 export const FilePicture = ({newest}: Pick<Figures, 'newest'>) => (
   <div className='@container site-picture'>
-    <div className='relative mr-[12%] -rotate-4 overflow-hidden rounded-site-sheet bg-site-sheet px-4.5 pt-4 pb-7 text-detail text-ink-soft'>
-      <span data-scans className='absolute inset-x-0 top-0 h-0.5 bg-action' />
-      <span className='flex items-center gap-2 border-b border-ink-quiet pb-2 text-ink'>
-        <FileText className='size-4.5 icon-stroke' />
-        statement.csv
-      </span>
-      {newest.map(({name, date, cents}) => (
-        <span key={name} className='mt-1.5 flex gap-3 tabular-nums'>
-          <span className='whitespace-nowrap @max-2xs:hidden'>{date}</span>
-          <span className='min-w-0 flex-1 truncate uppercase'>{name}</span>
-          <span>{(-cents / 100).toFixed(2)}</span>
+    <div className='h-site-source'>
+      <div className='relative mr-[12%] -rotate-4 overflow-hidden rounded-site-sheet bg-site-sheet px-4.5 pt-4 pb-7 text-detail text-ink-soft'>
+        <span data-scans className='absolute inset-x-0 top-0 h-0.5 bg-action' />
+        <span className='flex items-center gap-2 border-b border-ink-quiet pb-2 text-ink'>
+          <FileText className='size-4.5 icon-stroke' />
+          statement.csv
         </span>
-      ))}
+        {newest.map(({name, date, cents}) => (
+          <span key={name} className='mt-1.5 flex gap-3 tabular-nums'>
+            <span className='whitespace-nowrap @max-xs:hidden'>{date}</span>
+            <span className='min-w-0 flex-1 truncate uppercase'>{name}</span>
+            <span>{centsToDecimal(-cents)}</span>
+          </span>
+        ))}
+      </div>
     </div>
-    <div className='relative -mt-4'>
+    <div className='relative'>
       <Arriving spent={newest} from={0.74} />
     </div>
   </div>
@@ -114,8 +129,8 @@ export const SortingPicture = ({sorting}: Pick<Figures, 'sorting'>) => {
         leading={
           <Swapped
             from={0.81}
-            before={<PaymentMark category='NEEDS_REVIEW' />}
-            after={<PaymentMark category={chosen.category} />}
+            before={<SpentMark category='NEEDS_REVIEW' />}
+            after={<SpentMark category={chosen.category} />}
           />
         }
         title={name}
@@ -161,73 +176,18 @@ export const BillsPicture = ({bills, billsTotal}: Pick<Figures, 'bills' | 'bills
       </Figure>
     </FigureRoom>
     <div className='divide-y divide-rule'>
-      {bills.map(({name, category, due, cents}) => (
+      {bills.map(({name, category, date, cents, isEstimate}) => (
         <PreviewRow
           key={name}
-          leading={<PaymentMark category={category} />}
+          leading={<SpentMark category={category} />}
           title={name}
-          detail={`Expected ${dayInWords(due)}`}
-          value={centsInEuros(cents)}
+          detail={`Expected ${dayInWords(date)}`}
+          value={billInEuros({cents, isEstimate})}
         />
       ))}
     </div>
   </Panel>
 );
-
-const toneOf = (category: BankTransactionCategory | null) =>
-  (category && categoryColour(category)) ?? 'var(--color-ink-faint)';
-const nameOf = (category: BankTransactionCategory | null) =>
-  category ? categoryLabel(category) : 'Other';
-
-export const YearPicture = ({year}: Pick<Figures, 'year'>) => {
-  const highest = Math.max(...year.months.map(({total}) => total));
-  const total = centsInEuros(year.total);
-  return (
-    <div className='@container w-full text-ink'>
-      <div className='text-detail text-ink-quiet'>
-        {monthInWords(year.from)} to {monthInWords(year.to)}
-      </div>
-      <FigureRoom longest={{text: total}} className='mt-1.5 mb-5'>
-        <Figure size='figure' longest={{text: total}}>
-          {total}
-        </Figure>
-      </FigureRoom>
-      <div className='flex gap-[2%]'>
-        {year.months.map(({month, total: spent, parts}, index) => (
-          <div key={month} className='month-name flex min-w-0 flex-1 flex-col items-center gap-2'>
-            <div className='flex h-site-columns w-full items-end border-b border-rule'>
-              <div
-                data-grows
-                className='flex w-full flex-col-reverse gap-px overflow-hidden rounded-t-site-column'
-                style={{height: `${(spent / highest) * 100}%`, ...at(0.12 + index * 0.066)}}
-              >
-                {parts.map((cents, part) => (
-                  <span
-                    key={year.parts[part]!.category}
-                    style={{flex: cents, backgroundColor: toneOf(year.parts[part]!.category)}}
-                  />
-                ))}
-              </div>
-            </div>
-            <span className='text-axis text-ink-quiet'>{shortMonth(month)}</span>
-          </div>
-        ))}
-      </div>
-      <div className='mt-5 grid gap-x-8 gap-y-1.5 text-group text-ink-soft @md:grid-cols-2'>
-        {year.parts.map(({category, cents}) => (
-          <div key={category} className='flex items-center gap-2'>
-            <span
-              className='size-2.25 shrink-0 rounded-xs'
-              style={{backgroundColor: toneOf(category)}}
-            />
-            <span className='min-w-0 flex-1'>{nameOf(category)}</span>
-            <span className='text-ink tabular-nums'>{centsInEuros(cents)}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
 
 const End = ({children}: {children: ReactNode}) => (
   <span className='flex flex-col items-center gap-2.5 text-detail text-ink [&_svg]:size-symbol-link [&_svg]:icon-stroke'>
@@ -259,7 +219,7 @@ export const AssistantPicture = ({
     </div>
     <div className='rounded-site-row bg-surface px-4'>
       <PreviewRow
-        leading={<PaymentMark category='GROCERIES' />}
+        leading={<SpentMark category='GROCERIES' />}
         title='Groceries'
         detail={monthInWords(month)}
         value={centsInEuros(cents)}

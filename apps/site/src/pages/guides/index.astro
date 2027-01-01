@@ -1,25 +1,19 @@
 ---
 import {bankShortName} from '@wisp/contracts';
-import {SYNC_LIST_SHOWN} from 'astro:env/server';
 
-import {FINDER_BANKS, FINDER_COUNTRIES} from '../../banks/finder-data';
+import {FINDER_BANKS} from '../../banks/finder-data';
 import {PLACES, placeName, testedIn} from '../../banks/guides';
-import type {BankFinderProps} from '../../components/bank-finder';
-import {finderHtml} from '../../components/finder-in-page';
+import Finder from '../../components/finder.astro';
 import {ReadMore} from '../../components/text-links';
 import Reading from '../../layouts/reading.astro';
 
-const props: BankFinderProps = {
-  tested: PLACES.map((place) => ({
-    place: placeName(place),
-    banks: testedIn(place).flatMap((tested) => {
-      const bank = FINDER_BANKS.find(({guide}) => guide === tested.id);
-      return bank ? {shortName: bankShortName(tested), bank} : [];
-    }),
-  })),
-  countries: FINDER_COUNTRIES,
-  showsSync: SYNC_LIST_SHOWN,
-};
+const tested = PLACES.map((place) => ({
+  place: placeName(place),
+  banks: testedIn(place).flatMap((one) => {
+    const bank = FINDER_BANKS.find(({guide}) => guide === one.id);
+    return bank ? [{shortName: bankShortName(one), bank}] : [];
+  }),
+}));
 ---
 
 <Reading
@@ -27,11 +21,7 @@ const props: BankFinderProps = {
   description='See how to add your bank to Wisp, with bank sync or with statement files.'
 >
   <p>Add your bank with bank sync or with statement files. Find yours to see how.</p>
-  <div
-    data-finder={JSON.stringify(props)}
-    data-focuses-at-once='true'
-    set:html={finderHtml(props)}
-  />
+  <Finder tested={tested} focusesAtOnce />
   <div class='site-unlisted'>
     <h2>Your bank isn't listed?</h2>
     <p>
@@ -41,7 +31,3 @@ const props: BankFinderProps = {
     <ReadMore href='/guides/any' name='How to get a file from any bank' />
   </div>
 </Reading>
-
-<script>
-  import '../../components/start-finder';
-</script>

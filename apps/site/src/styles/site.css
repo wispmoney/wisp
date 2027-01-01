@@ -3,6 +3,8 @@
 @import '../../../web/src/index.css';
 
 @source not '../../../web/src';
+@source '../../../web/src/components/charts/reading-area.tsx';
+@source '../../../web/src/components/charts/use-pointing.ts';
 @source '../../../web/src/components/core/bone-look.ts';
 @source '../../../web/src/components/core/brand-symbol.tsx';
 @source '../../../web/src/components/core/button.tsx';
@@ -12,6 +14,7 @@
 @source '../../../web/src/components/core/failed-load.tsx';
 @source '../../../web/src/components/core/field.tsx';
 @source '../../../web/src/components/core/figure.tsx';
+@source '../../../web/src/components/core/fold.tsx';
 @source '../../../web/src/components/core/gives-way.tsx';
 @source '../../../web/src/components/core/icon-button.tsx';
 @source '../../../web/src/components/core/icon-in-line.tsx';
@@ -35,6 +38,12 @@
 @source '../../../web/src/components/icons/question-mark.ts';
 @source '../../../web/src/components/shared/load-failure.ts';
 @source '../../../web/src/features/banking/components/bank-mark-face.tsx';
+@source '../../../web/src/features/banking/components/merchant-mark.tsx';
+@source '../../../web/src/hooks/use-chart-touch.ts';
+@source '../../../web/src/hooks/use-copy.ts';
+@source '../../../web/src/hooks/use-held-failure.ts';
+@source '../../../web/src/hooks/use-in-tooltip.ts';
+@source '../../../web/src/hooks/use-press-while-locked.ts';
 
 @theme {
   --color-site-page: #f9f6f4;
@@ -70,6 +79,9 @@
   --spacing-site-columns: 8.75rem;
   --spacing-site-finder: 51.25rem;
   --spacing-site-scan: 8rem;
+  --spacing-site-source: 8.375rem;
+  --spacing-site-panel-side: clamp(10px, 14vw - 35px, 1.25rem);
+  --spacing-site-moment-side: clamp(6px, 8vw - 20px, 5%);
   --spacing-site-footer-first: 11.8px;
   --spacing-site-footer-link: 2.175rem;
   --spacing-site-skip: 0.5rem;
@@ -154,6 +166,14 @@
   }
 }
 
+@custom-variant links-fit {
+  @variant wide {
+    @container site-header (width >= 57rem) {
+      @slot;
+    }
+  }
+}
+
 @custom-variant menu-open {
   header:has(:popover-open) & {
     @slot;
@@ -197,7 +217,7 @@
 @utility site-footer {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   @variant wide {
-    grid-template-columns: 2fr 1fr 1fr minmax(max-content, 1fr);
+    grid-template-columns: 1.4fr 1fr 1fr minmax(max-content, 1fr) 1fr;
   }
 }
 
@@ -333,7 +353,7 @@
   display: grid;
   place-items: center;
   min-height: var(--spacing-site-moment);
-  padding: --spacing(9) 5%;
+  padding: --spacing(9) var(--spacing-site-moment-side);
   overflow: hidden;
   background: radial-gradient(
       ellipse 75% 64% at 50% 58%,

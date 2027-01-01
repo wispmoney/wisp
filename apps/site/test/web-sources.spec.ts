@@ -33,7 +33,7 @@ test('the stylesheet reads every web app component the site draws, or its classe
     reach(path.join(SITE, file), reached);
   const drawn = [...reached]
     .map((file) => path.relative(WEB, file))
-    .filter((file) => /^(components|features\/[^/]+\/components)\//.test(file));
+    .filter((file) => /^(components|hooks|features\/[^/]+\/components)\//.test(file));
 
   const css = readFileSync(`${SITE}/styles/site.css`, 'utf8');
   const listed = [...css.matchAll(/@source '(?:\.\.\/)+web\/src\/([^']+)'/g)].map(

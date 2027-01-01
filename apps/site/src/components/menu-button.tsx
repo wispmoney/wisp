@@ -6,7 +6,7 @@ export const MenuButton = () => (
   <IconButton
     label='Menu'
     popoverTarget='site-menu'
-    className='-mr-site-menu-edge wide:hidden'
+    className='-mr-site-menu-edge links-fit:hidden'
     icon={
       <>
         <Menu aria-hidden className='menu-open:hidden' />
