@@ -16,6 +16,7 @@
         "src/preview/left-out.tsx",
         "src/preview/left-out-code.ts",
         "src/preview/still.tsx",
+        "src/preview/recorded-reads.ts",
         "public/browser-check.js",
         "public/first-theme.js",
         "scripts/mcp-proxy-server.mjs",

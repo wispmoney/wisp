@@ -2,7 +2,7 @@ import {InjectQueue} from '@nestjs/bullmq';
 import {Inject, Injectable, Logger, OnApplicationBootstrap} from '@nestjs/common';
 import {HttpAdapterHost} from '@nestjs/core';
 import {InjectRepository} from '@nestjs/typeorm';
-import type {ExampleAnswers} from '@wisp/contracts';
+import {type ExampleAnswers, exampleReads, listedDaysOf} from '@wisp/contracts';
 import {Queue} from 'bullmq';
 import Redis from 'ioredis';
 import {randomUUID} from 'node:crypto';
@@ -30,7 +30,6 @@ import {
 	EXAMPLE_ANSWERS_SCHEDULER_ID,
 	PREPARE_EXAMPLE_ANSWERS_JOB,
 } from './example-answers-queue.constants';
-import {readExampleScreens} from './example-reads';
 
 const STORED = 'example-answers';
 const LOCK = 'example-answers:preparing';
@@ -124,7 +123,11 @@ export class ExampleAnswersService implements OnApplicationBootstrap {
 		};
 		try {
 			const reads: ExampleAnswers['reads'] = {};
-			await readExampleScreens(day, async (path) => (reads[path] = await (await get(path)).json()));
+			const answer = async (paths: string[]) => {
+				for (const path of paths) reads[path] ??= await (await get(path)).json();
+			};
+			await answer(exampleReads(day, null));
+			await answer(exampleReads(day, listedDaysOf(reads)));
 			const logos: ExampleAnswers['logos'] = {};
 			for (const path of new Set(JSON.stringify(reads).match(LOGO_PATHS))) {
 				const picture = Buffer.from(await (await get(path)).arrayBuffer());

@@ -2,6 +2,7 @@ import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {RouterProvider, createMemoryHistory, createRouter} from '@tanstack/react-router';
 
 import {Notices} from '@/components/core/notices';
+import type {NavItem} from '@/components/shell/nav-items';
 import {WaitsForNothing} from '@/hooks/use-is-in-time';
 import {Route as Root} from '@/routes/__root';
 import {Route as Accounts} from '@/routes/accounts/index';
@@ -23,10 +24,10 @@ const routeTree = Root.addChildren([
   placed(Accounts as never, '/accounts/'),
 ]);
 
-export async function startPreview() {
+export async function startPreview(screen: NavItem['to'] = '/') {
   const router = createRouter({
     routeTree,
-    history: createMemoryHistory({initialEntries: ['/']}),
+    history: createMemoryHistory({initialEntries: [screen]}),
     context: {
       isAuthenticated: true,
       isEmailVerified: true,

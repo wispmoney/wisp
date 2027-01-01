@@ -10,10 +10,10 @@ import type {Preview} from './preview-window';
 import {keepViewOnly} from './view-only';
 import {whenDrawn} from './when-drawn';
 
-declare const PREVIEW_ANSWERS: {today: string; kinds: readonly string[]};
+declare const TODAYS_ANSWERS: string;
 
 export async function start(): Promise<Preview> {
-  const answers = await newestAnswers(PREVIEW_ANSWERS.today, builtAnswers, PREVIEW_ANSWERS.kinds);
+  const answers = await newestAnswers(TODAYS_ANSWERS, builtAnswers);
   setClockTo(answers.day);
   answerFrom(answers);
   keepViewOnly();

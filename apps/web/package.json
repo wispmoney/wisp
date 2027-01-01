@@ -23,6 +23,7 @@
     "dev": "tsr generate && vite",
     "build": "tsr generate && tsc -b && vite build",
     "build:preview": "vite build -c preview.config.ts && node scripts/draw-preview.mjs ../site/public/preview",
+    "preview:reads": "node scripts/preview-reads.mjs",
     "typecheck": "tsr generate && tsc -b",
     "format": "prettier --write \"{src,test}/**/*.{js,jsx,ts,tsx}\"",
     "format:check": "prettier --check \"{src,test}/**/*.{js,jsx,ts,tsx}\"",

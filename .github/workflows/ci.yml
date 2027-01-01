@@ -67,7 +67,7 @@ jobs:
                   echo "bases: api=${api_base:-unknown} web=${web_base:-unknown} site=${site_base:-unknown} ops=${ops_base:-unknown}"
                   api=$(touched "$api_base" '^(apps/api|packages/contracts)/|^\.dockerignore$')
                   web=$(touched "$web_base" '^(apps/web|packages/contracts)/|^\.dockerignore$')
-                  site=$(touched "$site_base" '^(apps/site|packages/contracts)/|^apps/web/((src|public|config|preview)/|package(-lock)?\.json$|preview\.config\.ts$|scripts/draw-preview\.mjs$)|^\.dockerignore$')
+                  site=$(touched "$site_base" '^(apps/site|packages/contracts)/|^apps/web/((src|public|config|preview)/|package(-lock)?\.json$|preview\.config\.ts$|scripts/(draw-preview|preview-window)\.mjs$)|^\.dockerignore$')
                   ops=$(touched "$ops_base" '^ops/')
                   e2e=false
                   if [[ $api == true || $web == true ]]; then e2e=true; fi
@@ -521,6 +521,9 @@ jobs:
 
             - name: Build application
               run: npm run build
+
+            - name: Check the reads of the public site's preview
+              run: npm run preview:reads -- --check
 
             - name: Check entry JavaScript size
               run: node scripts/check-entry-size.mjs dist
