@@ -55,15 +55,16 @@ const QUESTION = 'Which currency should totals use?';
 
 type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
-const daysAgo = (days: number) => format(addDays(new Date(), -days), 'yyyy-MM-dd');
+const todayInAmsterdam = () =>
+  new Date().toLocaleDateString('sv-SE', {timeZone: 'Europe/Amsterdam'});
 
 function accountIn(currency: string, spends = 1) {
   return {
     name: `Example ${currency} account`,
     currency,
-    transactions: Array.from({length: spends}, (_, index) => ({
+    transactions: Array.from({length: spends}, () => ({
       amount: '-12.99',
-      bookingDate: daysAgo(index + 1),
+      bookingDate: todayInAmsterdam(),
       currency,
       description: 'Example Shop',
     })),
@@ -568,7 +569,7 @@ test.describe('choosing the main currency', () => {
     await setTextSize(page, '150%');
     await page.setViewportSize({width: 1000, height: 900});
     await connectIn(bankData, 'Example Second Bank', 'GBP');
-    const [today, account] = [daysAgo(0), accountIn('CHF')];
+    const [today, account] = [todayInAmsterdam(), accountIn('CHF')];
     await bankData({
       bankName: 'Example Bank',
       syncedAt: new Date().toISOString(),
