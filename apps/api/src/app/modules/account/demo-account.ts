@@ -12,6 +12,18 @@ export function isDemo({demoLastUsedAt}: Pick<Account, 'demoLastUsedAt'>): boole
 	return Boolean(demoLastUsedAt);
 }
 
+export const newDemo = (now: Date, timeZone: string): Partial<Account> => ({
+	email: null,
+	password: null,
+	demoLastUsedAt: now,
+	isEmailVerified: true,
+	notCounted: true,
+	bankSyncEnabled: false,
+	aiCategorizationEnabled: false,
+	importReminderStep: false,
+	timeZone,
+});
+
 export const isDemoSql = (account: string) => `${account}."demoLastUsedAt" IS NOT NULL`;
 
 export function isDemoUseDue({demoLastUsedAt}: Pick<Account, 'demoLastUsedAt'>, now: Date): boolean {

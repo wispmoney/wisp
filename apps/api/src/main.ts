@@ -3,6 +3,7 @@ import {NestExpressApplication} from '@nestjs/platform-express';
 import helmet from 'helmet';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {corsOrigins} from '@core/cors/cors-origins';
 import {mcpOriginMiddleware} from '@core/personal-access-token/mcp-origin.middleware';
 import {readLongAddresses} from '@core/validation/long-addresses';
 
@@ -19,7 +20,7 @@ async function bootstrap() {
 	app.enableShutdownHooks();
 	readLongAddresses(app);
 	app.use(mcpOriginMiddleware(new URL(config.get('WEB_BASE_URL')).origin));
-	app.enableCors({origin: new URL(config.get('WEB_BASE_URL')).origin, credentials: true});
+	app.enableCors(corsOrigins(config));
 	if (config.get('NODE_ENV') === 'production') app.set('trust proxy', 1);
 	app.use(helmet());
 	app.disable('x-powered-by');

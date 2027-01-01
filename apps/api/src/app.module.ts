@@ -22,6 +22,7 @@ import {ComputerLinkModule} from '@modules/computer-link/computer-link.module';
 import {DataExportModule} from '@modules/data-export/data-export.module';
 import {DemoModule} from '@modules/demo/demo.module';
 import {ExampleAccountModule} from '@modules/example-account/example-account.module';
+import {ExampleAnswersModule} from '@modules/example-answers/example-answers.module';
 import {FileImportModule} from '@modules/file-import/file-import.module';
 import {ImportRemindersModule} from '@modules/import-reminders/import-reminders.module';
 import {NotificationsModule} from '@modules/notifications/notifications.module';
@@ -52,6 +53,7 @@ import {WebVitalsModule} from '@modules/web-vitals/web-vitals.module';
 		DataExportModule,
 		DemoModule,
 		ExampleAccountModule,
+		ExampleAnswersModule,
 		NotificationsModule,
 		OperatorModule,
 		WebVitalsModule,

@@ -25,6 +25,16 @@ Two refusals are less plain. Exporting all data asks for a password and ends in 
 - The data ends on the visitor's own day, from the time zone the browser sends.
 - The session cookie has no expiry, so it goes when the browser closes; one that restores its windows keeps it. The stored session has a fixed end (`BROWSER_SESSION_TTL_SECONDS`), which use doesn't move.
 
+## The public site's answers
+
+The homepage shows the app's own screens with the example account. It has no login, so its screens read one prepared file, `GET /example-answers` (`src/app/modules/example-answers/`).
+
+- A repeating job prepares the answers once a day, and again after a release. It makes a demo account, asks the API's own routes for every read in `src/app/modules/example-answers/example-reads.ts` with a short session of that demo, and deletes the demo. So the figures are the ones an account with the same data gets that day, and no other account's data can be in them.
+- A screen that asks for something new needs its read there. Without it the homepage falls back to the figures it was built with, and the site's tests fail.
+- Until the first preparation the answer is 503. A failed one keeps the last good answers and runs again at the next check.
+- Logos are in the file as pictures, because `/merchant-logos` stays closed to visitors.
+- The address needs no login, answers only reading, has its own request limit and is open to the site's origin (`SITE_BASE_URL`), without cookies.
+
 ## Limits
 
 - One address starts only so many demos (`src/app/modules/demo/demo-start-limit.service.ts`). Only a start that made a demo counts; any other outcome gives its place back. The requests themselves have the limit of their own that every public change needs (`docs/request-limits.md`, "A route's own limit"). Over either the answer is `busy`.
