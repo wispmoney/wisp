@@ -13,6 +13,7 @@
 
 @theme {
   --color-site-page: #f9f6f4;
+  --color-site-fill: #e8dfde;
   --spacing-site-header: max(4.5rem, 72px);
   --spacing-site-gap: 6px;
   --spacing-site-reading: 740px;
@@ -99,6 +100,9 @@
   html:not(.dark),
   html:not(.dark) > body {
     background-color: var(--color-site-page);
+  }
+  html:not(.dark) {
+    --color-surface: var(--color-site-fill);
   }
   html {
     scroll-padding-block: var(--spacing-focus-room);
