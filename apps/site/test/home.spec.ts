@@ -98,10 +98,10 @@ test('a moment plays once when half of it is on screen, one at a time, and again
   await expect(moment(MOMENTS[1]!).getByText('Little Owl Coffee').last()).toHaveCSS('opacity', '1');
 });
 
-test('a picture taller than twice the window plays once it fills the window', async ({page}) => {
+test('a picture under half in view waits, and one taller than twice the window plays once it fills it', async ({page}) => {
   await watchMoments(page);
   await countVisits(page);
-  await page.setViewportSize({width: 390, height: 160});
+  await page.setViewportSize({width: 390, height: 800});
   await page.goto('/');
   const figure = page.locator('figure').first();
   const showFromTop = (seen: number) =>
@@ -109,7 +109,13 @@ test('a picture taller than twice the window plays once it fills the window', as
       const {top} = element.getBoundingClientRect();
       scrollBy({top: top - innerHeight + height, behavior: 'instant'});
     }, seen);
-  expect((await figure.boundingBox())!.height).toBeGreaterThan(320);
+  const {height} = (await figure.boundingBox())!;
+  expect(height).toBeGreaterThan(320);
+  await showFromTop(height * 0.45);
+  await page.waitForTimeout(300);
+  expect(await runsOf(page)).toEqual([]);
+
+  await page.setViewportSize({width: 390, height: 160});
   await showFromTop(150);
   await page.waitForTimeout(300);
   expect(await runsOf(page)).toEqual([]);
