@@ -20,6 +20,7 @@ const SCREENS = [
 
 const MISSING = '/no-such-page';
 const BUSY = '/busy';
+const FROM_SEARCH_ONLY = '/guides/bank-sync';
 const SOURCE = 'https://github.com/wispmoney/wisp';
 const WEB_APP = `${import.meta.dirname}/../../web/src`;
 const pages = readdirSync(`${import.meta.dirname}/../dist`, {recursive: true, encoding: 'utf8'})
@@ -36,7 +37,7 @@ const ONE_OF_EACH_KIND = [
   MISSING,
   '/guides',
   '/guides/any',
-  '/guides/bank-sync',
+  FROM_SEARCH_ONLY,
   '/guides/ing-nl',
 ];
 
@@ -92,9 +93,9 @@ test('serves a page of every kind, and every page can be reached from the home p
     const html = await (await request.get(path)).text();
     for (const [, link] of html.matchAll(/<a\b[^>]*?href="(\/[^"#?]*)/g)) reached.add(link!);
   }
-  expect(pages.filter((path) => path !== MISSING && path !== BUSY && !reached.has(path))).toEqual(
-    [],
-  );
+  expect(
+    pages.filter((path) => ![MISSING, BUSY, FROM_SEARCH_ONLY].includes(path) && !reached.has(path)),
+  ).toEqual([]);
 });
 
 for (const path of pages) {
