@@ -113,7 +113,8 @@ function countriesBeside(one: Ready, words: readonly Word[]) {
   let named: string[] | undefined;
   for (const word of words) {
     if (`${one.text} `.includes(` ${word.text} `)) continue;
-    if (!word.isCode && hasWord(one, word, false)) continue;
+    const mayBeName = !word.isCode || words.length === 1;
+    if (mayBeName && hasWord(one, word, words.length === 1)) continue;
     named = (named ?? [...word.places]).filter((code) => word.places.has(code));
     if (named.length === 0) return undefined;
   }
@@ -218,11 +219,15 @@ export function countryWithoutBanks(
     .filter(({length}) => length > 0)
     .sort((left, right) => right.length - left.length);
   const starting = placesStarting(places, asked);
+  const lastWord = asked.slice(asked.lastIndexOf(' ') + 1);
+  const namesAnother = places.some(
+    (place) => place.code === lastWord && place.country.code !== country,
+  );
   const named =
     places.find(({code}) => code === asked) ??
     longest?.place ??
     (starting.length === 1 ? starting[0] : undefined) ??
-    places.find((place) => place.country.code === country);
+    (namesAnother ? undefined : places.find((place) => place.country.code === country));
   return named && !named.country.hasBanks ? named.country : undefined;
 }
 

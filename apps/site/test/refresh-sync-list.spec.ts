@@ -180,7 +180,7 @@ test('a list without any logo says so, and the logos of the list before it go', 
 test('a refresh stops before it changes anything when a removed bank has no readable logo, and names the bank', async ({}, info) => {
   const folder = info.outputPath('banks');
   const copy = {name: 'Copy', country: 'NL', logo: PICTURE};
-  for (const logo of ['data:text/html,none', null, undefined])
+  for (const logo of ['data:text/html,none', 'data:image/png,', null, undefined])
     await expect(
       refreshSyncList({
         answer: [{name: 'Gone Bank', country: 'AT', logo}, copy],

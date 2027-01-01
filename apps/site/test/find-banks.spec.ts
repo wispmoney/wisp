@@ -116,6 +116,12 @@ test('a country without banks has its own answer, by any of its names or its cod
     expect(answered(query), query).toBeUndefined();
 });
 
+test('a bank stays found while its name is typed, also where the letters are a country code', () => {
+  for (const country of [null, 'NL', 'DE'])
+    for (const query of ['r', 're', 'rev', 'revolut'])
+      expect(found(query, country), `${query} in ${country}`).toContain('Revolut -');
+});
+
 test('a typed country counts over the chosen one', () => {
   for (const query of ['Switzerland', 'Revolut Switzerland', 'ch']) {
     expect(found(query, 'NL'), query).toEqual([]);
@@ -127,6 +133,8 @@ test('a typed country counts over the chosen one', () => {
     expect(answered(query, 'CH'), query).toBeUndefined();
   }
   expect(found('Revolut Netherlands', 'NL')).toEqual(['Revolut -']);
+  expect(answered('ING DE', 'CH')).toBeUndefined();
+  expect(answered('Example CH', 'CH')).toBe('Switzerland');
 });
 
 test('every country of the world is known by its English name and its code', () => {
