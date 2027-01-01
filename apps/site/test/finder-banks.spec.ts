@@ -1,6 +1,6 @@
 import {expect, test} from '@playwright/test';
 
-import {finderBanks} from '../src/banks/finder-banks';
+import {countriesWithSync, finderBanks} from '../src/banks/finder-banks';
 import {isLogoRemoved} from '../src/banks/logo-files';
 
 const known = (id: string, name: string, country: string | null, more = {}) => ({
@@ -45,6 +45,17 @@ test('a tested bank keeps its guide and says in which countries bank sync lists 
   expect(named('Traveller')).toEqual([
     {name: 'Traveller', country: null, guide: 'traveller', listed: ['NL', 'AT']},
   ]);
+});
+
+test('only a bank that works across countries names where its bank sync works', () => {
+  const sample = {name: 'Sample Bank', listed: ['NL', 'DE', 'AT']};
+  expect(countriesWithSync({...sample, country: null})).toEqual([
+    'Austria',
+    'Germany',
+    'the Netherlands',
+  ]);
+  expect(countriesWithSync({...sample, country: 'NL'})).toBeUndefined();
+  expect(countriesWithSync({name: 'Sample Bank', country: null})).toBeUndefined();
 });
 
 test("a member of a tested group has the group's guide, and a bank of the same name elsewhere has none", () => {

@@ -3,6 +3,7 @@ import {type Bank, bankShortName, shownBankNames} from '@wisp/contracts';
 import {folded} from '@/utils/text-search';
 
 import {isLeftOut, isSameName} from './bank-names';
+import {byCountryName, countryInSentence, countryName} from './countries';
 
 type SyncList = Record<string, readonly string[]>;
 
@@ -14,6 +15,11 @@ export type FinderBank = {
   also?: string[];
   logo?: string;
 };
+
+export const countriesWithSync = ({country, listed}: FinderBank) =>
+  country === null
+    ? listed?.toSorted(byCountryName).map((code) => countryInSentence(countryName(code)))
+    : undefined;
 
 type KnownBank = Pick<Bank, 'id' | 'name' | 'memberNames' | 'country' | 'status'>;
 type Listed = {name: string; country: string; logo?: string};

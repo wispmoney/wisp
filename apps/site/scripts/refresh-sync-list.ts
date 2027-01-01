@@ -40,6 +40,7 @@ const pageSchema = z.object({
 
 export async function readInstitutions(address: string, token: string): Promise<unknown[]> {
   const all: unknown[] = [];
+  let total = 0;
   for (let page = 1, last = 1; page <= last; page++) {
     const query = new URLSearchParams({
       ...ONLY_BANKS,
@@ -58,9 +59,10 @@ export async function readInstitutions(address: string, token: string): Promise<
       throw new Error(`Asked Synci for page ${page} and got page ${meta.current_page}.`);
     all.push(...data);
     last = meta.last_page;
-    if (page === last && all.length !== meta.total)
-      throw new Error(`Synci has ${meta.total} banks and its pages held ${all.length}.`);
+    total = meta.total;
   }
+  if (all.length !== total)
+    throw new Error(`Synci has ${total} banks and its pages held ${all.length}.`);
   return all;
 }
 

@@ -118,6 +118,7 @@ test('every page of the provider is read, and a list that misses banks is refuse
   const asked: URLSearchParams[] = [];
   let total = banks.length;
   let isStuck = false;
+  let lastOf = (_page: number) => 3;
   const server = createServer((request, response) => {
     const {searchParams} = new URL(request.url!, 'http://127.0.0.1');
     if (request.headers.authorization !== 'Bearer sample-token') {
@@ -127,7 +128,7 @@ test('every page of the provider is read, and a list that misses banks is refuse
     asked.push(searchParams);
     const page = isStuck ? 1 : Number(searchParams.get('page[number]'));
     const start = (page - 1) * 2;
-    const meta = {current_page: page, last_page: 3, total};
+    const meta = {current_page: page, last_page: lastOf(page), total};
     response.end(JSON.stringify({data: banks.slice(start, start + 2), meta}));
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -139,6 +140,8 @@ test('every page of the provider is read, and a list that misses banks is refuse
     await expect(readInstitutions(address, 'wrong')).rejects.toThrow(/answered 401/);
     total = 6;
     await expect(readInstitutions(address, 'sample-token')).rejects.toThrow(/6 banks.*held 5/);
+    lastOf = (page) => (page === 1 ? 2 : 1);
+    await expect(readInstitutions(address, 'sample-token')).rejects.toThrow(/6 banks.*held 4/);
     isStuck = true;
     await expect(readInstitutions(address, 'sample-token')).rejects.toThrow(
       /page 2 and got page 1/,

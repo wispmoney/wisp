@@ -4,7 +4,7 @@ import {SYNC_LIST_SHOWN} from 'astro:env/server';
 
 import {NumberedSteps} from '@/components/core/numbered-steps';
 
-import {byCountryName, countryInSentence, countryName} from '../../banks/countries';
+import {countriesWithSync} from '../../banks/finder-banks';
 import {FINDER_BANKS} from '../../banks/finder-data';
 import {TESTED_BANKS, placeName} from '../../banks/guides';
 import {BackTo, OtherSite} from '../../components/guide-links';
@@ -43,14 +43,8 @@ const routes = ROUTES.flatMap(([route, title]) => {
 const formats = bank.formats
   .flatMap((format) => FORMAT_NAMES[format] ?? [])
   .filter((format) => !file.includes(format));
-const listed = FINDER_BANKS.find(
-  ({guide, name}) => guide === bank.id && name === bank.name,
-)?.listed;
-const mayHaveSync = !SYNC_LIST_SHOWN || listed !== undefined;
-const syncCountries =
-  bank.country === null
-    ? listed?.toSorted(byCountryName).map((code) => countryInSentence(countryName(code)))
-    : undefined;
+const inFinder = FINDER_BANKS.find(({guide, name}) => guide === bank.id && name === bank.name)!;
+const mayHaveSync = !SYNC_LIST_SHOWN || inFinder.listed !== undefined;
 ---
 
 <Reading
@@ -59,7 +53,7 @@ const syncCountries =
   heading={`Add ${name} to Wisp`}
 >
   <BackTo slot='above' to='/guides' name='All banks' />
-  {mayHaveSync && <SyncSection bank={name} countries={syncCountries} />}
+  {mayHaveSync && <SyncSection bank={name} countries={countriesWithSync(inFinder)} />}
   <h2>With a statement file</h2>
   <p>
     Adding files is free. File to choose: <strong class='font-semibold text-ink'>{file}</strong>
