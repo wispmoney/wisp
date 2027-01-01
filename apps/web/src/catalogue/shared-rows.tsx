@@ -331,6 +331,33 @@ function PropertyRows() {
             <FactsList facts={[['Booking date', '18 Jun 2026']]} />
           </StaticFold>
         </div>
+        <div data-sample='fold-static-open'>
+          <StaticFold open title='Payment details'>
+            <FactsList facts={[['Booking date', '18 Jun 2026']]} />
+          </StaticFold>
+        </div>
+        <div data-sample='fold-static-page'>
+          <StaticFold size='page' title='Can I take my data with me?'>
+            <FactsList facts={[['Booking date', '18 Jun 2026']]} />
+          </StaticFold>
+        </div>
+        {(['details', 'page'] as const).map((size) => (
+          <StaticFold key={size} size={size} title={LONG_NAME}>
+            <FactsList facts={[['Booking date', '18 Jun 2026']]} />
+          </StaticFold>
+        ))}
+        {(['hover', 'focus', 'press'] as const).map((force) => (
+          <ForcedWithin
+            key={force}
+            data-sample={`fold-static-${force}`}
+            parts='summary'
+            force={force === 'press' ? 'hover press' : force}
+          >
+            <StaticFold title='Bank details'>
+              <FactsList facts={[['Booking date', '18 Jun 2026']]} />
+            </StaticFold>
+          </ForcedWithin>
+        ))}
         <div data-sample='fold-step'>
           <FoldStep title='Import history' onClick={nothing} />
         </div>

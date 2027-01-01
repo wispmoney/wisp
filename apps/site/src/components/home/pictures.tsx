@@ -5,22 +5,22 @@ import type {CSSProperties, ReactNode} from 'react';
 import {BrandSymbol} from '@/components/core/brand-symbol';
 import {Figure, FigureRoom} from '@/components/core/figure';
 import {PreviewRow} from '@/components/core/preview-row';
-import {PaymentMark} from '@/features/banking/components/merchant-mark';
+import {PaymentMark, SeriesMark} from '@/features/banking/components/merchant-mark';
 import {
   categoryColour,
   categoryLabel,
 } from '@/features/banking/utils/bank-transaction-category-meta';
 import {formatEstimate} from '@/features/banking/utils/recurring-format';
+import {centsToDecimal} from '@/utils/cents';
 import {cn} from '@/utils/cn';
-import {centsToDecimal} from '@/utils/money';
 
 import type {homeFigures} from '../../home-figures';
 import {centsInEuros, dayInWords, monthInWords} from '../../words';
+import {startsAt} from './starts-at';
 
 type Figures = ReturnType<typeof homeFigures>;
 type Spent = Figures['newest'][number];
 
-const at = (seconds: number) => ({'--at': `${seconds.toFixed(2)}s`}) as CSSProperties;
 export const billInEuros = ({
   cents,
   isEstimate,
@@ -51,7 +51,7 @@ const Arriving = ({spent, from}: {spent: Spent[]; from: number}) =>
     <div
       key={name}
       data-arrives
-      style={at(from + index * 0.29)}
+      style={startsAt(from + index * 0.29)}
       className='mb-1.5 rounded-site-row bg-surface px-4 last:mb-0'
     >
       <PreviewRow
@@ -105,10 +105,10 @@ export const FilePicture = ({newest}: Pick<Figures, 'newest'>) => (
 
 const Swapped = ({before, after, from}: {before: ReactNode; after: ReactNode; from: number}) => (
   <span className='grid justify-items-end *:col-start-1 *:row-start-1'>
-    <span data-leaves style={at(from)}>
+    <span data-leaves style={startsAt(from)}>
       {before}
     </span>
-    <span data-arrives style={at(from + 0.17)}>
+    <span data-arrives style={startsAt(from + 0.17)}>
       {after}
     </span>
   </span>
@@ -140,7 +140,7 @@ export const SortingPicture = ({sorting}: Pick<Figures, 'sorting'>) => {
       <div className='mt-2 mb-5 flex flex-wrap items-center justify-between gap-2 text-group text-ink-quiet'>
         Uncategorized
         <ArrowRight className='size-4 icon-stroke' />
-        <span data-arrives style={at(0.3)} className='flex items-center gap-1.5 text-ink'>
+        <span data-arrives style={startsAt(0.3)} className='flex items-center gap-1.5 text-ink'>
           <Check className='size-4 icon-stroke' />
           {label}
         </span>
@@ -161,7 +161,7 @@ export const SortingPicture = ({sorting}: Pick<Figures, 'sorting'>) => {
         className='mt-3.5 h-1.75 overflow-hidden rounded-full'
         style={{backgroundColor: categoryColour(chosen.category)}}
       >
-        <div data-share className='h-full' style={{...shares, ...at(0.89)}} />
+        <div data-share className='h-full' style={{...shares, ...startsAt(0.89)}} />
       </div>
     </Panel>
   );
@@ -179,7 +179,12 @@ export const BillsPicture = ({bills, billsTotal}: Pick<Figures, 'bills' | 'bills
       {bills.map(({name, category, date, cents, isEstimate}) => (
         <PreviewRow
           key={name}
-          leading={<SpentMark category={category} />}
+          leading={
+            <SeriesMark
+              series={{merchantLogoUrl: null, category, direction: 'EXPENSE'}}
+              size='preview'
+            />
+          }
           title={name}
           detail={`Expected ${dayInWords(date)}`}
           value={billInEuros({cents, isEstimate})}

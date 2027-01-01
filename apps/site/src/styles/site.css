@@ -3,8 +3,13 @@
 @import '../../../web/src/index.css';
 
 @source not '../../../web/src';
+@source '../../../web/src/components/charts/bar-labels.ts';
+@source '../../../web/src/components/charts/chart-pin.tsx';
 @source '../../../web/src/components/charts/reading-area.tsx';
+@source '../../../web/src/components/charts/row-places.ts';
+@source '../../../web/src/components/charts/use-pin.ts';
 @source '../../../web/src/components/charts/use-pointing.ts';
+@source '../../../web/src/components/charts/use-row-places.ts';
 @source '../../../web/src/components/core/bone-look.ts';
 @source '../../../web/src/components/core/brand-symbol.tsx';
 @source '../../../web/src/components/core/button.tsx';
@@ -44,6 +49,7 @@
 @source '../../../web/src/hooks/use-held-failure.ts';
 @source '../../../web/src/hooks/use-in-tooltip.ts';
 @source '../../../web/src/hooks/use-press-while-locked.ts';
+@source '../../../web/src/hooks/use-width.ts';
 
 @theme {
   --color-site-page: #f9f6f4;
@@ -154,10 +160,10 @@
   --text-site-price--line-height: 1.04;
   --text-site-price--letter-spacing: var(--text-title--letter-spacing);
   --text-site-price--font-weight: 450;
-  --text-site-row: 1.075rem;
-  --text-site-row--line-height: 1.5;
-  --text-site-row--letter-spacing: var(--text-copy--letter-spacing);
-  --text-site-row--font-weight: 450;
+  --text-site-row: var(--text-fold-page);
+  --text-site-row--line-height: var(--text-fold-page--line-height);
+  --text-site-row--letter-spacing: var(--text-fold-page--letter-spacing);
+  --text-site-row--font-weight: var(--text-fold-page--font-weight);
 }
 
 @custom-variant narrow-text {
@@ -215,9 +221,26 @@
 }
 
 @utility site-footer {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  @variant wide {
-    grid-template-columns: 1.4fr 1fr 1fr minmax(max-content, 1fr) 1fr;
+  @container (width >= 17.5rem) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    & > :is(:first-child, :nth-last-child(2)) {
+      grid-column: span 2;
+    }
+  }
+  @container (width >= 36rem) {
+    grid-template-columns: repeat(4, minmax(max-content, 1fr));
+    & > :first-child {
+      grid-column: 1 / -1;
+    }
+    & > :nth-last-child(2) {
+      grid-column: auto;
+    }
+  }
+  @container (width >= 50rem) {
+    grid-template-columns: 1.4fr repeat(4, minmax(max-content, 1fr));
+    & > :first-child {
+      grid-column: auto;
+    }
   }
 }
 
@@ -383,7 +406,7 @@
 
 @utility month-name {
   @container (width < 30rem) {
-    &:not(:nth-child(3n + 1)) > :last-child {
+    &:not(:nth-last-child(3n + 1)) {
       visibility: hidden;
     }
   }

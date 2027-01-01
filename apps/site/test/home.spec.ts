@@ -203,6 +203,83 @@ test('choosing a month shows its dates and total, and choosing it again shows th
   expect(await shown()).toEqual(year);
 });
 
+test('the chosen month stands clear of the other names and of the focus outline', async ({
+  page,
+}) => {
+  await countVisits(page);
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  await page.goto('/');
+  const chart = page.getByRole('slider', {name: 'Spending by month'});
+  await chart.scrollIntoViewIfNeeded();
+  await page.waitForLoadState('networkidle');
+  for (const width of [320, 390, 1440])
+    for (const text of ['100%', '150%']) {
+      await page.setViewportSize({width, height: 800});
+      await page.evaluate((size) => (document.documentElement.style.fontSize = size), text);
+      await chart.press('Home');
+      for (let month = 0; month < 12; month += 1) {
+        const where = `${width}px, ${text}, month ${month + 1}`;
+        await expect(chart, where).toHaveAttribute('aria-valuenow', `${month + 1}`);
+        const names = () =>
+          chart.evaluate((area) => {
+            const bottom = area.getBoundingClientRect().bottom;
+            return [...area.querySelectorAll('[data-chart-labels] > *, [data-chart-pin]')]
+              .filter((name) => name.checkVisibility({visibilityProperty: true}))
+              .map((name) => ({name, box: name.getBoundingClientRect()}))
+              .sort((one, other) => one.box.left - other.box.left)
+              .map(({name, box: {left, right, top}}, index, all) => ({
+                text: name.textContent,
+                isClear: top >= bottom && left >= (all[index - 1]?.box.right ?? 0),
+                isChosen: name.matches('[data-chart-pin]'),
+                right,
+              }));
+          });
+        await expect
+          .poll(async () => (await names()).filter(({isClear}) => !isClear), {message: where})
+          .toEqual([]);
+        const shown = await names();
+        expect(shown.length, where).toBeGreaterThan(2);
+        expect(
+          shown.filter(({isChosen}) => isChosen),
+          where,
+        ).toHaveLength(1);
+        await chart.press('ArrowRight');
+      }
+    }
+});
+
+test('without its script the year has its figures in a table', async ({browser, baseURL}) => {
+  const page = await browser.newPage({javaScriptEnabled: false, baseURL});
+  await page.goto('/');
+  const table = page.getByRole('table', {name: 'Spending by month'});
+  await expect(table.getByRole('columnheader')).toHaveText([
+    'Month',
+    'Housing and utilities',
+    'Groceries',
+    'Eating out',
+    'Other',
+    'Total',
+  ]);
+  const rows = await table
+    .locator('tbody tr')
+    .evaluateAll((all) => all.map((row) => [...row.children].map((cell) => cell.textContent!)));
+  expect(rows).toHaveLength(12);
+  const cents = (text: string) => Number(text.replace(/\D/g, ''));
+  for (const [month, ...amounts] of rows) {
+    expect(month).toMatch(/^[A-Z]\w+ \d{4}$/);
+    const [total, ...parts] = amounts.map(cents).reverse();
+    expect(
+      parts.reduce((sum, part) => sum + part, 0),
+      month,
+    ).toBe(total);
+  }
+  const year = rows.reduce((sum, row) => sum + cents(row.at(-1)!), 0);
+  const figure = page.locator('figure').filter({has: table});
+  const shown = (await figure.locator('[data-year-chart]').innerText()).match(/€[\d,.]+/)![0];
+  expect(year).toBe(cents(shown));
+  await page.close();
+});
+
 test('with reduced motion every moment stands still on its result', async ({page}) => {
   await watchMoments(page);
   await countVisits(page);

@@ -3224,6 +3224,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 50, borderTopWidth: 1, fontSize: 14.08, fontWeight: '490'},
       ...paint('color', INK_SOFT),
     },
+    {sample: 'fold-static-open', part: 'summary', both: {height: 50}},
+    {sample: 'fold-static-open', part: 'summary > svg', both: {rotate: '90deg'}},
+    {
+      sample: 'fold-static-page',
+      part: 'summary',
+      both: {height: 50, borderTopWidth: 1, fontSize: 17.2, fontWeight: '450'},
+      ...paint('color', INK),
+    },
     {
       sample: 'fold-step',
       part: 'button',
@@ -3278,6 +3286,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'fold-hover', part: 'button::before', ...paint('backgroundColor', ROW_HOVER)},
     {sample: 'fold-press', part: 'button::before', ...paint('backgroundColor', ROW_SELECTED)},
     {sample: 'fold-focus', part: 'button::before', ...FOCUS_INSIDE},
+    {sample: 'fold-static-hover', part: 'summary::before', ...paint('backgroundColor', ROW_HOVER)},
+    {
+      sample: 'fold-static-press',
+      part: 'summary::before',
+      ...paint('backgroundColor', ROW_SELECTED),
+    },
+    {sample: 'fold-static-focus', part: 'summary::before', ...FOCUS_INSIDE},
     {sample: 'fold-loading', part: 'div', both: {height: 50, borderTopWidth: 1}},
     {sample: 'fold-leading', part: 'button', both: {height: 50}},
     {

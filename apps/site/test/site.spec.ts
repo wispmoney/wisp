@@ -144,7 +144,7 @@ for (const path of pages) {
       }, text);
       const room = await page.evaluate(() => {
         const {clientWidth, scrollWidth} = document.documentElement;
-        const cut = [...document.querySelectorAll('body *')]
+        const cut = [...document.querySelectorAll('body :not(.sr-only *)')]
           .filter((element) => element.checkVisibility({visibilityProperty: true}))
           .filter((element) => {
             const {left, right, width} = element.getBoundingClientRect();
@@ -315,7 +315,9 @@ test('the header shows its links in one row where they fit, and in the menu wher
   }
 });
 
-test('the footer leads to every page, in four groups', async ({page}) => {
+test('the footer leads to every page, in four groups, with the words of a link on one line', async ({
+  page,
+}) => {
   await countVisits(page);
   await page.goto('/about');
   const groups = await page
@@ -332,6 +334,25 @@ test('the footer leads to every page, in four groups', async ({page}) => {
     ['Support', 'Help', 'Official addresses', 'Security', 'support@wispmoney.com'],
     ['Legal', 'Privacy notice', 'Terms'],
   ]);
+  const links = page.getByRole('contentinfo').locator('li > a');
+  for (const width of [320, 390, 768, 1000, 1440])
+    for (const text of ['100%', '150%']) {
+      await page.setViewportSize({width, height: 800});
+      await page.evaluate((size) => (document.documentElement.style.fontSize = size), text);
+      const broken = await links.evaluateAll((all) =>
+        all
+          .filter((link) => {
+            const words = document.createRange();
+            words.selectNodeContents(link);
+            return (
+              words.getBoundingClientRect().height >
+              1.9 * parseFloat(getComputedStyle(link).fontSize)
+            );
+          })
+          .map((link) => link.textContent!.trim()),
+      );
+      expect(broken, `${width}px, ${text}`).toEqual([]);
+    }
 });
 
 for (const {width, reducedMotion} of [

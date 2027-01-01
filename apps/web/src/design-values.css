@@ -407,6 +407,10 @@
   --text-fold--line-height: 1.35;
   --text-fold--letter-spacing: -0.015em;
   --text-fold--font-weight: 490;
+  --text-fold-page: 1.075rem;
+  --text-fold-page--line-height: 1.5;
+  --text-fold-page--letter-spacing: var(--text-copy--letter-spacing);
+  --text-fold-page--font-weight: 450;
   --text-effect-heading: 0.8rem;
   --text-effect-heading--line-height: 1.35;
   --text-effect-heading--letter-spacing: -0.03em;
