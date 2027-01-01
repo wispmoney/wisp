@@ -138,18 +138,23 @@ const SECTIONS: DocumentSection[] = [
           <li>
             Categorizing sends each new transaction&apos;s date, amount, currency, kind,
             description, the other party&apos;s name and the payment reference, with the place if
-            your bank gives it, and the bank&apos;s name and country. It also sends the date,
-            amount, category and sometimes the text of some of your other payments: ones at the same
-            merchant and ones with the same payee. For a merchant with a similar name, it sends that
-            name and how many payments are in each category, whether you or the AI chose the
-            category, and whether they were on the same account.
+            your bank gives it, and the bank&apos;s name and country. It also sends some of your
+            other transactions: ones at the same merchant, and ones with the same person or
+            business, whether the money came in or went out. They go with their date, amount,
+            currency and category, and some with their text. For the same merchant, Wisp adds how
+            many transactions you put in each category yourself.
+          </li>
+          <li>
+            If another merchant has a similar name, categorizing sends that name and how many
+            transactions are in each category. The counts show whether you or the AI chose the
+            category and whether the transactions were on the same account.
           </li>
           <li>
             Wisp first removes the email addresses, IBANs, card numbers and phone numbers it
-            recognizes in the text of a payment, and cuts a web address down to the name of the
+            recognizes in the text of a transaction, and cuts a web address down to the name of the
             site. Some ways of writing a number or a web address get through. Wisp never adds your
-            own name, email address or IBAN. If the text of a payment contains your name, it is sent
-            with that text.
+            own name, email address or IBAN. If the text of a transaction contains your name, it is
+            sent with that text.
           </li>
           <li>
             Finding merchants and their logos sends the merchant names and locations from your
