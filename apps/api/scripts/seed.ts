@@ -18,7 +18,7 @@ async function seed() {
 
 	console.log('Seeding database...');
 	await seedAccounts(app);
-	await liftSignUpDailyLimit(app.get(DataSource));
+	await openSignUpAndDemo(app.get(DataSource));
 	await seedBankingData(app);
 	await seedRecurringData(app);
 	await seedHomeData(app);
@@ -31,10 +31,10 @@ async function seed() {
 
 const SEEDED_SIGN_UP_DAILY_LIMIT = 1_000_000;
 
-async function liftSignUpDailyLimit(dataSource: DataSource) {
+async function openSignUpAndDemo(dataSource: DataSource) {
 	await dataSource
 		.getRepository(OperatorSettings)
-		.upsert({id: 1, signUpDailyLimit: SEEDED_SIGN_UP_DAILY_LIMIT}, ['id']);
+		.upsert({id: 1, signUpDailyLimit: SEEDED_SIGN_UP_DAILY_LIMIT, demoOpen: true}, ['id']);
 }
 
 async function bootstrap() {

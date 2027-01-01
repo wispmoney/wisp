@@ -1,5 +1,5 @@
 import {type QueryClient, useQuery} from '@tanstack/react-query';
-import type {Account} from '@wisp/contracts';
+import {type Account, demoMayDo} from '@wisp/contracts';
 
 import {notice} from '@/components/core/notice';
 import {api} from '@/utils/api';
@@ -57,6 +57,10 @@ export const useStatementBankId = () =>
 
 export const useTwoFactorEnabled = () =>
   useCurrentAccount({skipFetch: true}).currentAccount?.twoFactorEnabled === true;
+
+export const useIsDemo = () => useCurrentAccount({skipFetch: true}).currentAccount?.isDemo === true;
+
+export const useLockedInDemo = (change: string) => useIsDemo() && !demoMayDo(change);
 
 export const useIsOperator = () =>
   useCurrentAccount({skipFetch: true}).currentAccount?.isOperator === true;

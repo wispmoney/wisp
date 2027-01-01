@@ -1,3 +1,4 @@
+import {DEMO_ERROR_COPY} from '@wisp/contracts';
 import {CalendarClock, LogIn, ReceiptText} from 'lucide-react';
 
 import {BrandSymbol} from '@/components/core/brand-symbol';
@@ -6,6 +7,7 @@ import {FailingLine, type FailureInPlace} from '@/components/core/gives-way';
 import {StepAction} from '@/components/core/step-form';
 import {StepPage, StepPoint} from '@/components/core/step-page';
 import {BankConnectionLine} from '@/components/shared/bank-connection-line';
+import {DemoSignUpButton} from '@/components/shared/demo-sign-up';
 import {useGetSupportedBanks} from '@/features/banking/api/use-get-supported-banks';
 import {BankMark} from '@/features/banking/components/bank-mark';
 import type {ConnectingBank} from '@/utils/connecting-bank';
@@ -140,6 +142,18 @@ export function NotConnected({
           )}
         </>
       }
+    />
+  );
+}
+
+export function BankSyncNeedsRealAccount() {
+  const {title, description} = DEMO_ERROR_COPY.needs_real_account;
+  return (
+    <StepPage
+      kicker='Connect a bank'
+      title={title}
+      intro={description}
+      foot={<DemoSignUpButton />}
     />
   );
 }

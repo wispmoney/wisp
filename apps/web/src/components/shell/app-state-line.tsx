@@ -2,9 +2,11 @@ import {type QueryCache, notifyManager, useQueryClient} from '@tanstack/react-qu
 import {useCallback, useSyncExternalStore} from 'react';
 
 import {StateLine} from '@/components/core/state-line';
+import {DemoLine} from '@/components/shared/demo-line';
 import {isBankData} from '@/features/banking/api/invalidate-bank-derived-data';
 import {isSavedBankData} from '@/features/banking/api/saved-bank-data';
 import {useIsOnline} from '@/hooks/use-connection';
+import {useIsDemo} from '@/hooks/use-current-account';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {momentLabel} from '@/utils/day-labels';
 import {lastRefreshOf} from '@/utils/last-refresh';
@@ -27,6 +29,7 @@ const oldestRead = (cache: QueryCache, isOnline: boolean) => {
 
 export function AppStateLine({place, className}: {place: 'bar' | 'strip'; className?: string}) {
   const isOnline = useIsOnline();
+  const isDemo = useIsDemo();
   const cache = useQueryClient().getQueryCache();
   const subscribe = useCallback(
     (listener: () => void) => cache.subscribe(notifyManager.batchCalls(listener)),
@@ -36,15 +39,18 @@ export function AppStateLine({place, className}: {place: 'bar' | 'strip'; classN
   useLocalDate();
   const time = updatedAt > 0 && momentLabel(updatedAt);
   return (
-    <div role='status' className={className}>
-      {!isOnline && (
-        <StateLine
-          look='offline'
-          place={place}
-          parts={[...(time ? [`updated ${time}`] : []), "Can't save changes"]}
-        />
-      )}
-      {isOnline && time && <StateLine look='stale' place={place} parts={[`from ${time}`]} />}
+    <div className={className}>
+      <div role='status'>
+        {!isOnline && (
+          <StateLine
+            look='offline'
+            place={place}
+            parts={[...(time ? [`updated ${time}`] : []), "Can't save changes"]}
+          />
+        )}
+        {isOnline && time && <StateLine look='stale' place={place} parts={[`from ${time}`]} />}
+      </div>
+      {isDemo && isOnline && !time && <DemoLine place={place} />}
     </div>
   );
 }

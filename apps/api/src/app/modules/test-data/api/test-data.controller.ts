@@ -1,4 +1,4 @@
-import {Body, Controller, Post} from '@nestjs/common';
+import {Body, Controller, HttpCode, Post} from '@nestjs/common';
 import {type TestBankDataRequest, type TestBankDataResponse, testBankDataRequestSchema} from '@wisp/contracts';
 
 import {ZodValidationPipe} from '@core/validation/zod-validation.pipe';
@@ -17,5 +17,11 @@ export class TestDataController {
 		@Body(new ZodValidationPipe(testBankDataRequestSchema)) dto: TestBankDataRequest,
 	): Promise<TestBankDataResponse> {
 		return this.testData.createBankData(account.id, dto);
+	}
+
+	@Post('operator')
+	@HttpCode(204)
+	makeOperator(@CurrentAccount() account: Account): Promise<void> {
+		return this.testData.makeOperator(account.id);
 	}
 }

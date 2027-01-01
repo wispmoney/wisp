@@ -57,7 +57,7 @@ type SignUpConfirmation = {email?: string; linkCode?: string; asksOtherTab: bool
 export function useVerifyEmail({email = '', linkCode, asksOtherTab}: SignUpConfirmation) {
   const continueVerified = useContinueVerified();
   const {currentAccount} = useCurrentAccount({skipFetch: true});
-  const [openedSignedOut] = useState(!currentAccount);
+  const [openedSignedOut] = useState(!currentAccount || currentAccount.isDemo);
   const [thisTab] = useState(() => crypto.randomUUID());
   const [waitsFor, setWaitsFor] = useState<keyof typeof ANSWER_WAIT_MS | null>(
     asksOtherTab ? 'answer' : null,

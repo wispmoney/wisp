@@ -56,6 +56,10 @@ export class TestDataService {
 		private readonly amountConversion: BankTransactionAmountConversionService,
 	) {}
 
+	async makeOperator(accountId: Account['id']): Promise<void> {
+		await this.dataSource.getRepository(Account).update({id: accountId}, {isOperator: true});
+	}
+
 	async createBankData(ownerId: Account['id'], request: TestBankDataRequest): Promise<TestBankDataResponse> {
 		refuseStatesNoFetchProduces(request);
 		const fixtures = new BankingFixtures({get: (token) => this.moduleRef.get(token, {strict: false})});

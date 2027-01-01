@@ -46,7 +46,7 @@ export function openingKind({
   isInSetup: boolean;
 }): OpeningKind {
   const path = withoutSlash(asked);
-  if (path === '/verify-email') return 'link';
+  if (path === '/verify-email' || path === '/demo') return 'link';
   if (!hasSavedAccount) {
     if (path === '/reminder-off') return 'link';
     if (DOCUMENTS.includes(path)) return 'document';

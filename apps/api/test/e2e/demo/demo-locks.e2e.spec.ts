@@ -1,12 +1,11 @@
 import {Messages} from '@anthropic-ai/sdk/resources/messages';
 import {MailerService} from '@nestjs-modules/mailer';
 import {getQueueToken} from '@nestjs/bullmq';
-import {DEMO_ERROR_MESSAGES} from '@wisp/contracts';
+import {DEMO_CHANGES, DEMO_ERROR_MESSAGES} from '@wisp/contracts';
 import {Queue} from 'bullmq';
 import {DataSource, Not} from 'typeorm';
 
 import {ClaudeCalls} from '@core/anthropic/claude-calls.service';
-import {DEMO_CHANGES} from '@core/demo/demo-locks';
 import {EmailService} from '@core/email/email.service';
 import {EMAIL_QUEUE} from '@core/queue/queue.constants';
 import {ACCOUNT_CLEANUP_QUEUE, CLEAN_UP_INACTIVE_ACCOUNTS_JOB} from '@modules/account/account-cleanup-queue.constants';
@@ -82,7 +81,7 @@ const LOCKED_CHANGES: Record<string, string[]> = {
 		'post /accounts/me/computer-link',
 	],
 	'the operator’s controls': ['patch /operator/settings', 'put /operator/not-counted'],
-	'the test data': ['post /test-data/bank-connections'],
+	'the test data': ['post /test-data/bank-connections', 'post /test-data/operator'],
 };
 
 const askClaude = jest.spyOn(Messages.prototype, 'create').mockRejectedValue(new Error('Synthetic model'));

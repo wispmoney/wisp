@@ -16,12 +16,15 @@ import {
   SessionChangedError,
   SessionExpiredError,
   announceAccountChange,
+  beginLogout,
   changeSession,
+  completePendingLogout,
   isAuthError,
   isSignedOut,
   reportRateLimit,
   reportSessionExpired,
 } from '@/utils/api';
+import {demoSource, keepDemoSource} from '@/utils/demo-source';
 import {trackRefreshes} from '@/utils/last-refresh';
 import {dropSavedData, isAccountQuery} from '@/utils/offline-storage';
 import {pageLanded} from '@/utils/page-changes';
@@ -52,6 +55,7 @@ function pages() {
 function changeAccount(account: Account | null) {
   const {router} = pages();
   changeSession(!!account);
+  if (!account?.isDemo) keepDemoSource({});
   void queryClient.cancelQueries();
   dropSavedData(queryClient, account);
   if (account) queryClient.setQueryData(CURRENT_ACCOUNT_KEY, account);
@@ -60,6 +64,7 @@ function changeAccount(account: Account | null) {
       ...router.options.context,
       isAuthenticated: !!account,
       isEmailVerified: !!account?.isEmailVerified,
+      isDemo: !!account?.isDemo,
     },
   });
 }
@@ -82,11 +87,32 @@ export function signIn(account: Account) {
   announceAccountChange(account.id);
 }
 
+const isInDemo = () => !!queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY)?.isDemo;
+
+function signOutOfDemo({expired}: {expired: boolean}) {
+  const {router} = pages();
+  const source = demoSource();
+  forgetTabVisit();
+  changeAccount(null);
+  if (!expired) return void router.navigate({to: '/login', search: source});
+  if (router.latestLocation.pathname === '/demo') return;
+  void router.navigate({to: '/demo', search: {ended: true, ...source}, replace: true});
+}
+
 export function signOutHere({expired = false} = {}) {
+  if (isInDemo()) return signOutOfDemo({expired});
   if (expired) rememberPageShown();
   else forgetTabVisit();
   changeAccount(null);
   void pages().router.navigate({to: '/login', replace: expired});
+}
+
+export function endDemoForSignUp() {
+  beginLogout();
+  forgetTabVisit();
+  changeAccount(null);
+  announceAccountChange(null);
+  void completePendingLogout().catch(() => {});
 }
 
 export function signOut({expired = false} = {}) {
@@ -129,7 +155,7 @@ const handleQueryError = (error: Error, query: Query<unknown, unknown, unknown, 
     isAccountQuery(query) &&
     query.state.data
   ) {
-    if (!loadedThisPage(query.state.dataUpdatedAt) && !wasSavedSessionShown()) {
+    if (!loadedThisPage(query.state.dataUpdatedAt) && !wasSavedSessionShown() && !isInDemo()) {
       rememberPageShown();
       dropSavedData(queryClient);
       announceAccountChange(null, {expired: true});
@@ -152,6 +178,7 @@ const handleQuerySuccess = (data: unknown, query: Query<unknown, unknown, unknow
         ...router.options.context,
         isAuthenticated: true,
         isEmailVerified: account.isEmailVerified,
+        isDemo: account.isDemo,
       },
     });
     void router.invalidate();

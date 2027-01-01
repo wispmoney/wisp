@@ -6,6 +6,7 @@ import {sourceTagOf} from './source-tag';
 type Context = {
   isAuthenticated: boolean;
   isEmailVerified: boolean;
+  isDemo: boolean;
 };
 
 export function handleAuthenticatedRedirect(
@@ -22,7 +23,7 @@ export function handleAuthenticatedRedirect(
 }
 
 export function handleUnauthenticatedRedirect(context: Context) {
-  if (context.isAuthenticated) {
+  if (context.isAuthenticated && !context.isDemo) {
     if (context.isEmailVerified) {
       throw redirect({to: '/'});
     }

@@ -15,6 +15,7 @@ declare module '@tanstack/react-router' {
 }
 
 export const SIGNING_IN = new Set([
+  '/demo',
   '/login',
   '/signup',
   '/reset-password',

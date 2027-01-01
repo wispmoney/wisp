@@ -4,13 +4,13 @@ An account a visitor gets without signing up (glossary "Demo account"). It is a 
 
 ## What a demo may do
 
-Everything a real account may, unless it calls the AI, reaches a bank, imports a file, changes how the account is logged in to, or sends an email. The refusal's code and wording are in `packages/contracts/src/demo.ts`. `src/app/core/demo/demo-locks.ts` decides all of it, at three points nothing can go around:
+Everything a real account may, unless it calls the AI, reaches a bank, imports a file, changes how the account is logged in to, or sends an email. What a demo may change, and the refusal's code and wording, are in `packages/contracts/src/demo.ts`; the web app reads the same list to say so before anything is filled in. `src/app/core/demo/demo-locks.ts` enforces all of it, at three points nothing can go around:
 
 - **A change** (any session request other than GET, HEAD and OPTIONS): `AuthGuard` refuses a demo every route that `DEMO_CHANGES` doesn't list, so a new route is refused until someone decides. `test/e2e/demo/demo-locks.e2e.spec.ts` fails for a route that is in neither its list of refusals nor `DEMO_CHANGES`.
 - **An AI call**: `ClaudeCalls` (`src/app/core/anthropic/claude-calls.service.ts`) holds the only Anthropic client and checks the account each call is billed to. Background jobs read the refusal as "AI unavailable".
 - **An email**: `EmailDeliveryService` holds the only mailer and stays inside the email module. It checks the account of each email, also of a queued one. An email that names no account goes to the operator's own address, whatever its job says.
 
-Lint refuses a second Anthropic client and a second use of the mailer (the `demo-gates` rule). `PATCH /accounts/me` is open except for turning AI on (`ensureDemoMaySave`).
+Lint refuses a second Anthropic client and a second use of the mailer (the `demo-gates` rule). `PATCH /accounts/me` is open except for turning AI on (`demoMaySave`).
 
 A demo has no email address and no password, and `chk_accounts_demo` keeps every real account's. Code that needs one reads it through `emailOf` or `passwordOf`, which refuse a demo. Deleting itself is the one risky action a demo takes without a password.
 

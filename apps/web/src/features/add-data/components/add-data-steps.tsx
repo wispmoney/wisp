@@ -12,6 +12,7 @@ import {
 
 import {notice} from '@/components/core/notice';
 import {StepFrame} from '@/components/core/step-page';
+import {DemoLine} from '@/components/shared/demo-line';
 import {PageMovement} from '@/components/shared/layout/page-movement';
 import {NO_SEARCH} from '@/features/banking/utils/bank-search';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
@@ -20,7 +21,13 @@ import {FileImportSteps} from '@/features/file-import/components/file-import-ste
 import {type ImportPlace, useFileImport} from '@/features/file-import/components/use-file-import';
 import {BUSY} from '@/features/file-import/utils/import-step';
 import {addressKey} from '@/features/file-import/utils/step-address';
-import {useCurrentAccountId, useIsInSetup, useStatementBankId} from '@/hooks/use-current-account';
+import {
+  useCurrentAccountId,
+  useIsDemo,
+  useIsInSetup,
+  useLockedInDemo,
+  useStatementBankId,
+} from '@/hooks/use-current-account';
 import {useFailureReport} from '@/hooks/use-failure-report';
 import {SetupVisit, useSaveSetup} from '@/hooks/use-first-setup';
 import {useHeldFailure} from '@/hooks/use-held-failure';
@@ -41,7 +48,7 @@ import {type AddDataSearch, isImportAddress} from '../utils/add-data-address';
 import {SKIP_SETUP} from '../utils/first-setup-copy';
 import {returnedWords} from '../utils/returned-words';
 import {BankConnected} from './bank-connected';
-import {ConfirmConnect, NoBankSync, NotConnected} from './connect-steps';
+import {BankSyncNeedsRealAccount, ConfirmConnect, NoBankSync, NotConnected} from './connect-steps';
 import {FindBank} from './find-bank';
 import {ImportHistory} from './import-history';
 import {StartPage} from './start-page';
@@ -87,6 +94,8 @@ export function AddDataSteps({
   const router = useRouter();
   const accountId = useCurrentAccountId();
   const isAccountInSetup = useIsInSetup();
+  const isDemo = useIsDemo();
+  const isBankSyncLocked = useLockedInDemo('POST /bank-connections/authorize');
   const statementBankId = useStatementBankId();
   const {mutate: saveSetup, isPending: isSkipping} = useSaveSetup();
   const leavesAfterSkip = useRef(false);
@@ -219,6 +228,8 @@ export function AddDataSteps({
           onOpen={(summary) => show({kind: 'summary', summary})}
         />
       );
+    if (isBankSyncLocked && BANK_SYNC_STEPS.includes(search.step))
+      return <BankSyncNeedsRealAccount />;
     if (!bankSync && BANK_SYNC_STEPS.includes(search.step))
       return (
         <NoBankSync
@@ -319,6 +330,7 @@ export function AddDataSteps({
       <YourData onOpen={() => (leavesAfterSkip.current = false)}>
         {(yourData) => (
           <StepFrame
+            above={isDemo && <DemoLine place='strip' />}
             label='Add data'
             step={addressKey(search.step === 'importing' ? {...search, step: 'check'} : search)}
             place={position}

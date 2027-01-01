@@ -474,6 +474,7 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		}),
 		status: 201,
 	},
+	{route: 'post /test-data/operator', request: () => ({path: '/test-data/operator'}), status: 204},
 
 	{route: 'get /tags', request: () => ({path: '/tags'}), status: 200},
 	{route: 'post /tags', request: () => ({path: '/tags', body: {name: 'Example second tag'}}), status: 201},

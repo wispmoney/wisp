@@ -17,6 +17,7 @@ export const router = noticeBrowserMovesBefore(() =>
     context: {
       isAuthenticated: undefined!,
       isEmailVerified: undefined!,
+      isDemo: undefined!,
       shownLocation: (): ParsedLocation | undefined => router.state.resolvedLocation,
     },
     notFoundMode: 'root',

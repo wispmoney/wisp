@@ -18,10 +18,19 @@ import {useMeasured} from './use-measured';
 import {useWide} from './use-wide';
 import {Wordmark} from './wordmark';
 
-export function StepSheet({top, children}: {top?: ReactNode; children: ReactNode}) {
+export function StepSheet({
+  above,
+  top,
+  children,
+}: {
+  above?: ReactNode;
+  top?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <div className='relative overflow-x-clip bg-paper'>
       <div className='step-frame font-text text-ink'>
+        {above && <div className='pt-2'>{above}</div>}
         {top && <header className='pinned-paper step-top'>{top}</header>}
         {children}
       </div>
@@ -30,6 +39,7 @@ export function StepSheet({top, children}: {top?: ReactNode; children: ReactNode
 }
 
 type StepFrameProps = {
+  above?: ReactNode;
   label: string;
   step: string;
   place: number;
@@ -42,6 +52,7 @@ type StepFrameProps = {
 };
 
 export function StepFrame({
+  above,
   label,
   step,
   place,
@@ -64,6 +75,7 @@ export function StepFrame({
       >
         <main ref={main}>
           <StepSheet
+            above={above}
             top={
               <>
                 {skip ? (
