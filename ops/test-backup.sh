@@ -164,20 +164,27 @@ test_backup_uploads_the_dump_and_applies_retention() {
     [[ $(grep -c '^restic ' "$SB/run.log") == 2 ]] || fail 'expected one upload and one forget'
 }
 
-test_pre_deploy_backup_keeps_its_dump_local() {
-    EXTRA_ENV=UPLOAD=false run backup.sh
+test_pre_deploy_backup_keeps_the_newest_dumps_and_uploads_none() {
+    local days
+    for days in 1 2 40; do dump_aged "$days" "$SB/backups/wisp-2026010$((days % 7))-063000.dump"; done
+    EXTRA_ENV="UPLOAD=false KEEP=2" run backup.sh
     expect_status 0
-    [[ $(local_dumps) == 1 ]] || fail 'no local dump'
+    expect_kept "$SB/backups/wisp-20260101-063000.dump"
+    expect_deleted "$SB/backups/wisp-20260102-063000.dump"
+    expect_deleted "$SB/backups/wisp-20260105-063000.dump"
+    [[ $(local_dumps) == 2 ]] || fail 'the new dump is missing'
     expect_no_event '^restic'
 }
 
-test_failed_dump_exits_with_an_error_and_uploads_nothing() {
+test_failed_dump_exits_with_an_error_and_uploads_or_deletes_nothing() {
+    dump_aged 31 "$SB/deploy-backups/wisp-20260101-063000.dump"
     touch "$SB/fake/dump-fails"
-    run backup.sh
+    run_regular_backup
     expect_status 1
     expect_output 'FAIL pg_dump failed'
     expect_no_event '^restic'
     [[ $(local_dumps) == 0 ]] || fail 'a failed dump left an archive'
+    expect_kept "$SB/deploy-backups/wisp-20260101-063000.dump"
 }
 
 test_regular_backup_deletes_dumps_older_than_30_days_in_both_folders() {
@@ -190,6 +197,8 @@ test_regular_backup_deletes_dumps_older_than_30_days_in_both_folders() {
         dump_aged 29 "$dir/wisp-20260103-063000.dump"
         dump_aged 31 "$dir/wisp-pre-restore-20260101-070000.dump"
         dump_aged 31 "$dir/wisp-pre-release 2026-01-01T07:00:00.dump"
+        dump_aged 31 "$dir/"$'wisp-pre-two\nlines.dump'
+        dump_aged 31 "$dir/wisp-pre-two"
         dump_aged 29 "$dir/wisp-pre-restore-20260103-070000.dump"
         for name in "${other_files[@]}"; do
             dump_aged 31 "$dir/$name"
@@ -205,6 +214,8 @@ test_regular_backup_deletes_dumps_older_than_30_days_in_both_folders() {
         expect_deleted "$dir/wisp-20260101-063000.dump"
         expect_deleted "$dir/wisp-pre-restore-20260101-070000.dump"
         expect_deleted "$dir/wisp-pre-release 2026-01-01T07:00:00.dump"
+        expect_deleted "$dir/"$'wisp-pre-two\nlines.dump'
+        expect_kept "$dir/wisp-pre-two"
         for name in "${other_files[@]}" wisp-20260103-063000.dump wisp-pre-restore-20260103-070000.dump \
             wisp-pre-folder.dump wisp-20260101-080000.dump; do
             expect_kept "$dir/$name"
@@ -219,18 +230,14 @@ test_regular_backup_passes_before_a_deploy_has_made_its_folder() {
     expect_event 'restic forget'
 }
 
-test_failed_backup_deletes_no_old_dumps() {
-    local problem
+test_dump_that_fails_its_check_deletes_no_old_dumps() {
     dump_aged 31 "$SB/backups/wisp-pre-restore-20260101-070000.dump"
     dump_aged 31 "$SB/deploy-backups/wisp-20260101-063000.dump"
-    for problem in dump-fails check-fails; do
-        touch "$SB/fake/$problem"
-        run_regular_backup
-        expect_status 1
-        expect_kept "$SB/backups/wisp-pre-restore-20260101-070000.dump"
-        expect_kept "$SB/deploy-backups/wisp-20260101-063000.dump"
-        rm "$SB/fake/$problem"
-    done
+    touch "$SB/fake/check-fails"
+    run_regular_backup
+    expect_status 1
+    expect_kept "$SB/backups/wisp-pre-restore-20260101-070000.dump"
+    expect_kept "$SB/deploy-backups/wisp-20260101-063000.dump"
 }
 
 test_undeletable_old_dump_fails_the_run_after_the_upload() {
