@@ -1,8 +1,9 @@
 import {expect, test} from '@playwright/test';
+import {ISO_COUNTRY_CODES} from '@wisp/contracts';
 
-import {COUNTRY_CODES, byCountryName, finderCountry} from '../src/banks/countries';
 import {closeNames, countryWithoutBanks, findBanks, toFind} from '../src/banks/find-banks';
 import type {FinderBank} from '../src/banks/finder-banks';
+import {finderCountry, knownCountries} from '../src/banks/known-countries';
 
 const tested = (name: string, country: string | null, more: Partial<FinderBank> = {}) => ({
   name,
@@ -31,11 +32,8 @@ const BANKS: FinderBank[] = [
   listed('Mockvik Bank', 'SE'),
   listed('Crédit Exemple', 'FR'),
 ];
-const WITH_BANKS = new Set(['NL', 'DE', 'SE', 'FR', 'PL', 'AT', 'DK']);
-const ready = toFind(
-  BANKS,
-  COUNTRY_CODES.toSorted(byCountryName).map((code) => finderCountry(code, WITH_BANKS.has(code))),
-);
+const WITH_BANKS = new Set(['NL', 'DE', 'SE', 'FR', 'PL', 'AT', 'DK', 'PT']);
+const ready = toFind(BANKS, knownCountries(WITH_BANKS));
 const found = (query: string, country: string | null = null) =>
   findBanks(ready, {query, country}).map(({bank}) => `${bank.name} ${bank.country ?? '-'}`);
 const isListed = (query: string, country: string | null = null) =>
@@ -102,8 +100,43 @@ test('a country without banks has its own answer, by any of its names or its cod
   expect(answered('', 'CH')).toBe('Switzerland');
   expect(answered('example', 'CH')).toBe('Switzerland');
   expect(found('', 'CH')).toEqual([]);
+  for (const [query, name] of [
+    ['Uruguay', 'Uruguay'],
+    ["cote d'ivoire", "Côte d'Ivoire"],
+    ['Ivory Coast', "Côte d'Ivoire"],
+    ['trinidad and tobago', 'Trinidad & Tobago'],
+    ['Saint Lucia', 'St. Lucia'],
+    ['Papua New Guinea', 'Papua New Guinea'],
+    ['Guinea', 'Guinea'],
+    ['Niger', 'Niger'],
+    ['Hong Kong', 'Hong Kong SAR China'],
+  ] as const)
+    expect(answered(query), query).toBe(name);
   for (const query of ['Sweden', 'se', 'example', 'united', 'Austria'])
     expect(answered(query), query).toBeUndefined();
+});
+
+test('a typed country counts over the chosen one', () => {
+  for (const query of ['Switzerland', 'Revolut Switzerland', 'ch']) {
+    expect(found(query, 'NL'), query).toEqual([]);
+    expect(answered(query, 'NL'), query).toBe('Switzerland');
+  }
+  for (const query of ['Sweden', 'Revolut Sweden', 'ING Germany']) {
+    expect(found(query, 'NL'), query).toEqual([]);
+    expect(answered(query, 'NL'), query).toBeUndefined();
+    expect(answered(query, 'CH'), query).toBeUndefined();
+  }
+  expect(found('Revolut Netherlands', 'NL')).toEqual(['Revolut -']);
+});
+
+test('every country of the world is known by its English name and its code', () => {
+  for (const code of ISO_COUNTRY_CODES) {
+    const country = finderCountry(code, {hasBanks: WITH_BANKS.has(code), isOffered: false});
+    if (country.hasBanks) continue;
+    expect(answered(country.name), code).toBe(country.name);
+    for (const own of country.own)
+      if (/\p{L}/u.test(own)) expect(answered(own), `${code} ${own}`).toBeDefined();
+  }
 });
 
 test('a typing mistake gets the closest names, and a word that is no bank gets none', () => {

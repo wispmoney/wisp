@@ -1,3 +1,5 @@
+import {Fragment} from 'react';
+
 import {Button, ButtonLink} from '@/components/core/button';
 import {EmptyText} from '@/components/core/empty-text';
 import {NoMatches} from '@/components/core/no-matches';
@@ -26,26 +28,54 @@ export const NoCountry = (props: NoCountryProps) => (
   />
 );
 
-type NoBankProps = {query: string; close: readonly string[]; onSearch: (name: string) => void};
+type NoBankProps = {
+  query: string;
+  country: string | undefined;
+  close: readonly string[];
+  onSearch: (name: string) => void;
+  onSearchEverywhere: (() => void) | undefined;
+};
 
-export const NoBank = ({query, close, onSearch}: NoBankProps) => (
+const wordsBefore = (index: number, count: number) => {
+  if (index === 0) return 'Did you mean ';
+  return index === count - 1 ? ' or ' : ', ';
+};
+
+export const didYouMean = (names: readonly string[]) =>
+  names.length > 0 &&
+  `${names.map((name, index) => wordsBefore(index, names.length) + name).join('')}?`;
+
+export const NoBank = ({query, country, close, onSearch, onSearchEverywhere}: NoBankProps) => (
   <NoMatches
     size='section'
-    searched={{query, what: 'bank'}}
+    searched={{query, what: 'bank', place: country && ` in ${countryInSentence(country)}`}}
     help={
-      close.length > 0 ? (
-        <span className='flex flex-wrap items-center gap-x-5 text-copy text-ink'>
-          Did you mean
-          {close.map((name) => (
-            <Button key={name} variant='text' onClick={() => onSearch(name)}>
-              {name}
-            </Button>
-          ))}
-        </span>
-      ) : (
-        'A bank that is missing here can still work, with a statement file.'
-      )
+      <>
+        {close.length > 0 && (
+          <span className='block pb-1 text-copy text-ink'>
+            {close.map((name, index) => (
+              <Fragment key={name}>
+                {wordsBefore(index, close.length)}
+                <Button variant='sentence' onClick={() => onSearch(name)}>
+                  {name}
+                </Button>
+              </Fragment>
+            ))}
+            ?
+          </span>
+        )}
+        A bank that is missing here can still work, with a CSV or Excel export.
+      </>
     }
-    step={<GetAFile />}
+    step={
+      <>
+        {onSearchEverywhere && (
+          <Button variant='text' onClick={onSearchEverywhere}>
+            Search all countries
+          </Button>
+        )}
+        <GetAFile />
+      </>
+    }
   />
 );

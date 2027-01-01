@@ -10,6 +10,7 @@ export type FinderCountry = {
   own: readonly string[];
   other: readonly string[];
   hasBanks: boolean;
+  isOffered: boolean;
 };
 
 type Name = {shown: string; whole: string; core: string; joined: readonly string[]};
@@ -19,6 +20,8 @@ type Place = {
   code: string;
   names: readonly string[];
   abroad: readonly string[];
+  text: string;
+  textAbroad: string;
 };
 export type FinderList = {banks: readonly Ready[]; places: readonly Place[]};
 export type Found = {bank: FinderBank; isListed: boolean};
@@ -53,12 +56,18 @@ export function toFind(
 ): FinderList {
   const abroad = namesInTheirLanguages(countries);
   const phrases = (names: readonly string[]) => names.map((name) => wordsOf(name).join(' '));
-  const places = countries.map((country) => ({
-    country,
-    code: country.code.toLowerCase(),
-    names: phrases([country.name, ...country.own, ...country.other]),
-    abroad: phrases(abroad.get(country.code)!),
-  }));
+  const places = countries.map((country) => {
+    const own = phrases([country.name, ...country.own, ...country.other]);
+    const others = phrases(abroad.get(country.code)!);
+    return {
+      country,
+      code: country.code.toLowerCase(),
+      names: own,
+      abroad: others,
+      text: ` ${own.join(' ')}`,
+      textAbroad: ` ${others.join(' ')}`,
+    };
+  });
   const nameOfCountry = new Map(countries.map(({code, name}) => [code, name]));
   const placeOf = ({country}: FinderBank) => nameOfCountry.get(country ?? '') ?? '';
   const ready = banks
@@ -76,16 +85,14 @@ export function toFind(
   return {banks: ready, places};
 }
 
-const startsAWord = (phrase: string, start: string) => ` ${phrase}`.includes(` ${start}`);
-
 type Word = {text: string; places: ReadonlySet<string>; isCode: boolean};
 
 function wordIn(places: readonly Place[], text: string): Word {
   const coded = places.filter(({code}) => code === text);
   const named = places.filter(
-    ({names, abroad}) =>
-      names.some((name) => startsAWord(name, text)) ||
-      (text.length >= SHORTEST_COUNTRY_ABROAD && abroad.some((name) => startsAWord(name, text))),
+    (place) =>
+      place.text.includes(` ${text}`) ||
+      (text.length >= SHORTEST_COUNTRY_ABROAD && place.textAbroad.includes(` ${text}`)),
   );
   const meant = coded.length > 0 ? coded : named;
   return {
@@ -115,17 +122,27 @@ function countriesBeside(one: Ready, words: readonly Word[]) {
 
 type Query = {whole: string; core: string; words: readonly Word[]};
 
-function rankOf({names, bank}: Ready, {whole, core, words}: Query) {
+const RANKS = [
+  'same name',
+  'same name without bank words',
+  'country code',
+  'name begins with the words',
+  'name begins with the letters',
+  'country name',
+  'word elsewhere',
+] as const;
+type Rank = (typeof RANKS)[number];
+
+function rankOf({names, bank}: Ready, {whole, core, words}: Query): Rank {
   const some = (isCloser: (name: Name) => boolean) => names.some(isCloser);
   const isNamed = (word: Word) => word.places.has(bank.country ?? '');
-  if (some((name) => name.whole === whole)) return 0;
-  if (some((name) => name.core === core)) return 1;
-  if (words.some((word) => word.isCode && isNamed(word))) return 2;
-  if (some((name) => `${name.whole} `.startsWith(`${whole} `))) return 3;
-  if (some((name) => name.core.startsWith(core))) return 4;
-  return words.some(isNamed) ? 5 : 6;
+  if (some((name) => name.whole === whole)) return 'same name';
+  if (some((name) => name.core === core)) return 'same name without bank words';
+  if (words.some((word) => word.isCode && isNamed(word))) return 'country code';
+  if (some((name) => `${name.whole} `.startsWith(`${whole} `))) return 'name begins with the words';
+  if (some((name) => name.core.startsWith(core))) return 'name begins with the letters';
+  return words.some(isNamed) ? 'country name' : 'word elsewhere';
 }
-const RANKS = 7;
 
 export const isListedIn = ({listed = []}: FinderBank, countries: readonly string[]) =>
   countries.length === 0
@@ -140,7 +157,7 @@ function search({banks, places}: FinderList, typed: readonly string[], country: 
     places.flatMap(({country: {code, hasBanks}}) => (hasBanks ? code : [])),
   );
   const isAlone = words.length === 1;
-  const ranks: Found[][] = Array.from({length: RANKS}, () => []);
+  const ranks = new Map(RANKS.map((rank): [Rank, Found[]] => [rank, []]));
   for (const one of banks) {
     const isEverywhere = one.bank.country === null;
     if (country !== null && !isEverywhere && one.bank.country !== country) continue;
@@ -148,6 +165,7 @@ function search({banks, places}: FinderList, typed: readonly string[], country: 
     if (isEverywhere) {
       const beside = countriesBeside(one, words);
       if (!beside) continue;
+      if (country !== null && beside.length > 0 && !beside.includes(country)) continue;
       named = country === null ? beside : [country];
       const isNamed = words.some((word) => hasWord(one, word, isAlone));
       if (!isNamed && named.length > 0 && !named.some((code) => withBanks.has(code))) continue;
@@ -155,12 +173,12 @@ function search({banks, places}: FinderList, typed: readonly string[], country: 
       !words.every((word) => word.places.has(one.bank.country!) || hasWord(one, word, isAlone))
     )
       continue;
-    ranks[rankOf(one, query)]!.push({
+    ranks.get(rankOf(one, query))!.push({
       bank: one.bank,
       isListed: isListedIn(one.bank, country === null ? named : [country]),
     });
   }
-  return ranks.flat();
+  return [...ranks.values()].flat();
 }
 
 const startsBankWord = (start: string) => [...BANK_WORDS].some((word) => word.startsWith(start));
@@ -188,14 +206,23 @@ export function countryWithoutBanks(
   {query, country}: Asked,
 ): FinderCountry | undefined {
   const asked = wordsOf(query).join(' ');
-  const isNamed = ({names, abroad}: Place) =>
-    [...names, ...abroad].some((name) => ` ${asked} `.includes(` ${name} `));
+  const lengthNamed = ({names, abroad}: Place) =>
+    Math.max(
+      0,
+      ...[...names, ...abroad]
+        .filter((name) => ` ${asked} `.includes(` ${name} `))
+        .map(({length}) => length),
+    );
+  const [longest] = places
+    .map((place) => ({place, length: lengthNamed(place)}))
+    .filter(({length}) => length > 0)
+    .sort((left, right) => right.length - left.length);
   const starting = placesStarting(places, asked);
   const named =
-    places.find((place) => place.country.code === country) ??
     places.find(({code}) => code === asked) ??
-    places.find(isNamed) ??
-    (starting.length === 1 ? starting[0] : undefined);
+    longest?.place ??
+    (starting.length === 1 ? starting[0] : undefined) ??
+    places.find((place) => place.country.code === country);
   return named && !named.country.hasBanks ? named.country : undefined;
 }
 
@@ -210,9 +237,10 @@ export function closeNames({banks, places}: FinderList, {query, country}: Asked)
   const names = new Map<string, Candidate>();
   for (const {bank, names: own} of banks)
     if (country === null || bank.country === null || bank.country === country)
-      for (const {shown, joined: forms} of own) names.set(shown, {shown, forms});
+      for (const {shown, whole, joined: forms} of own)
+        if (!names.has(whole)) names.set(whole, {shown, forms});
   if (country === null)
-    for (const place of places) {
+    for (const place of places.filter((one) => one.country.isOffered)) {
       const shown = place.country.name;
       names.set(shown, {shown, forms: [...place.names, ...place.abroad].map(joined)});
     }

@@ -5,8 +5,8 @@ import {readFileSync, readdirSync} from 'node:fs';
 import path from 'node:path';
 
 import {isLeftOut} from './bank-names';
-import {COUNTRY_CODES, byCountryName, finderCountry} from './countries';
 import {finderBanks} from './finder-banks';
+import {knownCountries} from './known-countries';
 import {isLogoRemoved, logoFile} from './logo-files';
 import removedLogos from './removed-logos.json';
 import savedList from './sync-list.json';
@@ -38,12 +38,10 @@ export const FINDER_BANKS = finderBanks({
 
 const withBanks = new Set(
   SYNC_LIST_SHOWN
-    ? Object.keys(syncList.banks)
+    ? Object.keys(syncList.banks).filter((code) => !isLeftOut(code))
     : FINDER_BANKS.flatMap(({country}) => country ?? []),
 );
-export const FINDER_COUNTRIES = [...new Set([...COUNTRY_CODES, ...withBanks])]
-  .toSorted(byCountryName)
-  .map((code) => finderCountry(code, withBanks.has(code) && !isLeftOut(code)));
+export const FINDER_COUNTRIES = knownCountries(withBanks);
 
 const EXAMPLES = ['ing-nl', 'deutsche-bank', 'nordea-se', 'revolut'];
 export const FINDER_EXAMPLES = EXAMPLES.flatMap(

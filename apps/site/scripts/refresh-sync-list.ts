@@ -63,9 +63,9 @@ function save(folder: string, list: Record<string, string[]>, logos: readonly Lo
   const used = existsSync(listFile)
     ? (JSON.parse(readFileSync(listFile, 'utf8')) as {logos: string | null}).logos
     : null;
-  const own = folderName(logos);
-  const ownFolder = `${folder}/logos/${own}`;
-  if (own !== used) {
+  const own = logos.length > 0 ? folderName(logos) : null;
+  if (own && own !== used) {
+    const ownFolder = `${folder}/logos/${own}`;
     rmSync(ownFolder, {recursive: true, force: true});
     mkdirSync(ownFolder, {recursive: true});
     for (const {file, picture} of logos) {
@@ -74,10 +74,12 @@ function save(folder: string, list: Record<string, string[]>, logos: readonly Lo
     }
   }
   const banks = Object.fromEntries(Object.entries(list).sort(([a], [b]) => a.localeCompare(b)));
+  mkdirSync(folder, {recursive: true});
   const next = `${folder}/sync-list.next.json`;
   writeFileSync(next, `${JSON.stringify({logos: own, banks}, null, 2)}\n`);
   renameSync(next, listFile);
-  for (const other of readdirSync(`${folder}/logos`))
+  const kept = existsSync(`${folder}/logos`) ? readdirSync(`${folder}/logos`) : [];
+  for (const other of kept)
     if (other !== own) rmSync(`${folder}/logos/${other}`, {recursive: true});
 }
 
@@ -98,20 +100,21 @@ export async function refreshSyncList({answer, folder, removed}: Refresh): Promi
   const read: (Logo & {isRemoved: boolean})[] = [];
   const withoutLogo: Place[] = [];
   for (const {name, country, logo} of banks) {
-    if (!logo) continue;
-    const answered = await readLogo(logo);
+    const isRemoved = isLogoRemoved(name, removed);
+    if (!logo && !isRemoved) continue;
+    const answered = logo ? await readLogo(logo) : undefined;
     if (answered)
       read.push({
         file: `${logoFile(country, name)}.${answered.extension}`,
         picture: answered.picture,
-        isRemoved: isLogoRemoved(name, removed),
+        isRemoved,
       });
     else withoutLogo.push({country, name});
   }
   const unread = withoutLogo.filter(({name}) => isLogoRemoved(name, removed));
   if (unread.length > 0)
     throw new Error(
-      `Couldn't read the logo of ${placed(unread)}. It was removed, and a copy under another name can't be found without it. Nothing was changed; run this again.`,
+      `Couldn't read the logo of ${placed(unread)}. It was removed, and a copy under another name can't be found without it. Nothing was changed. Run this again. If the provider has no logo for it any more, look for copies yourself and put their names in removed-logos.json in its place.`,
     );
   const removedPictures = read.filter(({isRemoved}) => isRemoved);
   const logos = read.filter(
