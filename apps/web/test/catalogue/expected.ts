@@ -1033,6 +1033,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     })),
     {sample: 'state-line-bar', part: 'svg', both: {width: 16.4, height: 16.4}},
     {sample: 'state-line-strip', part: 'svg', both: {width: 14.1, height: 14.1}},
+    {sample: 'state-line-bar-demo', part: 'a', both: {height: 29}, ...paint('color', ACTION)},
+    {sample: 'state-line-strip-demo', part: 'a', both: {height: 27}, ...paint('color', ACTION)},
     {sample: 'state-line-bar-narrow', part: '[data-state-line]', both: {height: 32}},
     {sample: 'state-line-strip-narrow', part: '[data-state-line]', both: {height: 32}},
   ],
@@ -3445,6 +3447,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 44, paddingLeft: 12, paddingRight: 12, fontSize: 13.44},
       wide: {height: 36, paddingLeft: 24, paddingRight: 24, fontSize: 14.5},
       ...paints(paint('backgroundColor', INK), paint('color', PAPER)),
+    },
+    {
+      sample: 'link-button-outlined',
+      both: {height: 48, paddingLeft: 24, paddingRight: 24, borderTopWidth: 1},
+      wide: {height: 40, borderRadius: '8px'},
+      ...paints(paint('backgroundColor', PAPER), paint('color', INK)),
     },
     {sample: 'link-button-ink-hover', both: {filter: 'brightness(0.93)'}},
     {

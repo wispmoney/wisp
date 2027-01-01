@@ -19,6 +19,7 @@ Two refusals are less plain. Exporting all data asks for a password and ends in 
 ## Start
 
 - `POST /demo` answers every outcome (`DemoStart` in `packages/contracts/src/demo.ts`) as a success, because none of them is an error to the visitor. Like every public change it needs the web app's origin and a JSON body, so no link and no other site can start one.
+- The site's button is a link to the web app's `/demo`, and opening an address never starts a demo. The page starts one by itself only when the browser says the visitor came from the public site, which no other site can claim; anyone else presses the button there, and someone logged in to a real account is asked first (`apps/web/src/features/auth/components/demo-page.tsx`).
 - The switch comes first: while the operator's "Demo open" is off, every start is `closed`. It is off on a new installation. It is read again under the settings row's lock, so a start that waited there while the operator closed the demo is refused too.
 - Someone logged in, also in a demo, gets `logged_in` and nothing changes until the request says they agreed (`leavesAccount`). A demo they leave stays until the cleanup finds it unused.
 - Two starts can't take the last place: the count and the new row happen under the lock of the settings row. A start that fails afterwards gives its place back.

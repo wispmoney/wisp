@@ -53,6 +53,7 @@ import {StateLine} from '@/components/core/state-line';
 import {Switch, SwitchRoom} from '@/components/core/switch';
 import {TaskRow} from '@/components/core/task-row';
 import {BandMessage} from '@/components/shared/band-message';
+import {DemoLine} from '@/components/shared/demo-line';
 import {SpendingRow} from '@/features/banking/components/spending-row';
 import {TagLabel} from '@/features/banking/components/tag-label';
 import {noDataYet} from '@/features/banking/utils/awaited-banks';
@@ -852,6 +853,11 @@ function LinkRows() {
           </ButtonLink>
         </div>
         <div className='pt-6'>
+          <ButtonLink data-sample='link-button-outlined' tone='outlined' width='content' to='/'>
+            Try the demo
+          </ButtonLink>
+        </div>
+        <div className='pt-6'>
           <ButtonLink
             data-sample='link-button-compact'
             tone='ink'
@@ -1395,6 +1401,11 @@ function StateLines() {
           <Specimen state={`A refresh failed on another day, ${where}`}>
             <div data-sample={`state-line-${place}-stale`}>
               <StateLine look='stale' place={place} parts={['from 12 Nov, 13:00']} />
+            </div>
+          </Specimen>
+          <Specimen state={`The demo, ${where}`}>
+            <div data-sample={`state-line-${place}-demo`}>
+              <DemoLine place={place} />
             </div>
           </Specimen>
           <Specimen state={`Offline ${where}, with little room`}>

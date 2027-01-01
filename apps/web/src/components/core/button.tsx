@@ -132,6 +132,10 @@ type FilledSize = {width?: keyof typeof WIDTHS; size?: keyof typeof SIZES};
 const LINK_FILLS = {
   action: VARIANTS.primary,
   ink: cn(FILLED, 'bg-ink text-paper'),
+  outlined: cn(
+    FILLED,
+    'border-(length:--spacing-hairline) border-field-edge bg-paper text-ink [--hit-border:var(--spacing-hairline)] [--press-opacity:var(--press-opacity-readable)]',
+  ),
 } as const;
 
 const TEXT_LINK = cn(

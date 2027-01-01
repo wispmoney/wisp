@@ -86,7 +86,7 @@ export function OperatorControls({
       <SectionContent
         title="Couldn't load the controls"
         missing={saved ? undefined : settings.failure}
-        room={<SettingsForms />}
+        room={<SettingsForms isRoom />}
       >
         <SettingsForms saved={saved} />
       </SectionContent>
@@ -96,12 +96,14 @@ export function OperatorControls({
   );
 }
 
-function SettingsForms({saved}: {saved?: OperatorControlSettings}) {
+type FormsState = {saved?: OperatorControlSettings; isRoom?: boolean};
+
+function SettingsForms({saved, isRoom}: FormsState) {
   return (
     <div className='flex flex-col gap-4'>
       <BannerControl saved={saved?.supportBanner} />
       <DailyLimitControl saved={saved?.signUpDailyLimit} />
-      <DemoControl saved={saved} />
+      <DemoControl saved={saved} isRoom={isRoom} />
     </div>
   );
 }
@@ -312,7 +314,7 @@ const DailyLimitControl = ({saved}: {saved: number | undefined}) => (
   />
 );
 
-function DemoSwitch({saved}: {saved: boolean | undefined}) {
+function DemoSwitch({saved, isRoom}: {saved: boolean | undefined; isRoom?: boolean}) {
   const {mutateAsync, isPending, variables} = useUpdateOperatorSettings();
   const online = useIsOnline();
   const failure = useFailureInPlace(NOT_SAVED);
@@ -321,7 +323,8 @@ function DemoSwitch({saved}: {saved: boolean | undefined}) {
     lineRoom: DEMO.open,
     failure: failure.inPlace,
   };
-  if (saved === undefined) return <Switch loading waitsFor='Loading the demo switch' {...state} />;
+  if (saved === undefined)
+    return <Switch loading still={isRoom} waitsFor='Loading the demo switch' {...state} />;
   return (
     <Switch
       detail={saved ? DEMO.open : DEMO.closed}
@@ -334,7 +337,7 @@ function DemoSwitch({saved}: {saved: boolean | undefined}) {
   );
 }
 
-const DemoControl = ({saved}: {saved: OperatorControlSettings | undefined}) => (
+const DemoControl = ({saved, isRoom}: FormsState) => (
   <div>
     <LimitControl
       title='Demo'
@@ -346,7 +349,7 @@ const DemoControl = ({saved}: {saved: OperatorControlSettings | undefined}) => (
       answer={DEMO.limited}
       onSave={(demoLimit) => ({demoLimit})}
     />
-    <DemoSwitch saved={saved?.demoOpen} />
+    <DemoSwitch saved={saved?.demoOpen} isRoom={isRoom} />
   </div>
 );
 

@@ -1,5 +1,5 @@
 ---
-import {SignUpButton} from '../components/open-app';
+import {SignUpButton, TryDemoButton} from '../components/open-app';
 import {GoBack} from '../components/text-links';
 import Reading from '../layouts/reading.astro';
 ---
@@ -7,7 +7,8 @@ import Reading from '../layouts/reading.astro';
 <Reading title='The demo is busy' description='Try again in a few minutes.'>
   <GoBack slot='above' href='/' name='Back to Wisp' />
   <p>Try again in a few minutes.</p>
-  <div class='mt-8'>
+  <div class='mt-8 flex flex-wrap gap-3'>
     <SignUpButton />
+    <TryDemoButton />
   </div>
 </Reading>

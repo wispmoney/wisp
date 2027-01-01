@@ -338,7 +338,8 @@ test('the sign-up and Plus buttons say what is open', async ({page}, {project}) 
   const getPlus = {isOpen, open: 'Get Plus', soon: 'Coming soon'};
   await expectButton(header, signUp);
   await expectButton(page, getPlus);
-  if (!isOpen) await expect(page.locator(`a[href^="${APP}/signup"]`)).toHaveCount(0);
+  if (!isOpen)
+    await expect(page.locator(`a[href^="${APP}/signup"], a[href^="${APP}/demo"]`)).toHaveCount(0);
 
   await page.goto('/pricing');
   const free = page.getByRole('region', {name: 'Free'});
@@ -358,6 +359,7 @@ test('the sign-up and Plus buttons say what is open', async ({page}, {project}) 
   const main = page.getByRole('main');
   await expect(main).toContainText('Try again in a few minutes.');
   await expectButton(main, signUp);
+  await expect(main.getByRole('link', {name: 'Try the demo'})).toHaveCount(isOpen ? 1 : 0);
 });
 
 test('the changelog runs from new to old, and every change has its date', async ({page}) => {
@@ -448,6 +450,19 @@ test('the source tag and the referring site reach the sign-up page from any page
   const signUp = await opened;
   expect(signUp.url()).toBe(`${APP}/signup?ref=example-newsletter&referrer=news.example.com`);
   expect(signUp.headers().referer).toBeUndefined();
+});
+
+test('Try the demo opens the app with the source tag and says the visitor comes from this site', async ({
+  page,
+}, {project}) => {
+  test.skip(project.name !== 'open', 'a closed sign-up has no demo');
+  await countVisits(page);
+  await page.goto(`${BUSY}?ref=example-newsletter&referrer=news.example.com`);
+  const opened = page.waitForRequest(`${APP}/demo?**`);
+  await page.getByRole('main').getByRole('link', {name: 'Try the demo'}).click();
+  const demo = await opened;
+  expect(demo.url()).toBe(`${APP}/demo?ref=example-newsletter&referrer=news.example.com`);
+  expect(demo.headers().referer).toBe(new URL('/', page.url()).href);
 });
 
 test('robots, the sitemap, the security contact and the licences are served', async ({request}) => {

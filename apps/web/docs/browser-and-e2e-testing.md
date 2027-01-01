@@ -18,7 +18,7 @@ A mocked spec is a UI integration test, not full-stack coverage: report it separ
 
 ## Parallel workers
 
-Tests sign up their own accounts and can run in parallel. CI runs one worker per shard, as two slowed tests without saving time. Tests share Mailpit, which `EmailUtils` reads by recipient and never empties. A test must not change stack-wide state (operator settings, the sign-up limit); mock it instead.
+Tests sign up their own accounts and can run in parallel. CI runs one worker per shard, as two slowed tests without saving time. Tests share Mailpit, which `EmailUtils` reads by recipient and never empties. A test must not change stack-wide state (operator settings, the sign-up limit); mock it instead. `test/e2e/demo/demo-controls.spec.ts` is the exception, because only the real API shows that the operator's controls stop a demo: it sets the demo's settings back after each test, and no other spec that starts a demo may run on the same stack at that time.
 
 CI divides whole spec files over its shards by measured time: `docs/ci-and-images.md`, "Dividing the browser tests".
 
