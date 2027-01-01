@@ -174,7 +174,7 @@ describe.each([
 				'Linden Court Homes',
 				'Greenfield Energy',
 				'Spotify',
-				'Tempo Gym',
+				'Basic-Fit',
 				'Kestrel Insurance',
 			]),
 		);
@@ -249,7 +249,7 @@ describe.each([
 		expect(transactions.filter(({note}) => note).length).toBeGreaterThan(8);
 		const oneOffs = await reader.get<OneOffPurchases>(ONE_OFFS, {...year, limit: 20});
 		expect(oneOffs.purchases.map(({displayDescription}) => displayDescription)).toEqual(
-			expect.arrayContaining(['Soundhaus', 'IKEA']),
+			expect.arrayContaining(['MediaMarkt', 'IKEA']),
 		);
 
 		const {merchants} = await reader.get<MerchantGroupsResponse>(MERCHANTS, {});
@@ -268,11 +268,23 @@ describe.each([
 				.map(({brand, domain}) => [brand, domain])
 				.sort(),
 		).toEqual([
+			['ALDI', 'aldi.com'],
+			['Amazon', 'amazon.com'],
+			['Basic-Fit', 'basic-fit.com'],
+			['Bolt', 'bolt.eu'],
 			['Booking.com', 'booking.com'],
+			['Carrefour', 'carrefour.com'],
+			['Decathlon', 'decathlon.com'],
+			['Disney+', 'disneyplus.com'],
+			['FlixBus', 'flixbus.com'],
+			['H&M', 'hm.com'],
 			['IKEA', 'ikea.com'],
 			['Lidl', 'lidl.com'],
+			["McDonald's", 'mcdonalds.com'],
+			['MediaMarkt', 'mediamarkt.de'],
 			['Netflix', 'netflix.com'],
 			['Spotify', 'spotify.com'],
+			['Starbucks', 'starbucks.com'],
 			['Uber', 'uber.com'],
 			['Zara', 'zara.com'],
 		]);
