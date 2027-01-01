@@ -119,10 +119,10 @@ mv /tmp/newsreader-figures.woff2 src/assets/fonts/
 `balanceReadings` (`src/features/accounts/utils/balance-readings.ts`) alone works out a balance over time on Accounts. The figure, its label, the sentence, the line and the table all read its result.
 
 - **An added account** hides nothing the others showed, in Trends too. `LineStarts` says from when it counts, unless it started at zero or on the first day shown.
-- **Accounts:** the total counts shown accounts, an account's line only itself. It is asked for alone, hidden or not, so no other holds it back. Both go on after the last covered day to today (`afterCoveredDays=carryOn`), faint, so the line ends at the large figure. The dot stays on that day, also while reading a later one.
+- **Accounts:** the total counts shown accounts, an account's line only itself. It is asked for alone, hidden or not, so no other holds it back. Both go on after the last covered day to today (`afterCoveredDays=carryOn`), faint, ending at the large figure. The dot stays on that day, even reading later ones.
 - **Currency:** the one currency of every balance that isn't zero, at every point; otherwise the main one.
 - **One known day** draws no line (`TooFewPoints`); days within one month are drawn by day, without ranges. The API's `knownDays` decides.
-- **Unknown:** a sum is unknown where one of its accounts is. One starting later counts as nothing until then, even without an exchange rate. A gap stays, also where the range starts in it.
+- **Unknown:** a sum is unknown where one of its accounts is. One starting later counts as nothing until then, even without an exchange rate. A gap stays, also at the range's start.
 - **Day:** at rest the figure is today's; a read point gives its own day and balance. No amount stands beside a day without data: a carried point (`carriedFrom`) gives the last covered day and its balance, links to its transactions and starts no comparison.
 - **Change:** only between points that know the same accounts, also in Trends. Today's figure has one only if the line is in its currency and the last point knows every account in it.
 - **The sentence's room** is for €99,999.99 while loading, loaded and in every range, so nothing moves. Only a larger balance or change (`mostToSay`) makes it longer.
