@@ -91,6 +91,16 @@ for (const [device, settings] of Object.entries(DEVICES)) {
       await openScreen(frame, 'Transactions', isPhone);
       await expect(frame.getByRole('heading', {level: 2}).first()).toHaveText('Today');
       await expect(frame.getByText(TODAYS_SHOP).first()).toBeVisible();
+      const end = frame.locator('[data-list-end]');
+      await end.evaluate(async (element) => {
+        for (let step = 0; step < 20; step++) {
+          element.scrollIntoView();
+          await new Promise(requestAnimationFrame);
+        }
+      });
+      await expect(end).toBeInViewport({ratio: 0});
+      await expect(end).toHaveText('');
+      await expect(frame.locator('main')).not.toContainText(FAILED);
       await openScreen(frame, 'Trends', isPhone);
       await expect(frame.locator('main')).toContainText(today({year: 'numeric'}));
       await expect(frame.getByRole('navigation', {name: 'Primary'}).getByRole('link')).toHaveCount(

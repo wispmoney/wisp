@@ -1,14 +1,20 @@
-import {type ExampleAnswers, exampleReads, listedDaysOf} from '@wisp/contracts';
+import {
+  type BankTransactionsResponse,
+  type ExampleAnswers,
+  exampleReads,
+  listedDaysOf,
+} from '@wisp/contracts';
 import {addDays, differenceInMilliseconds} from 'date-fns';
 
 import {parseCalendarDate} from '@/utils/month';
 
 const VisitorsDate = Date;
+const visitorsFetch = fetch;
 const LONGEST_WAIT_MS = 4000;
 const LOGO_ADDRESS = /"(\/merchant-logos\/[^"]+)"/g;
 
 const answersAt = async (address: string, signal?: AbortSignal) => {
-  const response = await fetch(address, {signal});
+  const response = await visitorsFetch(address, {signal});
   if (!response.ok) throw new Error(`The answers came back with ${response.status}.`);
   return (await response.json()) as ExampleAnswers;
 };
@@ -38,10 +44,18 @@ export function setClockTo(day: string) {
 const json = (body: string, status = 200) =>
   new Response(body, {status, headers: {'Content-Type': 'application/json'}});
 
+// apps/api/docs/demo-accounts.md, "The public site's answers": a list ends after its prepared rows.
+function endingAfterItsRows(read: string, answer: unknown) {
+  if (!read.startsWith('/bank-transactions?')) return answer;
+  const list = answer as BankTransactionsResponse;
+  return {...list, total: list.transactions.length};
+}
+
 export function answerFrom({reads, logos}: ExampleAnswers) {
   const withLogos = (read: string) =>
-    JSON.stringify(reads[read]).replace(LOGO_ADDRESS, (_, address: string) =>
-      JSON.stringify(logos[address] ?? null),
+    JSON.stringify(endingAfterItsRows(read, reads[read])).replace(
+      LOGO_ADDRESS,
+      (_, address: string) => JSON.stringify(logos[address] ?? null),
     );
   globalThis.fetch = (input, {method = 'GET'} = {}) => {
     const {pathname, search} = new URL(

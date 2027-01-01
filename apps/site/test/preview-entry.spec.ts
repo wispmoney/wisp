@@ -1,10 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
 import {type Page, devices, expect, test} from '@playwright/test';
 
-import {FAILED, hintIn, openHomepage, whenReady} from './preview-page';
+import {FAILED, TODAYS_SHOP, hintIn, openHomepage, whenReady} from './preview-page';
 
 const {defaultBrowserType: _, ...PHONE} = devices['Pixel 7'];
 const START = '**/preview/assets/start-*.js';
+const SCREENS_CODE = '**/preview/assets/routes-*.js';
 const INSIDE = '[data-page-scroller]';
 
 const pageTop = (page: Page) => page.evaluate(() => Math.round(scrollY));
@@ -27,11 +28,11 @@ const scrollingStopped = (page: Page) =>
     }
   });
 
-function holdStart(page: Page) {
+function hold(page: Page, address: string) {
   let letGo = () => {};
   const held = new Promise<void>((resolve) => (letGo = resolve));
   return page
-    .route(START, async (route) => {
+    .route(address, async (route) => {
       await held;
       await route.continue();
     })
@@ -75,7 +76,7 @@ test('a wheel scrolls the page until the visitor presses the preview, and again 
 test('the preview starts by itself once the page has loaded, and a press before that is kept', async ({
   page,
 }) => {
-  const letGo = await holdStart(page);
+  const letGo = await hold(page, START);
   const {place, frame, asked, problems} = await openHomepage(page);
   await expect(frame.locator('[data-still]').filter({visible: true})).toHaveCount(1);
   await expect(place.getByText('Opening Wisp…').first()).toBeHidden();
@@ -88,11 +89,154 @@ test('the preview starts by itself once the page has loaded, and a press before 
   await page.mouse.click(x + width / 2, y + height / 2);
   await expect(place.getByText('Opening Wisp…').first()).toBeVisible();
   await expect(place.getByRole('status')).toHaveText('Opening Wisp…');
+  await page.mouse.click(x + width / 2, y + height / 2);
 
   letGo();
   await expect(frame.getByRole('heading', {level: 1, name: 'Trends'})).toBeAttached();
   await expect(place.getByText('Opening Wisp…').first()).toBeHidden();
   await expect(hintIn(frame)).toHaveCount(0);
+  expect(problems).toEqual([]);
+});
+
+test('an early press is answered where it was, inside the window and the preview', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 390, height: 664});
+  await hold(page, START);
+  const {place} = await openHomepage(page);
+  const cover = place.getByRole('button', {name: 'Look around in Wisp'});
+  const opening = place.locator('[data-preview-opening]');
+  await place.evaluate((element) => window.scrollTo(0, element.getBoundingClientRect().top - 300));
+  const {x: left, y: top, width} = (await place.boundingBox())!;
+  const right = left + width;
+  const middle = left + width / 2;
+  for (const [pressed, x, y] of [
+    ['low', middle, 600],
+    ['at the bottom right', right - 3, 661],
+    ['at the left edge', left + 3, top + 60],
+    ['at the top', middle, top + 3],
+    ['by keyboard', middle, (top + 664) / 2],
+  ] as const) {
+    if (pressed === 'by keyboard') await cover.press('Enter');
+    else await page.mouse.click(x, y);
+    await expect(opening, pressed).toBeVisible();
+    const box = (await opening.boundingBox())!;
+    expect(box.x, pressed).toBeGreaterThanOrEqual(left);
+    expect(box.y, pressed).toBeGreaterThanOrEqual(top);
+    expect(box.x + box.width, pressed).toBeLessThanOrEqual(right);
+    expect(box.y + box.height, pressed).toBeLessThanOrEqual(664);
+    const near = 12;
+    expect(Math.abs(box.x + box.width / 2 - x), pressed).toBeLessThan(box.width / 2 + near);
+    expect(Math.abs(box.y + box.height / 2 - y), pressed).toBeLessThan(box.height / 2 + near);
+    await page.keyboard.press('Escape');
+    await expect(opening, pressed).toBeHidden();
+  }
+});
+
+for (const [failing, address] of [
+  ['the page’s code', '**/preview/assets/index-*.js'],
+  ['the app’s code', START],
+  ['the built figures', '**/preview/assets/answers-*.json'],
+  ['a screen’s code', SCREENS_CODE],
+] as const)
+  test(`a press after a failed start opens the preview, when ${failing} didn’t load at first`, async ({
+    page,
+  }) => {
+    let failed = 0;
+    await page.clock.install();
+    await page.route(address, (route) => (failed++ ? route.continue() : route.abort()));
+    const {place, frame} = await openHomepage(page, {isReachable: false});
+    await expect.poll(() => failed).toBe(1);
+    await page.clock.runFor('00:16');
+    await place.click({position: {x: 8, y: 8}});
+    await whenReady(page);
+    await expect(frame.getByRole('navigation', {name: 'Primary'})).toBeVisible();
+  });
+
+test('a press after a start that took too long opens the preview', async ({page}) => {
+  await page.clock.install();
+  await page.addInitScript(() => {
+    const Watcher = MutationObserver;
+    window.MutationObserver = class extends Watcher {
+      override observe() {}
+    };
+    addEventListener('drawn-in-time', () => (window.MutationObserver = Watcher));
+  });
+  const {place, frame, problems} = await openHomepage(page);
+  await place.click({position: {x: 8, y: 8}});
+  await expect(frame.locator('#live main')).toBeAttached();
+  await page.clock.runFor('00:16');
+  await expect(place.getByRole('status')).toHaveText('');
+  await expect(frame.locator('[data-still]').filter({visible: true})).toHaveCount(1);
+
+  await page.frames()[1]!.evaluate(() => dispatchEvent(new Event('drawn-in-time')));
+  await place.click({position: {x: 8, y: 8}});
+  await whenReady(page);
+  await expect(frame.getByText(TODAYS_SHOP).first()).toBeAttached();
+  expect(problems).toEqual([]);
+});
+
+test('a screen whose code didn’t load brings the visitor back to a preview that opens again', async ({
+  page,
+}) => {
+  const {place, frame} = await openHomepage(page);
+  await whenReady(page);
+  let failed = 0;
+  await page.route('**/preview/assets/*.js', (route) =>
+    failed++ ? route.continue() : route.abort(),
+  );
+  await place.scrollIntoViewIfNeeded();
+  await place.click({position: {x: 8, y: 8}});
+  await frame.getByRole('link', {name: 'Trends'}).first().click();
+  await expect.poll(() => failed).toBeGreaterThan(0);
+  await expect(place.getByRole('button', {name: 'Look around in Wisp'})).toBeVisible();
+  await place.click({position: {x: 8, y: 8}});
+  await whenReady(page);
+  await frame.getByRole('link', {name: 'Trends'}).first().click();
+  await expect(frame.getByRole('heading', {level: 1, name: 'Trends'})).toBeAttached();
+});
+
+test('leaving the preview closes the hint', async ({page}) => {
+  const {place, frame} = await openHomepage(page);
+  await whenReady(page);
+  await place.scrollIntoViewIfNeeded();
+  for (const leave of ['Escape', 'outside']) {
+    await place.click({position: {x: 8, y: 8}});
+    await frame.locator('main button').filter({visible: true}).first().click();
+    await expect(hintIn(frame), leave).toBeVisible();
+    if (leave === 'Escape') await page.keyboard.press('Escape');
+    else await page.mouse.click(5, 300);
+    await expect(hintIn(frame), leave).toHaveCount(0, {timeout: 2000});
+  }
+});
+
+test('past midnight and the next morning the preview stays on the prepared day', async ({page}) => {
+  const night = new Date();
+  night.setHours(23, 58, 0, 0);
+  await page.clock.install({time: night});
+  const {place, frame, problems} = await openHomepage(page);
+  await whenReady(page);
+  await place.scrollIntoViewIfNeeded();
+  await place.click({position: {x: 8, y: 8}});
+  const openEveryScreen = async () => {
+    for (const name of ['Transactions', 'Trends', 'Upcoming', 'Accounts', 'Home']) {
+      await frame.getByRole('navigation', {name: 'Primary'}).getByRole('link', {name}).click();
+      await expect(frame.getByRole('heading', {level: 1, name})).toBeAttached();
+      await expect(frame.locator('#live [aria-busy=true]')).toHaveCount(0);
+      await expect(frame.getByText(FAILED)).toHaveCount(0);
+      if (name === 'Transactions')
+        await expect(frame.getByRole('heading', {level: 2}).first()).toHaveText('Today');
+    }
+  };
+  await page.clock.runFor('05:00');
+  await openEveryScreen();
+
+  await page.clock.fastForward('08:00:00');
+  await page.frames()[1]!.evaluate(() => {
+    window.dispatchEvent(new Event('focus'));
+    document.dispatchEvent(new Event('visibilitychange', {bubbles: true}));
+  });
+  await openEveryScreen();
   expect(problems).toEqual([]);
 });
 
@@ -116,7 +260,7 @@ test('with data saving on, nothing starts before the visitor enters the preview'
 test('with the app’s server unreachable the visitor keeps the built figures and sees no error', async ({
   page,
 }) => {
-  const letGo = await holdStart(page);
+  const letGo = await hold(page, START);
   const {place, frame, problems} = await openHomepage(page, {isReachable: false});
   const figures = async (shown: string) =>
     (await frame.locator(shown).filter({visible: true}).locator('main').innerText()).match(

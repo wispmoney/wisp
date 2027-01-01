@@ -1,6 +1,8 @@
 import {notice} from '@/components/core/notice';
+import {NAV_ITEMS} from '@/components/shell/nav-items';
 
-const SCREENS = ['/', '/transactions', '/trends', '/upcoming', '/accounts'];
+const SCREENS: readonly (string | null)[] = NAV_ITEMS.map(({to}) => to);
+const HINT = 'view-only';
 const CONTROL = 'a, button, input, select, textarea, label, summary, [role], [tabindex]';
 const CLICKED_BY_ENTER = 'a, button, summary';
 const FIELDS = 'input, select, textarea';
@@ -14,13 +16,14 @@ const controlOf = (event: Event) => {
   return control?.matches(SCROLLS) || control?.closest(NOTICES) ? null : control;
 };
 const opensScreen = (control: Element) =>
-  control instanceof HTMLAnchorElement && SCREENS.includes(control.getAttribute('href') ?? '');
+  control instanceof HTMLAnchorElement && SCREENS.includes(control.getAttribute('href'));
 
 const stop = (event: Event) => {
   event.preventDefault();
   event.stopImmediatePropagation();
 };
-const hint = () => void notice('Try the demo to use it', {id: 'view-only'});
+const hint = () => void notice('Try the demo to use it', {id: HINT});
+export const closeHint = () => notice.close(HINT);
 
 const pressedToUse = (event: Event) => {
   const control = controlOf(event);

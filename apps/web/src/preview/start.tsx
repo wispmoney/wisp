@@ -7,7 +7,7 @@ import builtAnswers from '../../preview/answers.json?url';
 import {answerFrom, newestAnswers, setClockTo} from './prepared-answers';
 import {startPreview} from './preview-app';
 import type {Preview} from './preview-window';
-import {keepViewOnly} from './view-only';
+import {closeHint, keepViewOnly} from './view-only';
 import {whenDrawn} from './when-drawn';
 
 declare const TODAYS_ANSWERS: string;
@@ -16,7 +16,6 @@ export async function start(): Promise<Preview> {
   const answers = await newestAnswers(TODAYS_ANSWERS, builtAnswers);
   setClockTo(answers.day);
   answerFrom(answers);
-  keepViewOnly();
 
   const [app] = await Promise.all([
     startPreview(),
@@ -26,8 +25,13 @@ export async function start(): Promise<Preview> {
   ]);
   const live = document.getElementById('live')!;
   const drawn = whenDrawn(live, {quietMs: 0, longestMs: 15_000});
-  createRoot(live).render(app);
-  await drawn;
+  const root = createRoot(live);
+  root.render(app);
+  await drawn.catch((error: unknown) => {
+    root.unmount();
+    throw error;
+  });
+  keepViewOnly();
 
   for (const still of document.querySelectorAll('[data-still]')) still.remove();
   live.removeAttribute('inert');
@@ -41,5 +45,6 @@ export async function start(): Promise<Preview> {
         pressed.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true}));
     },
     focusFirst: () => [...live.querySelectorAll<HTMLElement>('a[href]')].find(isShown)?.focus(),
+    leave: closeHint,
   };
 }
