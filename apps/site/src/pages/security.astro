@@ -1,0 +1,86 @@
+---
+import {HELP_WITH_LOGIN, REPORT_A_PROBLEM, SOURCE_CODE, inPrivacyNotice} from '../addresses';
+import {ReadMore} from '../components/text-links';
+import Reading from '../layouts/reading.astro';
+---
+
+<Reading
+  title='Security'
+  description='What Wisp can do with your bank, what it stores, who can see it and how to take it back.'
+>
+  <p>
+    Wisp only reads your accounts. It can't make a payment or move money. It never sells your data,
+    and you can delete all of it whenever you want.
+  </p>
+
+  <h2>What Wisp can do with your bank</h2>
+  <p>
+    When you connect a bank, Wisp can read your balances and transactions. It can't pay, transfer
+    money or change anything at your bank.
+  </p>
+  <p>
+    You don't have to connect a bank. With statement files, Wisp sees only the files you add, and it
+    doesn't keep the files themselves.
+  </p>
+
+  <h2>How connecting a bank works</h2>
+  <p>
+    You approve it with your bank. The page of a registered provider opens first and takes you to
+    your bank. Wisp never asks for your bank password.
+  </p>
+  <p>
+    Access doesn't last forever. Your bank sets how long. Wisp tells you before it ends, and you
+    decide whether to connect again.
+  </p>
+  <ReadMore {...inPrivacyNotice('who-else-receives-data')} name='Who the provider is' />
+
+  <h2>Where your data is</h2>
+  <p>
+    Wisp stores your accounts and transactions in the EU, at the German hosting company Hetzner. The
+    AI service that helps sort your transactions works partly in the United States. Every connection
+    to Wisp is encrypted. So are the access your bank gives Wisp and the backups it stores
+    elsewhere.
+  </p>
+
+  <h2>Who can see it</h2>
+  <p>
+    Nobody else who uses Wisp can see your data. Nobody at Wisp looks at it, except to fix a problem
+    or when you ask for help.
+  </p>
+  <p>
+    To sort your transactions into categories, Wisp sends their details to an AI service, which
+    doesn't train its models on them. Wisp first removes the email addresses, IBANs, card numbers
+    and phone numbers it recognizes. You can turn AI categorization off in Preferences. Finding
+    merchants and reading unknown files keep using the service.
+  </p>
+  <ReadMore {...inPrivacyNotice('what-goes-to-the-ai-service')} name='What the AI service gets' />
+
+  <h2>How your login is protected</h2>
+  <p>
+    You can turn on two-factor authentication, which also asks for a code from an authenticator app.
+    In Login and security you see every device that is logged in, and can log it out. Your password
+    is stored in a form that can't be turned back into the original.
+  </p>
+  <ReadMore {...HELP_WITH_LOGIN} name='If someone else may have logged in' />
+
+  <h2>Taking your data back</h2>
+  <p>
+    You can remove a bank's connection at any time. That ends Wisp's access, and you choose what
+    happens to its accounts.
+  </p>
+  <p>
+    You can export all your data in Settings. Deleting your Wisp account deletes your data and ends
+    your bank connections. Copies in backups are gone within 45 days.
+  </p>
+  <ReadMore {...inPrivacyNotice('how-long-data-stays')} name='How long data stays' />
+
+  <h2>Report a security problem</h2>
+  <p>
+    Use the private form on GitHub, not a public message or an email. You get a reply within 5
+    working days.
+  </p>
+  <div class='flex flex-wrap gap-x-8'>
+    <ReadMore {...REPORT_A_PROBLEM} />
+    <ReadMore {...SOURCE_CODE} />
+  </div>
+</Reading>

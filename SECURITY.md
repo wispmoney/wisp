@@ -6,7 +6,7 @@ Wisp holds people's bank data, so a security problem in it matters to us.
 
 Report it privately through GitHub: open the repository's **Security** tab and choose **Report a vulnerability**, or go to https://github.com/wispmoney/wisp/security/advisories/new. This is the only channel. Don't open a public issue or pull request, and don't email the report.
 
-Say what is affected, how to reproduce it and what an attacker could do with it. We acknowledge a report within 3 working days and keep you updated in the advisory until it is fixed.
+Say what is affected, how to reproduce it and what an attacker could do with it. We acknowledge a report within 5 working days and keep you updated in the advisory until it is fixed.
 
 ## Scope
 

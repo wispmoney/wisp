@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import {type Page, expect, test} from '@playwright/test';
-import {readdirSync} from 'node:fs';
+import {type Locator, type Page, expect, test} from '@playwright/test';
+import {existsSync, readFileSync, readdirSync} from 'node:fs';
 
 const APP = 'https://app.wispmoney.com';
 const UMAMI_SCRIPT = 'https://cloud.umami.is/script.js';
@@ -18,6 +18,9 @@ const SCREENS = [
 ];
 
 const MISSING = '/no-such-page';
+const BUSY = '/busy';
+const SOURCE = 'https://github.com/wispmoney/wisp';
+const WEB_APP = `${import.meta.dirname}/../../web/src`;
 const pages = readdirSync(`${import.meta.dirname}/../dist`, {recursive: true, encoding: 'utf8'})
   .filter((file) => file.endsWith('.html'))
   .map((file) => `/${file.replace(/(^|\/)index\.html$|\.html$/, '')}`)
@@ -36,7 +39,7 @@ const misfits = (page: Page) =>
   page.evaluate(() => {
     const seen = (query: string) =>
       [...document.querySelectorAll<HTMLElement>(query)].filter((one) => one.checkVisibility());
-    const wordsOf = (element: Element) => {
+    const wordsOf = (element: Node) => {
       const range = document.createRange();
       range.selectNodeContents(element);
       return range;
@@ -50,11 +53,21 @@ const misfits = (page: Page) =>
       const picture = [...logo.children].find((one) => one.checkVisibility())!;
       return logo.offsetWidth - picture.getBoundingClientRect().width > 1;
     });
-    const addresses = seen('a[href^="mailto:"]').filter(
-      (link) => new Set([...wordsOf(link).getClientRects()].map(({top}) => top)).size > 1,
-    );
+    const addresses = seen('a[href^="mailto:"]').filter((link) => {
+      const address = document.createTreeWalker(link, NodeFilter.SHOW_TEXT).nextNode()!;
+      return wordsOf(address).getClientRects().length > 1;
+    });
     return [...buttons, ...logos, ...addresses].map((one) => one.outerHTML.slice(0, 80));
   });
+
+async function expectButton(
+  place: Page | Locator,
+  {isOpen, open, soon}: {isOpen: boolean; open: string; soon: string},
+) {
+  if (isOpen)
+    await expect(place.getByRole('link', {name: open})).toHaveAttribute('href', `${APP}/signup`);
+  else await expect(place.getByRole('button', {name: soon})).toBeDisabled();
+}
 
 async function countVisits(page: Page) {
   const outside: string[] = [];
@@ -74,8 +87,10 @@ async function countVisits(page: Page) {
   return outside;
 }
 
-test('serves the home page and the not-found page', () => {
-  expect(pages).toEqual(expect.arrayContaining(['/', MISSING]));
+test('serves every page the site has', () => {
+  expect(pages.toSorted()).toEqual(
+    ['/', '/about', BUSY, '/changelog', '/pricing', '/security', MISSING].toSorted(),
+  );
 });
 
 for (const path of pages) {
@@ -113,11 +128,14 @@ for (const path of pages) {
       const id = decodeURIComponent(new URL(link).hash.slice(1));
       if (id) expect(await target.text(), link).toContain(`id="${id}"`);
     }
-    const linked = links.map((href) => new URL(href).pathname);
+    const inFooter = await page
+      .getByRole('contentinfo')
+      .locator('a[href]')
+      .evaluateAll((all) => all.map((link) => (link as HTMLAnchorElement).pathname));
     expect(
-      pages.filter((other) => other !== MISSING && !linked.includes(other)),
+      pages.filter((other) => !inFooter.includes(other)).toSorted(),
       'pages the footer leaves out',
-    ).toEqual([]);
+    ).toEqual([BUSY, MISSING]);
 
     for (const {width, text} of SCREENS) {
       await page.setViewportSize({width, height: 800});
@@ -310,16 +328,95 @@ test('the sign-up and Plus buttons say what is open', async ({page}, {project}) 
   await page.goto('/');
   const header = page.getByRole('banner');
   await expect(header.getByRole('link', {name: 'Log in'})).toHaveAttribute('href', `${APP}/login`);
-  if (project.name === 'open') {
-    const signUp = header.getByRole('link', {name: 'Sign up free'});
-    await expect(signUp).toHaveAttribute('href', `${APP}/signup`);
-    const plus = page.getByRole('link', {name: 'Get Plus'});
-    await expect(plus).toHaveAttribute('href', `${APP}/signup`);
-  } else {
-    await expect(header.getByRole('button', {name: 'Opening soon'})).toBeDisabled();
-    await expect(page.getByRole('button', {name: 'Coming soon'})).toBeDisabled();
-    await expect(page.locator(`a[href^="${APP}/signup"]`)).toHaveCount(0);
+  const isOpen = project.name === 'open';
+  const signUp = {isOpen, open: 'Sign up free', soon: 'Opening soon'};
+  const getPlus = {isOpen, open: 'Get Plus', soon: 'Coming soon'};
+  await expectButton(header, signUp);
+  await expectButton(page, getPlus);
+  if (!isOpen) await expect(page.locator(`a[href^="${APP}/signup"]`)).toHaveCount(0);
+
+  await page.goto('/pricing');
+  const free = page.getByRole('region', {name: 'Free'});
+  const plusPlan = page.getByRole('region', {name: 'Plus'});
+  await expect(free).toContainText('€0');
+  await expect(plusPlan).toContainText('€5.99 a month');
+  await expect(plusPlan).toContainText('€59.99 a year');
+  await expect(plusPlan).toContainText(
+    '3 banks included. Each further bank is €2 a month or €20 a year.',
+  );
+  await expectButton(free, signUp);
+  await expectButton(plusPlan, getPlus);
+  for (const question of ['cancel Plus', 'my money back', 'my data after Plus'])
+    await expect(page.getByRole('heading', {name: question})).toBeVisible();
+
+  await page.goto(BUSY);
+  const main = page.getByRole('main');
+  await expect(main).toContainText('Try again in a few minutes.');
+  await expectButton(main, signUp);
+});
+
+test('the changelog runs from new to old, and every change has its date', async ({page}) => {
+  await countVisits(page);
+  await page.goto('/changelog');
+  const changes = page.getByRole('main').getByRole('listitem');
+  const shown = await changes.evaluateAll((all) =>
+    all.map((change) => ({
+      title: change.querySelector('h2')?.textContent,
+      day: change.querySelector('time')?.dateTime ?? '',
+      date: change.querySelector('time')?.textContent?.trim(),
+    })),
+  );
+  expect(shown.length).toBeGreaterThan(5);
+  const days = shown.map(({day}) => day);
+  expect(days).toEqual(days.toSorted().toReversed());
+  expect(shown.at(-1)).toMatchObject({day: '2026-11-26', date: '26 November 2026'});
+  for (const {title, day} of shown) expect(day, title).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+});
+
+const SECTION_TITLE = /\b(?:title|question): (?<quote>['"])(?<title>.+?)\k<quote>/g;
+
+function leadsNowhere(link: string) {
+  const {pathname, hash} = new URL(link);
+  if (!existsSync(`${WEB_APP}/routes${pathname}.tsx`)) return true;
+  if (!hash) return false;
+  const page = readFileSync(`${WEB_APP}/features/support/components${pathname}-page.tsx`, 'utf8');
+  const sections = [...page.matchAll(SECTION_TITLE)].map(({groups}) =>
+    groups!
+      .title!.toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, ''),
+  );
+  return !sections.includes(hash.slice(1));
+}
+
+test('every link into the app leads to a page and a section that exist', async ({page}) => {
+  await countVisits(page);
+  for (const path of pages) {
+    await page.goto(path);
+    const links = await page
+      .locator(`a[href^="${APP}/"]`)
+      .evaluateAll((all) => all.map((link) => (link as HTMLAnchorElement).href));
+    if (path === '/security')
+      expect(links.map((link) => new URL(link).pathname)).toEqual(
+        expect.arrayContaining(['/privacy', '/help']),
+      );
+    expect(links.filter(leadsNowhere), path).toEqual([]);
   }
+});
+
+test('only Security links to GitHub: the form for a problem, and the public code', async ({
+  page,
+}) => {
+  await countVisits(page);
+  const linking: Record<string, string[]> = {};
+  for (const path of pages) {
+    await page.goto(path);
+    const links = await page
+      .locator('a[href*="github.com"]')
+      .evaluateAll((all) => all.map((link) => (link as HTMLAnchorElement).href));
+    if (links.length > 0) linking[path] = links;
+  }
+  expect(linking).toEqual({'/security': [`${SOURCE}/security/advisories/new`, SOURCE]});
 });
 
 test('the source tag and the referring site reach the sign-up page from any page', async ({page}, {
@@ -361,7 +458,9 @@ test('robots, the sitemap, the security contact and the font licences are served
   const listed = [...(await read('/sitemap-0.xml')).matchAll(/<loc>([^<]+)<\/loc>/g)].map(
     ([, address]) => new URL(address!).pathname,
   );
-  expect(listed.toSorted()).toEqual(pages.filter((path) => path !== MISSING).toSorted());
+  expect(listed.toSorted()).toEqual(
+    pages.filter((path) => path !== MISSING && path !== BUSY).toSorted(),
+  );
 
   const security = await read('/.well-known/security.txt');
   expect(security).toContain('Canonical: https://wispmoney.com/.well-known/security.txt');
