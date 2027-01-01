@@ -136,14 +136,14 @@ const SECTIONS: DocumentSection[] = [
         </p>
         <ul>
           <li>
-            Categorizing sends each new transaction&apos;s date, amount, currency, kind,
-            description, the other party&apos;s name and the payment reference, with the place if
-            your bank gives it, and the bank&apos;s name and country. It also sends some of your
-            other transactions: ones at the same merchant, and ones with the same person or
-            business, whether the money came in or went out. They go with their date, amount,
-            currency and category. Some also go with their text and whether you or the AI chose the
-            category. For the same merchant, Wisp adds how many transactions you put in each
-            category yourself.
+            Categorizing sends each new transaction&apos;s dates, amount, currency, kind,
+            description, whether the money came in or went out, the other party&apos;s name and the
+            payment reference, and the bank&apos;s name and country. If your bank gives them, the
+            place and a code for the type of shop go too. It also sends some of your other
+            transactions: ones at the same merchant, and ones with the same person or business,
+            whether the money came in or went out. They go with their date, amount, currency and
+            category. Some also go with their text and whether you or the AI chose the category. For
+            the same merchant, Wisp adds how many transactions you put in each category yourself.
           </li>
           <li>
             If another merchant has a similar name, categorizing sends that name and how many
@@ -164,7 +164,8 @@ const SECTIONS: DocumentSection[] = [
             from the text. When it isn&apos;t clear that a website belongs to a merchant, the AI
             also gets the name and location with the website&apos;s address and what the website
             says about itself. When the AI can&apos;t tell a merchant from its name, it searches the
-            web for the name through Brave Search.
+            web for the name, sometimes with the place, through Brave Search. The AI then gets the
+            titles, website names and short texts of the results.
           </li>
           <li>
             Reading the columns of a file Wisp doesn&apos;t know sends its column headers and how
