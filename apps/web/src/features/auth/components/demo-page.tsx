@@ -1,6 +1,7 @@
+import {useNavigate} from '@tanstack/react-router';
 import {type FormEvent, useEffect, useEffectEvent, useRef, useState} from 'react';
 
-import {Button, InlineLink, TextLink} from '@/components/core/button';
+import {Button, InlineLink} from '@/components/core/button';
 import type {FormMessageContent} from '@/components/core/form-message';
 import {StepForm, StepLinks} from '@/components/core/step-form';
 import {useCurrentAccount} from '@/hooks/use-current-account';
@@ -26,6 +27,7 @@ const ENDED = {
 
 export function DemoPage({search}: {search: {ended?: boolean} & SourceTagSearch}) {
   const {currentAccount} = useCurrentAccount({skipFetch: true});
+  const navigate = useNavigate();
   const {startDemo, isStarting} = useStartDemo();
   const [failure, setFailure] = useState<FormMessageContent | null>(null);
   const {ended = false} = search;
@@ -75,9 +77,13 @@ export function DemoPage({search}: {search: {ended?: boolean} & SourceTagSearch}
           }
         />
         <StepLinks>
-          <TextLink to='/' replace disabled={isStarting}>
+          <Button
+            variant='text'
+            locked={isStarting}
+            onClick={() => void navigate({to: '/', replace: true})}
+          >
             Stay logged in
-          </TextLink>
+          </Button>
         </StepLinks>
       </AccessPage>
     );

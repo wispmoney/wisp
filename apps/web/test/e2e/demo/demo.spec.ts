@@ -83,7 +83,7 @@ test('someone logged in is asked before the demo replaces their session, and sta
   await pressTryTheDemo(page);
   await expect(question).toBeVisible();
   await expect(page.getByRole('main').getByText(freshAccount.email.toLowerCase())).toBeVisible();
-  await page.getByRole('link', {name: 'Stay logged in'}).click();
+  await page.getByRole('button', {name: 'Stay logged in'}).click();
   await expect(page).toHaveURL('/');
   await page.goto('/settings/login');
   await expect(loginSettings(page).email).toContainText(freshAccount.email.toLowerCase());

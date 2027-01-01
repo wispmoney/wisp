@@ -25,6 +25,7 @@ import {Row} from '@/components/core/row';
 import {WayBone} from '@/components/core/row-bones';
 import {AppScroller, ScrollArea} from '@/components/core/scroll-area';
 import {SearchList} from '@/components/core/search-list';
+import {StateLine} from '@/components/core/state-line';
 import {StepAction, StepForm, StepLinks, StepNote, StepPhrase} from '@/components/core/step-form';
 import {StepFrame, StepHint, StepPage, StepPoint, StepSheet} from '@/components/core/step-page';
 import {StepPanel} from '@/components/core/step-panel';
@@ -129,11 +130,18 @@ const second = (moves: Moves) => ({
   leave: {label: 'Back', onLeave: () => moves.show('step-page-first')},
 });
 
+const DEMO_LINE = (
+  <div data-line-above=''>
+    <StateLine look='demo' place='strip' parts={['made-up data']} />
+  </div>
+);
+
 type SampleName =
   | 'step-page-first'
   | 'step-page-setup'
   | 'step-page-second'
   | 'step-page-busy'
+  | 'step-page-above'
   | 'step-page-failed'
   | 'step-page-roomy'
   | 'step-page-holds-foot'
@@ -147,6 +155,7 @@ type SampleName =
   | 'step-form-low'
   | 'step-form-intro'
   | 'step-form-links'
+  | 'step-form-above'
   | 'step-form-button';
 
 const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
@@ -204,6 +213,15 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
     <div data-sample='step-page-busy' className={OVERLAY}>
       <StepFrame {...second(moves)} locked>
         <StepPage kicker='Bank sync' title={TITLE} art={LAND} intro={INTRO} foot={<Foot busy />}>
+          {POINTS}
+        </StepPage>
+      </StepFrame>
+    </div>
+  ),
+  'step-page-above': (moves) => (
+    <div data-sample='step-page-above' className={OVERLAY}>
+      <StepFrame {...second(moves)} above={DEMO_LINE}>
+        <StepPage kicker='Bank sync' title={TITLE} art={LAND} intro={INTRO} foot={<Foot />}>
           {POINTS}
         </StepPage>
       </StepFrame>
@@ -429,6 +447,15 @@ const SAMPLES: Record<SampleName, (moves: Moves) => ReactNode> = {
       </StepSheet>
     </div>
   ),
+  'step-form-above': ({close}) => (
+    <div data-sample='step-form-above' className={`${OVERLAY} overflow-auto`}>
+      <StepSheet above={DEMO_LINE} top={<FormTop onClose={close} />}>
+        <StepPage ribbon='room' title='Your password was changed'>
+          <Button>Log in</Button>
+        </StepPage>
+      </StepSheet>
+    </div>
+  ),
   'step-form-button': ({close}) => (
     <div data-sample='step-form-button' className={`${OVERLAY} overflow-auto`}>
       <StepSheet top={<FormTop onClose={close} />}>
@@ -447,6 +474,7 @@ const PAGE_OPENERS: Openers = [
   ['step-page-first', 'First step, then the next'],
   ['step-page-setup', 'First step for a new owner'],
   ['step-page-busy', 'On its way: Back and Close wait'],
+  ['step-page-above', "A line above Back, here the demo's"],
   ['step-page-failed', 'Failed in place'],
   ['step-page-roomy', 'Room kept for a longer title'],
   ['step-page-holds-foot', 'The way on stays while content arrives'],
@@ -462,6 +490,7 @@ const FORM_OPENERS: Openers = [
   ['step-form-low', 'The ribbon gives way above the keyboard'],
   ['step-form-intro', 'An intro and a form that failed'],
   ['step-form-links', 'An intro and links alone, one of them failed'],
+  ['step-form-above', 'A line above the bar'],
   ['step-form-button', 'A button first, level with the title, whose words fit one line'],
 ];
 

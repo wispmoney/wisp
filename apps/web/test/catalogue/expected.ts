@@ -1033,8 +1033,10 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     })),
     {sample: 'state-line-bar', part: 'svg', both: {width: 16.4, height: 16.4}},
     {sample: 'state-line-strip', part: 'svg', both: {width: 14.1, height: 14.1}},
-    {sample: 'state-line-bar-demo', part: 'a', both: {height: 29}, ...paint('color', ACTION)},
-    {sample: 'state-line-strip-demo', part: 'a', both: {height: 29}, ...paint('color', ACTION)},
+    {sample: 'link-inline-alone-bar', both: {height: 29}, ...paint('color', ACTION)},
+    {sample: 'link-inline-alone-strip', both: {height: 29}, ...paint('color', ACTION)},
+    {sample: 'state-line-bar-demo', part: 'svg', both: {width: 16.4, height: 16.4}},
+    {sample: 'state-line-strip-demo', part: 'svg', both: {width: 14.1, height: 14.1}},
     {sample: 'state-line-bar-narrow', part: '[data-state-line]', both: {height: 32}},
     {sample: 'state-line-strip-narrow', part: '[data-state-line]', both: {height: 32}},
   ],
@@ -4299,6 +4301,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {width: 514.95},
     },
     {
+      sample: 'step-page-above',
+      opener: 'step-page-above-open',
+      part: 'div:has(> [data-line-above])',
+      both: {paddingTop: 8},
+    },
+    {
       sample: 'step-page-busy',
       opener: 'step-page-busy-open',
       part: 'header [aria-label="Close"]',
@@ -4409,6 +4417,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: 'form + div > div:first-child p',
       both: {fontSize: 12.8},
       ...paint('color', INK_QUIET),
+    },
+    {
+      sample: 'step-form-above',
+      opener: 'step-form-above-open',
+      part: 'div:has(> [data-line-above])',
+      both: {paddingTop: 8},
     },
     {
       sample: 'step-form-low',

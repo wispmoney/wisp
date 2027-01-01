@@ -53,7 +53,6 @@ import {StateLine} from '@/components/core/state-line';
 import {Switch, SwitchRoom} from '@/components/core/switch';
 import {TaskRow} from '@/components/core/task-row';
 import {BandMessage} from '@/components/shared/band-message';
-import {DemoLine} from '@/components/shared/demo-line';
 import {SpendingRow} from '@/features/banking/components/spending-row';
 import {TagLabel} from '@/features/banking/components/tag-label';
 import {noDataYet} from '@/features/banking/utils/awaited-banks';
@@ -1405,7 +1404,16 @@ function StateLines() {
           </Specimen>
           <Specimen state={`The demo, ${where}`}>
             <div data-sample={`state-line-${place}-demo`}>
-              <DemoLine place={place} />
+              <StateLine
+                look='demo'
+                place={place}
+                parts={['made-up data']}
+                action={
+                  <InlineLink data-sample={`link-inline-alone-${place}`} isAlone to='/'>
+                    Sign up free
+                  </InlineLink>
+                }
+              />
             </div>
           </Specimen>
           <Specimen state={`Offline ${where}, with little room`}>
