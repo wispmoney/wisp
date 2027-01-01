@@ -275,9 +275,7 @@ test('on a phone the menu opens and closes by keyboard and by pressing outside i
   await links.getByRole('link', {name: 'Product'}).click();
   await expect(page).toHaveURL('/#product');
   await expect(help).toBeHidden();
-  await expect(
-    page.getByRole('heading', {name: 'From the month to the payment.'}),
-  ).toBeInViewport();
+  await expect(page.getByRole('heading', {name: 'Every payment, sorted.'})).toBeInViewport();
 });
 
 test('the header shows its links in one row where they fit, and in the menu where they do not', async ({
@@ -490,7 +488,7 @@ test('every link into the app leads to a page and a section that exist', async (
   }
 });
 
-test('every footer links to the public code, and only the homepage and Security link to GitHub elsewhere', async ({
+test('every footer links to the public code, and only Security links to GitHub elsewhere', async ({
   page,
 }) => {
   await countVisits(page);
@@ -506,7 +504,6 @@ test('every footer links to the public code, and only the homepage and Security 
     if (links.length > 0) linking[path] = links;
   }
   expect(linking).toEqual({
-    '/': [SOURCE],
     '/security': [`${SOURCE}/security/advisories/new`, SOURCE],
   });
 });

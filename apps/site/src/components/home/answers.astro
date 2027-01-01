@@ -1,0 +1,97 @@
+---
+import {RECURRING_UPCOMING_DAYS} from '@wisp/contracts';
+
+import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
+
+import {FIGURES_DAY, type homeFigures} from '../../home-figures';
+import {centsInEuros, wholeDayInWords} from '../../words';
+import {ASKED, AnswerPicture, answerFrom} from './answer-picture';
+import {BillsPicture, billInEuros, totalInEuros} from './bills-picture';
+import Moment from './moment.astro';
+import {MonthPicture} from './month-picture';
+
+type Props = Pick<ReturnType<typeof homeFigures>, 'month' | 'bills' | 'billsTotal'>;
+const {month, bills, billsTotal} = Astro.props;
+const {spent, aboveUsual, rises, dearer} = month;
+const [largest] = rises;
+const monthShows = [
+  `By ${wholeDayInWords(FIGURES_DAY)}, ${centsInEuros(spent)} is spent this month, ${centsInEuros(aboveUsual)} more than usual.`,
+  `${categoryLabel(largest!.category)} is ${centsInEuros(largest!.more)} above usual.`,
+  `${dearer.name} went up ${centsInEuros(dearer.more)}.`,
+].join(' ');
+const billsShow = `Bills due in the next ${RECURRING_UPCOMING_DAYS} days: ${totalInEuros(bills, billsTotal)}. ${bills.map((bill) => `${wholeDayInWords(bill.date)}, ${bill.name}, ${billInEuros(bill)}`).join('; ')}.`;
+const answerShows = `You ask: ${ASKED} The answer: ${answerFrom(month)} ${rises.map(({category, more}) => `${categoryLabel(category)}, ${centsInEuros(more)} more`).join('; ')}.`;
+const CARD = 'min-w-0 rounded-site-plan border border-rule';
+---
+
+<div class='site-bound grid gap-6 site-chapter wide:grid-cols-2'>
+  <section
+    aria-labelledby='usual'
+    class:list={[CARD, 'flex flex-col bg-site-moment px-site-plan-side py-site-plan-side']}
+  >
+    <h2 id='usual' class='font-display text-site-scene text-balance text-ink'>
+      More than usual, or less?
+    </h2>
+    <p class='mt-4 mb-8 text-site-reading text-pretty text-ink-soft'>
+      Wisp knows what you usually spend by this day, and points out what's different.
+    </p>
+    <Moment shows={monthShows} class='relative grid grow'>
+      <MonthPicture month={month} />
+      <div slot='table' class='sr-only'>
+        <table>
+          <caption>Spending this month</caption>
+          <thead>
+            <tr>
+              <th scope='col'>Day</th>
+              <th scope='col'>Spent</th>
+              <th scope='col'>Usual</th>
+            </tr>
+          </thead>
+          <tbody>
+            {month.days.map((day) => (
+              <tr>
+                <th scope='row'>{wholeDayInWords(day.date)}</th>
+                <td>{day.spent !== null && centsInEuros(day.spent)}</td>
+                <td>{centsInEuros(day.usual)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Moment>
+  </section>
+  <section
+    aria-labelledby='due'
+    class:list={[CARD, 'flex flex-col bg-site-moment px-site-plan-side py-site-plan-side']}
+  >
+    <h2 id='due' class='font-display text-site-scene text-balance text-ink'>
+      Know what's due next.
+    </h2>
+    <p class='mt-4 mb-8 text-site-reading text-pretty text-ink-soft'>
+      Wisp spots the bills that come back, and shows when the next ones are due and what they'll
+      likely cost.
+    </p>
+    <Moment shows={billsShow}>
+      <BillsPicture bills={bills} billsTotal={billsTotal} />
+    </Moment>
+  </section>
+  <section
+    aria-labelledby='ask'
+    class:list={[
+      CARD,
+      'grid items-center gap-8 site-moment px-site-card-side py-site-card wide:col-span-2 wide:grid-cols-[5fr_6fr] wide:gap-x-[6%]',
+    ]}
+  >
+    <div class='min-w-0'>
+      <h2 id='ask' class='font-display text-site-scene text-balance text-ink'>
+        Ask your AI about your money.
+      </h2>
+      <p class='mt-4 text-site-reading text-pretty text-ink-soft'>
+        Connect the AI app you already use, such as Claude, and ask in your own words.
+      </p>
+    </div>
+    <Moment shows={answerShows}>
+      <AnswerPicture month={month} />
+    </Moment>
+  </section>
+</div>

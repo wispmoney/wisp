@@ -3,15 +3,8 @@
 @import '../../../web/src/index.css';
 
 @source not '../../../web/src';
-@source '../../../web/src/components/charts/bar-labels.ts';
-@source '../../../web/src/components/charts/bar-names.tsx';
-@source '../../../web/src/components/charts/chart-pin.tsx';
-@source '../../../web/src/components/charts/reading-area.tsx';
-@source '../../../web/src/components/charts/row-places.ts';
-@source '../../../web/src/components/charts/use-bar-names.ts';
-@source '../../../web/src/components/charts/use-pin.ts';
-@source '../../../web/src/components/charts/use-pointing.ts';
-@source '../../../web/src/components/charts/use-row-places.ts';
+@source '../../../web/src/components/charts/chart-axis.ts';
+@source '../../../web/src/components/charts/value-scale.ts';
 @source '../../../web/src/components/core/bone-look.ts';
 @source '../../../web/src/components/core/brand-symbol.tsx';
 @source '../../../web/src/components/core/button.tsx';
@@ -46,12 +39,10 @@
 @source '../../../web/src/components/shared/load-failure.ts';
 @source '../../../web/src/features/banking/components/bank-mark-face.tsx';
 @source '../../../web/src/features/banking/components/merchant-mark.tsx';
-@source '../../../web/src/hooks/use-chart-touch.ts';
 @source '../../../web/src/hooks/use-copy.ts';
 @source '../../../web/src/hooks/use-held-failure.ts';
 @source '../../../web/src/hooks/use-in-tooltip.ts';
 @source '../../../web/src/hooks/use-press-while-locked.ts';
-@source '../../../web/src/hooks/use-width.ts';
 
 @theme {
   --color-site-page: #f9f6f4;
@@ -61,7 +52,14 @@
   --color-site-glow-far: #5f306d;
   --color-site-moment: #19181e;
   --color-site-moment-glow: #412c38;
-  --color-site-sheet: #37333a;
+  --color-site-moment-warm: #544044;
+  --color-site-piece: #2a282d;
+  --color-site-piece-end: #222025;
+  --color-site-day: #ffffff06;
+  --color-site-sheet: #d9c6bb;
+  --color-site-sheet-end: #b39a8f;
+  --color-site-sheet-ink: #352b30;
+  --color-site-scan: #c2456f;
   --color-site-wave-start: #ffbfaa;
   --color-site-wave-middle: #e35786;
   --color-site-wave-end: #8354be;
@@ -81,15 +79,18 @@
   --spacing-site-preview-height: 33rem;
   --spacing-site-chapter: clamp(5.625rem, 11vw, 9.875rem);
   --spacing-site-chapter-intro: clamp(1.625rem, 3.6vw, 3.25rem);
-  --spacing-site-scene: clamp(2.625rem, 3.6vw, 3.25rem);
-  --spacing-site-moment: clamp(22.25rem, 27vw, 24rem);
-  --spacing-site-picture: 23rem;
-  --spacing-site-columns: 8.75rem;
+  --spacing-site-moment: 26rem;
+  --spacing-site-picture: 22.5rem;
+  --spacing-site-chart: clamp(8.5rem, 14vw, 11.5rem);
+  --spacing-site-chat: 31rem;
+  --spacing-site-day-mark: clamp(18px, 6.6vw, 30px);
   --spacing-site-finder: 51.25rem;
-  --spacing-site-scan: 8rem;
-  --spacing-site-source: 8.375rem;
-  --spacing-site-panel-side: clamp(10px, 14vw - 35px, 1.25rem);
-  --spacing-site-moment-side: clamp(6px, 8vw - 20px, 5%);
+  --spacing-site-scan: 9rem;
+  --spacing-site-moment-side: clamp(10px, 8vw - 20px, 5%);
+  --spacing-site-card: clamp(1.25rem, 4vw, 3.5rem);
+  --spacing-site-card-side: clamp(14px, 5vw, 4.5rem);
+  --spacing-site-piece-side: clamp(10px, 3.4vw, 14px);
+  --spacing-site-banks: clamp(3rem, 6vw, 5rem);
   --spacing-site-footer-first: 11.8px;
   --spacing-site-footer-link: 2.175rem;
   --spacing-site-skip: 0.5rem;
@@ -101,10 +102,11 @@
   --spacing-site-change-top: 2.25rem;
   --spacing-site-plan-side: clamp(1.25rem, 3vw, 2rem);
   --radius-site-plan: 24px;
-  --radius-site-panel: 18px;
+  --radius-site-bubble: 18px;
   --radius-site-row: 13px;
   --radius-site-sheet: 5px;
-  --radius-site-column: 5px;
+  --shadow-site-piece: inset 0 1px 0 #ffffff12, 0 0 0 1px #ffffff0a, 0 14px 30px -14px #000a;
+  --shadow-site-paper: 0 20px 40px -18px #000b;
   --text-site-hero: min(12.4vw, 2rem + 4.4vw, 6.6rem);
   --text-site-hero--line-height: 1.04;
   --text-site-hero--letter-spacing: -0.054em;
@@ -120,10 +122,6 @@
   --text-site-scene--line-height: 1.04;
   --text-site-scene--letter-spacing: var(--text-title--letter-spacing);
   --text-site-scene--font-weight: 450;
-  --text-site-asked: 1.55rem;
-  --text-site-asked--line-height: 1.25;
-  --text-site-asked--letter-spacing: -0.03em;
-  --text-site-asked--font-weight: 450;
   --text-site-nav: 0.935rem;
   --text-site-nav--line-height: 1.5;
   --text-site-nav--letter-spacing: var(--text-nav--letter-spacing);
@@ -374,18 +372,31 @@
 }
 
 @utility site-moment {
-  position: relative;
-  display: grid;
-  place-items: center;
-  min-height: var(--spacing-site-moment);
-  padding: --spacing(9) var(--spacing-site-moment-side);
-  overflow: hidden;
   background: radial-gradient(
       ellipse 75% 64% at 50% 58%,
-      var(--color-site-moment-glow),
+      var(--moment-glow, var(--color-site-moment-glow)),
       transparent
     )
     var(--color-site-moment);
+}
+
+@utility site-moment-room {
+  display: grid;
+  place-items: center;
+  min-height: var(--spacing-site-moment);
+  padding: --spacing(8) var(--spacing-site-moment-side);
+  overflow: hidden;
+}
+
+@utility site-piece {
+  background: linear-gradient(var(--color-site-piece), var(--color-site-piece-end));
+  box-shadow: var(--shadow-site-piece);
+}
+
+@utility site-paper {
+  background: linear-gradient(150deg, var(--color-site-sheet), var(--color-site-sheet-end));
+  box-shadow: var(--shadow-site-paper);
+  color: var(--color-site-sheet-ink);
 }
 
 @utility site-picture {
@@ -399,44 +410,15 @@
 
 @utility site-wire {
   height: var(--spacing-hairline);
-  background: repeating-linear-gradient(
-    90deg,
-    var(--color-ink-quiet) 0 3px,
-    transparent 3px 8px
-  );
-}
-
-@utility month-name {
-  @container (width < 30rem) {
-    &:not(:nth-last-child(3n + 1)) {
-      visibility: hidden;
-    }
-  }
+  background: repeating-linear-gradient(90deg, var(--color-ink-quiet) 0 3px, transparent 3px 8px);
 }
 
 @layer components {
-  [data-leaves] {
-    opacity: 0;
-  }
-
-  [data-share] {
-    transform: scaleX(var(--after));
-    transform-origin: left;
-  }
-
   @media (prefers-reduced-motion: no-preference) {
     [data-moment='pending'] {
-      [data-arrives] {
+      [data-arrives],
+      [data-draws] {
         opacity: 0;
-      }
-      [data-leaves] {
-        opacity: 1;
-      }
-      [data-share] {
-        transform: scaleX(var(--before));
-      }
-      [data-grows] {
-        transform: scaleY(0);
       }
     }
 
@@ -444,27 +426,17 @@
       [data-arrives] {
         animation: moment-arrives 490ms var(--ease-settle) var(--at) backwards;
       }
-      [data-leaves] {
-        animation: moment-leaves 350ms var(--ease-settle) var(--at) backwards;
-      }
-      [data-share] {
-        animation: moment-share 690ms var(--ease-settle) var(--at) backwards;
-      }
-      [data-grows] {
-        animation: moment-grows 640ms var(--ease-settle) var(--at) backwards;
+      [data-draws] {
+        animation: moment-draws 1100ms ease-in-out backwards;
       }
       [data-passes] {
-        animation: moment-passes 360ms ease-in-out 3 backwards;
+        animation: moment-passes 450ms ease-in-out var(--at) backwards;
       }
       [data-scans] {
         animation: moment-scans 1050ms ease-in-out backwards;
       }
     }
   }
-}
-
-[data-grows] {
-  transform-origin: bottom;
 }
 
 [data-passes],
@@ -479,32 +451,27 @@
   }
 }
 
-@keyframes moment-leaves {
+@keyframes moment-draws {
   from {
-    opacity: 1;
+    clip-path: inset(-10% 100% -10% -2%);
   }
-}
-
-@keyframes moment-share {
-  from {
-    transform: scaleX(var(--before));
-  }
-}
-
-@keyframes moment-grows {
-  from {
-    transform: scaleY(0);
+  to {
+    clip-path: inset(-10% -2% -10% -2%);
   }
 }
 
 @keyframes moment-passes {
   from {
+    opacity: 0;
+    transform: translateX(-50%);
+  }
+  20%,
+  80% {
     opacity: 1;
-    transform: translateX(-100%);
   }
   to {
-    opacity: 1;
-    transform: translateX(100%);
+    opacity: 0;
+    transform: translateX(50%);
   }
 }
 

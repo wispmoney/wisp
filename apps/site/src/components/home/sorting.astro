@@ -1,0 +1,33 @@
+---
+import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
+
+import type {homeFigures} from '../../home-figures';
+import {centsInEuros} from '../../words';
+import Moment from './moment.astro';
+import {BANK_LINES, SortingPicture} from './sorting-picture';
+
+type Props = Pick<ReturnType<typeof homeFigures>, 'sorted'>;
+const {sorted} = Astro.props;
+const lines = sorted.map(
+  ({name, category, cents}) =>
+    `${BANK_LINES[name]} becomes ${name}, ${categoryLabel(category)}, ${centsInEuros(cents)}`,
+);
+---
+
+<section aria-labelledby='product' class='site-bound site-chapter'>
+  <div class='text-center'>
+    <h2 id='product' class='font-display text-site-chapter text-balance text-ink'>
+      Every payment, sorted.
+    </h2>
+    <p class='mx-auto mt-4 max-w-site-intro text-site-reading text-balance text-ink-soft'>
+      Wisp finds the shop behind each bank line and chooses the category. Change one, and Wisp
+      learns from it.
+    </p>
+  </div>
+  <Moment
+    shows={`${lines.join('. ')}.`}
+    class='mt-site-chapter-intro rounded-site-plan border border-rule site-moment px-site-card-side py-site-card'
+  >
+    <SortingPicture sorted={sorted} />
+  </Moment>
+</section>

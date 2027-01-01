@@ -4,7 +4,9 @@ import {isSameName} from './bank-names.ts';
 export const isLogoRemoved = (name: string, removed: readonly string[]) =>
   removed.some((other) => isSameName(other, name));
 
-export const logoFile = (country: string, name: string) =>
-  `${country}/${folded(name)
+export const fileName = (name: string) =>
+  folded(name)
     .replace(/[^\p{L}\p{N}]+/gu, '-')
-    .replace(/^-|-$/g, '')}`;
+    .replace(/^-|-$/g, '');
+
+export const logoFile = (country: string, name: string) => `${country}/${fileName(name)}`;
