@@ -240,6 +240,7 @@
   justify-content: space-between;
   gap: --spacing(3);
   min-height: var(--spacing-touch);
+  padding-block: --spacing(1);
   @container finder (width >= 30rem) {
     min-height: var(--spacing-site-finder-line);
   }
