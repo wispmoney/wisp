@@ -73,6 +73,7 @@ async function importOverSyncedRows(
   page: Page,
   bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
 ) {
+  await page.clock.setFixedTime(TODAY);
   const [{transactionIds}] = (
     await bankData({
       bankName: 'Example Bank',

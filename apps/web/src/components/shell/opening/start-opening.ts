@@ -87,6 +87,14 @@ function keepRooms(frame: HTMLElement, page: OpeningKind) {
   }
 }
 
+function keepMonthRoom(frame: HTMLElement) {
+  for (const label of frame.querySelectorAll<HTMLElement>('[data-label]'))
+    label.dataset.label = label.dataset.label!.replace(
+      /^(\p{L}+) \d{4}$/u,
+      `$1 ${new Date().getFullYear()}`,
+    );
+}
+
 function placeDays(frame: HTMLElement) {
   const calendar = frame.querySelector<HTMLElement>('[data-days]');
   if (!calendar) return;
@@ -193,6 +201,7 @@ function draw(
 
   try {
     keepRooms(frame, kind);
+    keepMonthRoom(frame);
     root.after(frame);
     placeDays(frame);
     placePills(frame);

@@ -61,9 +61,9 @@ function accountIn(currency: string, spends = 1) {
   return {
     name: `Example ${currency} account`,
     currency,
-    transactions: Array.from({length: spends}, (_, index) => ({
+    transactions: Array.from({length: spends}, () => ({
       amount: '-12.99',
-      bookingDate: daysAgo(index + 1),
+      bookingDate: daysAgo(0),
       currency,
       description: 'Example Shop',
     })),

@@ -4,8 +4,8 @@ import type {
   TestBankDataResponse,
   TestBankTransactionInput,
 } from '@wisp/contracts';
+import {format} from 'date-fns';
 
-import {formatBankTransactionCompactDate} from '../../../src/features/banking/utils/formatters';
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
 import {expect, test, transactionDetails, transactionList} from '../../fixtures';
 import {errorReply, failLaterPages, holdRequests, rateLimited} from '../../utils/api-mocks';
@@ -211,7 +211,7 @@ for (const {kind, name, rows, year, months} of histories) {
       newest.slice(0, await listedPayments(page, name).count()),
     );
     await expect(listedPayments(page, name).first()).toContainText(
-      formatBankTransactionCompactDate(rows[rows.length - 1].bookingDate),
+      format(rows[rows.length - 1].bookingDate!, 'd MMM'),
     );
 
     await detail(page)
