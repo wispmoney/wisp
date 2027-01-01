@@ -205,6 +205,11 @@ test.describe('logging in again after the session expired', () => {
       freshAccount,
     }) => {
       await page.goto(from);
+      await expect(
+        from === '/transactions'
+          ? transactionList(page).title
+          : settingsDialog(page).title('Preferences'),
+      ).toBeVisible();
       await expect.poll(() => readSavedData(page)).not.toBe(null);
       await expire(page);
       await page.goto(address);
