@@ -8,6 +8,8 @@
     "noPropertyAccessFromIndexSignature": false,
     "paths": {
       "@/*": ["../web/src/*"],
+      "@wisp/contracts": ["../../packages/contracts/src"],
+      "zod": ["./node_modules/zod"],
       "@tanstack/react-router": ["./src/link.tsx"],
       "react": ["./node_modules/@types/react"]
     }

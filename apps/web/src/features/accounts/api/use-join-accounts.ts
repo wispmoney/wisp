@@ -2,7 +2,8 @@ import {type QueryClient, useMutation, useQueryClient} from '@tanstack/react-que
 import type {BankAccountJoinRequest} from '@wisp/contracts';
 
 import {invalidateAfterImportChange} from '@/features/banking/api/invalidate-after-import-change';
-import {HttpError, api} from '@/utils/api';
+import {api} from '@/utils/api';
+import {HttpError} from '@/utils/request-errors';
 
 export const JOIN_ACCOUNTS_KEY = ['join-accounts'];
 

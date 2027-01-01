@@ -4,6 +4,7 @@ const served = (port: string | undefined, usual: number) => `http://localhost:${
 
 export default defineConfig({
   testDir: 'test',
+  tsconfig: './tsconfig.json',
   timeout: 90_000,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
@@ -12,5 +13,10 @@ export default defineConfig({
   projects: [
     {name: 'closed', use: {baseURL: served(process.env.SITE_CLOSED_PORT, 4321)}},
     {name: 'open', use: {baseURL: served(process.env.SITE_OPEN_PORT, 4322)}},
+    {
+      name: 'unlisted',
+      testMatch: 'guides.spec.ts',
+      use: {baseURL: served(process.env.SITE_UNLISTED_PORT, 4323)},
+    },
   ],
 });

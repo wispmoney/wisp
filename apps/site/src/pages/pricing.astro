@@ -1,5 +1,5 @@
 ---
-import {SECURITY} from '../addresses';
+import {BANK_GUIDES, SECURITY} from '../addresses';
 import {PlusButton, SignUpButton} from '../components/open-app';
 import PlanCard from '../components/plan-card.astro';
 import {ReadMore} from '../components/text-links';
@@ -44,6 +44,10 @@ const statementFiles = new Intl.ListFormat('en-GB').format(FREE.statementFiles);
 
   <h2>Why does bank sync cost money?</h2>
   <p>Wisp pays a provider for every bank you connect. Statement files don't have that cost.</p>
+
+  <h2>Is my bank supported?</h2>
+  <p>Statement files work with any bank. Bank sync depends on your bank.</p>
+  <ReadMore href={BANK_GUIDES.href} name='Find your bank' />
 
   <h2>How do I cancel Plus?</h2>
   <p>

@@ -1,7 +1,8 @@
 import {type Bank, bankShortName} from '@wisp/contracts';
 
 import {useGetSupportedBanks} from '@/features/banking/api/use-get-supported-banks';
-import {BankMark, type BankMarkSize} from '@/features/banking/components/bank-mark';
+import {BankMark} from '@/features/banking/components/bank-mark';
+import type {BankMarkSize} from '@/features/banking/components/bank-mark-face';
 import {catalogMatch} from '@/features/banking/utils/listed-banks';
 
 export function ImportBankMark({bank, size}: {bank: Bank | null; size?: BankMarkSize}) {

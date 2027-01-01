@@ -2,14 +2,9 @@ import {type Query, type QueryClient, useQueryClient} from '@tanstack/react-quer
 import type {BankTransaction} from '@wisp/contracts';
 import {useSyncExternalStore} from 'react';
 
-import {
-  HttpError,
-  NetworkError,
-  SessionChangedError,
-  getSessionSignal,
-  isReportedElsewhere,
-} from '@/utils/api';
+import {SessionChangedError, getSessionSignal, isReportedElsewhere} from '@/utils/api';
 import {storeAnswer} from '@/utils/last-refresh';
+import {HttpError, NetworkError} from '@/utils/request-errors';
 
 import {dashboardQueryKeys} from './aggregate-query-keys';
 import {forgetLastBulkEdit} from './last-bulk-edit';

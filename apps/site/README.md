@@ -16,29 +16,43 @@ npm run dev
 
 ## Settings
 
-Both are read when the site is built. `Dockerfile.production` holds the values the published image gets.
+They are read when the site is built. `Dockerfile.production` holds the values the published image gets.
 
-| Setting          | Off                              | On                                                                     |
-| ---------------- | -------------------------------- | ---------------------------------------------------------------------- |
-| `SIGN_UP_OPEN`   | Sign-up buttons say Opening soon | They open the app's page                                               |
-| `BANK_SYNC_LIVE` | The Plus button says Coming soon | It says Get Plus once sign-up is open too, and Opening soon until then |
+| Setting           | Off                                                  | On                                                                     |
+| ----------------- | ---------------------------------------------------- | ---------------------------------------------------------------------- |
+| `SIGN_UP_OPEN`    | Sign-up buttons say Opening soon                     | They open the app's page                                               |
+| `SYNC_LIST_SHOWN` | The bank pages say that not every bank has bank sync | They say it per bank, with its logo (the default)                      |
+| `BANK_SYNC_LIVE`  | The Plus button says Coming soon                     | It says Get Plus once sign-up is open too, and Opening soon until then |
 
-To see a page with both on: `SIGN_UP_OPEN=true BANK_SYNC_LIVE=true npm run dev`.
+To see a page with sign-up and bank sync on: `SIGN_UP_OPEN=true BANK_SYNC_LIVE=true npm run dev`.
 
 ## Adding a page
 
-Add it to `src/pages` with one of the layouts in `src/layouts`: `reading.astro` for text, `page.astro` for anything else. Link it from `src/addresses.ts` or the footer; the tests fail on a page the footer leaves out. The sitemap and the tests find it by themselves. `/busy`, where the demo sends people when it is full, is in neither (`astro.config.ts`).
+Add it to `src/pages` with one of the layouts in `src/layouts`: `reading.astro` for text, `page.astro` for anything else. Link it from `src/addresses.ts` or the footer; the tests fail on a page the footer leaves out. A new kind of page also goes in `ONE_OF_EACH_KIND` in `test/site.spec.ts`, whose pages get the slower checks. The sitemap and the tests find it by themselves. `/busy`, where the demo sends people when it is full, is in neither (`astro.config.ts`).
 
 - A component from the web app also needs a `@source` line in `src/styles/site.css`, or its styles are missing.
+- A part that runs React in the browser is started from a `<script>`, as `src/components/start-finder.tsx` does. Astro's `client:` directives write code into the page, which the security policy blocks.
 - A link to the app takes `TO_APP` (`src/addresses.ts`). `src/source-tag.ts` then adds the source tag the visitor arrived with. It travels in the addresses and is never stored in the browser. `noreferrer` keeps the app from recording this site as the one that sent them.
 - Prices and limits come from `src/prices.ts`.
 - A change people notice gets an entry at the top of `src/changelog.ts`, once it is released: the day it reached production.
 - `/security` is written for people who aren't technical: each claim is true of the code, the server and the privacy notice, and no claim links to code. The tests fail when a linked section of the app's pages is gone.
 - Only Umami's hosts may be called besides the site itself (`nginx/security-headers.conf`).
 
+## Bank finder and guides
+
+Every guide is made from `OFFERED_BANKS` in `packages/contracts/src/banks.ts`, the banks the app offers: a verified bank gets a page, the others don't. Correct a step there, never here. `exportSteps.unconfirmed` shows the general steps for any bank instead of the bank's own, with the line that the names in its menu may differ, and `memberNames` gives the banks of a group the group's guide.
+
+Each bank can be added with bank sync, statement files or both, and its page shows each way it has. The site describes bank sync as it will work: `BANK_SYNC_LIVE` changes only the Plus button. A bank without a guide opens `/guides/bank-sync` when it has bank sync, and `/guides/any` when it doesn't.
+
+Which banks have bank sync comes from `src/banks/sync-list.json`: bank names by country code, and the folder that holds their logos. **The list in the repository is invented** (`scripts/invent-sync-list.ts`), and the site must not go live on it. The real one is the list of the provider that bank sync will run on:
+
+- `node --env-file=<file> scripts/refresh-sync-list.ts` saves it with its logos from an env file that holds `SYNCI_TOKEN`. It reads every page of Synci's list and keeps the European banks. It is written from Synci's documentation and has not run against the real service; an answer of another shape stops it before it changes anything. The new logos go in a folder of their own before the list that names it replaces the old list in one step, so a run stopped at any moment leaves a list with its own logos. Review the result in a PR. CI and the site never call the provider.
+- If the provider objects to the list being shown, build with `SYNC_LIST_SHOWN=false`: the answer, the names only that list has and all logos are gone from the site.
+- When a bank asks for its logo to be removed, add its name to `src/banks/removed-logos.json`, as `src/banks/sync-list.json` writes it. The logo is gone from the next build in every country, and a refresh doesn't bring it back: it stops when the provider has no bank of that name, or when the logo can't be read and its copies under other names can't be found. The bank then shows its initials.
+
 ## Tests
 
-The tests walk every built page in the production image, once with both settings off and once with both on:
+The tests walk every built page in the production image as published and with sign-up and bank sync on, and check the finder without the bank sync list too:
 
 ```bash
 npx playwright install chromium
@@ -48,4 +62,4 @@ npm run test:walk
 npm run images:stop
 ```
 
-`SITE_CLOSED_PORT` and `SITE_OPEN_PORT` move the two servers from ports 4321 and 4322.
+`SITE_CLOSED_PORT`, `SITE_OPEN_PORT` and `SITE_UNLISTED_PORT` move the servers from ports 4321, 4322 and 4323, and `SITE_NAME` renames the images and containers, so that two checkouts can run side by side.

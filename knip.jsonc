@@ -41,8 +41,12 @@
         "playwright.config.ts",
         "test/*.spec.ts",
         "src/link.tsx",
+        "scripts/invent-sync-list.ts",
       ],
-      "paths": { "@/*": ["../web/src/*"] },
+      "paths": {
+        "@/*": ["../web/src/*"],
+        "@wisp/contracts": ["../../packages/contracts/src/index.ts"],
+      },
     },
     "apps/web/lighthouse": {
       "entry": ["sign-in.cjs", "*.test.mjs"],

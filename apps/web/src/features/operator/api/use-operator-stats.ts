@@ -1,7 +1,8 @@
 import {useQuery} from '@tanstack/react-query';
 import {OPERATOR_ERROR_CODES, type OperatorErrorCode, type OperatorStats} from '@wisp/contracts';
 
-import {HttpError, api, errorCode} from '@/utils/api';
+import {api, errorCode} from '@/utils/api';
+import {HttpError} from '@/utils/request-errors';
 
 export const operatorQueryKey = (path: string) => ['operator', path] as const;
 

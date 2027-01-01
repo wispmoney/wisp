@@ -1,0 +1,23 @@
+---
+import {SYNC_LIST_SHOWN} from 'astro:env/server';
+
+import {PLUS, inEuros} from '../prices';
+import {PlusButton} from './open-app';
+
+type Props = {bank: string; countries?: readonly string[]};
+const {bank, countries} = Astro.props;
+---
+
+<p>Use bank sync, or download a statement file from {bank}.</p>
+<h2>With bank sync</h2>
+<p>
+  Wisp reads new transactions from {bank} by itself. You approve it with your bank, and Wisp can
+  only read. Bank sync is part of Plus, for {inEuros(PLUS.month)} a month.{' '}
+  {!SYNC_LIST_SHOWN && 'Not every bank supports it.'}
+</p>
+{countries && (
+  <p>
+    Bank sync with {bank} works in {new Intl.ListFormat('en-GB').format(countries)}.
+  </p>
+)}
+<PlusButton source='guide' />

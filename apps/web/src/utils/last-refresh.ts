@@ -6,7 +6,7 @@ import type {
   QueryState,
 } from '@tanstack/react-query';
 
-import {HttpError} from '@/utils/api';
+import {HttpError} from '@/utils/request-errors';
 
 type LastRefresh = {readAt: number; hasFailed: boolean};
 type Known = LastRefresh & {storedAt: number};

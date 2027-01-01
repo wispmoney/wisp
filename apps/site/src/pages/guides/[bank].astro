@@ -1,0 +1,82 @@
+---
+import {type Bank, type BankExportPlace, FIND_EXPORT_STEPS, bankShortName} from '@wisp/contracts';
+import {SYNC_LIST_SHOWN} from 'astro:env/server';
+
+import {NumberedSteps} from '@/components/core/numbered-steps';
+
+import {countriesWithSync} from '../../banks/finder-banks';
+import {FINDER_BANKS} from '../../banks/finder-data';
+import {TESTED_BANKS, placeName} from '../../banks/guides';
+import {BackTo, OtherSite} from '../../components/guide-links';
+import {SignUpButton} from '../../components/open-app';
+import SyncSection from '../../components/sync-section.astro';
+import Reading from '../../layouts/reading.astro';
+
+export const getStaticPaths = () =>
+  TESTED_BANKS.map((bank) => ({params: {bank: bank.id}, props: {bank}}));
+
+const ROUTES: [BankExportPlace, string][] = [
+  ['website', 'On a computer'],
+  ['either', 'On a computer or in the app'],
+  ['unstated', 'Download the file'],
+  ['app', 'In the app'],
+];
+const FORMAT_NAMES: Partial<Record<Bank['formats'][number], string>> = {
+  abnAmroTxt: 'TXT',
+  camt053: 'CAMT.053',
+  mt940: 'MT940',
+  ofx: 'OFX',
+};
+
+const {bank} = Astro.props;
+const {file, address, unconfirmed} = bank.exportSteps;
+const known: Partial<Record<BankExportPlace, readonly string[]>> = unconfirmed
+  ? {unstated: [...FIND_EXPORT_STEPS, `Choose this file: ${file}.`]}
+  : bank.exportSteps;
+const name = bankShortName(bank);
+const place = placeName(bank.country);
+const heading = `Download a statement from ${name}`;
+const routes = ROUTES.flatMap(([route, title]) => {
+  const steps = known[route];
+  return steps ? [{route, title, steps}] : [];
+});
+const formats = bank.formats
+  .flatMap((format) => FORMAT_NAMES[format] ?? [])
+  .filter((format) => !file.includes(format));
+const inFinder = FINDER_BANKS.find(({guide, name}) => guide === bank.id && name === bank.name)!;
+const mayHaveSync = !SYNC_LIST_SHOWN || inFinder.listed !== undefined;
+---
+
+<Reading
+  title={bank.country === null ? heading : `${heading} · ${place}`}
+  description={`How to add ${name}${bank.country === null ? '' : ` in ${place}`} to Wisp${mayHaveSync ? ', with bank sync or' : ''} with a statement file. File to choose: ${file}.`}
+  heading={`Add ${name} to Wisp`}
+>
+  <BackTo slot='above' to='/guides' name='All banks' />
+  {mayHaveSync && <SyncSection bank={name} countries={countriesWithSync(inFinder)} />}
+  <h2>With a statement file</h2>
+  <p>
+    Adding files is free. File to choose: <strong class='font-semibold text-ink'>{file}</strong>
+  </p>
+  {unconfirmed && <p>These are general steps. The names in {name}'s menu may differ.</p>}
+  {routes.map(({route, title, steps}) => (
+    <section>
+      <h3>{title}</h3>
+      <div class='reading-own'>
+        <NumberedSteps look='reading' label={title} steps={steps} />
+      </div>
+      {address && route !== 'app' && <OtherSite to={address} name={`Open ${name}'s website`} />}
+    </section>
+  ))}
+  {formats.length > 0 && (
+    <p class='mt-6'>
+      Wisp also reads {new Intl.ListFormat('en-GB').format(formats)} files from {name}.
+    </p>
+  )}
+  <h3>Then in Wisp</h3>
+  <p>
+    Choose "Add a statement", find {name} and add the file. Check the accounts and amounts, then
+    import the transactions. Add a newer statement when you want the transactions since then.
+  </p>
+  <SignUpButton source='guide' />
+</Reading>

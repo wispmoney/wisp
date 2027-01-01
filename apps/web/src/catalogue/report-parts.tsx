@@ -19,10 +19,10 @@ import {DELTA} from '@/features/banking/components/spending-comparison';
 import {accountsLabel} from '@/features/banking/utils/filter-label';
 import type {ReportAccount} from '@/features/banking/utils/report-account';
 import type {ScopeNotes} from '@/features/banking/utils/scope-notes';
-import {HttpError} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {rangeLabel} from '@/utils/day-labels';
 import {centsMoney} from '@/utils/money';
+import {HttpError} from '@/utils/request-errors';
 
 import {Chapter, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
 

@@ -12,9 +12,10 @@ import {notice} from '@/components/core/notice';
 import {bankConnectionsQueryOptions} from '@/features/banking/api/use-get-all-bank-connections';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
-import {HttpError, errorCode} from '@/utils/api';
+import {errorCode} from '@/utils/api';
 import {momentLabel} from '@/utils/day-labels';
 import {offlineReason} from '@/utils/offline-reason';
+import {HttpError} from '@/utils/request-errors';
 
 import {useUndoJoin} from '../../api/use-undo-join';
 import {type JoinOffer, useJoinOffer} from '../../hooks/use-join-offer';

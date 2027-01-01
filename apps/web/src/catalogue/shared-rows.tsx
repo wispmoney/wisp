@@ -56,8 +56,8 @@ import {BandMessage} from '@/components/shared/band-message';
 import {SpendingRow} from '@/features/banking/components/spending-row';
 import {TagLabel} from '@/features/banking/components/tag-label';
 import {noDataYet} from '@/features/banking/utils/awaited-banks';
-import {HttpError, NetworkError} from '@/utils/api';
 import {cn} from '@/utils/cn';
+import {HttpError, NetworkError} from '@/utils/request-errors';
 
 import {Chapter, ForcedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
 

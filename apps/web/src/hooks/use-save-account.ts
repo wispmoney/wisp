@@ -2,7 +2,8 @@ import {type MutationScope, useMutation, useQueryClient} from '@tanstack/react-q
 import type {Account, AccountUpdateRequest} from '@wisp/contracts';
 
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
-import {type HttpError, api} from '@/utils/api';
+import {api} from '@/utils/api';
+import {type HttpError} from '@/utils/request-errors';
 import {useWritesTo} from '@/utils/unconfirmed-write';
 
 type SaveAccountOptions<Change> = {

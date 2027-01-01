@@ -16,7 +16,7 @@ import {
   refuseUnread,
   toBankImportError,
 } from '../../src/features/file-import/utils/refusal-copy';
-import {HttpError, NetworkError} from '../../src/utils/api';
+import {HttpError, NetworkError} from '../../src/utils/request-errors';
 
 const refusal = (fields: Partial<BankImportError>): BankImportError => ({
   statusCode: 422,

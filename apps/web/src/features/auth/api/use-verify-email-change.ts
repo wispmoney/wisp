@@ -3,7 +3,8 @@ import {AUTH_ERROR_COPY, type Account, type EmailChangeVerifyRequest} from '@wis
 
 import {notice} from '@/components/core/notice';
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
-import {HttpError, api, errorCode, wasToasted} from '@/utils/api';
+import {api, errorCode, wasToasted} from '@/utils/api';
+import {HttpError} from '@/utils/request-errors';
 
 const TOAST_ID = 'verify-email-change';
 

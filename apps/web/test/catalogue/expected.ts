@@ -3764,6 +3764,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   ],
   'Standalone search field': [
     {
+      sample: 'search-large',
+      part: 'label',
+      both: {height: 46, borderRadius: '16px'},
+      wide: {height: 54, borderRadius: '12px'},
+      ...paint('backgroundColor', PAPER),
+    },
+    {
       sample: 'search-none',
       part: 'label button',
       both: {width: 44, height: 44},
@@ -4199,6 +4206,17 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'numbered-steps', part: 'li:first-child > span', both: {width: 28, height: 28}},
     {sample: 'numbered-steps', part: 'li:last-child > span:last-child', both: {fontSize: 14.4}},
     {sample: 'numbered-steps-single', both: {height: 37.6}},
+    {
+      sample: 'numbered-steps-reading',
+      part: 'li:first-child > span',
+      both: {width: 36, height: 36},
+    },
+    {
+      sample: 'numbered-steps-reading',
+      part: 'li:last-child > span:last-child',
+      both: {fontSize: 15.36},
+      wide: {fontSize: 14.4},
+    },
     {sample: 'numbered-steps-bodies', part: 'h3', both: {fontSize: 14.4, fontFamily: GEIST}},
     {
       sample: 'step-hint',

@@ -3,7 +3,8 @@ import {useNavigate} from '@tanstack/react-router';
 import type {Account, LogInRequest} from '@wisp/contracts';
 
 import {signIn} from '@/query-client';
-import {HttpError, api} from '@/utils/api';
+import {api} from '@/utils/api';
+import {HttpError} from '@/utils/request-errors';
 import {returnAddressOf} from '@/utils/return-page';
 
 import {rememberSignUpPassword} from './open-sign-up';

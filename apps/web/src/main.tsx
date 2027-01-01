@@ -20,13 +20,14 @@ import './assets/fonts/fonts.css';
 import './index.css';
 import {connectPages, queryClient, signOutHere} from './query-client';
 import {router, shownAddress} from './router';
-import {HttpError, finishLogoutOnRestoredPage, leavePage} from './utils/api';
+import {finishLogoutOnRestoredPage, leavePage} from './utils/api';
 import {ignoreDoublePresses} from './utils/double-press';
 import {drawUnderAndroidGestureBar} from './utils/edge-to-edge';
 import {keepInstallPrompt} from './utils/installed-app';
 import {clearSavedCopies, createOfflinePersistence, hasSavedAccount} from './utils/offline-storage';
 import {rememberPagesBefore} from './utils/page-before';
 import {registerOfflineShellOnceLoaded} from './utils/register-offline-shell';
+import {HttpError} from './utils/request-errors';
 import {startFont, withinPageWait, withinTitleWait} from './utils/start-font';
 import './utils/zod-messages';
 

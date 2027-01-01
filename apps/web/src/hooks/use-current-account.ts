@@ -2,7 +2,8 @@ import {type QueryClient, useQuery} from '@tanstack/react-query';
 import type {Account} from '@wisp/contracts';
 
 import {notice} from '@/components/core/notice';
-import {HttpError, api} from '@/utils/api';
+import {api} from '@/utils/api';
+import {HttpError} from '@/utils/request-errors';
 import {loadedThisPage} from '@/utils/saved-data';
 import {reportSessionEnd} from '@/utils/session-end';
 

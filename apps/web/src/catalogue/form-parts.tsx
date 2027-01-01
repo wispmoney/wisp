@@ -35,9 +35,9 @@ import {Switch} from '@/components/core/switch';
 import {CountryFlag} from '@/features/banking/components/country-flag';
 import {BannerText} from '@/features/support/components/support-banner';
 import {useFailureReport} from '@/hooks/use-failure-report';
-import {HttpError, NetworkError} from '@/utils/api';
 import {currencyOptions} from '@/utils/currency-options';
 import {offlineReason} from '@/utils/offline-reason';
+import {HttpError, NetworkError} from '@/utils/request-errors';
 
 import {Chapter, ForcedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
 

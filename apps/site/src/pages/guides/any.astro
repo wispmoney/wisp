@@ -1,0 +1,11 @@
+---
+import {SYNC_LIST_SHOWN} from 'astro:env/server';
+
+import AnyBank from '../../components/any-bank.astro';
+---
+
+<AnyBank
+  title='Add any bank to Wisp'
+  description='How to get a statement file from any bank, and which files Wisp reads.'
+  hasSync={!SYNC_LIST_SHOWN}
+/>

@@ -1,0 +1,43 @@
+---
+import {bankShortName} from '@wisp/contracts';
+import {SYNC_LIST_SHOWN} from 'astro:env/server';
+
+import {FINDER_BANKS, FINDER_COUNTRIES} from '../../banks/finder-data';
+import {PLACES, placeName, testedIn} from '../../banks/guides';
+import type {BankFinderProps} from '../../components/bank-finder';
+import {finderHtml} from '../../components/finder-in-page';
+import {ReadMore} from '../../components/text-links';
+import Reading from '../../layouts/reading.astro';
+
+const props: BankFinderProps = {
+  tested: PLACES.map((place) => ({
+    place: placeName(place),
+    banks: testedIn(place).flatMap((tested) => {
+      const bank = FINDER_BANKS.find(({guide}) => guide === tested.id);
+      return bank ? {shortName: bankShortName(tested), bank} : [];
+    }),
+  })),
+  countries: FINDER_COUNTRIES,
+  showsSync: SYNC_LIST_SHOWN,
+};
+---
+
+<Reading
+  title='Find your bank'
+  description='See how to add your bank to Wisp, with bank sync or with statement files.'
+>
+  <p>Add your bank with bank sync or with statement files. Find yours to see how.</p>
+  <div data-finder={JSON.stringify(props)} set:html={finderHtml(props)} />
+  <div class='site-unlisted'>
+    <h2>Your bank isn't listed?</h2>
+    <p>
+      You can still add it with statement files. Wisp reads CSV, Excel, CAMT.053, MT940 and OFX
+      files from any bank, in any country.
+    </p>
+    <ReadMore href='/guides/any' name='How to get a file from any bank' />
+  </div>
+</Reading>
+
+<script>
+  import '../../components/start-finder';
+</script>

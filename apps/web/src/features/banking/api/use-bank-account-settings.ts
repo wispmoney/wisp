@@ -11,7 +11,8 @@ import type {
   UpdateBankAccountRequest,
 } from '@wisp/contracts';
 
-import {HttpError, api} from '@/utils/api';
+import {api} from '@/utils/api';
+import {HttpError} from '@/utils/request-errors';
 
 import {invalidateAfterImportChange} from './invalidate-after-import-change';
 import {storeBankAccount} from './use-get-all-bank-connections';

@@ -17,7 +17,8 @@ import type {
 } from '@wisp/contracts';
 
 import {SUPPORT_BANNER_QUERY_KEY} from '@/features/support/api/use-support-banner';
-import {HttpError, api} from '@/utils/api';
+import {api} from '@/utils/api';
+import {HttpError} from '@/utils/request-errors';
 
 import {operatorQuery, operatorQueryKey} from './use-operator-stats';
 

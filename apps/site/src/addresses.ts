@@ -32,4 +32,6 @@ export const CHANGELOG: SiteLink = {name: 'Changelog', href: '/changelog'};
 export const SECURITY: SiteLink = {name: 'Security', href: '/security'};
 export const SUPPORT: SiteLink = {name: SUPPORT_EMAIL, href: `mailto:${SUPPORT_EMAIL}`};
 
-export const HEADER_LINKS = [HELP];
+export const BANK_GUIDES: SiteLink = {name: 'Banks', href: '/guides'};
+
+export const HEADER_LINKS = [BANK_GUIDES, HELP];
