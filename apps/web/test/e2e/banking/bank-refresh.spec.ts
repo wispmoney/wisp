@@ -203,6 +203,46 @@ test.describe('refreshing banks while the app is used', () => {
     expect(requests).toEqual([removing.connectionId, added.connectionId]);
   });
 
+  test('a bank deleted while another refreshes is passed over, and the remaining bank is asked once the new list arrives', async ({
+    page,
+    bankData,
+  }) => {
+    const remaining = await connect(bankData, 'Example Third Bank', 'Example Joint');
+    await connect(bankData);
+    const refreshing = await connect(bankData, 'Example Second Bank', 'Example Savings');
+    const requests: string[] = [];
+    await page.emulateMedia({reducedMotion: 'reduce'});
+    await bankSync(page, '**/bank-connections/*/refresh', async (route) => {
+      requests.push(refreshedConnection(route));
+      await fulfillJson<BankSyncRun>(route, REFRESH_RESULT);
+    });
+    const refreshUrl = `${API_URL}/bank-connections/${refreshing.connectionId}/refresh`;
+    const releaseRefresh = await holdRequests(page, refreshUrl, {method: 'POST'});
+    await page.goto('/accounts');
+    await expect.poll(() => releaseRefresh.held).toHaveLength(1);
+
+    const accounts = accountsPage(page);
+    const dialog = page.getByRole('alertdialog').filter({hasText: 'Delete everything'});
+    await accounts.account(ACCOUNT).click();
+    await accounts.removeBank(BANK).click();
+    await chooseDeleteEverything(dialog);
+    const releaseList = await holdRequests(page, `${API_URL}/bank-connections`, {method: 'GET'});
+    try {
+      await dialog.getByRole('button', {name: 'Delete everything', exact: true}).click();
+      await expect(page.getByText('Bank connection deleted', {exact: true})).toBeVisible();
+      await expect.poll(() => releaseList.held).not.toHaveLength(0);
+      const refreshed = page.waitForResponse(refreshUrl);
+      releaseRefresh();
+      await (await refreshed).finished();
+      await nextFrames(page);
+    } finally {
+      releaseRefresh();
+      releaseList();
+    }
+    await expect.poll(() => requests).toContain(remaining.connectionId);
+    expect(requests).toEqual([refreshing.connectionId, remaining.connectionId]);
+  });
+
   test('cancels foreground refresh at logout intent and discards its late response body', async ({
     page,
     bankData,
