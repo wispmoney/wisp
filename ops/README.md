@@ -71,7 +71,7 @@ The database is not rolled back, so nothing people saved is lost. But the older 
 
    A deploy run that had already started goes on, and could deploy `:release` again after step 4. Repeat the second command until neither line says `activating`.
 
-4. Deploy the pair you picked, each app with its own full commit id. An app you leave out gets `:release`.
+4. Deploy the pair you picked, each app with its own full commit id. An app you leave out gets `:release`. Production refuses `pr-` tags.
 
    ```bash
    /usr/local/lib/wisp-deploy/deploy.sh production --api sha-<API commit> --web sha-<web commit>
@@ -229,11 +229,11 @@ Redis's default user has no password and full rights; the API uses it from the `
 
 ## Staging
 
-An isolated rootless Docker daemon (`wisp-staging-docker.service`) runs a separate copy of the stack on `http://127.0.0.1:8119/` and, through its own Tailscale sidecar, at `https://wisp-staging.<tailnet>.ts.net/` for testing on mobile devices. Deploy any API, web and site images together; an omitted one stays:
+An isolated rootless Docker daemon (`wisp-staging-docker.service`) runs a separate copy of the stack on `http://127.0.0.1:8119/` and, through its own Tailscale sidecar, at `https://wisp-staging.<tailnet>.ts.net/` for testing on mobile devices. Deploy a PR:
 
 ```bash
-ops/install.sh staging                         # after changing ops/
-wisp-deploy staging --api pr-115 --web main
+ops/install.sh staging        # after changing ops/
+wisp-deploy staging pr-115
 ```
 
 A successful deploy refreshes the staging database from production data, so staging stays on loopback and the tailnet: no Funnel, port forward or other route. See [`staging/README.md`](staging/README.md).

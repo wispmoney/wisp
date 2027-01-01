@@ -1,6 +1,6 @@
 # Staging
 
-Staging is a separate copy of Wisp on its own machine, apart from the production server, deployed with `wisp-deploy staging --api <tag> --web <tag>` (see [`../README.md`](../README.md)).
+Staging is a separate copy of Wisp on its own machine, apart from the production server, deployed with `wisp-deploy staging pr-<n>` (see [`../README.md`](../README.md)).
 
 ## Layout
 
@@ -26,11 +26,11 @@ Run these steps on a new machine as the staging user, from the repository root. 
    - In `staging.env`, replace every placeholder and delete the `WISP_API_IMAGE` and `WISP_WEB_IMAGE` lines. Without them `wisp-deploy` starts the whole stack for the first time and writes them itself. Until it has, every other Compose command on the staging project fails.
    - The service runs `~/bin/dockerd-rootless.sh`, so install Docker's rootless files in `~/bin` first. It is a user service: it starts when the staging user logs in, or at boot after `loginctl enable-linger`.
 
-2. Install the deploy tooling and run the first deploy. It must name both apps, and it leaves the database without production data:
+2. Install the deploy tooling and run the first deploy. It leaves the database without production data:
 
    ```bash
    ops/install.sh staging
-   ~/.local/bin/wisp-deploy staging --api main --web main
+   ~/.local/bin/wisp-deploy staging main
    ```
 
 3. Log in the tailnet device (Tailnet device).
@@ -38,14 +38,16 @@ Run these steps on a new machine as the staging user, from the repository root. 
 
 ## Deploying
 
-- `wisp-deploy staging --api <tag> --web <tag>` exits 0 when the stack is healthy, 1 when the deploy failed, and 75 when another deploy holds the lock. Deploy a PR with `--api pr-<n> --web pr-<n>`: each is the PR's newest image of that app, so a web-only head keeps the PR's last API image. A `sha-` tag takes the full commit id and exists only where that app was rebuilt.
+- `wisp-deploy staging pr-<n>` deploys the PR's newest image of the API, the web app and the site, so a web-only head keeps the PR's last API image. An app the PR never built gets `main`; a PR without any image stops the deploy. `wisp-deploy staging main` puts all three back.
+- `--api <tag>`, `--web <tag>` and `--site <tag>` mix versions instead; an app you leave out stays as it is. A `sha-` tag takes the full commit id and exists only where that app was rebuilt.
+- Exit codes: 0 when the stack is healthy, 1 when the deploy failed, and 75 when another deploy holds the lock.
 - `wisp-deploy` and the refresh script run from the installed copy, not the checkout. `ops/install.sh staging` installs whatever the checkout's `HEAD` is (production's install refuses anything but the fetched main) and records that commit in `$HOME/.local/lib/wisp-deploy/VERSION`. Compare it with the fetched main before deploying, and reinstall from a main checkout when `ops/` has moved; an older installed copy lacks the fixes merged since.
 - The API container gets only the variables listed under its `environment:` in `ops/staging/docker-compose.yml`; there is no `env_file`. A new API setting reaches staging only through a line there.
 - What is deployed: the containers' `org.opencontainers.image.revision` labels (the deploy log prints them) and `http://127.0.0.1:8119/api/health`. The staging API is limited to one CPU.
 
 ## Public site
 
-`wisp-deploy staging --site <tag>` deploys the site alone or beside the apps, and doesn't refresh the database. Until its first deploy staging runs no site, and every other command works without one. An unhealthy site goes back to its previous image.
+`wisp-deploy staging --site <tag>` deploys the site alone and doesn't refresh the database. Until its first deploy staging runs no site. An unhealthy site goes back to its previous image.
 
 A machine whose tailnet device was started before the site existed needs the new port once, because the sidecar keeps the serve file it started with:
 
