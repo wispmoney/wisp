@@ -20,10 +20,6 @@ const {title} = DEMO_ERROR_COPY.needs_real_account;
 const IN_DEMO: [string, (page: Page) => Promise<void>][] = [
   ['/', (page) => expect(page.getByRole('heading', {name: 'Latest transactions'})).toBeVisible()],
   ['/settings/login', (page) => expect(page.getByText('This device')).toBeVisible()],
-  [
-    '/settings/login?form=change-email',
-    (page) => expect(page.getByRole('dialog').getByText(title)).toBeVisible(),
-  ],
   ['/settings/preferences', (page) => expect(page.getByText(title)).toBeVisible()],
   ['/settings/notifications', (page) => expect(page.getByText(title)).toBeVisible()],
   ['/add-data?step=find', (page) => expect(addDataPage(page).heading(title)).toBeVisible()],
@@ -65,12 +61,14 @@ for (const {width, theme} of [
         await page.goto(path);
         await showing(page);
         await expectLoaded(page);
-        if (!path.includes('form=')) {
-          await expect(demoLine(page)).toBeVisible();
-          expect(await isUncovered(signUpFree(page).first()), path).toBe(true);
-        }
+        await expect(demoLine(page)).toBeVisible();
+        expect(await isUncovered(signUpFree(page).first()), path).toBe(true);
         await check();
       }
+      await page.goto('/settings/login?form=change-email');
+      await expect(page.getByRole('dialog').getByText(title)).toBeVisible();
+      await expectLoaded(page);
+      await check();
     });
 
     test('the question to someone logged in fits, also with 150% text', async ({

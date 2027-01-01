@@ -10,7 +10,7 @@ export const DemoLine = ({place}: Pick<ComponentProps<typeof StateLine>, 'place'
     place={place}
     parts={['made-up data']}
     action={
-      <InlineLink to='/signup' search={demoSource()} className='py-1.5'>
+      <InlineLink to='/signup' search={demoSource()} isAlone>
         Sign up free
       </InlineLink>
     }

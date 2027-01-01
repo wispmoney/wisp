@@ -454,6 +454,7 @@ test('the source tag and the referring site reach the sign-up page from any page
 
 test('Try the demo opens the app with the source tag and says the visitor comes from this site', async ({
   page,
+  baseURL,
 }, {project}) => {
   test.skip(project.name !== 'open', 'a closed sign-up has no demo');
   await countVisits(page);
@@ -462,7 +463,7 @@ test('Try the demo opens the app with the source tag and says the visitor comes 
   await page.getByRole('main').getByRole('link', {name: 'Try the demo'}).click();
   const demo = await opened;
   expect(demo.url()).toBe(`${APP}/demo?ref=example-newsletter&referrer=news.example.com`);
-  expect(demo.headers().referer).toBe(new URL('/', page.url()).href);
+  expect(demo.headers().referer).toBe(`${baseURL}/`);
 });
 
 test('robots, the sitemap, the security contact and the licences are served', async ({request}) => {
