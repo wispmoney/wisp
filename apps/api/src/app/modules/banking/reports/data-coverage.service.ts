@@ -55,15 +55,7 @@ export class DataCoverageService {
 		return {from, to: asOf, lastCoveredDay: newest(accounts.map((account) => account.coveredThrough)), accounts};
 	}
 
-	async findCoveredDays(owner: CoverageOwner, asOf: string): Promise<DateRange[]> {
-		return (await this.findCovered(owner, asOf)).days;
-	}
-
-	async findCovered(
-		owner: CoverageOwner,
-		asOf: string,
-		manager: EntityManager = this.dataSource.manager,
-	): Promise<CoveredDays> {
+	async findCovered(owner: CoverageOwner, asOf: string, manager: EntityManager): Promise<CoveredDays> {
 		const accounts = await this.findAccountCoverage(owner, asOf, manager);
 		return {
 			days: mergeRanges(

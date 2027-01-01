@@ -1,13 +1,12 @@
 import {Injectable} from '@nestjs/common';
-import {InjectRepository} from '@nestjs/typeorm';
 import type {
 	PeriodScopable,
 	RecurringChange,
 	RecurringChanges,
 	RecurringChangesQuery,
 	RecurringSeriesLine,
+	ReportScopeQuery,
 } from '@wisp/contracts';
-import {Repository} from 'typeorm';
 
 import {invalidRequest} from '@core/errors/wisp.error';
 import {Account} from '@modules/account/account.entity';
@@ -15,17 +14,16 @@ import {Account} from '@modules/account/account.entity';
 import {BankTransaction} from '../bank-transaction.entity';
 import {monthStart} from '../reports/calendar';
 import {type CoveredDays, DataCoverageService} from '../reports/data-coverage.service';
+import type {OneReading} from '../reports/one-reading';
 import {type ReportOwner, ReportScopeService, reportCalendar, reportPeriod} from '../reports/report-scope.service';
 import {createOwnerScopedQuery} from '../transactions/bank-transaction-filters';
 import {priceChangeIn} from './recurring-changes';
 import {type DetectedRecurringSeries, earlierPaymentDay} from './recurring-series-detection';
-import {RecurringSeriesService, countedBy} from './recurring-series.service';
+import {type LatestDetection, RecurringSeriesService, countedBy} from './recurring-series.service';
 
 @Injectable()
 export class RecurringChangesService {
 	constructor(
-		@InjectRepository(BankTransaction)
-		private readonly bankTransactionRepository: Repository<BankTransaction>,
 		private readonly recurringSeriesService: RecurringSeriesService,
 		private readonly dataCoverageService: DataCoverageService,
 		private readonly reportScopeService: ReportScopeService,
@@ -35,16 +33,25 @@ export class RecurringChangesService {
 		owner: ReportOwner,
 		{month, asOf, scope}: PeriodScopable<RecurringChangesQuery, 'month'>,
 	): Promise<RecurringChanges> {
-		const {id: accountId} = owner;
 		const calendar = reportCalendar(owner, scope);
 		const {start, end} = reportPeriod(scope, calendar, asOf, month ? monthStart(month, calendar) : asOf);
 		if (start > asOf) throw invalidRequest([{field: 'month', rule: "The month can't start after the given date."}]);
-		const [report, covered] = await Promise.all([
-			this.reportScopeService.scoped(owner, scope, asOf),
-			this.dataCoverageService.findCovered(owner, asOf),
-		]);
+		return this.recurringSeriesService.withLatestDetection(owner.id, (reading, latest) =>
+			this.readChanges(owner, {start, end, asOf, scope}, reading, latest),
+		);
+	}
+
+	private async readChanges(
+		owner: ReportOwner,
+		{start, end, asOf, scope}: {start: string; end: string; asOf: string; scope?: ReportScopeQuery},
+		reading: OneReading,
+		latest: LatestDetection,
+	): Promise<RecurringChanges> {
+		const {id: accountId} = owner;
+		const report = await this.reportScopeService.scoped(owner, scope, asOf, reading);
+		const covered = await this.dataCoverageService.findCovered(owner, asOf, reading);
 		const counted = countedBy(report, asOf);
-		const {shownInAccounts} = await this.recurringSeriesService.findBills(accountId, counted);
+		const {shownInAccounts} = await this.recurringSeriesService.findBills(accountId, counted, reading, latest);
 		const inPeriod = (date: string) => start <= date && date <= end;
 		const changed = shownInAccounts.flatMap((entry) => {
 			const change = priceChangeIn(entry.priceHistory ?? [], inPeriod);
@@ -54,11 +61,13 @@ export class RecurringChangesService {
 			accountId,
 			shownInAccounts.filter(({firstDate}) => inPeriod(firstDate)),
 			covered,
+			reading,
 		);
-		const logos = await this.recurringSeriesService.latestPaymentLogos(accountId, [
-			...changed.map(({entry}) => entry),
-			...added,
-		]);
+		const logos = await this.recurringSeriesService.latestPaymentLogos(
+			accountId,
+			[...changed.map(({entry}) => entry), ...added],
+			reading,
+		);
 		return {
 			month: start.slice(0, 7),
 			changes: [
@@ -82,9 +91,10 @@ export class RecurringChangesService {
 		accountId: Account['id'],
 		series: DetectedRecurringSeries[],
 		covered: CoveredDays,
+		reading: OneReading,
 	): Promise<DetectedRecurringSeries[]> {
 		if (series.length === 0) return [];
-		const rows = await createOwnerScopedQuery(this.bankTransactionRepository, accountId)
+		const rows = await createOwnerScopedQuery(reading.getRepository(BankTransaction), accountId)
 			.select('"transaction"."id"', 'id')
 			.addSelect('"transaction"."bankAccountId"', 'bankAccountId')
 			.andWhere('transaction.id = ANY(:ids)', {ids: series.map(({transactionIds}) => transactionIds[0])})

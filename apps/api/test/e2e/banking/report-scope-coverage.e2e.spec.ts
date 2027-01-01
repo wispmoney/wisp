@@ -7,12 +7,14 @@ import type {
 	ScopedPeriodSpending,
 	ScopedSpendingPace,
 	TestBankAccountInput,
+	TestBankTransactionInput,
 } from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 import {DataSource} from 'typeorm';
+import type {PostgresDriver} from 'typeorm/driver/postgres/PostgresDriver';
 
 import {getApp} from '../../setup/e2e.setup';
-import {HOLDER, TO_OWN_ACCOUNT, bankRow, createOwnerReportingIn} from '../../utils/bank-rows';
+import {HOLDER, TO_OWN_ACCOUNT, bankRow, createOwnerReportingIn, named} from '../../utils/bank-rows';
 import {listenOnLoopback} from '../../utils/http-server';
 import {md5} from '../../utils/md5';
 import {deleteStoredRow} from '../../utils/named-rows';
@@ -23,9 +25,15 @@ import {
 	CASH_FLOW,
 	LIST,
 	NO_TOTALS,
+	ONE_OFFS,
 	PACE,
 	PERIOD_SPENDING,
+	RANKING,
+	RECURRING,
+	SCOPED_READS,
+	STANDS_OUT,
 	SUMMARY,
+	TAG_SPENDING,
 	cents,
 	euros,
 	reportReader,
@@ -326,6 +334,126 @@ describe('Report scope over partly covered months', () => {
 			expect(after).toHaveBeenCalledTimes(1);
 		});
 	});
+
+	describe('when a bank is removed during the request', () => {
+		const PERIOD = {interval: 'month', period: '2026-10-01', asOf: AS_OF};
+		const CHART = {interval: 'month', from: '2026-08-01', to: AS_OF, asOf: AS_OF};
+		const tagged: Partial<TestBankTransactionInput> = {...MARKET, tags: [{name: 'Trip', color: 'blue'}]};
+		const oneMonthEach: TestBankAccountInput[] = [
+			{transactionsFetchedThrough: AS_OF, transactions: [bankRow('2026-08-01', '-10.00', tagged)]},
+			{
+				transactionsFetchedThrough: AS_OF,
+				transactions: [bankRow('2026-09-01', '-6.00', tagged), bankRow('2026-10-02', '-1.00', tagged)],
+			},
+		];
+		const threeDearMonths: TestBankAccountInput[] = [
+			{
+				transactionsFetchedThrough: AS_OF,
+				transactions: ['06', '07', '08'].map((month) =>
+					bankRow(`2026-${month}-01`, '-100.00', {description: `Example Shop ${month}`}),
+				),
+			},
+			{
+				transactionsFetchedThrough: AS_OF,
+				transactions: [
+					bankRow('2026-09-01', '-10.00', {description: 'Example Bakery'}),
+					bankRow('2026-10-05', '-20.00', {description: 'Example Books'}),
+				],
+			},
+		];
+		const oneBankBehind: TestBankAccountInput[] = [
+			{transactionsFetchedThrough: '2026-10-10', transactions: [bankRow('2026-10-03', '-50.00')]},
+			{
+				transactionsFetchedThrough: AS_OF,
+				transactions: [bankRow('2026-10-05', '-6.00'), bankRow('2026-10-15', '-7.00')],
+			},
+		];
+		const dearerSince = (day: string, name: string, before: string, now: string) =>
+			['04', '05', '06', '07', '08', '09', '10'].map((month) =>
+				bankRow(`2026-${month}-${day}`, month === '10' ? now : before, {
+					...named(name),
+					category: 'ENTERTAINMENT',
+				}),
+			);
+		const aBillEach: TestBankAccountInput[] = [
+			{
+				transactionsFetchedThrough: '2026-10-10',
+				transactions: dearerSince('01', 'Example Video', '-10.00', '-12.00'),
+			},
+			{transactionsFetchedThrough: AS_OF, transactions: dearerSince('15', 'Example Music', '-20.00', '-24.00')},
+		];
+
+		const removeDuring = async (path: string, query: object, accounts: TestBankAccountInput[], sqlPart: string) => {
+			await listenOnLoopback();
+			const {agent: person, bankData} = await createOwnerReportingIn(
+				'EUR',
+				accounts.map((account) => ({accounts: [account]})),
+			);
+			const read = () => get<object>(path, {...query, ...scopeTo()}, person);
+			const before = await read();
+			const remove = jest.fn(async () => {
+				await person
+					.delete(`/bank-connections/${bankData[0].connectionId}`)
+					.send({confirmation: 'DELETE'})
+					.expect(204);
+			});
+			aroundQuery(sqlPart, {after: remove});
+			const during = await read();
+			expect(remove).toHaveBeenCalledTimes(1);
+			const after = await read();
+			expect(after).not.toEqual(before);
+			return {before, during, after};
+		};
+
+		it.each<[path: string, query: object, accounts: TestBankAccountInput[]]>([
+			[PERIOD_SPENDING, PERIOD, oneMonthEach],
+			[RANKING, PERIOD, oneMonthEach],
+			[TAG_SPENDING, PERIOD, oneMonthEach],
+			[CASH_FLOW, CHART, oneMonthEach],
+			[BREAKDOWN, {...CHART, by: 'category'}, oneMonthEach],
+			[STANDS_OUT, {asOf: AS_OF}, threeDearMonths],
+			[ONE_OFFS, PERIOD, oneBankBehind],
+			[RECURRING, {asOf: AS_OF}, aBillEach],
+			[`${RECURRING}/summary`, {asOf: AS_OF}, aBillEach],
+			[`${RECURRING}/changes`, {month: '2026-10', asOf: AS_OF}, aBillEach],
+			[`${RECURRING}/expected`, {asOf: AS_OF, from: AS_OF, to: '2026-11-30'}, aBillEach],
+		])('answers %s as before the removal when it read the covered days first', async (path, query, accounts) => {
+			const {before, during} = await removeDuring(path, query, accounts, '"fetchedThrough"');
+			expect(during).toEqual(before);
+		});
+
+		it.each<[path: string, query: object, accounts: TestBankAccountInput[]]>([
+			[STANDS_OUT, {asOf: AS_OF}, threeDearMonths],
+			[ONE_OFFS, PERIOD, oneBankBehind],
+			[RECURRING, {asOf: AS_OF}, aBillEach],
+			[`${RECURRING}/changes`, {month: '2026-10', asOf: AS_OF}, aBillEach],
+		])(
+			'answers %s as after the removal when it only knew the recurring payments',
+			async (path, query, accounts) => {
+				const {during, after} = await removeDuring(path, query, accounts, '"storedInputVersion"');
+				expect(during).toEqual(after);
+			},
+		);
+	});
+
+	it('answers every report with a single database connection free', async () => {
+		const {person} = await createReportAccounts({
+			transactionsFetchedThrough: AS_OF,
+			transactions: [
+				bankRow('2026-09-01', '-6.00', MARKET),
+				bankRow('2026-10-02', '-90.00', {...MARKET, tags: [{name: 'Trip', color: 'blue'}]}),
+			],
+		});
+		const dataSource = getApp().get(DataSource);
+		const {max} = (dataSource.driver as PostgresDriver).master.options;
+		const held = Array.from({length: max - 1}, () => dataSource.createQueryRunner());
+		try {
+			for (const runner of held) await runner.connect();
+			for (const [, url] of SCOPED_READS) await person.get(url).query(scopeTo()).timeout(10_000).expect(200);
+		} finally {
+			for (const runner of held) await runner.release();
+		}
+	}, 120_000);
 
 	it('totals a merchant’s history from one reading when its only payment in a period is deleted during the request', async () => {
 		const {

@@ -22,6 +22,7 @@ import {bankAccountNotFound, reportError} from '../errors/banking.error';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {CALENDAR_MONTHS, type Calendar, type PeriodGrid, calendarGrid, periodEndIn, periodGrid} from './calendar';
 import {type CoverageOwner, type CoveredDays, DataCoverageService} from './data-coverage.service';
+import type {OneReading} from './one-reading';
 import {
 	type AccountCoverage,
 	type ComparedStarts,
@@ -126,6 +127,7 @@ export class ReportScopeService {
 	async askedPeriod(
 		owner: ReportOwner,
 		{scope, asOf, ...own}: PeriodScopable<ReportPeriodQuery & {asOf: string}, PeriodKeys>,
+		reading: OneReading,
 		futureRule = PERIOD_IN_FUTURE,
 	): Promise<AskedPeriod> {
 		const inScope = scopePeriod(scope);
@@ -134,8 +136,9 @@ export class ReportScopeService {
 		const start = grid.startOf(asked.period);
 		if (start > asOf) throw invalidRequest([{field: inScope ? 'scope.period' : 'period', rule: futureRule}]);
 		const period = {start, end: periodEndIn(grid, start)};
-		const report = await this.scoped(owner, scope, asOf);
-		const findStored = (periods: readonly DateRange[]) => this.findStoredPeriods(owner.id, report, periods);
+		const report = await this.scoped(owner, scope, asOf, reading);
+		const findStored = (periods: readonly DateRange[]) =>
+			this.findStoredPeriods(owner.id, report, periods, reading);
 		return {
 			interval: grid.interval,
 			...period,
@@ -148,11 +151,7 @@ export class ReportScopeService {
 		};
 	}
 
-	async allShown(
-		owner: CoverageOwner,
-		asOf: string,
-		manager: EntityManager = this.dataSource.manager,
-	): Promise<ScopedReport> {
+	async allShown(owner: CoverageOwner, asOf: string, manager: EntityManager): Promise<ScopedReport> {
 		return commonDayReport(await this.shownAccounts(owner, asOf, manager), asOf, CALENDAR_MONTHS);
 	}
 
@@ -160,7 +159,7 @@ export class ReportScopeService {
 		owner: ReportOwner,
 		scope: ReportScopeQuery | undefined,
 		asOf: string,
-		manager: EntityManager = this.dataSource.manager,
+		manager: EntityManager,
 	): Promise<ScopedReport> {
 		if (!scope) return this.allShown(owner, asOf, manager);
 		const shown = await this.shownAccounts(owner, asOf, manager);
@@ -184,7 +183,7 @@ export class ReportScopeService {
 
 	async balances(owner: ReportOwner, scope: ReportScopeQuery | undefined, asOf: string): Promise<ScopedReport> {
 		const [named, ...others] = new Set(scope?.bankAccountIds?.map((id) => id.toLowerCase()));
-		if (!named || others.length > 0) return this.scoped(owner, scope, asOf);
+		if (!named || others.length > 0) return this.scoped(owner, scope, asOf, this.dataSource.manager);
 		const account = await this.dataCoverageService.findNamedAccount(owner, named, asOf);
 		if (!account) throw bankAccountNotFound();
 		return commonDayReport([account], asOf, reportCalendar(owner, scope));
@@ -200,10 +199,10 @@ export class ReportScopeService {
 		report: Report,
 		grid: PeriodGrid,
 		start: string,
-		manager?: EntityManager,
+		reading: OneReading,
 	): Promise<string[]> {
 		return usualPeriodStarts(report, grid, start, (periods) =>
-			this.findStoredPeriods(accountId, report, periods, manager),
+			this.findStoredPeriods(accountId, report, periods, reading),
 		);
 	}
 
@@ -212,10 +211,10 @@ export class ReportScopeService {
 		report: Report,
 		grid: PeriodGrid,
 		start: string,
-		manager: EntityManager,
+		reading: OneReading,
 	): Promise<ComparedStarts> {
 		return comparedPeriodStarts(report, grid, start, (periods) =>
-			this.findStoredPeriods(accountId, report, periods, manager),
+			this.findStoredPeriods(accountId, report, periods, reading),
 		);
 	}
 
@@ -223,10 +222,10 @@ export class ReportScopeService {
 		accountId: string,
 		report: Pick<Report, 'bankAccountIds'>,
 		periods: readonly DateRange[],
-		manager: EntityManager = this.dataSource.manager,
+		reading: OneReading,
 	): Promise<Set<string>> {
 		const {rows} = await rawQuery<{from: string}>(
-			manager,
+			reading,
 			`SELECT to_char(period."from", 'YYYY-MM-DD') AS "from" FROM unnest($3::date[], $4::date[]) period("from", "to")
 			WHERE EXISTS (
 				SELECT 1 FROM "bank_transactions" "transaction"
