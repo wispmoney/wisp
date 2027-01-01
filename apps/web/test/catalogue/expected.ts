@@ -2420,21 +2420,6 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paints(paint('backgroundColor', SURFACE), paint('color', INK)),
     },
     {
-      sample: 'select-field-bar',
-      part: 'button',
-      both: {height: 46},
-      wide: {height: 54, borderRadius: '12px'},
-      ...paint('backgroundColor', SURFACE),
-    },
-    {sample: 'select-field-bar', part: 'button > :first-child', both: {width: 28, height: 21}},
-    {
-      sample: 'select-bar-waiting',
-      part: ':scope > div',
-      both: {height: 46, fontFamily: GEIST},
-      wide: {height: 54, borderRadius: '12px'},
-      ...paint('backgroundColor', SURFACE),
-    },
-    {
       sample: 'select-field-icon',
       part: 'button > .icon-line:first-child > svg',
       both: {width: 18, height: 18},

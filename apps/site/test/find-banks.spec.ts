@@ -35,13 +35,11 @@ const BANKS: FinderBank[] = [
 ];
 const WITH_BANKS = new Set(['NL', 'DE', 'SE', 'FR', 'PL', 'AT', 'DK', 'PT']);
 const ready = toFind(BANKS, knownCountries(WITH_BANKS));
-const found = (query: string, country: string | null = null) =>
-  findBanks(ready, {query, country}).map(({bank}) => `${bank.name} ${bank.country ?? '-'}`);
-const isListed = (query: string, country: string | null = null) =>
-  findBanks(ready, {query, country})[0]?.isListed;
-const answered = (query: string, country: string | null = null) =>
-  countryWithoutBanks(ready, {query, country})?.name;
-const close = (query: string, country: string | null = null) => closeNames(ready, {query, country});
+const found = (query: string) =>
+  findBanks(ready, query).map(({bank}) => `${bank.name} ${bank.country ?? '-'}`);
+const isListed = (query: string) => findBanks(ready, query)[0]?.isListed;
+const answered = (query: string) => countryWithoutBanks(ready, query)?.name;
+const close = (query: string) => closeNames(ready, query);
 
 test('every typed word starts a word of the name, another name or the country', () => {
   expect(found('ing')).toEqual(['ING DE', 'ING NL', 'ING Bank Śląski PL']);
@@ -77,16 +75,14 @@ test('a country is found by its names and its code, and a code means no other co
   expect(found('se')[0]).toBe('Nordea SE');
   expect(found('Denmark')).toEqual(['Mockvig Bank DK', 'Revolut -']);
   expect(found('de')).not.toContain('Mockvig Bank DK');
-  expect(found('', 'FR')).toEqual(['La Banque Postale FR', 'Revolut -', 'Crédit Exemple FR']);
-  for (const [query, country, expected] of [
-    ['revolut', null, true],
-    ['revolut se', null, true],
-    ['revolut sweden', null, true],
-    ['revolut de', null, false],
-    ['revolut', 'DE', false],
-    ['revolut switzerland', null, false],
+  for (const [query, expected] of [
+    ['revolut', true],
+    ['revolut se', true],
+    ['revolut sweden', true],
+    ['revolut de', false],
+    ['revolut switzerland', false],
   ] as const)
-    expect(isListed(query, country), `${query} ${country}`).toBe(expected);
+    expect(isListed(query), query).toBe(expected);
   expect(found('revolut sweden germany')).toEqual([]);
 });
 
@@ -98,9 +94,6 @@ test('a country without banks has its own answer, by any of its names or its cod
   expect(answered('Example Trust Switzerland')).toBe('Switzerland');
   expect(answered('uk')).toBe('United Kingdom');
   expect(answered('united states')).toBe('United States');
-  expect(answered('', 'CH')).toBe('Switzerland');
-  expect(answered('example', 'CH')).toBe('Switzerland');
-  expect(found('', 'CH')).toEqual([]);
   for (const [query, name] of [
     ['Uruguay', 'Uruguay'],
     ["cote d'ivoire", "Côte d'Ivoire"],
@@ -118,34 +111,30 @@ test('a country without banks has its own answer, by any of its names or its cod
 });
 
 test('a bank stays found while its name is typed, also where the letters are a country code', () => {
-  for (const country of [null, 'NL', 'DE'])
-    for (const query of ['r', 're', 'rev', 'revolut'])
-      expect(found(query, country), `${query} in ${country}`).toContain('Revolut -');
+  for (const query of ['r', 're', 'rev', 'revolut'])
+    expect(found(query), query).toContain('Revolut -');
 });
 
-test('a typed country counts over the chosen one', () => {
-  for (const query of ['Switzerland', 'Revolut Switzerland', 'ch']) {
-    expect(found(query, 'NL'), query).toEqual([]);
-    expect(answered(query, 'NL'), query).toBe('Switzerland');
-  }
-  for (const query of ['Sweden', 'Revolut Sweden', 'ING Germany']) {
-    expect(found(query, 'NL'), query).toEqual([]);
-    expect(answered(query, 'NL'), query).toBeUndefined();
-    expect(answered(query, 'CH'), query).toBeUndefined();
-  }
-  expect(found('Revolut Netherlands', 'NL')).toEqual(['Revolut -']);
-  for (const query of ['ING DE', 'DE ING', 'ING DE Bank', 'Deutsche Bank DE', 'Bank of Portugal'])
-    expect(answered(query, 'CH'), query).toBeUndefined();
-  for (const query of ['ING CH', 'CH ING', 'ING CH Bank'])
-    for (const country of [null, 'NL', 'CH'])
-      expect(answered(query, country), `${query} in ${country}`).toBe('Switzerland');
-  expect(answered('Bank of Portugal CH')).toBe('Switzerland');
-  for (const query of ['La Banque', 'La Banque Postale']) {
-    expect(answered(query, 'DE'), query).toBeUndefined();
-    expect(answered(query, 'CH'), query).toBe('Switzerland');
-  }
-  expect(answered('no such example', 'NL')).toBeUndefined();
-  expect(answered('Example CH', 'CH')).toBe('Switzerland');
+test('a country named beside a bank counts, and the letters of a bank name do not', () => {
+  expect(found('Revolut Switzerland')).toEqual(['Revolut -']);
+  for (const query of [
+    'Revolut Switzerland',
+    'ING CH',
+    'CH ING',
+    'ING CH Bank',
+    'Bank of Portugal CH',
+  ])
+    expect(answered(query), query).toBe('Switzerland');
+  for (const query of [
+    'Revolut Sweden',
+    'ING DE',
+    'DE ING',
+    'Deutsche Bank DE',
+    'Bank of Portugal',
+    'La Banque',
+  ])
+    expect(answered(query), query).toBeUndefined();
+  expect(answered('no such example')).toBeUndefined();
 });
 
 test('every country of the world is known by its English name and its code', () => {
@@ -172,5 +161,4 @@ test('a typing mistake gets the closest names, and a word that is no bank gets n
     expect(close(query), query).toEqual(names);
   for (const query of ['chase', 'barclays', 'unq', 'savings', 'xyz', 'kitchen'])
     expect(close(query), query).toEqual([]);
-  expect(close('rabobnk', 'DE')).toEqual([]);
 });

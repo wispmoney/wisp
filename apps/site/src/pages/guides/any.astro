@@ -1,0 +1,40 @@
+---
+import {OTHER_BANK_EXPORT_STEPS} from '@wisp/contracts';
+import {SYNC_LIST_SHOWN} from 'astro:env/server';
+
+import {NumberedSteps} from '@/components/core/numbered-steps';
+
+import {BackTo} from '../../components/guide-links';
+import {SignUpButton} from '../../components/open-app';
+import SyncSection from '../../components/sync-section.astro';
+import Reading from '../../layouts/reading.astro';
+---
+
+<Reading
+  title='Add any bank to Wisp'
+  description='How to get a statement file from any bank, and which files Wisp reads.'
+>
+  <BackTo slot='above' to='/guides' name='All banks' />
+  <div id='bank-sync' class={SYNC_LIST_SHOWN ? 'site-with-sync' : undefined}>
+    <p>Use bank sync, or download a statement file from your bank.</p>
+    <SyncSection bank='your bank' />
+  </div>
+  <h2>With a statement file</h2>
+  <p>
+    Adding files is free. Choose one of these files:{' '}
+    <strong class='font-semibold text-ink'>CSV, Excel, CAMT.053, MT940 or OFX</strong>. A PDF or a
+    screenshot can't be added.
+  </p>
+  <div class='reading-own'>
+    <NumberedSteps
+      look='reading'
+      label='How to get a file from any bank'
+      steps={OTHER_BANK_EXPORT_STEPS}
+    />
+  </div>
+  <h3>Then in Wisp</h3>
+  <p>
+    Choose "Add a statement" and add the file. You see the transactions before anything is imported.
+  </p>
+  <SignUpButton source='guide' />
+</Reading>

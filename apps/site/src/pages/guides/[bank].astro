@@ -1,16 +1,15 @@
 ---
 import {type Bank, type BankExportPlace, FIND_EXPORT_STEPS, bankShortName} from '@wisp/contracts';
-import {BANK_SYNC_LIVE, SYNC_LIST_SHOWN} from 'astro:env/server';
-import {ArrowDownToLine} from 'lucide-react';
+import {SYNC_LIST_SHOWN} from 'astro:env/server';
 
 import {NumberedSteps} from '@/components/core/numbered-steps';
 
-import {TESTED_BANKS, placeAddress, placeName} from '../../banks/guides';
-import {BackTo, OtherSite, ToFinder} from '../../components/guide-links';
-import {PlusButton, SignUpButton} from '../../components/open-app';
-import OwnersLine from '../../components/owners-line.astro';
+import {FINDER_BANKS} from '../../banks/finder-data';
+import {TESTED_BANKS, placeName} from '../../banks/guides';
+import {BackTo, OtherSite} from '../../components/guide-links';
+import {SignUpButton} from '../../components/open-app';
+import SyncSection from '../../components/sync-section.astro';
 import Reading from '../../layouts/reading.astro';
-import {PLUS, inEuros} from '../../prices';
 
 export const getStaticPaths = () =>
   TESTED_BANKS.map((bank) => ({params: {bank: bank.id}, props: {bank}}));
@@ -43,25 +42,31 @@ const routes = ROUTES.flatMap(([route, title]) => {
 const formats = bank.formats
   .flatMap((format) => FORMAT_NAMES[format] ?? [])
   .filter((format) => !file.includes(format));
+const mayHaveSync =
+  !SYNC_LIST_SHOWN ||
+  FINDER_BANKS.some(({guide, listed}) => guide === bank.id && listed !== undefined);
 ---
 
 <Reading
   title={bank.country === null ? heading : `${heading} · ${place}`}
-  description={`How to download a statement from ${name}${bank.country === null ? '' : ` in ${place}`} and add it to Wisp. File to choose: ${file}.`}
-  {heading}
+  description={`How to add ${name}${bank.country === null ? '' : ` in ${place}`} to Wisp${mayHaveSync ? ', with bank sync or' : ''} with a statement file. File to choose: ${file}.`}
+  heading={`Add ${name} to Wisp`}
 >
-  <BackTo slot='above' to={placeAddress(bank.country)} name={place} />
-  <div class='file-to-choose'>
-    <ArrowDownToLine aria-hidden='true' className='size-6.5 shrink-0 icon-stroke' />
-    <div class='min-w-0'>
-      <span class='block text-copy text-ink-soft'>File to choose</span>
-      <strong class='block text-site-row text-ink'>{file}</strong>
-    </div>
-  </div>
+  <BackTo slot='above' to='/guides' name='All banks' />
+  {mayHaveSync && (
+    <>
+      <p>Use bank sync, or download a statement file from {name}.</p>
+      <SyncSection bank={name} />
+    </>
+  )}
+  <h2>With a statement file</h2>
+  <p>
+    Adding files is free. File to choose: <strong class='font-semibold text-ink'>{file}</strong>
+  </p>
   {unconfirmed && <p>These are general steps. The names in {name}'s menu may differ.</p>}
   {routes.map(({route, title, steps}) => (
     <section>
-      <h2>{title}</h2>
+      <h3>{title}</h3>
       <div class='reading-own'>
         <NumberedSteps look='reading' label={title} steps={steps} />
       </div>
@@ -73,24 +78,10 @@ const formats = bank.formats
       Wisp also reads {new Intl.ListFormat('en-GB').format(formats)} files from {name}.
     </p>
   )}
-  <h2>Next in Wisp</h2>
+  <h3>Then in Wisp</h3>
   <p>
     Choose "Add a statement", find {name} and add the file. Check the accounts and amounts, then
     import the transactions. Add a newer statement when you want the transactions since then.
   </p>
   <SignUpButton source='guide' />
-  <h2>Bank sync instead</h2>
-  <p>
-    With Plus, Wisp reads new transactions from your bank without a file, where your bank and
-    account support it.{BANK_SYNC_LIVE && ` Plus costs ${inEuros(PLUS.month)} a month.`}
-  </p>
-  {SYNC_LIST_SHOWN && (
-    <p>
-      <ToFinder name='See whether your bank has bank sync' />
-    </p>
-  )}
-  <PlusButton source='guide' />
-  <div class='mt-12'>
-    <OwnersLine />
-  </div>
 </Reading>

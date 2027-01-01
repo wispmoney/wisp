@@ -43,13 +43,6 @@ const withBanks = new Set(
 );
 export const FINDER_COUNTRIES = knownCountries(withBanks);
 
-const EXAMPLES = ['ing-nl', 'deutsche-bank', 'nordea-se', 'revolut'];
-export const FINDER_EXAMPLES = EXAMPLES.flatMap(
-  (id) => FINDER_BANKS.find(({guide}) => guide === id) ?? [],
-);
-
-export const logoOfTested = (id: string) => FINDER_BANKS.find(({guide}) => guide === id)?.logo;
-
 export const SHOWN_LOGOS = [...new Set(FINDER_BANKS.flatMap(({logo}) => logo ?? []))].map(
   nameInFolder,
 );

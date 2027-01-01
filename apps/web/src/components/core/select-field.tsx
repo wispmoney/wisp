@@ -6,13 +6,12 @@ import {cn} from '@/utils/cn';
 
 import {ChoiceBones} from './choice';
 import {FailedLoad} from './failed-load';
-import {FieldFrame, type FieldWords} from './field';
+import {FIELD_LOOK, FieldFrame, type FieldWords} from './field';
 import {type FailureInPlace, GivesWay} from './gives-way';
 import {IconInLine} from './icon-in-line';
 import {Layer} from './layer';
 import {type SearchItem, SearchList} from './search-list';
 import {OptionsMenu, type ShortOption} from './select';
-import {SELECT_BAR, SELECT_FIELD} from './select-look';
 import {PRESSABLE, TEXT_ROOM, TEXT_VARIANT} from './text-look';
 import {WidestLabel} from './widest-label';
 
@@ -35,19 +34,18 @@ type SelectFieldProps = Omit<FieldWords, 'labelAction' | 'failure'> & {
   disabled?: boolean;
   action?: ReactNode;
   ref?: Ref<HTMLButtonElement>;
-} & (
-    | {look?: 'field'; failure?: FieldWords['failure']}
-    | {look: 'text'; failure?: FailureInPlace}
-    | {look: 'bar'; failure?: undefined}
-  ) &
+} & ({look?: 'field'; failure?: FieldWords['failure']} | {look: 'text'; failure?: FailureInPlace}) &
   (
     | {options: readonly ShortOption[]; search?: undefined}
     | {options: SearchItem[]; search: LongList}
   );
 
 const LOOKS = {
-  field: SELECT_FIELD,
-  bar: SELECT_BAR,
+  field: cn(
+    FIELD_LOOK,
+    'hit-area press focus-inside group/select flex min-h-field w-full gap-2.5 text-left text-field text-ink disabled:opacity-50',
+    '[&_svg]:size-field-glyph [&_svg]:shrink-0 [&_svg]:icon-stroke',
+  ),
   text: cn(PRESSABLE, TEXT_VARIANT, TEXT_ROOM, 'mx-0 flex max-w-full min-w-0 pl-bleed-to-label'),
 } as const;
 
@@ -68,7 +66,7 @@ export function SelectField(props: SelectFieldProps) {
   const drawn = chosen && 'drawn' in chosen ? chosen.drawn : undefined;
   const current = shown ?? chosen?.label;
   const mark =
-    look !== 'field' && shown === undefined && chosen && 'mark' in chosen ? chosen.mark : undefined;
+    look === 'text' && shown === undefined && chosen && 'mark' in chosen ? chosen.mark : undefined;
   const changeOpen = (next: boolean) => {
     if (next && locked) return;
     setOpen(next);
@@ -114,7 +112,7 @@ export function SelectField(props: SelectFieldProps) {
         'items-center font-text',
         'transition-[color,scale,opacity] duration-press',
         LOOKS[look],
-        busy && look !== 'text' && 'opacity-50',
+        busy && look === 'field' && 'opacity-50',
       )}
     >
       {mark}
@@ -123,7 +121,7 @@ export function SelectField(props: SelectFieldProps) {
         id={valueId}
         className={cn(
           'min-w-0 truncate',
-          look !== 'text' && 'flex-1',
+          look === 'field' && 'flex-1',
           (saving || current === undefined) && 'text-ink-quiet',
         )}
       >
@@ -133,7 +131,7 @@ export function SelectField(props: SelectFieldProps) {
         <ChevronDown
           aria-hidden
           className={
-            look !== 'text'
+            look === 'field'
               ? 'text-ink-quiet group-hover/select:group-not-aria-disabled/select:group-enabled/select:text-action'
               : undefined
           }
@@ -149,17 +147,10 @@ export function SelectField(props: SelectFieldProps) {
         open={open}
         title={label}
         opener={opener}
-        field={look === 'bar' ? undefined : field}
-        startsInSearch={look === 'bar'}
+        field={field}
         onClose={() => changeOpen(false)}
       >
-        <LongOptions
-          options={options}
-          search={search}
-          value={value}
-          isBar={look === 'bar'}
-          onChoose={choose}
-        />
+        <LongOptions options={options} search={search} value={value} onChoose={choose} />
       </Layer>
     </>
   ) : (
@@ -175,19 +166,13 @@ export function SelectField(props: SelectFieldProps) {
     />
   );
   const name = (text: ReactNode) => (
-    <label id={labelId} htmlFor={id} className={look === 'bar' ? 'sr-only' : undefined}>
+    <label id={labelId} htmlFor={id}>
       {text}
     </label>
   );
   return (
     <div data-select className='font-text'>
-      {props.look === 'bar' && (
-        <div ref={setField}>
-          {name(label)}
-          {picker}
-        </div>
-      )}
-      {(props.look === undefined || props.look === 'field') && (
+      {props.look !== 'text' ? (
         <FieldFrame {...{label, hint, failure: props.failure, name, lineId}}>
           {action ? (
             <div className='flex flex-col gap-2.5 wide:flex-row wide:items-start'>
@@ -200,8 +185,7 @@ export function SelectField(props: SelectFieldProps) {
             <div ref={setField}>{picker}</div>
           )}
         </FieldFrame>
-      )}
-      {props.look === 'text' && (
+      ) : (
         <div className='flex min-h-property items-center justify-between'>
           <span
             className={cn('flex-1 text-property text-ink-quiet', failed ? 'min-w-0' : 'min-w-min')}
@@ -230,13 +214,11 @@ function LongOptions({
   options,
   search: {label, what, help, empty, state},
   value,
-  isBar,
   onChoose,
 }: {
   options: SearchItem[];
   search: LongList;
   value: string | null;
-  isBar: boolean;
   onChoose: (value: string) => void;
 }) {
   const instead = () => {
@@ -252,8 +234,6 @@ function LongOptions({
         instead={instead()}
         items={state ? [] : options}
         value={value}
-        fromWordStart={isBar}
-        enterTakesOnlyMatch={isBar}
         onValueChange={onChoose}
       />
     </div>

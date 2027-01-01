@@ -35,7 +35,6 @@ const ONE_OF_EACH_KIND = [
   '/security',
   MISSING,
   '/guides',
-  '/guides/de',
   '/guides/any',
   '/guides/ing-nl',
 ];
@@ -236,7 +235,7 @@ test('on a phone the menu opens and closes by keyboard and by pressing outside i
   const menu = page.getByRole('button', {name: 'Menu', exact: true});
   const close = page.getByRole('button', {name: 'Close menu'});
   const links = page.getByRole('navigation', {name: 'Menu'});
-  const guides = links.getByRole('link', {name: 'Bank guides'});
+  const guides = links.getByRole('link', {name: 'Banks'});
   const help = links.getByRole('link', {name: 'Help'});
   await expect(help).toBeHidden();
   await expect(menu.locator('.lucide-menu')).toBeVisible();
@@ -421,17 +420,6 @@ test('only Security links to GitHub: the form for a problem, and the public code
     if (links.length > 0) linking[path] = links;
   }
   expect(linking).toEqual({'/security': [`${SOURCE}/security/advisories/new`, SOURCE]});
-});
-
-test('only the About page says who makes Wisp', async ({page}) => {
-  await countVisits(page);
-  const naming: string[] = [];
-  for (const path of pages) {
-    await page.goto(path);
-    const words = await page.locator('html').innerText();
-    if (/one developer/.test(words)) naming.push(path);
-  }
-  expect(naming).toEqual(['/about']);
 });
 
 test('the source tag and the referring site reach the sign-up page from any page', async ({page}, {

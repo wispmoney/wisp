@@ -15,6 +15,8 @@ import {isLeftOut} from '../src/banks/bank-names.ts';
 import {isLogoRemoved, logoFile} from '../src/banks/logo-files.ts';
 
 const INSTITUTIONS = 'https://api.synci.io/api/v1/finance/institutions';
+const ONLY_BANKS = {'filter[domain]': 'bank', 'filter[integrator]': 'GOCARDLESS'};
+const MOST_PER_PAGE = '100';
 const FOLDER = path.resolve(import.meta.dirname, '../src/banks');
 const LARGEST_LOGO = 200_000;
 const EXTENSIONS: Record<string, string> = {
@@ -30,6 +32,35 @@ const answerSchema = z.array(
     logo: z.url().nullish(),
   }),
 );
+
+const pageSchema = z.object({
+  data: z.array(z.unknown()),
+  meta: z.object({last_page: z.int().min(1), total: z.int().min(1)}),
+});
+
+export async function readInstitutions(address: string, token: string): Promise<unknown[]> {
+  const all: unknown[] = [];
+  for (let page = 1, last = 1; page <= last; page++) {
+    const query = new URLSearchParams({
+      ...ONLY_BANKS,
+      'page[size]': MOST_PER_PAGE,
+      'page[number]': String(page),
+    });
+    const response = await fetch(`${address}?${query}`, {
+      headers: {accept: 'application/json', authorization: `Bearer ${token}`},
+    });
+    if (!response.ok) throw new Error(`Synci answered ${response.status} for page ${page}.`);
+    const parsed = pageSchema.safeParse(await response.json());
+    if (!parsed.success)
+      throw new Error(`Page ${page} has another shape: ${z.prettifyError(parsed.error)}`);
+    const {data, meta} = parsed.data;
+    all.push(...data);
+    last = meta.last_page;
+    if (page === last && all.length !== meta.total)
+      throw new Error(`Synci has ${meta.total} banks and its pages held ${all.length}.`);
+  }
+  return all;
+}
 
 type Refresh = {answer: unknown; folder: string; removed: readonly string[]};
 
@@ -129,11 +160,9 @@ export async function refreshSyncList({answer, folder, removed}: Refresh): Promi
 if (import.meta.main) {
   const token = process.env.SYNCI_TOKEN;
   if (!token) throw new Error('Set SYNCI_TOKEN in an env file and pass it with --env-file.');
-  const response = await fetch(INSTITUTIONS, {headers: {authorization: `Bearer ${token}`}});
-  if (!response.ok) throw new Error(`Synci answered ${response.status}.`);
   const removed = JSON.parse(readFileSync(`${FOLDER}/removed-logos.json`, 'utf8')) as string[];
   const withoutLogo = await refreshSyncList({
-    answer: await response.json(),
+    answer: await readInstitutions(INSTITUTIONS, token),
     folder: FOLDER,
     removed,
   });

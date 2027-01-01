@@ -7,12 +7,8 @@ export const TESTED_BANKS = OFFERED_BANKS.filter(
   ({status, country}) => status === 'verified' && !isLeftOut(country),
 );
 
-const ANY = 'any';
 type Place = Bank['country'];
 
-export const guideAddress = ({id}: Pick<Bank, 'id'>) => `/guides/${id}`;
-export const placeSlug = (place: Place) => place?.toLowerCase() ?? ANY;
-export const placeAddress = (place: Place) => `/guides/${placeSlug(place)}`;
 export const placeName = (place: Place) => (place === null ? 'Any country' : countryName(place));
 
 const countries = new Set(TESTED_BANKS.flatMap(({country}) => country ?? []));

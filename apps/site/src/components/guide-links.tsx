@@ -15,7 +15,3 @@ export const OtherSite = ({to, name}: GuideLinkProps) => (
     {name}
   </TextLink>
 );
-
-export const ToFinder = ({name}: Pick<GuideLinkProps, 'name'>) => (
-  <TextLink to='/guides#finder'>{name}</TextLink>
-);

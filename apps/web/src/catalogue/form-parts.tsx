@@ -30,7 +30,6 @@ import {Layer} from '@/components/core/layer';
 import {Mark} from '@/components/core/mark';
 import {notice} from '@/components/core/notice';
 import {Select} from '@/components/core/select';
-import {SelectBarWaiting} from '@/components/core/select-bar';
 import {SelectField} from '@/components/core/select-field';
 import {Switch} from '@/components/core/switch';
 import {CountryFlag} from '@/features/banking/components/country-flag';
@@ -624,25 +623,6 @@ function IconSelect() {
   );
 }
 
-function BarSelect() {
-  const [country, setCountry] = useState('NL');
-  return (
-    <div data-sample='select-field-bar'>
-      <SelectField
-        look='bar'
-        label='Country of the examples'
-        value={country}
-        onValueChange={setCountry}
-        options={COUNTRIES}
-        search={{label: 'Search countries', what: 'country'}}
-      />
-      <div data-sample='select-bar-waiting' className='pt-3'>
-        <SelectBarWaiting mark={<CountryFlag code='NL' />} words='Netherlands' />
-      </div>
-    </div>
-  );
-}
-
 function SavingSelect() {
   const [currency, setCurrency] = useState('NOK');
   const [saving, setSaving] = useState(false);
@@ -678,9 +658,6 @@ function SelectParts() {
       </Specimen>
       <Specimen state='Many options, saved at once'>
         <SavingSelect />
-      </Specimen>
-      <Specimen state='Beside a large search field, with the mark of what is chosen'>
-        <BarSelect />
       </Specimen>
       <Specimen state='Nothing chosen'>
         <div data-sample='select-field-empty'>

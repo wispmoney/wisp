@@ -4,7 +4,7 @@ import {createServer} from 'node:http';
 import {syncBuiltinESMExports} from 'node:module';
 import type {AddressInfo} from 'node:net';
 
-import {refreshSyncList} from '../scripts/refresh-sync-list';
+import {readInstitutions, refreshSyncList} from '../scripts/refresh-sync-list';
 import {isLogoRemoved, logoFile} from '../src/banks/logo-files';
 
 const PICTURE = 'data:image/png;base64,iVBORw0KGgo=';
@@ -111,6 +111,35 @@ test('a refresh stopped at any moment leaves the old list with the old logos, or
   }
   expect(stops).toBeGreaterThan(5);
   expect(seen.size).toBe(2);
+});
+
+test('every page of the provider is read, and a list that misses banks is refused', async () => {
+  const banks = Array.from({length: 5}, (_, index) => ({name: `Bank ${index}`, country: 'NL'}));
+  const asked: URLSearchParams[] = [];
+  let total = banks.length;
+  const server = createServer((request, response) => {
+    const {searchParams} = new URL(request.url!, 'http://127.0.0.1');
+    if (request.headers.authorization !== 'Bearer sample-token') {
+      response.writeHead(401).end();
+      return;
+    }
+    asked.push(searchParams);
+    const start = (Number(searchParams.get('page[number]')) - 1) * 2;
+    const meta = {last_page: 3, total};
+    response.end(JSON.stringify({data: banks.slice(start, start + 2), meta}));
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = `http://127.0.0.1:${(server.address() as AddressInfo).port}/institutions`;
+  try {
+    expect(await readInstitutions(address, 'sample-token')).toEqual(banks);
+    expect(asked.map((one) => one.get('page[number]'))).toEqual(['1', '2', '3']);
+    expect(asked.every((one) => one.get('filter[domain]') === 'bank')).toBe(true);
+    await expect(readInstitutions(address, 'wrong')).rejects.toThrow(/answered 401/);
+    total = 6;
+    await expect(readInstitutions(address, 'sample-token')).rejects.toThrow(/6 banks.*held 5/);
+  } finally {
+    server.close();
+  }
 });
 
 test('an answer of another shape changes nothing', async ({}, info) => {

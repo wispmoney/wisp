@@ -12,9 +12,7 @@ import {
 
 import type {Failure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
-import {isComposing} from '@/utils/is-composing';
 import {scrollerOf} from '@/utils/scroller-of';
-import {matchesWordStart} from '@/utils/text-search';
 
 import {CHOICE, ChoiceBones, ChoiceEnd, ChoiceLabel, ChosenCheck, Tick} from './choice';
 import {EmptyText} from './empty-text';
@@ -92,8 +90,6 @@ type Shared = {
   folded?: Folded;
   leadsOn?: boolean;
   off?: boolean;
-  fromWordStart?: boolean;
-  enterTakesOnlyMatch?: boolean;
   line?: ReactNode;
   ownScroll?: {
     startsOverWith?: string;
@@ -118,16 +114,7 @@ const OwnNote = ({note, clear}: {note: NoteOf; clear: () => void}) => note(clear
 export function SearchList(props: SearchListProps) {
   const {what, help, hasOwnStep = false} = props;
   const {label, empty, instead, defaultQuery, maxLength, onQueryChange, multiple = false} = props;
-  const {
-    folded,
-    leadsOn = false,
-    off = false,
-    fromWordStart = false,
-    enterTakesOnlyMatch = false,
-    line,
-    answer,
-    ownScroll,
-  } = props;
+  const {folded, leadsOn = false, off = false, line, answer, ownScroll} = props;
   const lineId = useId();
   const saves = props.multiple ? undefined : props.saves;
   const [query, setQuery] = useState(defaultQuery ?? '');
@@ -152,8 +139,6 @@ export function SearchList(props: SearchListProps) {
       props.onValueChange([...unlisted, ...(next as SearchItem[]).map((item) => item.value)]);
     else if (next) props.onValueChange((next as SearchItem).value);
   };
-  const ownFilter = fromWordStart ? startsWord : undefined;
-  const filter = onQueryChange ? null : ownFilter;
   const clear = () => {
     setQuery('');
     onQueryChange?.('');
@@ -257,13 +242,15 @@ export function SearchList(props: SearchListProps) {
         setMarksRow(true);
         onQueryChange?.(next);
       }}
-      filter={filter}
+      filter={onQueryChange ? null : undefined}
       open
       items={groups ?? items}
       multiple={multiple}
       value={multiple ? selected : (!saves && selected[0]) || null}
       onValueChange={change}
-      itemToStringLabel={searchedText}
+      itemToStringLabel={({label, keywords}: SearchItem) =>
+        keywords ? `${label} ${keywords}` : label
+      }
       isItemEqualToValue={(item: SearchItem, value: SearchItem) => item.value === value.value}
       autoHighlight={saves !== undefined}
       highlightItemOnHover={false}
@@ -294,15 +281,7 @@ export function SearchList(props: SearchListProps) {
             label={label}
             text={query}
             maxLength={maxLength}
-            input={
-              <Combobox.Input
-                aria-describedby={line ? lineId : undefined}
-                onKeyDown={({key, nativeEvent}) => {
-                  if (!enterTakesOnlyMatch || !query.trim()) return;
-                  if (key === 'Enter' && !isComposing(nativeEvent)) pressOnlyOption(list.current!);
-                }}
-              />
-            }
+            input={<Combobox.Input aria-describedby={line ? lineId : undefined} />}
             onClear={clear}
             fromRow={wasFolded}
           />
@@ -352,15 +331,6 @@ export function SearchList(props: SearchListProps) {
       </div>
     </Combobox.Root>
   );
-}
-
-const searchedText = ({label, keywords}: SearchItem) => (keywords ? `${label} ${keywords}` : label);
-const startsWord = (item: SearchItem, query: string) => matchesWordStart(searchedText(item), query);
-
-function pressOnlyOption(list: HTMLElement) {
-  const options = list.querySelectorAll<HTMLElement>('[role="option"]');
-  const [only] = options;
-  if (options.length === 1 && only && !only.hasAttribute('data-highlighted')) only.click();
 }
 
 const keepsLineRoom = (line: HTMLElement | null) => {

@@ -1,33 +1,41 @@
 ---
-import {BANK_SYNC_LIVE, SYNC_LIST_SHOWN} from 'astro:env/server';
+import {bankShortName} from '@wisp/contracts';
+import {SYNC_LIST_SHOWN} from 'astro:env/server';
 
-import {FINDER_COUNTRIES, FINDER_EXAMPLES} from '../../banks/finder-data';
-import {PLACES, placeAddress, placeName} from '../../banks/guides';
+import {FINDER_BANKS, FINDER_COUNTRIES} from '../../banks/finder-data';
+import {PLACES, placeName, testedIn} from '../../banks/guides';
+import type {BankFinderProps} from '../../components/bank-finder';
 import {finderHtml} from '../../components/finder-in-page';
-import LinkRows from '../../components/link-rows.astro';
-import OwnersLine from '../../components/owners-line.astro';
+import {ReadMore} from '../../components/text-links';
 import Reading from '../../layouts/reading.astro';
 
-const props = {
-  examples: FINDER_EXAMPLES,
+const props: BankFinderProps = {
+  tested: PLACES.map((place) => ({
+    place: placeName(place),
+    banks: testedIn(place).flatMap((tested) => {
+      const bank = FINDER_BANKS.find(({guide}) => guide === tested.id);
+      return bank ? {shortName: bankShortName(tested), bank} : [];
+    }),
+  })),
   countries: FINDER_COUNTRIES,
   showsSync: SYNC_LIST_SHOWN,
-  syncComesSoon: !BANK_SYNC_LIVE,
 };
 ---
 
 <Reading
-  title='Is my bank supported?'
-  description='Search for your bank to see whether Wisp reads its statement files and whether bank sync covers it.'
+  title='Find your bank'
+  description='See how to add your bank to Wisp, with bank sync or with statement files.'
 >
-  <p>Search for your bank or for its country.</p>
+  <p>Add your bank with bank sync or with statement files. Find yours to see how.</p>
   <div data-finder={JSON.stringify(props)} set:html={finderHtml(props)} />
-  <OwnersLine />
-  <h2>Statement guides by country</h2>
-  <LinkRows
-    columns='two'
-    links={PLACES.map((place) => ({name: placeName(place), href: placeAddress(place)}))}
-  />
+  <div class='site-unlisted'>
+    <h2>Your bank isn't listed?</h2>
+    <p>
+      You can still add it with statement files. Wisp reads CSV, Excel, CAMT.053, MT940 and OFX
+      files from any bank, in any country.
+    </p>
+    <ReadMore href='/guides/any' name='How to get a file from any bank' />
+  </div>
 </Reading>
 
 <script>
