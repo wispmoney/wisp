@@ -4,14 +4,21 @@ import {Suspense, lazy, useEffect, useMemo, useRef, useState} from 'react';
 import {FailedLoad} from '@/components/core/failed-load';
 import {SearchField} from '@/components/core/field';
 import {IconButton} from '@/components/core/icon-button';
-import {NoMatches} from '@/components/core/no-matches';
 import {SelectBarWaiting} from '@/components/core/select-bar';
 import {cn} from '@/utils/cn';
 
-import {type FinderCountry, findBanks, isListedIn, toFind} from '../banks/find-banks';
+import {
+  type FinderCountry,
+  closeNames,
+  countryWithoutBanks,
+  findBanks,
+  isListedIn,
+  toFind,
+} from '../banks/find-banks';
 import type {FinderBank} from '../banks/finder-banks';
-import {AnswerHeads, BankRow, WaitingRow} from './bank-row';
+import {BankRow, type SyncAnswer, WaitingRow} from './bank-row';
 import {EverywhereMark} from './everywhere-mark';
+import {NoBank, NoCountry, countryTitle} from './no-bank';
 import {useBankList} from './use-bank-list';
 
 const ROWS = 5;
@@ -52,17 +59,37 @@ export function BankFinder({examples, countries, showsSync, syncComesSoon}: Bank
     ? found
     : examples.map((bank) => ({bank, isListed: isListedIn(bank, [])}));
   const pages = Math.ceil((shown?.length ?? 0) / ROWS);
-  const syncShown = showsSync ? 'not-listed' : 'hidden';
+  const missing = useMemo(() => {
+    if (!ready || found?.length !== 0) return undefined;
+    const asked = {query, country};
+    const named = countryWithoutBanks(ready, asked);
+    return {country: named, close: named ? [] : closeNames(ready, asked)};
+  }, [ready, found, query, country]);
+  const syncAnswer = (isListed: boolean): SyncAnswer => {
+    if (!isListed) return 'not-available';
+    return syncComesSoon ? 'planned' : 'available';
+  };
   const placeOf = (code: string | null) =>
     countries.find((one) => one.code === code)?.name ?? 'Any country';
   const search = (next: string) => {
     setQuery(next);
     setPage(0);
   };
+  const searchFor = (name: string) => {
+    search(name);
+    root.current!.querySelector('input')!.focus();
+  };
   const count = () => {
     if (!isSearching) return 'Examples';
     if (!shown) return failure ? '' : 'Loading banks';
-    if (shown.length === 0) return 'No bank found';
+    if (missing?.country) return countryTitle({country: missing.country.name, showsSync});
+    if (shown.length === 0)
+      return [
+        'No bank found',
+        missing?.close.length && `Did you mean ${missing.close.join(' or ')}?`,
+      ]
+        .filter(Boolean)
+        .join('. ');
     return shown.length === 1 ? '1 bank' : `${shown.length} banks`;
   };
 
@@ -94,8 +121,8 @@ export function BankFinder({examples, countries, showsSync, syncComesSoon}: Bank
             PICKER_ROOM
           )}
         </div>
-        <div className='flex min-h-site-finder-line items-center justify-between gap-3 py-1 text-detail text-ink-quiet'>
-          <span role='status' className={cn(shown?.length === 0 && 'sr-only')}>
+        <div className={cn('text-detail text-ink-quiet', missing ? 'pt-3' : 'finder-line')}>
+          <span role='status' className={cn(missing && 'sr-only')}>
             {count()}
           </span>
           {pages > 1 && (
@@ -119,50 +146,40 @@ export function BankFinder({examples, countries, showsSync, syncComesSoon}: Bank
           )}
         </div>
         {!shown && !failure && (
-          <div aria-hidden>
-            <AnswerHeads sync={syncShown} soon={syncComesSoon} />
-            <ul>
-              {Array.from({length: ROWS}, (_, index) => (
-                <WaitingRow key={index} sync={syncShown} />
-              ))}
-            </ul>
-          </div>
+          <ul aria-hidden>
+            {Array.from({length: ROWS}, (_, index) => (
+              <WaitingRow key={index} showsSync={showsSync} />
+            ))}
+          </ul>
         )}
         {!shown && failure && <FailedLoad title="Couldn't load the banks" failure={failure} />}
-        {shown && (
-          <>
-            {shown.length === 0 && (
-              <NoMatches
-                size='section'
-                searched={{query: searched, what: 'bank'}}
-                help='Check the spelling or the country. A bank that is missing here can still work.'
+        {missing &&
+          (missing.country ? (
+            <NoCountry country={missing.country.name} showsSync={showsSync} />
+          ) : (
+            <NoBank query={searched} close={missing.close} onSearch={searchFor} />
+          ))}
+        {shown && shown.length > 0 && (
+          <ul>
+            {shown.slice(page * ROWS, (page + 1) * ROWS).map(({bank, isListed}) => (
+              <BankRow
+                key={`${bank.country} ${bank.name}`}
+                name={bank.name}
+                place={placeOf(bank.country)}
+                logo={bank.logo}
+                guide={bank.guide}
+                sync={showsSync ? syncAnswer(isListed) : undefined}
               />
-            )}
-            <AnswerHeads sync={syncShown} soon={syncComesSoon} />
-            <ul>
-              {shown.slice(page * ROWS, (page + 1) * ROWS).map(({bank, isListed}) => (
-                <BankRow
-                  key={`${bank.country} ${bank.name}`}
-                  name={bank.name}
-                  place={placeOf(bank.country)}
-                  logo={bank.logo}
-                  guide={bank.guide}
-                  sync={showsSync && isListed ? 'listed' : syncShown}
-                />
-              ))}
-              {shown.length === 0 && (
-                <BankRow name={null} place='Not in this list' guide={undefined} sync={syncShown} />
-              )}
-            </ul>
-          </>
+            ))}
+          </ul>
         )}
       </div>
       <p className='finder-note text-copy text-ink-quiet'>
         <Info aria-hidden className='mt-0.75 size-4.5 shrink-0 icon-stroke' />
         <span>
+          Statement files are free.
           {showsSync &&
-            `Bank sync is part of Plus${syncComesSoon ? ' and is coming soon' : ''}. The list is the provider's, and whether it works for you depends on your bank and account. `}
-          CAMT.053, MT940 and OFX files work from any bank.
+            ` Bank sync is part of Plus${syncComesSoon ? ' and is coming soon' : ''}. Whether it works for you depends on your bank and your account.`}
         </span>
       </p>
     </div>

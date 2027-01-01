@@ -21,7 +21,7 @@ They are read when the site is built. `Dockerfile.production` holds the values t
 | Setting           | Off                                              | On                                                                     |
 | ----------------- | ------------------------------------------------ | ---------------------------------------------------------------------- |
 | `SIGN_UP_OPEN`    | Sign-up buttons say Opening soon                 | They open the app's page                                               |
-| `SYNC_LIST_SHOWN` | The bank finder answers only for statement files | It also says whether bank sync lists the bank (the default)            |
+| `SYNC_LIST_SHOWN` | The bank finder answers only for statement files | It also says whether the bank has bank sync (the default)              |
 | `BANK_SYNC_LIVE`  | The Plus button says Coming soon                 | It says Get Plus once sign-up is open too, and Opening soon until then |
 
 To see a page with sign-up and bank sync on: `SIGN_UP_OPEN=true BANK_SYNC_LIVE=true npm run dev`.
@@ -37,13 +37,13 @@ Add it to `src/pages` with one of the layouts in `src/layouts`: `reading.astro` 
 
 ## Bank finder and guides
 
-Every guide is made from `BANK_LIST` in `packages/contracts/src/banks.ts`, the list the app uses: a verified bank gets a page, the others don't. Correct a step there, never here. `exportSteps.unconfirmed` shows the general steps for any bank instead of the bank's own, with the line that the names in its menu may differ, and `memberNames` gives the banks of a group the group's guide.
+Every guide is made from `OFFERED_BANKS` in `packages/contracts/src/banks.ts`, the banks the app offers: a verified bank gets a page, the others don't. Correct a step there, never here. `exportSteps.unconfirmed` shows the general steps for any bank instead of the bank's own, with the line that the names in its menu may differ, and `memberNames` gives the banks of a group the group's guide.
 
-The bank sync answer comes from `src/banks/sync-list.json`: bank names by country code. **The list in the repository is invented** (`scripts/invent-sync-list.ts`), and the site must not go live on it. The real one is the list of the provider that bank sync will run on:
+The bank sync answer comes from `src/banks/sync-list.json`: bank names by country code, and the folder that holds their logos. A listed bank says Planned, and Available once `BANK_SYNC_LIVE` is on; any other bank says Not available. **The list in the repository is invented** (`scripts/invent-sync-list.ts`), and the site must not go live on it. The real one is the list of the provider that bank sync will run on:
 
-- `node --env-file=<file> scripts/refresh-sync-list.ts` saves it with its logos, in a `logos` folder beside it, from an env file that holds `SYNCI_TOKEN`. It has not run against the real service, whose answer may have another shape; it then stops before it changes anything. Review the result in a PR. CI and the site never call the provider.
+- `node --env-file=<file> scripts/refresh-sync-list.ts` saves it with its logos from an env file that holds `SYNCI_TOKEN`. It has not run against the real service, whose answer may have another shape; it then stops before it changes anything. The new logos go in a folder of their own before the list that names it replaces the old list in one step, so a run stopped at any moment leaves a list with its own logos. Review the result in a PR. CI and the site never call the provider.
 - If the provider objects to the list being shown, build with `SYNC_LIST_SHOWN=false`: the answer, the names only that list has and all logos are gone from the site.
-- When a bank asks for its logo to be removed, add its name to `src/banks/removed-logos.json`, as `src/banks/sync-list.json` writes it. The logo is gone from the next build in every country, and a refresh doesn't bring it back: it stops when the provider has no bank of that name. The bank then shows its initials.
+- When a bank asks for its logo to be removed, add its name to `src/banks/removed-logos.json`, as `src/banks/sync-list.json` writes it. The logo is gone from the next build in every country, and a refresh doesn't bring it back: it stops when the provider has no bank of that name, or when the logo can't be read and its copies under other names can't be found. The bank then shows its initials.
 
 ## Tests
 

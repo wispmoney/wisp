@@ -8,7 +8,7 @@ const APP = 'https://app.wispmoney.com';
 const TESTED = OFFERED_BANKS.filter(
   ({status, country}) => status === 'verified' && country !== 'GB',
 );
-const ANY_FILE = 'Any CSV or Excel export';
+const ANY_BANK_STEPS = '/guides/any#files';
 const SYNC_ONLY = syncList.banks.NL[0]!;
 
 const finder = (page: Page) => {
@@ -35,41 +35,87 @@ async function openFinder(page: Page) {
   return parts;
 }
 
-test('a bank gets two separate answers, whether it is tested, only listed or unknown', async ({
+test('a bank works with statement files, and bank sync has an answer of its own', async ({
   page,
   request,
 }, {project}) => {
   const showsSync = await readsSyncList(request);
+  const inSync = project.name === 'open' ? 'Available' : 'Planned';
   const {search, row, status, root} = await openFinder(page);
   await expect(status).toHaveText('Examples');
-  await expect(root.getByText('Bank sync · Coming soon')).toBeVisible({
+  await expect(root.getByText('Bank sync is part of Plus and is coming soon.')).toBeVisible({
     visible: showsSync && project.name === 'closed',
   });
 
   await search.pressSequentially('sparkasse');
   const tested = row('Sparkasse');
-  await expect(tested).toHaveText(showsSync ? /Germany.*Bank sync.*Listed/ : /Germany/);
-  await expect(tested.getByText('Bank sync')).toHaveCount(showsSync ? 1 : 0);
+  await expect(tested).toContainText('Works with statement files');
+  await expect(tested).toContainText('Germany');
+  await expect(tested.getByText(inSync)).toBeVisible({visible: showsSync});
   await tested.getByRole('link', {name: 'View guide for Sparkasse'}).click();
   await expect(page).toHaveURL('/guides/sparkasse');
   await page.goBack();
 
-  await search.fill(SYNC_ONLY);
   if (showsSync) {
-    await expect(row(SYNC_ONLY).first()).toContainText('Listed');
-    await expect(row(SYNC_ONLY).first()).not.toContainText(/tested|verified/i);
+    await search.fill('ing bank germany');
+    await expect(row('ING').getByText('Not available')).toBeVisible();
+    await search.fill(SYNC_ONLY);
+    const untested = row(SYNC_ONLY).first();
+    await expect(untested.getByText(inSync)).toBeVisible();
+    await expect(untested).not.toContainText(/tested|verified/i);
+    await expect(untested.getByRole('link', {name: `See how for ${SYNC_ONLY}`})).toHaveAttribute(
+      'href',
+      ANY_BANK_STEPS,
+    );
   }
-  const files = root.getByRole('link', {name: ANY_FILE}).first();
-  await expect(files).toHaveAttribute('href', '/guides/any#files');
+});
+
+test('a search that finds no bank offers the closest names, or says what works in that country', async ({
+  page,
+  request,
+}) => {
+  const showsSync = await readsSyncList(request);
+  const {search, row, rows, status, root} = await openFinder(page);
+  const steps = root.getByRole('link', {name: 'See how to get a file'});
+
+  await search.fill('rabobnk');
+  await expect(root.getByText('No bank called "rabobnk"')).toBeVisible();
+  await expect(status).toHaveText('No bank found. Did you mean Rabobank?');
+  await expect(rows).toHaveCount(0);
+  await expect(steps).toHaveAttribute('href', ANY_BANK_STEPS);
+  await root.getByRole('button', {name: 'Rabobank'}).click();
+  await expect(search).toHaveValue('Rabobank');
+  await expect(search).toBeFocused();
+  await expect(row('Rabobank')).toBeVisible();
+
+  const inSwitzerland = `${showsSync ? 'No bank sync' : 'No tested banks yet'} in Switzerland`;
+  for (const asked of ['Switzerland', 'zwitserland', 'CH']) {
+    await search.fill(asked);
+    await expect(status, asked).toHaveText(inSwitzerland);
+    await expect(root.getByText('Statement files still work.')).toBeVisible();
+    await expect(steps).toBeVisible();
+  }
 
   await search.fill('no such bank');
-  await expect(root.getByText('No bank called "no such bank"')).toBeVisible();
   await expect(status).toHaveText('No bank found');
-  await expect(row('Another bank').getByText('Not listed')).toHaveCount(showsSync ? 1 : 0);
-  await expect(files).toBeVisible();
+  await expect(rows).toHaveCount(0);
+  await expect(steps).toBeVisible();
   await root.getByRole('button', {name: 'Clear search'}).click();
   await expect(status).toHaveText('Examples');
   await expect(search).toBeFocused();
+});
+
+test('whole results fit the first screen of a phone', async ({page}) => {
+  for (const [width, height, count] of [
+    [390, 844, 3],
+    [320, 640, 2],
+  ] as const) {
+    await page.setViewportSize({width, height});
+    const {rows} = await openFinder(page);
+    await page.evaluate(() => document.fonts.ready);
+    const box = (await rows.nth(count - 1).boundingBox())!;
+    expect(box.y + box.height, `${width} px`).toBeLessThanOrEqual(height);
+  }
 });
 
 test('a country is found by its name, its own name and its code, all by keyboard', async ({
@@ -92,11 +138,13 @@ test('a country is found by its name, its own name and its code, all by keyboard
     await page.keyboard.press('Enter');
     const picker = page.getByRole('dialog', {name: 'Country'});
     await expect(picker).toBeVisible();
-    for (let stop = 0; stop < 3; stop++) await page.keyboard.press('Tab');
     await expect(picker.getByRole('combobox')).toBeFocused();
+    await page.keyboard.type('a');
+    await page.keyboard.press('Enter');
+    await expect(picker.getByRole('option').nth(1)).toBeVisible();
+    await page.keyboard.press('Backspace');
     await page.keyboard.type(asked);
-    await expect(picker.getByRole('option').first()).toHaveText(/Austria.*Österreich · AT/);
-    await page.keyboard.press('ArrowDown');
+    await expect(picker.getByRole('option')).toHaveText(/Austria.*Österreich · AT/);
     await page.keyboard.press('Enter');
     await expect(picker).toBeHidden();
     await expect(country, asked).toHaveText('Austria');
@@ -139,7 +187,7 @@ test('while the list loads the finder says so, and a failed list can be tried ag
     await page.setViewportSize({width, height: 800});
     waiting.push(await heights());
   }
-  const mark = root.locator('li span').first();
+  const mark = root.locator('li span > span').first();
   await expect(mark).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   answer();
   await expect(root.getByRole('alert')).toContainText("Couldn't load the banks");
@@ -185,7 +233,7 @@ test('every tested bank has a guide with its own title and all its steps, and no
     );
     expect(text.includes('menu may differ'), bank.id).toBe(bank.exportSteps.unconfirmed === true);
     expect(text, bank.id).not.toContain('[object');
-    expect(toFinder, bank.id).toEqual(showsSync ? ['See whether your bank is listed'] : []);
+    expect(toFinder, bank.id).toEqual(showsSync ? ['See whether your bank has bank sync'] : []);
     expect(text.includes('Plus costs €5.99 a month.'), bank.id).toBe(project.name === 'open');
     titles.add(title);
   }
@@ -216,7 +264,7 @@ test('every country page lists exactly its tested banks', async ({page}) => {
       .evaluateAll((all) => all.map((link) => (link as HTMLAnchorElement).pathname));
     const own = TESTED.filter(({country}) => country === place);
     expect(links.toSorted(), String(place)).toEqual(own.map(({id}) => `/guides/${id}`).toSorted());
-    await expect(page.getByRole('main')).toContainText('Other banks work too');
+    await expect(page.getByRole('main')).toContainText(/ (banks|country)\. Other banks work too\./);
     await expect(page.getByRole('main')).toContainText('Wisp is not affiliated with them.');
   }
 });

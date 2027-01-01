@@ -4,7 +4,8 @@ import {createHash} from 'node:crypto';
 import {readFileSync, readdirSync} from 'node:fs';
 import path from 'node:path';
 
-import {byCountryName, finderCountry} from './countries';
+import {isLeftOut} from './bank-names';
+import {COUNTRY_CODES, byCountryName, finderCountry} from './countries';
 import {finderBanks} from './finder-banks';
 import {isLogoRemoved, logoFile} from './logo-files';
 import removedLogos from './removed-logos.json';
@@ -35,10 +36,14 @@ export const FINDER_BANKS = finderBanks({
   isLogoRemoved: (name) => isLogoRemoved(name, removedLogos),
 });
 
-const codes = new Set(
-  FINDER_BANKS.flatMap(({country, listed = []}) => [...listed, country ?? []].flat()),
+const withBanks = new Set(
+  SYNC_LIST_SHOWN
+    ? Object.keys(syncList.banks)
+    : FINDER_BANKS.flatMap(({country}) => country ?? []),
 );
-export const FINDER_COUNTRIES = [...codes].toSorted(byCountryName).map(finderCountry);
+export const FINDER_COUNTRIES = [...new Set([...COUNTRY_CODES, ...withBanks])]
+  .toSorted(byCountryName)
+  .map((code) => finderCountry(code, withBanks.has(code) && !isLeftOut(code)));
 
 const EXAMPLES = ['ing-nl', 'deutsche-bank', 'nordea-se', 'revolut'];
 export const FINDER_EXAMPLES = EXAMPLES.flatMap(

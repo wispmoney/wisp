@@ -18,9 +18,9 @@ const props = {
 
 <Reading
   title='Is my bank supported?'
-  description='Search for your bank to see whether Wisp reads its statement files and whether bank sync lists it.'
+  description='Search for your bank to see whether Wisp reads its statement files and whether bank sync covers it.'
 >
-  <p>Search for your bank, or choose the country where you opened your account.</p>
+  <p>Search for your bank or for its country.</p>
   <div data-finder={JSON.stringify(props)} set:html={finderHtml(props)} />
   <OwnersLine />
   <h2>Statement guides by country</h2>

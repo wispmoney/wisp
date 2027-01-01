@@ -27,10 +27,10 @@ export default function CountryPicker({countries, value, onValueChange}: Country
         label: 'All countries',
         mark: <EverywhereMark />,
       },
-      ...countries.map(({code, name, own}) => ({
+      ...countries.map(({code, name, own, other}) => ({
         value: code,
         label: name,
-        keywords: [code, ...own].join(' '),
+        keywords: [code, ...own, ...other].join(' '),
         mark: <CountryFlag code={code} />,
         note: [own.join(' / '), code].filter(Boolean).join(' · '),
       })),
