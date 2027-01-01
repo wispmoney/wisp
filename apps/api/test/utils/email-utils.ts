@@ -4,7 +4,6 @@ import ms from 'ms';
 
 import type {EmailJobData} from '@core/email/email.service';
 import {EMAIL_QUEUE} from '@core/queue/queue.constants';
-import {Account} from '@modules/account/account.entity';
 import {AfterAnswerService} from '@modules/auth/services/after-answer.service';
 
 import {getApp} from '../setup/e2e.setup';
@@ -168,7 +167,7 @@ export class EmailUtils {
 		return `This happened on ${time} GMT+5:45${browser ? ` in ${browser}` : ''}.`;
 	}
 
-	static getWelcomeEmailBody(email: Account['email'], webUrl: string, code: string, expiration: string) {
+	static getWelcomeEmailBody(email: string, webUrl: string, code: string, expiration: string) {
 		return `Confirm your email
 Use the button, or enter the code below it, to finish signing up.
 Confirm email ( ${webUrl}/verify-email?email=${encodeURIComponent(email)}&code=${code} )
@@ -178,7 +177,7 @@ If you didn't sign up for Wisp, you can ignore this email.
 ${emailFooterText(webUrl)}`;
 	}
 
-	static getPasswordResetEmailBody(email: Account['email'], webUrl: string, token: string, expiration: string) {
+	static getPasswordResetEmailBody(email: string, webUrl: string, token: string, expiration: string) {
 		return `Reset your Wisp password
 You asked to reset your Wisp password. Use the button below to choose a new one.
 Reset password ( ${webUrl}/reset-password?email=${encodeURIComponent(email)}&token=${token} )
@@ -187,7 +186,7 @@ If you didn't ask for this, you can ignore this email. Your password stays the s
 ${emailFooterText(webUrl)}`;
 	}
 
-	static getVerifyNewEmailBody(email: Account['email'], webUrl: string, token: string, expiration: string) {
+	static getVerifyNewEmailBody(email: string, webUrl: string, token: string, expiration: string) {
 		return `Confirm your new email
 You asked to use this address for your Wisp account. Confirm it to finish the change.
 Confirm email ( ${webUrl}/verify-email-change?email=${encodeURIComponent(email)}&token=${token} )
@@ -196,7 +195,7 @@ If you didn't ask for this, you can ignore this email.
 ${emailFooterText(webUrl)}`;
 	}
 
-	static getPasswordChangedBody(email: Account['email'], webUrl: string, moment: string) {
+	static getPasswordChangedBody(email: string, webUrl: string, moment: string) {
 		return `Your Wisp password was changed
 The password for ${email} was changed, and your other devices were logged out.
 ${moment}
@@ -204,7 +203,7 @@ ${RESET_PASSWORD_ADVICE}
 ${emailFooterText(webUrl)}`;
 	}
 
-	static getTwoFactorTurnedOffBody(email: Account['email'], webUrl: string, moment: string) {
+	static getTwoFactorTurnedOffBody(email: string, webUrl: string, moment: string) {
 		return `Two-factor authentication was turned off
 Logging in to ${email} now asks only for the password.
 ${moment}
@@ -212,7 +211,7 @@ ${RESET_PASSWORD_ADVICE}
 ${emailFooterText(webUrl)}`;
 	}
 
-	static getTwoFactorTurnedOnBody(email: Account['email'], webUrl: string, moment: string) {
+	static getTwoFactorTurnedOnBody(email: string, webUrl: string, moment: string) {
 		return `Two-factor authentication was turned on
 Logging in to ${email} now asks for a code as well as the password.
 ${moment}
@@ -229,7 +228,7 @@ ${RESET_PASSWORD_ADVICE}
 ${emailFooterText(webUrl)}`;
 	}
 
-	static getEmailChangedBody(oldEmail: Account['email'], newEmail: Account['email'], webUrl: string, moment: string) {
+	static getEmailChangedBody(oldEmail: string, newEmail: string, webUrl: string, moment: string) {
 		return `Your Wisp email was changed
 You now log in with ${newEmail} instead of ${oldEmail}.
 ${moment}
@@ -237,7 +236,7 @@ If this wasn't you, email support@wispmoney.com.
 ${emailFooterText(webUrl)}`;
 	}
 
-	static getSignUpAttemptBody(email: Account['email'], webUrl: string) {
+	static getSignUpAttemptBody(email: string, webUrl: string) {
 		return `You already have a Wisp account
 Someone tried to sign up with ${email}. That email already has an account. Nothing changed.
 If it was you, log in.
@@ -247,7 +246,7 @@ If it wasn't you, you can ignore this email.
 ${emailFooterText(webUrl)}`;
 	}
 
-	static getEmailChangeAttemptBody(email: Account['email'], webUrl: string) {
+	static getEmailChangeAttemptBody(email: string, webUrl: string) {
 		return `This email already has a Wisp account
 Someone tried to change another Wisp account's email to ${email}. It already belongs to your account, so nothing changed.
 If it was you, use a different email for the other account. If it wasn't, you can ignore this email.

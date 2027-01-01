@@ -31,6 +31,7 @@ import {
 	loginAgent,
 	registeredQueues,
 } from '../../setup/e2e.setup';
+import {closeDemo, openDemo, removeDemos, startDemo} from '../../utils/demo-utils';
 import {createOwner} from '../../utils/owner';
 import {registeredRoutes} from '../../utils/registered-routes';
 import {waitFor} from '../../utils/wait-utils';
@@ -448,17 +449,21 @@ describe('Cross-account access', () => {
 		return strings;
 	}
 
-	async function send(call: CrossAccountCall) {
-		const method = call.route.split(' ')[0] as 'get' | 'post' | 'put' | 'patch' | 'delete' | 'head';
-		const sent = call.request(owner, other);
+	async function sendAsOther(call: CrossAccountCall) {
 		if ((await other.agent.get('/accounts/me')).status === 401)
 			other.agent = await loginAgent(httpServer, other.email, other.password);
+		return send(call, other.agent);
+	}
+
+	async function send(call: CrossAccountCall, agent: TestAgent) {
+		const method = call.route.split(' ')[0] as 'get' | 'post' | 'put' | 'patch' | 'delete' | 'head';
+		const sent = call.request(owner, other);
 		const test = sent.bearer
 			? request(httpServer)
 					[method](sent.path)
 					.auth(other.token, {type: 'bearer'})
 					.set('Accept', 'application/json, text/event-stream')
-			: other.agent[method](sent.path);
+			: agent[method](sent.path);
 		if (sent.file) {
 			for (const [name, value] of Object.entries(sent.fields ?? {})) test.field(name, value);
 			test.attach('files', sent.file, 'statement.xml');
@@ -469,6 +474,11 @@ describe('Cross-account access', () => {
 			stream.on('end', () => done(null, Buffer.concat(chunks)));
 		});
 		return {sent, response, text: `${JSON.stringify(response.headers)}\n${(response.body as Buffer).toString()}`};
+	}
+
+	function leaksIn(sent: object, text: string): string[] {
+		const asked = JSON.stringify(sent);
+		return leakMarkers.filter((marker) => !asked.includes(marker) && text.includes(marker));
 	}
 
 	it('lists every route the app registers, and only those', () => {
@@ -497,16 +507,33 @@ describe('Cross-account access', () => {
 	it.each(CROSS_ACCOUNT_CALLS.map((call, index) => [index + 1, call.route, call] as const))(
 		'%i. %s answers another owner without the owner’s data',
 		async (_index, _route, call) => {
-			const {sent, response, text} = await send(call);
-			const asked = JSON.stringify(sent);
+			const {sent, response, text} = await sendAsOther(call);
 
 			const readable = /json|text/.test(String(response.headers['content-type']));
 			expect(`${response.status} ${readable ? (response.body as Buffer).toString().slice(0, 300) : ''}`).toMatch(
 				new RegExp(`^${call.status} `),
 			);
-			expect(leakMarkers.filter((marker) => !asked.includes(marker) && text.includes(marker))).toEqual([]);
+			expect(leaksIn(sent, text)).toEqual([]);
 		},
 	);
+
+	it('answers a demo on every route without the owner’s data', async () => {
+		await openDemo();
+		try {
+			let {agent} = await startDemo();
+			const wrong: string[] = [];
+			for (const call of CROSS_ACCOUNT_CALLS) {
+				if ((await agent.get('/accounts/me')).status === 401) ({agent} = await startDemo());
+				const {sent, response, text} = await send(call, agent);
+				if (leaksIn(sent, text).length > 0 || response.status >= 500)
+					wrong.push(`${call.route} ${response.status}`);
+			}
+			expect(wrong).toEqual([]);
+		} finally {
+			await removeDemos();
+			await closeDemo();
+		}
+	}, 60_000);
 
 	it('leaves the owner’s rows, session and token as they were', async () => {
 		await settle();

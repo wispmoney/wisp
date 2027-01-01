@@ -122,7 +122,9 @@ describe('DELETE /accounts/me and queued jobs', () => {
 				.send({email})
 				.expect(204);
 			await app.get(AfterAnswerService).settled();
-			expect((await emailQueue.getWaiting()).map(({data}) => data.to)).toEqual([email]);
+			expect((await emailQueue.getWaiting()).map(({data}) => data)).toEqual([
+				expect.objectContaining({to: email}),
+			]);
 			expect(await jobsNamingAccount(accountId)).toEqual(
 				[
 					`${ADD_DATA_REMINDER_QUEUE}: delayed`,

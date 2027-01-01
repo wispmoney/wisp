@@ -21,11 +21,10 @@ export class OperatorAlertService {
 	) {}
 
 	async send({kind, subject, text}: OperatorAlert, now = new Date()): Promise<boolean> {
-		const to = this.configurationService.get('OPERATOR_ALERT_EMAIL');
-		if (!to) return false;
+		if (!this.configurationService.get('OPERATOR_ALERT_EMAIL')) return false;
 		const jobId = `operator-alert-${kind.replace(/[^A-Za-z0-9_-]/g, '_')}-${dateInAppTimeZone(now)}`;
 		try {
-			await this.emailService.send({to, subject, text}, undefined, jobId);
+			await this.emailService.sendToOperator({subject, text}, jobId);
 			return true;
 		} catch (error) {
 			this.logger.warn(`Operator alert ${kind} could not be queued: ${safeErrorName(error)}`);

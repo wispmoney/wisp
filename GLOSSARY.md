@@ -64,6 +64,10 @@ _Avoid_: Integrations
 The days an owner's data has come in for, per account. The newest one is the account's **last covered day**; a day after it is not in yet, which is not the same as a day with no spending.
 _Avoid_: freshness, sync range, data gap
 
+**Demo account**:
+An account a visitor gets without signing up, filled with the **example account**, to try Wisp for a short while.
+_Avoid_: guest account, trial account, sandbox
+
 **Derived-data refresh**:
 Bringing the values Wisp computes from an owner's transaction history (reporting currency, currency exchanges, **own transfers**, categories, merchant logos) up to date after a write to that history.
 _Avoid_: post-sync hook, follow-up steps, after-write steps

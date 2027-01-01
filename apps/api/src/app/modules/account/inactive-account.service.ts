@@ -158,18 +158,21 @@ export class InactiveAccountService implements OnModuleInit {
 		const deleteOn = longDate.format(new Date(`${row.deleteOn}T00:00:00Z`));
 		const subject = `Your Wisp account will be deleted on ${deleteOn}`;
 		try {
-			await this.emailService.deliverNow({
-				to: row.email,
-				subject,
-				template: 'inactive-account-warning',
-				context: {
+			await this.emailService.deliverNow(
+				{
+					to: row.email,
 					subject,
-					email: row.email,
-					deleteOn,
-					loginUrl: createWebUrl('/login', this.configurationService.get('WEB_BASE_URL')),
-					last: row.step === 'second',
+					template: 'inactive-account-warning',
+					context: {
+						subject,
+						email: row.email,
+						deleteOn,
+						loginUrl: createWebUrl('/login', this.configurationService.get('WEB_BASE_URL')),
+						last: row.step === 'second',
+					},
 				},
-			});
+				accountId,
+			);
 		} catch (error) {
 			this.logger.warn(
 				`The inactive-account warning for account ${accountId} could not be sent: ${safeErrorName(error)}`,

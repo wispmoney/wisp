@@ -3,16 +3,17 @@ import {Job} from 'bullmq';
 
 import {EMAIL_QUEUE} from '@core/queue/queue.constants';
 
-import {type EmailJobData, EmailService} from './email.service';
+import {EmailDeliveryService} from './email-delivery.service';
+import type {EmailJobData} from './email.service';
 
 @Processor(EMAIL_QUEUE)
 export class EmailProcessor extends WorkerHost {
-	constructor(private readonly emailService: EmailService) {
+	constructor(private readonly delivery: EmailDeliveryService) {
 		super();
 	}
 
-	async process(job: Job<EmailJobData>) {
-		const {accountId, ...mailOptions} = job.data;
-		await this.emailService.deliverNow(mailOptions);
+	async process({data}: Job<EmailJobData>) {
+		if (data.accountId === undefined) await this.delivery.toOperator(data);
+		else await this.delivery.toAccount(data);
 	}
 }
