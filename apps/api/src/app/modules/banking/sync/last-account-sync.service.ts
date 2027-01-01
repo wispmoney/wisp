@@ -7,7 +7,7 @@ import type {Account} from '@modules/account/account.entity';
 
 import {BankAccount} from '../bank-account.entity';
 import {BankTransaction} from '../bank-transaction.entity';
-import {balanceMoment, countsOnlyBookedPayments, selectPreferredBalance} from '../banking.utils';
+import {balanceMoment, countsOnlyBookedPayments, isOfKnownKind, selectPreferredBalance} from '../banking.utils';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {BankAccountBalance} from './bank-account-balance.entity';
 import {BankSyncRun} from './bank-sync-run.entity';
@@ -86,7 +86,13 @@ export class LastAccountSyncService {
 		if (!from || !through) return [];
 		const beforeFrom = await this.findBefore(manager, {ownerId, bankAccountId, day: from});
 		const last = await this.findBefore(manager, {ownerId, bankAccountId, day: addDays(through, 1)});
-		const before = await this.findPeriodBefore(manager, ownerId, withKindOf(beforeFrom, account), beforeFrom);
+		const ofKnownKind = beforeFrom && {
+			...beforeFrom,
+			balances: beforeFrom.balances.filter(
+				(balance) => isOfKnownKind(balance) || balance.balanceType === account.currentBalanceType,
+			),
+		};
+		const before = await this.findPeriodBefore(manager, ownerId, withKindOf(ofKnownKind, account), ofKnownKind);
 		const balances = last && last.through >= from ? periodBalances(last, withKindOf(last, account)) : [];
 		return [...(before ? [before] : []), {from, through, balances}];
 	}

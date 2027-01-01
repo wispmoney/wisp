@@ -392,7 +392,7 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 				to_char("firstPayment", 'YYYY-MM-DD') AS "firstPayment", "opening",
 				${instantSql('"createdAt"')} AS "importedAt",
 				CASE WHEN "amount" IS NOT NULL
-					THEN jsonb_build_object('day', to_char("through", 'YYYY-MM-DD'), 'amount', "amount", 'holds', 'as proven') END AS "stated"
+					THEN jsonb_build_object('day', to_char("through", 'YYYY-MM-DD'), 'amount', "amount") END AS "stated"
 			FROM covered`,
 			[ownerId],
 		);

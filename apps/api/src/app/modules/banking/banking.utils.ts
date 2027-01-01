@@ -39,6 +39,10 @@ export function getBalancePreference(balanceType: string): number {
 	return typeof preference === 'number' ? preference : UNKNOWN_BALANCE_PREFERENCE;
 }
 
+export function isOfKnownKind({balanceType}: Pick<BalanceCandidate, 'balanceType'>): boolean {
+	return getBalancePreference(balanceType) !== UNKNOWN_BALANCE_PREFERENCE;
+}
+
 export function countsOnlyBookedPayments({balanceType}: Pick<BalanceCandidate, 'balanceType'>): boolean {
 	return getBalancePreference(balanceType) === BOOKED_BALANCE_PREFERENCE;
 }

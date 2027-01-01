@@ -282,7 +282,8 @@ export class FileAccountBalanceService {
 	): Promise<FileAccountBalance> {
 		const {id: bankAccountId} = account;
 		const kept = readRemovedBankPeriods(account.removedBankPeriods);
-		const holdsPending = kept.length === 0 || (anchor.source === 'stated' && periodWithCurrent(kept));
+		const ofCurrent = anchor.source === 'stated' ? periodWithCurrent(kept) : undefined;
+		const holdsPending = kept.length === 0 || (ofCurrent !== undefined && !ofCurrent.isBookedOnly);
 		const listed = holdsPending ? [] : await this.findListedPending(manager, ownerId, account);
 		const bookedSince = listed.filter(({bookedOn}) => bookedOn > anchor.date);
 		const lastBooked = bookedSince.reduce((last, {bookedOn}) => laterDate(last, bookedOn), anchor.date);

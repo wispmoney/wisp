@@ -9,6 +9,7 @@ export type RemovedBankPeriod = {
 	own: OwnBalance | null;
 	removedAt: string;
 	holdsCurrent: boolean;
+	isBookedOnly?: true;
 };
 
 export type CoveredByRemovedBank = RemovedBankPeriod & {from: string};
@@ -19,11 +20,15 @@ const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
 export function readRemovedBankPeriods(stored: unknown): RemovedBankPeriod[] {
 	if (!Array.isArray(stored)) return [];
-	return stored.map(asRecord).flatMap(({from, through, shown, own, removedAt, holdsCurrent}) => {
+	return stored.map(asRecord).flatMap(({from, through, shown, own, removedAt, holdsCurrent, isBookedOnly}) => {
 		if (!isDay(through) || !isInstant(removedAt)) return [];
 		if (from !== null && (!isDay(from) || from > through)) return [];
 		const balances = {shown: isAmount(shown) ? shown : null, own: readOwn(own)};
-		return {from, through, ...balances, removedAt, holdsCurrent: holdsCurrent === true};
+		const ofCurrent = {
+			holdsCurrent: holdsCurrent === true,
+			...(isBookedOnly === true && {isBookedOnly: true as const}),
+		};
+		return {from, through, ...balances, removedAt, ...ofCurrent};
 	});
 }
 

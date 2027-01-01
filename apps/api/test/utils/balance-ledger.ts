@@ -4,7 +4,7 @@ import type {Link, Payment} from './balance-stories';
 
 type Paid = {made: string; booked: string | null; amount: number; isSent?: boolean; isListed?: boolean};
 
-type Row = {paid: Paid; day: string};
+type Row = {paid: Paid; day: string; pending?: 'open' | 'listed'};
 
 type StatementTold = {from: string; through: string; opening: number; closing: number; rows: Payment[]};
 
@@ -102,9 +102,11 @@ export function ledger(seed: number): Ledger {
 	const list = (payment: Paid) => {
 		const {booked, made} = payment;
 		payment.isListed = true;
-		const isStored = rows.some(
-			({paid: stored, day}) => stored === payment && (day === booked || daysApart(made, booked!) <= MATCHED_DAYS),
+		const stored = rows.filter(
+			({paid: each, day}) => each === payment && (day === booked || daysApart(made, booked!) <= MATCHED_DAYS),
 		);
+		const isStored = stored.length > 0;
+		if (stored.every(({pending: state}) => state)) for (const row of stored.slice(0, 1)) row.pending = 'listed';
 		if (!isStored) rows.push({paid: payment, day: booked!});
 		return !isStored;
 	};
@@ -195,7 +197,7 @@ export function ledger(seed: number): Ledger {
 		for (const payment of sent) Object.assign(payment, {isSent: true, isListed: true});
 		rows.push(...sent.map((each) => ({paid: each, day: each.booked!})));
 		const openRows = sendsPending ? open : [];
-		rows.push(...openRows.map((each) => ({paid: each, day: each.made})));
+		rows.push(...openRows.map((each) => ({paid: each, day: each.made, pending: 'open' as const})));
 		const available = known(through) + total(open) + overdraft;
 		const keptThrough = fetched.at(-1)?.through ?? '';
 		const knownFrom = (day: string) =>
@@ -335,6 +337,12 @@ export function ledger(seed: number): Ledger {
 	}
 
 	const statements = told.flatMap((each) => ('statement' in each ? each.statement : []));
+	const shownDay = ({paid: {booked}, day, pending: state}: Row) => {
+		if (kind !== 'booked' || !state) return day;
+		return state === 'listed' ? booked : null;
+	};
+	const paidWithin = (among: readonly Row[], after: string, through: string) =>
+		total(among.filter((row) => (shownDay(row) ?? '') > after && shownDay(row)! <= through).map((row) => row.paid));
 	const untoldIn = (from: string, through: string) =>
 		total(paid.filter((each) => !each.isListed && each.booked && each.booked > from && each.booked <= through));
 	const truthOf = (day: string): DayTruth | null => {
@@ -363,16 +371,14 @@ export function ledger(seed: number): Ledger {
 		if (shown && isPartOfShown && !isLinked && !isPartReplaced) {
 			const {amount, on, rows: atRemoval} = shown;
 			const part = fetched.find((each) => !each.isMain)!;
-			const paidAfter = (after: string) =>
-				total(atRemoval.filter((row) => row.day > after && row.day <= on).map((row) => row.paid));
+			const paidAfter = (after: string) => paidWithin(atRemoval, after, on);
 			if (amount - paidAfter(part.through) === part.available)
 				return {day, amount: amount - paidAfter(day), shape: 'as it was told', canBeBlank: false};
 		}
 		if (shown && day >= shown.bank.from && (isLinked || day <= shown.on)) {
 			const {amount, on, rows: atRemoval} = shown;
 			const counted = isLinked ? rows : atRemoval;
-			const paidAfter = total(counted.filter((row) => row.day > day && row.day <= on).map((row) => row.paid));
-			return {day, amount: amount - paidAfter, shape: 'as it was told', canBeBlank: false};
+			return {day, amount: amount - paidWithin(counted, day, on), shape: 'as it was told', canBeBlank: false};
 		}
 		const sorted = [...facts].sort();
 		const lastFact = sorted.findLast((each) => each <= day);
@@ -389,8 +395,7 @@ export function ledger(seed: number): Ledger {
 			if (isBeforeBalanceOnly ? !sendsBooked : kind === 'nothing' && (isPendingAfterFact || csvDay)) return null;
 			if (shown && !isLinked && day > shown.on) {
 				const {amount, on} = shown;
-				const since = total(rows.filter((row) => row.day > on && row.day <= day).map((row) => row.paid));
-				return {day, amount: amount + since, shape: 'as it was told', canBeBlank: false};
+				return {day, amount: amount + paidWithin(rows, on, day), shape: 'as it was told', canBeBlank: false};
 			}
 			if (balanceOnly && !isLinked && !told.some((each) => 'typed' in each)) return null;
 			const typedOn = told.flatMap((each) => ('typed' in each ? each.typed.day : [])).at(-1);

@@ -30,14 +30,11 @@ function firstFailure(findFailure: (history: SmallHistory) => string | undefined
 }
 
 describe('accountStretches, over generated small histories', () => {
-	it('changes no known balance of the days the bank covers up to its last fetch when it is removed', () => {
+	it('changes no known balance of any day up to the last fetch when the bank is removed', () => {
 		const findChange = (history: SmallHistory) => {
 			const linked = amountsOf(whileLinked(history), history.payments, DAYS);
 			const removed = amountsOf(onceRemoved(history), history.payments, DAYS);
-			return DAYS.find(
-				(each, index) =>
-					each >= history.bank.from && linked[index] !== null && linked[index] !== removed[index],
-			);
+			return DAYS.find((_, index) => linked[index] !== null && linked[index] !== removed[index]);
 		};
 
 		expect(firstFailure(findChange)).toBeUndefined();

@@ -1,18 +1,7 @@
-import type {BankBalanceTrend} from '@wisp/contracts';
-import type TestAgent from 'supertest/lib/agent';
-
+import {balancesOn} from '../../utils/balance-orders';
 import {type Sync, connectedBank} from '../../utils/bank-syncs';
-import {BALANCE_TREND} from '../../utils/report-utils';
 
 describe('Balances from before a bank connection was renewed', () => {
-	async function balanceOn(agent: TestAgent, day: string) {
-		const {body} = await agent
-			.get(BALANCE_TREND)
-			.query({interval: 'day', from: day, to: day, asOf: '2026-10-18'})
-			.expect(200);
-		return (body as BankBalanceTrend).periods[0].total;
-	}
-
 	const MARCH = {
 		on: '2020-03-01',
 		payments: [
@@ -298,13 +287,17 @@ describe('Balances from before a bank connection was renewed', () => {
 				'2020-09-05': '1500.00',
 			},
 		},
-	])('shows on each day what the syncs prove, when $name', async ({timeZone, syncs, expected}) => {
-		const {agent, sync} = await connectedBank({timeZone});
-		for (const each of syncs) await sync(each);
+	])(
+		'shows on each day what the syncs prove, before and after the bank is removed, when $name',
+		async ({timeZone, syncs, expected}) => {
+			const {agent, sync, remove} = await connectedBank({timeZone});
+			for (const each of syncs) await sync(each);
 
-		const found: Record<string, string | null> = {};
-		for (const day of Object.keys(expected)) found[day] = await balanceOn(agent, day);
+			const linked = await balancesOn(agent, Object.keys(expected));
+			await remove().expect(204);
+			const removed = await balancesOn(agent, Object.keys(expected));
 
-		expect(found).toEqual(expected);
-	});
+			expect({linked, removed}).toEqual({linked: expected, removed: expected});
+		},
+	);
 });
