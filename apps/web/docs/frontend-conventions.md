@@ -12,7 +12,7 @@ Code imports only from its own folder and from lower layers.
 | 2. `banking` | Bank data every screen needs: requests, saved-data keys and refreshing, account and category names, logos                                                              |
 | 3. Parts     | What several screens use: `transactions`, `merchants`, `file-import`, `add-data`, `reporting-currency`, `notifications`, `support`, `install`, `quick-search`, `to-do` |
 | 4. Screens   | `home`, `trends`, `upcoming`, `accounts`, `settings`, `auth`, `operator`, each named after what the screen is called. They don't import each other                     |
-| 5. App       | Navigation (`src/components/shell`) and routes                                                                                                                         |
+| 5. App       | Navigation (`src/components/shell`), routes and the public site's preview (`src/preview`)                                                                              |
 
 - `eslint-rules/layers.js` places every folder. New code goes in the folders of this table. The catalogue may import anything.
 - A part imports another part only as `PART_IMPORTS` in `eslint.config.js` lists, one way and without loops. Move what both need to a lower layer before adding a pair.
