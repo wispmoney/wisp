@@ -3,15 +3,22 @@ import {Check} from 'lucide-react';
 
 import {IconInLine} from '@/components/core/icon-in-line';
 
-type Props = {name: string; price: string; per?: string; note: string; includes: string[]};
-const {name, price, per, note, includes} = Astro.props;
+type Props = {
+  heading: 'h2' | 'h3';
+  name: string;
+  price: string;
+  per?: string;
+  note: string;
+  includes: string[];
+};
+const {heading: Heading, name, price, per, note, includes} = Astro.props;
 ---
 
 <section
   aria-label={name}
   class='flex min-w-0 flex-col items-start rounded-site-plan border border-rule bg-paper px-site-plan-side py-8'
 >
-  <h2 class='font-display text-site-plan text-ink'>{name}</h2>
+  <Heading class='font-display text-site-plan text-ink'>{name}</Heading>
   <p class='mt-8 flex flex-wrap items-baseline gap-x-3 text-ink'>
     <span class='font-display text-site-price whitespace-nowrap'>{price}</span>
     {per && (

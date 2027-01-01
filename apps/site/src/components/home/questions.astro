@@ -1,0 +1,62 @@
+---
+import {MIN_USUAL_PERIODS, USUAL_PERIODS} from '@wisp/contracts';
+import {ChevronRight} from 'lucide-react';
+
+import {BANK_GUIDES, HELP, inPrivacyNotice} from '../../addresses';
+import {ReadMore} from '../text-links';
+
+const QUESTIONS = [
+  {
+    asked: 'Can Wisp move my money?',
+    answer:
+      "No. Wisp can read your balances and transactions. It can't make a payment or transfer money.",
+  },
+  {
+    asked: 'Can I use Wisp without connecting a bank?',
+    answer:
+      'Yes. Import a statement file, and a newer one whenever you want to bring Wisp up to date.',
+    link: {href: BANK_GUIDES.href, name: 'How to get a file from your bank'},
+  },
+  {
+    asked: 'What counts as usual spending?',
+    answer: `The average of your last complete months, up to the same day of the month. Wisp uses up to ${USUAL_PERIODS.month} months and needs at least ${MIN_USUAL_PERIODS}.`,
+  },
+  {
+    asked: 'Can I turn off AI categorization?',
+    answer:
+      'Yes, in Preferences. Finding merchants and reading unknown files keep using the AI service.',
+    link: {...inPrivacyNotice('what-goes-to-the-ai-service'), name: 'What the AI service gets'},
+  },
+  {
+    asked: 'Can I take my data with me?',
+    answer:
+      'Yes. In Settings, open Your data and choose Export all data. You can also delete your Wisp account there.',
+  },
+];
+---
+
+<section aria-labelledby='questions' class='site-bound site-halves site-chapter'>
+  <div class='min-w-0'>
+    <h2 id='questions' class='mb-3 font-display text-site-chapter text-balance text-ink'>
+      Questions
+    </h2>
+    <ReadMore {...HELP} name='More answers in Help' />
+  </div>
+  <div class='min-w-0'>
+    {QUESTIONS.map(({asked, answer, link}) => (
+      <details class='group border-b border-rule first:border-t'>
+        <summary class='row-surface flex min-h-14.5 cursor-pointer list-none items-center justify-between gap-4 py-4 text-site-row text-ink'>
+          {asked}
+          <ChevronRight
+            aria-hidden='true'
+            className='size-4.5 shrink-0 text-ink-quiet transition-transform duration-change ease-settle group-open:rotate-90 motion-reduce:transition-none'
+          />
+        </summary>
+        <div class='pr-8 pb-5 text-site-reading text-pretty text-ink-soft'>
+          <p>{answer}</p>
+          {link && <ReadMore {...link} />}
+        </div>
+      </details>
+    ))}
+  </div>
+</section>

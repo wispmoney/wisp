@@ -1,0 +1,19 @@
+---
+type Props = {title: string; kicker: string};
+const {title, kicker} = Astro.props;
+---
+
+<article class='site-halves items-center border-t border-rule py-site-scene wide:even:grid-cols-[10fr_9fr] wide:even:[&>figure]:order-first'>
+  <div class='min-w-0'>
+    <p class='mb-5 flex items-center gap-2.25 text-site-nav text-ink-quiet [&_svg]:size-5 [&_svg]:icon-stroke'>
+      <slot name='icon' />
+      {kicker}
+    </p>
+    <h3 class='font-display text-site-scene text-balance text-ink'>{title}</h3>
+    <div class='mt-4.5 mb-3 max-w-site-intro space-y-3 text-site-reading text-pretty text-ink-soft'>
+      <slot />
+    </div>
+    <slot name='link' />
+  </div>
+  <slot name='picture' />
+</article>

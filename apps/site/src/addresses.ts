@@ -21,15 +21,16 @@ export const inPrivacyNotice = (section: string) => ({
   href: `${APP_URL}/privacy#${section}`,
   ...TO_APP,
 });
-export const HELP_WITH_LOGIN = {
-  href: `${APP_URL}/help#someone-else-may-have-logged-in`,
-  ...TO_APP,
-};
+const inHelp = (topic: string) => ({href: `${APP_URL}/help#${topic}`, ...TO_APP});
+export const HELP_WITH_LOGIN = inHelp('someone-else-may-have-logged-in');
+export const HELP_WITH_CATEGORY = inHelp('a-transaction-has-the-wrong-category');
+export const PRIVACY_NOTICE = {href: `${APP_URL}/privacy`, ...TO_APP};
 
 export const PRICING: SiteLink = {name: 'Pricing', href: '/pricing'};
 export const ABOUT: SiteLink = {name: 'About', href: '/about'};
 export const CHANGELOG: SiteLink = {name: 'Changelog', href: '/changelog'};
 export const SECURITY: SiteLink = {name: 'Security', href: '/security'};
+export const CONNECTING_A_BANK = '/security#connecting-a-bank';
 export const SUPPORT: SiteLink = {name: SUPPORT_EMAIL, href: `mailto:${SUPPORT_EMAIL}`};
 
 export const BANK_GUIDES: SiteLink = {name: 'Banks', href: '/guides'};

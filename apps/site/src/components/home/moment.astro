@@ -1,0 +1,17 @@
+---
+import {ReplayButton} from './replay-button';
+
+type Props = {shows: string; replay?: string; class?: string};
+const {shows, replay, class: look} = Astro.props;
+---
+
+<figure class:list={['site-moment', look]} data-moment={replay && 'still'}>
+  <div role='img' aria-label={shows} class='grid w-full grid-cols-1 justify-items-center'>
+    <slot />
+  </div>
+  {replay && (
+    <div data-replay hidden class='absolute top-2 right-2 motion-reduce:hidden'>
+      <ReplayButton label={replay} />
+    </div>
+  )}
+</figure>

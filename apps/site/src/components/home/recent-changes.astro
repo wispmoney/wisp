@@ -1,0 +1,30 @@
+---
+import {ABOUT, CHANGELOG, SOURCE_CODE, SUPPORT} from '../../addresses';
+import {CHANGES} from '../../changelog';
+import ChangeEntry from '../change-entry.astro';
+import LinkRows from '../link-rows.astro';
+import {ReadMore} from '../text-links';
+
+const SHOWN = 2;
+---
+
+<section aria-labelledby='changes' class='site-bound site-halves site-chapter'>
+  <div class='min-w-0'>
+    <h2 id='changes' class='mb-6 font-display text-site-chapter text-balance text-ink'>
+      Recent changes
+    </h2>
+    <LinkRows
+      links={[{...ABOUT, name: 'About Wisp'}, SOURCE_CODE, {...SUPPORT, name: 'Email support'}]}
+    />
+  </div>
+  <div class='min-w-0 text-site-reading text-pretty text-ink-soft'>
+    <ol>
+      {CHANGES.slice(0, SHOWN).map((change) => (
+        <li class='mb-8 border-t border-rule pt-7'>
+          <ChangeEntry change={change} heading='h3' />
+        </li>
+      ))}
+    </ol>
+    <ReadMore href={CHANGELOG.href} name='See all changes' />
+  </div>
+</section>

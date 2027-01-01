@@ -1,0 +1,81 @@
+---
+import {ShieldCheck} from 'lucide-react';
+
+import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
+
+import {PRIVACY_NOTICE, SECURITY, inPrivacyNotice} from '../../addresses';
+import type {homeFigures} from '../../home-figures';
+import {centsInEuros} from '../../words';
+import {ReadMore} from '../text-links';
+
+type Props = Pick<ReturnType<typeof homeFigures>, 'line'>;
+const {name, category, cents} = Astro.props.line;
+const LINE = [
+  {part: 'Direct debit', means: 'How it was paid'},
+  {part: name, means: 'Who you paid'},
+  {
+    part: 'NL91 ABNA 0417 1643 00',
+    means: 'An IBAN, removed before the line goes to the AI service',
+  },
+  {
+    part: (-cents / 100).toFixed(2),
+    means: `${centsInEuros(cents)}, counted in ${categoryLabel(category)}`,
+  },
+];
+const FACTS = [
+  {
+    title: 'Stored in the EU',
+    text: 'Your accounts, transactions and backups are stored in the EU. The AI service works partly in the United States.',
+    link: {...PRIVACY_NOTICE, name: 'Read the privacy notice'},
+  },
+  {
+    title: 'Sorting with AI',
+    text: 'Wisp sends the details of your transactions to an AI service to sort them into categories. You can turn this off.',
+    link: {...inPrivacyNotice('what-goes-to-the-ai-service'), name: 'What the AI service gets'},
+  },
+  {
+    title: 'Check the details',
+    text: 'Read who can see your data, how your login is protected and how to report a security problem.',
+    link: {href: SECURITY.href, name: 'How Wisp protects your data'},
+  },
+];
+---
+
+<section aria-labelledby='data' class='relative isolate site-chapter'>
+  <div aria-hidden='true' class='absolute inset-x-0 top-0 -z-1 h-site-halo site-glow'></div>
+  <div class='site-bound'>
+    <div class='text-center'>
+      <p class='mb-5 flex items-center justify-center gap-2.25 text-site-nav text-ink-quiet'>
+        <ShieldCheck aria-hidden='true' className='size-5 icon-stroke' />
+        Your data
+      </p>
+      <h2 id='data' class='font-display text-site-chapter text-balance text-ink'>
+        Wisp reads your accounts. <em class='block site-words'>Only you move money.</em>
+      </h2>
+    </div>
+    <div class='mt-12 rounded-site-plan border border-rule bg-paper px-site-plan-side py-8'>
+      <h3 class='text-site-change text-balance text-ink'>How Wisp reads a line from your bank</h3>
+      <dl class='mt-6 grid gap-x-8 gap-y-5 wide:grid-cols-4'>
+        {LINE.map(({part, means}) => (
+          <div>
+            <dt class='w-fit rounded-site-sheet bg-site-sheet px-3 py-2 text-detail text-ink uppercase tabular-nums'>
+              {part}
+            </dt>
+            <dd class='mt-2 text-site-note text-pretty text-ink-soft'>{means}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+    <div class='mt-12 grid gap-7 wide:grid-cols-3 wide:gap-x-[5%]'>
+      {FACTS.map(({title, text, link}) => (
+        <div class='flex flex-col items-start border-t border-rule pt-8'>
+          <h3 class='font-display text-site-plan text-balance text-ink'>{title}</h3>
+          <p class='mt-4 mb-3 text-site-reading text-pretty text-ink-soft'>{text}</p>
+          <div class='mt-auto'>
+            <ReadMore {...link} />
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+</section>

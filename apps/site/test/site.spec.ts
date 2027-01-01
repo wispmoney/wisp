@@ -340,17 +340,22 @@ test('the sign-up and Plus buttons say what is open', async ({page}, {project}) 
   await expectButton(page, getPlus);
   if (!isOpen) await expect(page.locator(`a[href^="${APP}/signup"]`)).toHaveCount(0);
 
-  await page.goto('/pricing');
-  const free = page.getByRole('region', {name: 'Free'});
-  const plusPlan = page.getByRole('region', {name: 'Plus'});
-  await expect(free).toContainText('€0');
-  await expect(plusPlan).toContainText('€5.99 a month');
-  await expect(plusPlan).toContainText('€59.99 a year');
-  await expect(plusPlan).toContainText(
-    '3 banks included. Each further bank is €2 a month or €20 a year.',
-  );
-  await expectButton(free, signUp);
-  await expectButton(plusPlan, getPlus);
+  for (const part of ['hero', 'closing'])
+    await expectButton(page.locator(`section[aria-labelledby="${part}"]`), signUp);
+
+  for (const path of ['/', '/pricing']) {
+    await page.goto(path);
+    const free = page.getByRole('region', {name: 'Free'});
+    const plusPlan = page.getByRole('region', {name: 'Plus'});
+    await expect(free).toContainText('€0');
+    await expect(plusPlan).toContainText('€5.99 a month');
+    await expect(plusPlan).toContainText('€59.99 a year');
+    await expect(plusPlan).toContainText(
+      '3 banks included. Each further bank is €2 a month or €20 a year.',
+    );
+    await expectButton(free, signUp);
+    await expectButton(plusPlan, getPlus);
+  }
   for (const question of ['cancel Plus', 'my money back', 'my data after Plus'])
     await expect(page.getByRole('heading', {name: question})).toBeVisible();
 
@@ -409,7 +414,7 @@ test('every link into the app leads to a page and a section that exist', async (
   }
 });
 
-test('only Security links to GitHub: the form for a problem, and the public code', async ({
+test('only the homepage and Security link to GitHub: the public code, and the form for a problem', async ({
   page,
 }) => {
   await countVisits(page);
@@ -421,7 +426,10 @@ test('only Security links to GitHub: the form for a problem, and the public code
       .evaluateAll((all) => all.map((link) => (link as HTMLAnchorElement).href));
     if (links.length > 0) linking[path] = links;
   }
-  expect(linking).toEqual({'/security': [`${SOURCE}/security/advisories/new`, SOURCE]});
+  expect(linking).toEqual({
+    '/': [SOURCE],
+    '/security': [`${SOURCE}/security/advisories/new`, SOURCE],
+  });
 });
 
 test('the source tag and the referring site reach the sign-up page from any page', async ({page}, {

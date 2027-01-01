@@ -1,31 +1,52 @@
 ---
-import {PlusButton, SignUpButton} from '../components/open-app';
+import AppPreview from '../components/home/app-preview.astro';
+import BankSearch from '../components/home/bank-search.astro';
+import Closing from '../components/home/closing.astro';
+import Halo from '../components/home/halo.astro';
+import Pricing from '../components/home/pricing.astro';
+import Questions from '../components/home/questions.astro';
+import RecentChanges from '../components/home/recent-changes.astro';
+import Tour from '../components/home/tour.astro';
+import TwoWays from '../components/home/two-ways.astro';
+import YourData from '../components/home/your-data.astro';
+import {SignUpButton} from '../components/open-app';
+import {homeFigures} from '../home-figures';
 import Page from '../layouts/page.astro';
+
+const IN_SHORT =
+  "Bring your bank accounts together in Wisp. Track spending, spot upcoming bills and see what's changed.";
+const {newest, line, ...tour} = homeFigures(new Date().toISOString().slice(0, 10));
 ---
 
-<Page
-  title='See where your money goes · Wisp'
-  description='Your bank accounts in one place: balances, transactions and where your money goes.'
-  look='dark'
->
-  <div class='site-bound py-site-home-room'>
-    <h1 class='max-w-site-headline font-display text-site-title text-balance'>
-      See where your money goes.
-    </h1>
-    <p class='mt-6 max-w-site-intro text-site-reading text-pretty text-ink-quiet'>
-      Your bank accounts in one place: balances, transactions and where your money goes.
-    </p>
-    <div class='mt-8'>
-      <SignUpButton />
-    </div>
-    <section aria-labelledby='plus' class='mt-20 max-w-site-intro border-t border-rule pt-8'>
-      <h2 id='plus' class='font-display text-site-section'>
-        Plus
-      </h2>
-      <p class='mt-3 mb-6 text-site-reading text-pretty text-ink-quiet'>
-        Read-only bank sync, where your bank supports it.
+<Page title='See where your money goes · Wisp' description={IN_SHORT} look='dark'>
+  <section aria-labelledby='hero' class='site-hero'>
+    <Halo />
+    <div class='site-bound text-center'>
+      <h1 id='hero' class='font-display text-site-hero text-balance text-ink'>
+        See where your <em class='site-words'>money goes.</em>
+      </h1>
+      <p class='mx-auto mt-6 mb-6.5 max-w-site-lead text-site-lead text-balance text-ink-soft'>
+        {IN_SHORT}
       </p>
-      <PlusButton />
-    </section>
-  </div>
+      <div class='flex justify-center'>
+        <SignUpButton />
+      </div>
+      <p class='mt-4 mb-site-chapter-intro text-site-note text-ink-quiet'>
+        Free with statement files · Plus with bank sync
+      </p>
+      <AppPreview />
+    </div>
+  </section>
+  <TwoWays newest={newest} />
+  <Tour {...tour} />
+  <YourData line={line} />
+  <BankSearch />
+  <RecentChanges />
+  <Pricing />
+  <Questions />
+  <Closing />
 </Page>
+
+<script>
+  import '../components/home/moments';
+</script>

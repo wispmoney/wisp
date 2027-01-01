@@ -27,7 +27,11 @@ const props: BankFinderProps = {
   description='See how to add your bank to Wisp, with bank sync or with statement files.'
 >
   <p>Add your bank with bank sync or with statement files. Find yours to see how.</p>
-  <div data-finder={JSON.stringify(props)} set:html={finderHtml(props)} />
+  <div
+    data-finder={JSON.stringify(props)}
+    data-focuses-at-once='true'
+    set:html={finderHtml(props)}
+  />
   <div class='site-unlisted'>
     <h2>Your bank isn't listed?</h2>
     <p>

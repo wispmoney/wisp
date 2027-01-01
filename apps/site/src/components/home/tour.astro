@@ -1,0 +1,85 @@
+---
+import {CalendarDays, ChartNoAxesCombined, Eye, ReceiptText} from 'lucide-react';
+
+import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
+
+import {HELP_WITH_CATEGORY} from '../../addresses';
+import type {homeFigures} from '../../home-figures';
+import {centsInEuros, dayInWords, monthInWords, monthName} from '../../words';
+import {ReadMore} from '../text-links';
+import ChapterIntro from './chapter-intro.astro';
+import Moment from './moment.astro';
+import {AssistantPicture, BillsPicture, SortingPicture, YearPicture} from './pictures';
+import Scene from './scene.astro';
+
+type Props = Pick<
+  ReturnType<typeof homeFigures>,
+  'sorting' | 'bills' | 'billsTotal' | 'year' | 'groceries'
+>;
+const {sorting, bills, billsTotal, year, groceries} = Astro.props;
+const {uncategorized, chosen} = sorting;
+const label = categoryLabel(chosen.category);
+const question = `How much did I spend on groceries in ${monthName(groceries.month)}?`;
+const alone = 'mt-5 rounded-site-plan border border-rule wide:mt-0';
+
+const sortingShows = `${sorting.name}, ${centsInEuros(sorting.cents)}, goes from Uncategorized to ${label}. In the last 30 days, Uncategorized goes from ${centsInEuros(uncategorized.before)} to ${centsInEuros(uncategorized.after)}, and ${label} from ${centsInEuros(chosen.before)} to ${centsInEuros(chosen.after)}.`;
+const billsShow = `The next three bills are ${centsInEuros(billsTotal)}: ${bills.map(({name, due, cents}) => `${name}, ${centsInEuros(cents)}, expected ${dayInWords(due)}`).join('; ')}.`;
+const yearShows = `Spending from ${monthInWords(year.from)} to ${monthInWords(year.to)}, ${centsInEuros(year.total)}: ${year.parts.map(({category, cents}) => `${category ? categoryLabel(category) : 'Other'}, ${centsInEuros(cents)}`).join('; ')}. By month: ${year.months.map(({month, total}) => `${monthName(month)}, ${centsInEuros(total)}`).join('; ')}.`;
+---
+
+<section aria-labelledby='tour' class='site-bound site-chapter'>
+  <ChapterIntro id='tour' title='From the month to the payment.'>
+    Home compares your spending with the same days of earlier months. Choose a day to see the
+    payments behind the total.
+  </ChapterIntro>
+  <div>
+    <Scene kicker='Transactions' title='Give each purchase the right category.'>
+      <ReceiptText slot='icon' aria-hidden='true' />
+      <p>
+        Find uncategorized payments and choose where they belong. You change the category in Wisp,
+        and nothing changes at your bank.
+      </p>
+      <ReadMore slot='link' {...HELP_WITH_CATEGORY} name='How to change a category' />
+      <Moment
+        slot='picture'
+        class={alone}
+        shows={sortingShows}
+        replay='Play the category change again'
+      >
+        <SortingPicture sorting={sorting} />
+      </Moment>
+    </Scene>
+    <Scene kicker='Upcoming' title="See your bills before they're due.">
+      <CalendarDays slot='icon' aria-hidden='true' />
+      <p>
+        Wisp finds your recurring payments and estimates when the next ones are due and how much
+        they cost. An expected bill doesn't count as spending until it's paid.
+      </p>
+      <Moment slot='picture' class={alone} shows={billsShow}>
+        <BillsPicture bills={bills} billsTotal={billsTotal} />
+      </Moment>
+    </Scene>
+    <Scene kicker='Trends' title='A year in spending.'>
+      <ChartNoAxesCombined slot='icon' aria-hidden='true' />
+      <p>See which costs take the largest share of your spending, and how each month compares.</p>
+      <Moment slot='picture' class={alone} shows={yearShows} replay='Play the year again'>
+        <YearPicture year={year} />
+      </Moment>
+    </Scene>
+    <Scene kicker='Read-only access' title='Ask your own AI assistant.'>
+      <Eye slot='icon' aria-hidden='true' />
+      <p>
+        Connect an AI app you already use, such as Claude, and ask your questions there, not in
+        Wisp. The app can read your transactions and balances, but can't change anything.
+      </p>
+      <p>What it reads goes to the company behind the app, so check its privacy terms first.</p>
+      <Moment
+        slot='picture'
+        class={alone}
+        shows={`In your AI app, which only reads from Wisp, you ask: ${question} The answer: ${centsInEuros(groceries.cents)}.`}
+      >
+        <AssistantPicture groceries={groceries} question={question} />
+      </Moment>
+    </Scene>
+  </div>
+</section>

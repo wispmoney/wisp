@@ -38,6 +38,12 @@ Add it to `src/pages` with one of the layouts in `src/layouts`: `reading.astro` 
 - `/security` is written for people who aren't technical: each claim is true of the code, the server and the privacy notice, and no claim links to code. The tests fail when a linked section of the app's pages is gone.
 - Only Umami's hosts may be called besides the site itself (`nginx/security-headers.conf`).
 
+## Homepage
+
+- The amounts in its pictures come from the example account (`src/home-figures.ts`), counted up to the day the site is built.
+- A picture that moves is a `moment.astro` with a `replay` label. Its plain styles are its last frame, which is what people see without scripts or with reduced motion; the steps before it are in `src/styles/site.css`.
+- The two newest changes come from `src/changelog.ts`, and the plans from `src/components/plans.astro`, which the pricing page shows too.
+
 ## Bank finder and guides
 
 Every guide is made from `OFFERED_BANKS` in `packages/contracts/src/banks.ts`, the banks the app offers: a verified bank gets a page, the others don't. Correct a step there, never here. `exportSteps.unconfirmed` shows the general steps for any bank instead of the bank's own, with the line that the names in its menu may differ, and `memberNames` gives the banks of a group the group's guide.

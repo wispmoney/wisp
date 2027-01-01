@@ -1,0 +1,62 @@
+---
+import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
+
+import {CONNECTING_A_BANK} from '../../addresses';
+import type {homeFigures} from '../../home-figures';
+import {FREE} from '../../prices';
+import {centsInEuros} from '../../words';
+import {ReadMore} from '../text-links';
+import ChapterIntro from './chapter-intro.astro';
+import Moment from './moment.astro';
+import {FilePicture, SyncPicture} from './pictures';
+
+type Props = Pick<ReturnType<typeof homeFigures>, 'newest'>;
+const {newest} = Astro.props;
+const files = new Intl.ListFormat('en-GB', {type: 'disjunction'}).format(FREE.statementFiles);
+const payments = newest
+  .map(({name, cents, category}) => `${name}, ${centsInEuros(cents)}, ${categoryLabel(category)}`)
+  .join('; ');
+const WAYS = [
+  {
+    name: 'Bank sync',
+    plan: 'Easiest · Plus',
+    Picture: SyncPicture,
+    shows: `Three payments arrive from a bank, each with its category: ${payments}.`,
+    text: 'Connect a supported bank, and Wisp gets new transactions by itself. You approve it with your bank. Wisp never asks for your bank password.',
+    link: {name: 'How bank sync works', href: CONNECTING_A_BANK},
+  },
+  {
+    name: 'Statement files',
+    plan: 'Free',
+    Picture: FilePicture,
+    shows: `Wisp reads three payments from a statement file and gives each its category: ${payments}.`,
+    text: `Download a ${files} file from your bank and add it to Wisp. Add a newer one whenever you want.`,
+    link: {name: 'Find your bank', href: '#banks'},
+  },
+];
+---
+
+<section aria-labelledby='ways' class='site-bound site-chapter'>
+  <ChapterIntro id='ways' title='Two ways to bring your money in.'>
+    Choose how your transactions reach Wisp. Either way, you get the same view across accounts.
+  </ChapterIntro>
+  <div class='grid gap-6 wide:grid-cols-2'>
+    {WAYS.map(({name, plan, Picture, shows, text, link}) => (
+      <article class='flex min-w-0 flex-col overflow-hidden rounded-site-plan border border-rule'>
+        <Moment shows={shows} replay={`Play ${name} again`}>
+          <Picture newest={newest} />
+        </Moment>
+        <div class='flex grow flex-col items-start px-site-plan-side py-8'>
+          <div class='flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2'>
+            <h3 class='font-display text-site-plan text-ink'>{name}</h3>
+            <span class='text-detail text-ink-soft'>{plan}</span>
+          </div>
+          <p class='mt-4 mb-3 text-site-reading text-pretty text-ink-soft'>{text}</p>
+          <div class='mt-auto'>
+            <ReadMore {...link} />
+          </div>
+        </div>
+      </article>
+    ))}
+  </div>
+</section>

@@ -17,3 +17,5 @@ export const PLUS = {
   banksIncluded: 3,
   furtherBank: {month: 2, year: 20},
 };
+
+export const IN_SHORT = 'Import statement files for free, or sync your bank with Plus.';

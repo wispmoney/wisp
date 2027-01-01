@@ -1,0 +1,17 @@
+---
+import {PRICING} from '../../addresses';
+import {IN_SHORT} from '../../prices';
+import Plans from '../plans.astro';
+import {ReadMore} from '../text-links';
+---
+
+<section aria-labelledby='pricing' class='site-bound site-chapter'>
+  <h2 id='pricing' class='font-display text-site-chapter text-balance text-ink'>
+    Pricing
+  </h2>
+  <p class='mt-4 mb-10 text-site-reading text-pretty text-ink-soft'>{IN_SHORT}</p>
+  <Plans heading='h3' />
+  <div class='mt-4'>
+    <ReadMore href={PRICING.href} name='Cancelling and refunds' />
+  </div>
+</section>

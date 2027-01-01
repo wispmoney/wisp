@@ -1,0 +1,39 @@
+---
+import {SYNC_LIST_SHOWN} from 'astro:env/server';
+
+import {BANK_GUIDES} from '../../addresses';
+import {FINDER_COUNTRIES} from '../../banks/finder-data';
+import type {BankFinderProps} from '../bank-finder';
+import {finderHtml} from '../finder-in-page';
+import {ReadMore} from '../text-links';
+
+const props: BankFinderProps = {
+  tested: [],
+  countries: FINDER_COUNTRIES,
+  showsSync: SYNC_LIST_SHOWN,
+};
+---
+
+<section aria-labelledby='banks' class='site-bound site-chapter'>
+  <div class='mx-auto max-w-site-finder'>
+    <div class='text-center'>
+      <h2 id='banks' class='font-display text-site-chapter text-balance text-ink'>
+        Is my bank supported?
+      </h2>
+      <p class='mt-4 text-site-reading text-pretty text-ink-soft'>
+        Yes, with statement files.{' '}
+        {SYNC_LIST_SHOWN
+          ? 'Search to see if it has bank sync too.'
+          : 'Bank sync depends on your bank.'}
+      </p>
+    </div>
+    <div data-finder={JSON.stringify(props)} set:html={finderHtml(props)} />
+    <div class='mt-4 text-center'>
+      <ReadMore href={BANK_GUIDES.href} name='See all tested banks' />
+    </div>
+  </div>
+</section>
+
+<script>
+  import '../start-finder';
+</script>
