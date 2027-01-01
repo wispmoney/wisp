@@ -4,9 +4,11 @@
 
 @source not '../../../web/src';
 @source '../../../web/src/components/charts/bar-labels.ts';
+@source '../../../web/src/components/charts/bar-names.tsx';
 @source '../../../web/src/components/charts/chart-pin.tsx';
 @source '../../../web/src/components/charts/reading-area.tsx';
 @source '../../../web/src/components/charts/row-places.ts';
+@source '../../../web/src/components/charts/use-bar-names.ts';
 @source '../../../web/src/components/charts/use-pin.ts';
 @source '../../../web/src/components/charts/use-pointing.ts';
 @source '../../../web/src/components/charts/use-row-places.ts';

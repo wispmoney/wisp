@@ -1,6 +1,7 @@
 import {type Page, expect, test} from '@playwright/test';
 
 import {countVisits} from './count-visits';
+import {atUsualAndLargeText} from './screens';
 
 const MOMENTS = [
   'Play Bank sync again',
@@ -131,15 +132,12 @@ test('the pictures of bank sync and statement files are equally high at every wi
   await countVisits(page);
   await page.goto('/');
   const pictures = page.getByRole('region', {name: 'Two ways'}).locator('figure');
-  for (const width of [320, 390, 768, 1000, 1150, 1300, 1440])
-    for (const text of ['100%', '150%']) {
-      await page.setViewportSize({width, height: 800});
-      await page.evaluate((size) => (document.documentElement.style.fontSize = size), text);
-      const [sync, files] = await pictures.evaluateAll((all) =>
-        all.map((one) => one.getBoundingClientRect().height),
-      );
-      expect(Math.abs(sync! - files!), `${width}px, ${text}`).toBeLessThan(1);
-    }
+  for await (const screen of atUsualAndLargeText(page, [320, 390, 768, 1000, 1150, 1300, 1440])) {
+    const [sync, files] = await pictures.evaluateAll((all) =>
+      all.map((one) => one.getBoundingClientRect().height),
+    );
+    expect(Math.abs(sync! - files!), screen).toBeLessThan(1);
+  }
 });
 
 test('no name or amount in a picture is cut on a phone', async ({page}) => {
@@ -212,40 +210,37 @@ test('the chosen month stands clear of the other names and of the focus outline'
   const chart = page.getByRole('slider', {name: 'Spending by month'});
   await chart.scrollIntoViewIfNeeded();
   await page.waitForLoadState('networkidle');
-  for (const width of [320, 390, 1440])
-    for (const text of ['100%', '150%']) {
-      await page.setViewportSize({width, height: 800});
-      await page.evaluate((size) => (document.documentElement.style.fontSize = size), text);
-      await chart.press('Home');
-      for (let month = 0; month < 12; month += 1) {
-        const where = `${width}px, ${text}, month ${month + 1}`;
-        await expect(chart, where).toHaveAttribute('aria-valuenow', `${month + 1}`);
-        const names = () =>
-          chart.evaluate((area) => {
-            const bottom = area.getBoundingClientRect().bottom;
-            return [...area.querySelectorAll('[data-chart-labels] > *, [data-chart-pin]')]
-              .filter((name) => name.checkVisibility({visibilityProperty: true}))
-              .map((name) => ({name, box: name.getBoundingClientRect()}))
-              .sort((one, other) => one.box.left - other.box.left)
-              .map(({name, box: {left, right, top}}, index, all) => ({
-                text: name.textContent,
-                isClear: top >= bottom && left >= (all[index - 1]?.box.right ?? 0),
-                isChosen: name.matches('[data-chart-pin]'),
-                right,
-              }));
-          });
-        await expect
-          .poll(async () => (await names()).filter(({isClear}) => !isClear), {message: where})
-          .toEqual([]);
-        const shown = await names();
-        expect(shown.length, where).toBeGreaterThan(2);
-        expect(
-          shown.filter(({isChosen}) => isChosen),
-          where,
-        ).toHaveLength(1);
-        await chart.press('ArrowRight');
-      }
+  for await (const screen of atUsualAndLargeText(page, [320, 390, 1440])) {
+    await chart.press('Home');
+    for (let month = 0; month < 12; month += 1) {
+      const where = `${screen}, month ${month + 1}`;
+      await expect(chart, where).toHaveAttribute('aria-valuenow', `${month + 1}`);
+      const names = () =>
+        chart.evaluate((area) => {
+          const bottom = area.getBoundingClientRect().bottom;
+          return [...area.querySelectorAll('[data-chart-labels] > *, [data-chart-pin]')]
+            .filter((name) => name.checkVisibility({visibilityProperty: true}))
+            .map((name) => ({name, box: name.getBoundingClientRect()}))
+            .sort((one, other) => one.box.left - other.box.left)
+            .map(({name, box: {left, right, top}}, index, all) => ({
+              text: name.textContent,
+              isClear: top >= bottom && left >= (all[index - 1]?.box.right ?? 0),
+              isChosen: name.matches('[data-chart-pin]'),
+              right,
+            }));
+        });
+      await expect
+        .poll(async () => (await names()).filter(({isClear}) => !isClear), {message: where})
+        .toEqual([]);
+      const shown = await names();
+      expect(shown.length, where).toBeGreaterThan(2);
+      expect(
+        shown.filter(({isChosen}) => isChosen),
+        where,
+      ).toHaveLength(1);
+      await chart.press('ArrowRight');
     }
+  }
 });
 
 test('without its script the year has its figures in a table', async ({browser, baseURL}) => {

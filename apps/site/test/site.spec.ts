@@ -5,6 +5,7 @@ import {existsSync, readFileSync, readdirSync} from 'node:fs';
 import {OFFICIAL_ADDRESSES_ID} from '@/features/support/constants';
 
 import {UMAMI_COUNT, UMAMI_SCRIPT, countVisits} from './count-visits';
+import {atUsualAndLargeText, showAt} from './screens';
 
 const APP = 'https://app.wispmoney.com';
 const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'];
@@ -136,12 +137,8 @@ for (const path of pages) {
       const id = decodeURIComponent(new URL(link).hash.slice(1));
       if (id) expect(await target.text(), link).toContain(`id="${id}"`);
     }
-    for (const {width, text} of SCREENS) {
-      await page.setViewportSize({width, height: 800});
-      await page.evaluate(async (size) => {
-        document.documentElement.style.fontSize = size;
-        for (let frame = 0; frame < 2; frame++) await new Promise(requestAnimationFrame);
-      }, text);
+    for (const size of SCREENS) {
+      const screen = await showAt(page, size);
       const room = await page.evaluate(() => {
         const {clientWidth, scrollWidth} = document.documentElement;
         const cut = [...document.querySelectorAll('body :not(.sr-only *)')]
@@ -153,9 +150,9 @@ for (const path of pages) {
           .map((element) => element.outerHTML.slice(0, 80));
         return {sideways: scrollWidth - clientWidth, cut};
       });
-      expect(room, `${width}px, ${text} text`).toEqual({sideways: 0, cut: []});
-      expect(await misfits(page), `${width}px, ${text} text`).toEqual([]);
-      if (ONE_OF_EACH_KIND.includes(path)) await expectAccessible(page, `${width}px, ${text} text`);
+      expect(room, screen).toEqual({sideways: 0, cut: []});
+      expect(await misfits(page), screen).toEqual([]);
+      if (ONE_OF_EACH_KIND.includes(path)) await expectAccessible(page, screen);
     }
     expect(problems).toEqual([]);
   });
@@ -291,17 +288,16 @@ test('the header shows its links in one row where they fit, and in the menu wher
   const header = page.getByRole('banner');
   const row = header.getByRole('navigation', {name: 'Wisp pages'});
   const menu = header.getByRole('button', {name: 'Menu', exact: true});
-  for (const {width, text, fits} of [
+  for (const {fits, ...size} of [
     {width: 999, text: '100%', fits: false},
     {width: 1000, text: '100%', fits: true},
     {width: 1000, text: '150%', fits: false},
     {width: 1440, text: '100%', fits: true},
     {width: 1440, text: '150%', fits: true},
   ]) {
-    await page.setViewportSize({width, height: 800});
-    await page.evaluate((size) => (document.documentElement.style.fontSize = size), text);
-    await expect(row, `${width}px, ${text}`).toBeVisible({visible: fits});
-    await expect(menu, `${width}px, ${text}`).toBeVisible({visible: !fits});
+    const screen = await showAt(page, size);
+    await expect(row, screen).toBeVisible({visible: fits});
+    await expect(menu, screen).toBeVisible({visible: !fits});
     if (!fits) continue;
     await expect(row.getByRole('link')).toHaveText(HEADER);
     const ends = await header
@@ -311,7 +307,7 @@ test('the header shows its links in one row where they fit, and in the menu wher
       );
     expect(ends).toHaveLength(3);
     for (const [index, [left]] of ends.entries())
-      expect(left! - (ends[index - 1]?.[1] ?? 0), `${width}px, ${text}`).toBeGreaterThanOrEqual(8);
+      expect(left! - (ends[index - 1]?.[1] ?? 0), screen).toBeGreaterThanOrEqual(8);
   }
 });
 
@@ -335,24 +331,20 @@ test('the footer leads to every page, in four groups, with the words of a link o
     ['Legal', 'Privacy notice', 'Terms'],
   ]);
   const links = page.getByRole('contentinfo').locator('li > a');
-  for (const width of [320, 390, 768, 1000, 1440])
-    for (const text of ['100%', '150%']) {
-      await page.setViewportSize({width, height: 800});
-      await page.evaluate((size) => (document.documentElement.style.fontSize = size), text);
-      const broken = await links.evaluateAll((all) =>
-        all
-          .filter((link) => {
-            const words = document.createRange();
-            words.selectNodeContents(link);
-            return (
-              words.getBoundingClientRect().height >
-              1.9 * parseFloat(getComputedStyle(link).fontSize)
-            );
-          })
-          .map((link) => link.textContent!.trim()),
-      );
-      expect(broken, `${width}px, ${text}`).toEqual([]);
-    }
+  for await (const screen of atUsualAndLargeText(page, [320, 390, 768, 1000, 1440])) {
+    const broken = await links.evaluateAll((all) =>
+      all
+        .filter((link) => {
+          const words = document.createRange();
+          words.selectNodeContents(link);
+          return (
+            words.getBoundingClientRect().height > 1.9 * parseFloat(getComputedStyle(link).fontSize)
+          );
+        })
+        .map((link) => link.textContent!.trim()),
+    );
+    expect(broken, screen).toEqual([]);
+  }
 });
 
 for (const {width, reducedMotion} of [

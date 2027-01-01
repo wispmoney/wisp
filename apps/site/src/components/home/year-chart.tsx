@@ -1,10 +1,8 @@
 import {useRef, useState} from 'react';
 
-import {barLabels} from '@/components/charts/bar-labels';
-import {ChartPin} from '@/components/charts/chart-pin';
+import {BarNames} from '@/components/charts/bar-names';
 import {ReadingArea} from '@/components/charts/reading-area';
-import {usePin} from '@/components/charts/use-pin';
-import {useRowPlaces} from '@/components/charts/use-row-places';
+import {useBarNames} from '@/components/charts/use-bar-names';
 import {Figure, FigureRoom} from '@/components/core/figure';
 import {cn} from '@/utils/cn';
 
@@ -83,15 +81,7 @@ function YearBars({
   parts,
   chosen,
 }: Pick<YearChartProps, 'months' | 'parts'> & {chosen: number | null}) {
-  const row = useRef<HTMLDivElement>(null);
-  const names = months.map(({month}) => shortMonth(month));
-  const {width, places} = useRowPlaces(row, names.join('|'), barLabels);
-  const {
-    ref: pin,
-    at: pinAt,
-    covers,
-  } = usePin((width / months.length) * ((chosen ?? 0) + 0.5), width);
-  const isMeasured = places.length > 0;
+  const {names} = useBarNames(months.map(({month}) => ({key: month, tick: shortMonth(month)})));
   const highest = Math.max(...months.map(({total}) => total));
   return (
     <div aria-hidden className='relative'>
@@ -116,39 +106,7 @@ function YearBars({
           </div>
         ))}
       </div>
-      <div
-        ref={row}
-        data-chart-labels=''
-        className='absolute inset-x-0 top-[calc(100%+var(--spacing-tick-gap))] h-[1lh] text-tick text-ink-quiet'
-      >
-        {names.map((name, index) => {
-          const placed = places.find((place) => place.index === index);
-          const isShown = placed && !(chosen !== null && covers(placed));
-          return (
-            <span
-              key={name}
-              className={cn(
-                'absolute whitespace-nowrap',
-                isMeasured ? !isShown && 'invisible' : 'month-name -translate-x-1/2',
-              )}
-              style={{
-                left: isMeasured ? (placed?.left ?? 0) : `${((index + 0.5) / names.length) * 100}%`,
-              }}
-            >
-              {name}
-            </span>
-          );
-        })}
-      </div>
-      {chosen !== null && (
-        <ChartPin
-          ref={pin}
-          className='top-[calc(100%+var(--spacing-tick-gap)+0.5lh)] -translate-y-1/2'
-          style={{left: pinAt}}
-        >
-          {names[chosen]}
-        </ChartPin>
-      )}
+      <BarNames {...names} shown={chosen} untilMeasured='month-name' />
     </div>
   );
 }
