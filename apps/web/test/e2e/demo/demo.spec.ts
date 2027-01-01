@@ -272,12 +272,9 @@ test('the demo says so while its figures are older or Wisp is out of reach', asy
   await expect(offlineStatus(page)).toBeVisible();
   await expect(demoLine(page)).toBeVisible();
   await expect(signUpFree(page).first()).toBeVisible();
-  await page.context().setOffline(false);
-  await expect(offlineStatus(page)).toHaveCount(0);
 
   await errorReply(page, /\/bank-(transactions|connections)/, {status: 503});
-  await page.getByRole('link', {name: 'Transactions', exact: true}).first().click();
-  await page.goBack();
+  await page.context().setOffline(false);
   await expect(outdatedStatus(page)).toBeVisible({timeout: 15_000});
   await expect(demoLine(page)).toBeVisible();
   await expect(signUpFree(page).first()).toBeVisible();
@@ -298,7 +295,7 @@ test('a visitor starts the demo, meets a place that needs an account, goes to si
   await expect(demoLine(page)).toBeVisible();
 
   await page.goto('/settings/login');
-  const changeEmail = page.getByRole('button', {name: /^Change email/});
+  const changeEmail = loginSettings(page).email;
   await press(changeEmail);
   const sheet = page.getByRole('dialog', {name: 'Change email'});
   await expect(sheet).toContainText(NEEDS_ACCOUNT);

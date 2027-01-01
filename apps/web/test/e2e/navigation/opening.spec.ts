@@ -17,6 +17,7 @@ import {
 } from '../../fixtures';
 import {holdRequests, loseConnection, mockApi} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
+import {startDemo} from '../../utils/demo';
 import {boxOf, expectLoaded, setTextSize, storeTheme, useAndroidSerif} from '../../utils/layout';
 import {
   MAIN_CODE,
@@ -26,6 +27,7 @@ import {
   saveAccountOnDevice,
   takesPlaceOf,
 } from '../../utils/opening';
+import {readSavedData} from '../../utils/saved-data';
 import {calendarDay} from '../../utils/upcoming';
 
 const SESSION = `${API_URL}/accounts/me`;
@@ -578,6 +580,28 @@ test.describe('before the app code runs', () => {
         finish();
       }
       await expect(frame).toHaveCount(0);
+    });
+
+  for (const width of [390, 1440])
+    test(`at ${width}px, the frames of Accounts and Add data keep the place of the demo's line`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width, height: 844});
+      await startDemo(page);
+      await expectLoaded(page.getByRole('main'));
+      await expect.poll(async () => !!(await readSavedData(page))).toBe(true);
+      for (const [path, name] of [
+        ['/accounts', 'Accounts'],
+        ['/add-data', 'Add data'],
+      ]) {
+        const release = await openBeforeCode(page, path);
+        const {part} = openingFrame(page);
+        const drawn = await boxOf(part('title'));
+        release();
+        await expect(title(page, name)).toBeVisible();
+        expect((await boxOf(title(page, name))).y).toBeCloseTo(drawn.y, 0);
+        await page.unroute(MAIN_CODE);
+      }
     });
 
   test('a frame that breaks while it is laid out goes, and the page opens', async ({
