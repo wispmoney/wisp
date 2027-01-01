@@ -51,6 +51,11 @@ export type Bank = {
 	 */
 	logoCountry?: string;
 	status: BankStatus;
+	/**
+	 * Set for a bank that no longer has private customers. Files saved from it are still read, but nobody is offered it:
+	 * choose from `OFFERED_BANKS`.
+	 */
+	closed?: true;
 	/** The ids of the built-in layouts that read this bank's files; empty for an unverified bank. */
 	layouts: readonly string[];
 	/** The standard formats verified on this bank's files; empty for an unverified bank. */
@@ -649,6 +654,7 @@ export const BANK_LIST: readonly Bank[] = [
 		name: 'ING',
 		country: 'AT',
 		status: 'verified',
+		closed: true,
 		layouts: ['ing-at'],
 		formats: [],
 		exportSteps: {
@@ -969,6 +975,9 @@ export const BANK_LIST: readonly Bank[] = [
 		},
 	},
 ];
+
+/** The banks a person may be offered: `BANK_LIST` without the closed ones. */
+export const OFFERED_BANKS: readonly Bank[] = BANK_LIST.filter(({closed}) => !closed);
 
 /** How to reach the download at any bank, up to the choice of the file. */
 export const FIND_EXPORT_STEPS: readonly string[] = [

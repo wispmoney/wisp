@@ -1,13 +1,15 @@
 import {type APIRequestContext, type Page, expect, test} from '@playwright/test';
-import {BANK_LIST, FIND_EXPORT_STEPS, bankShortName} from '@wisp/contracts';
+import {FIND_EXPORT_STEPS, OFFERED_BANKS, bankShortName} from '@wisp/contracts';
 
 import syncList from '../src/banks/sync-list.json' with {type: 'json'};
 import {countVisits} from './count-visits';
 
 const APP = 'https://app.wispmoney.com';
-const TESTED = BANK_LIST.filter(({status, country}) => status === 'verified' && country !== 'GB');
+const TESTED = OFFERED_BANKS.filter(
+  ({status, country}) => status === 'verified' && country !== 'GB',
+);
 const ANY_FILE = 'Any CSV or Excel export';
-const SYNC_ONLY = syncList.NL[0]!;
+const SYNC_ONLY = syncList.banks.NL[0]!;
 
 const finder = (page: Page) => {
   const root = page.locator('#finder');
@@ -188,6 +190,7 @@ test('every tested bank has a guide with its own title and all its steps, and no
     titles.add(title);
   }
   expect(titles.size).toBe(TESTED.length);
+  expect((await request.get('/guides/ing-at')).status(), 'a closed bank').toBe(404);
 
   const published = (await (await request.get('/guides/banks.json')).json()) as {
     name: string;

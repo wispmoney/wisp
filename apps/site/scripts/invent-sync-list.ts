@@ -87,5 +87,5 @@ const list = Object.fromEntries(
 );
 writeFileSync(
   `${import.meta.dirname}/../src/banks/sync-list.json`,
-  `${JSON.stringify(list, null, 2)}\n`,
+  `${JSON.stringify({logos: null, banks: list}, null, 2)}\n`,
 );

@@ -1,4 +1,4 @@
-import {BANK_LIST, type Bank, OTHER_BANK_ID, shownBankNames} from '@wisp/contracts';
+import {BANK_LIST, type Bank, OFFERED_BANKS, OTHER_BANK_ID, shownBankNames} from '@wisp/contracts';
 
 import {browserRegion, countryName} from '@/utils/countries';
 import {matchesSearch} from '@/utils/text-search';
@@ -57,7 +57,7 @@ export const isPickerCountry = (code: string) =>
   (PICKER_COUNTRIES as readonly string[]).includes(code);
 
 export const PICKER_BANK_COUNTS = PICKER_COUNTRIES.map(
-  (code) => [code, BANK_LIST.filter((bank) => bank.country === code).length] as const,
+  (code) => [code, OFFERED_BANKS.filter((bank) => bank.country === code).length] as const,
 );
 
 const FIRST_COUNTRY = PICKER_COUNTRIES.reduce((first, code) =>
@@ -117,10 +117,10 @@ export function likelyPickerCountry(timeZone: string | undefined): string {
 export function pickerBanks(country: string | null, query: string): readonly Bank[] {
   const listed =
     country === null
-      ? BANK_LIST
+      ? OFFERED_BANKS
       : [
-          ...BANK_LIST.filter((bank) => bank.country === country),
-          ...BANK_LIST.filter((bank) => bank.country === null),
+          ...OFFERED_BANKS.filter((bank) => bank.country === country),
+          ...OFFERED_BANKS.filter((bank) => bank.country === null),
         ];
   return query
     ? listed.filter((bank) =>

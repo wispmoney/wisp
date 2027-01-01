@@ -1,17 +1,18 @@
-import {BANK_LIST} from '@wisp/contracts';
+import {OFFERED_BANKS} from '@wisp/contracts';
 import {SYNC_LIST_SHOWN} from 'astro:env/server';
 import {createHash} from 'node:crypto';
-import {existsSync, readFileSync, readdirSync} from 'node:fs';
+import {readFileSync, readdirSync} from 'node:fs';
 import path from 'node:path';
 
 import {byCountryName, finderCountry} from './countries';
 import {finderBanks} from './finder-banks';
 import {isLogoRemoved, logoFile} from './logo-files';
 import removedLogos from './removed-logos.json';
-import syncList from './sync-list.json';
+import savedList from './sync-list.json';
 
-const FOLDER = path.resolve('src/banks/logos');
-const files = existsSync(FOLDER) ? readdirSync(FOLDER, {recursive: true, encoding: 'utf8'}) : [];
+const syncList: {logos: string | null; banks: Record<string, string[]>} = savedList;
+const FOLDER = syncList.logos && path.resolve('src/banks/logos', syncList.logos);
+const files = FOLDER ? readdirSync(FOLDER, {recursive: true, encoding: 'utf8'}) : [];
 const LOGOS = new Map(files.map((file) => [file.replace(/\.\w+$/, ''), file]));
 
 function logoOf(country: string, name: string) {
@@ -27,8 +28,8 @@ const pictureOf = (address: string) =>
     .digest('hex');
 
 export const FINDER_BANKS = finderBanks({
-  known: BANK_LIST,
-  syncList: SYNC_LIST_SHOWN ? syncList : {},
+  known: OFFERED_BANKS,
+  syncList: SYNC_LIST_SHOWN ? syncList.banks : {},
   logoOf,
   pictureOf,
   isLogoRemoved: (name) => isLogoRemoved(name, removedLogos),

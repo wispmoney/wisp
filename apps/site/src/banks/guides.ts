@@ -1,9 +1,9 @@
-import {BANK_LIST, type Bank, bankShortName} from '@wisp/contracts';
+import {type Bank, OFFERED_BANKS, bankShortName} from '@wisp/contracts';
 
 import {isLeftOut} from './bank-names';
 import {byCountryName, countryName} from './countries';
 
-export const TESTED_BANKS = BANK_LIST.filter(
+export const TESTED_BANKS = OFFERED_BANKS.filter(
   ({status, country}) => status === 'verified' && !isLeftOut(country),
 );
 

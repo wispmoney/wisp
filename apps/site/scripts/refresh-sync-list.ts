@@ -1,4 +1,13 @@
-import {mkdirSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import {z} from 'zod';
 
@@ -37,6 +46,41 @@ async function readLogo(address: string) {
   }
 }
 
+type Place = {country: string; name: string};
+type Logo = {file: string; picture: Buffer};
+
+const placeName = ({country, name}: Place) => `${country} ${name}`;
+const placed = (banks: readonly Place[]) => banks.map(placeName).join(', ');
+
+function folderName(logos: readonly Logo[]) {
+  const hash = createHash('sha256');
+  for (const {file, picture} of logos) hash.update(`${file} ${picture.length} `).update(picture);
+  return hash.digest('hex').slice(0, 12);
+}
+
+function save(folder: string, list: Record<string, string[]>, logos: readonly Logo[]) {
+  const listFile = `${folder}/sync-list.json`;
+  const used = existsSync(listFile)
+    ? (JSON.parse(readFileSync(listFile, 'utf8')) as {logos: string | null}).logos
+    : null;
+  const own = folderName(logos);
+  const ownFolder = `${folder}/logos/${own}`;
+  if (own !== used) {
+    rmSync(ownFolder, {recursive: true, force: true});
+    mkdirSync(ownFolder, {recursive: true});
+    for (const {file, picture} of logos) {
+      mkdirSync(path.dirname(`${ownFolder}/${file}`), {recursive: true});
+      writeFileSync(`${ownFolder}/${file}`, picture);
+    }
+  }
+  const banks = Object.fromEntries(Object.entries(list).sort(([a], [b]) => a.localeCompare(b)));
+  const next = `${folder}/sync-list.next.json`;
+  writeFileSync(next, `${JSON.stringify({logos: own, banks}, null, 2)}\n`);
+  renameSync(next, listFile);
+  for (const other of readdirSync(`${folder}/logos`))
+    if (other !== own) rmSync(`${folder}/logos/${other}`, {recursive: true});
+}
+
 export async function refreshSyncList({answer, folder, removed}: Refresh): Promise<string[]> {
   const parsed = answerSchema.safeParse(answer);
   if (!parsed.success)
@@ -51,8 +95,8 @@ export async function refreshSyncList({answer, folder, removed}: Refresh): Promi
   for (const {name, country} of banks) (list[country] ??= []).push(name);
   for (const names of Object.values(list)) names.sort((a, b) => a.localeCompare(b, 'en'));
 
-  const read: {file: string; picture: Buffer; isRemoved: boolean}[] = [];
-  const withoutLogo: string[] = [];
+  const read: (Logo & {isRemoved: boolean})[] = [];
+  const withoutLogo: Place[] = [];
   for (const {name, country, logo} of banks) {
     if (!logo) continue;
     const answered = await readLogo(logo);
@@ -62,27 +106,20 @@ export async function refreshSyncList({answer, folder, removed}: Refresh): Promi
         picture: answered.picture,
         isRemoved: isLogoRemoved(name, removed),
       });
-    else withoutLogo.push(`${country} ${name}`);
+    else withoutLogo.push({country, name});
   }
+  const unread = withoutLogo.filter(({name}) => isLogoRemoved(name, removed));
+  if (unread.length > 0)
+    throw new Error(
+      `Couldn't read the logo of ${placed(unread)}. It was removed, and a copy under another name can't be found without it. Nothing was changed; run this again.`,
+    );
   const removedPictures = read.filter(({isRemoved}) => isRemoved);
   const logos = read.filter(
     ({picture}) => !removedPictures.some((gone) => gone.picture.equals(picture)),
   );
 
-  const next = `${folder}/next`;
-  rmSync(next, {recursive: true, force: true});
-  mkdirSync(`${next}/logos`, {recursive: true});
-  for (const {file, picture} of logos) {
-    mkdirSync(path.dirname(`${next}/logos/${file}`), {recursive: true});
-    writeFileSync(`${next}/logos/${file}`, picture);
-  }
-  const sorted = Object.fromEntries(Object.entries(list).sort(([a], [b]) => a.localeCompare(b)));
-  writeFileSync(`${next}/sync-list.json`, `${JSON.stringify(sorted, null, 2)}\n`);
-  rmSync(`${folder}/logos`, {recursive: true, force: true});
-  renameSync(`${next}/logos`, `${folder}/logos`);
-  renameSync(`${next}/sync-list.json`, `${folder}/sync-list.json`);
-  rmSync(next, {recursive: true});
-  return withoutLogo;
+  save(folder, list, logos);
+  return withoutLogo.map(placeName);
 }
 
 if (import.meta.main) {
