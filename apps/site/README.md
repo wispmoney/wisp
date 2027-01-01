@@ -28,10 +28,10 @@ To see a page with sign-up and bank sync on: `SIGN_UP_OPEN=true BANK_SYNC_LIVE=t
 
 ## Adding a page
 
-Add it to `src/pages` with one of the layouts in `src/layouts`: `reading.astro` for text, `page.astro` for anything else. Link it from `src/addresses.ts` or the footer; the tests fail on a page the footer leaves out. A new kind of page also goes in `ONE_OF_EACH_KIND` in `test/site.spec.ts`, whose pages get the slower checks. The sitemap and the tests find it by themselves. `/busy`, where the demo sends people when it is full, is in neither (`astro.config.ts`).
+Add it to `src/pages` with one of the layouts in `src/layouts`: `reading.astro` for text, `page.astro` for anything else. Add its link to `src/addresses.ts`, which also holds the links to pages the app still has, and put it in the footer, or in `HEADER_LINKS` for the header and the phone's menu; the tests fail on a page the footer leaves out. A new kind of page also goes in `ONE_OF_EACH_KIND` in `test/site.spec.ts`, whose pages get the slower checks. The sitemap and the tests find it by themselves. `/busy`, where the demo sends people when it is full, is in neither (`astro.config.ts`).
 
 - A component from the web app also needs a `@source` line in `src/styles/site.css`, or its styles are missing.
-- A part that runs React in the browser is started from a `<script>`, as `src/components/start-finder.tsx` does. Astro's `client:` directives write code into the page, which the security policy blocks.
+- A part that runs React in the browser is started from a `<script>`, as `src/components/start-finder.tsx` and `src/components/home/start-year-chart.tsx` do. Astro's `client:` directives write code into the page, which the security policy blocks.
 - A link to the app takes `TO_APP` (`src/addresses.ts`). `src/source-tag.ts` then adds the source tag the visitor arrived with. It travels in the addresses and is never stored in the browser. `noreferrer` keeps the app from recording this site as the one that sent them.
 - Prices and limits come from `src/prices.ts`.
 - A change people notice gets an entry at the top of `src/changelog.ts`, once it is released: the day it reached production.
@@ -40,7 +40,7 @@ Add it to `src/pages` with one of the layouts in `src/layouts`: `reading.astro` 
 
 ## Homepage
 
-- The amounts in its pictures come from the example account (`src/home-figures.ts`), counted up to the day the site is built.
+- The amounts in its pictures come from the example account (`src/home-figures.ts`), counted up to the day the site is built. The next bills come from `exampleBills`, which the API's tests compare with what Upcoming lists.
 - A picture that moves is a `moment.astro` with a `replay` label. Its plain styles are its last frame, which is what people see without scripts or with reduced motion; the steps before it are in `src/styles/site.css`.
 - The two newest changes come from `src/changelog.ts`, and the plans from `src/components/plans.astro`, which the pricing page shows too.
 
