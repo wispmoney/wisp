@@ -89,7 +89,7 @@ import {
 	periodEndIn,
 	periodLength,
 } from './calendar';
-import {knownDays} from './known-days';
+import {type BalanceHistory, knownDays} from './known-days';
 import {type ComparedStarts, type Report, type ScopedReport, countWindow, isKnown} from './report-scope';
 import {
 	type PeriodKeys,
@@ -580,15 +580,20 @@ export class BankTransactionSummaryService {
 
 		const report = await this.reportScopeService.balances(owner, scope, asOf);
 		const firstDay = first ?? starts[0];
-		const description = report.describe({start: firstDay, end: to});
 		const {lastCoveredDay, covered} = report;
-		const carriesOn = query.afterCoveredDays === 'carryOn' && lastCoveredDay !== null;
-		const lastDay = carriesOn ? earlierDate(to, asOf) : description.through;
 		const bankAccountIds = scope?.bankAccountIds ? report.bankAccountIds : undefined;
 		const {stretches, firstDays} = await this.balanceStretchService.find(
 			this.bankTransactionRepository.manager,
 			owner,
 		);
+		const histories = await this.findBalanceHistories(owner.id, {asOf, bankAccountIds, stretches, firstDays});
+		const description = report.describe(
+			{start: firstDay, end: to},
+			undefined,
+			new Map(histories.map(({bankAccountId, first}) => [bankAccountId, first])),
+		);
+		const carriesOn = query.afterCoveredDays === 'carryOn' && lastCoveredDay !== null;
+		const lastDay = carriesOn ? earlierDate(to, asOf) : description.through;
 		const trend = lastDay
 			? await this.buildBalanceTrend(
 					owner,
@@ -609,28 +614,24 @@ export class BankTransactionSummaryService {
 		return {
 			...trend,
 			periods: windowsFrom(trend.periods, firstDay).map(({from: start, ...period}) => ({...period, start})),
-			knownDays: lastCoveredDay
-				? await this.findKnownDays(owner.id, {asOf, bankAccountIds, stretches, firstDays, last: lastCoveredDay})
-				: null,
+			knownDays: lastCoveredDay ? knownDays(histories, lastCoveredDay) : null,
 			scope: description,
 		};
 	}
 
-	private async findKnownDays(
+	private async findBalanceHistories(
 		accountId: Account['id'],
 		{
 			asOf,
 			bankAccountIds,
 			stretches,
 			firstDays,
-			last,
 		}: Pick<Report, 'bankAccountIds'> & {
 			asOf: string;
 			stretches: readonly AccountStretch[];
 			firstDays: readonly FirstDay[];
-			last: string;
 		},
-	): Promise<DateRange | null> {
+	): Promise<Array<BalanceHistory & {bankAccountId: string}>> {
 		const {rows} = await rawQuery<{id: string; first: string; hidden: boolean; hasCurrent: boolean}>(
 			this.bankTransactionRepository.manager,
 			`WITH accounts AS (${BALANCE_ACCOUNTS_SQL})
@@ -638,11 +639,11 @@ export class BankTransactionSummaryService {
 			[accountId, BALANCE_CONNECTION_STATUSES, asOf, bankAccountIds ?? null, JSON.stringify(firstDays)],
 		);
 		const counted = rows.filter(({hidden, hasCurrent}) => (!hidden && hasCurrent) || bankAccountIds?.length === 1);
-		const histories = counted.map(({id, first}) => ({
+		return counted.map(({id, first}) => ({
+			bankAccountId: id,
 			first,
 			stretches: stretches.filter(({bankAccountId}) => bankAccountId === id),
 		}));
-		return knownDays(histories, last);
 	}
 
 	private async buildBalanceTrend(

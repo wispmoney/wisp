@@ -1,0 +1,122 @@
+import type {Page} from '@playwright/test';
+import type {TestBankAccountInput} from '@wisp/contracts';
+
+import {monthsBetween, paid} from '../../data/home-bank-data.data';
+import {API_URL, accountsPage, expect, test} from '../../fixtures';
+import {holdRequests, mockBankRefresh} from '../../utils/api-mocks';
+import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {type BankData, viewed} from '../../utils/trends';
+
+test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
+
+const ADDED = '2026-12-28';
+const SAVINGS = {
+  alias: 'Savings',
+  balance: '900.00',
+  syncCoveredFrom: '2026-12-21',
+  syncCoveredThrough: ADDED,
+};
+
+const everyday = (): TestBankAccountInput => ({
+  alias: 'Everyday',
+  balance: '100.00',
+  transactionsFetchedThrough: ADDED,
+  transactions: monthsBetween('2024-12', '2026-12').flatMap((month) => [
+    paid(`${month}-01`, '40.00', 'Example Employer', 'INCOME'),
+    paid(`${month}-15`, '-38.00', 'Example Market', 'GROCERIES'),
+  ]),
+});
+
+async function addTo(page: Page, bankData: BankData, ...added: TestBankAccountInput[]) {
+  await mockBankRefresh(page);
+  await page.clock.setFixedTime(new Date(`${ADDED}T12:00:00.000Z`));
+  await bankData({bankName: 'Example Bank', accounts: [everyday()]});
+  await bankData({bankName: 'Example Savings Bank', accounts: added});
+}
+
+const table = (page: Page) => page.getByRole('table', {name: /at the end of each day/});
+
+for (const width of [390, 1440])
+  test(`at ${width}px savings added to two years of history keep the line before them on Accounts and in Trends, which say from when they count and never that money came in`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await addTo(page, bankData, SAVINGS);
+    const note = 'Savings counts from 28 Dec';
+    const {total, balanceLine, balanceRange, balanceNote, readLabel, totalFigure, ...accounts} =
+      accountsPage(page);
+
+    const release = await holdRequests(page, `${API_URL}/bank-transactions/balance-trend?**`);
+    await page.goto('/accounts?range=3m');
+    await expect(accounts.bank('Example Bank')).toBeVisible();
+    const places = () => Promise.all([boxOf(total), boxOf(accounts.bank('Example Bank'))]);
+    const loading = await places();
+    release();
+    await expect(total.getByText(note)).toBeVisible();
+    expect(await places()).toEqual(loading);
+    await balanceLine(total).press('ArrowLeft');
+    await expect(readLabel(total)).toHaveText('Total balance on 27 Dec');
+    await expect(totalFigure).toHaveText('€100.00');
+    await accounts.openTable(total).click();
+    const row = (name: RegExp) => table(page).getByRole('row', {name});
+    await expect(row(/^28 December/)).toHaveText(/€1,000\.00$/);
+    await expect(row(/^27 December/)).toHaveText(/€100\.00€0\.00$/);
+    await expect(table(page)).not.toContainText('900');
+    await page.keyboard.press('Escape');
+    await balanceRange(total).getByRole('tab', {name: 'All time'}).click();
+    await expect(total.getByText(note)).toBeVisible();
+    await expect(balanceNote(total)).toHaveCount(0);
+
+    await page.goto('/trends?view=balance');
+    const balance = viewed(page, 'balance');
+    await expect(balance.region.getByText(note)).toBeVisible();
+    await expect(balance.amount).toHaveText('€1,000.00');
+    await expect(balance.delta).toHaveText('Not enough history to compare with 30 Nov');
+    await balance.chart.press('ArrowLeft');
+    await expect(balance.label).toHaveText('Balance on 27 Dec');
+    await expect(balance.amount).toHaveText('€100.00');
+    await expect(balance.delta).toHaveText('€2.00 more than on 30 Nov');
+    await expect(balance.region).not.toContainText('900');
+
+    await page.goto('/trends?view=balance&period=2026-11-01');
+    await expect(balance.label).toHaveText('Balance on 30 Nov');
+    await expect(balance.region.getByText(note)).toHaveCount(0);
+  });
+
+test('several added accounts are listed with their first days from one line on Accounts and in Trends, without one that started at zero', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 320, height: 700});
+  await addTo(
+    page,
+    bankData,
+    SAVINGS,
+    {
+      alias: 'Holiday',
+      balance: '300.00',
+      transactionsFetchedThrough: ADDED,
+      transactions: [paid('2026-12-10', '50.00', 'Example Transfer', 'OTHER')],
+    },
+    {
+      alias: 'New card',
+      balance: '-20.00',
+      transactionsFetchedThrough: ADDED,
+      transactions: [paid('2026-12-12', '-20.00', 'Example Market', 'GROCERIES')],
+    },
+  );
+  const words = '2 accounts count from a later date';
+  for (const address of ['/accounts', '/trends?view=balance']) {
+    await page.goto(address);
+    await page.getByRole('button', {name: words}).click();
+    const list = page.getByRole('dialog', {name: words});
+    await expect(list.getByRole('listitem')).toHaveText([
+      /^HolidayFrom 10 Dec$/,
+      /^SavingsFrom 28 Dec$/,
+    ]);
+    await page.keyboard.press('Escape');
+    await expect(list).toBeHidden();
+    await expectNoHorizontalOverflow(page);
+  }
+});

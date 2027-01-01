@@ -1,4 +1,4 @@
-import type {BankBalanceTrend} from '@wisp/contracts';
+import type {BankBalanceTrend, ScopedBankBalanceTrend} from '@wisp/contracts';
 
 import {bankRow, createOwnerReportingIn, createOwnerWithoutMainCurrency} from '../../utils/bank-rows';
 import {bankingRepositories} from '../../utils/banking-repositories';
@@ -124,6 +124,41 @@ describe('Balance trend', () => {
 			{end: '2019-02-28', total: '1500.00', unknownBalances: 1, unknown: [late.id]},
 			{end: '2019-03-31', total: '6300.00', unknownBalances: 0, unknown: []},
 		]);
+	});
+
+	it('names an account without payments with the day its balance starts, also when its bank fetch covers earlier days', async () => {
+		const {agent, bankData} = await createOwner({
+			bankData: [
+				{
+					accounts: [
+						{
+							balance: '100.00',
+							transactionsFetchedThrough: '2019-03-31',
+							transactions: [bankRow('2019-01-10', '-10.00')],
+						},
+						{balance: '900.00', syncCoveredFrom: '2019-03-21', syncCoveredThrough: '2019-03-31'},
+					],
+				},
+			],
+		});
+		const [, savings] = bankData[0].bankAccounts;
+		await addedAt(savings.id, '2019-03-28T10:00:00.000Z');
+		const trendOf = async (to: string) => {
+			const {body} = await agent
+				.get(TREND)
+				.query({interval: 'day', from: '2019-03-20', to, asOf: '2019-03-31'})
+				.expect(200);
+			return body as ScopedBankBalanceTrend;
+		};
+
+		const {periods, scope} = await trendOf('2019-03-31');
+		expect(periods.map(({end, total}) => [end, total]).slice(7, 9)).toEqual([
+			['2019-03-27', '100.00'],
+			['2019-03-28', '1000.00'],
+		]);
+		const started = [{bankAccountId: savings.id, coveredFrom: '2019-03-28'}];
+		expect(scope).toMatchObject({newAccounts: started, laterAccounts: []});
+		expect((await trendOf('2019-03-25')).scope).toMatchObject({newAccounts: [], laterAccounts: started});
 	});
 
 	it('ends a running week at the given day, at the rate published by then', async () => {

@@ -638,6 +638,10 @@ export type ScopedBankBalanceTrend = BankBalanceTrend & {
 	 * exchange rates. A hidden account's days count only when it is named alone.
 	 */
 	knownDays: DateRange | null;
+	/**
+	 * Here `coveredFrom` of `newAccounts` and `laterAccounts` is the day an account's balance starts, which can be later
+	 * than its first covered day: one without transactions has a balance from the day it was added.
+	 */
 	scope: ReportScope;
 };
 

@@ -46,7 +46,7 @@ export type ScopedReport = Report & {
 	allOutOfDate: boolean;
 	covered: readonly {bankAccountId: string; coveredThrough: string}[];
 	completeDays: readonly DateRange[];
-	describe(period: ReportPeriod, oldestStart?: string): ReportScope;
+	describe(period: ReportPeriod, oldestStart?: string, firstDays?: ReadonlyMap<string, string>): ReportScope;
 };
 
 export function isKnown({through, covered}: CountedPeriod, stored: boolean): boolean {
@@ -270,12 +270,15 @@ export function commonDayReport(
 		completeDays,
 		missingDays: gaps,
 		count,
-		describe(period, oldestStart) {
+		describe(period, oldestStart, firstDays) {
 			const {through, missingDays} = count(period);
 			const elapsed = period.end < asOf ? period.end : asOf;
 			const oldest = oldestStart ?? period.start;
 			const lastDay = through ?? lastCoveredDay ?? BEFORE_EVERY_DATE;
-			const starts = covered.map(({bankAccountId, coveredFrom}) => ({bankAccountId, coveredFrom}));
+			const starts = covered.map(({bankAccountId, coveredFrom}) => ({
+				bankAccountId,
+				coveredFrom: firstDays?.get(bankAccountId) ?? coveredFrom,
+			}));
 			return {
 				bankAccountIds,
 				from: period.start,
