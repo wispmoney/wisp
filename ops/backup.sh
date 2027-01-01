@@ -6,6 +6,12 @@ BACKUP_DIR=${BACKUP_DIR:?BACKUP_DIR must be set}
 LOG="$BACKUP_DIR/backup.log"
 KEEP=${KEEP:-7}
 [[ $KEEP =~ ^[1-9][0-9]*$ ]] || { printf 'ERROR: KEEP must be a positive integer\n' >&2; exit 1; }
+MAX_AGE_DAYS=${MAX_AGE_DAYS:-}
+[[ -z $MAX_AGE_DAYS || $MAX_AGE_DAYS =~ ^[1-9][0-9]*$ ]] ||
+    { printf 'ERROR: MAX_AGE_DAYS must be a positive integer\n' >&2; exit 1; }
+DEPLOY_BACKUP_DIR=${DEPLOY_BACKUP_DIR:-}
+[[ -z $DEPLOY_BACKUP_DIR || -n $MAX_AGE_DAYS ]] ||
+    { printf 'ERROR: DEPLOY_BACKUP_DIR needs MAX_AGE_DAYS\n' >&2; exit 1; }
 UPLOAD=${UPLOAD:-false}
 [[ $UPLOAD == true || $UPLOAD == false ]] || { printf 'ERROR: UPLOAD must be true or false\n' >&2; exit 1; }
 if [[ $UPLOAD == true ]]; then
@@ -30,6 +36,26 @@ cleanup() {
     fi
 }
 trap cleanup EXIT
+
+delete_expired_dumps() {
+    local dir=$1 expired path result=0
+    [[ -e $dir || -L $dir ]] || return 0
+    if [[ -L $dir || ! -d $dir ]] || ! expired=$(find "$dir" -maxdepth 1 -type f -mmin "+$((MAX_AGE_DAYS * 24 * 60))" \
+        -regextype posix-extended -regex '.*/wisp-([0-9]{8}-[0-9]{6}|pre-[A-Za-z0-9._-]+)\.dump'); then
+        log "FAIL could not read $dir to delete dumps older than $MAX_AGE_DAYS days"
+        return 1
+    fi
+    while IFS= read -r path; do
+        [[ -n $path ]] || continue
+        if rm -f -- "$path"; then
+            log "DELETED $path (older than $MAX_AGE_DAYS days)"
+        else
+            log "FAIL could not delete $path"
+            result=1
+        fi
+    done <<<"$expired"
+    return "$result"
+}
 
 [[ ! -L $BACKUP_DIR ]] || { printf 'ERROR: backup directory must not be a symlink\n' >&2; exit 1; }
 mkdir -p -- "$BACKUP_DIR"
@@ -85,7 +111,13 @@ with log_path.open('a', encoding='utf-8') as log:
         log.write(f'{stamp} PRUNED {old}\n')
 PY
 
-[[ $UPLOAD == true ]] || exit 0
+delete_status=0
+if [[ -n $MAX_AGE_DAYS ]]; then
+    delete_expired_dumps "$BACKUP_DIR" || delete_status=1
+    [[ -z $DEPLOY_BACKUP_DIR ]] || delete_expired_dumps "$DEPLOY_BACKUP_DIR" || delete_status=1
+fi
+
+[[ $UPLOAD == true ]] || exit "$delete_status"
 if ! restic backup --retry-lock 15m --host "$RESTIC_HOST" --tag wisp-db \
     --stdin --stdin-filename wisp.dump <"$TARGET"; then
     fail "upload of $TARGET to the restic repository failed"
@@ -96,3 +128,4 @@ if ! restic forget --retry-lock 15m --host "$RESTIC_HOST" --tag wisp-db \
     fail 'restic retention (forget --prune) failed'
 fi
 log 'RETENTION applied'
+((delete_status == 0))

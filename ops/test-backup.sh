@@ -48,7 +48,10 @@ case $1 in
                 [[ ! -e $FAKE/dump-fails ]] || { echo 'pg_dump: connection refused' >&2; exit 1; }
                 live_dump
                 ;;
-            wisp-production-postgres-1:pg_restore) cat >/dev/null ;;
+            wisp-production-postgres-1:pg_restore)
+                cat >/dev/null
+                [[ ! -e $FAKE/check-fails ]] || { echo 'pg_restore: input file is not a valid archive' >&2; exit 1; }
+                ;;
             wisp-production-postgres-1:psql) psql_answer "$FAKE/live" "$@" ;;
             wisp-restore-drill:pg_isready) [[ -e $FAKE/drill-started ]] ;;
             wisp-restore-drill:pg_restore)
@@ -133,6 +136,20 @@ run() {
 
 expect_event() { grep -qF -- "$1" "$SB/run.log" || fail "no event: $1"; }
 local_dumps() { find "$SB/backups" -name 'wisp-*.dump' | wc -l; }
+run_regular_backup() {
+    EXTRA_ENV="MAX_AGE_DAYS=30 DEPLOY_BACKUP_DIR=$SB/deploy-backups" run backup.sh
+}
+dump_aged() {
+    mkdir -p "$(dirname "$2")"
+    echo dump >"$2"
+    touch -d "$1 days ago" "$2"
+}
+expect_kept() { [[ -e $1 || -L $1 ]] || fail "deleted: $1"; }
+expect_deleted() {
+    [[ ! -e $1 && ! -L $1 ]] || fail "kept: $1"
+    expect_output "DELETED $1"
+    grep -qF "DELETED $1" "$SB/backups/backup.log" || fail "not in the log: $1"
+}
 
 test_backup_uploads_the_dump_and_applies_retention() {
     run backup.sh
@@ -161,6 +178,87 @@ test_failed_dump_exits_with_an_error_and_uploads_nothing() {
     expect_output 'FAIL pg_dump failed'
     expect_no_event '^restic'
     [[ $(local_dumps) == 0 ]] || fail 'a failed dump left an archive'
+}
+
+test_regular_backup_deletes_dumps_older_than_30_days_in_both_folders() {
+    local dir name
+    dump_aged 31 "$SB/elsewhere.dump"
+    for dir in "$SB/backups" "$SB/deploy-backups"; do
+        dump_aged 31 "$dir/wisp-20260101-063000.dump"
+        dump_aged 29 "$dir/wisp-20260103-063000.dump"
+        dump_aged 31 "$dir/wisp-pre-restore-20260101-070000.dump"
+        dump_aged 29 "$dir/wisp-pre-restore-20260103-070000.dump"
+        for name in restore.dump notes.txt wisp-20260101-063000.dump.bak other-wisp-pre-restore.dump \
+            older/wisp-20260101-063000.dump; do
+            dump_aged 31 "$dir/$name"
+        done
+        mkdir "$dir/wisp-pre-folder.dump"
+        touch -d '31 days ago' "$dir/wisp-pre-folder.dump"
+        ln -s "$SB/elsewhere.dump" "$dir/wisp-20260101-080000.dump"
+        touch -h -d '31 days ago' "$dir/wisp-20260101-080000.dump"
+    done
+    run_regular_backup
+    expect_status 0
+    for dir in "$SB/backups" "$SB/deploy-backups"; do
+        expect_deleted "$dir/wisp-20260101-063000.dump"
+        expect_deleted "$dir/wisp-pre-restore-20260101-070000.dump"
+        for name in wisp-20260103-063000.dump wisp-pre-restore-20260103-070000.dump restore.dump notes.txt \
+            wisp-20260101-063000.dump.bak other-wisp-pre-restore.dump older/wisp-20260101-063000.dump \
+            wisp-pre-folder.dump wisp-20260101-080000.dump; do
+            expect_kept "$dir/$name"
+        done
+    done
+    expect_kept "$SB/elsewhere.dump"
+}
+
+test_regular_backup_passes_before_a_deploy_has_made_its_folder() {
+    run_regular_backup
+    expect_status 0
+    expect_event 'restic forget'
+}
+
+test_failed_backup_deletes_no_old_dumps() {
+    local problem
+    dump_aged 31 "$SB/backups/wisp-pre-restore-20260101-070000.dump"
+    dump_aged 31 "$SB/deploy-backups/wisp-20260101-063000.dump"
+    for problem in dump-fails check-fails; do
+        touch "$SB/fake/$problem"
+        run_regular_backup
+        expect_status 1
+        expect_kept "$SB/backups/wisp-pre-restore-20260101-070000.dump"
+        expect_kept "$SB/deploy-backups/wisp-20260101-063000.dump"
+        rm "$SB/fake/$problem"
+    done
+}
+
+test_undeletable_old_dump_fails_the_run_after_the_upload() {
+    trap 'chmod 700 "$SB/deploy-backups"' EXIT
+    dump_aged 31 "$SB/deploy-backups/wisp-20260101-063000.dump"
+    dump_aged 31 "$SB/backups/wisp-pre-restore-20260101-070000.dump"
+    chmod 500 "$SB/deploy-backups"
+    run_regular_backup
+    expect_status 1
+    expect_output "FAIL could not delete $SB/deploy-backups/wisp-20260101-063000.dump"
+    expect_deleted "$SB/backups/wisp-pre-restore-20260101-070000.dump"
+    expect_event 'restic backup'
+    expect_event 'restic forget'
+}
+
+test_regular_backup_deletes_nothing_through_a_linked_deploy_folder() {
+    dump_aged 31 "$SB/elsewhere/wisp-20260101-063000.dump"
+    ln -s "$SB/elsewhere" "$SB/deploy-backups"
+    run_regular_backup
+    expect_status 1
+    expect_output "FAIL could not read $SB/deploy-backups"
+    expect_kept "$SB/elsewhere/wisp-20260101-063000.dump"
+}
+
+test_backup_unit_clears_the_folder_deploys_back_up_into() {
+    local unit=$OPS_DIR/systemd/wisp-backup.service dir
+    dir=$(sed -nE 's/^BEFORE_DATA_CHANGE="BACKUP_DIR=([^ ]+) .*/\1/p' "$OPS_DIR/targets/production.env")
+    [[ -n $dir ]] || fail 'the production target names no backup folder'
+    grep -qxF "Environment=DEPLOY_BACKUP_DIR=$dir" "$unit" || fail "the backup unit does not clear $dir"
+    grep -qxF 'Environment=MAX_AGE_DAYS=30' "$unit" || fail 'the backup unit sets no 30-day limit'
 }
 
 test_failed_upload_exits_with_an_error_and_keeps_the_local_dump() {

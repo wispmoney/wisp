@@ -65,14 +65,22 @@ rm /var/lib/wisp-deploy/deployed.env
 
 About the restore:
 
-- After a harmful release, the server's own dump from its deploy loses the least: the one in `/var/lib/wisp-deploy/pre-deploy-backups` whose name has the time of that release's `deploying` line, or just after. Copy it to `~/backups/wisp/restore.dump` instead of running the first two commands. Only the three newest are kept. If it is gone, use the snapshot: the dumps from later deploys already hold the damage.
+- After a harmful release, the server's own dump from its deploy loses the least: the one in `/var/lib/wisp-deploy/pre-deploy-backups` whose name has the time of that release's `deploying` line, or just after. Copy it to `~/backups/wisp/restore.dump` instead of running the first two commands. Only the three newest are kept, for at most 30 days. If it is gone, use the snapshot: the dumps from later deploys already hold the damage.
 - Disable the timer, don't only stop it: a stopped timer starts again when the server restarts, and a deploy would then start the app in the middle of the restore.
 - A deploy that had already started goes on after the timer is disabled, and it waits for `wisp-sync-pins.service` first, so check both. `inactive` and `failed` mean a unit has ended. `is-active` then exits with an error status, which is expected here.
 - `--clean --create` drops the whole database and creates it again from the dump, so tables that migrations added since the snapshot go too. The dump holds the extensions and `wisp_readonly`'s grants. The role itself stays on the server.
 - If `pg_restore` says that other users are accessing the database, it has changed nothing. Wait for a running backup to end or close the open session, then run it again.
 - To undo the restore, or if it stops partway, run the same `pg_restore` command on the `wisp-pre-restore-*.dump` while the app is stopped.
 
-Everything written after the snapshot is lost; the `wisp-pre-restore-*.dump` holds it. Delete that file by hand within 30 days: the privacy notice promises that backups are gone within 45 days, and the Storage Box's own snapshots already add about 10 to restic's 30.
+Everything written after the snapshot is lost; the `wisp-pre-restore-*.dump` holds it until the regular backup deletes that file after 30 days.
+
+## Dumps on the server
+
+The privacy notice promises that backups are gone within 45 days, and the Storage Box's own snapshots already add about 10 to restic's 30. So each run of `wisp-backup.service` also deletes dumps older than 30 days on the server, from `~/backups/wisp` and `/var/lib/wisp-deploy/pre-deploy-backups`, even when nothing is deployed.
+
+- It deletes only files named `wisp-<date>-<time>.dump` or `wisp-pre-*.dump`. Name a dump made by hand `wisp-pre-<reason>.dump`, with only letters, digits, dots, dashes and underscores. Delete any other copy, such as a `restore.dump`, yourself.
+- It deletes nothing until its own new dump has passed its check.
+- A dump it can't delete doesn't stop the upload, but the run then fails and sends the failure email.
 
 ## Rebuilding the server from Helsinki
 
