@@ -268,7 +268,7 @@
   @container finder (width >= 30rem) {
     grid-template-columns: auto minmax(0, 1.5fr) minmax(0, 1.5fr) minmax(0, 1fr);
     align-content: center;
-    column-gap: --spacing(3.5);
+    gap: --spacing(1.5) --spacing(3.5);
     min-height: var(--spacing-site-finder-row);
   }
 }
@@ -319,6 +319,7 @@
   }
   @container finder (width >= 30rem) {
     grid-area: 2 / 3;
+    margin-block: --spacing(-3);
   }
 }
 

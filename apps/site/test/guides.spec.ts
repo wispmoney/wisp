@@ -266,7 +266,7 @@ test('a row keeps its first line level, and the count of banks stays whole with 
   await page.setViewportSize({width: 1440, height: 800});
   await page.evaluate(() => document.fonts.ready);
   const baselines = await rows.first().evaluate((row) =>
-    ['.finder-name', '.finder-files .self-baseline', '.finder-sync'].map((part) => {
+    ['.finder-name', '.finder-files span > span', '.finder-sync'].map((part) => {
       const mark = document.createElement('span');
       mark.style.display = 'inline-block';
       row.querySelector(part)!.append(mark);
