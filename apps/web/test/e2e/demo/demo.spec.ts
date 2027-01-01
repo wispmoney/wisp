@@ -32,6 +32,7 @@ import {tabTo} from '../../utils/keyboard';
 import {SAVED_DATA_KEY, offlineStatus, outdatedStatus, readSavedData} from '../../utils/saved-data';
 import {sent} from '../../utils/sent-requests';
 
+test.use({timezoneId: 'UTC'});
 test.setTimeout(30_000);
 
 const SOURCE = 'ref=example-newsletter&referrer=news.example.com';
@@ -198,9 +199,10 @@ test("the import's last step leads to sign-up with the source the visitor came f
   const signUps = sent(page, 'POST', /^\/auth\/signup$/);
   await startDemo(page, `/demo?${SOURCE}`);
   await page.goto('/add-data');
-  const {root, importStatements, heading} = addDataPage(page);
+  const {root, bankSearch, importStatements, heading} = addDataPage(page);
   await importStatements.click();
-  await root.getByRole('option', {name: 'ING', exact: true}).click();
+  await bankSearch.fill('ING');
+  await root.getByRole('option', {name: /^ING( Netherlands)?$/}).click();
   await expect(heading('Get your file from ING')).toBeVisible();
   await expect(root.getByText('Sign up free and import your own file.')).toBeVisible();
   await expect(page.locator('input[type=file]')).toHaveCount(0);

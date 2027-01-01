@@ -461,6 +461,7 @@ test.describe('before the app code runs', () => {
         '/transactions': {title: heading, field},
         '/signup': {title: heading, field},
         '/reset-password': {title: heading},
+        '/demo': {title: heading},
         '/help': {title: heading},
       }))
         await test.step(path, async () => {
