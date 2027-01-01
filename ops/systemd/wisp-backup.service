@@ -10,6 +10,8 @@ Type=oneshot
 User=@USER@
 Environment=BACKUP_DIR=@HOME@/backups/wisp
 Environment=KEEP=4
+Environment=MAX_AGE_DAYS=30
+Environment=DEPLOY_BACKUP_DIR=/var/lib/wisp-deploy/pre-deploy-backups
 Environment=UPLOAD=true
 EnvironmentFile=/etc/wisp/backup.env
 ExecStart=/usr/local/lib/wisp-deploy/backup.sh
