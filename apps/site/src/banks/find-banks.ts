@@ -20,6 +20,8 @@ type Place = {
   code: string;
   names: readonly string[];
   abroad: readonly string[];
+  text: string;
+  textAbroad: string;
 };
 export type FinderList = {banks: readonly Ready[]; places: readonly Place[]};
 export type Found = {bank: FinderBank; isListed: boolean};
@@ -54,12 +56,18 @@ export function toFind(
 ): FinderList {
   const abroad = namesInTheirLanguages(countries);
   const phrases = (names: readonly string[]) => names.map((name) => wordsOf(name).join(' '));
-  const places = countries.map((country) => ({
-    country,
-    code: country.code.toLowerCase(),
-    names: phrases([country.name, ...country.own, ...country.other]),
-    abroad: phrases(abroad.get(country.code)!),
-  }));
+  const places = countries.map((country) => {
+    const own = phrases([country.name, ...country.own, ...country.other]);
+    const others = phrases(abroad.get(country.code)!);
+    return {
+      country,
+      code: country.code.toLowerCase(),
+      names: own,
+      abroad: others,
+      text: ` ${own.join(' ')}`,
+      textAbroad: ` ${others.join(' ')}`,
+    };
+  });
   const nameOfCountry = new Map(countries.map(({code, name}) => [code, name]));
   const placeOf = ({country}: FinderBank) => nameOfCountry.get(country ?? '') ?? '';
   const ready = banks
@@ -77,16 +85,14 @@ export function toFind(
   return {banks: ready, places};
 }
 
-const startsAWord = (phrase: string, start: string) => ` ${phrase}`.includes(` ${start}`);
-
 type Word = {text: string; places: ReadonlySet<string>; isCode: boolean};
 
 function wordIn(places: readonly Place[], text: string): Word {
   const coded = places.filter(({code}) => code === text);
   const named = places.filter(
-    ({names, abroad}) =>
-      names.some((name) => startsAWord(name, text)) ||
-      (text.length >= SHORTEST_COUNTRY_ABROAD && abroad.some((name) => startsAWord(name, text))),
+    (place) =>
+      place.text.includes(` ${text}`) ||
+      (text.length >= SHORTEST_COUNTRY_ABROAD && place.textAbroad.includes(` ${text}`)),
   );
   const meant = coded.length > 0 ? coded : named;
   return {
