@@ -36,6 +36,17 @@ async function addTo(page: Page, bankData: BankData, ...added: TestBankAccountIn
 
 const note = 'Savings counts from 28 Dec';
 
+async function whileLoading<Places>(page: Page, address: string, places: () => Promise<Places>) {
+  const release = await holdRequests(page, `${API_URL}/bank-transactions/balance-trend?**`);
+  try {
+    await page.goto(address);
+    await expect(accountsPage(page).bank('Example Bank')).toBeVisible();
+    return await places();
+  } finally {
+    release();
+  }
+}
+
 for (const width of [390, 1440])
   test(`at ${width}px savings added to two years of history keep the line before them on Accounts, which says from when they count and never that money came in`, async ({
     page,
@@ -46,12 +57,8 @@ for (const width of [390, 1440])
     const {total, balanceLine, balanceRange, balanceNote, readLabel, totalFigure, ...accounts} =
       accountsPage(page);
 
-    const release = await holdRequests(page, `${API_URL}/bank-transactions/balance-trend?**`);
-    await page.goto('/accounts?range=3m');
-    await expect(accounts.bank('Example Bank')).toBeVisible();
     const places = () => Promise.all([boxOf(total), boxOf(accounts.bank('Example Bank'))]);
-    const loading = await places();
-    release();
+    const loading = await whileLoading(page, '/accounts?range=3m', places);
     await expect(total.getByText(note)).toBeVisible();
     expect(await places()).toEqual(loading);
     await balanceLine(total).press('ArrowLeft');
@@ -89,39 +96,47 @@ test('savings added to two years of history keep the line before them in Trends,
   await expect(balance.region.getByText(note)).toHaveCount(0);
 });
 
-test('several added accounts are listed with their first days from one line on Accounts and in Trends, without one that started at zero', async ({
-  page,
-  bankData,
-}) => {
-  await page.setViewportSize({width: 320, height: 700});
-  await addTo(
+test.describe('on a touch screen', () => {
+  test.use({hasTouch: true, isMobile: true});
+
+  test('several added accounts are listed with their first days from one line on Accounts and in Trends, without one that started at zero, and nothing moves as they arrive', async ({
     page,
     bankData,
-    SAVINGS,
-    {
-      alias: 'Holiday',
-      balance: '300.00',
-      transactionsFetchedThrough: ADDED,
-      transactions: [paid('2026-12-10', '50.00', 'Example Transfer', 'TRANSFER_IN')],
-    },
-    {
-      alias: 'New card',
-      balance: '-20.00',
-      transactionsFetchedThrough: ADDED,
-      transactions: [paid('2026-12-12', '-20.00', 'Example Market', 'GROCERIES')],
-    },
-  );
-  const words = '2 accounts count from a later date';
-  for (const address of ['/accounts', '/trends?view=balance']) {
-    await page.goto(address);
-    await page.getByRole('button', {name: words}).click();
-    const list = page.getByRole('dialog', {name: words});
-    await expect(list.getByRole('listitem')).toHaveText([
-      'HolidayFrom 10 Dec',
-      'SavingsFrom 28 Dec',
-    ]);
-    await page.keyboard.press('Escape');
-    await expect(list).toBeHidden();
-    await expectNoHorizontalOverflow(page);
-  }
+  }) => {
+    await page.setViewportSize({width: 320, height: 700});
+    await addTo(
+      page,
+      bankData,
+      SAVINGS,
+      {
+        alias: 'Holiday',
+        balance: '300.00',
+        transactionsFetchedThrough: ADDED,
+        transactions: [paid('2026-12-10', '50.00', 'Example Transfer', 'TRANSFER_IN')],
+      },
+      {
+        alias: 'New card',
+        balance: '-20.00',
+        transactionsFetchedThrough: ADDED,
+        transactions: [paid('2026-12-12', '-20.00', 'Example Market', 'GROCERIES')],
+      },
+    );
+    const words = '2 accounts count from a later date';
+    const places = () => boxOf(accountsPage(page).bank('Example Bank'));
+    const loading = await whileLoading(page, '/accounts', places);
+    await expect(page.getByRole('button', {name: words})).toBeVisible();
+    expect(await places()).toEqual(loading);
+    for (const address of ['/accounts', '/trends?view=balance']) {
+      await page.goto(address);
+      await page.getByRole('button', {name: words}).click();
+      const list = page.getByRole('dialog', {name: words});
+      await expect(list.getByRole('listitem')).toHaveText([
+        'HolidayFrom 10 Dec',
+        'SavingsFrom 28 Dec',
+      ]);
+      await page.keyboard.press('Escape');
+      await expect(list).toBeHidden();
+      await expectNoHorizontalOverflow(page);
+    }
+  });
 });

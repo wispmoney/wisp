@@ -27,11 +27,11 @@ export function LineStarts({
   const awaited = started
     ? []
     : joinedDuring(coverage?.accounts ?? [], chosen, {start, end}, today);
-  const noteOn = (newAccounts: ReportScope['newAccounts'], opens: boolean) =>
+  const noteOn = (newAccounts: ReportScope['newAccounts']) =>
     newAccounts.length > 0 && (
       <p className='min-h-control content-center py-2 font-text text-control text-pretty wrap-anywhere text-ink-quiet'>
-        <CoverNote newAccounts={newAccounts} names={names} opens={opens} />
+        <CoverNote newAccounts={newAccounts} names={names} />
       </p>
     );
-  return <HoldRoom room={[noteOn(awaited, false)]}>{started && noteOn(started, true)}</HoldRoom>;
+  return <HoldRoom room={[noteOn(awaited)]}>{started && noteOn(started)}</HoldRoom>;
 }

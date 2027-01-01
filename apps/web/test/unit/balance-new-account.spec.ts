@@ -7,7 +7,13 @@ import {balanceComparison} from '../../src/features/trends/utils/balance-compari
 import {knownBalances} from '../../src/features/trends/utils/known-balances';
 import {reportScope} from '../data/report-scope.data';
 
-type Day = {date: string; total: string | null; own: Record<string, string | null | 'not yet'>};
+const NOT_YET = Symbol('not yet');
+
+type Day = {
+  date: string;
+  total: string | null;
+  own: Record<string, string | null | typeof NOT_YET>;
+};
 
 function trendOf(
   days: Day[],
@@ -16,7 +22,7 @@ function trendOf(
 ): ScopedBankBalanceTrend {
   const periods = days.map(({date, total, own}): BankBalanceTrendPeriod => {
     const accounts = Object.entries(own).map(([id, amount]) => {
-      const known = amount === 'not yet' ? null : amount;
+      const known = amount === NOT_YET ? null : amount;
       return {id, balance: known, ownBalance: known, unknown: known === null};
     });
     return {
@@ -60,8 +66,8 @@ const SAVINGS = started('savings', '2026-12-28');
 
 const ADDED = trendOf(
   [
-    {date: '2026-12-26', total: '90.00', own: {everyday: '90.00', savings: 'not yet'}},
-    {date: '2026-12-27', total: '100.00', own: {everyday: '100.00', savings: 'not yet'}},
+    {date: '2026-12-26', total: '90.00', own: {everyday: '90.00', savings: NOT_YET}},
+    {date: '2026-12-27', total: '100.00', own: {everyday: '100.00', savings: NOT_YET}},
     {date: '2026-12-28', total: '1000.00', own: {everyday: '100.00', savings: '900.00'}},
     {date: '2026-12-29', total: '1005.00', own: {everyday: '105.00', savings: '900.00'}},
   ],
@@ -78,8 +84,8 @@ test.each<[string, ScopedBankBalanceTrend, {line: (number | null)[]; started: st
     'an older account has a day missing',
     trendOf(
       [
-        {date: '2026-12-26', total: '90.00', own: {everyday: '90.00', savings: 'not yet'}},
-        {date: '2026-12-27', total: null, own: {everyday: null, savings: 'not yet'}},
+        {date: '2026-12-26', total: '90.00', own: {everyday: '90.00', savings: NOT_YET}},
+        {date: '2026-12-27', total: null, own: {everyday: null, savings: NOT_YET}},
         {date: '2026-12-28', total: '1000.00', own: {everyday: '100.00', savings: '900.00'}},
       ],
       {
@@ -109,8 +115,8 @@ test.each<[string, ScopedBankBalanceTrend, {line: (number | null)[]; started: st
     'two accounts start on different days and a third after the last counted day',
     trendOf(
       [
-        {date: '2026-12-26', total: '1.00', own: {a: '1.00', b: 'not yet', c: 'not yet'}},
-        {date: '2026-12-27', total: '3.00', own: {a: '1.00', b: '2.00', c: 'not yet'}},
+        {date: '2026-12-26', total: '1.00', own: {a: '1.00', b: NOT_YET, c: NOT_YET}},
+        {date: '2026-12-27', total: '3.00', own: {a: '1.00', b: '2.00', c: NOT_YET}},
         {date: '2026-12-28', total: '7.00', own: {a: '1.00', b: '2.00', c: '4.00'}},
       ],
       {newAccounts: [started('b', '2026-12-27')], laterAccounts: [started('c', '2026-12-28')]},
@@ -123,7 +129,7 @@ test.each<[string, ScopedBankBalanceTrend, {line: (number | null)[]; started: st
 
 test('an account that starts at zero is not named', () => {
   const [before, ...after] = trendOf([
-    {date: '2026-12-27', total: '100.00', own: {everyday: '100.00', savings: 'not yet'}},
+    {date: '2026-12-27', total: '100.00', own: {everyday: '100.00', savings: NOT_YET}},
     {date: '2026-12-28', total: '100.00', own: {everyday: '100.00', savings: '0.00'}},
   ]).periods;
   const accounts = before.accounts.map((account) => ({...account, unknown: false}));
@@ -152,7 +158,7 @@ test('the money an added account brings is in no change', () => {
     hasFailed: false,
   });
   const before = asked(
-    trendOf([{date: '2026-11-30', total: '80.00', own: {everyday: '80.00', savings: 'not yet'}}]),
+    trendOf([{date: '2026-11-30', total: '80.00', own: {everyday: '80.00', savings: NOT_YET}}]),
   );
   const comparedOn = (day: string) => balanceComparison(asked(ADDED), before, day);
   expect(comparedOn('2026-12-27')).toEqual({is: 'known', cents: 8000});

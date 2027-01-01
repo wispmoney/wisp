@@ -361,7 +361,7 @@ test('an account with money before its history leaves only the days it counts on
   ).toHaveCount(1);
   for (let day = 31; day > 9; day--) await balance.chart.press('ArrowLeft');
   await expect(balance.label).toHaveText('Balance on 9 Oct');
-  await expect(balance.delta).toHaveText(/ less than on 30 Sep$/);
+  await expect(balance.delta).toHaveText('€1,760.00 less than on 30 Sep');
   await balance.chart.press('ArrowRight');
   await expect(balance.label).toHaveText('Balance on 10 Oct');
   await expect(balance.delta).toHaveText('Not enough history to compare with 30 Sep');
