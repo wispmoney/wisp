@@ -287,9 +287,10 @@ const SECTIONS: DocumentSection[] = [
             which notes you closed.
           </li>
           <li>
-            While you try the demo, your browser keeps the link that brought you to Wisp, so sign-up
-            can tell where you came from. It stays after the demo ends, until you sign up or log in,
-            or log out of the demo or delete it.
+            While you try the demo, your browser keeps a note that it has one, with the link that
+            brought you to Wisp. So Wisp can say when the demo has ended, and sign-up can tell where
+            you came from. It stays after the demo ends, until you sign up or log in, or log out of
+            the demo or delete it.
           </li>
           <li>The app&apos;s own files are saved so it opens fast. They hold no data of yours.</li>
         </ul>
