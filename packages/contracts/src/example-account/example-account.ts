@@ -1,4 +1,5 @@
 import type {BankTransactionCategory} from '../categories.js';
+import {RECURRING_UPCOMING_DAYS} from '../recurring.js';
 import type {TagColor} from '../tags.js';
 import type {BankTransactionType} from '../transactions.js';
 import {
@@ -71,6 +72,18 @@ export type ExampleAccount = {
 	transactions: readonly ExampleTransaction[];
 };
 
+/** A bill of the example account that Upcoming expects after `lastDay`. */
+export type ExampleBill = {
+	name: string;
+	category: BankTransactionCategory;
+	/** `YYYY-MM-DD`. */
+	date: string;
+	/** In euros, positive. */
+	amount: string;
+	/** The amount differs each time, so `amount` is the usual one. */
+	isEstimate: boolean;
+};
+
 type Row = Omit<ExampleTransaction, 'amount' | 'original'> & {
 	cents: number;
 	original: {cents: number; currency: string} | null;
@@ -88,6 +101,7 @@ type Transfer = {date: string; from: ExampleAccountKey; to: ExampleAccountKey; t
 const DAY_MS = 86_400_000;
 const WHOLE_MONTHS = 12;
 const DAYS_WITH_OWN_ROWS = 2;
+const PAYMENTS_IN_ESTIMATE = 6;
 const BANK_NAME = 'Tidewell Bank';
 
 /**
@@ -142,6 +156,41 @@ export function exampleAccount(lastDay: string): ExampleAccount {
 			original: original && {amount: decimal(original.cents), currency: original.currency},
 		})),
 	};
+}
+
+/** The bills due in the days Upcoming covers, in its order. Built from the schedule `exampleAccount` pays by. */
+export function exampleBills(lastDay: string): ExampleBill[] {
+	const until = addDays(lastDay, RECURRING_UPCOMING_DAYS - 1);
+	const {transactions} = exampleAccount(lastDay);
+	const scheduled: readonly MonthlyPayment[] = [
+		...MONTHLY,
+		{...RISEN_BILL.payment, day: RISEN_BILL.day, cents: RISEN_BILL.after},
+		{...LATE_BILL.payment, day: dayOf(addDays(lastDay, -LATE_BILL.dueDaysAgo))},
+	];
+	return [0, 1, 2]
+		.map((ahead) => addMonths(monthOf(lastDay), ahead))
+		.flatMap((month) =>
+			scheduled
+				.filter(({months}) => !months || months.includes(month.month))
+				.map(({name, category, day, cents}) => ({
+					name,
+					category,
+					date: dayInOrLastDay(month, day),
+					amount: decimal(-(typeof cents === 'number' ? cents : usualCents(name, transactions))),
+					isEstimate: typeof cents !== 'number',
+				})),
+		)
+		.filter(({date}) => date > lastDay && date <= until)
+		.sort((left, right) => left.date.localeCompare(right.date) || left.name.localeCompare(right.name));
+}
+
+function usualCents(name: string, transactions: readonly ExampleTransaction[]): number {
+	const recent = transactions
+		.filter((transaction) => transaction.name === name)
+		.slice(0, PAYMENTS_IN_ESTIMATE)
+		.map(({amount}) => Math.round(Number(amount) * 100))
+		.sort((left, right) => right - left);
+	return Math.round((itemAt(recent, PAYMENTS_IN_ESTIMATE / 2 - 1) + itemAt(recent, PAYMENTS_IN_ESTIMATE / 2)) / 2);
 }
 
 function row({original, suggestions = [], ownTransfer = false, note, tags = [], ...rest}: RowInput): Row {
