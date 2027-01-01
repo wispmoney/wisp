@@ -13,7 +13,7 @@ Constraints behind `src/app/modules/banking/corrections/` and the undo of a join
 
 After a lost connection the client can't tell a save that failed from one that landed or still will. So it gives each save an id (`saveId`) and sends the same id with every retry (`src/app/modules/banking/corrections/correction-save.service.ts`).
 
-- The id is stored on the correction's own record, with a hash of the request, in the write that changes the rows. No other answer to "did it land?" is safe: rows alone can't tell a retry from a new save, and a retry treated as new replaces the first undo, or changes the next 500 follow-ups of a bulk category.
+- The id is stored on the correction's own record, with a hash of the request, in the write that changes the rows. No other answer to "did it land?" is safe: rows alone can't tell a retry from a new save, and a retry treated as new replaces the first undo, or counts the rows that already followed as left as they are.
 - The id is looked up again under the owner's lock, so of two copies sent at once the second finds the first. A bulk correction also looks before it chooses its rows, since a filter such as Uncategorized no longer matches what the first try changed, and once more when choosing answers 404, since the first try may have just committed.
 - A repeat reads the rows as they are and writes nothing, even when the owner changed them since. `updated` can be higher than in the first answer once a failed follow-up was retried.
 - A save that changed nothing is stored too, as already undone with nothing restored. It replaces no other correction, and a retry of it can't undo what the owner did in between.
@@ -35,7 +35,7 @@ Edits that move from an imported row to the bank's copy (a "same" answer, a join
 
 - Each failed follow-up gets its own job with no fixed job id: a shared id could drop a newer correction behind a running or exhausted job.
 - A save whose follow-up failed returns an undo reference even when it changed nothing itself, so the retry has a correction to add its rows to.
-- The retry carries the correction's reference and changes nothing once that correction is undone, or once its record is gone, a day after its hour. Past its hour it still applies what the owner confirmed, without recording it. Once replaced, it changes nothing while the owner's newest correction is within its hour and still holds a recorded category row of the same merchant: its result would rest on a choice that undo takes back. A newer correction whose rows of that merchant later edits took out no longer stops it.
+- The retry carries the correction's reference and changes nothing once that correction is undone, or once its record is gone, a day after its hour. Past its hour it still applies what the owner confirmed, without recording it; a row that newer choices would now give another category is left as it is. Once replaced, it changes nothing while the owner's newest correction is within its hour and still holds a recorded category row of the same merchant: its result would rest on a choice that undo takes back. A newer correction whose rows of that merchant later edits took out no longer stops it.
 
 ## Late model answers
 

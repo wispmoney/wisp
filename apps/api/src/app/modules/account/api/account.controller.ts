@@ -1,7 +1,6 @@
 import {Body, Controller, Delete, Get, HttpCode, Patch} from '@nestjs/common';
 import {Throttle, minutes} from '@nestjs/throttler';
 import {
-	type AccountDeleteRequest,
 	type Account as AccountResponse,
 	type AccountUpdateRequest,
 	type AiAllowance,
@@ -9,6 +8,7 @@ import {
 	passwordReauthRequestSchema,
 } from '@wisp/contracts';
 
+import {ensureDemoMaySave} from '@core/demo/demo-locks';
 import {Clock} from '@core/time/clock';
 import {ZodValidationPipe} from '@core/validation/zod-validation.pipe';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
@@ -19,6 +19,7 @@ import {AiLimitsService} from '@modules/banking/categorization/limits/ai-limits.
 import {AccountDeletionService} from '../account-deletion.service';
 import {Account} from '../account.entity';
 import {AccountService} from '../account.service';
+import {isDemo} from '../demo-account';
 import {toAccountResponse} from './account-response';
 
 @Controller('accounts')
@@ -44,17 +45,12 @@ export class AccountController {
 
 	@Patch('me')
 	async update(
-		@Body(new ZodValidationPipe(accountUpdateRequestSchema))
-		{
-			timeZone,
-			aiCategorizationEnabled,
-			monthStartDay,
-			setupDone,
-			statementBankId,
-			importReminderStep,
-		}: AccountUpdateRequest,
+		@Body(new ZodValidationPipe(accountUpdateRequestSchema)) update: AccountUpdateRequest,
 		@CurrentAccount() account: Account,
 	): Promise<AccountResponse> {
+		ensureDemoMaySave(account, update);
+		const {timeZone, aiCategorizationEnabled, monthStartDay, setupDone, statementBankId, importReminderStep} =
+			update;
 		const updates = {
 			...(timeZone !== undefined && {timeZone}),
 			...(aiCategorizationEnabled !== undefined && {aiCategorizationEnabled}),
@@ -73,10 +69,9 @@ export class AccountController {
 	@Delete('me')
 	@HttpCode(204)
 	@Throttle({default: {limit: 3, ttl: minutes(1)}})
-	async deleteMe(
-		@Body(new ZodValidationPipe(passwordReauthRequestSchema)) dto: AccountDeleteRequest,
-		@CurrentAccount() account: Account,
-	): Promise<void> {
-		await this.accountDeletionService.deleteAccount(account.id, dto.password, dto.twoFactorCode);
+	async deleteMe(@Body() body: unknown, @CurrentAccount() account: Account): Promise<void> {
+		if (isDemo(account)) return this.accountDeletionService.remove(account, {farewell: false});
+		const {password, twoFactorCode} = new ZodValidationPipe(passwordReauthRequestSchema).transform(body);
+		await this.accountDeletionService.deleteAccount(account, password, twoFactorCode);
 	}
 }

@@ -1,6 +1,7 @@
 import {Injectable} from '@nestjs/common';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {emailOf} from '@core/demo/demo-locks';
 import {EmailService} from '@core/email/email.service';
 import {Account} from '@modules/account/account.entity';
 
@@ -13,8 +14,11 @@ export class ComputerLinkService {
 		private readonly configurationService: ConfigurationService,
 	) {}
 
-	async send({id, email}: Pick<Account, 'id' | 'email'>, bankId: string): Promise<void> {
+	async send(account: Pick<Account, 'id' | 'email'>, bankId: string): Promise<void> {
 		const context = computerLinkEmail(bankId, this.configurationService.get('WEB_BASE_URL'));
-		await this.emailService.send({to: email, subject: context.subject, template: 'computer-link', context}, id);
+		await this.emailService.send(
+			{to: emailOf(account), subject: context.subject, template: 'computer-link', context},
+			account.id,
+		);
 	}
 }

@@ -23,6 +23,7 @@ import {
 import {runClock, skipClock} from '../../utils/clock';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
+import {categorizeElsewhere} from '../../utils/transaction-category';
 import {saveNote} from '../../utils/transaction-details';
 
 type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
@@ -125,6 +126,33 @@ for (const {device, use} of [
       await transactionsMenu(page).open();
       await expect(transactionsMenu(page).select).toBeVisible();
       await expect(transactionsMenu(page).undo).toHaveCount(0);
+    });
+
+    test('a bulk category leaves similar transactions as they are when choices made elsewhere change what they would get, and says so', async ({
+      page,
+      bankData,
+    }) => {
+      const {ids, rows} = await openCafes(page, bankData);
+      const bulk = bulkEditing(page);
+      await pickFirstTwo(page, rows);
+      await bulk.chooseCategory('Eating out');
+      await bulk.similar.click();
+      await expect(bulk.save).toHaveAccessibleName('Update 4 transactions');
+      await categorizeElsewhere(page, ids[4], 'HEALTH');
+
+      await bulk.save.click();
+
+      await expect(notice(page).root).toContainText(
+        '2 transactions changed to Eating out. 2 similar transactions stay as they were.',
+      );
+      for (const [index, category] of [
+        'Eating out',
+        'Eating out',
+        'Shopping',
+        'Shopping',
+        'Health and fitness',
+      ].entries())
+        await expect(rows[index].line).toHaveText(category);
     });
 
     test('a tag says how many already have it, the toast waits under the mouse and keyboard focus, and Undo in the menu works once it is gone', async ({

@@ -53,5 +53,6 @@ import {SignUpLimitsService} from './sign-up/sign-up-limits.service';
 		{provide: APP_GUARD, useClass: AuthGuard},
 	],
 	controllers: [AuthController, PersonalAccessTokenController, TwoFactorController],
+	exports: [AuthService, AfterAnswerService],
 })
 export class AuthModule {}

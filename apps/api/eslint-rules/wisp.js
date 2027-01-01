@@ -117,6 +117,12 @@ const requestLimits = restrictedSyntax('Request limits are throttler windows, an
 	"ImportSpecifier[imported.name='SkipThrottle']": SKIPPED_LIMIT,
 });
 
+const DEMO_RULES = 'apps/api/docs/demo-accounts.md, "What a demo may do"';
+const demoGates = restrictedSyntax('Every AI call and every email passes the check that refuses a demo.', {
+	"NewExpression[callee.name='Anthropic']": `Call the AI through ClaudeCalls, which refuses a demo (${DEMO_RULES}).`,
+	"ImportSpecifier[imported.name='MailerService']": `Send email through EmailService, which refuses a demo (${DEMO_RULES}).`,
+});
+
 const positionalDoubles = restrictedSyntax('Test doubles are passed by name.', {
 	":matches(NewExpression, CallExpression) > TSAsExpression[expression.type='ObjectExpression'][expression.properties.length=0][typeAnnotation.type='TSNeverKeyword']":
 		'`{} as never` as an argument hides which dependency it stands for; build the service through a named-dependency builder (`buildService({queue})`) that fills in the rest.',
@@ -297,6 +303,7 @@ module.exports = {
 		'service-errors': serviceErrors,
 		'http-exceptions': httpExceptions,
 		'request-limits': requestLimits,
+		'demo-gates': demoGates,
 		'positional-doubles': positionalDoubles,
 		'forward-ref': forwardRef,
 		'test-titles': testTitles,

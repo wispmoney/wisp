@@ -1,6 +1,10 @@
 import {Injectable, Logger} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
-import {type BankTransactionCategory, MAX_MANUAL_CATEGORY_FOLLOW_UP_TRANSACTIONS} from '@wisp/contracts';
+import {
+	type BankTransactionCategory,
+	type BankTransactionCategoryFollowUp,
+	MAX_MANUAL_CATEGORY_FOLLOW_UP_TRANSACTIONS,
+} from '@wisp/contracts';
 import {EntityManager, Repository, SelectQueryBuilder, UpdateQueryBuilder} from 'typeorm';
 
 import {safeErrorName} from '@core/errors/safe-error-name';
@@ -19,6 +23,7 @@ import {
 	lockOwnedTransactions,
 	lockOwnerCorrections,
 	recordCorrection,
+	recordFollowUpsLeft,
 } from '../corrections/correction-records';
 import {CorrectionSaveService} from '../corrections/correction-save.service';
 import {ownedBankAccountSql} from '../owned-rows-sql';
@@ -49,9 +54,10 @@ type ManualCategoryPreview = {
 type WrittenFollowUp = {
 	rows: CorrectedCategoryRow[];
 	recheckIds: string[];
+	leftAsIs: number;
 };
 
-const NO_FOLLOW_UP: WrittenFollowUp = {rows: [], recheckIds: []};
+const NO_FOLLOW_UP: WrittenFollowUp = {rows: [], recheckIds: [], leftAsIs: 0};
 const NO_PREVIEW: ManualCategoryPreview = {followUp: null, transactions: [], total: 0};
 
 @Injectable()
@@ -166,13 +172,14 @@ export class ManualCategoryService {
 		accountId: string,
 		selected: readonly BankTransaction[],
 		category: BankTransactionCategory,
-		followUpIds: readonly string[],
+		followUps: readonly BankTransactionCategoryFollowUp[],
 		save?: CorrectionSave,
 	): Promise<{saved: SavedCorrection; recheckIds: string[]}> {
 		const choices = await this.writeChoices(manager, accountId, selected, category);
-		const followed = await this.writeBulkFollowUps(manager, accountId, selected, category, followUpIds);
+		const followed = await this.writeBulkFollowUps(manager, accountId, selected, category, followUps);
 		return {
 			saved: await recordCorrection(manager, accountId, {kind: 'CATEGORY'}, [...choices, ...followed.rows], {
+				leftAsIs: followed.leftAsIs,
 				save,
 			}),
 			recheckIds: followed.recheckIds,
@@ -214,27 +221,31 @@ export class ManualCategoryService {
 		accountId: string,
 		selected: readonly BankTransaction[],
 		category: BankTransactionCategory,
-		transactionIds: readonly string[],
+		followUps: readonly BankTransactionCategoryFollowUp[],
 	): Promise<WrittenFollowUp> {
-		if (transactionIds.length === 0) return NO_FOLLOW_UP;
-		const followUps = await this.planBulkCategory(manager, accountId, selected, category);
-		const locked = await lockOwnedTransactions(manager, accountId, transactionIds);
-		const candidates = {accountId, selectedIds: selected.map(({id}) => id), transactionIds};
-		const applied = await this.writeFollowUp(manager, locked, {action: 'APPLY', category}, (query) =>
+		const selectedIds = selected.map(({id}) => id);
+		const previewed = previewedCategories(followUps);
+		if (previewed.size === 0) return NO_FOLLOW_UP;
+		const plan = await this.planBulkCategory(manager, accountId, selected, category);
+		const locked = await lockOwnedTransactions(manager, accountId, [...previewed.keys()]);
+		const applied = await this.writeFollowUp(manager, locked, previewed, {action: 'APPLY', category}, (query) =>
 			whereBulkCategoryFollowUpCandidates(query, {
-				...candidates,
-				followUps: {...followUps, recheckMerchantKeys: []},
+				accountId,
+				selectedIds,
+				followUps: {...plan, recheckMerchantKeys: []},
 			}),
 		);
-		const rechecked = await this.writeFollowUp(manager, locked, {action: 'RECHECK'}, (query) =>
+		const rechecked = await this.writeFollowUp(manager, locked, previewed, {action: 'RECHECK'}, (query) =>
 			whereBulkCategoryFollowUpCandidates(query, {
-				...candidates,
-				followUps: {...followUps, applyMerchantKeys: []},
+				accountId,
+				selectedIds,
+				followUps: {...plan, applyMerchantKeys: []},
 			}),
 		);
 		return {
 			rows: [...applied.rows, ...rechecked.rows],
 			recheckIds: rechecked.recheckIds,
+			leftAsIs: countLeftAsIs(locked, [...applied.matchedIds, ...rechecked.matchedIds]),
 		};
 	}
 
@@ -242,16 +253,15 @@ export class ManualCategoryService {
 		manager: EntityManager,
 		accountId: string,
 		merchantKey: string,
-		transactionIds: readonly string[],
+		previewed: PreviewedCategories,
 	): Promise<WrittenFollowUp> {
 		const followUp = await this.planMerchantFollowUp(accountId, merchantKey, {manager});
-		if (!followUp) return NO_FOLLOW_UP;
-		return this.writeFollowUp(
-			manager,
-			await lockOwnedTransactions(manager, accountId, transactionIds),
-			followUp,
-			(query) => whereManualCategoryFollowUpCandidates(query, {accountId, merchantKey, followUp, transactionIds}),
+		const locked = await lockOwnedTransactions(manager, accountId, [...previewed.keys()]);
+		if (!followUp) return {...NO_FOLLOW_UP, leftAsIs: countLeftAsIs(locked, [])};
+		const {rows, recheckIds, matchedIds} = await this.writeFollowUp(manager, locked, previewed, followUp, (query) =>
+			whereManualCategoryFollowUpCandidates(query, {accountId, merchantKey, followUp}),
 		);
+		return {rows, recheckIds, leftAsIs: countLeftAsIs(locked, matchedIds)};
 	}
 
 	private async planMerchantFollowUp(
@@ -266,11 +276,19 @@ export class ManualCategoryService {
 	private async writeFollowUp(
 		manager: EntityManager,
 		locked: readonly BankTransaction[],
+		previewed: PreviewedCategories,
 		followUp: ManualCategoryFollowUp,
 		candidates: <T extends UnjoinedBankTransactionQuery>(query: T) => T,
-	): Promise<WrittenFollowUp> {
-		const matched = await candidates(selectTransactionIds(manager)).getMany();
+	): Promise<Omit<WrittenFollowUp, 'leftAsIs'> & {matchedIds: string[]}> {
 		const apply = followUp.action === 'APPLY';
+		const plannedCategory = apply ? followUp.category : null;
+		const asPreviewed = {
+			previewedIds: locked.map(({id}) => id).filter((id) => previewed.get(id) === plannedCategory),
+		};
+		const matched = await candidates(selectTransactionIds(manager))
+			.andWhere('id = ANY(:previewedIds)', asPreviewed)
+			.getMany();
+		const matchedIds = matched.map(({id}) => id);
 		const write = candidates(
 			manager
 				.createQueryBuilder()
@@ -284,7 +302,7 @@ export class ManualCategoryService {
 							)
 						: historyRecheckValues(),
 				),
-		).andWhere('id = ANY(:lockedIds)', {lockedIds: locked.map(({id}) => id)});
+		).andWhere('id = ANY(:previewedIds)', asPreviewed);
 		if (!apply) write.andWhere(`"categoryStatus" IS DISTINCT FROM 'PENDING'`);
 		const writtenIds = await returnIds(write);
 		return {
@@ -296,7 +314,8 @@ export class ManualCategoryService {
 						apply ? {role: 'APPLIED', category: followUp.category} : {role: 'RECHECKED', category: null},
 					),
 				),
-			recheckIds: apply ? [] : matched.map(({id}) => id),
+			recheckIds: apply ? [] : matchedIds,
+			matchedIds,
 		};
 	}
 
@@ -304,11 +323,11 @@ export class ManualCategoryService {
 		accountId: string,
 		transaction: BankTransaction,
 		category: BankTransactionCategory,
-		followUpTransactionIds: readonly string[],
+		followUps: readonly BankTransactionCategoryFollowUp[],
 		save?: CorrectionSave,
 	): Promise<{saved: SavedCorrection; repeated: boolean} | null> {
 		const {merchantKey} = transaction;
-		const transactionIds = [...new Set(followUpTransactionIds)].filter((id) => id !== transaction.id);
+		const previewed = previewedCategories(followUps, [transaction.id]);
 		const written = await this.accountHistoryWriter.write(accountId, {}, async ({manager}) => {
 			await lockOwnerCorrections(manager, accountId);
 			const savedBefore = await this.correctionSaves.findSaved(manager, accountId, save);
@@ -317,15 +336,15 @@ export class ManualCategoryService {
 			if (selected.length === 0) return null;
 			const choices = await this.writeChoices(manager, accountId, selected, category);
 			const followed =
-				merchantKey && transactionIds.length > 0
-					? await this.tryMerchantFollowUp(manager, accountId, merchantKey, transactionIds)
-					: NO_FOLLOW_UP;
+				merchantKey && previewed.size > 0
+					? await this.tryMerchantFollowUp(manager, accountId, merchantKey, previewed)
+					: {...NO_FOLLOW_UP, leftAsIs: previewed.size};
 			const saved = await recordCorrection(
 				manager,
 				accountId,
 				{kind: 'CATEGORY'},
 				[...choices, ...(followed?.rows ?? [])],
-				{changesFollow: followed === null, save},
+				{changesFollow: followed === null, leftAsIs: followed?.leftAsIs, save},
 			);
 			return {saved, repeated: false as const, followed};
 		});
@@ -340,7 +359,7 @@ export class ManualCategoryService {
 			await this.scheduler.enqueueManualCategoryFollowUp({
 				accountId,
 				merchantKey: merchantKey!,
-				transactionIds,
+				followUps: [...previewed].map(([transactionId, shown]) => ({transactionId, category: shown})),
 				undoId: saved.undoId,
 			});
 		return {saved, repeated: false};
@@ -351,11 +370,11 @@ export class ManualCategoryService {
 		manager: EntityManager,
 		accountId: string,
 		merchantKey: string,
-		transactionIds: readonly string[],
+		previewed: PreviewedCategories,
 	): Promise<WrittenFollowUp | null> {
 		try {
 			return await manager.transaction((savepoint) =>
-				this.writeMerchantFollowUp(savepoint, accountId, merchantKey, transactionIds),
+				this.writeMerchantFollowUp(savepoint, accountId, merchantKey, previewed),
 			);
 		} catch (error) {
 			this.logger.warn(`Applying a manual category to the same merchant failed: ${safeErrorName(error)}`);
@@ -374,23 +393,42 @@ export class ManualCategoryService {
 	async processManualCategoryFollowUp({
 		accountId,
 		merchantKey,
-		transactionIds,
+		followUps,
 		undoId,
 	}: ManualCategoryFollowUpJobData): Promise<void> {
-		if (transactionIds.length === 0) return;
 		const {recheckIds} = await this.accountHistoryWriter.write(accountId, {}, async ({manager}) => {
 			await lockOwnerCorrections(manager, accountId);
 			const now = this.clock.now();
 			const undo = undoId ? await findCorrection(manager, accountId, undoId) : null;
 			if (undoId && (!undo || undo.restored !== null)) return NO_FOLLOW_UP;
-			if (undo?.replacedAt && (await isMerchantCorrectionOpen(manager, accountId, merchantKey, now)))
-				return NO_FOLLOW_UP;
-			const followed = await this.writeMerchantFollowUp(manager, accountId, merchantKey, transactionIds);
+			const previewed = previewedCategories(followUps);
+			const restsOnUndoable =
+				undo?.replacedAt && (await isMerchantCorrectionOpen(manager, accountId, merchantKey, now));
+			const followed = restsOnUndoable
+				? {...NO_FOLLOW_UP, leftAsIs: previewed.size}
+				: await this.writeMerchantFollowUp(manager, accountId, merchantKey, previewed);
+			if (undo) await recordFollowUpsLeft(manager, accountId, undo.id, followed.leftAsIs);
 			if (undo && canBeUndone(undo, now)) await addCorrectedRows(manager, accountId, undo.id, followed.rows);
 			return followed;
 		});
-		if (recheckIds.length > 0) await this.scheduler.enqueueForTransactions(recheckIds);
+		if (recheckIds.length > 0) await this.enqueueRechecked(recheckIds);
 	}
+}
+
+type PreviewedCategories = ReadonlyMap<string, BankTransactionCategory | null>;
+
+function previewedCategories(
+	followUps: readonly BankTransactionCategoryFollowUp[],
+	correctedIds: readonly string[] = [],
+): PreviewedCategories {
+	const previewed = new Map(followUps.map(({transactionId, category}) => [transactionId, category]));
+	for (const id of correctedIds) previewed.delete(id);
+	return previewed;
+}
+
+function countLeftAsIs(locked: readonly BankTransaction[], followedIds: readonly string[]): number {
+	const followed = new Set(followedIds);
+	return locked.filter(({id}) => !followed.has(id)).length;
 }
 
 async function returnIds(write: UpdateQueryBuilder<BankTransaction>): Promise<Set<string>> {

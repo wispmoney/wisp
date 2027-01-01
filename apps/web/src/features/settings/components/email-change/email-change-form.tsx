@@ -1,5 +1,5 @@
 import {zodResolver} from '@hookform/resolvers/zod';
-import {type Account, tooManyRequestsMessage} from '@wisp/contracts';
+import {tooManyRequestsMessage} from '@wisp/contracts';
 import {useEffect, useRef, useState} from 'react';
 import {useForm, useWatch} from 'react-hook-form';
 
@@ -33,7 +33,7 @@ export function EmailChangeForm({
   waitingEmail = '',
   checkFailure,
 }: {
-  currentEmail: Account['email'];
+  currentEmail: string;
   waitingEmail?: string;
   checkFailure?: Failure;
 }) {

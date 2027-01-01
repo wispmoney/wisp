@@ -1,9 +1,9 @@
-import type {AiUsageRecorder} from '@core/anthropic/ai-usage-recorder.service';
 import type {Config} from '@core/config/config.schema';
 import type {BraveSearchBudget} from '@modules/banking/categorization/limits/brave-search-budget.service';
 import {type BraveWebSearchClient} from '@modules/banking/categorization/providers/brave-web-search.client';
 import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/categorization/providers/claude-bank-transaction-categorization.provider';
 
+import {claudeCalls} from './claude-calls.fixture';
 import {configurationWith} from './configuration.fixture';
 
 export const ACCOUNT_ID = '00000000-0000-4000-8000-0000000000a1';
@@ -20,12 +20,14 @@ export function claudeProvider(overrides: Partial<Config> = {}) {
 		...overrides,
 	});
 	const webSearch = {search} as unknown as BraveWebSearchClient;
-	const usage = {record: jest.fn()} as unknown as AiUsageRecorder;
 	const searchBudget = {take: jest.fn().mockResolvedValue(true)} as unknown as BraveSearchBudget;
 	return {
-		provider: new ClaudeBankTransactionCategorizationProvider(config, webSearch, usage, searchBudget, {
-			messages: {create},
-		} as never),
+		provider: new ClaudeBankTransactionCategorizationProvider(
+			config,
+			webSearch,
+			claudeCalls(config, {create}),
+			searchBudget,
+		),
 		create,
 		search,
 	};

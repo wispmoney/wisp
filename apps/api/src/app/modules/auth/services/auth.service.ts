@@ -131,6 +131,13 @@ export class AuthService {
 		});
 	}
 
+	async startDemoSession(demo: Account, request: Request): Promise<void> {
+		if (request.isAuthenticated()) await this.logOut(request);
+		await this.logIn(demo, request, await this.sessionService.readGeneration(demo.id));
+		// Browsers: a cookie without an expiry ends with the browser.
+		request.session.cookie.expires = null;
+	}
+
 	private async logIn(
 		account: Account,
 		request: Request,

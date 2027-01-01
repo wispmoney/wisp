@@ -3,6 +3,8 @@ import {Request} from 'express';
 import {SessionData} from 'express-session';
 import Redis from 'ioredis';
 
+const BROWSER_SESSION_TTL_SECONDS = 24 * 60 * 60;
+
 type Callback = (err?: unknown) => void;
 
 // connect-redis: RedisStore saves with a plain SET, which writes a session deleted since it was loaded back.
@@ -15,7 +17,7 @@ export class RevocationSafeRedisStore extends RedisStore {
 		private readonly redis: Redis,
 		prefix: string,
 	) {
-		super({client: redis, prefix, disableTouch: true});
+		super({client: redis, prefix, ttl: BROWSER_SESSION_TTL_SECONDS, disableTouch: true});
 	}
 
 	override createSession(req: Request, data: SessionData) {
@@ -26,7 +28,9 @@ export class RevocationSafeRedisStore extends RedisStore {
 
 	override async set(sid: string, sess: SessionData, cb?: Callback): Promise<void> {
 		const expires = sess.cookie.expires;
-		const ttl = expires ? Math.ceil((new Date(expires).getTime() - Date.now()) / 1000) : 0;
+		const ttl = expires
+			? Math.ceil((new Date(expires).getTime() - Date.now()) / 1000)
+			: BROWSER_SESSION_TTL_SECONDS;
 		if (!this.loadedSessions.has(sess) || ttl <= 0) {
 			await super.set(sid, sess, cb);
 			return;

@@ -11,6 +11,7 @@ import {rawQuery} from '@core/database/raw-query';
 import {safeErrorName} from '@core/errors/safe-error-name';
 import {addAccountJob} from '@core/queue/add-account-job';
 import {bootstrapJobScheduler} from '@core/queue/job-scheduler';
+import {isDemoSql} from '@modules/account/demo-account';
 
 import {BankConnection} from '../bank-connection.entity';
 import {isInternalMovement, sqlInternalMovement} from '../bank-transaction-row-rules';
@@ -242,6 +243,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			.getRepository(BankConnection)
 			.createQueryBuilder('connection')
 			.select('DISTINCT connection.accountId', 'accountId')
+			.innerJoin('connection.account', 'owner', `NOT (${isDemoSql('owner')})`)
 			.getRawMany<{accountId: string}>();
 		for (const {accountId} of owners) await this.addMerchants(accountId);
 		await this.enqueuePendingIdentifications();
@@ -521,6 +523,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 				...(accountId && {accountId}),
 				status: PENDING,
 				retryAfter: Or(IsNull(), LessThanOrEqual(new Date())),
+				account: {demoLastUsedAt: IsNull()},
 			},
 			order: {id: 'ASC'},
 		});
@@ -548,6 +551,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		return this.merchants
 			.createQueryBuilder('merchant')
 			.innerJoinAndSelect('merchant.logo', 'logo')
+			.innerJoin('merchant.account', 'owner', `NOT (${isDemoSql('owner')})`)
 			.where('merchant.status = :identified AND logo.status = :ready', {identified: IDENTIFIED, ready: READY})
 			.andWhere('logo.siteTextVersion IS DISTINCT FROM merchant.checkedSiteTextVersion')
 			.andWhere('(merchant.retryAfter IS NULL OR merchant.retryAfter <= :now)', {now: new Date()});

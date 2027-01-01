@@ -25,6 +25,7 @@ import {InactiveAccountService} from './inactive-account.service';
 import {SecurityEmailService} from './security-email.service';
 import {TwoFactorService} from './two-factor.service';
 import {UnconfirmedAccountCleanupService} from './unconfirmed-account-cleanup.service';
+import {UnusedDemoCleanupService} from './unused-demo-cleanup.service';
 
 @Module({
 	imports: [
@@ -46,10 +47,11 @@ import {UnconfirmedAccountCleanupService} from './unconfirmed-account-cleanup.se
 		TwoFactorService,
 		UnconfirmedAccountCleanupService,
 		InactiveAccountService,
+		UnusedDemoCleanupService,
 		AccountCleanupProcessor,
 		{provide: APP_INTERCEPTOR, useClass: AccountVisitInterceptor},
 	],
 	controllers: [AccountController],
-	exports: [AccountService, SecurityEmailService, TwoFactorService],
+	exports: [AccountService, AccountDeletionService, SecurityEmailService, TwoFactorService],
 })
 export class AccountModule {}

@@ -7,9 +7,11 @@ import {join} from 'path';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {createWebUrl} from '@core/config/web-url';
+import {DemoLocksModule} from '@core/demo/demo-locks.module';
 import {EMAIL_QUEUE} from '@core/queue/queue.constants';
 
 import {EMAIL_COLOURS} from './email-colours';
+import {EmailDeliveryService} from './email-delivery.service';
 import {EmailProcessor} from './email.processor';
 import {EmailService} from './email.service';
 
@@ -118,8 +120,9 @@ export const createMailerOptions = (config: ConfigurationService) => {
 			useFactory: createMailerOptions,
 		}),
 		BullModule.registerQueue({name: EMAIL_QUEUE}),
+		DemoLocksModule,
 	],
-	providers: [EmailService, EmailProcessor],
+	providers: [EmailService, EmailDeliveryService, EmailProcessor],
 	exports: [EmailService],
 })
 export class EmailModule {}

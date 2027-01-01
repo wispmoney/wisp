@@ -5,7 +5,7 @@ import type {
 	TextBlockParam,
 	Tool,
 } from '@anthropic-ai/sdk/resources/messages';
-import {Injectable, Logger, Optional} from '@nestjs/common';
+import {Injectable, Logger} from '@nestjs/common';
 import {
 	BANK_TRANSACTION_CATEGORIES,
 	type BankTransactionCategory,
@@ -13,8 +13,7 @@ import {
 } from '@wisp/contracts';
 import {z} from 'zod';
 
-import {AiUsageCall, AiUsageRecorder} from '@core/anthropic/ai-usage-recorder.service';
-import {formatClaudeUsage} from '@core/anthropic/claude-usage';
+import {type ClaudeCall, ClaudeCalls} from '@core/anthropic/claude-calls.service';
 import {ConfigurationService} from '@core/config/config.service';
 import {safeErrorName} from '@core/errors/safe-error-name';
 
@@ -123,12 +122,7 @@ const {instructions: CATEGORIZATION_INSTRUCTIONS, schema: categorizationResponse
 const CLAUDE_API = 'claude-api';
 type SearchTrace = Omit<BankTransactionCategorizationSearchTrace, 'evidenceType'>;
 
-type ClaudeClient = Pick<Anthropic, 'messages'>;
-type ApiCall = {
-	kind: 'categorize' | 'merchant identification' | 'merchant site check';
-	items: number;
-	usage: AiUsageCall;
-};
+type ApiCall = Omit<ClaudeCall, 'timeoutMs'>;
 type RequestInput = {correlationId: string};
 type ClaudeEffort = NonNullable<NonNullable<MessageCreateParamsNonStreaming['output_config']>['effort']>;
 const API_TIMEOUT_MS = 90_000;
@@ -148,26 +142,21 @@ const REPLY_BLOCKS = new Set(['text', 'thinking', 'redacted_thinking']);
 @Injectable()
 export class ClaudeBankTransactionCategorizationProvider implements BankTransactionCategorizationProvider {
 	private readonly logger = new Logger(ClaudeBankTransactionCategorizationProvider.name);
-	private client?: ClaudeClient;
 	private readonly model: string;
 	private readonly effort: ClaudeEffort;
 	private readonly merchantModel: string;
 	private readonly merchantEffort: ClaudeEffort;
-	private readonly apiKey?: string;
 
 	constructor(
 		configurationService: ConfigurationService,
 		private readonly webSearch: BraveWebSearchClient,
-		private readonly usage: AiUsageRecorder,
+		private readonly claude: ClaudeCalls,
 		private readonly searchBudget: BraveSearchBudget,
-		@Optional() client?: ClaudeClient,
 	) {
 		this.model = configurationService.get('AI_CATEGORIZATION_MODEL');
 		this.effort = configurationService.get('AI_CATEGORIZATION_EFFORT') as ClaudeEffort;
 		this.merchantModel = configurationService.get('MERCHANT_IDENTIFICATION_MODEL');
 		this.merchantEffort = configurationService.get('MERCHANT_IDENTIFICATION_EFFORT') as ClaudeEffort;
-		this.apiKey = configurationService.get('ANTHROPIC_API_KEY');
-		this.client = client;
 	}
 
 	async categorize(
@@ -414,28 +403,13 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 		return (response.usage.server_tool_use?.web_search_requests ?? 0) > 0;
 	}
 
-	private hasApi(): boolean {
-		return !!this.apiKey || !!this.client;
-	}
-
 	private async createMessage(
 		call: ApiCall,
 		request: MessageCreateParamsNonStreaming,
 		stopReason: 'end_turn' | 'tool_use' = 'end_turn',
 	): Promise<Message> {
-		if (!this.hasApi()) throw new BankTransactionCategorizationUnavailableError();
-		const client =
-			this.client ??
-			(this.client = new Anthropic({
-				apiKey: this.apiKey,
-				maxRetries: 0,
-				timeout: API_TIMEOUT_MS,
-				logLevel: 'off',
-			}));
-		const startedAt = Date.now();
-		const response = await client.messages.create(request);
-		this.logger.log(formatClaudeUsage(call, request, response, Date.now() - startedAt));
-		await this.usage.record(call.usage, request.model, response.usage);
+		if (!this.claude.isConfigured()) throw new BankTransactionCategorizationUnavailableError();
+		const response = await this.claude.create({...call, timeoutMs: API_TIMEOUT_MS}, request);
 		if (response.stop_reason !== stopReason) throw this.invalidResponseError();
 		return response;
 	}

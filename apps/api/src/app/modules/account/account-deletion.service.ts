@@ -7,6 +7,7 @@ import {withTimeout} from '@core/async/with-timeout';
 import {ConfigurationService} from '@core/config/config.service';
 import {rawQuery} from '@core/database/raw-query';
 import {transactionWithDeadlockRetry} from '@core/database/transaction-with-deadlock-retry';
+import {emailOf} from '@core/demo/demo-locks';
 import {EmailService} from '@core/email/email.service';
 import {PersonalAccessToken} from '@core/personal-access-token/personal-access-token.entity';
 import {REDIS} from '@core/redis/redis.constants';
@@ -22,7 +23,6 @@ import {PendingProviderDeleteService} from '@modules/banking/connections/pending
 import {writeAccountTally} from './account-counts';
 import {AccountJobsService} from './account-jobs.service';
 import {removeAccountRedisKeys} from './account-redis-keys';
-import {AccountService} from './account.service';
 import {TwoFactorService} from './two-factor.service';
 
 const AFTER_DELETION_STEP_TIMEOUT_MS = 5_000;
@@ -52,7 +52,6 @@ export class AccountDeletionService {
 	private readonly logger = new Logger(AccountDeletionService.name);
 
 	constructor(
-		private readonly accountService: AccountService,
 		private readonly sessionService: SessionService,
 		private readonly dataSource: DataSource,
 		private readonly emailService: EmailService,
@@ -67,8 +66,7 @@ export class AccountDeletionService {
 		private readonly accountJobs: AccountJobsService,
 	) {}
 
-	async deleteAccount(accountId: Account['id'], password: Account['password'], twoFactorCode: string | undefined) {
-		const account = await this.accountService.findById(accountId);
+	async deleteAccount(account: Account, password: string, twoFactorCode: string | undefined) {
 		await this.twoFactorService.confirmIdentity(account, password, twoFactorCode);
 		await this.remove(account, {farewell: true});
 	}
@@ -147,7 +145,7 @@ export class AccountDeletionService {
 		try {
 			const queued = this.emailService.send(
 				{
-					to: account.email,
+					to: emailOf(account),
 					subject: ACCOUNT_DELETED_EMAIL_SUBJECT,
 					template: 'account-deleted',
 					context: {},

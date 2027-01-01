@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import {settleAll} from '@core/async/settle-all';
 import {ConfigurationService} from '@core/config/config.service';
 import {createWebUrl} from '@core/config/web-url';
+import {emailOf} from '@core/demo/demo-locks';
 import {EmailService} from '@core/email/email.service';
 import {authError} from '@core/errors/wisp.error';
 import {SlidingWindowLimiter} from '@core/rate-limit/sliding-window-limiter';
@@ -22,7 +23,7 @@ import {AfterAnswerService} from './after-answer.service';
 import {EmailLimitsService} from './email-limits.service';
 import {PasswordResetService} from './password-reset.service';
 
-type PendingEmailChange = {tokenHash: string; email: Account['email']};
+type PendingEmailChange = {tokenHash: string; email: string};
 
 const verificationCodeInvalid = () => authError(400, 'verification_code_invalid');
 const emailChangeLinkInvalid = () => authError(400, 'email_change_link_invalid');
@@ -80,13 +81,13 @@ export class EmailVerifierService {
 		this.dummyPasswordHash = accountService.hashPassword(crypto.randomBytes(32).toString('base64url'));
 	}
 
-	async verifySignup(code: string, email: Account['email'], password: Account['password']) {
+	async verifySignup(code: string, email: string, password: string) {
 		const account = await this.accountService.findByEmail(email);
 		const isPasswordValid = await this.accountService.isPasswordValid(
 			account?.password ?? (await this.dummyPasswordHash),
 			password,
 		);
-		if (!account) {
+		if (!account?.password) {
 			throw verificationCodeInvalid();
 		}
 
@@ -104,7 +105,7 @@ export class EmailVerifierService {
 		return {account: await this.accountService.findById(account.id), generation};
 	}
 
-	async resendWelcomeEmail(email: Account['email']): Promise<void> {
+	async resendWelcomeEmail(email: string): Promise<void> {
 		await this.emailLimits.takeCodeResend(email);
 		this.afterAnswer.run('a new sign-up code', async () => {
 			const account = await this.accountService.findByEmail(email);
@@ -113,12 +114,11 @@ export class EmailVerifierService {
 	}
 
 	async sendWelcomeEmail(account: Account): Promise<void> {
-		const {email, isEmailVerified} = account;
-
-		if (isEmailVerified) {
+		if (account.isEmailVerified) {
 			throw authError(400, 'email_already_verified');
 		}
 
+		const email = emailOf(account);
 		const code = await this._createCode(account.id);
 		const verificationUrl = this._createUrl('/verify-email', {email, code});
 
@@ -134,8 +134,9 @@ export class EmailVerifierService {
 	}
 
 	async sendAddressInUseNotice(owner: Account, attempt: 'sign-up' | 'email-change') {
+		const email = emailOf(owner);
 		const waitMs = await this.limiter.takeOrGetWait(
-			addressInUseNoticesKey(this.REDIS_KEY, this.configService.get('SESSION_SECRET'), owner.email),
+			addressInUseNoticesKey(this.REDIS_KEY, this.configService.get('SESSION_SECRET'), email),
 			ADDRESS_IN_USE_NOTICE_WINDOWS,
 		);
 		if (waitMs > 0) return;
@@ -143,10 +144,10 @@ export class EmailVerifierService {
 		const signUp = attempt === 'sign-up';
 		await this.emailService.send(
 			{
-				to: owner.email,
+				to: email,
 				subject: signUp ? SIGN_UP_ATTEMPT_SUBJECT : EMAIL_CHANGE_ATTEMPT_SUBJECT,
 				template: signUp ? 'sign-up-attempt' : 'email-change-attempt',
-				context: {email: owner.email, loginUrl: this._createUrl('/login', {})},
+				context: {email, loginUrl: this._createUrl('/login', {})},
 			},
 			owner.id,
 		);
@@ -154,8 +155,8 @@ export class EmailVerifierService {
 
 	async requestEmailChange(
 		account: Account,
-		newEmail: Account['email'],
-		currentPassword: Account['password'],
+		newEmail: string,
+		currentPassword: string,
 		twoFactorCode: string | undefined,
 	): Promise<void> {
 		await this.twoFactorService.confirmIdentity(account, currentPassword, twoFactorCode);
@@ -173,7 +174,7 @@ export class EmailVerifierService {
 		});
 	}
 
-	private async _sendEmailChangeLink(account: Account, newEmail: Account['email'], token: string): Promise<void> {
+	private async _sendEmailChangeLink(account: Account, newEmail: string, token: string): Promise<void> {
 		const verificationUrl = this._createUrl('/verify-email-change', {email: newEmail, token});
 		await this.emailService.send(
 			{
@@ -189,7 +190,7 @@ export class EmailVerifierService {
 	async verifyEmailChange(
 		account: Account,
 		token: string,
-		newEmail: Account['email'],
+		newEmail: string,
 		userAgent: string | undefined,
 	): Promise<void> {
 		const previousAccount = await this.accountService.withLockedAccount(account.id, async (current, repository) => {
@@ -254,7 +255,7 @@ export class EmailVerifierService {
 		return code;
 	}
 
-	private async _createEmailChangeToken(accountId: Account['id'], email: Account['email']) {
+	private async _createEmailChangeToken(accountId: Account['id'], email: string) {
 		const token: string = crypto.randomUUID();
 		const pending: PendingEmailChange = {tokenHash: hashSecret(token), email};
 

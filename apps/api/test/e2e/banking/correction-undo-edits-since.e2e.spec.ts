@@ -40,10 +40,7 @@ describe('Undo a correction after the owner edited its rows', () => {
 			.expect(200);
 		const transactionIds = [ids.edited, ids.untouched];
 		const corrections = {
-			category: () =>
-				agent
-					.patch('/bank-transactions/bulk-category')
-					.send({transactionIds, category: 'TRAVEL', scope: 'SELECTED'}),
+			category: () => agent.patch('/bank-transactions/bulk-category').send({transactionIds, category: 'TRAVEL'}),
 			'left-out': () =>
 				agent.patch('/bank-transactions/bulk-left-out-of-totals').send({transactionIds, leftOutOfTotals: true}),
 			tag: () => agent.patch('/bank-transactions/bulk-tag').send({transactionIds, tagId: bulkTag}),

@@ -10,6 +10,7 @@ import {Queue} from 'bullmq';
 import {DataSource, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {emailOf} from '@core/demo/demo-locks';
 import {EmailService} from '@core/email/email.service';
 import {WispError} from '@core/errors/wisp.error';
 import {bootstrapJobScheduler} from '@core/queue/job-scheduler';
@@ -146,7 +147,7 @@ export class DataExportService implements OnModuleInit {
 		try {
 			await this.emailService.send(
 				{
-					to: account.email,
+					to: emailOf(account),
 					subject: DATA_EXPORT_READY_SUBJECT,
 					template: 'data-export-ready',
 					context: {
