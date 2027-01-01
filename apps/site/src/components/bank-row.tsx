@@ -59,7 +59,7 @@ export const BankRow = ({name, place, logo, guide, sync}: BankRowProps) => (
     files={
       <span className='inline-flex gap-1.5'>
         <Check aria-hidden className='mt-0.5 size-4 shrink-0 icon-stroke text-positive' />
-        {FILES}
+        <span className='self-baseline'>{FILES}</span>
       </span>
     }
     link={
@@ -88,19 +88,26 @@ export const BankRow = ({name, place, logo, guide, sync}: BankRowProps) => (
 export const WaitingRow = ({showsSync}: {showsSync: boolean}) => (
   <Frame
     mark={<LineBone className='size-way-mark' />}
-    name={<WordsBone>Name of a bank</WordsBone>}
-    files={<WordsBone>{FILES}</WordsBone>}
+    name={<WordsBone>Deutsche Bank</WordsBone>}
+    files={
+      <span className='inline-flex gap-1.5'>
+        <LineBone className='mt-0.5 size-4' />
+        <span className='self-baseline'>
+          <WordsBone>{FILES}</WordsBone>
+        </span>
+      </span>
+    }
     link={
       <span className='inline-flex min-h-link items-center text-link'>
         <WordsBone>View guide</WordsBone>
       </span>
     }
-    place={<WordsBone>Its country</WordsBone>}
+    place={<WordsBone>Netherlands</WordsBone>}
     sync={
       showsSync
         ? {
             label: <WordsBone>{SYNC}</WordsBone>,
-            answer: <WordsBone>{SYNC_ANSWERS.planned}</WordsBone>,
+            answer: <WordsBone>{SYNC_ANSWERS['not-available']}</WordsBone>,
           }
         : undefined
     }

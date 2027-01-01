@@ -18,7 +18,7 @@ import {
 import type {FinderBank} from '../banks/finder-banks';
 import {BankRow, type SyncAnswer, WaitingRow} from './bank-row';
 import {EverywhereMark} from './everywhere-mark';
-import {NoBank, NoCountry, countryTitle} from './no-bank';
+import {NoBank, NoCountry, countryTitle, didYouMean} from './no-bank';
 import {useBankList} from './use-bank-list';
 
 const ROWS = 5;
@@ -35,6 +35,28 @@ export type BankFinderProps = {
   syncComesSoon: boolean;
 };
 
+type PageButtonsProps = {page: number; pages: number; onPage: (page: number) => void};
+
+const PageButtons = ({page, pages, onPage}: PageButtonsProps) => (
+  <span className={cn('finder-pages tabular-nums', pages <= 1 && 'invisible')}>
+    <IconButton
+      label='Previous banks'
+      icon={<ChevronLeft />}
+      locked={page === 0}
+      onClick={() => onPage(page - 1)}
+    />
+    <span className='text-right' style={{minWidth: `${`${pages} of ${pages}`.length}ch`}}>
+      {`${page + 1} of ${pages}`}
+    </span>
+    <IconButton
+      label='Next banks'
+      icon={<ChevronRight />}
+      locked={page >= pages - 1}
+      onClick={() => onPage(page + 1)}
+    />
+  </span>
+);
+
 export function BankFinder({examples, countries, showsSync, syncComesSoon}: BankFinderProps) {
   const root = useRef<HTMLDivElement>(null);
   const {banks, failure} = useBankList();
@@ -48,6 +70,7 @@ export function BankFinder({examples, countries, showsSync, syncComesSoon}: Bank
     setIsInBrowser(true);
   }, []);
 
+  const offered = useMemo(() => countries.filter((one) => one.isOffered), [countries]);
   const ready = useMemo(() => banks && toFind(banks, countries), [banks, countries]);
   const searched = query.trim();
   const isSearching = searched !== '' || country !== null;
@@ -63,7 +86,9 @@ export function BankFinder({examples, countries, showsSync, syncComesSoon}: Bank
     if (!ready || found?.length !== 0) return undefined;
     const asked = {query, country};
     const named = countryWithoutBanks(ready, asked);
-    return {country: named, close: named ? [] : closeNames(ready, asked)};
+    if (named) return {country: named, close: [], isElsewhere: false};
+    const isElsewhere = country !== null && findBanks(ready, {query, country: null}).length > 0;
+    return {country: undefined, close: closeNames(ready, asked), isElsewhere};
   }, [ready, found, query, country]);
   const syncAnswer = (isListed: boolean): SyncAnswer => {
     if (!isListed) return 'not-available';
@@ -79,17 +104,15 @@ export function BankFinder({examples, countries, showsSync, syncComesSoon}: Bank
     search(name);
     root.current!.querySelector('input')!.focus();
   };
+  const searchEverywhere = () => {
+    setCountry(null);
+    searchFor(query);
+  };
   const count = () => {
     if (!isSearching) return 'Examples';
     if (!shown) return failure ? '' : 'Loading banks';
     if (missing?.country) return countryTitle({country: missing.country.name, showsSync});
-    if (shown.length === 0)
-      return [
-        'No bank found',
-        missing?.close.length && `Did you mean ${missing.close.join(' or ')}?`,
-      ]
-        .filter(Boolean)
-        .join('. ');
+    if (missing) return ['No bank found', didYouMean(missing.close)].filter(Boolean).join('. ');
     return shown.length === 1 ? '1 bank' : `${shown.length} banks`;
   };
 
@@ -109,7 +132,7 @@ export function BankFinder({examples, countries, showsSync, syncComesSoon}: Bank
           {isInBrowser ? (
             <Suspense fallback={PICKER_ROOM}>
               <CountryPicker
-                countries={countries}
+                countries={offered}
                 value={country}
                 onValueChange={(next) => {
                   setCountry(next);
@@ -122,28 +145,10 @@ export function BankFinder({examples, countries, showsSync, syncComesSoon}: Bank
           )}
         </div>
         <div className={cn('text-detail text-ink-quiet', missing ? 'pt-3' : 'finder-line')}>
-          <span role='status' className={cn(missing && 'sr-only')}>
+          <span role='status' className={missing ? 'sr-only' : 'finder-count'}>
             {count()}
           </span>
-          {pages > 1 && (
-            <span className='-mr-2 flex items-center tabular-nums'>
-              <IconButton
-                label='Previous banks'
-                icon={<ChevronLeft />}
-                locked={page === 0}
-                onClick={() => setPage(page - 1)}
-              />
-              <span className='text-right' style={{minWidth: `${`${pages} of ${pages}`.length}ch`}}>
-                {`${page + 1} of ${pages}`}
-              </span>
-              <IconButton
-                label='Next banks'
-                icon={<ChevronRight />}
-                locked={page === pages - 1}
-                onClick={() => setPage(page + 1)}
-              />
-            </span>
-          )}
+          {!missing && <PageButtons page={page} pages={pages} onPage={setPage} />}
         </div>
         {!shown && !failure && (
           <ul aria-hidden>
@@ -157,7 +162,13 @@ export function BankFinder({examples, countries, showsSync, syncComesSoon}: Bank
           (missing.country ? (
             <NoCountry country={missing.country.name} showsSync={showsSync} />
           ) : (
-            <NoBank query={searched} close={missing.close} onSearch={searchFor} />
+            <NoBank
+              query={searched}
+              country={country === null ? undefined : placeOf(country)}
+              close={missing.close}
+              onSearch={searchFor}
+              onSearchEverywhere={missing.isElsewhere ? searchEverywhere : undefined}
+            />
           ))}
         {shown && shown.length > 0 && (
           <ul>
@@ -177,9 +188,9 @@ export function BankFinder({examples, countries, showsSync, syncComesSoon}: Bank
       <p className='finder-note text-copy text-ink-quiet'>
         <Info aria-hidden className='mt-0.75 size-4.5 shrink-0 icon-stroke' />
         <span>
-          Statement files are free.
+          Statement files are free and work from any bank, as CSV, Excel, CAMT.053, MT940 or OFX.
           {showsSync &&
-            ` Bank sync is part of Plus${syncComesSoon ? ' and is coming soon' : ''}. Whether it works for you depends on your bank and your account.`}
+            ` Bank sync is part of Plus${syncComesSoon ? ' and is coming soon' : ''}. The list of banks for it comes from Wisp's bank sync provider. Whether it works for you depends on your bank and your account.`}
         </span>
       </p>
     </div>
