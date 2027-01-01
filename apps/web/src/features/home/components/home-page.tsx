@@ -1,5 +1,4 @@
 import {getRouteApi} from '@tanstack/react-router';
-import {useEffect} from 'react';
 
 import {PageFrame} from '@/components/core/page-columns';
 import {PageTitle} from '@/components/core/page-title';
@@ -34,12 +33,10 @@ import {
 } from '@/features/reporting-currency/components/reporting-currency-setup';
 import {useCurrencyNote} from '@/features/reporting-currency/hooks/use-currency-note';
 import {ToDoButton} from '@/features/to-do/components/to-do-button';
-import {useCurrentAccountId} from '@/hooks/use-current-account';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useNow} from '@/hooks/use-now';
 import {useOpenerLinks} from '@/hooks/use-opener';
 import type {FirstHome} from '@/utils/first-home';
-import {writeStorage} from '@/utils/storage';
 
 import {useFirstHome} from '../hooks/use-first-home';
 import {useHomePeriod} from '../hooks/use-home-period';
@@ -61,7 +58,6 @@ export function HomePage() {
   const isArrivingFirst = banks && banks.length > 0 && banks.every((one) => isArriving(one, now));
   const isAlone = isMessageAlone(start.state);
   const isTitleInRow = isAlone && !wide;
-  useForgetSectionLayout();
   return (
     <PageFrame
       className='mb-6'
@@ -94,13 +90,6 @@ export function HomePage() {
       </WaitingPage>
     </PageFrame>
   );
-}
-
-function useForgetSectionLayout() {
-  const accountId = useCurrentAccountId();
-  useEffect(() => {
-    if (accountId) writeStorage('local', `wisp-home-sections:${accountId}`, null);
-  }, [accountId]);
 }
 
 function useHomeStart(now: number) {
