@@ -35,7 +35,7 @@ An export (`src/app/modules/data-export/`) holds an owner's whole history, so as
 
 ## Account deletion and queued jobs
 
-- Every deletion (`AccountDeletionService.remove`) deletes the account's row first and ends its logins after the commit, so a deletion the database refuses leaves the person logged in. Access tokens go with the row. A login that couldn't be ended stays in Redis until it expires and is refused, since every request reads the account.
+- Every deletion (`AccountDeletionService.remove`) deletes the account's row first and ends its logins after the commit, so a deletion the database refuses leaves the person logged in. Access tokens go with the row. A login that couldn't be ended stays in Redis until it expires, but every request reads the account: once it is gone the request counts as logged out, so public routes (logging in again) work and the others answer `session_expired`. A database that fails at that read answers 500 and logs nobody out.
 - After the commit, deletion removes the jobs whose data names the account by `accountId` from the queues `src/app/modules/account/account-jobs.service.ts` lists. A queue whose jobs carry an `accountId` goes on that list.
 - A job added to one of them outlives the account if it is added after that removal. A producer whose job waits or is kept once done (a reminder, a merchant site check) therefore adds it through `addAccountJob` (`src/app/core/queue/add-account-job.ts`), which locks the account's row: deletion waits for the job and then removes it, or the account is gone and no job is added. Bank alerts are queued while their connection's row is locked, which deletion waits for too.
 - A job a worker is running can't be removed. It keeps its queue's normal retention.

@@ -212,6 +212,8 @@ describe('AccountController - DELETE /accounts/me', () => {
 		await stopListening(httpServer);
 	});
 
+	const closedSessions = () => deleteSession.mock.calls.map(([sessionId]) => sessionId);
+
 	function bookedToday() {
 		return fetchedTransactions([
 			{
@@ -338,15 +340,12 @@ describe('AccountController - DELETE /accounts/me', () => {
 			(rows) => rows.length === 0,
 		);
 		expect(accountsAtRevocation).toEqual([0, 0]);
-		expect(deleteSession.mock.calls.map(([sessionId]) => sessionId).sort()).toEqual([
-			'account-delete-session-one',
-			'account-delete-session-two',
-		]);
+		expect(closedSessions().sort()).toEqual(['account-delete-session-one', 'account-delete-session-two']);
 		expect(await pendingProviderDeletes(app, 'account-delete-session-two')).toEqual([
 			expect.objectContaining({provider: 'enable-banking', kind: 'session', tries: 0, givenUpAt: null}),
 		]);
 		await sweepPendingProviderDeletes(app);
-		expect(deleteSession.mock.calls.map(([sessionId]) => sessionId).sort()).toEqual([
+		expect(closedSessions().sort()).toEqual([
 			'account-delete-session-one',
 			'account-delete-session-two',
 			'account-delete-session-two',
@@ -399,8 +398,7 @@ describe('AccountController - DELETE /accounts/me', () => {
 
 		await agent.delete('/accounts/me').send({password}).expect(204);
 
-		const closes = () =>
-			deleteSession.mock.calls.filter(([sessionId]) => sessionId === 'account-delete-lasting-failure');
+		const closes = () => closedSessions().filter((sessionId) => sessionId === 'account-delete-lasting-failure');
 		await sweepPendingProviderDeletes(app, 86_400_000);
 		expect(closes()).toHaveLength(2);
 		await sweepPendingProviderDeletes(app, 86_400_000 + 2_000);
@@ -470,15 +468,14 @@ describe('AccountController - DELETE /accounts/me', () => {
 		}
 
 		expect(await connectionRepository.countBy({accountId})).toBe(0);
-		const closed = () => deleteSession.mock.calls.map(([sessionId]) => sessionId);
-		expect(closed()).toEqual(['account-delete-saved-meanwhile']);
+		expect(closedSessions()).toEqual(['account-delete-saved-meanwhile']);
 		expect(await pendingProviderDeletes(app, 'account-delete-saved-meanwhile')).toEqual([
 			expect.objectContaining({tries: 0, givenUpAt: null}),
 		]);
 
 		await sweepPendingProviderDeletes(app);
 
-		expect(closed()).toEqual(['account-delete-saved-meanwhile', 'account-delete-saved-meanwhile']);
+		expect(closedSessions()).toEqual(['account-delete-saved-meanwhile', 'account-delete-saved-meanwhile']);
 		expect(await pendingProviderDeletes(app, 'account-delete-saved-meanwhile')).toEqual([]);
 	});
 
@@ -533,9 +530,7 @@ describe('AccountController - DELETE /accounts/me', () => {
 
 			await sweepPendingProviderDeletes(app);
 
-			expect(deleteSession.mock.calls.filter(([sessionId]) => sessionId === 'account-delete-held-row')).toEqual(
-				[],
-			);
+			expect(closedSessions().filter((sessionId) => sessionId === 'account-delete-held-row')).toEqual([]);
 		} finally {
 			await otherSweep.rollbackTransaction();
 			await otherSweep.release();
@@ -699,7 +694,7 @@ describe('AccountController - DELETE /accounts/me', () => {
 
 		expect({
 			...(await access()),
-			closedAtBank: deleteSession.mock.calls.map(([closed]) => closed),
+			closedAtBank: closedSessions(),
 			pendingProviderDeletes: await pendingProviderDeletes(app, sessionId),
 			connection: (await connectionRepository.findOneByOrFail({id: connection.id})).status,
 		}).toEqual({login: 200, token: 200, closedAtBank: [], pendingProviderDeletes: [], connection: 'AUTHORIZED'});
@@ -709,7 +704,7 @@ describe('AccountController - DELETE /accounts/me', () => {
 		{outcome: 'fails', answers: true},
 		{outcome: 'gets no answer', answers: false},
 	])(
-		'deletes the account and refuses its login and access token when ending the logins $outcome',
+		'deletes the account, refuses its login and access token, and lets its browser log in to another account when ending the logins $outcome',
 		async ({outcome, answers}) => {
 			const {owner, access} = await connectedOwnerWithToken(`account-delete-logins-${outcome}`);
 			const {sessionGeneration} = accountRedisKeys(app.get(ConfigurationService), owner.id);
@@ -723,6 +718,10 @@ describe('AccountController - DELETE /accounts/me', () => {
 				expect.stringMatching(`^${sessionKeyPrefix()}`),
 			]);
 			expect(await access()).toEqual({login: 401, token: 401});
+
+			const other = await createOwner();
+			await owner.agent.post('/auth/login').send(other.credentials).expect(200);
+			expect((await owner.agent.get('/accounts/me').expect(200)).body).toMatchObject({id: other.id});
 		},
 		30_000,
 	);

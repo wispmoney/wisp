@@ -1,9 +1,10 @@
+import {getRepositoryToken} from '@nestjs/typeorm';
 import {AUTH_ERROR_MESSAGES} from '@wisp/contracts';
 import Redis from 'ioredis';
 import {Server} from 'net';
 import request from 'supertest';
 import TestAgent from 'supertest/lib/agent';
-import {DataSource} from 'typeorm';
+import {DataSource, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {REDIS} from '@core/redis/redis.constants';
@@ -126,17 +127,34 @@ describe('AuthController - Sessions', () => {
 			expect(await redis.exists(key)).toBe(0);
 		});
 
-		it('refuses a session whose account is gone', async () => {
+		it('refuses a session whose account is gone, at every request', async () => {
 			const {agent, credentials} = await createOwner();
 			await getApp().get(DataSource).getRepository(Account).delete({email: credentials.email});
 
-			const refused = await agent.get('/accounts/me').expect(401);
+			for (const path of ['/accounts/me', '/auth/sessions']) {
+				expect((await agent.get(path).expect(401)).body).toEqual({
+					statusCode: 401,
+					code: 'session_expired',
+					message: AUTH_ERROR_MESSAGES.session_expired,
+				});
+			}
+		});
 
-			expect(refused.body).toEqual({
-				statusCode: 401,
-				code: 'session_expired',
-				message: AUTH_ERROR_MESSAGES.session_expired,
+		it('keeps a session logged in when the database fails while its account is read', async () => {
+			const {id, agent} = await createOwner();
+			const accounts = getApp().get<Repository<Account>>(getRepositoryToken(Account));
+			const readAccount = accounts.findOneBy.bind(accounts);
+			const failing = jest.spyOn(accounts, 'findOneBy').mockImplementation(async (where) => {
+				if ('id' in where && where.id === id) throw new Error('Synthetic database failure');
+				return readAccount(where);
 			});
+			try {
+				await agent.get('/accounts/me').expect(500);
+			} finally {
+				failing.mockRestore();
+			}
+
+			expect((await agent.get('/accounts/me').expect(200)).body).toMatchObject({id});
 		});
 
 		it('records when a session was last seen at most once per update interval', async () => {

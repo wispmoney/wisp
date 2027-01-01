@@ -1,7 +1,6 @@
 import {Injectable} from '@nestjs/common';
 import {PassportSerializer} from '@nestjs/passport';
 
-import {authError} from '@core/errors/wisp.error';
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
 
@@ -19,12 +18,12 @@ export class SessionSerializer extends PassportSerializer {
 	}
 
 	async deserializeUser(id: Account['id'], done: DeserializeDoneCallback) {
-		let account: Account;
+		let account: Account | null;
 		try {
-			account = await this.accountService.findById(id);
-		} catch {
-			return done(authError(401, 'session_expired'), false);
+			account = await this.accountService.findByIdIfExists(id);
+		} catch (error) {
+			return done(error as Error, false);
 		}
-		done(null, account);
+		done(null, account ?? false);
 	}
 }
