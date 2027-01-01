@@ -204,10 +204,12 @@ const placesStarting = (places: readonly Place[], start: string) =>
 
 function codeBesideBank({banks, places}: FinderList, typed: readonly string[]) {
   const words = withoutBankWords(typed);
+  const nameABank = (some: readonly string[]) =>
+    banks.some(({text}) => some.every((word) => text.includes(` ${word}`)));
+  if (nameABank(words)) return undefined;
   return places.find(({code}) => {
     const others = words.filter((word) => word !== code);
-    if (others.length === 0 || others.length === words.length) return false;
-    return banks.some(({text}) => others.every((word) => text.includes(` ${word}`)));
+    return others.length > 0 && others.length < words.length && nameABank(others);
   });
 }
 
@@ -231,9 +233,9 @@ export function countryWithoutBanks(
   const coded = codeBesideBank({banks, places}, wordsOf(query));
   const named =
     places.find(({code}) => code === asked) ??
+    coded ??
     longest?.place ??
     (starting.length === 1 ? starting[0] : undefined) ??
-    coded ??
     places.find((place) => place.country.code === country);
   return named && !named.country.hasBanks ? named.country : undefined;
 }
