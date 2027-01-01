@@ -11,11 +11,12 @@ import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-serie
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
 import {formatAmount, isCounted, signed} from '@/features/banking/utils/recurring-format';
 import {pastSeries} from '@/features/banking/utils/recurring-month';
+import {toCents} from '@/utils/cents';
 import {formatCount} from '@/utils/count';
 import {dayLabelSeenFrom} from '@/utils/day-labels';
 import {DOT} from '@/utils/dotted';
 import {groupBy} from '@/utils/group-by';
-import {formatMoney, toCents} from '@/utils/money';
+import {formatMoney} from '@/utils/money';
 
 import {paidSince} from '../utils/cancelling';
 import {type Hint, priceHint} from '../utils/price-hint';

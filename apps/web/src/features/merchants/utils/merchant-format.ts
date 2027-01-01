@@ -1,7 +1,7 @@
 import type {MerchantGroup} from '@wisp/contracts';
 
+import {toCents} from '@/utils/cents';
 import {countLabel} from '@/utils/count-label';
-import {toCents} from '@/utils/money';
 import {formatMonth} from '@/utils/month';
 
 const DAY_MS = 86_400_000;

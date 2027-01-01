@@ -1,6 +1,6 @@
 import {type BankAccount, type BankConnection, bankNameKey} from '@wisp/contracts';
 
-import {toCents} from '@/utils/money';
+import {toCents} from '@/utils/cents';
 
 import {connectionProblems} from './account-freshness';
 import {isFileConnection} from './bank-sync-status';

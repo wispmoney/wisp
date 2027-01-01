@@ -21,10 +21,11 @@ import {chosenAccounts} from '@/features/banking/utils/spending-days';
 import {type GrownRows} from '@/hooks/use-grown-list';
 import {useLeavePage} from '@/hooks/use-opener';
 import {withoutIbans} from '@/utils/account-numbers';
+import {toCents} from '@/utils/cents';
 import {cn} from '@/utils/cn';
 import {DOT} from '@/utils/dotted';
 import {unlessHidden} from '@/utils/hidden-amounts';
-import {formatMoney, toCents} from '@/utils/money';
+import {formatMoney} from '@/utils/money';
 
 import type {TrendsSearch} from '../types/trends-search';
 import {rememberTrendsRows} from '../utils/remembered-rows';

@@ -16,8 +16,9 @@ import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
 import {useLeavePage} from '@/hooks/use-opener';
 import {withoutIbans} from '@/utils/account-numbers';
 import {wasToasted} from '@/utils/api';
+import {toCents} from '@/utils/cents';
 import {countLabel} from '@/utils/count-label';
-import {formatMoney, toCents} from '@/utils/money';
+import {formatMoney} from '@/utils/money';
 
 import {
   type CategoryMerchantsRead,

@@ -15,8 +15,8 @@ import {
 import {longestFigure} from '@/features/banking/utils/reading-days';
 import {useLocalDate} from '@/hooks/use-local-date';
 import type {PickedDay} from '@/hooks/use-picked-day';
+import {toCents} from '@/utils/cents';
 import {longestOf, smallCents} from '@/utils/figure-text';
-import {toCents} from '@/utils/money';
 
 import {countedAccounts, isKnownFromToday} from '../utils/balance-readings';
 import {shownAccounts, whyNoTotal} from '../utils/missing-total';

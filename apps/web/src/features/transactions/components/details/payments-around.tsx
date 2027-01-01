@@ -17,10 +17,11 @@ import {
   resolveBankTransactionDisplayTitle,
 } from '@/features/banking/utils/formatters';
 import {useKnownCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
+import {toCents} from '@/utils/cents';
 import {countLabel} from '@/utils/count-label';
 import {dotted} from '@/utils/dotted';
 import {unlessHidden} from '@/utils/hidden-amounts';
-import {centsMoney, toCents} from '@/utils/money';
+import {centsMoney} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
 import type {PaymentsRead} from '../../hooks/use-payments-around';

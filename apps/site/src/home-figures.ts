@@ -5,7 +5,7 @@ import {
   exampleBills,
 } from '@wisp/contracts';
 
-import {toCents} from '@/utils/money';
+import {toCents} from '@/utils/cents';
 
 const ROWS_SHOWN = 3;
 const LARGEST_SHOWN = 3;
