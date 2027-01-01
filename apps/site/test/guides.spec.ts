@@ -188,7 +188,7 @@ test('every tested bank has a guide with its own title and all its steps, and no
     const hasSync = !showsSync || withSync.has(bank.id);
     expect(text.includes('With bank sync'), bank.id).toBe(hasSync);
     expect(text.includes('€5.99 a month'), bank.id).toBe(hasSync);
-    expect(text.includes('Not every bank supports it.'), bank.id).toBe(!showsSync);
+    expect(text.includes('a month. Not every bank supports it.'), bank.id).toBe(!showsSync);
     if (hasSync)
       expect(text, bank.id).toContain(project.name === 'open' ? 'Get Plus' : 'Coming soon');
     titles.add(title);
