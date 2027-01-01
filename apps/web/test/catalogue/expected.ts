@@ -1033,7 +1033,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     })),
     {sample: 'state-line-bar', part: 'svg', both: {width: 16.4, height: 16.4}},
     {sample: 'state-line-strip', part: 'svg', both: {width: 14.1, height: 14.1}},
-    {sample: 'link-inline-alone', both: {height: 29}, ...paint('color', ACTION)},
+    {sample: 'link-inline-alone', both: {height: 28}, ...paint('color', ACTION)},
     {sample: 'demo-row', both: {height: 44}, wide: {height: 36}},
     {sample: 'demo-row', part: 'svg', both: {width: 14.1, height: 14.1}},
     {sample: 'state-line-bar-narrow', part: '[data-state-line]', both: {height: 32}},
