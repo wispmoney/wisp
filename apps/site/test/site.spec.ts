@@ -419,17 +419,6 @@ test('only Security links to GitHub: the form for a problem, and the public code
   expect(linking).toEqual({'/security': [`${SOURCE}/security/advisories/new`, SOURCE]});
 });
 
-test('only the About page says who makes Wisp', async ({page}) => {
-  await countVisits(page);
-  const naming: string[] = [];
-  for (const path of pages) {
-    await page.goto(path);
-    const words = await page.locator('html').innerText();
-    if (/one developer/.test(words)) naming.push(path);
-  }
-  expect(naming).toEqual(['/about']);
-});
-
 test('the source tag and the referring site reach the sign-up page from any page', async ({page}, {
   project,
 }) => {

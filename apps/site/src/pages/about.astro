@@ -4,14 +4,17 @@ import {PlainLink, ReadMore} from '../components/text-links';
 import Reading from '../layouts/reading.astro';
 ---
 
-<Reading title='About Wisp' description='What Wisp does, who makes it and how it is paid for.'>
+<Reading
+  title='About Wisp'
+  description='What Wisp does, how it is paid for and how to reach support.'
+>
   <p>Wisp brings your bank accounts together, so you can see where your money goes.</p>
 
   <h2>All your accounts in one place</h2>
   <p>
-    If you use more than one bank, each app shows only its own part. Wisp puts all your payments in
-    one list and sorts them into categories. You see which bills are coming and whether you're
-    spending more than usual.
+    If you use more than one bank, each bank's app shows only its own accounts. Wisp puts all your
+    payments in one list and sorts them into categories. You see which bills are coming and whether
+    you're spending more than usual.
   </p>
 
   <h2>How Wisp is paid for</h2>
@@ -21,7 +24,7 @@ import Reading from '../layouts/reading.astro';
   </p>
   <ReadMore href={PRICING.href} name='See pricing' />
 
-  <h2>Who makes Wisp</h2>
-  <p>Wisp is made by one developer in the Netherlands. Do you have a question? Write to support.</p>
+  <h2>Contact</h2>
+  <p>Wisp is made in the Netherlands. Do you have a question? Write to support.</p>
   <PlainLink {...SUPPORT} />
 </Reading>

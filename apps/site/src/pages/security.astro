@@ -25,14 +25,14 @@ import Reading from '../layouts/reading.astro';
 
   <h2>How connecting a bank works</h2>
   <p>
-    You approve it with your bank. Enable Banking's page opens first and takes you to your bank.
-    Wisp never asks for your bank password.
+    You approve it with your bank. The page of a registered provider opens first and takes you to
+    your bank. Wisp never asks for your bank password.
   </p>
   <p>
     Access doesn't last forever. Your bank sets how long. Wisp tells you before it ends, and you
     decide whether to connect again.
   </p>
-  <ReadMore {...inPrivacyNotice('who-else-receives-data')} name='Who Enable Banking is' />
+  <ReadMore {...inPrivacyNotice('who-else-receives-data')} name='Who the provider is' />
 
   <h2>Where your data is</h2>
   <p>
@@ -41,22 +41,17 @@ import Reading from '../layouts/reading.astro';
     to Wisp is encrypted. So are the access your bank gives Wisp and the backups it stores
     elsewhere.
   </p>
-  <p>
-    Wisp makes a backup every 6 hours and keeps it for up to 45 days. Once a month, a test restores
-    the newest one to check that it works.
-  </p>
 
   <h2>Who can see it</h2>
   <p>
-    Nobody else who uses Wisp can reach your data. Tests check this before a change to how Wisp
-    handles data goes live. The developer who runs Wisp can reach the place where it is stored, and
-    your transactions are not encrypted separately there.
+    Nobody else who uses Wisp can see your data. Nobody at Wisp looks at it, except to fix a problem
+    or when you ask for help.
   </p>
   <p>
-    To sort your transactions into categories, Wisp sends their details to an AI service. It may not
-    train its models on them. Wisp first removes the email addresses, IBANs, card numbers and phone
-    numbers it recognizes. Some can get through, and so can names. You can turn AI categorization
-    off in Preferences. Finding merchants and reading unknown files keep using the service.
+    To sort your transactions into categories, Wisp sends their details to an AI service, which
+    doesn't train its models on them. Wisp first removes the email addresses, IBANs, card numbers
+    and phone numbers it recognizes. You can turn AI categorization off in Preferences. Finding
+    merchants and reading unknown files keep using the service.
   </p>
   <ReadMore {...inPrivacyNotice('what-goes-to-the-ai-service')} name='What the AI service gets' />
 
@@ -79,17 +74,13 @@ import Reading from '../layouts/reading.astro';
   </p>
   <ReadMore {...inPrivacyNotice('how-long-data-stays')} name='How long data stays' />
 
-  <h2>What is still missing</h2>
-  <p>
-    No outside company has checked Wisp's security, and Wisp has no security certificate. Wisp is
-    small and new, so take that into account when you decide what to add.
-  </p>
-
   <h2>Report a security problem</h2>
   <p>
-    Use the private form on GitHub, not a public message or an email. You get a reply within 3
+    Use the private form on GitHub, not a public message or an email. You get a reply within 5
     working days.
   </p>
-  <ReadMore {...REPORT_A_PROBLEM} />
-  <ReadMore {...SOURCE_CODE} />
+  <div class='flex flex-wrap gap-x-8'>
+    <ReadMore {...REPORT_A_PROBLEM} />
+    <ReadMore {...SOURCE_CODE} />
+  </div>
 </Reading>

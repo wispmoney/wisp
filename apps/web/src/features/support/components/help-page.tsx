@@ -148,7 +148,7 @@ const SECTIONS: DocumentSection[] = [
       <>
         <p>
           Email <InlineAnchor href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</InlineAnchor>. You
-          get a reply within 3 working days.
+          get a reply within 5 working days.
         </p>
         <p>Wisp works in {SUPPORTED_BROWSERS}.</p>
       </>
