@@ -25,6 +25,8 @@ import {EmailUtils} from '../../utils/email-utils';
 import {readSavedData} from '../../utils/saved-data';
 import {sent} from '../../utils/sent-requests';
 
+test.setTimeout(30_000);
+
 const SOURCE = 'ref=example-newsletter&referrer=news.example.com';
 const NEEDS_ACCOUNT = DEMO_ERROR_MESSAGES.needs_real_account;
 
