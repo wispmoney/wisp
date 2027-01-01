@@ -98,7 +98,9 @@ test('a moment plays once when half of it is on screen, one at a time, and again
   await expect(moment(MOMENTS[1]!).getByText('Little Owl Coffee').last()).toHaveCSS('opacity', '1');
 });
 
-test('a picture under half in view waits, and one taller than twice the window plays once it fills it', async ({page}) => {
+test('a picture under half in view waits, and one taller than twice the window plays once it fills it', async ({
+  page,
+}) => {
   await watchMoments(page);
   await countVisits(page);
   await page.setViewportSize({width: 390, height: 800});
