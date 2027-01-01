@@ -1,12 +1,10 @@
-import {CloudOff, FlaskConical, RefreshCwOff} from 'lucide-react';
-import type {ReactNode} from 'react';
+import {CloudOff, RefreshCwOff} from 'lucide-react';
 
 import {cn} from '@/utils/cn';
 
 const LOOKS = {
   offline: {Icon: CloudOff, state: 'Offline'},
   stale: {Icon: RefreshCwOff, state: "Couldn't update"},
-  demo: {Icon: FlaskConical, state: 'Demo'},
 } as const;
 
 const PLACES = {
@@ -26,16 +24,15 @@ type StateLineProps = {
   look: keyof typeof LOOKS;
   place: keyof typeof PLACES;
   parts: string[];
-  action?: ReactNode;
 };
 
 const DOT = 'w-state-dot shrink-0 text-center whitespace-pre';
 
-export function StateLine({look, place, parts, action}: StateLineProps) {
+export function StateLine({look, place, parts}: StateLineProps) {
   const {Icon, state} = LOOKS[look];
   const classes = PLACES[place];
   const isBar = place === 'bar';
-  const said = [state, ...parts, ...(action ? [action] : [])];
+  const said = [state, ...parts];
   const icon = (
     <span className='flex h-[1lh] shrink-0 items-center'>
       <Icon aria-hidden className={cn('icon-stroke', classes.icon)} />
@@ -51,11 +48,11 @@ export function StateLine({look, place, parts, action}: StateLineProps) {
         <span className='block min-w-0 flex-1 overflow-x-clip'>
           <span className={cn('flex flex-wrap', classes.parts)}>
             {said.map((part, index) => (
-              <span key={index} className='flex max-w-full'>
+              <span key={part} className='flex max-w-full'>
                 {!isBar && <span className={DOT}>{index > 0 && ' · '}</span>}
                 {isBar && index === 0 && icon}
                 <span>{part}</span>
-                {isBar && <span className={DOT}>{index < said.length - 1 && ' · '}</span>}
+                {isBar && <span className={DOT}>{index < parts.length && ' · '}</span>}
               </span>
             ))}
           </span>

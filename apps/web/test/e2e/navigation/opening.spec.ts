@@ -596,11 +596,14 @@ test.describe('before the app code runs', () => {
         ['/add-data', 'Add data'],
       ]) {
         const release = await openBeforeCode(page, path);
-        const {part} = openingFrame(page);
-        const drawn = await boxOf(part('title'));
-        release();
-        await expect(title(page, name)).toBeVisible();
-        expect((await boxOf(title(page, name))).y).toBeCloseTo(drawn.y, 0);
+        try {
+          const drawn = await boxOf(openingFrame(page).part('title'));
+          release();
+          await expect(title(page, name)).toBeVisible();
+          expect((await boxOf(title(page, name))).y).toBeCloseTo(drawn.y, 0);
+        } finally {
+          release();
+        }
         await page.unroute(MAIN_CODE);
       }
     });
