@@ -32,7 +32,7 @@ import {listenOnLoopback} from '../../utils/http-server';
 import {importFile} from '../../utils/import-utils';
 import {createOwner} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
-import {holdSyncLease, syncLeaseHeld, syncLeaseRequested} from '../../utils/sync-lease';
+import {holdSyncLease, syncLeaseRequested} from '../../utils/sync-lease';
 import {lockWaits, waitFor} from '../../utils/wait-utils';
 
 enableFileImportE2e();
@@ -635,10 +635,6 @@ describe('Connecting a bank', () => {
 		await returnFromBank({state: secondTabState, code: 'second-tab-code'}, 'connected');
 		const connection = await connectionRows.findOneByOrFail({accountId: owner.id, status: 'AUTHORIZED'});
 		await finishedSyncs(connection.id);
-		await waitFor(
-			() => syncLeaseHeld(connection.id),
-			(held) => !held,
-		);
 		const release = await holdSyncLease(connection.id);
 		const connectionBefore = await connectionRows.findOneByOrFail({id: connection.id});
 		const leaseRequested = syncLeaseRequested(connection.id);
