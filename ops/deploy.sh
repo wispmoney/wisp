@@ -96,7 +96,7 @@ use_main_for_unbuilt_apps() {
             *) die "could not check $(repository "$app"):$WHOLE_TAG (HTTP $http)" ;;
         esac
     done
-    ((${#unbuilt[@]} < 3)) || die "$WHOLE_TAG has no images: it built none, or they were cleaned up"
+    ((${#unbuilt[@]} < ${#REQUESTED[@]})) || die "$WHOLE_TAG has no images: it built none, or they were cleaned up"
     for app in "${unbuilt[@]}"; do
         log "$WHOLE_TAG has no $app image; using main"
         REQUESTED[$app]=main
@@ -156,10 +156,9 @@ rollout_site() {
 }
 
 deploy_site() {
-    local previous image
-    [[ -n ${REQUESTED[site]:-} ]] || return 0
+    local previous image=$1
+    [[ -n $image ]] || return 0
     previous=$(sed -n 's/^WISP_SITE_IMAGE=//p' "$IMAGES_FILE")
-    image=$(resolve site "${REQUESTED[site]}")
     log "deploying site $(revision "$image") (${image#*@})"
     if rollout_site "$image"; then
         log 'site deployed and healthy'
@@ -220,6 +219,9 @@ update_pinned() {
 
 [[ $WHOLE_TAG != pr-* ]] || use_main_for_unbuilt_apps
 
+site_image=''
+[[ -z ${REQUESTED[site]:-} ]] || site_image=$(resolve site "${REQUESTED[site]}")
+
 if ! grep -qs '^WISP_API_IMAGE=' "$IMAGES_FILE"; then
     first_api=$(resolve api "${REQUESTED[api]:-$DEFAULT_TAG}")
     first_web=$(resolve web "${REQUESTED[web]:-$DEFAULT_TAG}")
@@ -230,15 +232,13 @@ if ! grep -qs '^WISP_API_IMAGE=' "$IMAGES_FILE"; then
         die 'first start failed; the next run starts over'
     fi
     log 'first start: healthy'
-    deploy_site
+    deploy_site "$site_image"
     exit 0
 fi
 
 # shellcheck disable=SC2086 # space-separated service list
 update_pinned compose app ${PINNED_SERVICES:-}
 [[ -z ${TAILSCALE_COMPOSE_FILE:-} ]] || update_pinned tailscale_compose tailscale tailscale
-
-deploy_site
 
 current_api=$(running_image api)
 current_web=$(running_image web)
@@ -249,6 +249,8 @@ for component in api web; do
     [[ -n $tag ]] || continue
     target[$component]=$(resolve "$component" "$tag")
 done
+
+deploy_site "$site_image"
 
 api_changed=0
 web_changed=0

@@ -90,7 +90,7 @@ case $1 in
         ;;
     pull)
         event "pull $2"
-        if pull_fails; then echo "Error response from daemon: lookup failed" >&2; exit 1; fi
+        if pull_fails || grep -qsxF "$2" "$FAKE/unpullable"; then echo "Error response from daemon: lookup failed" >&2; exit 1; fi
         component=${2#ghcr.io/wispmoney/}
         [[ -f $FAKE/tags/${component%%:*}_${component#*:} ]] || { echo "manifest unknown" >&2; exit 1; }
         echo "${component#*:}: Pulling from wispmoney/${component%%:*}"
@@ -211,15 +211,17 @@ expect_events_in_order() {
     [[ $(grep -xF -- "$expected" "$SB/run.log") == "$expected" ]] || fail "events not in order: $*"
 }
 expect_equal() { [[ $1 == "$2" ]] || fail "$3: got '$1', expected '$2'"; }
-expect_deployed() {
-    expect_equal "$(cat "$SB/state/deployed.env")" "$(printf 'WISP_API_IMAGE=%s\nWISP_WEB_IMAGE=%s' "$1" "$2")" 'deployed.env'
+expect_running() {
     expect_equal "$(container api)" "$1" 'running api image'
     expect_equal "$(container web)" "$2" 'running web image'
 }
+expect_deployed() {
+    expect_equal "$(cat "$SB/state/deployed.env")" "$(printf 'WISP_API_IMAGE=%s\nWISP_WEB_IMAGE=%s' "$1" "$2")" 'deployed.env'
+    expect_running "$1" "$2"
+}
 
-expect_deployed_with_site() {
-    expect_equal "$(container api)" "$1" 'running api image'
-    expect_equal "$(container web)" "$2" 'running web image'
+expect_running_with_site() {
+    expect_running "$1" "$2"
     expect_equal "$(container site)" "$3" 'running site image'
 }
 
@@ -506,16 +508,16 @@ test_staging_deploys_a_pr_with_main_for_what_it_did_not_build() {
     expect_status 0
     expect_output 'pr-7 has no web image; using main'
     expect_output 'pr-7 has no site image; using main'
-    expect_deployed_with_site "$(api_ref 2)" "$(web_ref 1)" "$(site_ref 1)"
+    expect_running_with_site "$(api_ref 2)" "$(web_ref 1)" "$(site_ref 1)"
 
     stage pr-8
     expect_status 0
     expect_output 'pr-8 has no api image; using main'
-    expect_deployed_with_site "$(api_ref 1)" "$(web_ref 2)" "$(site_ref 2)"
+    expect_running_with_site "$(api_ref 1)" "$(web_ref 2)" "$(site_ref 2)"
 
     stage main
     expect_status 0
-    expect_deployed_with_site "$(api_ref 1)" "$(web_ref 1)" "$(site_ref 1)"
+    expect_running_with_site "$(api_ref 1)" "$(web_ref 1)" "$(site_ref 1)"
 }
 
 test_staging_deploys_nothing_when_the_pr_images_are_missing_or_unknown() {
@@ -533,6 +535,24 @@ test_staging_deploys_nothing_when_the_pr_images_are_missing_or_unknown() {
     expect_output 'could not check ghcr.io/wispmoney/api:pr-9 (HTTP 503)'
     expect_no_event '^(pull|backup|compose)'
     expect_deployed "$(api_ref 1)" "$(web_ref 1)"
+}
+
+test_staging_switches_nothing_until_every_image_is_pulled() {
+    runs_a_site
+    local app
+    for app in api web site; do publish "$app" 2 pr-7; done
+    for app in api web site; do
+        echo "ghcr.io/wispmoney/$app:pr-7" >"$SB/fake/unpullable"
+        stage pr-7
+        expect_status 1
+        expect_output "could not pull ghcr.io/wispmoney/$app:pr-7"
+        expect_no_event '^(backup|compose up)'
+    done
+
+    new_host
+    stage pr-7
+    expect_status 1
+    expect_no_event '^compose up'
 }
 
 test_production_refuses_pr_images() {
