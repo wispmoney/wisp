@@ -176,7 +176,7 @@ test('a demo that is gone leads to a page that says so and offers a new demo and
   await expect(demoLine(page)).toBeVisible();
   await expect.poll(async () => !!(await readSavedData(page))).toBe(true);
   await deleteDemo(page);
-  await page.goto('/transactions');
+  await page.reload();
   await expect(page.getByRole('heading', {name: 'Your demo has ended'})).toBeVisible();
   await expect(signUpFree(page)).toHaveAttribute('href', `/signup?${SOURCE}`);
   await page.getByRole('button', {name: 'Start a new demo'}).click();
