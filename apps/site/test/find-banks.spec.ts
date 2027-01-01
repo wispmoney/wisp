@@ -23,6 +23,7 @@ const BANKS: FinderBank[] = [
   tested('Nordea', 'SE', {also: ['Nordea Bank Abp']}),
   tested('Revolut', null, {listed: ['NL', 'SE']}),
   tested('La Banque Postale', 'FR'),
+  tested('Bank of Portugal Example', 'PT'),
   {name: 'ING Bank Śląski', country: 'PL'},
   listed('Exampleville Savings Bank', 'NL'),
   listed('Sparda-Bank Demoberg', 'DE'),
@@ -138,6 +139,11 @@ test('a typed country counts over the chosen one', () => {
   for (const query of ['ING CH', 'CH ING', 'ING CH Bank'])
     for (const country of [null, 'NL', 'CH'])
       expect(answered(query, country), `${query} in ${country}`).toBe('Switzerland');
+  expect(answered('Bank of Portugal CH')).toBe('Switzerland');
+  for (const query of ['La Banque', 'La Banque Postale']) {
+    expect(answered(query, 'DE'), query).toBeUndefined();
+    expect(answered(query, 'CH'), query).toBe('Switzerland');
+  }
   expect(answered('no such example', 'NL')).toBeUndefined();
   expect(answered('Example CH', 'CH')).toBe('Switzerland');
 });
