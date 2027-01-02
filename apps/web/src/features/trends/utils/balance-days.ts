@@ -44,13 +44,15 @@ function pointsAfter(
   startDay: number,
 ) {
   if (interval === 'day') return daysBetween(daysAfter(last, 1), end);
+  if (last === end) return [];
   const points: string[] = [];
-  let {to} = periodAround(interval, last, startDay);
+  const endAfter = (date: string) => periodAround(interval, daysAfter(date, 1), startDay).to;
+  let to = endAfter(periodAround(interval, last, startDay).to);
   while (to < end) {
-    ({to} = periodAround(interval, daysAfter(to, 1), startDay));
     points.push(to);
+    to = endAfter(to);
   }
-  return points;
+  return [...points, end];
 }
 
 export function balanceDays(
