@@ -26,7 +26,9 @@ export function useCloseCurrencyNote() {
   const writes = useWritesTo<void, string>([{queryKey: reportingCurrencyQueryKey}], {
     stores: (_answer, currency) => {
       queryClient.setQueryData(reportingCurrencyQueryKey, withNoteClosedFor(currency));
-      queryClient.setQueryData(closedHereQueryOptions.queryKey, null);
+      queryClient.setQueryData(closedHereQueryOptions.queryKey, (here) =>
+        here === currency ? null : here,
+      );
     },
   });
   const {mutate} = useMutation({
