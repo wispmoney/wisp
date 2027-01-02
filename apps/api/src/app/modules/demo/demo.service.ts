@@ -65,7 +65,7 @@ export class DemoService {
 			await this.exampleAccount.load(demo.id, dateInTimeZone(this.clock.now(), demo.timeZone));
 			await this.authService.startDemoSession(demo, request);
 		} catch (error) {
-			await this.accountDeletion.remove(demo, {farewell: false});
+			await this.accountDeletion.remove(demo.id);
 			throw error;
 		}
 		return 'started';

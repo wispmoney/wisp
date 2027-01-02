@@ -17,6 +17,7 @@ import {accessTokenError} from '@core/personal-access-token/access-token.error';
 import {isMcpOriginAllowed} from '@core/personal-access-token/mcp-origin.middleware';
 import {PersonalAccessTokenService} from '@core/personal-access-token/personal-access-token.service';
 import {isTokenRequest} from '@core/personal-access-token/token-request';
+import {AuthenticatedSession} from '@core/session/authenticated-session.interface';
 import {Account} from '@modules/account/account.entity';
 
 import {MAIL_PROVIDER_POST_KEY} from '../decorators/mail-provider-post.decorator';
@@ -30,6 +31,12 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 const emailNotVerified = () => authError(403, EMAIL_NOT_VERIFIED_CODE);
 const tokenRefused = () => accessTokenError(401, 'access_token_refused');
+
+// Passport: a user that deserializes to `false` is removed from the session, which keeps an empty `passport`.
+function isLoginOfDeletedAccount({session}: Request): boolean {
+	const {passport}: AuthenticatedSession = session;
+	return passport !== undefined && !passport.user;
+}
 
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -66,7 +73,7 @@ export class AuthGuard implements CanActivate {
 		const user = request.user as Account;
 
 		if (!request.isAuthenticated()) {
-			throw new UnauthorizedException();
+			throw isLoginOfDeletedAccount(request) ? authError(401, 'session_expired') : new UnauthorizedException();
 		}
 
 		const isSkipEmailVerification = this.flag(context, SKIP_EMAIL_VERIFICATION_KEY);

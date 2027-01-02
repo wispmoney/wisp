@@ -75,9 +75,12 @@ export function useAppOpenBankRefresh() {
             liveAccount()?.id !== account.id
           )
             return;
-          const connection = queryClient
-            .getQueryData(bankConnectionsQueryOptions.queryKey)
-            ?.find((connection) => connection.id === id);
+          const current = await queryClient.fetchQuery({
+            ...bankConnectionsQueryOptions,
+            staleTime: Infinity,
+            meta: {background: true},
+          });
+          const connection = current.find((connection) => connection.id === id);
           if (
             !connection ||
             isFileConnection(connection) ||

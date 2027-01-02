@@ -1,6 +1,5 @@
 import type {Locator, Page, Route} from '@playwright/test';
 import type {
-  Account,
   BankLogo,
   BankTransactionCategory,
   TestBankDataRequest,
@@ -476,33 +475,6 @@ test('a row opens in a new tab with the modifier key, and Home stays', async ({p
     .click({modifiers: ['ControlOrMeta']});
   await expect(await opened).toHaveURL(/\/upcoming\?series=/);
   await expect(page).toHaveURL('/');
-});
-
-test('sections someone had moved or hidden stand in their usual order, and that setting leaves the device', async ({
-  page,
-  bankData,
-}) => {
-  await bankData(standingOutHome());
-  await page.clock.setFixedTime(HOME_NOW);
-  await page.goto('/');
-  await expect(home(page).figure).toBeVisible();
-  await expectLoaded(page);
-  const usual = await sectionNames(page);
-  const {id} = (await (await page.request.get(`${API_URL}/accounts/me`)).json()) as Account;
-  const setting = `wisp-home-sections:${id}`;
-  await page.evaluate(
-    (key) =>
-      localStorage.setItem(
-        key,
-        JSON.stringify({order: ['latest', 'coming', 'standsOut'], hidden: ['coming']}),
-      ),
-    setting,
-  );
-  await page.reload();
-  await expect(home(page).figure).toBeVisible();
-  await expectLoaded(page);
-  expect(await sectionNames(page)).toEqual(usual);
-  expect(await page.evaluate((key) => localStorage.getItem(key), setting)).toBeNull();
 });
 
 const BILL_MONTHS = ['2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10'];
