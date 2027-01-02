@@ -1,4 +1,4 @@
-import {balancesOn} from '../../utils/balance-orders';
+import {expectSameOnceRemoved} from '../../utils/balance-orders';
 import {type Sync, connectedBank} from '../../utils/bank-syncs';
 
 describe('Balances from before a bank connection was renewed', () => {
@@ -220,6 +220,22 @@ describe('Balances from before a bank connection was renewed', () => {
 			expected: {...NOTHING_UNTIL_MARCH, ...DURING_THE_BREAK, '2020-09-06': '520.00'},
 		},
 		{
+			name: 'nothing is missing, and both balances are of the same unknown kind',
+			syncs: [
+				{...MARCH, available: {amount: '500.00', type: 'XPCD'}},
+				{...SEPTEMBER, available: {amount: '520.00', type: 'XPCD'}},
+			],
+			expected: {...NO_BREAK, '2020-09-06': '520.00'},
+		},
+		{
+			name: 'payments are missing, and both balances are of the same unknown kind',
+			syncs: [
+				{...MARCH, available: {amount: '500.00', type: 'XPCD'}},
+				{...SEPTEMBER, available: {amount: '800.00', type: 'XPCD'}},
+			],
+			expected: {...UNTIL_MARCH, ...DURING_THE_BREAK, '2020-09-06': '800.00'},
+		},
+		{
 			name: 'the last balance before it is in another currency',
 			syncs: [
 				{...MARCH, available: {amount: '500.00', currency: 'USD'}},
@@ -290,14 +306,10 @@ describe('Balances from before a bank connection was renewed', () => {
 	])(
 		'shows on each day what the syncs prove, before and after the bank is removed, when $name',
 		async ({timeZone, syncs, expected}) => {
-			const {agent, sync, remove} = await connectedBank({timeZone});
-			for (const each of syncs) await sync(each);
+			const bank = await connectedBank({timeZone});
+			for (const each of syncs) await bank.sync(each);
 
-			const linked = await balancesOn(agent, Object.keys(expected));
-			await remove().expect(204);
-			const removed = await balancesOn(agent, Object.keys(expected));
-
-			expect({linked, removed}).toEqual({linked: expected, removed: expected});
+			await expectSameOnceRemoved(bank, expected);
 		},
 	);
 });

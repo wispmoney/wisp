@@ -4,6 +4,7 @@ import {formatUnits, toUnits} from '../connections/file-account-balance';
 import {
 	type OwnBalance,
 	type RemovedBankPeriod,
+	periodWithCurrent,
 	periodsWithPayments,
 	settledPeriods,
 } from '../sync/removed-bank-periods';
@@ -15,7 +16,9 @@ import {
 	type HistoryOnceRemoved,
 	type LinkedBank,
 	type OwnPeriod,
+	type ShownBalance,
 	countOn,
+	countOnShown,
 	firstSource,
 	isIn,
 	provenBy,
@@ -55,42 +58,52 @@ export function periodsOnceRemoved(
 	{current, removed, linked}: Omit<AccountHistory, 'linked' | 'statements'> & {linked: LinkedBank},
 	payments: Payments,
 ): RemovedBankPeriod[] {
-	const {readAt: removedAt, ...own} = linked;
+	const {readAt: removedAt, lastWithPayments, ...own} = linked;
 	const last = own.periods.at(-1);
-	const isNewOnLastDay = own.broughtBy === 'a sync without payments' && !isBalanceOf(last, current, own.ofCurrentDay);
+	const isNewOnLastDay =
+		own.broughtBy === 'a sync without payments' &&
+		!isSameBalance(current, lastWithPayments, last, own.ofCurrentDay);
 	const isAfterLastDay = current !== null && current.day > (last?.through ?? '');
-	const onScreen = current && countOn(current, current.holdsPending, payments);
 	const isAlone =
 		current !== null && ((isAfterLastDay && own.broughtBy !== 'the last sync with payments') || isNewOnLastDay);
-	const kindOfCurrent = current && !current.holdsPending ? {isBookedOnly: true as const} : {};
+	const onDays = isAlone ? lastWithPayments : current;
+	const shownOn = onDays && countOnShown(onDays, last?.from, payments);
+	const shownBy = isAlone && onDays ? {shownBy: {day: onDays.day, amount: formatUnits(onDays.units)}} : {};
 	const periods = own.periods.map(({available, ...period}): RemovedBankPeriod => {
-		const holdsCurrent = current !== null && !isAlone && period.through === last!.through;
+		const isLast = period.through === last!.through;
 		const isCountedOver =
-			removed.length === 0 &&
-			!isAlone &&
-			available !== null &&
-			onScreen?.(available.day).units === available.units;
-		const isShown = holdsCurrent || isCountedOver;
-		const shown = onScreen && isShown ? formatUnits(onScreen(addDays(period.from, -1)).units) : null;
+			removed.length === 0 && available !== null && shownOn?.(available.day).units === available.units;
+		const isShown = shownOn !== null && (isLast || isCountedOver);
+		const shown = isShown ? formatUnits(shownOn(addDays(period.from, -1)).units) : null;
+		const holdsCurrent = current !== null && !isAlone && isLast;
 		const sent = period.own ?? (holdsCurrent ? ownBalance(period, current, 'available', payments) : null);
-		return {...period, own: sent, removedAt, holdsCurrent, shown, ...(holdsCurrent && kindOfCurrent)};
+		const ofShown = isShown ? {...bookedOnly(onDays), ...shownBy} : {};
+		return {...period, own: sent, removedAt, holdsCurrent, shown, ...ofShown};
 	});
 	const kept = [...settledPeriods(removed), ...periods];
 	if (!isAlone) return kept;
 	const amount = formatUnits(current.units);
 	const ofDay = own.ofCurrentDay ?? {opening: amount, closing: amount, kind: 'available'};
 	const ofOneDay = {from: null, through: current.day, shown: null, own: ofDay, removedAt, holdsCurrent: true};
-	return [...kept, {...ofOneDay, ...kindOfCurrent}];
+	return [...kept, {...ofOneDay, ...bookedOnly(current)}];
 }
 
-function isBalanceOf(
-	period: OwnPeriod | undefined,
+function bookedOnly(shown: ShownBalance | null): Pick<RemovedBankPeriod, 'isBookedOnly'> {
+	return shown && !shown.holdsPending ? {isBookedOnly: true} : {};
+}
+
+function isSameBalance(
 	current: CurrentBalance | null,
+	shown: ShownBalance | null,
+	last: OwnPeriod | undefined,
 	booked: OwnBalance | null,
 ): boolean {
-	const last = period?.own?.kind === 'booked' ? toUnits(period.own.closing) : null;
-	const shown = period?.available?.units ?? last;
-	return current?.units === shown && (!booked || (last !== null && toUnits(booked.closing) === last));
+	const lastBooked = last?.own?.kind === 'booked' ? toUnits(last.own.closing) : null;
+	return (
+		current?.units === shown?.units &&
+		current?.holdsPending === shown?.holdsPending &&
+		(!booked || toUnits(booked.closing) === lastBooked)
+	);
 }
 
 // apps/api/docs/totals-and-reports.md, "What a removed bank leaves": each day counts on from the opening balance of the source that decides it.
@@ -102,7 +115,8 @@ function balancesByDay(history: HistoryOnceRemoved, payments: Payments) {
 		.map(({from, through}) => ({from, through, stated: null}));
 	const unproven = [...withoutBalance, ...history.statements.filter((days) => !provenBy(days, payments))];
 	const currentFrom = firstDayOfCurrent(history, [...sources, ...unproven]);
-	const ofCurrent = current && countOn(current, current.holdsPending, payments);
+	const syncedFrom = current?.source === 'bank' ? periodWithCurrent(history.removed)?.from : null;
+	const ofCurrent = current && countOnShown(current, syncedFrom, payments);
 	const isDecided = (day: string) => day >= currentFrom || sources.some((source) => isIn(day, source));
 
 	const openingsOf = (day: string): Balance[] => {
@@ -168,22 +182,23 @@ function balancesByDay(history: HistoryOnceRemoved, payments: Payments) {
 		...payments.pendingDays,
 		currentFrom,
 	];
-	const countedByHand = current && !current.holdsPending ? [current.day, ...payments.pendingDays] : [];
-	const until = [currentFrom, ...countedByHand].sort().at(-1)!;
-	const lastDays = [...new Set([...changes, ...countedByHand].map((day) => addDays(day, -1)))].filter(
+	const daysAroundPending = current && !current.holdsPending ? [current.day, ...payments.pendingDays] : [];
+	const until = [currentFrom, ...daysAroundPending].sort().at(-1)!;
+	const lastDays = [...new Set([...changes, ...daysAroundPending].map((day) => addDays(day, -1)))].filter(
 		(day) => day < until,
 	);
 	return {lastDays, balanceOf};
 }
 
 function firstDayOfCurrent(
-	{current}: HistoryOnceRemoved,
+	{current, removed}: HistoryOnceRemoved,
 	covered: ReadonlyArray<{from: string; through: string; rank?: string}>,
 ): string {
 	if (!current) return NO_LAST_DAY;
 	const {day, source} = current;
+	const isForCoveredDays = periodWithCurrent(removed)?.from !== null;
 	const shownFrom = covered
-		.flatMap(({rank, from}) => (rank === 'as shown' ? from : []))
+		.flatMap(({rank, from}) => (isForCoveredDays && rank === 'as shown' ? from : []))
 		.sort()
 		.at(-1);
 	const lastDay = covered

@@ -13,13 +13,16 @@ import type {Payments} from './payments-between';
 
 export type Fact = {day: string; units: bigint};
 
-export type CurrentBalance = Fact & {source: 'bank' | 'stated' | 'file'; holdsPending: boolean};
+export type ShownBalance = Fact & {holdsPending: boolean};
+
+export type CurrentBalance = ShownBalance & {source: 'bank' | 'stated' | 'file'};
 
 export type OwnPeriod = {from: string; through: string; own: OwnBalance | null; available: Fact | null};
 
 export type LinkedBank = {
 	periods: readonly OwnPeriod[];
 	ofCurrentDay: OwnBalance | null;
+	lastWithPayments: ShownBalance | null;
 	broughtBy: ShownBalances['broughtBy'];
 	readAt: string;
 };
@@ -59,8 +62,16 @@ export function sourcesOf(history: HistoryOnceRemoved, payments: Payments): Sour
 	const synced = periodsWithPayments(removed);
 	const lastRemoved = synced.filter(({removedAt}) => removedAt === shownSince);
 	const lastDay = lastRemoved.reduce((last, {through}) => laterDate(last, through), '');
-	const onScreen = current && countOn(current, current.holdsPending, payments);
-	const asShown = lastRemoved.flatMap(({from, through, shown, removedAt: arrived}): Source[] => {
+	const syncedFrom = lastRemoved.find(({through}) => through === lastDay)?.from;
+	const asShown = lastRemoved.flatMap((period): Source[] => {
+		const {from, through, shown, removedAt: arrived, shownBy, isBookedOnly = false} = period;
+		const onScreen = shownBy
+			? countOnShown(
+					{day: shownBy.day, units: toUnits(shownBy.amount), holdsPending: !isBookedOnly},
+					syncedFrom,
+					payments,
+				)
+			: current && countOnShown(current, syncedFrom, payments);
 		const isStillShown =
 			onScreen !== null && shown !== null && onScreen(addDays(from, -1)).units === toUnits(shown);
 		const isOvertaken = statements.some(
@@ -123,6 +134,16 @@ function paid({madeBetween, bookedBetween}: Payments, holdsPending: boolean, fro
 
 export function countOn({day: opened, units}: Fact, holdsPending: boolean, payments: Payments) {
 	return (day: string): Balance => ({units: units + paid(payments, holdsPending, opened, day), holdsPending});
+}
+
+// apps/api/docs/totals-and-reports.md, "What a removed bank leaves": a booked balance leaves out the payments its own sync sent as pending.
+export function countOnShown(
+	{day, units, holdsPending}: ShownBalance,
+	syncedFrom: string | null | undefined,
+	payments: Payments,
+) {
+	const notHeld = holdsPending || !syncedFrom ? 0n : payments.pendingBookedWithin(syncedFrom, day);
+	return countOn({day, units: units + notHeld}, holdsPending, payments);
 }
 
 function oneDaySource({through: day, own, removedAt: arrived}: RemovedBankPeriod, payments: Payments): Source[] {

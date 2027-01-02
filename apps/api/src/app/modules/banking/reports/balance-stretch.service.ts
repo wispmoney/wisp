@@ -21,7 +21,7 @@ import {
 	ImportedRowRecordsRegistry,
 	type PendingPaymentInFile,
 } from '../transactions/imported-row-records';
-import type {AccountHistory, CurrentBalance, LinkedBank, OwnPeriod} from './balance-sources';
+import type {AccountHistory, CurrentBalance, LinkedBank, OwnPeriod, ShownBalance} from './balance-sources';
 import {type Payments, paymentsOf} from './payments-between';
 import {NO_LAST_DAY, accountStretches, ownBalance, periodsOnceRemoved} from './removed-bank-balances';
 
@@ -139,17 +139,32 @@ export class BalanceStretchService {
 		payments: Payments,
 	): Promise<{linked: LinkedBank; isInOwnCurrency: boolean}> {
 		const shownOn = reportedDay(account, owner);
-		const {booked, broughtBy, isInOwnCurrency} = await this.lastAccountSync.findShownBalances(
+		const {booked, broughtBy, lastWithPayments, isInOwnCurrency} = await this.lastAccountSync.findShownBalances(
 			manager,
 			owner,
 			account,
 			shownOn,
 		);
+		const isOlder = lastWithPayments !== null && broughtBy === 'a sync without payments';
+		const currentBalanceType = isOlder ? lastWithPayments.balanceType : account.currentBalanceType;
 		const periods: OwnPeriod[] = [];
 		for (const period of await this.lastAccountSync.findPeriodsToKeep(manager, owner.id, account))
-			periods.push(await this.ownPeriod(manager, owner.id, account, period, payments));
+			periods.push(await this.ownPeriod(manager, owner.id, {...account, currentBalanceType}, period, payments));
+		const shownBefore = isOlder
+			? await this.ofBank(manager, owner.id, account.id, {
+					day: dateInTimeZone(
+						lastWithPayments.lastChangeDateTime ?? lastWithPayments.observedAt,
+						owner.timeZone,
+					),
+					units: toUnits(lastWithPayments.amount),
+					holdsPending: !countsOnlyBookedPayments(lastWithPayments),
+				})
+			: null;
 		const ofCurrentDay = booked === null ? null : {opening: booked, closing: booked, kind: 'booked' as const};
-		return {linked: {periods, ofCurrentDay, broughtBy, readAt: account.readAt}, isInOwnCurrency};
+		return {
+			linked: {periods, ofCurrentDay, lastWithPayments: shownBefore, broughtBy, readAt: account.readAt},
+			isInOwnCurrency,
+		};
 	}
 
 	private async ownPeriod(
@@ -232,7 +247,7 @@ export class BalanceStretchService {
 		manager: EntityManager,
 		ownerId: Account['id'],
 		bankAccountId: BankAccount['id'],
-		{day, units, holdsPending}: Omit<CurrentBalance, 'source'>,
+		{day, units, holdsPending}: ShownBalance,
 	): Promise<CurrentBalance> {
 		const late = holdsPending ? await this.findBookedLater(manager, ownerId, bankAccountId, day) : 0n;
 		return {day, units: units - late, source: 'bank', holdsPending};

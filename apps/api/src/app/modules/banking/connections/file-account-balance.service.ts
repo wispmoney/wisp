@@ -285,7 +285,10 @@ export class FileAccountBalanceService {
 		const ofCurrent = anchor.source === 'stated' ? periodWithCurrent(kept) : undefined;
 		const holdsPending = kept.length === 0 || (ofCurrent !== undefined && !ofCurrent.isBookedOnly);
 		const listed = holdsPending ? [] : await this.findListedPending(manager, ownerId, account);
-		const bookedSince = listed.filter(({bookedOn}) => bookedOn > anchor.date);
+		const syncedFrom = ofCurrent?.from;
+		const bookedSince = listed.filter(
+			({day, bookedOn}) => bookedOn > anchor.date || (syncedFrom && day >= syncedFrom),
+		);
 		const lastBooked = bookedSince.reduce((last, {bookedOn}) => laterDate(last, bookedOn), anchor.date);
 		const {amount, reported} = (await manager
 			.getRepository(BankTransaction)

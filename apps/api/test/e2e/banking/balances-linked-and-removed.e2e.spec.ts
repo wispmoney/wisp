@@ -4,7 +4,7 @@ import type TestAgent from 'supertest/lib/agent';
 import {EXAMPLE_IBAN, type Stated, camt053, statementOf} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e} from '../../setup/e2e.setup';
 import {storedBankAccount} from '../../utils/account-history';
-import {balancesOn} from '../../utils/balance-orders';
+import {balancesOn, expectSameOnceRemoved} from '../../utils/balance-orders';
 import {type Sync, connectedBank} from '../../utils/bank-syncs';
 import {importFile} from '../../utils/import-utils';
 import {BALANCE_TREND} from '../../utils/report-utils';
@@ -44,10 +44,10 @@ describe('Balances of earlier days while a bank is linked and once it is removed
 		['an overdraft in the available balance', '1905.00'],
 		['a payment the bank never sent', '925.00'],
 	])('follow each statement before the days of a bank with %s', async (_name, available) => {
-		const {agent, sync, remove} = await connectedBank({iban: EXAMPLE_IBAN});
-		await sync({on: '2020-10-20', payments: [['2020-09-20', '5.00']], available});
-		await importFile(agent, fileOf(AUGUST));
-		await importFile(agent, fileOf(SEPTEMBER));
+		const bank = await connectedBank({iban: EXAMPLE_IBAN});
+		await bank.sync({on: '2020-10-20', payments: [['2020-09-20', '5.00']], available});
+		await importFile(bank.agent, fileOf(AUGUST));
+		await importFile(bank.agent, fileOf(SEPTEMBER));
 		const expected = {
 			'2020-08-31': '910.00',
 			'2020-09-10': '900.00',
@@ -55,11 +55,7 @@ describe('Balances of earlier days while a bank is linked and once it is removed
 			'2020-09-21': available,
 		};
 
-		const linked = await balancesOn(agent, Object.keys(expected));
-		await remove().expect(204);
-		const removed = await balancesOn(agent, Object.keys(expected));
-
-		expect({linked, removed}).toEqual({linked: expected, removed: expected});
+		await expectSameOnceRemoved(bank, expected);
 	});
 
 	it('stay as the last full sync left them when a sync brings only a balance, until the payments arrive', async () => {
@@ -101,23 +97,20 @@ describe('Balances of earlier days while a bank is linked and once it is removed
 	});
 
 	it.each([
-		['a later day', '2020-10-03', '2020-10-03T12:00:00Z', {'2020-09-30': '900.00'}],
-		['the last covered day', '2020-09-30', '2020-09-30T18:00:00Z', {'2020-09-30': '830.00'}],
+		['a later day', '2020-10-03', '2020-10-03T12:00:00Z', '880.00'],
+		['the last covered day', '2020-09-30', '2020-09-30T18:00:00Z', '830.00'],
 	])(
-		'are the same once a bank is removed whose last sync brought only a balance, of %s',
+		'keep the available balance of the last full sync when the next brings only balances, of %s',
 		async (_name, on, at, lastDay) => {
-			const {agent, sync, remove} = await connectedBank({iban: EXAMPLE_IBAN});
-			await sync({on: '2020-09-30', payments: [['2020-06-20', '50.00']], booked: '900.00', available: '880.00'});
-			await sync({on, at, brings: 'only balances', booked: '850.00', available: '830.00'});
-			const expected = {'2020-06-25': '900.00', '2020-09-29': '900.00', ...lastDay};
+			const bank = await connectedBank({iban: EXAMPLE_IBAN});
+			const payments: Sync['payments'] = [['2020-06-20', '50.00']];
+			const expected = {'2020-06-15': '830.00', '2020-06-25': '880.00', '2020-09-29': '880.00'};
+			await bank.sync({on: '2020-09-30', payments, booked: '900.00', available: '880.00'});
+			expect(await balancesOn(bank.agent, Object.keys(expected))).toEqual(expected);
 
-			const linked = await balancesOn(agent, Object.keys(expected));
-			await remove().expect(204);
+			await bank.sync({on, at, brings: 'only balances', booked: '850.00', available: '830.00'});
 
-			expect({linked, removed: await balancesOn(agent, Object.keys(expected))}).toEqual({
-				linked: expected,
-				removed: expected,
-			});
+			await expectSameOnceRemoved(bank, {...expected, '2020-09-30': lastDay});
 		},
 	);
 
@@ -133,21 +126,24 @@ describe('Balances of earlier days while a bank is linked and once it is removed
 		} satisfies Sync;
 		const expected = {'2020-09-15': '850.00', '2020-09-29': '900.00', '2020-09-30': '900.00'};
 
-		it('leave a pending payment out until a file books it after the removal, today’s balance too', async () => {
-			const {agent, bankAccountId, sync, remove} = await connectedBank({iban: EXAMPLE_IBAN});
-			await sync(PENDING);
-			const linked = await balancesOn(agent, Object.keys(expected));
-			await remove().expect(204);
-			const removed = await balancesOn(agent, Object.keys(expected));
-			expect({linked, removed}).toEqual({linked: expected, removed: expected});
+		it.each([
+			['a later day', '2020-10-02', {'2020-10-01': '900.00', '2020-10-02': '880.00'}],
+			['the day of the balance', '2020-09-30', {'2020-09-30': '880.00'}],
+		])(
+			'leave a pending payment out until a file books it after the removal, on %s, today’s balance too',
+			async (_name, bookingDate, sinceThen) => {
+				const bank = await connectedBank({iban: EXAMPLE_IBAN});
+				await bank.sync(PENDING);
+				await expectSameOnceRemoved(bank, expected);
 
-			const entries = [{amount: '20.00', bookingDate: '2020-10-02', info: 'Example Shop'}];
-			await importFile(agent, Buffer.from(camt053([{iban: EXAMPLE_IBAN, entries}])));
+				const entries = [{amount: '20.00', bookingDate, info: 'Example Shop'}];
+				await importFile(bank.agent, Buffer.from(camt053([{iban: EXAMPLE_IBAN, entries}])));
 
-			expect(Number((await storedBankAccount(bankAccountId)).currentBalanceAmount)).toBe(880);
-			const booked = {...expected, '2020-10-01': '900.00', '2020-10-02': '880.00'};
-			expect(await balancesOn(agent, Object.keys(booked))).toEqual(booked);
-		});
+				expect(Number((await storedBankAccount(bank.bankAccountId)).currentBalanceAmount)).toBe(880);
+				const booked = {...expected, ...sinceThen};
+				expect(await balancesOn(bank.agent, Object.keys(booked))).toEqual(booked);
+			},
+		);
 
 		it('count the payment from the day the next sync books it', async () => {
 			const {agent, sync} = await connectedBank({iban: EXAMPLE_IBAN});

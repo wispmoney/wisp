@@ -23,6 +23,7 @@ export type AccountRecordsCopy = {
 export type PendingPaymentInFile = {transactionId: BankTransaction['id']; bookedOn: string};
 
 export type ListedPendingPayment = {
+	day: string;
 	amount: string;
 	bookedOn: string;
 	balanceAfter: string | null;

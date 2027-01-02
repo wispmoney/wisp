@@ -419,7 +419,7 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 		const {rows} = await rawQuery<ListedPendingPayment>(
 			manager,
 			`SELECT DISTINCT ON (listed."transactionId") t."amount"::text AS "amount",
-				listed."bookedOn", listed."balanceAfter", listed."importedAt"
+				to_char(t."bookingDate", 'YYYY-MM-DD') AS "day", listed."bookedOn", listed."balanceAfter", listed."importedAt"
 			FROM (${LISTED_PENDING_SQL}) listed
 			JOIN "bank_transactions" t ON t."id"::text = listed."transactionId"
 			WHERE t."bankAccountId" = $2::uuid AND ${ownedBankAccountSql('$1', '$2::uuid')} AND ${sqlPending('t')}

@@ -7,8 +7,8 @@ const SEEDS = Array.from({length: 1500}, (_, index) => index + 1);
 const EVERY_DAY = Array.from({length: 215}, (_, index) => addDays('2020-05-28', index));
 
 const [JUN_15, JUL_20, AUG_10] = ['2020-06-15', '2020-07-20', '2020-08-10'];
-const [SEP_10, SEP_15, SEP_20, SEP_29, SEP_30] = [10, 15, 20, 29, 30].map((day) => `2020-09-${day}`);
-const [OCT_1, OCT_2, OCT_3, OCT_20] = ['2020-10-01', '2020-10-02', '2020-10-03', '2020-10-20'];
+const [SEP_10, SEP_15, SEP_20, SEP_21, SEP_29, SEP_30] = [10, 15, 20, 21, 29, 30].map((day) => `2020-09-${day}`);
+const [OCT_1, OCT_2, OCT_3, OCT_20, OCT_22] = [1, 2, 3, 20, 22].map((day) => addDays('2020-09-30', day));
 
 const SUMMER: Link = {
 	from: '2020-06-02',
@@ -36,8 +36,8 @@ describe('The balance of each day beside a linked bank', () => {
 			{day: SEP_30, amount: -20, isPending: true},
 		],
 	};
-	const withTwoStatements = (available: number) =>
-		linked({from: SEP_20, through: OCT_20, available, payments: [{day: SEP_20, amount: 5}]})
+	const withTwoStatements = (available: number, balanceOnly?: Link['balanceOnly']) =>
+		linked({from: SEP_20, through: OCT_20, available, balanceOnly, payments: [{day: SEP_20, amount: 5}]})
 			.statement('2020-08-01', '2020-08-31', 900, [{day: AUG_10, amount: 10}], 910)
 			.statement(
 				'2020-09-05',
@@ -56,14 +56,29 @@ describe('The balance of each day beside a linked bank', () => {
 			{[SEP_15]: 850, [SEP_29]: 900, [SEP_30]: 900},
 		],
 		[
-			'its last sync brought only a booked balance',
-			() => linked({...SUMMER, balanceOnly: {day: OCT_3, booked: 880}}),
+			'it sends only a booked balance, and its last sync brought only that',
+			() => linked({...SUMMER, available: undefined, balanceOnly: {day: OCT_3, booked: 880}}),
 			{[JUN_15]: 860, [SEP_30]: 900, [OCT_2]: null, [OCT_3]: 880},
+		],
+		[
+			'its last sync brought only balances, after one with an available balance',
+			() => linked({...SUMMER, balanceOnly: {day: OCT_3, booked: 880, available: 850}}),
+			{[JUN_15]: 840, [SEP_30]: 880, [OCT_2]: null, [OCT_3]: 850},
+		],
+		[
+			'its last sync brought only balances, and a statement covers some of its days',
+			() => withTwoStatements(1905, {day: OCT_22, available: 1850}),
+			{'2020-08-31': 910, [SEP_15]: 900, [SEP_21]: 1905, [OCT_20]: 1905, [OCT_22]: 1850},
+		],
+		[
+			'a second sync of its last day brought the same amount as another kind of balance',
+			() => linked({...ONLY_BOOKED, balanceOnly: {day: SEP_30, available: 900}}),
+			{[SEP_15]: 850, [SEP_29]: 900, [SEP_30]: 900},
 		],
 		[
 			'a second sync of its last day brought only a balance',
 			() => linked({...SUMMER, balanceOnly: {day: SEP_30, booked: 850, available: 830}}),
-			{[JUN_15]: 860, [SEP_29]: 900, [SEP_30]: 830},
+			{[JUN_15]: 840, [SEP_29]: 880, [SEP_30]: 830},
 		],
 		[
 			'its balance has an overdraft, and a statement opens at the closing balance of the one before missing days',
@@ -98,13 +113,22 @@ describe('The balance of each day beside a linked bank', () => {
 		});
 	});
 
-	it('counts a payment that was pending beside a booked balance from the day a file books it', () => {
-		const story = linked(ONLY_BOOKED)
-			.remove()
-			.csv([{day: OCT_2, amount: -20}]);
-		const expected = {[SEP_15]: 850, [SEP_30]: 900, [OCT_1]: 900, [OCT_2]: 880};
+	it.each([
+		['a later day', OCT_2, {[SEP_15]: 850, [SEP_30]: 900, [OCT_1]: 900, [OCT_2]: 880}],
+		['the day of the balance', SEP_30, {[SEP_15]: 850, [SEP_29]: 900, [SEP_30]: 880, [OCT_1]: 880}],
+	])(
+		'counts a payment that was pending beside a booked balance from %s, when a file books it then',
+		(_name, day, expected) => {
+			const story = linked(ONLY_BOOKED)
+				.remove()
+				.csv([{day, amount: -20}]);
 
-		expect(balancesOn(story, expected)).toEqual(expected);
+			expect(balancesOn(story, expected)).toEqual(expected);
+		},
+	);
+
+	it('is the same on the covered days before and after a sync that brings only a balance, over generated histories of payments', () => {
+		expect(SEEDS.map(ledger).flatMap(daysChangedByBalanceOnly)).toEqual([]);
 	});
 
 	it('is the same before and after the removal of the bank that sent the newest balance, over generated histories of payments', () => {
@@ -121,10 +145,30 @@ function daysChangedByRemoval({told}: Ledger, index: number): string[] {
 	return [...told, {remove: true} as const].flatMap((each) => {
 		const isRemoval = 'remove' in each;
 		if (isRemoval && !story.isLinked()) return [];
-		const before = isRemoval ? story.shownOn(EVERY_DAY) : [];
+		const linked = isRemoval ? story.shownOn(EVERY_DAY) : [];
 		const after = story.hears(each).shownOn(isRemoval ? EVERY_DAY : []);
+		const before = story.onceCorrected(linked, EVERY_DAY);
 		if (!story.hasNewestFromBank()) return [];
 		const at = after.findIndex((amount, day) => amount !== before[day]);
 		return at < 0 ? [] : `seed ${index + 1}, ${EVERY_DAY[at]}: ${before[at]}, then ${after[at]}`;
 	});
+}
+
+function daysChangedByBalanceOnly({told}: Ledger, index: number): string[] {
+	const first = told.findIndex((each) => 'link' in each && each.link.balanceOnly);
+	const synced = told[first];
+	if (!synced || !('link' in synced)) return [];
+	const {balanceOnly, ...full} = synced.link;
+	const days = EVERY_DAY.filter((day) => day <= full.through && day < balanceOnly!.day);
+	const heard = told.slice(
+		first + 1,
+		told.findIndex((each) => 'remove' in each),
+	);
+	const shownAfter = (link: Link) =>
+		[...told.slice(0, first), {link}, ...heard, {remove: true as const}]
+			.reduce((story, each) => story.hears(each), new BalanceStory())
+			.shownOn(days);
+	const [before, after] = [full, synced.link].map(shownAfter);
+	const at = days.findIndex((_day, each) => before[each] !== after[each]);
+	return at < 0 ? [] : [`seed ${index + 1}, ${days[at]}: ${before[at]}, then ${after[at]}`];
 }

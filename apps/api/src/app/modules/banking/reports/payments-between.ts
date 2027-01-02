@@ -9,6 +9,7 @@ export type Payments = {
 	bookedBetween: SumBetween;
 	sentBetween: SumBetween;
 	bookedAndSentBetween: SumBetween;
+	pendingBookedWithin: (from: string, through: string) => bigint;
 	pendingDays: readonly string[];
 };
 
@@ -31,6 +32,11 @@ export function paymentsOf(rows: readonly StoredPayments[]): Payments {
 			sent.filter(({pending}) => !pending),
 			made,
 		),
+		pendingBookedWithin: (from, through) =>
+			sum(
+				rows.filter(({day, pending}) => pending && day >= from),
+				booked,
+			)('', through),
 		pendingDays: rows.flatMap(({day, pending}) =>
 			pending ? [day, ...(pending.bookedOn ? [pending.bookedOn] : [])] : [],
 		),

@@ -152,6 +152,12 @@ export class BalanceStory {
 		return this.bank !== null;
 	}
 
+	onceCorrected(shown: Array<number | null>, days: readonly string[]): Array<number | null> {
+		const correction = Number(formatUnits(this.notHeldByBank()));
+		const since = this.history.current?.day ?? '';
+		return shown.map((amount, index) => (amount === null || days[index] < since ? amount : amount + correction));
+	}
+
 	hasNewestFromBank(): boolean {
 		return this.history.current?.source === 'bank';
 	}
@@ -168,9 +174,17 @@ export class BalanceStory {
 			const found = balanceOn(day);
 			if (!found) return null;
 			const isAfterFile = found.isNewest && !this.bank;
-			const paidSince = isAfterFile ? units(paidBetween(this.onDayCounted(), current!.day, day, 'all')) : 0n;
+			const paidSince = isAfterFile
+				? units(paidBetween(this.onDayCounted(), current!.day, day, 'all')) + this.notHeldByBank()
+				: 0n;
 			return Number(formatUnits(found.units + paidSince));
 		});
+	}
+
+	private notHeldByBank(): bigint {
+		const {current, removed} = this.history;
+		const from = current?.source === 'bank' && !current.holdsPending && periodWithCurrent(removed)?.from;
+		return from ? this.storedPayments().pendingBookedWithin(from, current.day) : 0n;
 	}
 
 	private onDayCounted(): Payment[] {
@@ -215,12 +229,16 @@ export class BalanceStory {
 	}
 
 	private linkedBank(bank: Link): LinkedBank {
-		const {booked, balanceOnly, failed} = bank;
+		const {booked, available, through, dated = through, balanceOnly, failed} = bank;
 		const last = balanceOnly ?? {booked};
 		const ofDay = last.booked === undefined || balanceOnly?.dated ? null : formatUnits(units(last.booked));
 		return {
 			periods: this.ownPeriods(bank),
 			ofCurrentDay: ofDay === null ? null : {opening: ofDay, closing: ofDay, kind: 'booked'},
+			lastWithPayments:
+				balanceOnly && shownOf(bank) !== undefined
+					? {day: dated, units: units(shownOf(bank)!), holdsPending: available !== undefined}
+					: null,
 			broughtBy: (balanceOnly ?? failed) ? 'a sync without payments' : 'the last sync with payments',
 			readAt: instant(this.step),
 		};

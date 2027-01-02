@@ -46,8 +46,10 @@ describe('readRemovedBankPeriods', () => {
 			stored: [
 				{...JUNE, isBookedOnly: true},
 				{...JUNE, isBookedOnly: 'yes'},
+				{...JUNE, shownBy: {day: '2020-06-30', amount: '12.50'}},
+				{...JUNE, shownBy: {day: '2020-06-30', amount: 12}},
 			],
-			read: [{...JUNE, isBookedOnly: true}, JUNE],
+			read: [{...JUNE, isBookedOnly: true}, JUNE, {...JUNE, shownBy: {day: '2020-06-30', amount: '12.50'}}, JUNE],
 		},
 	])('reads $name', ({stored, read}) => {
 		expect(readRemovedBankPeriods(stored)).toEqual(read);

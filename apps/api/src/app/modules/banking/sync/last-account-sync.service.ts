@@ -20,6 +20,7 @@ export type SyncedPeriod = {from: string; through: string; balances: PeriodBalan
 export type ShownBalances = {
 	isInOwnCurrency: boolean;
 	booked: string | null;
+	lastWithPayments: BankAccountBalance | null;
 	broughtBy: 'the last sync with payments' | 'a sync without payments' | null;
 };
 
@@ -111,13 +112,16 @@ export class LastAccountSyncService {
 					day: addDays(account.coveredThrough, 1),
 				})
 			: null;
-		const [last] = complete?.balances ?? [];
+		const sent = complete?.balances ?? [];
+		const [last] = sent;
 		const [newest] = balances;
 		const observedOn = balances.map(({observedAt}) => dateInTimeZone(observedAt, timeZone)).at(0);
 		const own = observedOn ? periodBalances({through: observedOn, balances}, account, timeZone) : [];
 		return {
 			isInOwnCurrency: selectPreferredBalance(balances)?.currency === account.currency,
 			booked: own.find(({booked, day}) => booked && day === shownOn)?.amount ?? null,
+			lastWithPayments:
+				selectPreferredBalance(sent.filter(({currency}) => currency === account.currency)) ?? null,
 			broughtBy: last && newest ? broughtBy(newest, last) : null,
 		};
 	}

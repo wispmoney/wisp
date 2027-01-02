@@ -114,6 +114,7 @@ function ownPeriods({before, ...bank}: SyncedBank, payments: readonly Payment[])
 const linkedBank = (bank: SyncedBank, payments: readonly Payment[], readAt: string): LinkedBank => ({
 	periods: ownPeriods(bank, payments),
 	ofCurrentDay: null,
+	lastWithPayments: null,
 	broughtBy: 'the last sync with payments',
 	readAt,
 });
@@ -262,6 +263,7 @@ export function secondLinks(history: SmallHistory): SecondLink[] {
 			linked: {
 				periods: fetched ? ownPeriods(second, payments) : [],
 				ofCurrentDay: {opening: last, closing: last, kind},
+				lastWithPayments: null,
 				broughtBy: fetched ? 'the last sync with payments' : 'a sync without payments',
 				readAt: instant(8),
 			},
@@ -274,6 +276,7 @@ export function secondLinks(history: SmallHistory): SecondLink[] {
 			linked: {
 				periods: [{from: day(45), through: day(50), own: null, available: null}],
 				ofCurrentDay: null,
+				lastWithPayments: null,
 				broughtBy: 'the last sync with payments',
 				readAt: instant(9),
 			},

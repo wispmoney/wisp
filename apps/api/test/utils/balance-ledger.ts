@@ -1,4 +1,4 @@
-import {addDays, daysApart} from '@core/time/days';
+import {addDays, daysApart, laterDate} from '@core/time/days';
 
 import type {Link, Payment} from './balance-stories';
 
@@ -94,11 +94,13 @@ export function ledger(seed: number): Ledger {
 	const fetched: Fetched[] = [];
 	let rows: Row[] = [];
 	let isPartReplaced = false;
-	let shown: {bank: Fetched; amount: number; on: string; rows: Row[]} | null = null;
+	let shown: {bank: Fetched; amount: number; on: string; rows: Row[]; leftOut: Row[]} | null = null;
 	let running: {from: string; on: string} | null = null;
 	let balanceOnly: string | null = null;
 	let lastDayTold: number | null = null;
 
+	const holdsOnlyBalance = () => balanceOnly !== null && !fetched.some(({isSecond}) => isSecond);
+	const newestDay = () => laterDate(shown?.on ?? '', holdsOnlyBalance() ? balanceOnly! : '');
 	const list = (payment: Paid) => {
 		const {booked, made} = payment;
 		payment.isListed = true;
@@ -120,7 +122,7 @@ export function ledger(seed: number): Ledger {
 		const added = listed.filter(list).map(({booked}) => booked!);
 		const part = fetched.find((each) => !each.isMain);
 		if (shown && added.some((day) => isWithin(day, {from: shown!.bank.from, through: shown!.on})))
-			shown = {...shown, bank: {...shown.bank, from: shown.on}};
+			shown = holdsOnlyBalance() ? null : {...shown, bank: {...shown.bank, from: shown.on}};
 		if (part && added.some((day) => isWithin(day, {from: part.from, through: LAST_FETCH}))) isPartReplaced = true;
 		told.push({
 			csv: {
@@ -154,8 +156,13 @@ export function ledger(seed: number): Ledger {
 		const part = fetched.find((each) => !each.isMain);
 		if (!isLinked && through >= LAST_FETCH) lastDayTold = null;
 		if (shown && !isLinked && part && from <= shown.bank.through && through >= part.from) isPartReplaced = true;
-		if (shown && !isLinked && (through >= shown.on || (from <= shown.bank.through && through >= shown.bank.from)))
-			shown = through >= shown.on ? null : {...shown, bank: {...shown.bank, from: shown.on}};
+		if (
+			shown &&
+			!isLinked &&
+			(through >= newestDay() || (from <= shown.bank.through && through >= shown.bank.from))
+		)
+			shown =
+				through >= newestDay() || holdsOnlyBalance() ? null : {...shown, bank: {...shown.bank, from: shown.on}};
 	};
 	const link = (
 		{from, through}: {from: string; through: string},
@@ -197,7 +204,8 @@ export function ledger(seed: number): Ledger {
 		for (const payment of sent) Object.assign(payment, {isSent: true, isListed: true});
 		rows.push(...sent.map((each) => ({paid: each, day: each.booked!})));
 		const openRows = sendsPending ? open : [];
-		rows.push(...openRows.map((each) => ({paid: each, day: each.made, pending: 'open' as const})));
+		const leftOut = openRows.map((each): Row => ({paid: each, day: each.made, pending: 'open'}));
+		rows.push(...leftOut);
 		const available = known(through) + total(open) + overdraft;
 		const keptThrough = fetched.at(-1)?.through ?? '';
 		const knownFrom = (day: string) =>
@@ -223,6 +231,7 @@ export function ledger(seed: number): Ledger {
 					amount: kind === 'booked' ? known(through) : available,
 					on: through,
 					rows,
+					leftOut: kind === 'booked' ? leftOut : [],
 				};
 		return {
 			from: parts.at(-1)!.from,
@@ -250,7 +259,7 @@ export function ledger(seed: number): Ledger {
 			.flatMap((each) => ('statement' in each ? each.statement.through : []))
 			.sort()
 			.at(-1);
-		shown = shown && (newestInFiles ?? '') <= shown.on ? {...shown, rows: [...rows]} : null;
+		shown = shown && (newestInFiles ?? '') <= newestDay() ? {...shown, rows: [...rows]} : null;
 	};
 
 	if (chance(20)) statement(pick(['2020-06-10', '2020-08-15']), after(pick([-40, -3, -1, 0])));
@@ -282,7 +291,6 @@ export function ledger(seed: number): Ledger {
 			...(kind !== 'booked' && {available: isUnchanged ? first.available : available}),
 			...(isUnchanged && isLater && {dated: LAST_FETCH}),
 		};
-		if (!isUnchanged) shown = null;
 		if (isUnchanged) balanceOnly = null;
 		else if (!isLater) lastDayTold = kind === 'booked' ? held(balanceOnly) : available;
 	}
@@ -295,7 +303,7 @@ export function ledger(seed: number): Ledger {
 		const balance = held(addDays(csvDay, -1)) + one.amount;
 		list(one);
 		told.push({csv: {rows: [{day: csvDay, amount: one.amount}], balance: {day: csvDay, amount: balance}}});
-		if (csvDay >= LAST_FETCH) {
+		if (csvDay >= (balanceOnly ?? LAST_FETCH)) {
 			shown = null;
 			lastDayTold = null;
 		}
@@ -343,6 +351,8 @@ export function ledger(seed: number): Ledger {
 	};
 	const paidWithin = (among: readonly Row[], after: string, through: string) =>
 		total(among.filter((row) => (shownDay(row) ?? '') > after && shownDay(row)! <= through).map((row) => row.paid));
+	const shownAmount = ({amount, on, leftOut}: NonNullable<typeof shown>) =>
+		amount + total(leftOut.filter((row) => (shownDay(row) ?? '9999') <= on).map((row) => row.paid));
 	const untoldIn = (from: string, through: string) =>
 		total(paid.filter((each) => !each.isListed && each.booked && each.booked > from && each.booked <= through));
 	const truthOf = (day: string): DayTruth | null => {
@@ -369,14 +379,16 @@ export function ledger(seed: number): Ledger {
 			return {day, amount: held(day), shape: 'exact', canBeBlank: false};
 		}
 		if (shown && isPartOfShown && !isLinked && !isPartReplaced) {
-			const {amount, on, rows: atRemoval} = shown;
+			const {on, rows: atRemoval} = shown;
+			const amount = shownAmount(shown);
 			const part = fetched.find((each) => !each.isMain)!;
 			const paidAfter = (after: string) => paidWithin(atRemoval, after, on);
 			if (amount - paidAfter(part.through) === part.available)
 				return {day, amount: amount - paidAfter(day), shape: 'as it was told', canBeBlank: false};
 		}
 		if (shown && day >= shown.bank.from && (isLinked || day <= shown.on)) {
-			const {amount, on, rows: atRemoval} = shown;
+			const {on, rows: atRemoval} = shown;
+			const amount = shownAmount(shown);
 			const counted = isLinked ? rows : atRemoval;
 			return {day, amount: amount - paidWithin(counted, day, on), shape: 'as it was told', canBeBlank: false};
 		}
@@ -393,8 +405,9 @@ export function ledger(seed: number): Ledger {
 				(row) => row.day > (lastFact ?? '') && row.day <= day && !row.paid.isSent,
 			);
 			if (isBeforeBalanceOnly ? !sendsBooked : kind === 'nothing' && (isPendingAfterFact || csvDay)) return null;
-			if (shown && !isLinked && day > shown.on) {
-				const {amount, on} = shown;
+			if (shown && !balanceOnly && !isLinked && day > shown.on) {
+				const {on} = shown;
+				const amount = shownAmount(shown);
 				return {day, amount: amount + paidWithin(rows, on, day), shape: 'as it was told', canBeBlank: false};
 			}
 			if (balanceOnly && !isLinked && !told.some((each) => 'typed' in each)) return null;

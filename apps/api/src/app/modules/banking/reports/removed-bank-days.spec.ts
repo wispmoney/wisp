@@ -527,7 +527,7 @@ describe('The balance of each day around a removed bank', () => {
 		[
 			'of a sync without payments to its own day',
 			() => linked(WITH_BALANCE_ONLY).remove(),
-			{[JUN_15]: 860, [SEP_30]: 900, '2020-10-02': null, [OCT_3]: 880},
+			{[JUN_15]: 840, [SEP_30]: 880, '2020-10-02': 880, [OCT_3]: 880},
 		],
 		[
 			'that is booked off the earlier day the available one beside it is from',
@@ -597,7 +597,7 @@ describe('The balance of each day around a removed bank', () => {
 		[
 			'a second sync of its last day brought only a balance',
 			() => linked({...SUMMER, balanceOnly: {day: SEP_30, booked: 850, available: 830}}).remove(),
-			{[JUN_15]: 860, [SEP_29]: 900, [SEP_30]: 830},
+			{[JUN_15]: 840, [SEP_29]: 880, [SEP_30]: 830},
 		],
 		[
 			'a second sync of its last day brought only a balance, and one is typed later',
