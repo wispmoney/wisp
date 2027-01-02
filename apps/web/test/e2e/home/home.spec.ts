@@ -288,8 +288,8 @@ test.describe('Home on a phone', () => {
       await at(page, async () => {
         const before = await underTheMonth(page);
         for (const [month, back] of [
-          ['October', 1],
-          ['August', 2],
+          ['September', 2],
+          ['July', 2],
         ] as const) {
           const release = await holdRequests(page, SPENDING_PACE);
           try {

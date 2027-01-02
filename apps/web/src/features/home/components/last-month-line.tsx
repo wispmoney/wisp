@@ -20,22 +20,32 @@ const LONG_CENTS = 999_999;
 
 export function LastMonthLine({
   month,
+  isShown,
   pace,
+  currency,
   accounts,
   today,
 }: {
   month: ShownPeriod;
+  isShown: boolean;
   pace: ScopedSpendingPace | undefined;
+  currency: string;
   accounts: string[] | undefined;
   today: string;
 }) {
   const linkFrom = useOpenerLinks('spending');
-  const read = useEndedMonth(today, {accounts, period: month.query}, {enabled: Boolean(pace)});
+  const read = useEndedMonth(
+    today,
+    {accounts, period: month.query},
+    {enabled: isShown && Boolean(pace)},
+  );
   const failure = useHeldFailure(read);
-  const ended = pace && read.data?.baseCurrency === pace.baseCurrency ? read.data : undefined;
+  const ended =
+    isShown && pace && read.data?.baseCurrency === pace.baseCurrency ? read.data : undefined;
   const words = ended && endedWords(month, ended, today);
   if (ended && !words) return null;
   const content = () => {
+    if (!isShown) return null;
     if (words)
       return (
         <TextLink
@@ -59,8 +69,7 @@ export function LastMonthLine({
       <HoldRoom
         room={[
           <span key='longest' className='flex gap-link-gap text-link'>
-            {nameWithoutYear(month)} ended {centsMoney(LONG_CENTS, pace?.baseCurrency ?? 'EUR')}{' '}
-            less than usual
+            {nameWithoutYear(month)} ended {centsMoney(LONG_CENTS, currency)} less than usual
             <span className='size-4 shrink-0' />
           </span>,
         ]}

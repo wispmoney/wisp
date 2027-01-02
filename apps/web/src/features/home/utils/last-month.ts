@@ -7,16 +7,17 @@ import {
   type ShownPeriod,
   besidePeriod,
   nameWithoutYear,
+  shownPeriod,
 } from '@/features/banking/utils/shown-period';
 import {hasEndedWhole, spendingDays} from '@/features/banking/utils/spending-days';
 import {areAmountsHidden} from '@/utils/hidden-amounts';
 
 const FIRST_DAYS = 7;
 
-export function monthJustEnded(period: ShownPeriod, calendar: Calendar) {
-  const isNew = daysIn({from: period.start, to: calendar.today}) <= FIRST_DAYS;
-  return period.interval === 'month' && period.isRunning && isNew
-    ? besidePeriod(period, -1, calendar)
+export function monthJustEnded(calendar: Calendar) {
+  const running = shownPeriod({}, calendar);
+  return daysIn({from: running.start, to: calendar.today}) <= FIRST_DAYS
+    ? {running, ended: besidePeriod(running, -1, calendar)}
     : undefined;
 }
 
