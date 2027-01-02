@@ -7,7 +7,6 @@ import {EmailModule} from '@core/email/email.module';
 import {OperatorAlertModule} from '@core/operator-alert/operator-alert.module';
 import {RedisModule} from '@core/redis/redis.module';
 import {SessionModule} from '@core/session/session.module';
-import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BankTransactionCategorizationModule} from '@modules/banking/categorization/bank-transaction-categorization.module';
 import {BankingAuthorizationStateModule} from '@modules/banking/connections/banking-authorization-state.module';
 import {BankingConsentRevocationModule} from '@modules/banking/connections/banking-consent-revocation.module';
@@ -29,7 +28,7 @@ import {UnusedDemoCleanupService} from './unused-demo-cleanup.service';
 
 @Module({
 	imports: [
-		TypeOrmModule.forFeature([Account, AccountTally, BankConnection]),
+		TypeOrmModule.forFeature([Account, AccountTally]),
 		BullModule.registerQueue({name: ACCOUNT_CLEANUP_QUEUE}),
 		EmailModule,
 		OperatorAlertModule,
