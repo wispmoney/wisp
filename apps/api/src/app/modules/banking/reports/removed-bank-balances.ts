@@ -21,6 +21,8 @@ import {
 	countOnShown,
 	firstSource,
 	isIn,
+	keepReported,
+	openingOnScreen,
 	provenBy,
 	signed,
 	sourcesOf,
@@ -35,7 +37,7 @@ export function accountStretches({linked, ...history}: AccountHistory, payments:
 	const hadBank = linked !== null || history.removed.length > 0;
 	if (!hadBank) return current ? countBackOverCoveredDays(current, joinCoveredDays(statements), payments) : [];
 	const removed = linked ? periodsOnceRemoved({...history, linked}, payments) : history.removed;
-	const {lastDays, balanceOf} = balancesByDay({...history, removed}, payments);
+	const {lastDays, balanceOf} = balancesByDay({...history, removed}, payments, linked !== null);
 	return lastDays.map((through) => ({through, ...(balanceOf(through) ?? {units: null, holdsPending: false})}));
 }
 
@@ -67,14 +69,15 @@ export function periodsOnceRemoved(
 	const isAlone =
 		current !== null && ((isAfterLastDay && own.broughtBy !== 'the last sync with payments') || isNewOnLastDay);
 	const onDays = isAlone ? lastWithPayments : current;
-	const shownOn = onDays && countOnShown(onDays, last?.from, payments);
+	const shownOn = onDays && (isAlone ? keepReported : countOnShown)(onDays, last?.from, payments);
 	const shownBy = isAlone && onDays ? {shownBy: {day: onDays.day, amount: formatUnits(onDays.units)}} : {};
 	const periods = own.periods.map(({available, ...period}): RemovedBankPeriod => {
 		const isLast = period.through === last!.through;
 		const isCountedOver =
 			removed.length === 0 && available !== null && shownOn?.(available.day).units === available.units;
 		const isShown = shownOn !== null && (isLast || isCountedOver);
-		const shown = isShown ? formatUnits(shownOn(addDays(period.from, -1)).units) : null;
+		const opening = {from: period.from, syncedFrom: last?.from};
+		const shown = isShown ? formatUnits(openingOnScreen(shownOn, opening, payments)) : null;
 		const holdsCurrent = current !== null && !isAlone && isLast;
 		const sent = period.own ?? (holdsCurrent ? ownBalance(period, current, 'available', payments) : null);
 		const ofShown = isShown ? {...bookedOnly(onDays), ...shownBy} : {};
@@ -107,7 +110,7 @@ function isSameBalance(
 }
 
 // apps/api/docs/totals-and-reports.md, "What a removed bank leaves": each day counts on from the opening balance of the source that decides it.
-function balancesByDay(history: HistoryOnceRemoved, payments: Payments) {
+function balancesByDay(history: HistoryOnceRemoved, payments: Payments, isLinked: boolean) {
 	const {current} = history;
 	const sources = sourcesOf(history, payments);
 	const withoutBalance = periodsWithPayments(history.removed)
@@ -182,7 +185,8 @@ function balancesByDay(history: HistoryOnceRemoved, payments: Payments) {
 		...payments.pendingDays,
 		currentFrom,
 	];
-	const daysAroundPending = current && !current.holdsPending ? [current.day, ...payments.pendingDays] : [];
+	const pendingDays = payments.pendingDays.filter((day) => !isLinked || (current && day <= current.day));
+	const daysAroundPending = current && !current.holdsPending ? [current.day, ...pendingDays] : [];
 	const until = [currentFrom, ...daysAroundPending].sort().at(-1)!;
 	const lastDays = [...new Set([...changes, ...daysAroundPending].map((day) => addDays(day, -1)))].filter(
 		(day) => day < until,
@@ -205,6 +209,6 @@ function firstDayOfCurrent(
 		.filter(({from}) => !shownFrom || from < shownFrom)
 		.reduce((last, {through}) => laterDate(last, through), '');
 	if (shownFrom) return day > lastDay ? day : shownFrom;
-	if (day === lastDay || (day > lastDay && source === 'bank') || (day < lastDay && source === 'stated')) return day;
+	if (day === lastDay || source === 'bank' || (day < lastDay && source === 'stated')) return day;
 	return addDays(lastDay, 1);
 }

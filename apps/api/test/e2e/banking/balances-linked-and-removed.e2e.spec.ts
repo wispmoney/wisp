@@ -4,7 +4,7 @@ import type TestAgent from 'supertest/lib/agent';
 import {EXAMPLE_IBAN, type Stated, camt053, statementOf} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e} from '../../setup/e2e.setup';
 import {storedBankAccount} from '../../utils/account-history';
-import {balancesOn, expectSameOnceRemoved} from '../../utils/balance-orders';
+import {type Expected, balancesOn, expectSameOnceRemoved} from '../../utils/balance-orders';
 import {type Sync, connectedBank} from '../../utils/bank-syncs';
 import {importFile} from '../../utils/import-utils';
 import {BALANCE_TREND} from '../../utils/report-utils';
@@ -114,6 +114,21 @@ describe('Balances of earlier days while a bank is linked and once it is removed
 		},
 	);
 
+	it('keep a balance that changed last before a payment of the last day when the next sync brings only a balance', async () => {
+		const bank = await connectedBank({iban: EXAMPLE_IBAN});
+		const payments: Sync['payments'] = [
+			['2020-09-10', '10.00'],
+			['2020-09-30', '-20.00'],
+		];
+		const expected = {'2020-09-15': '900.00', '2020-09-29': '900.00', '2020-09-30': '900.00'};
+		await bank.sync({on: '2020-09-30', payments, booked: {amount: '900.00', from: '2020-09-29'}});
+		expect(await balancesOn(bank.agent, Object.keys(expected))).toEqual(expected);
+
+		await bank.sync({on: '2020-10-03', brings: 'only balances', booked: '880.00'});
+
+		await expectSameOnceRemoved(bank, expected);
+	});
+
 	describe('beside a bank that sends only a booked balance', () => {
 		const PENDING = {
 			on: '2020-09-30',
@@ -126,21 +141,24 @@ describe('Balances of earlier days while a bank is linked and once it is removed
 		} satisfies Sync;
 		const expected = {'2020-09-15': '850.00', '2020-09-29': '900.00', '2020-09-30': '900.00'};
 
-		it.each([
-			['a later day', '2020-10-02', {'2020-10-01': '900.00', '2020-10-02': '880.00'}],
-			['the day of the balance', '2020-09-30', {'2020-09-30': '880.00'}],
+		const FROM_PENDING = {on: '2020-09-30', pending: [['2020-09-29', '-20.00']], booked: '900.00'} satisfies Sync;
+
+		it.each<[name: string, full: Sync, bookingDate: string, before: Expected, sinceThen: Expected]>([
+			['a later day', PENDING, '2020-10-02', expected, {'2020-10-01': '900.00', '2020-10-02': '880.00'}],
+			['the first covered day', FROM_PENDING, '2020-09-30', {'2020-09-30': '900.00'}, {'2020-09-30': '880.00'}],
+			['the day of the balance', PENDING, '2020-09-30', expected, {'2020-09-30': '880.00'}],
 		])(
 			'leave a pending payment out until a file books it after the removal, on %s, today’s balance too',
-			async (_name, bookingDate, sinceThen) => {
+			async (_name, full, bookingDate, before, sinceThen) => {
 				const bank = await connectedBank({iban: EXAMPLE_IBAN});
-				await bank.sync(PENDING);
-				await expectSameOnceRemoved(bank, expected);
+				await bank.sync(full);
+				await expectSameOnceRemoved(bank, before);
 
 				const entries = [{amount: '20.00', bookingDate, info: 'Example Shop'}];
 				await importFile(bank.agent, Buffer.from(camt053([{iban: EXAMPLE_IBAN, entries}])));
 
 				expect(Number((await storedBankAccount(bank.bankAccountId)).currentBalanceAmount)).toBe(880);
-				const booked = {...expected, ...sinceThen};
+				const booked = {...before, ...sinceThen};
 				expect(await balancesOn(bank.agent, Object.keys(booked))).toEqual(booked);
 			},
 		);

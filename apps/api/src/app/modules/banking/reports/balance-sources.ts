@@ -8,6 +8,7 @@ import {
 	periodWithCurrent,
 	periodsWithPayments,
 } from '../sync/removed-bank-periods';
+import {earliestSentDay} from '../sync/sync-coverage';
 import type {CoveredPeriod} from '../transactions/imported-row-records';
 import type {Payments} from './payments-between';
 
@@ -65,20 +66,29 @@ export function sourcesOf(history: HistoryOnceRemoved, payments: Payments): Sour
 	const syncedFrom = lastRemoved.find(({through}) => through === lastDay)?.from;
 	const asShown = lastRemoved.flatMap((period): Source[] => {
 		const {from, through, shown, removedAt: arrived, shownBy, isBookedOnly = false} = period;
-		const onScreen = shownBy
-			? countOnShown(
-					{day: shownBy.day, units: toUnits(shownBy.amount), holdsPending: !isBookedOnly},
-					syncedFrom,
-					payments,
-				)
+		const reported = shownBy && {...shownBy, units: toUnits(shownBy.amount), holdsPending: !isBookedOnly};
+		const onScreen = reported
+			? keepReported(reported, syncedFrom, payments)
 			: current && countOnShown(current, syncedFrom, payments);
+		const sinceReported = reported ? payments.daysBetween(reported.day, through) : [];
 		const isStillShown =
-			onScreen !== null && shown !== null && onScreen(addDays(from, -1)).units === toUnits(shown);
+			onScreen !== null &&
+			shown !== null &&
+			openingOnScreen(onScreen, {from, syncedFrom}, payments) === toUnits(shown);
 		const isOvertaken = statements.some(
 			(each) => each.arrived > arrived && overlaps(each, {from, through: lastDay}),
 		);
 		return isStillShown && !isOvertaken
-			? [{from, through, rank: 'as shown', arrived, facts: [], on: onScreen}]
+			? [
+					{
+						from,
+						through,
+						rank: 'as shown',
+						arrived,
+						facts: sinceReported.map((day) => ({day, units: onScreen(day).units})),
+						on: onScreen,
+					},
+				]
 			: [];
 	});
 	const own = synced.flatMap((period) => (period.own ? {...period, own: period.own, arrived: period.removedAt} : []));
@@ -142,8 +152,31 @@ export function countOnShown(
 	syncedFrom: string | null | undefined,
 	payments: Payments,
 ) {
-	const notHeld = holdsPending || !syncedFrom ? 0n : payments.pendingBookedWithin(syncedFrom, day);
-	return countOn({day, units: units + notHeld}, holdsPending, payments);
+	return countOn({day, units: units + notHeld({holdsPending, syncedFrom}, day, payments)}, holdsPending, payments);
+}
+
+function notHeld(
+	{holdsPending, syncedFrom}: {holdsPending: boolean; syncedFrom: string | null | undefined},
+	day: string,
+	payments: Payments,
+): bigint {
+	if (holdsPending || !syncedFrom) return 0n;
+	return payments.pendingBookedWithin(earliestSentDay({from: syncedFrom}), day);
+}
+
+export function openingOnScreen(
+	onScreen: (day: string) => Balance,
+	{from, syncedFrom}: {from: string; syncedFrom: string | null | undefined},
+	payments: Payments,
+): bigint {
+	const before = addDays(from, -1);
+	const {units, holdsPending} = onScreen(before);
+	return units - notHeld({holdsPending, syncedFrom}, before, payments);
+}
+
+// apps/api/docs/totals-and-reports.md, "Reports": from the reported day on, the balance is the reported one.
+export function keepReported(reported: ShownBalance, syncedFrom: string | null | undefined, payments: Payments) {
+	return (day: string) => countOnShown({...reported, day: laterDate(day, reported.day)}, syncedFrom, payments)(day);
 }
 
 function oneDaySource({through: day, own, removedAt: arrived}: RemovedBankPeriod, payments: Payments): Source[] {

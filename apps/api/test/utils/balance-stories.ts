@@ -11,6 +11,7 @@ import type {AccountHistory, Balance, LinkedBank} from '@modules/banking/reports
 import {type StoredPayments, paymentsOf} from '@modules/banking/reports/payments-between';
 import {accountStretches, ownBalance, periodsOnceRemoved} from '@modules/banking/reports/removed-bank-balances';
 import {periodWithCurrent, settledPeriods} from '@modules/banking/sync/removed-bank-periods';
+import {earliestSentDay} from '@modules/banking/sync/sync-coverage';
 import {
 	type MatchOutcome,
 	matchFor,
@@ -36,6 +37,7 @@ export type Link = Balances & {
 	replaced?: Payment[];
 };
 
+const NEVER = '9999-12-31';
 const units = (amount: number) => toUnits(String(amount));
 const instant = (step: number) => new Date(Date.UTC(2021, 0, 1 + step)).toISOString();
 const shownOf = ({booked, available}: Balances) => available ?? booked;
@@ -153,9 +155,20 @@ export class BalanceStory {
 	}
 
 	onceCorrected(shown: Array<number | null>, days: readonly string[]): Array<number | null> {
-		const correction = Number(formatUnits(this.notHeldByBank()));
-		const since = this.history.current?.day ?? '';
-		return shown.map((amount, index) => (amount === null || days[index] < since ? amount : amount + correction));
+		const since = this.history.current?.day ?? NEVER;
+		const left = Number(formatUnits(this.notHeldByBank(since)));
+		return shown.map((amount, index) => {
+			if (amount === null || days[index] < since) return amount;
+			return amount + left + paidBetween(this.onDayCounted(), since, days[index], 'all');
+		});
+	}
+
+	withListedPending(shown: Array<number | null>, days: readonly string[]): Array<number | null> {
+		const since = this.history.current?.day ?? NEVER;
+		return shown.map((amount, index) => {
+			if (amount === null || days[index] < since) return amount;
+			return amount + Number(formatUnits(this.notHeldByBank(days[index])));
+		});
 	}
 
 	hasNewestFromBank(): boolean {
@@ -175,16 +188,17 @@ export class BalanceStory {
 			if (!found) return null;
 			const isAfterFile = found.isNewest && !this.bank;
 			const paidSince = isAfterFile
-				? units(paidBetween(this.onDayCounted(), current!.day, day, 'all')) + this.notHeldByBank()
+				? units(paidBetween(this.onDayCounted(), current!.day, day, 'all')) + this.notHeldByBank(current!.day)
 				: 0n;
 			return Number(formatUnits(found.units + paidSince));
 		});
 	}
 
-	private notHeldByBank(): bigint {
-		const {current, removed} = this.history;
-		const from = current?.source === 'bank' && !current.holdsPending && periodWithCurrent(removed)?.from;
-		return from ? this.storedPayments().pendingBookedWithin(from, current.day) : 0n;
+	private notHeldByBank(through: string): bigint {
+		const {current, linked, removed} = this.history;
+		const holding = linked ? linked.periods.at(-1) : periodWithCurrent(removed);
+		const from = current?.source === 'bank' && !current.holdsPending && holding?.from;
+		return from ? this.storedPayments().pendingBookedWithin(earliestSentDay({from}), through) : 0n;
 	}
 
 	private onDayCounted(): Payment[] {
@@ -244,21 +258,21 @@ export class BalanceStory {
 		};
 	}
 
-	private ownPeriods({from, through, booked, available, failed, before}: Link) {
+	private ownPeriods({from, through, booked, available, failed, before, dated}: Link) {
 		return [
 			...(before ? [this.ownPeriod(before, before)] : []),
-			...(failed ? [] : [this.ownPeriod({from, through}, {booked, available})]),
+			...(failed ? [] : [this.ownPeriod({from, through}, {booked, available}, dated)]),
 		];
 	}
 
-	private ownPeriod({from, through}: {from: string; through: string}, {booked, available}: Balances) {
+	private ownPeriod({from, through}: {from: string; through: string}, {booked, available}: Balances, day = through) {
 		const kind = booked === undefined ? 'available' : 'booked';
 		const last = booked ?? available;
-		const sent = last === undefined ? null : {day: through, units: units(last)};
+		const sent = last === undefined ? null : {day, units: units(last)};
 		return {
 			from,
 			through,
-			available: available === undefined ? null : {day: through, units: units(available)},
+			available: available === undefined ? null : {day, units: units(available)},
 			own: sent && ownBalance({from, through}, sent, kind, this.storedPayments()),
 		};
 	}
