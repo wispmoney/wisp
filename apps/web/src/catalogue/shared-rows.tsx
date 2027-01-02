@@ -1449,7 +1449,7 @@ function StateLines() {
       ))}
       <Specimen state='The demo, above every page'>
         <div data-sample='demo-strip'>
-          <DemoStripLook onLeave={nothing} />
+          <DemoStripLook search={{ref: 'example-newsletter'}} onLeave={nothing} />
         </div>
       </Specimen>
       <Specimen state='Leaving the demo'>
@@ -1468,7 +1468,7 @@ function StateLines() {
         </div>
       </Specimen>
       <Specimen state='The demo, with its link pressed and its button focused'>
-        <DemoStripFrame>
+        <DemoStripFrame data-sample='demo-strip-frame'>
           <InlineLink data-sample='link-bar-press' data-force='press' look='bar' to='/'>
             Sign up free
           </InlineLink>

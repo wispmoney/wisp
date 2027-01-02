@@ -1040,9 +1040,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     })),
     {sample: 'state-line-bar', part: 'svg', both: {width: 16.4, height: 16.4}},
     {sample: 'state-line-strip', part: 'svg', both: {width: 14.1, height: 14.1}},
-    ...['demo-strip', 'demo-strip-busy', 'demo-strip-failed', 'demo-strip-offline'].map(
-      (sample) => ({sample, both: {height: 44}, wide: {height: 36}}),
-    ),
+    ...[
+      'demo-strip',
+      'demo-strip-frame',
+      'demo-strip-busy',
+      'demo-strip-failed',
+      'demo-strip-offline',
+    ].map((sample) => ({sample, both: {height: 44}, wide: {height: 36}})),
     {
       sample: 'demo-strip',
       part: 'a',
