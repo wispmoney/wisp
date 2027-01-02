@@ -32,6 +32,7 @@ jobs:
                       paths: >-
                           apps/site packages/contracts apps/web/src apps/web/public apps/web/config
                           apps/web/preview apps/web/preview.config.ts apps/web/scripts/draw-preview.mjs
+                          apps/web/scripts/preview-window.mjs
                           apps/web/package.json apps/web/package-lock.json .dockerignore
         steps:
             - name: Checkout retention script
