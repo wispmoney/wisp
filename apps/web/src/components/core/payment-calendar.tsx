@@ -7,10 +7,11 @@ import {cn} from '@/utils/cn';
 import {parseCalendarDate} from '@/utils/month';
 
 import {WAITING_SHAPE} from './bone-look';
-import {type CalendarRows, calendarWeeks, weekHeight} from './calendar-weeks';
+import {type CalendarRows, DAYS_IN_WEEK, calendarWeeks, weekHeight} from './calendar-weeks';
 import {FittingText, type FittingTexts} from './fitting-text';
 import {type AmountLength, type DayAmount, useAmountLength} from './use-amount-length';
 import {useWide} from './use-wide';
+import {WeekDays} from './week-days';
 
 type LitBy = 'pointer' | 'focus';
 export type DayPayments = {
@@ -38,7 +39,6 @@ type PaymentCalendarProps = {
   waits?: boolean;
 };
 
-const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MOST_MARKS = {wide: 3, compact: 2} as const;
 
 const DAY =
@@ -182,7 +182,7 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
     pressable[0];
 
   const inWeek = (day: string, step: 1 | -1) => {
-    const weekOf = (one: string) => Math.floor(days.indexOf(one) / WEEK.length);
+    const weekOf = (one: string) => Math.floor(days.indexOf(one) / DAYS_IN_WEEK);
     const ahead = pressable.filter((one) => (weekOf(one) - weekOf(day)) * step > 0);
     const [nearest] = step > 0 ? ahead : ahead.slice(-1);
     const apart = (one: string) => Math.abs(weekday(one) - weekday(day));
@@ -329,22 +329,6 @@ export function PaymentCalendar(props: PaymentCalendarProps) {
           </span>
         ))}
       </span>
-    </div>
-  );
-}
-
-export function WeekDays() {
-  return (
-    <div
-      aria-hidden
-      data-stands
-      className='grid grid-cols-7 gap-day-gap py-1.5 text-center text-tick text-ink-quiet wide:pb-3'
-    >
-      {WEEK.map((name, index) => (
-        <span key={name} data-day-room={index === 0 || undefined} className='truncate'>
-          {name}
-        </span>
-      ))}
     </div>
   );
 }

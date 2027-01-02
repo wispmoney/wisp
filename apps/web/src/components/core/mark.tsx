@@ -8,6 +8,7 @@ const SIZES = {
   row: 'size-mark',
   choice: 'size-choice-mark',
   cell: 'size-cell-mark',
+  due: 'size-due-mark',
   bank: 'size-bank-mark',
   effect: 'size-effect-mark',
   preview: 'size-preview-mark',

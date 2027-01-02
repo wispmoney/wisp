@@ -1,97 +1,60 @@
 import {expect, test} from '@playwright/test';
 
-import {homeFigures} from '../src/home-figures';
+import {FIGURES_DAY, homeFigures} from '../src/home-figures';
 
-const sum = (amounts: number[]) => amounts.reduce((total, one) => total + one, 0);
-const everyDayOf = (year: number) =>
-  Array.from({length: 365}, (_, day) =>
-    new Date(Date.UTC(year, 0, 1 + day)).toISOString().slice(0, 10),
-  );
-
-test('the figures of one day are those of the example account', () => {
-  const {newest, sorting, bills, billsTotal, groceries, year, line} = homeFigures('2026-06-18');
-  expect(newest).toEqual([
-    {name: 'Little Owl Coffee', category: 'EATING_OUT', date: '2026-06-18', cents: 8_40},
-    {name: 'Corner Greens', category: 'GROCERIES', date: '2026-06-18', cents: 13_65},
-    {name: 'City Transit', category: 'TRANSPORTATION', date: '2026-06-17', cents: 3_15},
+test('the figures on the homepage are those of the example account on their fixed day', () => {
+  expect(FIGURES_DAY).toBe('2027-01-18');
+  const {sorted, onStatement, month, bills, nextBill, billsTotal} = homeFigures();
+  expect(sorted).toEqual([
+    {name: 'Lidl', category: 'GROCERIES', date: '2027-01-18', cents: 34_72},
+    {name: 'Netflix', category: 'ENTERTAINMENT', date: '2027-01-01', cents: 15_99},
+    {name: 'Uber', category: 'TRANSPORTATION', date: '2027-01-17', cents: 11_40},
+    {name: 'IKEA', category: 'HOME_IMPROVEMENT', date: '2026-12-02', cents: 189_00},
+    {name: 'Booking.com', category: 'TRAVEL', date: '2026-07-03', cents: 246_00},
   ]);
-  expect(sorting).toEqual({
-    name: 'MKTPLC 2207',
-    date: '2026-06-05',
-    cents: 24_90,
-    account: 'Credit card',
-    uncategorized: {before: 45_40, after: 20_50},
-    chosen: {category: 'SHOPPING', before: 332_41, after: 357_31},
-  });
-  expect({bills, billsTotal}).toEqual({
-    bills: [
-      {
-        name: 'Clean Rivers Fund',
-        category: 'GIFTS_AND_DONATIONS',
-        date: '2026-06-24',
-        cents: 10_00,
-        isEstimate: false,
-      },
-      {
-        name: 'Netflix',
-        category: 'ENTERTAINMENT',
-        date: '2026-07-01',
-        cents: 15_99,
-        isEstimate: false,
-      },
-      {
-        name: 'Linden Court Homes',
-        category: 'HOUSING_AND_UTILITIES',
-        date: '2026-07-02',
-        cents: 1_100_00,
-        isEstimate: false,
-      },
-    ],
-    billsTotal: 1_125_99,
-  });
-  expect(groceries).toEqual({month: '2026-05', cents: 503_53});
-  expect({from: year.from, to: year.to, total: year.total, parts: year.parts}).toEqual({
-    from: '2025-06',
-    to: '2026-05',
-    total: 30_326_23,
-    parts: [
-      {category: 'HOUSING_AND_UTILITIES', cents: 15_359_20},
-      {category: 'GROCERIES', cents: 5_326_15},
-      {category: 'EATING_OUT', cents: 2_910_21},
-      {category: null, cents: 6_730_67},
-    ],
-  });
-  expect(line).toEqual({
-    name: 'Greenfield Energy',
-    category: 'HOUSING_AND_UTILITIES',
-    date: '2026-06-12',
-    cents: 78_40,
-  });
-});
 
-test('on every day of a year there is enough to show, and every total is the sum of its parts', ({}, {
-  project,
-}) => {
-  test.skip(project.name !== 'closed', 'the figures are the same in every build');
-  for (const today of everyDayOf(2027)) {
-    const {newest, sorting, bills, billsTotal, groceries, year} = homeFigures(today);
-    expect(newest, today).toHaveLength(3);
-    expect(sorting.uncategorized.before - sorting.cents, today).toBe(sorting.uncategorized.after);
-    expect(sorting.chosen.before + sorting.cents, today).toBe(sorting.chosen.after);
-    expect(sorting.uncategorized.after, today).toBeGreaterThanOrEqual(0);
-    expect(bills, today).toHaveLength(3);
-    expect(
-      bills.map(({date}) => date > today),
-      today,
-    ).toEqual([true, true, true]);
-    expect(sum(bills.map(({cents}) => cents)), today).toBe(billsTotal);
-    expect(groceries.cents, today).toBeGreaterThan(0);
-    expect(year.months, today).toHaveLength(12);
-    for (const {total, parts} of year.months) {
-      expect(sum(parts), today).toBe(total);
-      expect(Math.min(...parts), today).toBeGreaterThanOrEqual(0);
-    }
-    expect(sum(year.months.map(({total}) => total)), today).toBe(year.total);
-    expect(sum(year.parts.map(({cents}) => cents)), today).toBe(year.total);
-  }
+  expect(onStatement.map(({name, date}) => `${date} ${name}`)).toEqual([
+    '2027-01-18 Lidl',
+    '2027-01-17 Uber',
+    '2027-01-01 Netflix',
+  ]);
+
+  expect({spent: month.spent, aboveUsual: month.aboveUsual}).toEqual({
+    spent: 2_154_99,
+    aboveUsual: 108_78,
+  });
+  expect(month.largestRise).toEqual({
+    category: 'EATING_OUT',
+    spent: 241_45,
+    usual: 149_23,
+    more: 92_22,
+  });
+  expect(month.dearer).toEqual({
+    name: 'Netflix',
+    category: 'ENTERTAINMENT',
+    since: '2027-01-01',
+    cents: 15_99,
+    more: 2_00,
+  });
+  expect(month.days).toHaveLength(31);
+  expect([1, 18, 19].map((day) => month.days[day - 1])).toEqual([
+    {date: '2027-01-01', spent: 22_39, usual: 56_64},
+    {date: '2027-01-18', spent: 2_154_99, usual: 2_046_21},
+    {date: '2027-01-19', spent: null, usual: 2_105_69},
+  ]);
+
+  expect(bills.map(({name, date}) => `${date} ${name}`)).toEqual([
+    '2027-01-20 Spotify',
+    '2027-01-24 Clean Rivers Fund',
+    '2027-02-01 Netflix',
+    '2027-02-02 Linden Court Homes',
+    '2027-02-03 Brightline Internet',
+    '2027-02-08 Basic-Fit',
+    '2027-02-10 Disney+',
+    '2027-02-12 Greenfield Energy',
+    '2027-02-15 Kestrel Insurance',
+    '2027-02-16 Luma Mobile',
+  ]);
+  expect(nextBill).toMatchObject({name: 'Spotify', cents: 10_99, isEstimate: false});
+  expect(billsTotal).toBe(1_377_81);
 });

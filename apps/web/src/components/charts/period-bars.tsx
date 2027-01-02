@@ -2,16 +2,18 @@ import {Fragment, type MouseEvent, type MouseEventHandler, useId, useRef, useSta
 
 import {DataTable} from '@/components/core/data-table';
 import {Layer} from '@/components/core/layer';
+import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
 import {spokenAmount} from '@/utils/hidden-amounts';
 import {centsMoney} from '@/utils/money';
 import {opensNewTab} from '@/utils/opens-new-tab';
 
+import {barLabels} from './bar-labels';
 import {Bar} from './bar-marks';
-import {BarNames} from './bar-names';
 import {barPlacer} from './bar-shapes';
 import {BarsFrame} from './bars-frame';
 import type {ChartLink} from './chart-link';
+import {ChartPin} from './chart-pin';
 import {
   type BarSeries,
   type BarsLook,
@@ -26,10 +28,12 @@ import {
   valuesBySeries,
   wordsOf,
 } from './period-bar';
-import {ChartRoom, GridLines, MissingPattern, PlotFrame} from './plot-frame';
+import {ChartRoom, PlotFrame} from './plot-frame';
+import {GridLines, MissingPattern} from './plot-lines';
 import {ReadingArea, type ReadingAreaProps} from './reading-area';
 import {DetailedName, ReportTable} from './report-table';
-import {useBarNames} from './use-bar-names';
+import {usePin} from './use-pin';
+import {useRowPlaces} from './use-row-places';
 import {PLOT_HEIGHT, paymentScale, valueScale} from './value-scale';
 
 type PeriodBarsProps = Omit<ReadingAreaProps, 'valueText' | 'description' | 'onOpen' | 'onPoint'> &
@@ -168,13 +172,25 @@ function BarsPlot({
   namesOnce: boolean;
 }) {
   const ids = useId();
-  const {width, height, names} = useBarNames(bars);
+  const row = useRef<HTMLDivElement>(null);
+  const {
+    width,
+    height,
+    places: labels,
+  } = useRowPlaces(row, bars.map(({tick}) => tick).join('|'), barLabels);
+  const tickAt = (at: number) => {
+    const label = labels[at];
+    return label && bars[label.index]?.tick;
+  };
+  const isNamed = (at: number) =>
+    !(namesOnce && [tickAt(at - 1), bars[shown]?.tick].includes(tickAt(at)));
   const down = (cents: number) => (y(cents) / PLOT_HEIGHT) * height;
   const [top, bottom] = [down(Math.max(...ticks)), down(Math.min(...ticks))];
   const placeOf = barPlacer(width, bars.length, series.length);
   const slot = width / Math.max(1, bars.length);
   const hatch = `url(#${ids}-hatch)`;
   const line = usual && usual.cents !== null ? down(usual.cents) : null;
+  const {ref: pin, at: pinAt, covers} = usePin(slot * (shown + 0.5), width);
   const drawn = (
     <div aria-hidden className='absolute inset-0'>
       <svg className='absolute inset-0 size-full overflow-visible'>
@@ -235,7 +251,36 @@ function BarsPlot({
           );
         })}
       </svg>
-      <BarNames {...names} shown={shown} namesOnce={namesOnce} />
+      <div
+        ref={row}
+        data-chart-labels=''
+        className='absolute inset-x-0 top-[calc(100%+var(--spacing-tick-gap))] h-[1lh] text-tick text-ink-quiet'
+      >
+        {bars.map(({key, tick}, index) => {
+          const at = labels.findIndex((label) => label.index === index);
+          const label = labels[at];
+          const placed = label && isNamed(at) && !covers(label) ? label : undefined;
+          return (
+            <span
+              key={key}
+              className={cn('absolute left-0 whitespace-nowrap', !placed && 'invisible')}
+              style={{left: placed?.left}}
+            >
+              {tick}
+            </span>
+          );
+        })}
+      </div>
+      {bars.length > 0 && (
+        <ChartPin
+          key={bars[shown]?.key}
+          ref={pin}
+          className='top-[calc(100%+var(--spacing-tick-gap)+0.5lh)] -translate-y-1/2'
+          style={{left: pinAt}}
+        >
+          {bars[shown]?.tick}
+        </ChartPin>
+      )}
     </div>
   );
   if (bars.length === 0)

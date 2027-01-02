@@ -533,6 +533,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       way: 44,
     }).map(([size, width]) => ({sample: `mark-logo-${size}`, both: {width, height: width}})),
     {
+      sample: 'mark-logo-due',
+      both: {width: 25.74, height: 25.74},
+      wide: {width: 30, height: 30},
+    },
+    {
       sample: 'mark-logo-target',
       both: {width: 37, height: 37},
       wide: {width: 32, height: 32},
@@ -1021,7 +1026,9 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'wordmark', both: {height: 35}},
   ],
   Symbol: [
+    {sample: 'symbol-note', both: {width: 22, height: 22}},
     {sample: 'symbol-link', both: {width: 32, height: 32}},
+    {sample: 'symbol-way', both: {width: 40, height: 40}},
     {sample: 'symbol-message', both: {width: 64, height: 64}},
   ],
   'Line for old figures': [
@@ -1192,6 +1199,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {width: 42, height: 42},
     },
     {sample: 'mark-cell', both: {width: 23, height: 23}},
+    {
+      sample: 'mark-due',
+      both: {width: 25.74, height: 25.74},
+      wide: {width: 30, height: 30},
+    },
     {sample: 'mark-cell', part: 'svg', both: {width: 14, height: 14, strokeWidth: 2.1}},
     {
       sample: 'mark-tone',

@@ -1,14 +1,13 @@
-import {useId, useLayoutEffect, useRef, useState} from 'react';
+import {useLayoutEffect, useRef, useState} from 'react';
 
 import {cn} from '@/utils/cn';
-import {onlyItem} from '@/utils/only-item';
 
 import {ChartPin} from './chart-pin';
-import {GridLines, MissingPattern, PlotFrame} from './plot-frame';
+import {LineDrawing} from './line-drawing';
+import {PlotFrame} from './plot-frame';
 import {type LabelledPoint, PointLabels} from './point-labels';
 import {ReadingArea, type ReadingAreaProps} from './reading-area';
 import {
-  PLOT_HEIGHT,
   PLOT_WIDTH,
   type Point,
   type ZeroLine,
@@ -17,7 +16,6 @@ import {
   runsOf,
   shareFromLeft,
   shareFromTop,
-  smoothPath,
   valueScale,
 } from './value-scale';
 
@@ -42,13 +40,6 @@ type LineChartProps = ReadingAreaProps & {
 const valuesOf = (points: LinePoint[]) =>
   points.flatMap(({value, compared}) => [value ?? [], compared ?? []].flat());
 
-const AROUND = {
-  x: -PLOT_WIDTH,
-  width: 3 * PLOT_WIDTH,
-  y: -PLOT_HEIGHT,
-  height: 3 * PLOT_HEIGHT,
-};
-
 const isKnown = ({value}: LinePoint) => value !== null;
 
 export function LineChart({
@@ -61,7 +52,6 @@ export function LineChart({
   pageStep,
   ...reading
 }: LineChartProps) {
-  const ids = useId();
   const {ticks, base, y} = valueScale(valuesOf(points), {zero});
   const count = points.length;
   const {x, indexAt} = placeScale(points.map(({place}, index) => place ?? index));
@@ -79,9 +69,6 @@ export function LineChart({
     if (!beside) return x(last) + (outside < last ? -step / 2 : step / 2);
     return isKnown(beside) ? x(outside) : (x(outside) + x(last)) / 2;
   };
-  const top = y(Math.max(...ticks));
-  const bottom = y(Math.min(...ticks));
-  const carried = runsOf(points, ({isCarried}) => Boolean(isCarried));
   const indexBefore = (from: number, keep: (point: LinePoint) => boolean) =>
     points
       .slice(0, from + 1)
@@ -93,131 +80,18 @@ export function LineChart({
   const unfinished = running && newestCents !== null ? {index: newest, cents: newestCents} : null;
 
   const plot = (
-    <>
-      <svg
-        aria-hidden
-        viewBox={`0 0 ${PLOT_WIDTH} ${PLOT_HEIGHT}`}
-        preserveAspectRatio='none'
-        className='absolute inset-0 size-full overflow-visible'
-      >
-        <defs>
-          <linearGradient id={`${ids}-bloom`}>
-            <stop stopColor='var(--color-bloom-start)' stopOpacity='.19' />
-            <stop offset='.62' stopColor='var(--color-spending)' stopOpacity='.24' />
-            <stop offset='1' stopColor='var(--color-bloom-glow)' stopOpacity='.19' />
-          </linearGradient>
-          <linearGradient id={`${ids}-wash`} x1='0' x2='0' y1='0' y2='1'>
-            <stop stopColor='white' />
-            <stop offset='1' stopColor='white' stopOpacity='.08' />
-          </linearGradient>
-          <mask id={`${ids}-veil`}>
-            <rect width={PLOT_WIDTH} height={PLOT_HEIGHT} fill={`url(#${ids}-wash)`} />
-          </mask>
-          <MissingPattern id={`${ids}-hatch`} />
-          <mask id={`${ids}-faint`} maskUnits='userSpaceOnUse' {...AROUND}>
-            <rect {...AROUND} fill='white' />
-            {carried.map(({from, to}) => (
-              <rect
-                key={from}
-                {...AROUND}
-                x={x(Math.max(0, from - 1))}
-                width={to === count - 1 ? AROUND.width : x(to) - x(Math.max(0, from - 1))}
-                fillOpacity='.6'
-                data-chart-carried=''
-              />
-            ))}
-          </mask>
-        </defs>
-        <GridLines ticks={ticks} y={y} />
-        {unknown.map(({from, to}) => (
-          <rect
-            key={from}
-            data-chart-missing=''
-            x={Math.max(0, edgeOf(from - 1, from))}
-            width={Math.min(PLOT_WIDTH, edgeOf(to + 1, to)) - Math.max(0, edgeOf(from - 1, from))}
-            y={top}
-            height={bottom - top}
-            fill={`url(#${ids}-hatch)`}
-          />
-        ))}
-        <g mask={carried.length > 0 ? `url(#${ids}-faint)` : undefined}>
-          {known.map((run) => {
-            const drawn = pointsOf(run, ({value}) => value!);
-            const line = smoothPath(drawn, x, y);
-            const [start, end] = [x(run.from), x(run.to)];
-            const alone = onlyItem(drawn);
-            return (
-              <g key={run.from}>
-                {/* https://www.w3.org/TR/SVG2/pservers.html#LinearGradientElementGradientUnitsAttribute: a gradient sized to its shape paints nothing on a flat one. */}
-                <linearGradient
-                  id={`${ids}-ink-${run.from}`}
-                  gradientUnits='userSpaceOnUse'
-                  x1={start}
-                  x2={end}
-                >
-                  <stop stopColor='var(--color-bloom-start)' />
-                  <stop offset='.6' stopColor='var(--color-spending)' />
-                  <stop offset='1' stopColor='var(--color-bloom-end)' />
-                </linearGradient>
-                <path
-                  d={`${line} L${end} ${y(base)} L${start} ${y(base)} Z`}
-                  fill={`url(#${ids}-bloom)`}
-                  mask={`url(#${ids}-veil)`}
-                />
-                {alone && count > 1 && (
-                  <line
-                    x1={start}
-                    x2={start + 0.01}
-                    y1={y(alone.cents)}
-                    y2={y(alone.cents)}
-                    stroke='var(--color-paper)'
-                    strokeWidth='14'
-                    strokeLinecap='round'
-                    vectorEffect='non-scaling-stroke'
-                  />
-                )}
-                <path
-                  d={alone ? `${line} h0.01` : line}
-                  fill='none'
-                  stroke={alone ? 'var(--color-spending)' : `url(#${ids}-ink-${run.from})`}
-                  strokeWidth={alone ? 6 : 2.45}
-                  strokeLinecap='round'
-                  vectorEffect='non-scaling-stroke'
-                  data-chart-line=''
-                />
-              </g>
-            );
-          })}
-        </g>
-        {comparedRuns.map((run) => (
-          <path
-            key={run.from}
-            d={smoothPath(
-              pointsOf(run, ({compared}) => compared!),
-              x,
-              y,
-            )}
-            fill='none'
-            stroke='var(--color-usual)'
-            strokeDasharray='4 4'
-            strokeWidth='1.6'
-            vectorEffect='non-scaling-stroke'
-            data-testid='usual-line'
-          />
-        ))}
-      </svg>
-      {unfinished && (
-        <span
-          aria-hidden
-          data-chart-unfinished=''
-          className='pointer-events-none absolute size-chart-end -translate-1/2 rounded-full border-2 border-spending bg-paper'
-          style={{
-            left: shareFromLeft(x(unfinished.index)),
-            top: shareFromTop(y(unfinished.cents)),
-          }}
-        />
-      )}
-    </>
+    <LineDrawing
+      scale={{ticks, base, x, y}}
+      count={count}
+      known={known.map((run) => pointsOf(run, ({value}) => value!))}
+      compared={comparedRuns.map((run) => pointsOf(run, ({compared}) => compared!))}
+      missing={unknown.map(({from, to}) => [
+        Math.max(0, edgeOf(from - 1, from)),
+        Math.min(PLOT_WIDTH, edgeOf(to + 1, to)),
+      ])}
+      carried={runsOf(points, ({isCarried}) => Boolean(isCarried))}
+      unfinished={unfinished}
+    />
   );
 
   return (

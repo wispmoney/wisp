@@ -74,8 +74,9 @@ test('every tested bank is on the page, and a search finds the others with how e
   } else await expect(root.getByText(BOTH)).toHaveCount(0);
 });
 
-test('the homepage finds the same banks as the guides, and leaves the focus alone', async ({
+test('the homepage finds the same banks as the guides, leaves the focus alone, and shows bank logos only with the bank sync list', async ({
   page,
+  request,
 }) => {
   const answerFor = async (path: string, asked: string) => {
     await page.goto(path);
@@ -90,6 +91,23 @@ test('the homepage finds the same banks as the guides, and leaves the focus alon
   await expect(finder(page).rows).toHaveCount(0);
   await page.waitForLoadState('networkidle');
   await expect(finder(page).search).not.toBeFocused();
+  const withLogo = page.getByRole('region', {name: 'All your banks'}).locator('li a:has(img)');
+  await expect(withLogo).toHaveText(
+    (await readsSyncList(request))
+      ? [
+          'ING',
+          'Deutsche Bank',
+          'UniCredit',
+          'Crédit Agricole',
+          'KBC',
+          'Nordea',
+          'Santander',
+          'Rabobank',
+          'Raiffeisen',
+          'bunq',
+        ]
+      : [],
+  );
   for (const asked of ['ing', 'sweden', 'no such bank'])
     expect(await answerFor('/', asked), asked).toBe(await answerFor('/guides', asked));
 

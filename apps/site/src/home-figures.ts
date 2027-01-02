@@ -1,113 +1,108 @@
 import {
   type BankTransactionCategory,
   type ExampleTransaction,
+  USUAL_PERIODS,
   exampleAccount,
   exampleBills,
 } from '@wisp/contracts';
 
+import {daysAfter, daysBetween} from '@/utils/calendar-days';
 import {toCents} from '@/utils/cents';
 
-const ROWS_SHOWN = 3;
-const LARGEST_SHOWN = 3;
-const RECENT_DAYS = 30;
-const DAY_MS = 86_400_000;
+export const FIGURES_DAY = '2027-01-18';
 
-type Spent = Omit<ExampleTransaction, 'amount' | 'category'> & {
-  category: BankTransactionCategory;
-  cents: number;
-};
+const SORTED_SHOPS = ['Lidl', 'Netflix', 'Uber', 'IKEA', 'Booking.com'] as const;
+const STATEMENT_SHOPS = ['Lidl', 'Uber', 'Netflix'] as const;
+const DEARER = 'Netflix';
+
+export type SortedShop = (typeof SORTED_SHOPS)[number];
+export type StatementShop = (typeof STATEMENT_SHOPS)[number];
+type Spent = {name: string; category: BankTransactionCategory; date: string; cents: number};
 
 const sumOf = (spent: readonly Spent[]) => spent.reduce((total, {cents}) => total + cents, 0);
 const monthOf = (date: string) => date.slice(0, 7);
-const dateAt = (time: number) => new Date(time).toISOString().slice(0, 10);
-const daysBefore = (date: string, days: number) => dateAt(Date.parse(date) - days * DAY_MS);
-
-const sumIn = (spent: readonly Spent[], category: BankTransactionCategory) =>
-  sumOf(spent.filter((one) => one.category === category));
+const dayOf = (date: string) => Number(date.slice(8));
+const newest = <T extends {date: string}>(dated: readonly T[]) =>
+  dated.reduce((latest, one) => (one.date > latest.date ? one : latest));
 
 // apps/api/docs/totals-and-reports.md, "Totals and financial events": spending is every counted debit plus refund credits.
 const spendingOf = (transactions: readonly ExampleTransaction[]): Spent[] =>
-  transactions.flatMap(({category, amount, ...rest}) =>
+  transactions.flatMap(({name, date, category, amount}) =>
     category && (amount.startsWith('-') || category === 'REFUND')
-      ? [{...rest, category, cents: -toCents(amount)}]
+      ? [{name, date, category, cents: -toCents(amount)}]
       : [],
   );
 
-const shown = ({name, category, date, cents}: Spent) => ({name, category, date, cents});
-
-function sortedPayment(
-  today: string,
-  spending: readonly Spent[],
-  accounts: ReturnType<typeof exampleAccount>['accounts'],
-) {
-  const {name, date, cents, account, suggestions} = spending.find(
-    ({category, suggestions: [first]}) => category === 'NEEDS_REVIEW' && first === 'SHOPPING',
-  )!;
-  const category = suggestions[0]!;
-  const recent = spending.filter((one) => one.date > daysBefore(today, RECENT_DAYS));
-  const uncategorized = sumIn(recent, 'NEEDS_REVIEW');
-  const chosen = sumIn(recent, category);
-  return {
-    name,
-    date,
-    cents,
-    account: accounts.find(({key}) => key === account)!.name,
-    uncategorized: {before: uncategorized, after: uncategorized - cents},
-    chosen: {category, before: chosen, after: chosen + cents},
+function monthAgainstUsual(spending: readonly Spent[]) {
+  const thisMonth = monthOf(FIGURES_DAY);
+  const earlier = [...new Set(spending.map(({date}) => monthOf(date)))]
+    .filter((month) => month < thisMonth)
+    .toSorted()
+    .slice(-USUAL_PERIODS.month);
+  const spentIn = (month: string, day: number, spent = spending) =>
+    sumOf(spent.filter(({date}) => monthOf(date) === month && dayOf(date) <= day));
+  const against = (day: number, spent = spending) => {
+    const now = spentIn(thisMonth, day, spent);
+    const before = earlier.reduce((total, month) => total + spentIn(month, day, spent), 0);
+    const usual = Math.round(before / earlier.length);
+    return {spent: now, usual, more: now - usual};
   };
-}
 
-function yearOf(spending: readonly Spent[], today: string) {
-  const whole = spending.filter(({date}) => monthOf(date) < monthOf(today));
-  const largest = [...new Set(whole.map(({category}) => category))]
-    .toSorted((left, right) => sumIn(whole, right) - sumIn(whole, left))
-    .slice(0, LARGEST_SHOWN);
-  const split = (spent: readonly Spent[]) => {
-    const named = largest.map((category) => sumIn(spent, category));
-    const total = sumOf(spent);
-    return {total, parts: [...named, total - named.reduce((sum, one) => sum + one, 0)]};
-  };
-  const months = [...new Set(whole.map(({date}) => monthOf(date)))].toSorted().map((month) => ({
-    month,
-    ...split(whole.filter(({date}) => monthOf(date) === month)),
-  }));
-  const {total, parts} = split(whole);
-  return {
-    from: months[0]!.month,
-    to: months.at(-1)!.month,
-    total,
-    parts: parts.map((cents, index) => ({category: largest[index] ?? null, cents})),
-    months,
-  };
-}
-
-export function homeFigures(today: string) {
-  const {transactions, accounts} = exampleAccount(today);
-  const spending = spendingOf(transactions);
-  const bought = spending.filter(
-    ({type, category}) => type === 'CARD_PAYMENT' && category !== 'NEEDS_REVIEW',
-  );
-  const bills = exampleBills(today)
-    .slice(0, ROWS_SHOWN)
-    .map(({amount, ...bill}) => ({...bill, cents: toCents(amount)}));
-  const year = yearOf(spending, today);
-  return {
-    newest: bought.slice(0, ROWS_SHOWN).map(shown),
-    sorting: sortedPayment(today, spending, accounts),
-    bills,
-    billsTotal: bills.reduce((total, {cents}) => total + cents, 0),
-    groceries: {
-      month: year.to,
-      cents: sumIn(
-        spending.filter(({date}) => monthOf(date) === year.to),
-        'GROCERIES',
+  const today = dayOf(FIGURES_DAY);
+  const firstDay = `${thisMonth}-01`;
+  const days = daysBetween(firstDay, daysAfter(firstDay, 30))
+    .filter((date) => monthOf(date) === thisMonth)
+    .map((date) => {
+      const day = dayOf(date);
+      const {spent, usual} = against(day);
+      return {
+        date,
+        spent: day > today ? null : spent,
+        usual,
+      };
+    });
+  const largestRise = [...new Set(spending.map(({category}) => category))]
+    .filter((category) => category !== 'NEEDS_REVIEW')
+    .map((category) => ({
+      category,
+      ...against(
+        today,
+        spending.filter((one) => one.category === category),
       ),
-    },
-    year,
-    line: shown(
-      spending.find(
-        ({type, category}) => type === 'DIRECT_DEBIT' && category === 'HOUSING_AND_UTILITIES',
-      )!,
-    ),
+    }))
+    .reduce((largest, one) => (one.more > largest.more ? one : largest));
+  const {spent, more} = against(today);
+  return {days, spent, aboveUsual: more, largestRise, dearer: dearerBill(spending)};
+}
+
+function dearerBill(spending: readonly Spent[]) {
+  const paid = spending.filter(({name}) => name === DEARER);
+  const {cents, category} = newest(paid);
+  const before = newest(paid.filter((one) => one.cents !== cents));
+  const atNewPrice = paid.filter(({date}) => date > before.date);
+  return {
+    name: DEARER,
+    category,
+    since: atNewPrice.reduce((first, {date}) => (date < first ? date : first), FIGURES_DAY),
+    cents,
+    more: cents - before.cents,
+  };
+}
+
+export function homeFigures() {
+  const spending = spendingOf(exampleAccount(FIGURES_DAY).transactions);
+  const bills = exampleBills(FIGURES_DAY).map(({amount, ...bill}) => ({
+    ...bill,
+    cents: toCents(amount),
+  }));
+  const newestAt = <Shop extends string>(shops: readonly Shop[]) =>
+    shops.map((name) => ({...newest(spending.filter((one) => one.name === name)), name}));
+  return {
+    sorted: newestAt(SORTED_SHOPS),
+    onStatement: newestAt(STATEMENT_SHOPS),
+    month: monthAgainstUsual(spending),
+    bills,
+    nextBill: bills.reduce((next, bill) => (bill.date < next.date ? bill : next)),
+    billsTotal: bills.reduce((total, {cents}) => total + cents, 0),
   };
 }

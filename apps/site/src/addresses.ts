@@ -24,7 +24,6 @@ export const inPrivacyNotice = (section: string) => ({
 });
 const inHelp = (topic: string) => ({href: `${APP_URL}/help#${topic}`, ...TO_APP});
 export const HELP_WITH_LOGIN = inHelp('someone-else-may-have-logged-in');
-export const HELP_WITH_CATEGORY = inHelp('a-transaction-has-the-wrong-category');
 export const OFFICIAL_ADDRESSES: SiteLink = {
   name: 'Official addresses',
   ...inHelp(OFFICIAL_ADDRESSES_ID),

@@ -1,21 +1,20 @@
 ---
+import Answers from '../components/home/answers.astro';
 import AppPreview from '../components/home/app-preview.astro';
-import BankSearch from '../components/home/bank-search.astro';
 import Closing from '../components/home/closing.astro';
 import Halo from '../components/home/halo.astro';
 import Pricing from '../components/home/pricing.astro';
 import Questions from '../components/home/questions.astro';
-import RecentChanges from '../components/home/recent-changes.astro';
-import Tour from '../components/home/tour.astro';
-import TwoWays from '../components/home/two-ways.astro';
+import Sorting from '../components/home/sorting.astro';
+import Ways from '../components/home/ways.astro';
 import YourData from '../components/home/your-data.astro';
 import {SignUpButton} from '../components/open-app';
 import {homeFigures} from '../home-figures';
 import Page from '../layouts/page.astro';
 
 const IN_SHORT =
-  "Bring your bank accounts together in Wisp. Track spending, spot upcoming bills and see what's changed.";
-const {newest, line, ...tour} = homeFigures(new Date().toISOString().slice(0, 10));
+  'Wisp sorts your payments, compares this month with your usual and shows which bills are coming.';
+const {sorted, onStatement, ...answers} = homeFigures();
 ---
 
 <Page title='See where your money goes · Wisp' description={IN_SHORT} look='dark'>
@@ -37,11 +36,10 @@ const {newest, line, ...tour} = homeFigures(new Date().toISOString().slice(0, 10
       <AppPreview />
     </div>
   </section>
-  <TwoWays newest={newest} />
-  <Tour {...tour} />
-  <YourData line={line} />
-  <BankSearch />
-  <RecentChanges />
+  <Sorting sorted={sorted} />
+  <Answers {...answers} />
+  <Ways onStatement={onStatement} />
+  <YourData />
   <Pricing />
   <Questions />
   <Closing />
