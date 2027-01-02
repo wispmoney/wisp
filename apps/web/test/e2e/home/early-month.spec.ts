@@ -3,6 +3,7 @@ import type {Locator, Page, Route} from '@playwright/test';
 import {homeBankData, paid, shortHistoryHome} from '../../data/home-bank-data.data';
 import {expect, home, test} from '../../fixtures';
 import {fulfillError, holdRequests} from '../../utils/api-mocks';
+import {setAmountsHidden} from '../../utils/hidden-amounts';
 import {
   atLargeText,
   atUsualText,
@@ -179,7 +180,7 @@ test('without a clear place on the chart what a month usually comes to is only s
     await expect(usualByTheEnd).toBeHidden();
     await expect(chart).toHaveAccessibleDescription(`Usual for the whole period: ${USUALLY}`);
   });
-  await page.evaluate(() => localStorage.setItem('wisp-hide-amounts', 'on'));
+  await setAmountsHidden(page);
   await page.reload();
   await expect(chart).toBeVisible();
   await expect(usualByTheEnd).toHaveCount(0);
@@ -214,7 +215,7 @@ test('in the first week Home says how last month ended, for the chosen accounts,
   await expect(ended(page)).toHaveCount(0);
   await page.goBack();
   await expect(ended(page)).toBeFocused();
-  await page.evaluate(() => localStorage.setItem('wisp-hide-amounts', 'on'));
+  await setAmountsHidden(page);
   await page.reload();
   await expect(ended(page)).toHaveText('October ended at more than usual');
 });
