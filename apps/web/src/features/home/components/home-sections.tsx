@@ -241,16 +241,18 @@ export function HomeSections({
   const isRunningMonth = period.interval === 'month' && period.start === lastMonth?.running.start;
   const hasLastMonth =
     pace && isRunningMonth ? canCompareMonthBefore(pace, period, calendar) : undefined;
-  const [hadLastMonth] = useState(() => counts.hasLastMonth > 0);
-  const keepsLastMonth = hadLastMonth || hasLastMonth || counts.hasLastMonth > 0;
+  const runningMonth = Number(lastMonth?.running.start.replace(/-/g, ''));
+  const mayHaveLastMonth = accounts !== undefined || counts.noLastMonthIn !== runningMonth;
+  const [couldHaveLastMonth] = useState(mayHaveLastMonth);
+  const keepsLastMonth = couldHaveLastMonth || mayHaveLastMonth || hasLastMonth;
   useEffect(() => {
     if (hasData && hasNotes !== undefined && !isAsked)
       rememberSectionCounts({hasNotes: Number(hasNotes)});
   }, [hasData, hasNotes, isAsked]);
   useEffect(() => {
-    if (hasLastMonth !== undefined && !isAsked)
-      rememberSectionCounts({hasLastMonth: Number(hasLastMonth)});
-  }, [hasLastMonth, isAsked]);
+    if (hasLastMonth !== undefined && accounts === undefined)
+      rememberSectionCounts({noLastMonthIn: hasLastMonth ? 0 : runningMonth});
+  }, [hasLastMonth, accounts, runningMonth]);
   useEffect(() => {
     if (!isRead || !hasData) return;
     if (categoryCount !== undefined) rememberSectionCounts({[view.categories]: categoryCount});

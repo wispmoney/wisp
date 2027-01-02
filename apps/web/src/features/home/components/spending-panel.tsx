@@ -166,7 +166,10 @@ export function SpendingPanel({
                 fallbackCurrency={fallbackCurrency}
                 isRoomKnown={isRoomKnown || recalculating}
               />
-              <RememberedRoom as='lastMonthRoom' isRemembered={isRemembered}>
+              <RememberedRoom
+                as='lastMonthRoom'
+                isRemembered={isRemembered && search.accounts === undefined}
+              >
                 {lastMonth}
               </RememberedRoom>
             </>

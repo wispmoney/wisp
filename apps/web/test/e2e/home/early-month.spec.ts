@@ -12,6 +12,7 @@ import {
   layoutShifts,
   setTextSize,
 } from '../../utils/layout';
+import {movedPlaces, recordPlaces} from '../../utils/placed';
 import {recordQueries} from '../../utils/requests';
 import {chosenAddress, startMonthOn} from '../../utils/trends';
 
@@ -273,6 +274,74 @@ test('without two months before the last one, Home says nothing about how it end
   await expect(home(page).spending.getByText('October').filter({visible: true})).toHaveCount(0);
   await expect(ended(page)).toHaveCount(0);
   expect(asked).toEqual([]);
+});
+
+const PACE = '**/bank-transactions/spending-pace?**';
+
+async function openSlowly(page: Page, url: string) {
+  await recordPlaces(page, {grey: true});
+  const release = await holdRequests(page, PACE);
+  try {
+    await page.goto(url);
+    await expect.poll(() => release.held.length).toBeGreaterThan(0);
+    await expect(home(page).balance).toContainText('€24,3');
+    await expect(page.locator('main :is([data-bones], [data-opener-part])').nth(1)).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(ended(page)).toBeVisible();
+  await expectLoaded(page);
+  return movedPlaces(page);
+}
+
+test('after an account with too little history, the line about last month comes into room kept for it with another account chosen', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 900});
+  const data = homeOn(4);
+  const recent = {
+    ...data.accounts[0],
+    name: 'Savings',
+    balance: '10.00',
+    transactions: [
+      paid('2026-10-10', '-500.00', 'Example Store', 'SHOPPING'),
+      paid('2026-11-02', '-20.00', 'Example Store', 'SHOPPING'),
+    ],
+  };
+  const {bankAccounts} = await bankData({...data, accounts: [...data.accounts, recent]});
+  await page.clock.setFixedTime(noonOn(november(4)));
+  const [main, short] = bankAccounts.map(({id}) => `/?${chosenAddress([id])}`);
+  await page.goto(short);
+  await expect(home(page).figure).toHaveText('€20.00');
+  await expectLoaded(page);
+  await expect(ended(page)).toHaveCount(0);
+  expect(await openSlowly(page, main)).toEqual([]);
+});
+
+test('an account too new for the line about last month gets it the month after, in room kept for it', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 900});
+  const data = homeBankData({
+    through: '2026-12-04',
+    november: [
+      paid('2026-11-01', '-1200.00', 'Example Housing', 'HOUSING_AND_UTILITIES'),
+      paid('2026-12-01', '-1200.00', 'Example Housing', 'HOUSING_AND_UTILITIES'),
+    ],
+  });
+  data.accounts[0].transactions = data.accounts[0].transactions!.filter(
+    ({bookingDate}) => bookingDate! >= '2026-09-01',
+  );
+  await bankData(data);
+  await page.clock.setFixedTime(noonOn(november(4)));
+  await page.goto('/');
+  await expect(home(page).delta).toContainText('usual');
+  await expectLoaded(page);
+  await expect(ended(page)).toHaveCount(0);
+  await page.clock.setFixedTime(noonOn('2026-12-04'));
+  expect(await openSlowly(page, '/')).toEqual([]);
 });
 
 const OCTOBER = {
