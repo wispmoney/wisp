@@ -55,7 +55,7 @@ describe('Recurring detection snapshot', () => {
 		await bankingRepositories().transactionRows.update(id, values as QueryDeepPartialEntity<BankTransaction>);
 	}
 
-	it('reads and stores one coherent payment version while a sync adds a payment', async () => {
+	it('answers with a payment a sync adds after detection, and stores what detection read', async () => {
 		const name = 'Example Snapshot Race';
 		const owner = await createSyncedRecurringOwner(monthly('12', '-40.00', name).slice(0, 3));
 		const paid: string[] = [];
@@ -68,9 +68,12 @@ describe('Recurring detection snapshot', () => {
 		const during = await owner.named(name, '2026-08-20');
 
 		expect(paid).toHaveLength(1);
-		expect(during).toEqual([expect.objectContaining({transactionCount: 3})]);
+		expect(during).toEqual([expect.objectContaining({transactionCount: 4})]);
+		expect(await snapshots().findOneByOrFail({accountId: owner.id})).toMatchObject({
+			payload: {series: [{transactionIds: owner.ids}]},
+		});
 		const [after] = await owner.named(name, '2026-08-20');
-		expect(after.transactionCount).toBe(4);
+		expect([after]).toEqual(during);
 		expect(await owner.drill(after.key)).toEqual([...owner.ids, ...paid].sort());
 		await deleteStoredRow(paid[0]);
 		const [again] = await owner.named(name, '2026-08-20');
@@ -167,7 +170,7 @@ describe('Recurring detection snapshot', () => {
 	it.each([
 		{inputs: 'the same payments', later: [], count: 6},
 		{inputs: 'a payment added meanwhile', later: [bill('2026-10-16', '-9.00', 'Example Shared Bill')], count: 7},
-	])('detects once for overlapping reads, with $inputs', async ({later, count}) => {
+	])('stores one detection for overlapping reads, with $inputs', async ({later, count}) => {
 		const owner = await createSyncedRecurringOwner(monthly('15', '-9.00', 'Example Shared Bill'));
 		let versionReads = 0;
 		let allRead!: () => void;
@@ -189,7 +192,12 @@ describe('Recurring detection snapshot', () => {
 		});
 		const pending = [owner.expenses(), owner.expenses(), owner.expenses()];
 		try {
-			const first = await Promise.race(pending);
+			const {first, followers} = await Promise.race(
+				pending.map(async (read) => ({
+					first: await read,
+					followers: pending.filter((other) => other !== read),
+				})),
+			);
 			expect(first.series).toEqual([expect.objectContaining({transactionCount: 6})]);
 			const byLeader = await storedDetection(owner.id);
 			if (later.length > 0) await owner.pay(later);
@@ -200,7 +208,7 @@ describe('Recurring detection snapshot', () => {
 
 			releaseFollowers();
 
-			expect(await Promise.all(pending)).toEqual([first, first, first]);
+			expect(await Promise.all(followers)).toEqual([current, current]);
 			expect(await storedDetection(owner.id)).toBe(stored);
 			expect(await owner.expenses()).toEqual(current);
 			expect(await storedDetection(owner.id)).toBe(stored);

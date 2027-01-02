@@ -1,13 +1,13 @@
 # Recurring detection
 
-How `src/app/modules/banking/recurring/` decides which payments form a recurring payment, for anyone asking why some are or aren't listed. The code calls a recurring payment a series, its rhythm a cadence and a merchant a payee.
+How `src/app/modules/banking/recurring/` decides which payments form a recurring payment. The code calls a recurring payment a series, its rhythm a cadence and a merchant a payee.
 
 1. `src/app/modules/banking/recurring/recurring-series.service.ts` picks the payments that count.
 2. `src/app/modules/banking/recurring/recurring-payee-identity.ts` links the names of one merchant.
 3. `src/app/modules/banking/recurring/recurring-series-detection.ts` finds the series, their amounts and their dates. The limits named below are its constants; `CADENCE_RULES` has one row per rhythm.
 4. `src/app/modules/banking/recurring/recurring-continuation.ts` finds an older series that goes on under a new name.
 
-When the stored result is reused, and what a rule change must raise, is in "When the stored result is reused" below.
+What a rule change must raise is in "When the stored result is reused" below.
 
 ## Which payments count
 
@@ -149,6 +149,7 @@ Spending whose every payment is ordinary retail, such as weekly groceries, is fo
 
 - Recurring detection is stored per user (`recurring_snapshots`) and reused while the user's history version is unchanged. Statement triggers on `bank_transactions` (`src/app/core/database/migration-support/bank-history-change-function.ts`) add a change note per user and writing transaction; the version is the sum of the notes plus the user's bank account ids, which covers rows deleted with their account. Writers insert only their own note key, so they never wait for each other; folding notes keeps the version. A column detection starts reading must not be on that file's untracked list. Detection reads no `bank_accounts` or `bank_connections` column besides the ownership join and `isHidden`, marked per account in the version; another such filter needs a note. Of `merchants` it reads only `kind`; merchant identification notes a changed kind in the same transaction. `TRUNCATE` writes no note.
 - Any change to detection output or `toPayload` raises `RECURRING_DETECTION_RULES_VERSION`. Overlapping reads share one detection per history version until the last finishes; its leader computes and stores only after releasing its read connection.
+- A report detects first, then reads (`withLatestDetection`). A change in between is detected again inside it, never stored.
 - Lists mark recurring rows (`findRecurringAmong`) from the stored result, even outdated: detecting would delay the page.
 
 ## When the owner cancelled a bill

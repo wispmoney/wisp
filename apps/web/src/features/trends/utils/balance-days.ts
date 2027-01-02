@@ -40,7 +40,7 @@ function lastDrawnDay(
 export function balanceDays(
   known: KnownBalances,
   period: Pick<ShownPeriod, 'start' | 'end'>,
-  {compared, today}: {compared: number | null; today: string},
+  {comparedOn, today}: {comparedOn: (day: string) => number | null; today: string},
 ): Pick<ReadingDays, 'days' | 'counted'> {
   const {latest} = known;
   if (!latest) return {days: [], counted: null};
@@ -53,7 +53,7 @@ export function balanceDays(
       known: cents !== null,
       through: cents,
       only: null,
-      compared: cents === null ? null : compared,
+      compared: cents === null ? null : comparedOn(date),
       lacksRate: on?.lacksRate ?? false,
     };
   };

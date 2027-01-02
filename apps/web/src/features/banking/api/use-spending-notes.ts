@@ -5,6 +5,7 @@ import {useEffect, useMemo, useState} from 'react';
 import {TOGETHER_FOR_MS, useIsInTime} from '@/hooks/use-is-in-time';
 import {withoutAccountNumbers} from '@/utils/account-numbers';
 
+import {balanceStarts, startedIn} from '../utils/balance-starts';
 import {
   missingDataOf,
   reachableMissingDays,
@@ -172,6 +173,10 @@ export function useSpendingNotes({
     [covered, reachable, start, end],
   );
   const startedAccounts = useMemo(() => (covered ? startedInWindow(covered) : []), [covered]);
+  const startedBalances = useMemo(
+    () => balanceStarts(covered?.accounts ?? [], accounts),
+    [covered, accounts],
+  );
 
   const hasNotes =
     set.isDrawn && all.pace && set.all && set.coverage ? mayHaveNotes(set) : undefined;
@@ -191,6 +196,10 @@ export function useSpendingNotes({
     reachable,
     missingRooms,
     startedAccounts,
+    startedBalances,
+    startedLately: covered
+      ? startedIn(startedBalances, {start: covered.from, end: covered.to})
+      : [],
     accountNames: set.names,
     names: namesFrom(set.names),
   };

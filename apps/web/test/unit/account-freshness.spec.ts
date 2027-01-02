@@ -282,6 +282,7 @@ test('how far an account runs is known once an answer that lists it is in, and n
       coveredFrom: null,
       coveredThrough: null,
       ranges: [],
+      balance: null,
     })),
   });
   const read = (data: DataCoverage | undefined, fetchStatus: FetchStatus) => ({

@@ -25,6 +25,7 @@ import {
 import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
 import {mockBankProvider, openBankSession, synchronizeDue} from '../../utils/bank-provider';
 import {HOLDER, TO_OWN_ACCOUNT, bankRow} from '../../utils/bank-rows';
+import {bankingRepositories} from '../../utils/banking-repositories';
 import {importFile} from '../../utils/import-utils';
 import {createOwner} from '../../utils/owner';
 import {PACE, PERIOD_SPENDING, cents, euros, scopeTo} from '../../utils/report-utils';
@@ -297,6 +298,7 @@ describe('Spending pace and data coverage', () => {
 						coveredFrom: '2026-10-05',
 						coveredThrough: '2026-10-15',
 						ranges: [{from: '2026-10-05', to: '2026-10-15'}],
+						balance: null,
 					},
 					{
 						bankAccountId: skipped.id,
@@ -304,6 +306,7 @@ describe('Spending pace and data coverage', () => {
 						coveredFrom: '2026-10-01',
 						coveredThrough: '2026-10-10',
 						ranges: [{from: '2026-10-01', to: '2026-10-10'}],
+						balance: null,
 					},
 					{
 						bankAccountId: file,
@@ -311,6 +314,7 @@ describe('Spending pace and data coverage', () => {
 						coveredFrom: '2026-09-25',
 						coveredThrough: '2026-10-09',
 						ranges: [{from: '2026-09-25', to: '2026-10-09'}],
+						balance: null,
 					},
 				]),
 			});
@@ -338,6 +342,30 @@ describe('Spending pace and data coverage', () => {
 			expect(theirs.accounts).toHaveLength(1);
 		});
 
+		it('gives the day each balance starts, which a fetch of earlier days leaves alone, and whether the account held money before', async () => {
+			const {agent, bankData} = await syncedOwner(
+				{balance: '100.00', ...accountThrough('2026-10-17', [bankRow('2026-01-10', '-10.00')])},
+				{balance: '900.00', syncCoveredFrom: '2026-10-02', syncCoveredThrough: '2026-10-17'},
+				{balance: '300.00', ...accountThrough('2026-10-17', [bankRow('2026-10-05', '50.00')])},
+				{balance: '50.00', ...accountThrough('2026-10-17', [bankRow('2026-10-06', '50.00')])},
+				{balance: '0.00'},
+			);
+			const [oldest, added, withMoney, fromZero, empty] = bankData[0].bankAccounts.map(({id}) => id);
+			const addedAt = {createdAt: new Date('2026-10-09T10:00:00.000Z')};
+			await bankingRepositories().accountRows.update({id: In([added, withMoney, fromZero, empty])}, addedAt);
+
+			const {accounts} = await coverageOf(agent);
+			expect(new Map(accounts.map(({bankAccountId, balance}) => [bankAccountId, balance]))).toEqual(
+				new Map([
+					[oldest, {from: '2026-01-10', opensWithMoney: false}],
+					[added, {from: '2026-10-09', opensWithMoney: true}],
+					[withMoney, {from: '2026-10-05', opensWithMoney: true}],
+					[fromZero, {from: '2026-10-06', opensWithMoney: false}],
+					[empty, {from: '2026-10-09', opensWithMoney: false}],
+				]),
+			);
+		});
+
 		it('leaves out a removed import', async () => {
 			const {agent} = await createOwner();
 			const october = (await importFile(agent, statement(['2026-10-01', '2026-10-09'])))
@@ -354,6 +382,7 @@ describe('Spending pace and data coverage', () => {
 				coveredFrom: '2026-09-25',
 				coveredThrough: '2026-09-28',
 				ranges: [{from: '2026-09-25', to: '2026-09-28'}],
+				balance: null,
 			});
 		});
 

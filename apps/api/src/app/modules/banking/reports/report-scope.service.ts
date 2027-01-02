@@ -9,7 +9,7 @@ import {
 	type ReportScope,
 	type ReportScopeQuery,
 } from '@wisp/contracts';
-import {DataSource, EntityManager} from 'typeorm';
+import {EntityManager} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
 import {invalidRequest} from '@core/errors/wisp.error';
@@ -22,6 +22,7 @@ import {bankAccountNotFound, reportError} from '../errors/banking.error';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {CALENDAR_MONTHS, type Calendar, type PeriodGrid, calendarGrid, periodEndIn, periodGrid} from './calendar';
 import {type CoverageOwner, type CoveredDays, DataCoverageService} from './data-coverage.service';
+import type {OneReading} from './one-reading';
 import {
 	type AccountCoverage,
 	type ComparedStarts,
@@ -58,6 +59,8 @@ export function rangeRefusal(
 	const rule = `A report by ${interval} can cover at most ${MAX_RANGE_PERIODS[interval]} ${interval}s, counting partial ones.`;
 	return invalidRequest([{field: scopePeriod(scope) ? 'interval' : 'from', rule}]);
 }
+
+export type OwnerReport = ScopedReport & {shownAccounts: CoveredDays};
 
 export type PeriodKeys = keyof ReportPeriodQuery;
 
@@ -118,14 +121,12 @@ export function listedDays(
 
 @Injectable()
 export class ReportScopeService {
-	constructor(
-		private readonly dataSource: DataSource,
-		private readonly dataCoverageService: DataCoverageService,
-	) {}
+	constructor(private readonly dataCoverageService: DataCoverageService) {}
 
 	async askedPeriod(
 		owner: ReportOwner,
 		{scope, asOf, ...own}: PeriodScopable<ReportPeriodQuery & {asOf: string}, PeriodKeys>,
+		reading: OneReading,
 		futureRule = PERIOD_IN_FUTURE,
 	): Promise<AskedPeriod> {
 		const inScope = scopePeriod(scope);
@@ -134,8 +135,9 @@ export class ReportScopeService {
 		const start = grid.startOf(asked.period);
 		if (start > asOf) throw invalidRequest([{field: inScope ? 'scope.period' : 'period', rule: futureRule}]);
 		const period = {start, end: periodEndIn(grid, start)};
-		const report = await this.scoped(owner, scope, asOf);
-		const findStored = (periods: readonly DateRange[]) => this.findStoredPeriods(owner.id, report, periods);
+		const report = await this.scoped(owner, scope, asOf, reading);
+		const findStored = (periods: readonly DateRange[]) =>
+			this.findStoredPeriods(owner.id, report, periods, reading);
 		return {
 			interval: grid.interval,
 			...period,
@@ -148,24 +150,20 @@ export class ReportScopeService {
 		};
 	}
 
-	async allShown(
-		owner: CoverageOwner,
-		asOf: string,
-		manager: EntityManager = this.dataSource.manager,
-	): Promise<ScopedReport> {
-		return commonDayReport(await this.shownAccounts(owner, asOf, manager), asOf, CALENDAR_MONTHS);
+	async allShown(owner: CoverageOwner, asOf: string, manager: EntityManager): Promise<ScopedReport> {
+		return commonDayReport(coverageList(await this.dataCoverageService.findCovered(owner, asOf, manager)), asOf);
 	}
 
 	async scoped(
 		owner: ReportOwner,
 		scope: ReportScopeQuery | undefined,
 		asOf: string,
-		manager: EntityManager = this.dataSource.manager,
-	): Promise<ScopedReport> {
-		if (!scope) return this.allShown(owner, asOf, manager);
-		const shown = await this.shownAccounts(owner, asOf, manager);
+		manager: EntityManager,
+	): Promise<OwnerReport> {
+		const shownAccounts = await this.dataCoverageService.findCovered(owner, asOf, manager);
+		const shown = coverageList(shownAccounts);
 		const calendar = reportCalendar(owner, scope);
-		if (!scope.bankAccountIds) return commonDayReport(shown, asOf, calendar);
+		if (!scope?.bankAccountIds) return {...commonDayReport(shown, asOf, calendar), shownAccounts};
 
 		// PostgreSQL: writes a UUID in lower case.
 		const chosen = new Set(scope.bankAccountIds.map((id) => id.toLowerCase()));
@@ -175,24 +173,21 @@ export class ReportScopeService {
 			if (hidden < unknown.length) throw bankAccountNotFound();
 			throw reportError(400, 'hidden_account_in_report');
 		}
-		return commonDayReport(
-			shown.filter(({bankAccountId}) => chosen.has(bankAccountId)),
-			asOf,
-			calendar,
-		);
+		const accounts = shown.filter(({bankAccountId}) => chosen.has(bankAccountId));
+		return {...commonDayReport(accounts, asOf, calendar), shownAccounts};
 	}
 
-	async balances(owner: ReportOwner, scope: ReportScopeQuery | undefined, asOf: string): Promise<ScopedReport> {
+	async balances(
+		owner: ReportOwner,
+		scope: ReportScopeQuery | undefined,
+		asOf: string,
+		reading: OneReading,
+	): Promise<ScopedReport> {
 		const [named, ...others] = new Set(scope?.bankAccountIds?.map((id) => id.toLowerCase()));
-		if (!named || others.length > 0) return this.scoped(owner, scope, asOf);
-		const account = await this.dataCoverageService.findNamedAccount(owner, named, asOf);
+		if (!named || others.length > 0) return this.scoped(owner, scope, asOf, reading);
+		const account = await this.dataCoverageService.findNamedAccount(owner, named, asOf, reading);
 		if (!account) throw bankAccountNotFound();
 		return commonDayReport([account], asOf, reportCalendar(owner, scope));
-	}
-
-	private async shownAccounts(owner: CoverageOwner, asOf: string, manager: EntityManager) {
-		const {accounts} = await this.dataCoverageService.findCovered(owner, asOf, manager);
-		return coverageList(accounts);
 	}
 
 	findUsualPeriods(
@@ -200,10 +195,10 @@ export class ReportScopeService {
 		report: Report,
 		grid: PeriodGrid,
 		start: string,
-		manager?: EntityManager,
+		reading: OneReading,
 	): Promise<string[]> {
 		return usualPeriodStarts(report, grid, start, (periods) =>
-			this.findStoredPeriods(accountId, report, periods, manager),
+			this.findStoredPeriods(accountId, report, periods, reading),
 		);
 	}
 
@@ -212,10 +207,10 @@ export class ReportScopeService {
 		report: Report,
 		grid: PeriodGrid,
 		start: string,
-		manager: EntityManager,
+		reading: OneReading,
 	): Promise<ComparedStarts> {
 		return comparedPeriodStarts(report, grid, start, (periods) =>
-			this.findStoredPeriods(accountId, report, periods, manager),
+			this.findStoredPeriods(accountId, report, periods, reading),
 		);
 	}
 
@@ -223,10 +218,10 @@ export class ReportScopeService {
 		accountId: string,
 		report: Pick<Report, 'bankAccountIds'>,
 		periods: readonly DateRange[],
-		manager: EntityManager = this.dataSource.manager,
+		reading: OneReading,
 	): Promise<Set<string>> {
 		const {rows} = await rawQuery<{from: string}>(
-			manager,
+			reading,
 			`SELECT to_char(period."from", 'YYYY-MM-DD') AS "from" FROM unnest($3::date[], $4::date[]) period("from", "to")
 			WHERE EXISTS (
 				SELECT 1 FROM "bank_transactions" "transaction"
@@ -250,6 +245,6 @@ export class ReportScopeService {
 	}
 }
 
-function coverageList(accounts: CoveredDays['accounts']): AccountCoverage[] {
+function coverageList(accounts: CoveredDays): AccountCoverage[] {
 	return [...accounts].map(([bankAccountId, ranges]) => ({bankAccountId, ranges}));
 }
