@@ -246,6 +246,13 @@ export function firstSyncedDaySql(bankAccountId: string, after: string): string 
 	), 'YYYY-MM-DD')`;
 }
 
+export function lastSyncBroughtPaymentsSql(bankAccountId: string, coveredThrough: string): string {
+	return `${lastRunSql(bankAccountId, `(${coveredThrough} + 1)`)} = (
+		SELECT newest."bankSyncRunId" FROM "bank_account_balances" newest
+		WHERE newest."bankAccountId" = ${bankAccountId} ORDER BY newest."observedAt" DESC LIMIT 1
+	)`;
+}
+
 function broughtPaymentsSql(run: string, bankAccountId: string): string {
 	return `NOT (COALESCE(${run}."failures", '[]'::jsonb) @> jsonb_build_array(
 		jsonb_build_object('kind', 'transactions', 'bankAccountId', ${bankAccountId}::text)

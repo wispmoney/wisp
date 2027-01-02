@@ -14,7 +14,12 @@ import {countsOnlyBookedPayments} from '../banking.utils';
 import {formatUnits, toUnits} from '../connections/file-account-balance';
 import {FileAccountBalanceService} from '../connections/file-account-balance.service';
 import {ownedBankAccountSql} from '../owned-rows-sql';
-import {LastAccountSyncService, type SyncedPeriod, firstSyncedDaySql} from '../sync/last-account-sync.service';
+import {
+	LastAccountSyncService,
+	type SyncedPeriod,
+	firstSyncedDaySql,
+	lastSyncBroughtPaymentsSql,
+} from '../sync/last-account-sync.service';
 import {type RemovedBankPeriod, periodWithCurrent, readRemovedBankPeriods} from '../sync/removed-bank-periods';
 import {
 	type CoveredPeriod,
@@ -47,6 +52,7 @@ type ReportedAccount = Pick<
 	removedBankPeriods: RemovedBankPeriod[];
 	firstSynced: string | null;
 	readAt: string;
+	lastSyncBroughtPayments: boolean | null;
 };
 
 @Injectable()
@@ -69,7 +75,9 @@ export class BalanceStretchService {
 		const found: AccountStretch[] = [];
 		for (const account of accounts) {
 			const imported = statements.filter(({bankAccountId}) => bankAccountId === account.id);
-			if (!isLinked(account) && !hadBank(account) && imported.length === 0) continue;
+			const isOnItsOwn = imported.length === 0 && account.removedBankPeriods.length === 0;
+			if (isOnItsOwn && !isLinked(account) && !hadBank(account)) continue;
+			if (isOnItsOwn && (await this.countsBackFromShown(manager, owner.id, account))) continue;
 			const payments = await this.findPayments(manager, owner.id, account.id, pendingInFiles);
 			const history = await this.findHistory(manager, owner, account, payments, imported);
 			for (const {through, units, holdsPending} of accountStretches(history, payments)) {
@@ -96,6 +104,17 @@ export class BalanceStretchService {
 			found.set(account.id, periodsOnceRemoved(history, payments));
 		}
 		return found;
+	}
+
+	private async countsBackFromShown(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		account: ReportedAccount,
+	): Promise<boolean> {
+		const {id: bankAccountId, coveredFrom: day, currentBalanceType, lastSyncBroughtPayments} = account;
+		const holdsPending = !countsOnlyBookedPayments({balanceType: currentBalanceType ?? ''});
+		if (!isLinked(account) || !holdsPending || !lastSyncBroughtPayments || day === null) return false;
+		return (await this.lastAccountSync.findBefore(manager, {ownerId, bankAccountId, day})) === null;
 	}
 
 	private async findHistory(
@@ -207,6 +226,10 @@ export class BalanceStretchService {
 			.addSelect(`to_char(bank_account.syncCoveredThrough, 'YYYY-MM-DD')`, 'coveredThrough')
 			.addSelect('bank_account.removedBankPeriods', 'removedBankPeriods')
 			.addSelect(firstSyncedDaySql('bank_account."id"', `'-infinity'::date`), 'firstSynced')
+			.addSelect(
+				lastSyncBroughtPaymentsSql('bank_account."id"', 'bank_account."syncCoveredThrough"'),
+				'lastSyncBroughtPayments',
+			)
 			.addSelect(instantSql('clock_timestamp()'), 'readAt')
 			.where(ownedBankAccountSql(':ownerId', 'bank_account."id"'), {ownerId})
 			.andWhere(
