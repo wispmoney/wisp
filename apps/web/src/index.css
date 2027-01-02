@@ -378,7 +378,8 @@
     --step-past-window: calc(
       max(
           0px,
-          var(--step-pin) + var(--step-lead-height, 0px) + var(--step-foot-height, 0px) - var(--spacing-window)
+          var(--step-pin) + var(--step-lead-height, 0px) + var(--step-foot-height, 0px) -
+            var(--spacing-window)
         ) *
         1000
     );
@@ -1419,8 +1420,7 @@
 @utility sheet-height {
   margin-bottom: var(--drawer-keyboard-inset, 0px);
   --sheet-most: calc(
-    min(100%, 100dvh - var(--spacing-above-sheet)) -
-      var(--drawer-keyboard-inset, 0px)
+    min(100%, 100dvh - var(--spacing-above-sheet)) - var(--drawer-keyboard-inset, 0px)
   );
   max-height: var(--sheet-most);
   &:has([data-fills]) {

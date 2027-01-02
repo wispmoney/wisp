@@ -16,15 +16,7 @@ import {pageScroller} from '@/utils/page-scroller';
 
 import {AppNav} from './app-nav';
 import {AppStateLine} from './app-state-line';
-import {
-  BAR,
-  BAR_NAME,
-  BAR_STATE,
-  BAR_TOOLS,
-  MAIN,
-  SHELL,
-  STATE_STRIP,
-} from './shell-look';
+import {BAR, BAR_NAME, BAR_STATE, BAR_TOOLS, MAIN, SHELL, STATE_STRIP} from './shell-look';
 import {useIsDockless} from './use-is-dockless';
 import {useNavInPage} from './use-nav-in-page';
 
