@@ -409,7 +409,7 @@ function Marker({
             'absolute text-tick whitespace-nowrap text-ink-quiet tabular-nums',
             !isEndClear && 'invisible',
           )}
-          style={{left: endBox?.left ?? 0, top: endBox?.top}}
+          style={endBox ? {left: endBox.left, top: endBox.top} : {right: 0}}
         >
           {comparedEnd}
         </span>

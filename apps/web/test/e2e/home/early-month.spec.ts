@@ -270,7 +270,8 @@ test('without two months before the last one, Home says nothing about how it end
   await page.goto('/');
   await expect(home(page).delta).toContainText('than usual');
   await expectLoaded(page);
-  await expect(home(page).spending).not.toContainText('October');
+  await expect(home(page).spending.getByText('October').filter({visible: true})).toHaveCount(0);
+  await expect(ended(page)).toHaveCount(0);
   expect(asked).toEqual([]);
 });
 
