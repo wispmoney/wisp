@@ -236,6 +236,15 @@ describe('Balances from before a bank connection was renewed', () => {
 			expected: {...UNTIL_MARCH, ...DURING_THE_BREAK, '2020-09-06': '800.00'},
 		},
 		{
+			name: 'payments are missing, both balances are of the same unknown kind, and the last sync brought only one of a known kind',
+			syncs: [
+				{...MARCH, available: {amount: '500.00', type: 'XPCD'}},
+				{...SEPTEMBER, available: {amount: '800.00', type: 'XPCD'}},
+				{on: '2020-10-03', brings: 'only balances', available: '790.00'},
+			],
+			expected: {...UNTIL_MARCH, ...DURING_THE_BREAK, '2020-09-06': '800.00', '2020-09-10': '800.00'},
+		},
+		{
 			name: 'the last balance before it is in another currency',
 			syncs: [
 				{...MARCH, available: {amount: '500.00', currency: 'USD'}},

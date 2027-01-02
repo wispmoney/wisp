@@ -165,10 +165,10 @@ export class BalanceStretchService {
 			shownOn,
 		);
 		const isOlder = lastWithPayments !== null && broughtBy === 'a sync without payments';
-		const currentBalanceType = isOlder ? lastWithPayments.balanceType : account.currentBalanceType;
+		const ofLastFullSync = isOlder ? {...account, currentBalanceType: lastWithPayments.balanceType} : account;
 		const periods: OwnPeriod[] = [];
-		for (const period of await this.lastAccountSync.findPeriodsToKeep(manager, owner.id, account))
-			periods.push(await this.ownPeriod(manager, owner.id, {...account, currentBalanceType}, period, payments));
+		for (const period of await this.lastAccountSync.findPeriodsToKeep(manager, owner.id, ofLastFullSync))
+			periods.push(await this.ownPeriod(manager, owner.id, ofLastFullSync, period, payments));
 		const shownBefore = isOlder
 			? await this.ofBank(manager, owner.id, account.id, {
 					day: dateInTimeZone(
