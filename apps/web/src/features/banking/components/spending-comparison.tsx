@@ -213,7 +213,7 @@ export function Comparison({
   const joined = !isUnsettled && !saysOwnAccounts && newAccounts.length > 0 && (
     <span
       className={cn(
-        'basis-full',
+        'basis-full wrap-anywhere',
         choice &&
           newAccounts.length > 1 &&
           '[--hit-shift:var(--spacing-below-press)] [&_button]:z-1',
@@ -262,7 +262,7 @@ export function Comparison({
           {before} {other}
         </span>
       </span>{' '}
-      {after && <span>{after}</span>}
+      {after && <span className='wrap-anywhere'>{after}</span>}
       {isCompared && !isBalance && (isDrawn || !areAmountsHidden()) && (
         <span className='inline-flex items-baseline gap-1.5'>
           {isDrawn && (

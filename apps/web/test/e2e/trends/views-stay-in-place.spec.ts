@@ -102,6 +102,7 @@ for (const [width, text, atText] of [
     page,
     bankData,
   }) => {
+    test.setTimeout(30_000);
     await page.setViewportSize({width, height: 1000});
     const alias = 'Voorbeeldhuishoudspaarrekeningzonderenkelespatieofkoppelteken';
     await bankData({

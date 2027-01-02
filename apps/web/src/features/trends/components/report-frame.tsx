@@ -231,7 +231,7 @@ export function UnfinishedNote({
     <>
       <span>{text}</span>{' '}
       {missingDays.length + newAccounts.length > 0 && (
-        <span className='basis-full'>
+        <span className='basis-full wrap-anywhere'>
           <CoverNote {...{missingDays, newAccounts, names}} />
         </span>
       )}
