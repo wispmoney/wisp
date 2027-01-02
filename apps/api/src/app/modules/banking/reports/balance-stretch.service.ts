@@ -111,9 +111,9 @@ export class BalanceStretchService {
 		ownerId: Account['id'],
 		account: ReportedAccount,
 	): Promise<boolean> {
-		const {id: bankAccountId, coveredFrom: day, currentBalanceType, lastSyncBroughtPayments} = account;
-		const holdsPending = !countsOnlyBookedPayments({balanceType: currentBalanceType ?? ''});
-		if (!isLinked(account) || !holdsPending || !lastSyncBroughtPayments || day === null) return false;
+		const {id: bankAccountId, coveredFrom: day, lastSyncBroughtPayments} = account;
+		if (!isLinked(account) || !reportedHoldsPending(account) || !lastSyncBroughtPayments || day === null)
+			return false;
 		return (await this.lastAccountSync.findBefore(manager, {ownerId, bankAccountId, day})) === null;
 	}
 
@@ -247,11 +247,11 @@ export class BalanceStretchService {
 		owner: BalanceOwner,
 		account: ReportedAccount,
 	): Promise<CurrentBalance | null> {
-		const {currentBalanceAmount: amount, currentBalanceType, statedOn, removedBankPeriods: removed} = account;
+		const {currentBalanceAmount: amount, statedOn, removedBankPeriods: removed} = account;
 		if (amount === null) return null;
 		const reported = {day: reportedDay(account, owner), units: toUnits(amount)};
 		if (isLinked(account)) {
-			const holdsPending = !countsOnlyBookedPayments({balanceType: currentBalanceType ?? ''});
+			const holdsPending = reportedHoldsPending(account);
 			return this.ofBank(manager, owner.id, account.id, {...reported, holdsPending});
 		}
 		const ofFile = {...reported, source: 'file' as const, holdsPending: false};
@@ -330,6 +330,10 @@ export class BalanceStretchService {
 
 function isLinked({provider}: ReportedAccount): boolean {
 	return provider !== BANK_CONNECTION_PROVIDERS.FILE;
+}
+
+function reportedHoldsPending({currentBalanceType}: ReportedAccount): boolean {
+	return !countsOnlyBookedPayments({balanceType: currentBalanceType ?? ''});
 }
 
 function hadBank({removedBankPeriods, coveredFrom}: ReportedAccount): boolean {

@@ -39,18 +39,18 @@ Defined in `src/app/modules/banking/transactions/bank-transaction-filters.ts`; r
 - The month summary, the spending pace and a merchant's history read the covered days and the transactions in one `REPEATABLE READ` transaction. A bank or payment removed between two readings would leave a covered month without its rows, and it would be averaged as zero.
 - Stands out judges a recurring series on the owner's whole history, as Upcoming shows it.
 - A recurring payment is called new only when its account's coverage reaches back far enough to show that no earlier payment is missing (`findNew`).
-- The balance trend rebuilds each account's balance at a period's end from its reported balance, or before a gap from an older stated one ("Balances over time"), minus the rows booked after that day that it holds ("What a removed bank leaves"). From the reported day on, the balance is the reported one. The reported and added days are in the owner's time zone; an imported balance keeps the day it stores. An account counts from its first booked transaction, or from when it was added if earlier, and before that its balance is null; before its first day the same subtraction gives what it held when its history starts. Foreign balances use the newest stored rate on or before the period's end, and a total is null when an account with history by then cannot be converted or has no known balance, so neither reads as a drop. A hidden account counts in no total; a period by which only hidden accounts have history has a null total.
+- The balance trend rebuilds each account's balance at a period's end from its reported balance, or before a gap from an older stated one ("Balances over time"), minus the rows booked after that day that it holds ("What a removed bank leaves"). From the reported day on, the balance is the reported one. The reported and added days are in the owner's time zone; an imported balance keeps the day it stores. An account counts from its first booked transaction, or from when it was added if earlier, and before that its balance is null; before its first day the same subtraction gives what it held when its history starts. Foreign balances use the newest stored rate on or before the period's end, and a total is null when an account with history by then cannot be converted or has no known balance, so neither reads as a drop. A hidden account counts in no total; with only hidden history, the total is null.
 
 ## Balances over time
 
 An account's balance on an earlier day is its newest minus everything booked since, until an older balance decides. `accountStretches` in `src/app/modules/banking/reports/removed-bank-balances.ts` finds the days each balance decides:
 
-- An account with a bank, linked or removed, follows "What a removed bank leaves". A linked bank is counted as if it were removed now, so a removal changes no earlier balance while the bank's own balance is the newest.
+- An account with a bank, linked or removed, follows "What a removed bank leaves". A linked bank counts as if removed now: a removal changes no earlier balance while the bank's is the newest. One unbroken sync counts straight back from the newest balance instead (`countsBackFromShown`); both must agree.
 - An account that only files filled follows the rest of this section (`countBackOverCoveredDays` in `src/app/modules/banking/reports/balances-across-gaps.ts`).
 
 One statement ends on 31 December at €900. The next runs from 1 March at €2,400 to 31 October at €2,500.
 
-- Back from €2,500, Wisp reaches €2,400 on 1 March. The first statement says €900, so January and February have no balance.
+- Back from €2,500, Wisp reaches €2,400 on 1 March, not €900: January and February have none.
 - Days up to 31 December count from the €900.
 
 - Covered days are booking days: a statement's run from its opening day or first payment to its closing day. Without a closing balance a statement covers none. Statements sharing a day are one stretch.
