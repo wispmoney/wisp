@@ -1,7 +1,9 @@
-import {Body, Controller, Get, Put} from '@nestjs/common';
+import {Body, Controller, Get, HttpCode, Put} from '@nestjs/common';
 import {
+	type CurrencyNoteCloseRequest,
 	type ReportingCurrency,
 	type ReportingCurrencyUpdateRequest,
+	currencyNoteCloseRequestSchema,
 	reportingCurrencyUpdateRequestSchema,
 } from '@wisp/contracts';
 
@@ -26,5 +28,14 @@ export class ReportingCurrencyController {
 		@Body(new ZodValidationPipe(reportingCurrencyUpdateRequestSchema)) body: ReportingCurrencyUpdateRequest,
 	): Promise<ReportingCurrency> {
 		return this.reportingCurrencyService.choose(account.id, body.currency);
+	}
+
+	@Put('closed-note')
+	@HttpCode(204)
+	closeNote(
+		@CurrentAccount() account: Account,
+		@Body(new ZodValidationPipe(currencyNoteCloseRequestSchema)) body: CurrencyNoteCloseRequest,
+	): Promise<void> {
+		return this.reportingCurrencyService.closeNote(account.id, body.currency);
 	}
 }

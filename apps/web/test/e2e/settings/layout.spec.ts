@@ -50,6 +50,7 @@ const CURRENCY: ReportingCurrency = {
   connectedCurrencies: ['EUR', 'GBP'],
   options: ['EUR', 'GBP', 'USD', 'CHF', 'JPY'],
   recalculating: false,
+  noteClosedFor: null,
 };
 
 const UNCATEGORIZED = 'UNCATEGORIZED';

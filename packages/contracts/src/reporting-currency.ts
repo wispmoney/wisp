@@ -45,6 +45,11 @@ export type ReportingCurrency = {
 	 * its response carries `baseCurrency: null`; amounts in each account's own currency stay as they are.
 	 */
 	recalculating: boolean;
+	/**
+	 * The currency the owner closed the note "Totals are in …" for, on any device; choosing a currency closes it too.
+	 * The note stays away while this is `currency`. Null again once the currency changes by itself.
+	 */
+	noteClosedFor: string | null;
 };
 
 /** `PUT /reporting-currency`. */
@@ -53,11 +58,23 @@ export type ReportingCurrencyUpdateRequest = {
 	currency: string;
 };
 
+/** `PUT /reporting-currency/closed-note`, answered with a 204. */
+export type CurrencyNoteCloseRequest = {
+	/** The currency the closed note named. When it is no longer the owner's, nothing changes. */
+	currency: string;
+};
+
 const CURRENCY_CODE_RULE = 'Must be a three-letter currency code.';
 
+const currencyCode = () => z.string({error: CURRENCY_CODE_RULE}).regex(/^[A-Z]{3}$/, CURRENCY_CODE_RULE);
+
 export const reportingCurrencyUpdateRequestSchema = z.object({
-	currency: z.string({error: CURRENCY_CODE_RULE}).regex(/^[A-Z]{3}$/, CURRENCY_CODE_RULE),
+	currency: currencyCode(),
 }) satisfies z.ZodType<ReportingCurrencyUpdateRequest>;
+
+export const currencyNoteCloseRequestSchema = z.object({
+	currency: currencyCode(),
+}) satisfies z.ZodType<CurrencyNoteCloseRequest>;
 
 /** Why choosing a main currency answered 400: Wisp has no exchange rates for it. */
 export type ReportingCurrencyErrorCode = 'currency_unsupported';

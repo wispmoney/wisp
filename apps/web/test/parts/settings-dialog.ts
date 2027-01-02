@@ -19,6 +19,7 @@ export function settingsDialog(page: Page) {
     form: (title: string) => page.getByRole('dialog', {name: title, exact: true}),
     closeForm: page.getByRole('dialog').getByRole('button', {name: 'Close', exact: true}).first(),
     logOutButton,
+    mainCurrency: root.getByRole('button', {name: /^Main currency /}),
     exportState: exported.getByRole('status'),
     exportWords: (words: string | RegExp) => exported.getByText(words).filter({visible: true}),
     async open() {
