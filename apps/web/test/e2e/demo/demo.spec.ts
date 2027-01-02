@@ -192,7 +192,7 @@ test('a start whose answer is lost on the way opens the demo it made, and never 
 
   await page.reload();
   await expect(page).toHaveURL('/');
-  await expect(signUpFree(page).first()).toHaveAttribute('href', `/signup?${SOURCE}`);
+  await expect(demoStrip(page).getByRole('link')).toHaveAttribute('href', `/signup?${SOURCE}`);
 
   await page.context().clearCookies();
   await pressTryTheDemo(page, `/demo?${SOURCE}`);
@@ -230,7 +230,7 @@ test('while nobody knows whether a start arrived, no tab shows or changes the ol
   await expectSaidOnce(page, failureAtButton(page, START_FAILED));
   await startButton(page).click();
   await expect(page).toHaveURL('/');
-  await expect(signUpFree(page).first()).toHaveAttribute('href', `/signup?${SOURCE}`);
+  await expect(demoStrip(page).getByRole('link')).toHaveAttribute('href', `/signup?${SOURCE}`);
 });
 
 test('leaving the demo logs it out, forgets it in this browser and opens the site', async ({
