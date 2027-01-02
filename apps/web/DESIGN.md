@@ -113,7 +113,7 @@ A transaction looks the same everywhere: round mark, name, one quiet second line
 ## Charts
 
 - A solid line is what happened, a dashed one the comparison named beside it, hatching, from the last known day to the next, is missing data. These never swap meaning. A balance carried past its last day with data is fainter.
-- A running period's line chart covers the whole period. The solid line ends at the last day counted, on the first day as one dot. On Spending the dashed one runs to the period's last day, and what the whole period usually comes to stands at its end, clear of every line and date, and gives way to a day read there. Days to come are only room: they can't be read.
+- A running period's line chart covers the whole period. The solid line ends at the last day counted, on the first day as one dot. On Spending the dashed one runs to the period's last day, and what the whole period usually comes to ("€1,993 by 30 Nov") stands at its end, clear of every line and date, and gives way to a day read there. Days to come are only room: they can't be read.
 - Pointing, dragging, arrow keys, Home and End read a chart. A press keeps the day. Leaving returns the pressed or latest day. The reading's figures, headline amounts included, follow the mouse; sections with own headings await a press. The page scrolls under the finger.
 - Every chart has a table with the same figures and links, opened on its heading's line, else below.
 - The link under a chart reads "On 27 Dec: €12.40"; an empty day says so, without a link. A bar's link names what it opens ("Open December"), with accounts and comparison.

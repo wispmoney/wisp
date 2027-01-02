@@ -57,7 +57,7 @@ test('shows the month, what stands out, what is coming up and the latest transac
   await page.goto('/');
 
   await expect(home(page).figure).toHaveText('€1,700.50');
-  await expect(home(page).delta).toHaveText('€294.33 more than usual Usual €1,406.17');
+  await expect(home(page).delta).toHaveText('€294.33 more than usual Usual by 5 Nov €1,406.17');
   await expect(home(page).balance).toContainText('Total balance€24,300.00Updated 5 Nov');
   const standsOut = home(page).section('Stands out this month');
   await expect(standsOut.getByRole('listitem')).toHaveText([

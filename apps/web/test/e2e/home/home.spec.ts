@@ -49,7 +49,7 @@ test.describe('Home', () => {
     await expect(home(page).periodButton).toHaveText('October 2026');
     await expect(home(page).countedDays).toHaveText('1 – 2 Oct');
     await expect(home(page).figure).toHaveText('€965.00');
-    await expect(home(page).delta).toHaveText('€15.00 more than usual Usual €950.00');
+    await expect(home(page).delta).toHaveText('€15.00 more than usual Usual by 2 Oct €950.00');
     await expect(home(page).balance).toContainText('Total balance€7,584.60Updated 2 Oct');
 
     await expectAccessible(page);

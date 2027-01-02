@@ -16,7 +16,7 @@ for (const {interval, period, last, known, read, balanceRead, usual} of [
     known: '3',
     read: 2 / 6,
     balanceRead: 2 / 6,
-    usual: [/^Usually €[\d,]+ by 8 Nov$/],
+    usual: [/^€[\d,]+ by 8 Nov$/],
   },
   {
     interval: 'quarter',
@@ -25,7 +25,7 @@ for (const {interval, period, last, known, read, balanceRead, usual} of [
     known: '35',
     read: 34 / 91,
     balanceRead: 34 / 91,
-    usual: [/^Usually €[\d,]+ by 31 Dec$/],
+    usual: [/^€[\d,]+ by 31 Dec$/],
   },
   {
     interval: 'year',

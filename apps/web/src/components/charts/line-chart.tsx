@@ -31,6 +31,8 @@ export type LinePoint = LabelledPoint & {
   isAhead?: boolean;
 };
 
+export type ComparedEnd = {shown: string; spoken: string};
+
 type LineChartProps = ReadingAreaProps & {
   points: LinePoint[];
   pointed: number | null;
@@ -39,7 +41,7 @@ type LineChartProps = ReadingAreaProps & {
   zero?: ZeroLine;
   running?: boolean;
   pageStep?: number;
-  comparedEnd?: string;
+  comparedEnd?: ComparedEnd;
 };
 
 const valuesOf = (points: LinePoint[]) =>
@@ -247,7 +249,7 @@ export function LineChart({
           count={readable}
           pageStep={pageStep}
           indexAt={indexAt}
-          description={comparedEnd}
+          description={comparedEnd?.spoken}
           {...reading}
         >
           {plot}
@@ -260,7 +262,7 @@ export function LineChart({
             base={base}
             rest={newest}
             ticks={ticks}
-            comparedEnd={comparedEnd}
+            comparedEnd={comparedEnd?.shown}
             unfinished={marked === unfinished?.index}
             lines={[
               ...known.map((run) => pointsOf(run, ({value}) => value!)),

@@ -6,7 +6,7 @@ import {MoneyWords} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
 import {WordBone} from '@/components/core/line-bone';
 import {cn} from '@/utils/cn';
-import {longDayLabel} from '@/utils/day-labels';
+import {dayLabel, longDayLabel} from '@/utils/day-labels';
 import {areAmountsHidden, unlessHidden} from '@/utils/hidden-amounts';
 import {centsMoney} from '@/utils/money';
 
@@ -31,6 +31,8 @@ type Names = (id: string) => string;
 
 export const DELTA =
   '-mt-1 flex min-h-control flex-wrap content-start items-baseline justify-between gap-x-4 pt-line-in-control font-text text-delta text-ink-quiet tabular-nums wide:-mt-2 wide:justify-start';
+
+const LONGEST_DAY_LABEL = '28 Nov';
 
 type DeltaRoomProps = {
   today: string;
@@ -95,6 +97,13 @@ export function DeltaRoom({
       against: ofPeriod,
     })),
     ...[upTo(ROOM_CENTS), tooLittle].map((one) => ({...one, against: ofRange})),
+    ...(value === 'usual' && !isBalance
+      ? [upTo(ROOM_CENTS), ...counted].map((one) => ({
+          ...one,
+          against: ofPeriod,
+          usualBy: LONGEST_DAY_LABEL,
+        }))
+      : []),
   ];
   return (
     <HoldRoom
@@ -125,9 +134,10 @@ type SpendingDeltaProps = DeltaRoomProps & {
   pace: ScopedSpendingPace | undefined;
   reading: SpendingDays | undefined;
   day: ReadingDay | undefined;
+  isRunning: boolean;
 };
 
-export function SpendingDelta({pace, reading, day, ...room}: SpendingDeltaProps) {
+export function SpendingDelta({pace, reading, day, isRunning, ...room}: SpendingDeltaProps) {
   const {against, names} = room;
   const words = () => {
     if (!pace || !reading) return <DeltaBone />;
@@ -147,6 +157,7 @@ export function SpendingDelta({pace, reading, day, ...room}: SpendingDeltaProps)
         isDrawn
         names={names}
         against={against}
+        usualBy={isRunning && against.value === 'usual' ? dayLabel(day.date) : undefined}
         wholePeriod={(comparedPace(pace, 'usual') ?? comparedPace(pace, against.value))?.whole}
       />
     );
@@ -193,6 +204,7 @@ export function Comparison({
   currency,
   names,
   against: {name, title, choice, roundsSmallChanges = false},
+  usualBy,
   wholePeriod,
   isDrawn = false,
   moreIsGood = false,
@@ -202,12 +214,14 @@ export function Comparison({
   currency: string | null;
   names: Names;
   against: Against;
+  usualBy?: string;
   wholePeriod?: number;
   isDrawn?: boolean;
   moreIsGood?: boolean;
   isBalance?: boolean;
 }) {
   const other = choice ?? name;
+  const heading = usualBy ? `${title} by ${usualBy}` : title;
   const isUnsettled =
     uncompared === 'waiting' || uncompared === 'failed' || uncompared === 'only-the-total';
   const saysOwnAccounts = typeof uncompared === 'object' && 'missingDays' in uncompared;
@@ -262,13 +276,18 @@ export function Comparison({
       </span>{' '}
       {after && <span>{after}</span>}
       {isCompared && !isBalance && (isDrawn || !areAmountsHidden()) && (
-        <span className='inline-flex items-baseline gap-1.5'>
+        <span
+          className={cn(
+            'inline-flex items-baseline gap-1.5',
+            usualBy && 'basis-full @usual-beside:basis-auto',
+          )}
+        >
           {isDrawn && (
             <i aria-hidden className='w-4.25 self-center border-t-2 border-dashed border-usual' />
           )}
           <span>
             <MoneyWords size='delta'>
-              {unlessHidden(`${title} ${centsMoney(compared, currency)}`, title)}
+              {unlessHidden(`${heading} ${centsMoney(compared, currency)}`, heading)}
             </MoneyWords>
           </span>
         </span>

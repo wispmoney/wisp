@@ -1,7 +1,7 @@
 import {ChevronRight} from 'lucide-react';
 import {useMemo, useState} from 'react';
 
-import {LineChart} from '@/components/charts/line-chart';
+import {type ComparedEnd, LineChart} from '@/components/charts/line-chart';
 import {ChartRoom} from '@/components/charts/plot-frame';
 import type {ZeroLine} from '@/components/charts/value-scale';
 import {Button, TextLink} from '@/components/core/button';
@@ -29,7 +29,7 @@ export type LineWords = LineRoom & {
   chart: string;
   spoken: (amount: string) => string;
   compared: string;
-  comparedEnd?: string;
+  comparedEnd?: ComparedEnd;
   only?: (day: ReadingDay) => string;
   nothing?: (day: string) => string;
   row?: (day: ReadingDay) => string;

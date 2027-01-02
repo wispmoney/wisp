@@ -132,14 +132,14 @@ test('pressing the chart or moving along it with the keys reads a day and the us
   await page.clock.setFixedTime(NOV_12);
   await page.goto('/');
   const {chart, delta, figure, reset, dayPin} = home(page);
-  await expect(delta).toHaveText('€81.33 less than usual Usual €1,531.33');
+  await expect(delta).toHaveText('€81.33 less than usual Usual by 12 Nov €1,531.33');
   const {x, y, width, height} = await boxOf(chart);
   const press = (day: number) => page.mouse.click(x + (width * (day - 1)) / 29, y + height / 2);
 
   for (const [day, spent, compared] of [
-    [3, '€1,400.00', '€38.67 more than usual Usual €1,361.33'],
-    [2, '€300.00', '€933.00 less than usual Usual €1,233.00'],
-    [6, '€1,400.00', '€25.83 more than usual Usual €1,374.17'],
+    [3, '€1,400.00', '€38.67 more than usual Usual by 3 Nov €1,361.33'],
+    [2, '€300.00', '€933.00 less than usual Usual by 2 Nov €1,233.00'],
+    [6, '€1,400.00', '€25.83 more than usual Usual by 6 Nov €1,374.17'],
   ] as const) {
     await press(day);
     await expect(dayPin).toHaveText(`${day} Nov`);
@@ -157,7 +157,7 @@ test('pressing the chart or moving along it with the keys reads a day and the us
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   await expect(chart).toHaveAttribute('aria-valuenow', '10');
-  await expect(delta).toHaveText('€71.17 less than usual Usual €1,521.17');
+  await expect(delta).toHaveText('€71.17 less than usual Usual by 10 Nov €1,521.17');
   await page.keyboard.press('Home');
   await expect(chart).toHaveAttribute('aria-valuenow', '1');
   await page.keyboard.press('End');

@@ -61,10 +61,10 @@ export function SpendingReading({
   const rooms = unscoped ? [...room, unscoped] : room;
   const currency = pace?.baseCurrency ?? null;
   const ofWholePeriod = reading && comingDays(reading).pop()?.compared;
-  const comparedEnd =
+  const byTheEnd =
     against.value === 'usual' && ofWholePeriod != null
       ? unlessHidden(
-          `Usually ${formatWholeMoney(ofWholePeriod / 100, currency)} by ${dayLabel(frame.period.end)}`,
+          `${formatWholeMoney(ofWholePeriod / 100, currency)} by ${dayLabel(frame.period.end)}`,
           undefined,
         )
       : undefined;
@@ -82,7 +82,9 @@ export function SpendingReading({
         figure: (day) => `Spending up to and including ${day}`,
         spoken: (amount) => `${amount} spent`,
         compared: against.name,
-        comparedEnd,
+        comparedEnd: byTheEnd
+          ? {shown: byTheEnd, spoken: `Usual for the whole period: ${byTheEnd}`}
+          : undefined,
         nothing: (day) => `Nothing spent on ${day}`,
         ...lineRoom,
         table: {
@@ -108,6 +110,7 @@ export function SpendingReading({
               day,
               names,
               against,
+              isRunning: Boolean(frame.period.isRunning),
             }}
             currency={currency ?? frame.fallbackCurrency}
           />,

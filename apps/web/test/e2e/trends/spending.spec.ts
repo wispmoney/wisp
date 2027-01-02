@@ -46,7 +46,12 @@ test('stepping back month by month puts each month in the address with its spend
   await openTrends(page, bankData, cashFlowBankData(), '/trends');
 
   await expect(showTab(page, 'Spending')).toHaveAttribute('aria-selected', 'true');
-  await expectSpent(page, 'Spent so far, to 5 Nov', '€1,200.00', 'Same as usual Usual €1,200.00');
+  await expectSpent(
+    page,
+    'Spent so far, to 5 Nov',
+    '€1,200.00',
+    'Same as usual Usual by 5 Nov €1,200.00',
+  );
   await expect(page.getByRole('button', {name: 'Next month'})).toBeDisabled();
 
   const previous = page.getByRole('button', {name: 'Previous month'});

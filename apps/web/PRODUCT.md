@@ -67,7 +67,7 @@ A link from a figure takes the chosen period along, so that both agree; the navi
 ## Rules for figures
 
 - A running period and a picked day are compared with the same days of earlier periods. A finished period is compared with whole periods. Usual is never pro-rated. An incomplete period is marked "so far", and averages use complete periods only.
-- A running period's chart shows the whole period from its first day, with the usual for the days to come: what earlier periods came to, never a prediction.
+- A running period's chart shows the whole period from its first day, with the usual for the days to come: what earlier periods came to, never a prediction. Above it, the usual names the day read ("Usual by 4 Nov"); a finished period's has no date.
 - Totals stop at the common covered day, and the screen says which day. Missing days are marked on the chart and named beside the total; the total counts both sides of them, and the comparison is hidden.
 - With too little history, spending has no comparison. A new account counts from its first day and is named in the comparison.
 - Words before percentages: "€40 more than usual"; without room "€40 more", never a bare "+€40".

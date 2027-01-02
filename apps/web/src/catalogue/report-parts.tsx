@@ -4,7 +4,7 @@ import {type ComponentProps, useState} from 'react';
 
 import {LoadingBars} from '@/components/charts/bars-frame';
 import {ChartStage} from '@/components/charts/chart-stage';
-import {LineChart, type LinePoint} from '@/components/charts/line-chart';
+import {type ComparedEnd, LineChart, type LinePoint} from '@/components/charts/line-chart';
 import type {Known, PeriodBar} from '@/components/charts/period-bar';
 import {PeriodBars} from '@/components/charts/period-bars';
 import {Button} from '@/components/core/button';
@@ -57,6 +57,11 @@ const wave = (count: number, middle: number, swing: number) =>
     Math.round(middle + swing * Math.sin(index / 3) + (swing / 4) * Math.cos(index * 1.7)),
   );
 
+const byTheEnd = (shown: string): ComparedEnd => ({
+  shown,
+  spoken: `Usual for the whole period: ${shown}`,
+});
+
 const withRoom = (values: readonly number[], compared: (index: number) => number | null) =>
   daysOf(
     Array.from({length: 31}, (_, index) => values[index] ?? null),
@@ -80,7 +85,7 @@ const LINES: {
   at?: number;
   zero?: 'when-near';
   running?: boolean;
-  comparedEnd?: string;
+  comparedEnd?: ComparedEnd;
 }[] = [
   {
     state: 'Missing days, not compared',
@@ -120,12 +125,12 @@ const LINES: {
   {
     state: 'The first day of a month, compared to its end',
     points: withRoom([95_000], (index) => 96_000 + index * 5_000),
-    comparedEnd: 'Usually €2,460 by 31 Oct',
+    comparedEnd: byTheEnd('€2,460 by 31 Oct'),
   },
   {
     state: 'Early in a month, compared to its end',
     points: withRoom(SPENT.slice(0, 6), (index) => 96_000 + index * 5_000),
-    comparedEnd: 'Usually €2,460 by 31 Oct',
+    comparedEnd: byTheEnd('€2,460 by 31 Oct'),
   },
   {
     state: 'Early in a month, not compared',
@@ -137,7 +142,7 @@ const LINES: {
       wave(24, 900_000_000, 90_000_000),
       (index) => 300_000_000 + index * 23_000_000,
     ),
-    comparedEnd: 'Usually €9,900,000 by 31 Oct',
+    comparedEnd: byTheEnd('€9,900,000 by 31 Oct'),
   },
   {
     state: 'A year of days',
@@ -156,7 +161,7 @@ function LineSpecimen({
   at?: number;
   zero?: 'when-near';
   running?: boolean;
-  comparedEnd?: string;
+  comparedEnd?: ComparedEnd;
 }) {
   const [read, setRead] = useState<number | null>(null);
   const [pointed, setPointed] = useState<number | null>(null);

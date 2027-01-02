@@ -31,7 +31,7 @@ const homeOn = (day: number) =>
     ],
   });
 
-const USUALLY = 'Usually €1,993 by 30 Nov';
+const USUALLY = '€1,993 by 30 Nov';
 
 const endOfLine = (line: Locator) =>
   line.evaluate((path: SVGPathElement) => {
@@ -91,7 +91,7 @@ for (const {day, spent} of [
     expect(await endOfLine(home(page).spendingLines)).toBeCloseTo((day - 1) / 29, 2);
     await expect(usualByTheEnd).toHaveText(USUALLY);
     await expect(usualByTheEnd).toBeVisible();
-    await expect(chart).toHaveAccessibleDescription(USUALLY);
+    await expect(chart).toHaveAccessibleDescription(`Usual for the whole period: ${USUALLY}`);
     expect(await touchedByLabel(chart)).toEqual([]);
 
     await expect(chart).toHaveAttribute('aria-valuemax', String(day));
@@ -114,7 +114,7 @@ test('on the last day of a month both lines end with the month, and the usual by
   await page.goto('/');
   const {chart, delta, usualLine, usualByTheEnd} = home(page);
   await expect(chart).toHaveAttribute('aria-valuemax', '30');
-  await expect(delta).toHaveText('€92.58 less than usual Usual €1,992.58');
+  await expect(delta).toHaveText('€92.58 less than usual Usual by 30 Nov €1,992.58');
   expect(await endOfLine(usualLine)).toBeCloseTo(1, 2);
   await expect(usualByTheEnd).toHaveCount(0);
 });
@@ -282,3 +282,42 @@ for (const {width, text} of [
       await expect(spending.getByText(said)).toBeVisible();
       expect(layoutShifts(before.y, (await boxOf(section('By category'))).y)).toEqual([]);
     });
+
+for (const {width, at, text} of [
+  {width: 320, at: atUsualText, text: 'usual'},
+  {width: 320, at: atLargeText, text: '150%'},
+  {width: 390, at: atUsualText, text: 'usual'},
+  {width: 1000, at: atLargeText, text: '150%'},
+])
+  test(`at ${width}px and ${text} text the usual by the day read stands whole in one place while days are read, also with a large amount`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    const data = homeOn(15);
+    for (const row of data.accounts[0].transactions!)
+      row.amount = (Number(row.amount) * 100).toFixed(2);
+    await bankData(data);
+    await page.clock.setFixedTime(noonOn(november(15)));
+    await page.goto('/');
+    const {chart, delta} = home(page);
+    await expect(delta).toContainText(/Usual by 15 Nov €1\d\d,\d{3}\.\d\d$/);
+    await expectLoaded(page);
+    await at(page, async () => {
+      const key = delta.getByText(/^Usual by /);
+      const places = async () => {
+        const [line, words, plot] = await Promise.all([delta, key, chart].map(boxOf));
+        expect(words.x + words.width).toBeLessThanOrEqual(line.x + line.width + 1);
+        return [words.y, plot.y];
+      };
+      await chart.focus();
+      const before = await places();
+      const {height} = await boxOf(key);
+      for (let day = 14; day > 0; day--) {
+        await page.keyboard.press('ArrowLeft');
+        await expect(key).toHaveText(new RegExp(`^Usual by ${day} Nov €`));
+        expect(layoutShifts(before, await places()), `${day} Nov`).toEqual([]);
+        expect((await boxOf(key)).height).toBeCloseTo(height, 0);
+      }
+    });
+  });
