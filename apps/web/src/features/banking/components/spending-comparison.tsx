@@ -6,11 +6,11 @@ import {MoneyWords} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
 import {WordBone} from '@/components/core/line-bone';
 import {cn} from '@/utils/cn';
-import {dayLabel, longDayLabel} from '@/utils/day-labels';
+import {longDayLabel} from '@/utils/day-labels';
 import {areAmountsHidden, unlessHidden} from '@/utils/hidden-amounts';
 import {centsMoney} from '@/utils/money';
 
-import type {Against} from '../utils/against';
+import {type Against, usualByOf} from '../utils/against';
 import {differenceWords} from '../utils/difference-words';
 import type {ReadingDay} from '../utils/reading-days';
 import {type MissingRuns, joinedInside, missingOn} from '../utils/scope-notes';
@@ -157,7 +157,7 @@ export function SpendingDelta({pace, reading, day, isRunning, ...room}: Spending
         isDrawn
         names={names}
         against={against}
-        usualBy={isRunning && against.value === 'usual' ? dayLabel(day.date) : undefined}
+        usualBy={usualByOf({isRunning}, against, day.date)}
         wholePeriod={(comparedPace(pace, 'usual') ?? comparedPace(pace, against.value))?.whole}
       />
     );

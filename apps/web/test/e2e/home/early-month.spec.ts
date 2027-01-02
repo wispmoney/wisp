@@ -301,7 +301,7 @@ for (const {width, at, text} of [
     await page.clock.setFixedTime(noonOn(november(15)));
     await page.goto('/');
     const {chart, delta} = home(page);
-    await expect(delta).toContainText(/Usual by 15 Nov €1\d\d,\d{3}\.\d\d$/);
+    await expect(delta).toContainText(/Usual by 15 Nov €1\d\d,\d{3}\.\d\d\s*$/);
     await expectLoaded(page);
     await at(page, async () => {
       const key = delta.getByText(/^Usual by /);

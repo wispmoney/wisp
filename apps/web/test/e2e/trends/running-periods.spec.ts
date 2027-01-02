@@ -1,6 +1,7 @@
 import {homeBankData} from '../../data/home-bank-data.data';
 import {expect, test} from '../../fixtures';
 import {boxOf, expectLoaded, layoutShifts} from '../../utils/layout';
+import {viewed} from '../../utils/trends';
 
 test.use({
   serviceWorkers: 'block',
@@ -72,3 +73,12 @@ for (const {interval, period, last, known, read, balanceRead, usual} of [
       await expect(usualByTheEnd).toHaveCount(0);
     }
   });
+
+test('income of a running month names the day its usual runs to', async ({page, bankData}) => {
+  await bankData(homeBankData({through: '2026-11-04'}));
+  await page.clock.setFixedTime(new Date('2026-11-04T12:00:00.000Z'));
+  await page.goto('/trends?view=income');
+  await expect(viewed(page, 'income').delta).toHaveText(/ usual Usual by 4 Nov €[\d,.]+\s*$/);
+  await page.goto('/trends?view=income&period=2026-10-01');
+  await expect(viewed(page, 'income').delta).toHaveText(/ usual Usual €[\d,.]+\s*$/);
+});

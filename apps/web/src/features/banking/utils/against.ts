@@ -1,6 +1,8 @@
 import type {SpendingComparison} from '@wisp/contracts';
 import type {ReactNode} from 'react';
 
+import {dayLabel} from '@/utils/day-labels';
+
 import {type Calendar, type ShownPeriod, comparedName} from './shown-period';
 
 export type Against = {
@@ -20,3 +22,9 @@ export function againstOf(
   const name = comparedName(period, value, calendar);
   return {value, name, title: value === 'usual' ? 'Usual' : name};
 }
+
+export const usualByOf = (
+  {isRunning}: {isRunning?: boolean},
+  {value}: Pick<Against, 'value'>,
+  date: string,
+) => (isRunning && value === 'usual' ? dayLabel(date) : undefined);
