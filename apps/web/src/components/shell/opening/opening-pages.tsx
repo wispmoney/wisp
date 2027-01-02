@@ -412,7 +412,7 @@ const settingsPage = (isSection: boolean): OpeningPage => ({
 });
 
 export const demoStrip = (
-  <DemoStripLook place='window'>
+  <DemoStripLook data-demo-strip='window'>
     <span className={DEMO_SIGN_UP}>Sign up free</span>
     <span className={DEMO_LEAVE}>Leave demo</span>
   </DemoStripLook>

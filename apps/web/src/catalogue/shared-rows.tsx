@@ -1416,7 +1416,7 @@ function StateLines() {
       ))}
       <Specimen state='The demo, above every page'>
         <div data-sample='demo-row'>
-          <DemoStripLook place='page'>
+          <DemoStripLook>
             <InlineLink data-sample='demo-sign-up' className={DEMO_SIGN_UP} to='/'>
               Sign up free
             </InlineLink>

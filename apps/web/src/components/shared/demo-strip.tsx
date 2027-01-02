@@ -13,7 +13,7 @@ export function DemoStrip({place}: {place: 'window' | 'page'}) {
   if (!isDemo || isInPage !== (place === 'page')) return null;
   return (
     <DemoStripLook
-      place={place}
+      data-demo-strip={place}
       aria-label='Demo'
       ref={place === 'window' ? tellsDemoStripHeight : undefined}
     >

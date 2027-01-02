@@ -215,9 +215,12 @@ test('leaving the demo logs it out, forgets it in this browser and opens the sit
   expect(await serverSessionStatus(page)).toBe(200);
 
   const release = await holdRequests(page, logout, {method: 'POST'});
-  await leave.click();
-  await expect(leave).toHaveAttribute('aria-busy', 'true');
-  release();
+  try {
+    await leave.click();
+    await expect(leave).toHaveAttribute('aria-busy', 'true');
+  } finally {
+    release();
+  }
   await expect(page).toHaveURL(`${process.env.VITE_SITE_URL}/`);
   expect(await serverSessionStatus(page)).toBe(401);
   await expect(otherTab).toHaveURL('/login');
@@ -338,13 +341,13 @@ test('a demo that is gone leads to a page that says so and offers a new demo, si
   await expect(demoStrip(page)).toBeVisible();
 
   await deleteDemo(page);
-  await page.goto('/trends?period=2026-11');
+  await page.goto('/transactions?search=rent');
   await expect(endedPage(page)).toBeVisible();
   await page.getByRole('link', {name: 'Log in', exact: true}).click();
   await loginForm(page).email.fill(freshAccount.email);
   await loginForm(page).password.fill(freshAccount.password);
   await page.getByRole('button', {name: 'Log in', exact: true}).click();
-  await expect(page).toHaveURL(/\/trends\?period=2026-11/);
+  await expect(page).toHaveURL(/\/transactions\?search=rent/);
 });
 
 test('a visitor deletes the demo without a password', async ({page}) => {

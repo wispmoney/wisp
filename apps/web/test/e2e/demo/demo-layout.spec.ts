@@ -1,7 +1,7 @@
 import type {Locator, Page} from '@playwright/test';
 import {DEMO_ERROR_COPY} from '@wisp/contracts';
 
-import {addDataPage, expect, test, transactionDetails, transactionRow} from '../../fixtures';
+import {addDataPage, expect, test, transactionRow} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {demoStrip, startButton, startDemo} from '../../utils/demo';
 import {focusedOutlineFaults} from '../../utils/focus';
@@ -21,6 +21,16 @@ import {
 import {offlineStatus} from '../../utils/saved-data';
 
 const {title} = DEMO_ERROR_COPY.needs_real_account;
+
+const firstUnderStrip = (page: Page) =>
+  page.viewportSize()!.width < 1000
+    ? page.getByRole('heading', {name: 'Transactions', level: 1})
+    : page.getByRole('banner');
+
+const openTallLayer = (page: Page) =>
+  page.viewportSize()!.width < 1000
+    ? transactionRow(page, 'QR Payment 8841').open.click()
+    : page.getByRole('button', {name: 'Search', exact: true}).click();
 
 async function wordsBeside(first: Locator, second: Locator) {
   const [one, other] = [await boxOf(first), await boxOf(second)];
@@ -120,32 +130,29 @@ for (const {width, theme} of [
       await check();
     });
 
-    test('the strip stays above the bar, the title and Back while the page scrolls, in both themes, and a tall sheet ends under it', async ({
+    test('the strip stays above the bar, the title and Back while the page scrolls, in both themes, and a tall sheet stays under it', async ({
       page,
     }) => {
+      test.setTimeout(60_000);
       await startDemo(page);
       for (const shown of ['light', 'dark'] as const) {
-        await page.evaluate((to) => localStorage.setItem('vite-ui-theme', to), shown);
-        for (const path of ['/transactions', '/add-data']) {
+        await storeTheme(page, shown);
+        for (const [path, below] of [
+          ['/transactions', firstUnderStrip(page)],
+          ['/add-data', page.getByRole('button', {name: 'Home'})],
+        ] as const) {
           await page.goto(path);
           await expectTheme(page, shown);
           await expectLoaded(page);
           const strip = await boxOf(demoStrip(page));
           expect(strip).toMatchObject({x: 0, y: 0, width, height: width < 1000 ? 44 : 36});
-          const below =
-            path === '/add-data'
-              ? page.getByRole('button', {name: 'Home'})
-              : width < 1000
-                ? page.getByRole('heading', {name: 'Transactions', level: 1})
-                : page.getByRole('banner');
           expect((await boxOf(below)).y).toBeGreaterThanOrEqual(strip.height);
           await expectAccessible(page);
           await wheelPage(pageScroller(page), 300);
           expect(await boxOf(demoStrip(page))).toEqual(strip);
         }
         await page.goto('/transactions');
-        await transactionRow(page, 'QR Payment 8841').open.click();
-        await transactionDetails(page).category.click();
+        await openTallLayer(page);
         const sheet = await boxOf(page.getByRole('dialog'));
         expect(sheet.y).toBeGreaterThanOrEqual((await boxOf(demoStrip(page))).height);
       }

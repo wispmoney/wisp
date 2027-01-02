@@ -132,7 +132,7 @@ const second = (moves: Moves) => ({
 
 const DEMO_LINE = (
   <div data-line-above=''>
-    <DemoStripLook place='page'>
+    <DemoStripLook>
       <InlineLink className={DEMO_SIGN_UP} to='/'>
         Sign up free
       </InlineLink>
