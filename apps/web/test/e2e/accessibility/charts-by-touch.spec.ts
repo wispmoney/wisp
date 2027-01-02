@@ -157,8 +157,8 @@ for (const {name, width = 390, height = 420, open, rest, at, end, keepsReading} 
     );
     const [first, middle, last] = at;
     const {plot, reads} = await open(page);
-    await expectLoaded(page);
     await reads(rest);
+    await expectLoaded(page);
     const box = await boxOf(plot);
     const pointAt = (share: number) => ({
       x: box.x + box.width * share,
