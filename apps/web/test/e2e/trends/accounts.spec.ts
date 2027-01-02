@@ -59,9 +59,11 @@ for (const width of [390, 1440])
     await expect(chooser(page)).toHaveAccessibleName('Filter by account');
 
     const places = async () => [(await boxOf(label)).y, (await boxOf(chart)).y];
+    await expectLoaded(page);
     const before = await places();
     await leaveOut.click();
     await expect(amount).toHaveText('€1,109.09');
+    await expectLoaded(page);
     expect(layoutShifts(before, await places())).toEqual([]);
     await expect(chosenAccounts).toBeFocused();
     await expect(chooser(page)).toHaveAccessibleName('Filter by account, 1 chosen');

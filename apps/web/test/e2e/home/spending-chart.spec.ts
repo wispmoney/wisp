@@ -133,6 +133,7 @@ test('pressing the chart or moving along it with the keys reads a day and the us
   await page.goto('/');
   const {chart, delta, figure, reset, dayPin} = home(page);
   await expect(delta).toHaveText('€81.33 less than usual Usual by 12 Nov €1,531.33');
+  await expectLoaded(page);
   const {x, y, width, height} = await boxOf(chart);
   const press = (day: number) => page.mouse.click(x + (width * (day - 1)) / 29, y + height / 2);
 
@@ -272,6 +273,7 @@ test.describe('on a phone', () => {
     await page.goto('/');
     const {chart, reset} = home(page);
     await expect(chart).toHaveAttribute('aria-valuetext', /^5 November/);
+    await expectLoaded(page);
     const box = await boxOf(chart);
     await page.touchscreen.tap(box.x + (box.width * 2) / 29, box.y + box.height / 2);
     await expect(chart).toHaveAttribute(
@@ -302,6 +304,7 @@ test.describe('on a phone', () => {
 
     const figures = recordQueries(page, /\/bank-transactions\/[a-z-]+$/).all;
     const history = await page.evaluate(() => window.history.length);
+    await expectLoaded(page);
     const box = await boxOf(chart);
     const xOf = (day: number) => box.x + (box.width * (day - 1)) / 30;
     const middle = box.y + box.height / 2;

@@ -1,7 +1,7 @@
 import {homeBankData} from '../../data/home-bank-data.data';
 import {expect, test} from '../../fixtures';
 import {boxOf, expectLoaded, layoutShifts} from '../../utils/layout';
-import {viewed} from '../../utils/trends';
+import {showTab, viewed} from '../../utils/trends';
 
 test.use({
   serviceWorkers: 'block',
@@ -51,6 +51,7 @@ for (const {interval, period, last, known, read, balanceRead, usual} of [
     await expect(chart).toHaveAttribute('aria-valuemax', known);
     await expect(lastLabel).toBeVisible();
     await expect(usualByTheEnd).toHaveText(usual);
+    await expectLoaded(page);
     const guideAt = async () => {
       const [plot, guide] = await Promise.all([
         boxOf(chart),
@@ -60,14 +61,15 @@ for (const {interval, period, last, known, read, balanceRead, usual} of [
     };
     expect(await guideAt()).toBeCloseTo(read, 2);
     const axis = await boxOf(lastLabel);
-    for (const [view, at] of [
-      ['Income', read],
-      ['Left over', read],
-      ['Balance', balanceRead],
+    for (const [view, tab, at] of [
+      ['income', 'Income', read],
+      ['left-over', 'Left over', read],
+      ['balance', 'Balance', balanceRead],
     ] as const) {
-      await page.getByRole('tab', {name: view, exact: true}).click();
+      await showTab(page, tab).click();
+      await expect(viewed(page, view).amount).toBeVisible();
       await expect(lastLabel).toBeVisible();
-      await expectLoaded(page.getByRole('main'));
+      await expectLoaded(page);
       expect(layoutShifts(axis, await boxOf(lastLabel)), view).toEqual([]);
       expect(await guideAt(), view).toBeCloseTo(at, 2);
       await expect(usualByTheEnd).toHaveCount(0);

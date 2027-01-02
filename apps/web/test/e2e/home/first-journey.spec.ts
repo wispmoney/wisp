@@ -3,7 +3,7 @@ import type {Locator, Page} from '@playwright/test';
 import {OCTOBER_NOW, lateSavingsHome, toCategorize} from '../../data/home-bank-data.data';
 import {expect, home, test, transactionDetails} from '../../fixtures';
 import {tabTo} from '../../utils/keyboard';
-import {boxOf, pageScroller} from '../../utils/layout';
+import {boxOf, expectLoaded, pageScroller} from '../../utils/layout';
 import {FOLLOWED, MANUAL, stored} from '../../utils/transaction-correction';
 
 const SHOP = 'Example Corner Shop';
@@ -24,6 +24,7 @@ type Hands = {
 };
 
 async function pointAtDay12(page: Page, press: (x: number, y: number) => Promise<void>) {
+  await expectLoaded(page);
   const {x, y, width, height} = await boxOf(home(page).chart);
   await press(x + (width * 11) / 30, y + height / 2);
 }

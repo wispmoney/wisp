@@ -68,9 +68,12 @@ for (const {device, viewport} of [
 
       const heading = home(page).spending.getByRole('heading', {name: 'Spending'});
       const places = async () => [(await boxOf(heading)).y, (await boxOf(chart)).y];
+      await expectLoaded(page);
       const before = await places();
       await leaveOutSavings(page).click();
       await expect(scopeBand).toHaveText('Current account');
+      await expect(figure).toHaveText('€1,109.09');
+      await expectLoaded(page);
       expect(layoutShifts(before, await places())).toEqual([]);
       await expect(chosenAccounts).toBeFocused();
       await page.goBack();

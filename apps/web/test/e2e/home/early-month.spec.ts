@@ -88,6 +88,7 @@ for (const {day, spent} of [
     await expect(figure).toHaveText(spent);
     await expect(chart.getByText('1 Nov', {exact: true}).first()).toBeVisible();
     await expect(chart.getByText('30 Nov', {exact: true})).toBeVisible();
+    await expectLoaded(page);
     expect(await endOfLine(usualLine)).toBeCloseTo(1, 2);
     expect(await endOfLine(home(page).spendingLines)).toBeCloseTo((day - 1) / 29, 2);
     await expect(usualByTheEnd).toHaveText(USUALLY);
@@ -116,6 +117,7 @@ test('on the last day of a month both lines end with the month, and the usual by
   const {chart, delta, usualLine, usualByTheEnd} = home(page);
   await expect(chart).toHaveAttribute('aria-valuemax', '30');
   await expect(delta).toHaveText('€92.58 less than usual Usual by 30 Nov €1,992.58');
+  await expectLoaded(page);
   expect(await endOfLine(usualLine)).toBeCloseTo(1, 2);
   await expect(usualByTheEnd).toHaveCount(0);
 });
@@ -133,8 +135,8 @@ for (const {width, at, text} of [
     await bankData(homeOn(4));
     await page.clock.setFixedTime(noonOn(november(4)));
     await page.goto('/');
-    const {chart, usualByTheEnd} = home(page);
-    await expect(chart).toBeVisible();
+    const {chart, figure, usualByTheEnd} = home(page);
+    await expect(figure).toHaveText('€1,200.00');
     await expectLoaded(page);
     await at(page, async () => {
       await expect(usualByTheEnd).toBeVisible();
@@ -170,6 +172,7 @@ test('without a clear place on the chart what a month usually comes to is only s
   await page.goto('/');
   const {chart, usualByTheEnd} = home(page);
   await expect(usualByTheEnd).toBeVisible();
+  await expectLoaded(page);
   expect(await touchedByLabel(chart)).toEqual([]);
   await page.setViewportSize({width: 320, height: 844});
   await atLargeText(page, async () => {
@@ -310,6 +313,7 @@ for (const {width, text, startDay, today, start, name, currency} of [
         release();
       }
       await expect(spending.getByText(said).filter({visible: true})).toContainText(name);
+      await expectLoaded(page);
       expect(layoutShifts(before.y, (await boxOf(section('By category'))).y)).toEqual([]);
     });
 
