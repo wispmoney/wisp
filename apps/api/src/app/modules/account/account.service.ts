@@ -45,10 +45,14 @@ export class AccountService {
 	) {}
 
 	async findById(id: Account['id']) {
-		const account = await this.accountRepository.findOneBy({id});
+		const account = await this.findByIdIfExists(id);
 
 		if (!account) throw accountNotFound();
 		return account;
+	}
+
+	async findByIdIfExists(id: Account['id']): Promise<Account | null> {
+		return this.accountRepository.findOneBy({id});
 	}
 
 	async withLockedAccount<T>(

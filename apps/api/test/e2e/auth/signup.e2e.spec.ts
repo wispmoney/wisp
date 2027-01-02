@@ -482,6 +482,27 @@ describe('AuthController - Signup', () => {
 			expect(await accounts.existsBy({email: recent.email})).toBe(true);
 		});
 
+		it('keeps an account whose address is confirmed while the deletion of unconfirmed accounts waits for it', async () => {
+			const dataSource = getApp().get(DataSource);
+			const accounts = dataSource.getRepository(Account);
+			const {id} = await storedAccount(credentials.email);
+			await accounts.update({id}, {createdAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000)});
+			const confirming = dataSource.createQueryRunner();
+			try {
+				await confirming.startTransaction();
+				await confirming.manager.update(Account, {id}, {isEmailVerified: true});
+				const cleanup = runJob({queue: ACCOUNT_CLEANUP_QUEUE, job: DELETE_UNCONFIRMED_ACCOUNTS_JOB});
+				await waitForLocks(dataSource, 1);
+				await confirming.commitTransaction();
+				await cleanup;
+			} finally {
+				if (confirming.isTransactionActive) await confirming.rollbackTransaction();
+				await confirming.release();
+			}
+
+			expect(await accounts.existsBy({id, isEmailVerified: true})).toBe(true);
+		});
+
 		it('sends a new code at most once a minute and five times a day per address, refusing new, unconfirmed and confirmed addresses alike', () =>
 			withRequestLimitsE2e(async () => {
 				const tooSoon = [];
