@@ -173,8 +173,9 @@ const handleQueryError = (error: Error, query: Query<unknown, unknown, unknown, 
     isAccountQuery(query) &&
     query.state.data
   ) {
-    if (!loadedThisPage(query.state.dataUpdatedAt) && !wasSavedSessionShown() && !isInDemo()) {
-      rememberPageShown();
+    if (!loadedThisPage(query.state.dataUpdatedAt) && !wasSavedSessionShown()) {
+      if (isInDemo()) forgetTabVisit();
+      else rememberPageShown();
       dropSavedData(queryClient);
       announceAccountChange(null, {expired: true});
     } else {
