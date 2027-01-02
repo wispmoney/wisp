@@ -6,6 +6,7 @@ import {expectAccessible} from '../../utils/accessibility';
 import {demoStrip, startButton, startDemo} from '../../utils/demo';
 import {focusedOutlineFaults} from '../../utils/focus';
 import {
+  animationsSettled,
   atLargeText,
   atUsualText,
   boxOf,
@@ -170,6 +171,7 @@ for (const {width, theme} of [
         }
         await page.goto('/transactions');
         await openTallLayer(page);
+        await animationsSettled(page.getByRole('dialog'));
         const sheet = await boxOf(page.getByRole('dialog'));
         expect(sheet.y).toBeGreaterThanOrEqual((await boxOf(demoStrip(page))).height);
       }
