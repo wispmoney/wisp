@@ -1,4 +1,3 @@
-import {FlaskConical} from 'lucide-react';
 import type {ComponentProps, ReactNode} from 'react';
 
 type Props = Omit<ComponentProps<'aside'>, 'className' | 'children'> & {
@@ -17,13 +16,7 @@ export const DemoStripLook = ({place, children, ...props}: Props) => (
     {...props}
   >
     <div className='flex min-h-demo-line flex-wrap items-center justify-between gap-x-3 py-1 whitespace-nowrap'>
-      <span className='flex items-center'>
-        <FlaskConical
-          aria-hidden
-          className='mr-soft-gap size-[1.1em] shrink-0 icon-stroke max-[360px]:hidden'
-        />
-        Demo · made-up data
-      </span>
+      <span className='text-control text-ink'>Demo</span>
       <span className='flex items-center gap-x-3 wide:gap-x-5'>{children}</span>
     </div>
   </aside>

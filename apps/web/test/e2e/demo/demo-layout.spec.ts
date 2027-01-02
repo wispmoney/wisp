@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import {DEMO_ERROR_COPY} from '@wisp/contracts';
 
 import {addDataPage, expect, test, transactionDetails, transactionRow} from '../../fixtures';
@@ -22,11 +22,21 @@ import {offlineStatus} from '../../utils/saved-data';
 
 const {title} = DEMO_ERROR_COPY.needs_real_account;
 
+async function wordsBeside(first: Locator, second: Locator) {
+  const [one, other] = [await boxOf(first), await boxOf(second)];
+  return one.y < other.y + other.height && other.y < one.y + one.height;
+}
+
 async function expectWhole(page: Page, where: string) {
   const strip = demoStrip(page);
   const {width} = page.viewportSize()!;
   expect(await boxOf(strip), where).toMatchObject({x: 0, y: 0, width});
   await expectTextInside(strip);
+  expect(await strip.innerText(), where).toMatch(/^Demo\n/);
+  expect(
+    await wordsBeside(strip.getByText('Demo', {exact: true}), strip.getByRole('button')),
+    where,
+  ).toBe(true);
   for (const action of [
     strip.getByRole('link', {name: 'Sign up free'}),
     strip.getByRole('button', {name: 'Leave demo'}),
