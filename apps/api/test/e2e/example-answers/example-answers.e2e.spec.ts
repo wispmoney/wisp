@@ -79,8 +79,9 @@ describe('The example account’s prepared answers', () => {
 
 		const owner = await createOwner();
 		await getApp().get(ExampleAccountService).load(owner.id, TODAY);
-		const paths = Object.keys(prepared.reads).filter((path) => path !== '/accounts/me');
+		const paths = Object.keys(prepared.reads);
 		expect(paths.length).toBeGreaterThan(15);
+		expect(paths.join()).toContain('/bank-transactions/day-totals?');
 		for (const path of paths) {
 			const {body} = (await owner.agent.get(path).expect(200)) as {body: unknown};
 			expect(comparable(prepared.reads[path])).toBe(comparable(body));
@@ -94,7 +95,6 @@ describe('The example account’s prepared answers', () => {
 
 		expect(await demoIds()).toEqual([]);
 		const prepared = await answers();
-		expect(prepared.reads['/accounts/me']).toMatchObject({email: null, isDemo: true});
 		const text = JSON.stringify(prepared);
 		expect(text).not.toContain(owner.id);
 		expect(text).not.toContain('@');
