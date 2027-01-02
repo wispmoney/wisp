@@ -9,7 +9,7 @@ import {
 	type ReportScope,
 	type ReportScopeQuery,
 } from '@wisp/contracts';
-import {DataSource, EntityManager} from 'typeorm';
+import {EntityManager} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
 import {invalidRequest} from '@core/errors/wisp.error';
@@ -119,10 +119,7 @@ export function listedDays(
 
 @Injectable()
 export class ReportScopeService {
-	constructor(
-		private readonly dataSource: DataSource,
-		private readonly dataCoverageService: DataCoverageService,
-	) {}
+	constructor(private readonly dataCoverageService: DataCoverageService) {}
 
 	async askedPeriod(
 		owner: ReportOwner,
@@ -181,10 +178,15 @@ export class ReportScopeService {
 		);
 	}
 
-	async balances(owner: ReportOwner, scope: ReportScopeQuery | undefined, asOf: string): Promise<ScopedReport> {
+	async balances(
+		owner: ReportOwner,
+		scope: ReportScopeQuery | undefined,
+		asOf: string,
+		reading: OneReading,
+	): Promise<ScopedReport> {
 		const [named, ...others] = new Set(scope?.bankAccountIds?.map((id) => id.toLowerCase()));
-		if (!named || others.length > 0) return this.scoped(owner, scope, asOf, this.dataSource.manager);
-		const account = await this.dataCoverageService.findNamedAccount(owner, named, asOf);
+		if (!named || others.length > 0) return this.scoped(owner, scope, asOf, reading);
+		const account = await this.dataCoverageService.findNamedAccount(owner, named, asOf, reading);
 		if (!account) throw bankAccountNotFound();
 		return commonDayReport([account], asOf, reportCalendar(owner, scope));
 	}

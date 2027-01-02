@@ -22,6 +22,7 @@ import {
 	type PeriodSpending,
 	type PeriodSpendingCategory,
 	type PeriodSpendingQuery,
+	type ReportScopeQuery,
 	type Scopable,
 	type ScopedBankBalanceTrend,
 	type ScopedBankTransactionCashFlow,
@@ -81,6 +82,7 @@ import {
 	windowsFrom,
 } from './bank-transaction-summary';
 import {
+	type Calendar,
 	type PeriodGrid,
 	comparedDay,
 	comparedLength,
@@ -592,17 +594,34 @@ export class BankTransactionSummaryService {
 		const starts = periodStarts(interval, from, to, asOf, calendar);
 		if (!starts) throw rangeRefusal(scope, {interval, from, to, asOf});
 
-		const report = await this.reportScopeService.balances(owner, scope, asOf);
-		const firstDay = first ?? starts[0];
+		return fromOneReading(this.bankTransactionRepository.manager, (reading) =>
+			this.readBalanceTrend(
+				owner,
+				{...query, scope},
+				{calendar, to, starts, firstDay: first ?? starts[0]},
+				reading,
+			),
+		);
+	}
+
+	private async readBalanceTrend(
+		owner: ReportingOwner & ReportOwner & Pick<Account, 'timeZone'>,
+		{
+			interval,
+			asOf,
+			afterCoveredDays,
+			scope,
+		}: Pick<BankBalanceTrendQuery, 'interval' | 'asOf' | 'afterCoveredDays'> & {scope?: ReportScopeQuery},
+		{calendar, to, starts, firstDay}: {calendar: Calendar; to: string; starts: readonly string[]; firstDay: string},
+		reading: OneReading,
+	): Promise<ScopedBankBalanceTrend> {
+		const report = await this.reportScopeService.balances(owner, scope, asOf, reading);
 		const description = report.describe({start: firstDay, end: to});
 		const {lastCoveredDay, covered} = report;
-		const carriesOn = query.afterCoveredDays === 'carryOn' && lastCoveredDay !== null;
+		const carriesOn = afterCoveredDays === 'carryOn' && lastCoveredDay !== null;
 		const lastDay = carriesOn ? earlierDate(to, asOf) : description.through;
 		const bankAccountIds = scope?.bankAccountIds ? report.bankAccountIds : undefined;
-		const {stretches, firstDays} = await this.balanceStretchService.find(
-			this.bankTransactionRepository.manager,
-			owner,
-		);
+		const {stretches, firstDays} = await this.balanceStretchService.find(reading, owner);
 		const trend = lastDay
 			? await this.buildBalanceTrend(
 					owner,
@@ -618,13 +637,18 @@ export class BankTransactionSummaryService {
 						lastCoveredDay: lastCoveredDay ?? lastDay,
 						covered,
 					},
+					reading,
 				)
 			: {baseCurrency: totalsCurrency(owner), interval, periods: []};
 		return {
 			...trend,
 			periods: windowsFrom(trend.periods, firstDay).map(({from: start, ...period}) => ({...period, start})),
 			knownDays: lastCoveredDay
-				? await this.findKnownDays(owner.id, {asOf, bankAccountIds, stretches, firstDays, last: lastCoveredDay})
+				? await this.findKnownDays(
+						owner.id,
+						{asOf, bankAccountIds, stretches, firstDays, last: lastCoveredDay},
+						reading,
+					)
 				: null,
 			scope: description,
 		};
@@ -644,9 +668,10 @@ export class BankTransactionSummaryService {
 			firstDays: readonly FirstDay[];
 			last: string;
 		},
+		reading: OneReading,
 	): Promise<DateRange | null> {
 		const {rows} = await rawQuery<{id: string; first: string; hidden: boolean; hasCurrent: boolean}>(
-			this.bankTransactionRepository.manager,
+			reading,
 			`WITH accounts AS (${BALANCE_ACCOUNTS_SQL})
 			SELECT "id", "hidden", "current" IS NOT NULL AS "hasCurrent", to_char("first", 'YYYY-MM-DD') AS "first" FROM accounts`,
 			[accountId, BALANCE_CONNECTION_STATUSES, asOf, bankAccountIds ?? null, JSON.stringify(firstDays)],
@@ -679,6 +704,7 @@ export class BankTransactionSummaryService {
 				stretches: readonly AccountStretch[];
 				firstDays: readonly FirstDay[];
 			},
+		reading: OneReading,
 	): Promise<BankBalanceTrend> {
 		const {id: accountId} = owner;
 		const baseCurrency = totalsCurrency(owner);
@@ -691,8 +717,6 @@ export class BankTransactionSummaryService {
 				{start: addDays(lastCoveredDay, 1), last, end},
 			];
 		});
-		const {manager} = this.bankTransactionRepository;
-
 		const {rows} = await rawQuery<{
 			id: string;
 			end: string;
@@ -703,7 +727,7 @@ export class BankTransactionSummaryService {
 			hasCurrent: boolean;
 			unknown: boolean;
 		}>(
-			manager,
+			reading,
 			`
 			WITH accounts AS (
 				${BALANCE_ACCOUNTS_SQL}

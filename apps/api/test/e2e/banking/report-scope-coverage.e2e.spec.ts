@@ -21,6 +21,7 @@ import {deleteStoredRow} from '../../utils/named-rows';
 import {aroundQuery} from '../../utils/query-utils';
 import {
 	AS_OF,
+	BALANCE_TREND,
 	BREAKDOWN,
 	CASH_FLOW,
 	LIST,
@@ -362,8 +363,13 @@ describe('Report scope over partly covered months', () => {
 			},
 		];
 		const oneBankBehind: TestBankAccountInput[] = [
-			{transactionsFetchedThrough: '2026-10-10', transactions: [bankRow('2026-10-03', '-50.00')]},
 			{
+				balance: '100.00',
+				transactionsFetchedThrough: '2026-10-10',
+				transactions: [bankRow('2026-10-03', '-50.00')],
+			},
+			{
+				balance: '30.00',
 				transactionsFetchedThrough: AS_OF,
 				transactions: [bankRow('2026-10-05', '-6.00'), bankRow('2026-10-15', '-7.00')],
 			},
@@ -411,6 +417,7 @@ describe('Report scope over partly covered months', () => {
 			[TAG_SPENDING, PERIOD, oneMonthEach],
 			[CASH_FLOW, CHART, oneMonthEach],
 			[BREAKDOWN, {...CHART, by: 'category'}, oneMonthEach],
+			[BALANCE_TREND, CHART, oneBankBehind],
 			[STANDS_OUT, {asOf: AS_OF}, threeDearMonths],
 			[ONE_OFFS, PERIOD, oneBankBehind],
 			[RECURRING, {asOf: AS_OF}, aBillEach],
