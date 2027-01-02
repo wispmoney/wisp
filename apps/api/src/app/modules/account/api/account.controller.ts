@@ -70,7 +70,10 @@ export class AccountController {
 	@HttpCode(204)
 	@Throttle({default: {limit: 3, ttl: minutes(1)}})
 	async deleteMe(@Body() body: unknown, @CurrentAccount() account: Account): Promise<void> {
-		if (isDemo(account)) return this.accountDeletionService.remove(account, {farewell: false});
+		if (isDemo(account)) {
+			await this.accountDeletionService.remove(account.id);
+			return;
+		}
 		const {password, twoFactorCode} = new ZodValidationPipe(passwordReauthRequestSchema).transform(body);
 		await this.accountDeletionService.deleteAccount(account, password, twoFactorCode);
 	}

@@ -47,10 +47,10 @@ export class UnconfirmedAccountCleanupService implements OnModuleInit {
 
 		let deleted = 0;
 		for (const {id} of candidates) {
-			const account = await this.accountRepository.findOneBy({id, ...where});
-			if (!account) continue;
-			await this.accountDeletionService.remove(account, {farewell: false});
-			deleted++;
+			const removed = await this.accountDeletionService.remove(id, (manager) =>
+				manager.getRepository(Account).existsBy({id, ...where}),
+			);
+			if (removed) deleted++;
 		}
 		if (deleted > 0) this.logger.log(`Deleted ${deleted} unconfirmed accounts.`);
 		return deleted;

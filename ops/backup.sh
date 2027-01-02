@@ -6,6 +6,12 @@ BACKUP_DIR=${BACKUP_DIR:?BACKUP_DIR must be set}
 LOG="$BACKUP_DIR/backup.log"
 KEEP=${KEEP:-7}
 [[ $KEEP =~ ^[1-9][0-9]*$ ]] || { printf 'ERROR: KEEP must be a positive integer\n' >&2; exit 1; }
+MAX_AGE_DAYS=${MAX_AGE_DAYS:-}
+[[ -z $MAX_AGE_DAYS || $MAX_AGE_DAYS =~ ^[1-9][0-9]*$ ]] ||
+    { printf 'ERROR: MAX_AGE_DAYS must be a positive integer\n' >&2; exit 1; }
+DEPLOY_BACKUP_DIR=${DEPLOY_BACKUP_DIR:-}
+[[ -z $DEPLOY_BACKUP_DIR || -n $MAX_AGE_DAYS ]] ||
+    { printf 'ERROR: DEPLOY_BACKUP_DIR needs MAX_AGE_DAYS\n' >&2; exit 1; }
 UPLOAD=${UPLOAD:-false}
 [[ $UPLOAD == true || $UPLOAD == false ]] || { printf 'ERROR: UPLOAD must be true or false\n' >&2; exit 1; }
 if [[ $UPLOAD == true ]]; then
@@ -61,31 +67,79 @@ mv -T -- "$TEMP_FILE" "$TARGET"
 TEMP_FILE=''
 log "OK $TARGET ($size bytes)"
 
-python3 - "$BACKUP_DIR" "$KEEP" "$LOG" <<'PY'
+delete_status=0
+python3 - "$BACKUP_DIR" "$TARGET" "$KEEP" "$MAX_AGE_DAYS" "$DEPLOY_BACKUP_DIR" <<'PY' | tee -a "$LOG" || delete_status=1
 from datetime import datetime
 from pathlib import Path
 import re
+import stat
 import sys
+import time
 
-backup_dir = Path(sys.argv[1])
-keep = int(sys.argv[2])
-log_path = Path(sys.argv[3])
-archives = [
-    path
-    for path in backup_dir.iterdir()
-    if re.fullmatch(r'wisp-\d{8}-\d{6}\.dump', path.name)
-    and path.is_file()
-    and not path.is_symlink()
-]
-archives.sort(key=lambda path: (path.stat().st_mtime_ns, path.name), reverse=True)
-with log_path.open('a', encoding='utf-8') as log:
-    stamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-    for old in archives[keep:]:
-        old.unlink()
-        log.write(f'{stamp} PRUNED {old}\n')
+backup_dir, new_dump = Path(sys.argv[1]), Path(sys.argv[2])
+keep = int(sys.argv[3])
+max_age_days = sys.argv[4]
+deploy_backup_dir = sys.argv[5]
+TIMED = r'wisp-\d{8}-\d{6}\.dump'
+TIMED_OR_MANUAL = rf'{TIMED}|wisp-pre-.+\.dump'
+failed = False
+
+
+def log(message):
+    print(datetime.now().strftime('%Y-%m-%d %H:%M:%S'), message)
+
+
+def fail(message):
+    global failed
+    failed = True
+    log(f'FAIL {message}')
+
+
+def dumps(directory, names):
+    found = []
+    for path in directory.iterdir():
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            continue
+        if path != new_dump and stat.S_ISREG(info.st_mode) and re.fullmatch(names, path.name, re.DOTALL):
+            found.append((info.st_mtime, path))
+    return sorted(found, reverse=True)
+
+
+def delete(path, reason):
+    try:
+        path.unlink(missing_ok=True)
+        log(f'DELETED {path} ({reason})')
+    except OSError as error:
+        fail(f'could not delete {path}: {error.strerror}')
+
+
+def delete_expired(directory):
+    oldest = time.time() - int(max_age_days) * 24 * 60 * 60
+    for modified, path in dumps(directory, TIMED_OR_MANUAL):
+        if modified < oldest:
+            delete(path, f'older than {max_age_days} days')
+
+
+for _, path in dumps(backup_dir, TIMED)[keep - 1:]:
+    delete(path, f'only the newest {keep} are kept')
+if max_age_days:
+    delete_expired(backup_dir)
+if deploy_backup_dir:
+    try:
+        if stat.S_ISLNK(Path(deploy_backup_dir).lstat().st_mode):
+            fail(f'could not read {deploy_backup_dir}: it is a link')
+        else:
+            delete_expired(Path(deploy_backup_dir))
+    except FileNotFoundError:
+        pass
+    except OSError as error:
+        fail(f'could not read {deploy_backup_dir}: {error.strerror}')
+sys.exit(failed)
 PY
 
-[[ $UPLOAD == true ]] || exit 0
+[[ $UPLOAD == true ]] || exit "$delete_status"
 if ! restic backup --retry-lock 15m --host "$RESTIC_HOST" --tag wisp-db \
     --stdin --stdin-filename wisp.dump <"$TARGET"; then
     fail "upload of $TARGET to the restic repository failed"
@@ -96,3 +150,4 @@ if ! restic forget --retry-lock 15m --host "$RESTIC_HOST" --tag wisp-db \
     fail 'restic retention (forget --prune) failed'
 fi
 log 'RETENTION applied'
+((delete_status == 0))

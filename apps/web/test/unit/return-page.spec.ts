@@ -45,11 +45,16 @@ describe('the page to return to after an expired login', () => {
     expect(returnAddressOf('second')).toBeUndefined();
   });
 
-  it('stays the page the session ended on, whatever opens before the next login', () => {
+  it('is the last page opened before the next login, for the account the session was of', () => {
     keepTabAccount('first');
-    keepPageForLogin({href: '/trends'});
+    for (const href of ['/transactions', '/trends', '/settings/login?form=change-password']) {
+      keepPageForLogin({href});
+      expect(returnAddressOf('first')).toBe(href);
+    }
+    expect(returnAddressOf('second')).toBe('/settings/login');
     keepPageForLogin({href: '/upcoming'});
-    expect(returnAddressOf('first')).toBe('/trends');
+    expect(returnAddressOf('first')).toBe('/upcoming');
+    expect(returnAddressOf('second')).toBeUndefined();
   });
 
   it('is unknown in a tab without a login, and after logging out', () => {
@@ -68,19 +73,6 @@ describe('the page to return to after an expired login', () => {
     expect(returnAddressOf('first')).toBe('/settings/login');
     keepPageForLogin({href: '/trends'});
     expect(stored.size).toBe(0);
-  });
-
-  it('is, for someone else, the Settings page alone, without what was open on it, until a page outside Settings opens', () => {
-    keepTabAccount('first');
-    for (const href of ['/settings/integrations?form=new-token', '/settings/integrations'])
-      keepPageForLogin({href});
-    expect(returnAddressOf('first')).toBe('/settings/integrations?form=new-token');
-    expect(returnAddressOf('second')).toBe('/settings/integrations');
-    keepPageForLogin({href: '/settings/data'});
-    expect(returnAddressOf('first')).toBe('/settings/data');
-    keepPageForLogin({href: '/'});
-    expect(returnAddressOf('first')).toBe('/settings/integrations?form=new-token');
-    expect(returnAddressOf('second')).toBeUndefined();
   });
 
   it('is unknown when what is stored is an address elsewhere or not readable', () => {

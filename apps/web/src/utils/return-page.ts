@@ -31,7 +31,7 @@ const pathOf = (href: string) => href.replace(/[?#].*$/, '');
 export function keepPageForLogin({href}: {href: string}) {
   const path = pathOf(href);
   writeStorage('session', SETTINGS_PATH_KEY, isInSettings(path) ? path : null);
-  const accountId = readStorage('session', TAB_ACCOUNT_KEY);
+  const accountId = storedTabAccountId();
   if (!accountId) return;
   const returnPage: ReturnPage = {accountId, href};
   writeStorage('session', RETURN_PAGE_KEY, JSON.stringify(returnPage));
@@ -56,8 +56,8 @@ export const storedTabAccountId = () =>
   readStorage('session', TAB_ACCOUNT_KEY) ?? storedReturnPage()?.accountId ?? null;
 
 export function returnAddressOf(accountId: string) {
-  const settingsPath = readStorage('session', SETTINGS_PATH_KEY) ?? undefined;
   const stored = storedReturnPage();
-  if (stored?.accountId !== accountId || !isWispAddress(stored.href)) return settingsPath;
-  return settingsPath && settingsPath !== pathOf(stored.href) ? settingsPath : stored.href;
+  return stored?.accountId === accountId && isWispAddress(stored.href)
+    ? stored.href
+    : (readStorage('session', SETTINGS_PATH_KEY) ?? undefined);
 }
