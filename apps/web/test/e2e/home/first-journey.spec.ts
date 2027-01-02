@@ -24,6 +24,7 @@ type Hands = {
 };
 
 async function pointAtDay12(page: Page, press: (x: number, y: number) => Promise<void>) {
+  await expect(home(page).figure).toHaveText('€1,135.89');
   await expectLoaded(page);
   const {x, y, width, height} = await boxOf(home(page).chart);
   await press(x + (width * 11) / 30, y + height / 2);
