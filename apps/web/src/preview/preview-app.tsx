@@ -3,6 +3,7 @@ import {RouterProvider, createMemoryHistory, createRouter} from '@tanstack/react
 
 import {Notices} from '@/components/core/notices';
 import type {NavItem} from '@/components/shell/nav-items';
+import {ROUTER_SETTINGS} from '@/components/shell/router-settings';
 import {WaitsForNothing} from '@/hooks/use-is-in-time';
 import {Route as Root} from '@/routes/__root';
 import {Route as Accounts} from '@/routes/accounts/index';
@@ -29,6 +30,7 @@ const routeTree = Root.addChildren(
 
 export async function startPreview(screen: NavItem['to'] = '/') {
   const router = createRouter({
+    ...ROUTER_SETTINGS,
     routeTree,
     history: createMemoryHistory({initialEntries: [screen]}),
     context: {

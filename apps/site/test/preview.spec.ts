@@ -102,7 +102,10 @@ for (const [device, settings] of Object.entries(DEVICES)) {
       await expect(end).toBeInViewport({ratio: 0});
       await expect(end).toHaveText('');
       await expect(frame.locator('main')).not.toContainText(FAILED);
+      const scroller = frame.locator('[data-page-scroller]');
+      expect(await scroller.evaluate(({scrollTop}) => scrollTop)).toBeGreaterThan(500);
       await openScreen(frame, 'Trends', isPhone);
+      await expect.poll(() => scroller.evaluate(({scrollTop}) => scrollTop)).toBe(0);
       await expect(frame.locator('main')).toContainText(today({year: 'numeric'}));
       await expect(frame.getByRole('navigation', {name: 'Primary'}).getByRole('link')).toHaveCount(
         isPhone ? 4 : 5,
