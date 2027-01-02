@@ -132,7 +132,6 @@ if [[ $MODE == refresh ]]; then
     run_api node dist/scripts/schema.js
     psql_in "$TEMP_DB" -q <<'SQL'
 BEGIN;
-DELETE FROM bank_sync_runs;
 UPDATE bank_connections
 SET "providerSessionId" = NULL,
     "authorizationStateHash" = NULL,
@@ -151,8 +150,8 @@ SET "twoFactorSecret" = NULL,
     "twoFactorLastStep" = NULL;
 COMMIT;
 SQL
-    left=$(psql_in "$TEMP_DB" -Atc 'SELECT (SELECT count(*) FROM bank_connections WHERE "providerSessionId" IS NOT NULL OR "authorizationStateHash" IS NOT NULL) + (SELECT count(*) FROM bank_sync_runs) + (SELECT count(*) FROM accounts WHERE "twoFactorSecret" IS NOT NULL OR cardinality("twoFactorBackupCodeHashes") > 0)')
-    [[ $left == 0 ]] || die 'provider sessions, sync runs or two-factor settings survived sanitizing'
+    left=$(psql_in "$TEMP_DB" -Atc 'SELECT (SELECT count(*) FROM bank_connections WHERE "providerSessionId" IS NOT NULL OR "authorizationStateHash" IS NOT NULL) + (SELECT count(*) FROM accounts WHERE "twoFactorSecret" IS NOT NULL OR cardinality("twoFactorBackupCodeHashes") > 0)')
+    [[ $left == 0 ]] || die 'provider sessions or two-factor settings survived sanitizing'
     accounts=$(psql_in "$TEMP_DB" -Atc 'SELECT count(*) FROM accounts')
     [[ $accounts == 1 ]] || die "the owner-only copy holds $accounts accounts"
 else
