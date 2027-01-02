@@ -1,11 +1,17 @@
 import type {Page} from '@playwright/test';
-import type {TestBankAccountInput} from '@wisp/contracts';
+import type {ScopedBankBalanceTrend, TestBankAccountInput} from '@wisp/contracts';
 
 import {monthsBetween, paid} from '../../data/home-bank-data.data';
 import {API_URL, accountsPage, expect, test} from '../../fixtures';
-import {holdRequests, mockBankRefresh} from '../../utils/api-mocks';
-import {boxOf, expectNoHorizontalOverflow, setTextSize} from '../../utils/layout';
-import type {BankData} from '../../utils/trends';
+import {fulfillJson, holdRequests, mockBankRefresh, worstCaseReply} from '../../utils/api-mocks';
+import {boxOf, expectNoHorizontalOverflow, layoutShifts, setTextSize} from '../../utils/layout';
+import {
+  camt053,
+  importStatements,
+  nameNewAccounts,
+  statementFile,
+} from '../../utils/statement-files';
+import {type BankData, reportPlaces, viewed} from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
@@ -60,7 +66,7 @@ for (const width of [390, 1440])
     const places = () => Promise.all([boxOf(total), boxOf(accounts.bank('Example Bank'))]);
     const loading = await whileLoading(page, '/accounts?range=3m', places);
     await expect(total.getByText(note).filter({visible: true})).toBeVisible();
-    expect(await places()).toEqual(loading);
+    expect(layoutShifts(loading, await places())).toEqual([]);
     await balanceLine(total).press('ArrowLeft');
     await expect(readLabel(total)).toHaveText('Total balance on 27 Dec');
     await expect(totalFigure).toHaveText('€100.00');
@@ -115,10 +121,85 @@ for (const {what, added, noted} of [
         await expect(
           total.getByText(`${LONG_NAME} counts from`).filter({visible: true}),
         ).toHaveCount(count);
-        expect.soft(await place(), name).toEqual(loading);
+        expect.soft(layoutShifts(loading, await place()), name).toEqual([]);
         await expectNoHorizontalOverflow(page);
       }
     });
+
+test('in Trends an account added after a gap in another is listed with it, and stays named on a day in the gap and on one without an exchange rate, with the chart in place', async ({
+  page,
+  bankData,
+  freshAccount: _account,
+}) => {
+  const [before, after] = [
+    {opening: '4000.00', closing: '3960.00', first: '2026-10-01', last: '2026-11-28'},
+    {opening: '936.00', closing: '896.00', first: '2026-12-02', last: ADDED},
+  ].map(({first, last, ...balances}) =>
+    camt053({
+      ...balances,
+      entries: [
+        {day: last, amount: '-41.00', info: 'Example Market'},
+        {day: first, amount: '1.00', info: 'Example Interest'},
+      ],
+    }),
+  );
+  await importStatements(page.request, [
+    statementFile('before.xml', before),
+    statementFile('after.xml', after),
+  ]);
+  await nameNewAccounts(page.request, ['Everyday']);
+  const transactions = [paid('2026-12-10', '5.00', 'Example Interest', 'INCOME')];
+  await bankData({
+    accounts: [
+      {alias: 'Savings', balance: '900.00', transactionsFetchedThrough: ADDED, transactions},
+    ],
+  });
+  const lacking = new Set<string>();
+  await worstCaseReply(page, '**/bank-transactions/balance-trend?**', async (route) => {
+    const response = await route.fetch();
+    const trend = (await response.json()) as ScopedBankBalanceTrend;
+    const periods = trend.periods.map((period) =>
+      lacking.has(period.end)
+        ? {
+            ...period,
+            total: null,
+            accounts: period.accounts.map((account) => ({...account, balance: null})),
+          }
+        : period,
+    );
+    await fulfillJson<ScopedBankBalanceTrend>(route, {...trend, periods}, response);
+  });
+  await page.setViewportSize({width: 390, height: 1000});
+  await page.clock.setFixedTime(new Date(`${ADDED}T12:00:00.000Z`));
+  const {region, chart, delta, label} = viewed(page, 'balance');
+
+  await page.goto('/trends?view=balance');
+  const words = '2 accounts start later or have days missing';
+  await delta.getByRole('button', {name: words}).click();
+  const list = page.getByRole('dialog', {name: words});
+  await expect(list).toContainText(
+    'Data starts laterSavingsFrom 10 DecNo data for some daysEveryday',
+  );
+  await page.keyboard.press('Escape');
+  await expect(list).toBeHidden();
+
+  const days = '/trends?view=balance&interval=custom&period=2026-11-20&to=2026-12-12';
+  await page.goto(days);
+  const named = region.getByText('Savings counts from 10 Dec').filter({visible: true});
+  await expect(named).toHaveCount(1);
+  const placed = await reportPlaces(page);
+  for (let day = 12; day > 0; day--) await chart.press('ArrowLeft');
+  await expect(region).toContainText('No balance known for 30 November');
+  await expect(named).toHaveCount(1);
+  expect(layoutShifts(placed, await reportPlaces(page))).toEqual([]);
+
+  lacking.add('2026-12-12');
+  await page.goto(days);
+  await expect(label).toHaveText('Balance on 12 Dec');
+  await expect(region.getByText(/^No total, because/).filter({visible: true})).toHaveCount(1);
+  await expect(named).toHaveCount(1);
+  expect(layoutShifts(placed, await reportPlaces(page))).toEqual([]);
+});
 
 test.describe('on a touch screen', () => {
   test.use({hasTouch: true, isMobile: true});
@@ -149,7 +230,7 @@ test.describe('on a touch screen', () => {
     const places = () => boxOf(accountsPage(page).bank('Example Bank'));
     const loading = await whileLoading(page, '/accounts', places);
     await expect(page.getByRole('button', {name: words})).toBeVisible();
-    expect(await places()).toEqual(loading);
+    expect(layoutShifts(loading, await places())).toEqual([]);
     for (const address of ['/accounts', '/trends?view=balance']) {
       await page.goto(address);
       await page.getByRole('button', {name: words}).click();

@@ -1,6 +1,6 @@
 import {FailedLoad} from '@/components/core/failed-load';
 import {PeriodReading} from '@/features/banking/components/period-reading';
-import {Comparison, DeltaBone} from '@/features/banking/components/spending-comparison';
+import {Comparison, DeltaBone, StartNote} from '@/features/banking/components/spending-comparison';
 import {useHasLine} from '@/features/banking/hooks/use-has-line';
 import {startedIn} from '@/features/banking/utils/balance-starts';
 import {noBalanceIn} from '@/features/banking/utils/empty-period';
@@ -95,7 +95,7 @@ export function BalanceReading(figures: ReadingProps) {
     if (comparison.is === 'failed') return 'failed';
     if (comparison.is !== 'not-comparable') return undefined;
     const {missing, lacksRate, isUnknown} = comparison;
-    if (missing) return missingOn(missing, listed !== undefined);
+    if (missing) return missingOn(missing, listed !== undefined || startedAccounts.length > 0);
     if (isUnknown) return 'no-balance';
     return lacksRate && {missingRate: missingRate(lacksRate)};
   };
@@ -141,8 +141,13 @@ export function BalanceReading(figures: ReadingProps) {
   const words = (day: ReadingDay | undefined, comparison: BalanceComparison) => {
     if (!reading || !isSentenceKnown) return <DeltaBone isBalance />;
     if (!day) return null;
-    if (day.lacksRate) return null;
-    if (day.through === null) return `No balance known for ${longDayLabel(day.date)}`;
+    if (day.through === null)
+      return (
+        <>
+          {!day.lacksRate && <span>{`No balance known for ${longDayLabel(day.date)}`}</span>}
+          {!lacksEveryRate && <StartNote newAccounts={startedAccounts} names={names} />}
+        </>
+      );
     return (
       <Comparison
         moreIsGood
