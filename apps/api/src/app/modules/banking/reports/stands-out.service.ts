@@ -6,7 +6,11 @@ import {Account} from '@modules/account/account.entity';
 import {type ReportingOwner, totalsCurrency} from '../amount-conversion/reporting-currency';
 import {BankTransaction} from '../bank-transaction.entity';
 import {RecurringChangesService, toSeriesLine} from '../recurring/recurring-changes.service';
-import {type LatestDetection, type RecurringBills, RecurringSeriesService} from '../recurring/recurring-series.service';
+import {
+	type RecurringBills,
+	type RecurringReading,
+	RecurringSeriesService,
+} from '../recurring/recurring-series.service';
 import {
 	SQL_BASE_AMOUNT_CENTS,
 	SQL_CATEGORY_KEY,
@@ -17,11 +21,10 @@ import {
 	recurringBillParameters,
 } from '../transactions/bank-transaction-filters';
 import {type PeriodGrid, comparedDay} from './calendar';
-import {type CoveredDays, DataCoverageService} from './data-coverage.service';
 import {OneOffPurchaseService} from './one-off-purchase.service';
 import type {OneReading} from './one-reading';
 import type {Report} from './report-scope';
-import {type ReportOwner, ReportScopeService, reportPeriod} from './report-scope.service';
+import {type OwnerReport, type ReportOwner, ReportScopeService, reportPeriod} from './report-scope.service';
 import {
 	type CategoryComparison,
 	type CategoryDaySpending,
@@ -41,7 +44,6 @@ export class StandsOutService {
 	constructor(
 		private readonly recurringSeriesService: RecurringSeriesService,
 		private readonly recurringChangesService: RecurringChangesService,
-		private readonly dataCoverageService: DataCoverageService,
 		private readonly oneOffPurchaseService: OneOffPurchaseService,
 		private readonly reportScopeService: ReportScopeService,
 	) {}
@@ -50,20 +52,19 @@ export class StandsOutService {
 		owner: ReportingOwner & ReportOwner,
 		{asOf, scope}: Scopable<HomeReadQuery>,
 	): Promise<ScopedStandsOut> {
-		return this.recurringSeriesService.withLatestDetection(owner.id, (reading, latest) =>
-			this.readStandsOut(owner, {asOf, scope}, reading, latest),
+		return this.recurringSeriesService.withLatestDetection(owner.id, (recurring) =>
+			this.readStandsOut(owner, {asOf, scope}, recurring),
 		);
 	}
 
 	private async readStandsOut(
 		owner: ReportingOwner & ReportOwner,
 		{asOf, scope}: Scopable<HomeReadQuery>,
-		reading: OneReading,
-		latest: LatestDetection,
+		recurring: RecurringReading,
 	): Promise<ScopedStandsOut> {
+		const {reading} = recurring;
 		const report = await this.reportScopeService.scoped(owner, scope, asOf, reading);
 		const {grid, start, end} = reportPeriod(scope, report.calendar, asOf, asOf);
-		const covered = await this.dataCoverageService.findCovered(owner, asOf, reading);
 		const usualStarts = await this.reportScopeService.findUsualPeriods(owner.id, report, grid, start, reading);
 		const period = {start, end};
 		const counted = {
@@ -71,21 +72,21 @@ export class StandsOutService {
 			start,
 			through: report.count(period).through,
 			usualStarts,
-			accounts: new Map(report.bankAccountIds.map((id) => [id, covered.accounts.get(id) ?? []])),
+			accounts: new Map(report.bankAccountIds.map((id) => [id, report.shownAccounts.get(id) ?? []])),
 			bankAccountIds: report.bankAccountIds,
 			missingDays: report.missingDays,
 		};
-		const items = await this.pick(owner, covered, counted, reading, latest);
+		const items = await this.pick(owner, report.shownAccounts, counted, recurring);
 		return {...items, interval: grid.interval, ...period, scope: report.describe(period, usualStarts[0] ?? start)};
 	}
 
 	private async pick(
 		owner: ReportingOwner,
-		covered: CoveredDays,
+		shownAccounts: OwnerReport['shownAccounts'],
 		counted: Counted,
-		reading: OneReading,
-		latest: LatestDetection,
+		recurring: RecurringReading,
 	): Promise<StandsOut> {
+		const {reading} = recurring;
 		const {start, bankAccountIds, through, missingDays} = counted;
 		const month = start.slice(0, 7);
 		const baseCurrency = totalsCurrency(owner);
@@ -93,8 +94,7 @@ export class StandsOutService {
 		const bills = await this.recurringSeriesService.findBills(
 			owner.id,
 			{through, missingDays, bankAccountIds},
-			reading,
-			latest,
+			recurring,
 		);
 		const active = bills.shownInAccounts.filter(({status}) => status === 'ACTIVE');
 
@@ -107,14 +107,14 @@ export class StandsOutService {
 		const newSeries = await this.recurringChangesService.findNew(
 			owner.id,
 			active.filter((entry) => !risen.has(entry) && isFirstPaidRecently(entry.firstDate, through)),
-			covered,
+			shownAccounts,
 			reading,
 		);
 		const oneOffs = await this.oneOffPurchaseService.findBiggest(
 			owner.id,
 			bills,
 			{from: start, through, limit: 1, categorizedOnly: true, bankAccountIds},
-			reading,
+			recurring,
 		);
 		const logos = await this.recurringSeriesService.latestPaymentLogos(owner.id, [...risen, ...newSeries], reading);
 		const items = pickStandsOut({

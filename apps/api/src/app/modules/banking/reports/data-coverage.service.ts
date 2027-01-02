@@ -17,7 +17,7 @@ import {mergeRanges, withoutGaps} from './date-ranges';
 
 export type CoverageOwner = Pick<Account, 'id'>;
 
-export type CoveredDays = {days: DateRange[]; accounts: ReadonlyMap<string, DateRange[]>};
+export type CoveredDays = ReadonlyMap<string, DateRange[]>;
 
 type AccountCoverage = {bankAccountId: string; source: DataCoverageSource; ranges: DateRange[]};
 
@@ -57,13 +57,7 @@ export class DataCoverageService {
 
 	async findCovered(owner: CoverageOwner, asOf: string, manager: EntityManager): Promise<CoveredDays> {
 		const accounts = await this.findAccountCoverage(owner, asOf, manager);
-		return {
-			days: mergeRanges(
-				accounts.flatMap(({ranges}) => ranges),
-				asOf,
-			),
-			accounts: new Map(accounts.map(({bankAccountId, ranges}) => [bankAccountId, ranges])),
-		};
+		return new Map(accounts.map(({bankAccountId, ranges}) => [bankAccountId, ranges]));
 	}
 
 	// apps/api/docs/totals-and-reports.md, "Data coverage": an account named alone covers its own days, hidden or never fetched.

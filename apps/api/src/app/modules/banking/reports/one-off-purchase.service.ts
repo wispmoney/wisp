@@ -12,7 +12,11 @@ import {Account} from '@modules/account/account.entity';
 
 import {type ReportingOwner, totalsCurrency} from '../amount-conversion/reporting-currency';
 import {BankTransaction} from '../bank-transaction.entity';
-import {type RecurringBills, RecurringSeriesService} from '../recurring/recurring-series.service';
+import {
+	type RecurringBills,
+	type RecurringReading,
+	RecurringSeriesService,
+} from '../recurring/recurring-series.service';
 import {
 	SQL_BASE_AMOUNT,
 	SQL_NO_USABLE_CATEGORY,
@@ -50,21 +54,16 @@ export class OneOffPurchaseService {
 		owner: ReportingOwner & ReportOwner,
 		{limit = ONE_OFF_PURCHASES_DEFAULT_LIMIT, ...query}: PeriodScopable<OneOffPurchasesQuery, PeriodKeys>,
 	): Promise<ScopedOneOffPurchases> {
-		return this.recurringSeriesService.withLatestDetection(owner.id, async (reading, latest) => {
-			const period = await this.reportScopeService.askedPeriod(owner, query, reading);
+		return this.recurringSeriesService.withLatestDetection(owner.id, async (recurring) => {
+			const period = await this.reportScopeService.askedPeriod(owner, query, recurring.reading);
 			const {interval, start, end, bankAccountIds, missingDays} = period;
 			const baseCurrency = totalsCurrency(owner);
 			const through = await period.lastCountedDay();
 			const answer = {baseCurrency, interval, start, end, through, scope: period.describe()};
 			if (baseCurrency === null || through === null) return {...answer, purchases: []};
-			const bills = await this.recurringSeriesService.findBills(
-				owner.id,
-				{through, missingDays},
-				reading,
-				latest,
-			);
+			const bills = await this.recurringSeriesService.findBills(owner.id, {through, missingDays}, recurring);
 			const biggest = {from: start, through, limit, bankAccountIds};
-			return {...answer, purchases: await this.findBiggest(owner.id, bills, biggest, reading)};
+			return {...answer, purchases: await this.findBiggest(owner.id, bills, biggest, recurring)};
 		});
 	}
 
@@ -72,10 +71,10 @@ export class OneOffPurchaseService {
 		accountId: Account['id'],
 		bills: RecurringBills,
 		{from, through, limit, categorizedOnly = false, bankAccountIds}: Biggest,
-		reading: OneReading,
+		recurring: RecurringReading,
 	): Promise<BankTransactionResponse[]> {
 		const purchases = (first: string) =>
-			this.purchases(accountId, bills, {from: first, to: through}, bankAccountIds, reading);
+			this.purchases(accountId, bills, {from: first, to: through}, bankAccountIds, recurring.reading);
 		const window = await purchases(oneOffWindowStart(through))
 			.select('COUNT(*)::int', 'count')
 			.addSelect(
@@ -95,7 +94,7 @@ export class OneOffPurchaseService {
 		return this.bankTransactionService.findByIds(
 			accountId,
 			rows.map(({id}) => id),
-			reading,
+			recurring,
 		);
 	}
 

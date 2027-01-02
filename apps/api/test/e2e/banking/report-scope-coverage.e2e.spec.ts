@@ -4,6 +4,7 @@ import type {
 	ScopedBankTransactionSummary,
 	ScopedBankTransactionsResponse,
 	ScopedMerchantGroupPeriods,
+	ScopedOneOffPurchases,
 	ScopedPeriodSpending,
 	ScopedSpendingPace,
 	TestBankAccountInput,
@@ -411,30 +412,30 @@ describe('Report scope over partly covered months', () => {
 			return {before, during, after};
 		};
 
-		it.each<[path: string, query: object, accounts: TestBankAccountInput[]]>([
+		type ReportOverBanks = [path: string, query: object, accounts: TestBankAccountInput[]];
+		const knowingRecurringPayments: ReportOverBanks[] = [
+			[STANDS_OUT, {asOf: AS_OF}, threeDearMonths],
+			[ONE_OFFS, PERIOD, oneBankBehind],
+			[RECURRING, {asOf: AS_OF}, aBillEach],
+			[`${RECURRING}/changes`, {month: '2026-10', asOf: AS_OF}, aBillEach],
+		];
+
+		it.each<ReportOverBanks>([
 			[PERIOD_SPENDING, PERIOD, oneMonthEach],
 			[RANKING, PERIOD, oneMonthEach],
 			[TAG_SPENDING, PERIOD, oneMonthEach],
 			[CASH_FLOW, CHART, oneMonthEach],
 			[BREAKDOWN, {...CHART, by: 'category'}, oneMonthEach],
 			[BALANCE_TREND, CHART, oneBankBehind],
-			[STANDS_OUT, {asOf: AS_OF}, threeDearMonths],
-			[ONE_OFFS, PERIOD, oneBankBehind],
-			[RECURRING, {asOf: AS_OF}, aBillEach],
+			...knowingRecurringPayments,
 			[`${RECURRING}/summary`, {asOf: AS_OF}, aBillEach],
-			[`${RECURRING}/changes`, {month: '2026-10', asOf: AS_OF}, aBillEach],
 			[`${RECURRING}/expected`, {asOf: AS_OF, from: AS_OF, to: '2026-11-30'}, aBillEach],
 		])('answers %s as before the removal when it read the covered days first', async (path, query, accounts) => {
 			const {before, during} = await removeDuring(path, query, accounts, '"fetchedThrough"');
 			expect(during).toEqual(before);
 		});
 
-		it.each<[path: string, query: object, accounts: TestBankAccountInput[]]>([
-			[STANDS_OUT, {asOf: AS_OF}, threeDearMonths],
-			[ONE_OFFS, PERIOD, oneBankBehind],
-			[RECURRING, {asOf: AS_OF}, aBillEach],
-			[`${RECURRING}/changes`, {month: '2026-10', asOf: AS_OF}, aBillEach],
-		])(
+		it.each(knowingRecurringPayments)(
 			'answers %s as after the removal when it only knew the recurring payments',
 			async (path, query, accounts) => {
 				const {during, after} = await removeDuring(path, query, accounts, '"storedInputVersion"');
@@ -443,24 +444,52 @@ describe('Report scope over partly covered months', () => {
 		);
 	});
 
-	it('answers every report with a single database connection free', async () => {
-		const {person} = await createReportAccounts({
+	it.each(SCOPED_READS)(
+		'answers the %s with a single database connection free',
+		async (_report, url) => {
+			const {person} = await createReportAccounts({
+				transactionsFetchedThrough: AS_OF,
+				transactions: [
+					bankRow('2026-09-01', '-6.00', MARKET),
+					bankRow('2026-10-02', '-90.00', {...MARKET, tags: [{name: 'Trip', color: 'blue'}]}),
+				],
+			});
+			const dataSource = getApp().get(DataSource);
+			const {max} = (dataSource.driver as PostgresDriver).master.options;
+			const held = Array.from({length: max - 1}, () => dataSource.createQueryRunner());
+			try {
+				for (const runner of held) await runner.connect();
+				await person.get(url).query(scopeTo()).timeout(10_000).expect(200);
+			} finally {
+				for (const runner of held) await runner.release();
+			}
+		},
+		20_000,
+	);
+
+	it('gives a bill’s last payment as a one-off purchase when too few payments are left once the bill was recognized', async () => {
+		const {
+			person,
+			transactionIds: [[first]],
+		} = await createReportAccounts({
 			transactionsFetchedThrough: AS_OF,
-			transactions: [
-				bankRow('2026-09-01', '-6.00', MARKET),
-				bankRow('2026-10-02', '-90.00', {...MARKET, tags: [{name: 'Trip', color: 'blue'}]}),
-			],
+			transactions: ['08', '09', '10'].map((month) =>
+				bankRow(`2026-${month}-01`, '-90.00', {...named('Example Video'), category: 'ENTERTAINMENT'}),
+			),
 		});
-		const dataSource = getApp().get(DataSource);
-		const {max} = (dataSource.driver as PostgresDriver).master.options;
-		const held = Array.from({length: max - 1}, () => dataSource.createQueryRunner());
-		try {
-			for (const runner of held) await runner.connect();
-			for (const [, url] of SCOPED_READS) await person.get(url).query(scopeTo()).timeout(10_000).expect(200);
-		} finally {
-			for (const runner of held) await runner.release();
-		}
-	}, 120_000);
+		const purchases = async () => {
+			const query = {interval: 'month', period: '2026-10-01', asOf: AS_OF, ...scopeTo()};
+			return (await get<ScopedOneOffPurchases>(ONE_OFFS, query, person)).purchases;
+		};
+		expect(await purchases()).toEqual([]);
+		const remove = jest.fn(() => deleteStoredRow(first));
+		aroundQuery('"storedInputVersion"', {after: remove});
+
+		expect(await purchases()).toEqual([
+			expect.objectContaining({amountInBaseCurrency: '-90.00', recurring: false}),
+		]);
+		expect(remove).toHaveBeenCalledTimes(1);
+	});
 
 	it('totals a merchant’s history from one reading when its only payment in a period is deleted during the request', async () => {
 		const {

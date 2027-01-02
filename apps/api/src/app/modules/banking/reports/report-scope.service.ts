@@ -60,6 +60,8 @@ export function rangeRefusal(
 	return invalidRequest([{field: scopePeriod(scope) ? 'interval' : 'from', rule}]);
 }
 
+export type OwnerReport = ScopedReport & {shownAccounts: CoveredDays};
+
 export type PeriodKeys = keyof ReportPeriodQuery;
 
 export type AskedPeriod = {
@@ -149,7 +151,7 @@ export class ReportScopeService {
 	}
 
 	async allShown(owner: CoverageOwner, asOf: string, manager: EntityManager): Promise<ScopedReport> {
-		return commonDayReport(await this.shownAccounts(owner, asOf, manager), asOf, CALENDAR_MONTHS);
+		return commonDayReport(coverageList(await this.dataCoverageService.findCovered(owner, asOf, manager)), asOf);
 	}
 
 	async scoped(
@@ -157,11 +159,11 @@ export class ReportScopeService {
 		scope: ReportScopeQuery | undefined,
 		asOf: string,
 		manager: EntityManager,
-	): Promise<ScopedReport> {
-		if (!scope) return this.allShown(owner, asOf, manager);
-		const shown = await this.shownAccounts(owner, asOf, manager);
+	): Promise<OwnerReport> {
+		const shownAccounts = await this.dataCoverageService.findCovered(owner, asOf, manager);
+		const shown = coverageList(shownAccounts);
 		const calendar = reportCalendar(owner, scope);
-		if (!scope.bankAccountIds) return commonDayReport(shown, asOf, calendar);
+		if (!scope?.bankAccountIds) return {...commonDayReport(shown, asOf, calendar), shownAccounts};
 
 		// PostgreSQL: writes a UUID in lower case.
 		const chosen = new Set(scope.bankAccountIds.map((id) => id.toLowerCase()));
@@ -171,11 +173,8 @@ export class ReportScopeService {
 			if (hidden < unknown.length) throw bankAccountNotFound();
 			throw reportError(400, 'hidden_account_in_report');
 		}
-		return commonDayReport(
-			shown.filter(({bankAccountId}) => chosen.has(bankAccountId)),
-			asOf,
-			calendar,
-		);
+		const accounts = shown.filter(({bankAccountId}) => chosen.has(bankAccountId));
+		return {...commonDayReport(accounts, asOf, calendar), shownAccounts};
 	}
 
 	async balances(
@@ -189,11 +188,6 @@ export class ReportScopeService {
 		const account = await this.dataCoverageService.findNamedAccount(owner, named, asOf, reading);
 		if (!account) throw bankAccountNotFound();
 		return commonDayReport([account], asOf, reportCalendar(owner, scope));
-	}
-
-	private async shownAccounts(owner: CoverageOwner, asOf: string, manager: EntityManager) {
-		const {accounts} = await this.dataCoverageService.findCovered(owner, asOf, manager);
-		return coverageList(accounts);
 	}
 
 	findUsualPeriods(
@@ -251,6 +245,6 @@ export class ReportScopeService {
 	}
 }
 
-function coverageList(accounts: CoveredDays['accounts']): AccountCoverage[] {
+function coverageList(accounts: CoveredDays): AccountCoverage[] {
 	return [...accounts].map(([bankAccountId, ranges]) => ({bankAccountId, ranges}));
 }

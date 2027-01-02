@@ -52,7 +52,7 @@ import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';
 import type {OwnTransferOverride} from '../own-transfer/own-transfer-detection';
 import {OwnTransferService} from '../own-transfer/own-transfer.service';
 import {ownedBankAccountSql} from '../owned-rows-sql';
-import {RecurringSeriesService} from '../recurring/recurring-series.service';
+import {type RecurringReading, RecurringSeriesService} from '../recurring/recurring-series.service';
 import type {Report} from '../reports/report-scope';
 import {type ReportOwner, ReportScopeService, listedDays} from '../reports/report-scope.service';
 import {TagService} from '../tags/tag.service';
@@ -185,15 +185,15 @@ export class BankTransactionService {
 	async findByIds(
 		accountId: Account['id'],
 		ids: readonly string[],
-		manager: EntityManager,
+		recurring: RecurringReading,
 	): Promise<BankTransactionResponse[]> {
 		if (ids.length === 0) return [];
-		const transactions = await this.createResponseQuery(accountId, manager)
+		const transactions = await this.createResponseQuery(accountId, recurring.reading)
 			.andWhere('transaction.id IN (:...ids)', {ids})
 			.getMany();
 		const order = new Map(ids.map((id, index) => [id, index]));
 		transactions.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
-		return this.toResponses(accountId, transactions, manager);
+		return this.toResponses(accountId, transactions, recurring);
 	}
 
 	async getRecurring(
@@ -396,14 +396,16 @@ export class BankTransactionService {
 	private async toResponses(
 		accountId: Account['id'],
 		transactions: BankTransaction[],
-		manager: EntityManager = this.bankTransactionRepository.manager,
+		{reading: manager, detection}: {reading: EntityManager; detection?: RecurringReading['detection']} = {
+			reading: this.bankTransactionRepository.manager,
+		},
 	): Promise<BankTransactionResponse[]> {
 		const ids = transactions.map(({id}) => id);
 		const [logos, groups, tags, recurring] = await Promise.all([
 			this.merchantLogoService.getLogoUrls(accountId, transactions, manager),
 			this.findMerchantGroupIds(accountId, transactions, manager),
 			this.tagService.findForTransactions(accountId, ids, manager),
-			this.recurringSeriesService.findRecurringAmong(accountId, ids, manager),
+			this.recurringSeriesService.findRecurringAmong(accountId, ids, manager, detection),
 		]);
 		return transactions.map((transaction) => ({
 			...this.toResponse(transaction, logos.get(transaction.id) ?? null, groups.get(transaction.id) ?? null),
