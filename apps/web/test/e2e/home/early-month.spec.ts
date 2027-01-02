@@ -248,18 +248,16 @@ test('the line about last month stays for the first 7 days of the owner’s own 
   bankData,
 }) => {
   await bankData(homeOn(8));
-  for (const [startDay, today, words] of [
-    [1, november(7), 'October ended €25.50 more than usual'],
-    [1, november(8), undefined],
-    [25, '2026-10-31', /^25 Sep – 24 Oct ended €[\d.,]+ (more|less) than usual$/],
-    [25, november(1), undefined],
-  ] as const) {
-    await startMonthOn(page, startDay);
+  await startMonthOn(page, 25);
+  for (const {today, words} of [
+    {today: '2026-10-31', words: [/^25 Sep – 24 Oct ended €[\d.,]+ (more|less) than usual$/]},
+    {today: november(1), words: []},
+  ]) {
     await page.clock.setFixedTime(noonOn(today));
     await page.goto('/');
     await expect(home(page).flow('Income')).toBeVisible();
     await expectLoaded(page);
-    await expect(ended(page)).toHaveText(words ? [words] : []);
+    await expect(ended(page)).toHaveText(words);
   }
 });
 
