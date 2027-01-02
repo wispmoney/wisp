@@ -37,7 +37,7 @@ async function wordsBeside(first: Locator, second: Locator) {
   return one.y < other.y + other.height && other.y < one.y + one.height;
 }
 
-async function expectWhole(page: Page, where: string) {
+async function expectOnTop(page: Page, where: string) {
   const strip = demoStrip(page);
   const {width} = page.viewportSize()!;
   expect(await boxOf(strip), where).toMatchObject({x: 0, y: 0, width});
@@ -47,6 +47,12 @@ async function expectWhole(page: Page, where: string) {
     await wordsBeside(strip.getByText('Demo', {exact: true}), strip.getByRole('button')),
     where,
   ).toBe(true);
+}
+
+async function expectWhole(page: Page, where: string) {
+  await expectOnTop(page, where);
+  const strip = demoStrip(page);
+  const {width} = page.viewportSize()!;
   for (const action of [
     strip.getByRole('link', {name: 'Sign up free'}),
     strip.getByRole('button', {name: 'Leave demo'}),
@@ -116,11 +122,19 @@ for (const {width, theme} of [
       }
       await page.goto('/');
       await expectLoaded(page);
+      const heightAt = async (at: typeof atUsualText) => {
+        let height = 0;
+        await at(page, async () => void ({height} = await boxOf(demoStrip(page))));
+        return height;
+      };
+      const online = [await heightAt(atUsualText), await heightAt(atLargeText)];
       await page.context().setOffline(true);
+      await expect(demoStrip(page).getByText('Connect to leave')).toBeVisible();
+      expect([await heightAt(atUsualText), await heightAt(atLargeText)]).toEqual(online);
       for (const at of [atUsualText, atLargeText])
         await at(page, async () => {
           await expect(offlineStatus(page)).toBeVisible();
-          await expectWhole(page, 'offline');
+          await expectOnTop(page, 'offline');
           await expectNoHorizontalOverflow(page);
         });
       await page.context().setOffline(false);

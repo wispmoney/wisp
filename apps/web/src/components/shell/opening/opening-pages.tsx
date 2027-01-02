@@ -3,7 +3,7 @@ import {ArrowLeft, Ellipsis, Repeat, SlidersHorizontal} from 'lucide-react';
 import type {ReactNode} from 'react';
 
 import {Button} from '@/components/core/button';
-import {DEMO_LEAVE, DEMO_SIGN_UP, DemoStripLook} from '@/components/core/demo-strip-look';
+import {DemoStripFrame} from '@/components/core/demo-strip-look';
 import {FIELD_LOOK} from '@/components/core/field';
 import {Figure} from '@/components/core/figure';
 import {FormMessage} from '@/components/core/form-message';
@@ -19,6 +19,7 @@ import {SectionHeading} from '@/components/core/section-heading';
 import {type StepRibbon, stepColumns} from '@/components/core/step-look';
 import {RibbonPlace, STEP_TITLE, StepSheet} from '@/components/core/step-page';
 import {Tabs} from '@/components/core/tabs';
+import {BAR_BUTTON, BAR_LINK} from '@/components/core/text-look';
 import {QUIET_LOOK, TEXT_ROOM} from '@/components/core/text-look';
 import {TitleLine} from '@/components/core/title-line';
 import {TotalBone} from '@/components/core/total';
@@ -412,10 +413,10 @@ const settingsPage = (isSection: boolean): OpeningPage => ({
 });
 
 export const demoStrip = (
-  <DemoStripLook data-demo-strip='window'>
-    <span className={DEMO_SIGN_UP}>Sign up free</span>
-    <span className={DEMO_LEAVE}>Leave demo</span>
-  </DemoStripLook>
+  <DemoStripFrame data-demo-strip='window'>
+    <span className={BAR_LINK}>Sign up free</span>
+    <span className={BAR_BUTTON}>Leave demo</span>
+  </DemoStripFrame>
 );
 
 function stepPage({

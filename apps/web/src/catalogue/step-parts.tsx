@@ -14,7 +14,7 @@ import {Button, InlineLink, TextLink} from '@/components/core/button';
 import {ChoiceBones} from '@/components/core/choice';
 import {CodeBlock} from '@/components/core/code-block';
 import {CountStrip} from '@/components/core/count-strip';
-import {DEMO_SIGN_UP, DemoStripLook} from '@/components/core/demo-strip-look';
+import {DemoStripLook} from '@/components/core/demo-strip-look';
 import {DropArea} from '@/components/core/drop-area';
 import {TextField} from '@/components/core/field';
 import {FailingLine} from '@/components/core/gives-way';
@@ -132,11 +132,7 @@ const second = (moves: Moves) => ({
 
 const DEMO_LINE = (
   <div data-line-above=''>
-    <DemoStripLook>
-      <InlineLink className={DEMO_SIGN_UP} to='/'>
-        Sign up free
-      </InlineLink>
-    </DemoStripLook>
+    <DemoStripLook onLeave={nothing} />
   </div>
 );
 

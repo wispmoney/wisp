@@ -28,6 +28,7 @@ import {
 import {EmailUtils} from '../../utils/email-utils';
 import {focusedOutlineFaults} from '../../utils/focus';
 import {tabTo} from '../../utils/keyboard';
+import {boxOf, layoutShifts} from '../../utils/layout';
 import {
   SAVED_DATA_KEY,
   offlineStatus,
@@ -368,15 +369,20 @@ test('a visitor deletes the demo without a password', async ({page}) => {
 test('the demo says so while its figures are older or Wisp is out of reach', async ({page}) => {
   await startDemo(page);
   await expect(page.getByRole('heading', {name: 'Latest transactions'})).toBeVisible();
+  const leave = demoStrip(page).getByRole('button');
+  const strip = await boxOf(demoStrip(page));
   await page.context().setOffline(true);
   await expect(offlineStatus(page)).toBeVisible();
-  await expect(demoStrip(page)).toBeVisible();
+  await expect(leave).toBeDisabled();
+  await expect(leave).toHaveAccessibleName('Offline · Connect to leave');
+  expect(layoutShifts(strip, await boxOf(demoStrip(page)))).toEqual([]);
   await expect(signUpFree(page).first()).toBeVisible();
 
   await errorReply(page, /\/bank-(transactions|connections)/, {status: 503});
   await page.context().setOffline(false);
   await expect(outdatedStatus(page)).toBeVisible({timeout: 15_000});
-  await expect(demoStrip(page)).toBeVisible();
+  await expect(leave).toBeEnabled();
+  await expect(leave).toHaveAccessibleName('Leave demo');
   await expect(signUpFree(page).first()).toBeVisible();
 });
 

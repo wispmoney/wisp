@@ -8,6 +8,7 @@ type OfflineAction =
   | 'export'
   | 'download'
   | 'log out'
+  | 'leave'
   | 'create'
   | 'delete'
   | 'reconnect';

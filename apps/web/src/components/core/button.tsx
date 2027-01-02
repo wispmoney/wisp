@@ -8,6 +8,8 @@ import {cn} from '@/utils/cn';
 import {MoneyWords} from './figure';
 import {IconInLine} from './icon-in-line';
 import {
+  BAR_BUTTON,
+  BAR_LINK,
   IN_SENTENCE,
   LIST_LOOK,
   NOTE_LOOK,
@@ -29,6 +31,7 @@ const LABEL_ALIGN = {
   text: 'justify-items-start',
   inline: 'justify-items-start',
   sentence: 'justify-items-start',
+  bar: 'justify-items-end',
   header: 'justify-items-center',
   field: 'justify-items-center',
 } as const;
@@ -77,6 +80,7 @@ const VARIANTS = {
     'focus-ring [&_svg]:size-4',
   ),
   sentence: cn(SENTENCE_LOOK, 'text-[length:inherit] tracking-[inherit]'),
+  bar: BAR_BUTTON,
   header: cn(
     'focus-inside min-h-control gap-link-gap rounded-focus px-2.5 text-link text-action underline-offset-3 [&_svg]:size-4',
     'wide:min-h-layer-button wide:text-control aria-expanded:bg-tint',
@@ -94,6 +98,8 @@ const LABEL_LOOKS = {
   count: 'px-2 text-button-count',
 } as const;
 const WHY_OFF = 'bg-surface text-button-long text-ink-soft disabled:opacity-100';
+const WHY_OFF_IN_BAR =
+  'min-w-0 py-0 text-right text-[length:min(1em,4vw)] leading-[1.1] whitespace-normal';
 const WHY_OFF_SIDES = {full: 'px-2', content: 'px-4', 'content-when-wide': 'px-2'} as const;
 const WAITS_AT = {
   middle: 'left-1/2 -translate-x-1/2',
@@ -242,6 +248,12 @@ export function ButtonLink({
   );
 }
 
+const INLINE_LOOKS = {
+  action: SENTENCE_LOOK,
+  note: cn(NOTE_LOOK, 'hit-area hit-words focus-ring focus-outside active:bg-tint'),
+  bar: cn(PRESSABLE, 'transition-[scale,opacity] duration-press', BAR_LINK),
+} as const;
+
 const INLINE_LINK = {
   'data-variant': 'inline',
   className: SENTENCE_LOOK,
@@ -253,15 +265,15 @@ export function InlineLink({
   children,
   ...props
 }: Omit<LinkComponentProps<'a'>, 'children'> & {
-  look?: 'action' | 'note';
+  look?: keyof typeof INLINE_LOOKS;
   children: ReactNode;
 }) {
-  const own =
-    look === 'action'
-      ? INLINE_LINK.className
-      : cn(NOTE_LOOK, 'hit-area hit-words focus-ring focus-outside active:bg-tint');
   return (
-    <Link data-variant='inline' className={cn(own, className)} {...props}>
+    <Link
+      data-variant={look === 'bar' ? 'bar' : 'inline'}
+      className={cn(INLINE_LOOKS[look], className)}
+      {...props}
+    >
       <span>{children}</span>
     </Link>
   );
@@ -311,7 +323,18 @@ type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
         tone?: keyof typeof TONES;
       }
     | {
-        variant: Exclude<ButtonVariant, 'primary' | 'negative' | 'quiet' | 'text'>;
+        variant: 'bar';
+        width?: undefined;
+        size?: undefined;
+        waitsAt?: undefined;
+        bleeds?: undefined;
+        height?: undefined;
+        labelLook?: undefined;
+        whyOff?: string;
+        tone?: undefined;
+      }
+    | {
+        variant: Exclude<ButtonVariant, 'primary' | 'negative' | 'quiet' | 'text' | 'bar'>;
         width?: undefined;
         size?: undefined;
         waitsAt?: undefined;
@@ -443,7 +466,8 @@ export function Button({
         variant === 'text' && [TEXT_HEIGHTS[height], TONES[tone]],
         WIDTHS[width],
         labelLook && LABEL_LOOKS[labelLook],
-        reason !== undefined && [WHY_OFF, WHY_OFF_SIDES[width]],
+        reason !== undefined &&
+          (variant === 'bar' ? WHY_OFF_IN_BAR : [WHY_OFF, WHY_OFF_SIDES[width]]),
         SIZES[size],
         BLEEDS[bleeds],
         className,
