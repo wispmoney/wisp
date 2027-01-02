@@ -3,7 +3,9 @@ import markLight from '@/assets/brand/mark-light.svg';
 import {cn} from '@/utils/cn';
 
 const SIZES = {
+  note: 'size-symbol-note',
   link: 'size-symbol-link',
+  way: 'size-symbol-way',
   message: 'size-symbol',
 } as const;
 

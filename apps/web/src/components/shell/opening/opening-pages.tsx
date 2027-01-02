@@ -12,7 +12,7 @@ import {LineFitCopy} from '@/components/core/line-fit-copy';
 import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {PAGE_TITLE, TITLE_BESIDE_SIGN} from '@/components/core/page-look';
 import {PageSwitch} from '@/components/core/page-switch';
-import {WeekDays} from '@/components/core/payment-calendar';
+import {WeekDays} from '@/components/core/week-days';
 import {Row} from '@/components/core/row';
 import {type BoneRows, RowBones} from '@/components/core/row-bones';
 import {SectionHeading} from '@/components/core/section-heading';
