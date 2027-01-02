@@ -26,8 +26,12 @@ export function listedDaysOf(reads: ExampleAnswers['reads']): ListedDays | null 
 	return oldestListed ? {oldestListed, newestListed: later.pop() ?? oldestListed} : null;
 }
 
-/** `EXAMPLE_READS` as the screens send them on `day`, without those that name a listed day while there are none. */
-export function exampleReads(day: string, listed: ListedDays | null): string[] {
+/** The `reads` as the screens send them on `day`, without those that name a listed day while there are none. */
+export function exampleReads(
+	day: string,
+	listed: ListedDays | null,
+	reads: readonly string[] = EXAMPLE_READS,
+): string[] {
 	const year = Number(day.slice(0, 4));
 	const month = Number(day.slice(5, 7));
 	const named = (name: string, earlier: number): string | undefined =>
@@ -38,7 +42,9 @@ export function exampleReads(day: string, listed: ListedDays | null): string[] {
 			yearStart: dayAt(year - earlier, 1, 1),
 			...listed,
 		})[name];
-	return EXAMPLE_READS.filter((read) => listed || !read.includes('Listed}')).map((read) =>
-		read.replace(/\{(\w+)(?:-(\d+))?\}/g, (_, name: string, earlier = '0') => named(name, Number(earlier))!),
-	);
+	return reads
+		.filter((read) => listed || !read.includes('Listed}'))
+		.map((read) =>
+			read.replace(/\{(\w+)(?:-(\d+))?\}/g, (_, name: string, earlier = '0') => named(name, Number(earlier))!),
+		);
 }

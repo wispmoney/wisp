@@ -1,4 +1,9 @@
-import {type BankTransactionsResponse, type ExampleAnswers} from '@wisp/contracts';
+import {
+  type BankTransactionsResponse,
+  type ExampleAnswers,
+  exampleReads,
+  listedDaysOf,
+} from '@wisp/contracts';
 import {
   addMonths,
   differenceInCalendarMonths,
@@ -17,7 +22,7 @@ import {localDate, parseCalendarDate} from '@/utils/month';
 import {answerFrom, setClockTo} from './prepared-answers';
 import {startPreview} from './preview-app';
 
-const OPENED_ON = '2027-05-17';
+const OPENED_ON = ['2027-05-03', '2027-05-17'];
 const LISTED = {newestListed: '2027-04-23', oldestListed: '2027-04-09'};
 const QUIET_MS = 1000;
 const DAY = /\d{4}-\d{2}-\d{2}/g;
@@ -26,10 +31,10 @@ const kindOf = (read: string) => read.replace(DAY, 'day');
 const times = <Item>(count: number, item: (index: number) => Item) =>
   Array.from({length: count}, (_, index) => item(index));
 
-function movedToOpening({day, reads}: ExampleAnswers): ExampleAnswers['reads'] {
-  const months = differenceInCalendarMonths(parseCalendarDate(OPENED_ON), parseCalendarDate(day));
+function movedTo(openedOn: string, {day, reads}: ExampleAnswers): ExampleAnswers['reads'] {
+  const months = differenceInCalendarMonths(parseCalendarDate(openedOn), parseCalendarDate(day));
   const moved = (date: string) => {
-    if (date === day) return OPENED_ON;
+    if (date === day) return openedOn;
     const then = addMonths(parseCalendarDate(date), months);
     return localDate(isLastDayOfMonth(parseCalendarDate(date)) ? endOfMonth(then) : then);
   };
@@ -44,10 +49,10 @@ function listedOnItsOwnDays(list: BankTransactionsResponse): BankTransactionsRes
   return {...list, transactions};
 }
 
-function nameOfDay(asked: string) {
-  const opened = parseCalendarDate(OPENED_ON);
+function nameOfDay(openedOn: string, asked: string) {
+  const opened = parseCalendarDate(openedOn);
   const names: Record<string, string> = {
-    [OPENED_ON]: 'day',
+    [openedOn]: 'day',
     [localDate(endOfMonth(opened))]: 'monthEnd',
     [localDate(startOfMonth(opened))]: 'monthStart',
     [LISTED.newestListed]: 'newestListed',
@@ -62,14 +67,14 @@ function nameOfDay(asked: string) {
   return `{${name}}`;
 }
 
-export async function recordReads(answers: ExampleAnswers) {
+async function readsAskedOn(openedOn: string, answers: ExampleAnswers) {
   const answered = new Map(
-    Object.entries(movedToOpening(answers)).map(([read, answer]) => [
+    Object.entries(movedTo(openedOn, answers)).map(([read, answer]) => [
       kindOf(read),
       read.includes('sort') ? listedOnItsOwnDays(answer as BankTransactionsResponse) : answer,
     ]),
   );
-  setClockTo(OPENED_ON);
+  setClockTo(openedOn);
   const asked = new Set<string>();
   let lastAsked: number;
   const reads = new Proxy<ExampleAnswers['reads']>(
@@ -93,8 +98,19 @@ export async function recordReads(answers: ExampleAnswers) {
       await new Promise((resolve) => setTimeout(resolve, QUIET_MS / 4));
     root.unmount();
   }
+  return [...asked].map((read) => read.replace(DAY, (day) => nameOfDay(openedOn, day)));
+}
+
+// apps/api/docs/demo-accounts.md, "The public site's answers": early in a month a screen can ask for the month before.
+export async function recordReads(answers: ExampleAnswers) {
+  const asked = new Set<string>();
+  for (const openedOn of OPENED_ON)
+    for (const read of await readsAskedOn(openedOn, answers)) asked.add(read);
+  const {day, reads} = answers;
   return {
-    asked: [...asked].map((read) => read.replace(DAY, nameOfDay)),
-    unanswered: [...asked].filter((read) => !answered.has(kindOf(read))),
+    asked: [...asked],
+    unanswered: exampleReads(day, listedDaysOf(reads), [...asked]).filter(
+      (read) => !(read in reads),
+    ),
   };
 }
