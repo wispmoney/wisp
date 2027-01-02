@@ -14,6 +14,7 @@ export const APP_OPTIONS = {
 export function configureApp(app: NestExpressApplication): void {
 	const webOrigin = new URL(app.get(ConfigurationService).get('WEB_BASE_URL')).origin;
 
+	app.disable('x-powered-by');
 	app.use(helmet());
 	app.useBodyParser('json');
 	readLongAddresses(app);
