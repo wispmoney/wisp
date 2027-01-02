@@ -100,10 +100,10 @@ function signOutOfDemo({expired}: {expired: boolean}) {
   else void router.navigate({to: '/login', search: demoSource()});
 }
 
-export function leaveForDemo(started: SourceTagSearch | null) {
+export function leaveForDemo(source: SourceTagSearch) {
   forgetTabVisit();
   changeAccount(null);
-  if (started) rememberDemo(started);
+  rememberDemo(source);
   announceAccountChange(null);
 }
 
@@ -190,6 +190,7 @@ const handleQueryError = (error: Error, query: Query<unknown, unknown, unknown, 
 const handleQuerySuccess = (data: unknown, query: Query<unknown, unknown, unknown, QueryKey>) => {
   if (!isAccountQuery(query)) return;
   const account = data as Account;
+  if (!account.isDemo) forgetDemo();
   const {router} = pages();
   if (router.options.context.isAuthenticated === false) {
     router.update({

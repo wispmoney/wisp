@@ -2,14 +2,15 @@ import {useMutation} from '@tanstack/react-query';
 import {useNavigate} from '@tanstack/react-router';
 import type {Account, DemoStart, DemoStartRequest} from '@wisp/contracts';
 
-import {CURRENT_ACCOUNT_KEY, currentAccountQuery} from '@/hooks/use-current-account';
-import {leaveForDemo, queryClient, signIn} from '@/query-client';
-import {api} from '@/utils/api';
+import {leaveForDemo, signIn} from '@/query-client';
+import {SessionChangedError, api} from '@/utils/api';
 import {arrivedFrom} from '@/utils/arrived-from';
+import {rememberDemo} from '@/utils/demo-source';
 import {unsubscribeDevice} from '@/utils/push-device';
-import {HttpError, NetworkError} from '@/utils/request-errors';
+import {HttpError} from '@/utils/request-errors';
 import {SITE_URL} from '@/utils/site-url';
 import {browserTimeZone} from '@/utils/time-zones';
+import {isUnconfirmed} from '@/utils/unconfirmed-write';
 
 function busyPage() {
   const page = new URL('/busy', SITE_URL);
@@ -18,46 +19,68 @@ function busyPage() {
   return page.href;
 }
 
-const isOutcomeUnknown = (error: unknown) => {
-  if (error instanceof NetworkError) return error.sent;
-  return !(error instanceof HttpError) || error.status >= 500;
-};
+const wasSessionChangedMeanwhile = (error: unknown) => error instanceof SessionChangedError;
+const mayHaveStarted = (error: unknown) =>
+  isUnconfirmed(error) || wasSessionChangedMeanwhile(error);
 
-async function outcomeFromServer(error: unknown): Promise<DemoStart['outcome']> {
-  const before = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
-  const now = await api.get<Account>('/accounts/me', {expectUnauthorized: true}).catch(() => null);
-  if (now?.isDemo) return 'started';
-  if (before && before.id !== now?.id) leaveForDemo(null);
-  throw error;
+type Start =
+  | {state: 'started'}
+  | {state: 'refused'; by: 'busy' | 'closed' | 'logged_in'}
+  | {state: 'refused'; by: 'failure'; error: unknown}
+  | {state: 'unknown'; error: unknown};
+
+const sendStart = (request: DemoStartRequest) =>
+  api.post<DemoStart>('/demo', request, {failsInPlace: true}).then(
+    ({outcome}): Start =>
+      outcome === 'started' ? {state: 'started'} : {state: 'refused', by: outcome},
+    (error: unknown): Start =>
+      mayHaveStarted(error) ? {state: 'unknown', error} : {state: 'refused', by: 'failure', error},
+  );
+
+const isLoggedOut = (error: unknown) => error instanceof HttpError && error.status === 401;
+
+// apps/api/docs/demo-accounts.md, "Start": the old account is left in every tab before asking who is logged in.
+async function startAndSettle(
+  leavesAccount: boolean | undefined,
+): Promise<'in-demo' | 'in-account' | 'on-busy-page'> {
+  const source = arrivedFrom();
+  const remembered = rememberDemo(source);
+  const start = await sendStart({timeZone: browserTimeZone(), leavesAccount});
+  if (start.state !== 'refused') leaveForDemo(source);
+  else if (start.by !== 'logged_in') {
+    remembered.undo();
+    if (start.by === 'failure') throw start.error;
+    window.location.replace(busyPage());
+    return 'on-busy-page';
+  }
+
+  const account = await api
+    .get<Account>('/accounts/me', {expectUnauthorized: true})
+    .catch((error: unknown) => {
+      if (isLoggedOut(error)) remembered.undo();
+      throw start.state === 'unknown' ? start.error : error;
+    });
+  if (!account.isDemo || (start.state === 'refused' && !remembered.isFirst)) remembered.undo();
+  if (account.isDemo) await unsubscribeDevice().catch(() => {});
+  signIn(account);
+  if (account.isDemo) return 'in-demo';
+  if (start.state === 'unknown') throw start.error;
+  return 'in-account';
 }
 
 export function useStartDemo() {
   const navigate = useNavigate();
-
   const {
     mutateAsync: startDemo,
     isPending,
-    data: outcome,
+    data: ending,
   } = useMutation({
     mutationFn: async ({leavesAccount}: Pick<DemoStartRequest, 'leavesAccount'>) => {
-      const request = {timeZone: browserTimeZone(), leavesAccount} satisfies DemoStartRequest;
-      const outcome = await api.post<DemoStart>('/demo', request, {failsInPlace: true}).then(
-        (answer) => answer.outcome,
-        (error: unknown) => {
-          if (!isOutcomeUnknown(error)) throw error;
-          return outcomeFromServer(error);
-        },
-      );
-      if (outcome === 'busy' || outcome === 'closed') window.location.replace(busyPage());
-      if (outcome === 'logged_in') await queryClient.fetchQuery(currentAccountQuery);
-      if (outcome !== 'started') return outcome;
-      leaveForDemo(arrivedFrom());
-      if (leavesAccount) await unsubscribeDevice().catch(() => {});
-      signIn(await api.get<Account>('/accounts/me'));
-      await navigate({to: '/', replace: true});
-      return outcome;
+      const ending = await startAndSettle(leavesAccount);
+      if (ending === 'in-demo') await navigate({to: '/', replace: true});
+      return ending;
     },
   });
-  const isLeaving = outcome !== undefined && outcome !== 'logged_in';
+  const isLeaving = ending === 'in-demo' || ending === 'on-busy-page';
   return {startDemo, isStarting: isPending || isLeaving};
 }
