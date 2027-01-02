@@ -59,14 +59,14 @@ async function openUpcoming(page: Page) {
   await page.goto('/upcoming');
 }
 
-const balance = {
-  open: async (page: Page) => {
+const balance: Omit<Chart, 'name'> = {
+  open: async (page) => {
     await mockSyntheticHome(page);
     await page.goto('/trends?view=balance&interval=year&period=2025-01-01');
     const plot = page.getByRole('slider', {name: 'Balance at the end of the month'});
     return {
       plot,
-      reads: (reading: Reading) => expect(plot).toHaveAttribute('aria-valuetext', reading),
+      reads: (reading) => expect(plot).toHaveAttribute('aria-valuetext', reading),
     };
   },
   rest: /^31 December/,
