@@ -168,6 +168,7 @@ describe('Hosted MCP requests', () => {
 					.set('Cookie', cookie)
 					.expect(403);
 				expect(response.headers['set-cookie']).toBeUndefined();
+				expect(response.headers['x-content-type-options']).toBe('nosniff');
 			});
 		},
 	);
