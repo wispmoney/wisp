@@ -48,7 +48,7 @@ function pointsAfter(
   let {to} = periodAround(interval, last, startDay);
   while (to < end) {
     ({to} = periodAround(interval, daysAfter(to, 1), startDay));
-    points.push(to < end ? to : end);
+    points.push(to);
   }
   return points;
 }
