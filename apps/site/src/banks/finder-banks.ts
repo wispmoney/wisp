@@ -1,8 +1,6 @@
 import {type Bank, bankShortName, shownBankNames} from '@wisp/contracts';
 
-import {folded} from '@/utils/text-search';
-
-import {isLeftOut, isSameName} from './bank-names';
+import {isLeftOut, isSameName, startsWithName} from './bank-names';
 import {byCountryName, countryInSentence, countryName} from './countries';
 
 type SyncList = Record<string, readonly string[]>;
@@ -23,9 +21,6 @@ export const countriesWithSync = ({country, listed}: FinderBank) =>
 
 type KnownBank = Pick<Bank, 'id' | 'name' | 'memberNames' | 'country' | 'status'>;
 type Listed = {name: string; country: string; logo?: string};
-
-const startsWithName = (name: string, start: string) =>
-  folded(name).startsWith(folded(start)) && !/^[\p{L}\p{N}]/u.test(name.slice(start.length));
 
 const isMember = ({memberNames = []}: KnownBank, name: string) =>
   memberNames.some((start) => startsWithName(name, start));

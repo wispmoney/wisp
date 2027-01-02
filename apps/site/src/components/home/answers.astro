@@ -5,22 +5,23 @@ import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-
 
 import {FIGURES_DAY, type homeFigures} from '../../home-figures';
 import {centsInEuros, wholeDayInWords} from '../../words';
-import {ASKED, AnswerPicture, answerFrom} from './answer-picture';
+import {ASKED, AnswerPicture, answerFrom, causesOf} from './answer-picture';
 import {BillsPicture, billInEuros, totalInEuros} from './bills-picture';
 import Moment from './moment.astro';
 import {MonthPicture} from './month-picture';
 
-type Props = Pick<ReturnType<typeof homeFigures>, 'month' | 'bills' | 'billsTotal'>;
-const {month, bills, billsTotal} = Astro.props;
-const {spent, aboveUsual, rises, dearer} = month;
-const [largest] = rises;
+type Props = Pick<ReturnType<typeof homeFigures>, 'month' | 'bills' | 'nextBill' | 'billsTotal'>;
+const {month, bills, nextBill, billsTotal} = Astro.props;
+const {spent, aboveUsual, largestRise, dearer} = month;
 const monthShows = [
   `By ${wholeDayInWords(FIGURES_DAY)}, ${centsInEuros(spent)} is spent this month, ${centsInEuros(aboveUsual)} more than usual.`,
-  `${categoryLabel(largest!.category)} is ${centsInEuros(largest!.more)} above usual.`,
+  `${categoryLabel(largestRise.category)} is ${centsInEuros(largestRise.more)} above usual.`,
   `${dearer.name} went up ${centsInEuros(dearer.more)}.`,
 ].join(' ');
 const billsShow = `Bills due in the next ${RECURRING_UPCOMING_DAYS} days: ${totalInEuros(bills, billsTotal)}. ${bills.map((bill) => `${wholeDayInWords(bill.date)}, ${bill.name}, ${billInEuros(bill)}`).join('; ')}.`;
-const answerShows = `You ask: ${ASKED} The answer: ${answerFrom(month)} ${rises.map(({category, more}) => `${categoryLabel(category)}, ${centsInEuros(more)} more`).join('; ')}.`;
+const answerShows = `You ask: ${ASKED} The answer: ${answerFrom(month)} ${causesOf(month)
+  .map(({name, more}) => `${name}, ${more}`)
+  .join('; ')}.`;
 const CARD = 'min-w-0 rounded-site-plan border border-rule';
 ---
 
@@ -72,7 +73,7 @@ const CARD = 'min-w-0 rounded-site-plan border border-rule';
       likely cost.
     </p>
     <Moment shows={billsShow}>
-      <BillsPicture bills={bills} billsTotal={billsTotal} />
+      <BillsPicture bills={bills} nextBill={nextBill} billsTotal={billsTotal} />
     </Moment>
   </section>
   <section

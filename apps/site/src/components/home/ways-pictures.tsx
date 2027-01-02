@@ -4,15 +4,14 @@ import {BrandSymbol} from '@/components/core/brand-symbol';
 import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
 import {centsToDecimal} from '@/utils/cents';
 
-import {FIGURES_DAY, type homeFigures} from '../../home-figures';
+import {FIGURES_DAY, type StatementShop, type homeFigures} from '../../home-figures';
 import {centsInEuros, dayInWords, monthName} from '../../words';
 import {RowPiece, ShopMark} from './piece';
-import {startsAt} from './starts-at';
+import {Wire} from './wire';
 
-type Sorted = ReturnType<typeof homeFigures>['sorted'];
-type PictureProps = {payments: Sorted};
+type PictureProps = {payments: ReturnType<typeof homeFigures>['onStatement']};
 
-const STATEMENT_LINES: Record<string, string> = {
+const STATEMENT_LINES: Record<StatementShop, string> = {
   Lidl: 'LIDL 1043',
   Uber: 'UBR* PENDING',
   Netflix: 'NETFLIX.COM',
@@ -35,22 +34,10 @@ const Arriving = ({payments, from}: PictureProps & {from: number}) => (
 
 export const SyncPicture = ({payments}: PictureProps) => (
   <div className='mx-auto site-picture'>
-    <div className='mx-auto mb-6.5 flex w-[70%] items-center gap-3.5 text-ink-soft [--spacing-symbol-link:2.5rem]'>
+    <div className='mx-auto mb-6.5 flex w-[70%] items-center gap-3.5 text-ink-soft'>
       <Landmark className='size-7.5 icon-stroke' />
-      <span className='relative flex-1 overflow-hidden py-1'>
-        <span className='block site-wire' />
-        {payments.map(({name}, index) => (
-          <span
-            key={name}
-            data-passes
-            style={startsAt(index * 0.25)}
-            className='absolute inset-y-0 left-0 w-full'
-          >
-            <span className='mx-auto block size-2 rounded-full bg-action' />
-          </span>
-        ))}
-      </span>
-      <BrandSymbol size='link' />
+      <Wire passes={payments.map((_, index) => index * 0.25)} className='flex-1' />
+      <BrandSymbol size='way' />
     </div>
     <Arriving payments={payments} from={0.35} />
   </div>

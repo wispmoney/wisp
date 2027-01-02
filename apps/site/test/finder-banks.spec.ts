@@ -2,6 +2,7 @@ import {expect, test} from '@playwright/test';
 
 import {countriesWithSync, finderBanks} from '../src/banks/finder-banks';
 import {isLogoRemoved} from '../src/banks/logo-files';
+import {homepageBanks} from '../src/logos/homepage-banks';
 
 const known = (id: string, name: string, country: string | null, more = {}) => ({
   id,
@@ -111,4 +112,25 @@ test('a removed logo is gone under every name the bank has here or at the provid
       ['Former Name', undefined],
     ]);
   }
+});
+
+test('a bank leaves the homepage when its logo is removed under any name it is listed by', () => {
+  const all = homepageBanks([]);
+  expect(all).toHaveLength(10);
+  for (const [removed, bank] of [
+    ['ING Bank', 'ING'],
+    ['Deutsche Bank', 'Deutsche Bank'],
+    ['HypoVereinsbank', 'UniCredit'],
+    ['UniCredit Bulbank', 'UniCredit'],
+    ["Credit Agricole d'Aquitaine", 'Crédit Agricole'],
+    ['KBC Bank', 'KBC'],
+    ['Nordea Danmark', 'Nordea'],
+    ['Banco Santander', 'Santander'],
+    ['Rabobank', 'Rabobank'],
+    ['Raiffeisenbank Exampleburg', 'Raiffeisen'],
+    ['Raiffeisen-Landesbank Exampleburg AG', 'Raiffeisen'],
+    ['bunq', 'bunq'],
+  ])
+    expect(homepageBanks([removed!]), removed).toEqual(all.filter((name) => name !== bank));
+  expect(homepageBanks(['Ingsample Savings Bank'])).toEqual(all);
 });

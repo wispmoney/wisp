@@ -10,6 +10,7 @@
 @source '../../../web/src/components/core/bone-look.ts';
 @source '../../../web/src/components/core/brand-symbol.tsx';
 @source '../../../web/src/components/core/button.tsx';
+@source '../../../web/src/components/core/calendar-weeks.ts';
 @source '../../../web/src/components/core/copy-button.tsx';
 @source '../../../web/src/components/core/copy-failure.ts';
 @source '../../../web/src/components/core/empty-text.tsx';
@@ -34,6 +35,7 @@
 @source '../../../web/src/components/core/tooltip.tsx';
 @source '../../../web/src/components/core/use-measured.ts';
 @source '../../../web/src/components/core/use-retry.ts';
+@source '../../../web/src/components/core/week-days.tsx';
 @source '../../../web/src/components/core/widest-label.tsx';
 @source '../../../web/src/components/core/wordmark.tsx';
 @source '../../../web/src/components/icons/money-bag.ts';
@@ -85,7 +87,6 @@
   --spacing-site-picture: 22.5rem;
   --spacing-site-chart: clamp(8.5rem, 14vw, 11.5rem);
   --spacing-site-chat: 31rem;
-  --spacing-site-day-mark: clamp(18px, 6.6vw, 30px);
   --spacing-site-finder: 51.25rem;
   --spacing-site-scan: 9rem;
   --spacing-site-moment-side: clamp(10px, 8vw - 20px, 5%);
@@ -147,6 +148,10 @@
   --text-site-reading: 1.075rem;
   --text-site-reading--line-height: 1.69;
   --text-site-reading--letter-spacing: var(--text-copy--letter-spacing);
+  --text-site-bank-line: 0.8rem;
+  --text-site-bank-line--line-height: 1.5;
+  --text-site-bank-line--letter-spacing: var(--text-copy--letter-spacing);
+  --text-site-bank-line--font-weight: 400;
   --text-site-note: 0.88rem;
   --text-site-note--line-height: 1.69;
   --text-site-note--letter-spacing: var(--text-copy--letter-spacing);
@@ -209,6 +214,7 @@
       --spacing-site-header: 5.25rem;
       --spacing-site-gap: 1.5rem;
       --spacing-site-preview-height: 40rem;
+      --text-site-bank-line: 0.94rem;
     }
   }
 }

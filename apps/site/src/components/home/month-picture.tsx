@@ -5,7 +5,7 @@ import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-
 
 import type {homeFigures} from '../../home-figures';
 import {centsInEuros, dayInWords} from '../../words';
-import {CategoryDot, NotePiece, ShopMark} from './piece';
+import {CategoryAlone, NotePiece, ShopMark} from './piece';
 
 type Month = ReturnType<typeof homeFigures>['month'];
 
@@ -60,8 +60,7 @@ function MonthLines({days, spent}: Pick<Month, 'days' | 'spent'>) {
 }
 
 export function MonthPicture({month}: {month: Month}) {
-  const {days, spent, aboveUsual, rises, dearer} = month;
-  const [largest] = rises;
+  const {days, spent, aboveUsual, largestRise, dearer} = month;
   const total = centsInEuros(spent);
   return (
     <div className='flex h-full flex-col'>
@@ -79,13 +78,13 @@ export function MonthPicture({month}: {month: Month}) {
       <div className='space-y-2'>
         <NotePiece
           at={0.85}
-          mark={<CategoryDot category={largest!.category} />}
-          title={`${categoryLabel(largest!.category)} is ${centsInEuros(largest!.more)} above usual`}
-          detail={`${centsInEuros(largest!.spent)} so far · usually ${centsInEuros(largest!.usual)}`}
+          mark={<CategoryAlone category={largestRise.category} />}
+          title={`${categoryLabel(largestRise.category)} is ${centsInEuros(largestRise.more)} above usual`}
+          detail={`${centsInEuros(largestRise.spent)} so far · usually ${centsInEuros(largestRise.usual)}`}
         />
         <NotePiece
           at={1}
-          mark={<ShopMark name={dearer.name} category='ENTERTAINMENT' />}
+          mark={<ShopMark {...dearer} />}
           title={`${dearer.name} went up ${centsInEuros(dearer.more)}`}
           detail={`${centsInEuros(dearer.cents)} since ${dayInWords(dearer.since)}`}
         />

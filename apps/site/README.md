@@ -42,7 +42,7 @@ Add it to `src/pages` with one of the layouts in `src/layouts`: `reading.astro` 
 
 - The amounts in its graphics come from the example account (`src/home-figures.ts`), on one fixed day in the middle of a month, so that they never look thin. What is above usual follows the app's own rule (`apps/api/docs/totals-and-reports.md`).
 - A graphic is a `moment.astro` with a text that says what it shows. It plays once when half of it is on screen. Its plain styles are its last frame, which is what people see without scripts or with reduced motion; the steps before it are in `src/styles/site.css`.
-- Logos are the files in `src/logos/`, unaltered: a shop's stands small beside its own transaction, a bank's beside its name. A shop without a file shows its category. Use a bank's symbol, because its full name doesn't read at that size. `src/banks/removed-logos.json` takes a bank off this page too.
+- Logos are the files in `src/logos/`, unaltered: a shop's stands small beside its own transaction, a bank's beside its name. A shop without a file shows its category. Use a bank's symbol, because its full name doesn't read at that size. `src/banks/removed-logos.json` takes a bank off this page too, under any name `src/logos/homepage-banks.ts` gives it.
 - The plans come from `src/components/plans.astro`, which the pricing page shows too.
 
 ## Bank finder and guides
@@ -54,7 +54,7 @@ Each bank can be added with bank sync, statement files or both, and its page sho
 Which banks have bank sync comes from `src/banks/sync-list.json`: bank names by country code, and the folder that holds their logos. **The list in the repository is invented** (`scripts/invent-sync-list.ts`), and the site must not go live on it. The real one is the list of the provider that bank sync will run on:
 
 - `node --env-file=<file> scripts/refresh-sync-list.ts` saves it with its logos from an env file that holds `SYNCI_TOKEN`. It reads every page of Synci's list and keeps the European banks. It is written from Synci's documentation and has not run against the real service; an answer of another shape stops it before it changes anything. The new logos go in a folder of their own before the list that names it replaces the old list in one step, so a run stopped at any moment leaves a list with its own logos. Review the result in a PR. CI and the site never call the provider.
-- If the provider objects to the list being shown, build with `SYNC_LIST_SHOWN=false`: the answer, the names only that list has and all logos are gone from the site.
+- If the provider objects to the list being shown, build with `SYNC_LIST_SHOWN=false`: the answer, the names only that list has and all bank logos are gone from the site, the homepage's own included.
 - When a bank asks for its logo to be removed, add its name to `src/banks/removed-logos.json`, as `src/banks/sync-list.json` writes it. The logo is gone from the next build in every country, and a refresh doesn't bring it back: it stops when the provider has no bank of that name, or when the logo can't be read and its copies under other names can't be found. The bank then shows its initials.
 
 ## Tests

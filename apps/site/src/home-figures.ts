@@ -6,19 +6,24 @@ import {
   exampleBills,
 } from '@wisp/contracts';
 
+import {daysAfter, daysBetween} from '@/utils/calendar-days';
 import {toCents} from '@/utils/cents';
 
 export const FIGURES_DAY = '2027-01-18';
 
 const SORTED_SHOPS = ['Lidl', 'Netflix', 'Uber', 'IKEA', 'Booking.com'] as const;
+const STATEMENT_SHOPS = ['Lidl', 'Uber', 'Netflix'] as const;
 const DEARER = 'Netflix';
-const RISES_SHOWN = 2;
 
+export type SortedShop = (typeof SORTED_SHOPS)[number];
+export type StatementShop = (typeof STATEMENT_SHOPS)[number];
 type Spent = {name: string; category: BankTransactionCategory; date: string; cents: number};
 
 const sumOf = (spent: readonly Spent[]) => spent.reduce((total, {cents}) => total + cents, 0);
 const monthOf = (date: string) => date.slice(0, 7);
 const dayOf = (date: string) => Number(date.slice(8));
+const newest = <T extends {date: string}>(dated: readonly T[]) =>
+  dated.reduce((latest, one) => (one.date > latest.date ? one : latest));
 
 // apps/api/docs/totals-and-reports.md, "Totals and financial events": spending is every counted debit plus refund credits.
 const spendingOf = (transactions: readonly ExampleTransaction[]): Spent[] =>
@@ -44,18 +49,19 @@ function monthAgainstUsual(spending: readonly Spent[]) {
   };
 
   const today = dayOf(FIGURES_DAY);
-  const [year, month] = thisMonth.split('-').map(Number);
-  const lastDay = new Date(Date.UTC(year!, month!, 0)).getUTCDate();
-  const days = Array.from({length: lastDay}, (_, index) => {
-    const day = index + 1;
-    const {spent, usual} = against(day);
-    return {
-      date: `${thisMonth}-${String(day).padStart(2, '0')}`,
-      spent: day > today ? null : spent,
-      usual,
-    };
-  });
-  const rises = [...new Set(spending.map(({category}) => category))]
+  const firstDay = `${thisMonth}-01`;
+  const days = daysBetween(firstDay, daysAfter(firstDay, 30))
+    .filter((date) => monthOf(date) === thisMonth)
+    .map((date) => {
+      const day = dayOf(date);
+      const {spent, usual} = against(day);
+      return {
+        date,
+        spent: day > today ? null : spent,
+        usual,
+      };
+    });
+  const largestRise = [...new Set(spending.map(({category}) => category))]
     .filter((category) => category !== 'NEEDS_REVIEW')
     .map((category) => ({
       category,
@@ -64,19 +70,22 @@ function monthAgainstUsual(spending: readonly Spent[]) {
         spending.filter((one) => one.category === category),
       ),
     }))
-    .toSorted((left, right) => right.more - left.more)
-    .slice(0, RISES_SHOWN);
+    .reduce((largest, one) => (one.more > largest.more ? one : largest));
   const {spent, more} = against(today);
-  return {days, spent, aboveUsual: more, rises, dearer: dearerBill(spending)};
+  return {days, spent, aboveUsual: more, largestRise, dearer: dearerBill(spending)};
 }
 
 function dearerBill(spending: readonly Spent[]) {
-  const [latest, before] = spending.filter(({name}) => name === DEARER);
+  const paid = spending.filter(({name}) => name === DEARER);
+  const {cents, category} = newest(paid);
+  const before = newest(paid.filter((one) => one.cents !== cents));
+  const atNewPrice = paid.filter(({date}) => date > before.date);
   return {
     name: DEARER,
-    since: latest!.date,
-    cents: latest!.cents,
-    more: latest!.cents - before!.cents,
+    category,
+    since: atNewPrice.reduce((first, {date}) => (date < first ? date : first), FIGURES_DAY),
+    cents,
+    more: cents - before.cents,
   };
 }
 
@@ -86,10 +95,14 @@ export function homeFigures() {
     ...bill,
     cents: toCents(amount),
   }));
+  const newestAt = <Shop extends string>(shops: readonly Shop[]) =>
+    shops.map((name) => ({...newest(spending.filter((one) => one.name === name)), name}));
   return {
-    sorted: SORTED_SHOPS.map((shop) => spending.find(({name}) => name === shop)!),
+    sorted: newestAt(SORTED_SHOPS),
+    onStatement: newestAt(STATEMENT_SHOPS),
     month: monthAgainstUsual(spending),
     bills,
+    nextBill: bills.reduce((next, bill) => (bill.date < next.date ? bill : next)),
     billsTotal: bills.reduce((total, {cents}) => total + cents, 0),
   };
 }

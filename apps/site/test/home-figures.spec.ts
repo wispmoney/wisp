@@ -4,7 +4,7 @@ import {FIGURES_DAY, homeFigures} from '../src/home-figures';
 
 test('the figures on the homepage are those of the example account on their fixed day', () => {
   expect(FIGURES_DAY).toBe('2027-01-18');
-  const {sorted, month, bills, billsTotal} = homeFigures();
+  const {sorted, onStatement, month, bills, nextBill, billsTotal} = homeFigures();
   expect(sorted).toEqual([
     {name: 'Lidl', category: 'GROCERIES', date: '2027-01-18', cents: 34_72},
     {name: 'Netflix', category: 'ENTERTAINMENT', date: '2027-01-01', cents: 15_99},
@@ -13,15 +13,29 @@ test('the figures on the homepage are those of the example account on their fixe
     {name: 'Booking.com', category: 'TRAVEL', date: '2026-07-03', cents: 246_00},
   ]);
 
+  expect(onStatement.map(({name, date}) => `${date} ${name}`)).toEqual([
+    '2027-01-18 Lidl',
+    '2027-01-17 Uber',
+    '2027-01-01 Netflix',
+  ]);
+
   expect({spent: month.spent, aboveUsual: month.aboveUsual}).toEqual({
     spent: 2_154_99,
     aboveUsual: 108_78,
   });
-  expect(month.rises).toEqual([
-    {category: 'EATING_OUT', spent: 241_45, usual: 149_23, more: 92_22},
-    {category: 'GROCERIES', spent: 276_73, usual: 224_64, more: 52_09},
-  ]);
-  expect(month.dearer).toEqual({name: 'Netflix', since: '2027-01-01', cents: 15_99, more: 2_00});
+  expect(month.largestRise).toEqual({
+    category: 'EATING_OUT',
+    spent: 241_45,
+    usual: 149_23,
+    more: 92_22,
+  });
+  expect(month.dearer).toEqual({
+    name: 'Netflix',
+    category: 'ENTERTAINMENT',
+    since: '2027-01-01',
+    cents: 15_99,
+    more: 2_00,
+  });
   expect(month.days).toHaveLength(31);
   expect([1, 18, 19].map((day) => month.days[day - 1])).toEqual([
     {date: '2027-01-01', spent: 22_39, usual: 56_64},
@@ -41,5 +55,6 @@ test('the figures on the homepage are those of the example account on their fixe
     '2027-02-15 Kestrel Insurance',
     '2027-02-16 Luma Mobile',
   ]);
+  expect(nextBill).toMatchObject({name: 'Spotify', cents: 10_99, isEstimate: false});
   expect(billsTotal).toBe(1_377_81);
 });

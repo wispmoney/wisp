@@ -1,5 +1,8 @@
-import {fileName, isLogoRemoved} from '../banks/logo-files';
+import {SYNC_LIST_SHOWN} from 'astro:env/server';
+
+import {fileName} from '../banks/logo-files';
 import removedLogos from '../banks/removed-logos.json';
+import {homepageBanks} from './homepage-banks';
 
 const FILES = import.meta.glob<string>('./*/*.png', {
   eager: true,
@@ -9,19 +12,6 @@ const FILES = import.meta.glob<string>('./*/*.png', {
 
 export const shopLogo = (shop: string) => FILES[`./shops/${fileName(shop)}.png`];
 
-const BANKS = [
-  'ING',
-  'Deutsche Bank',
-  'UniCredit',
-  'Crédit Agricole',
-  'KBC',
-  'Nordea',
-  'Santander',
-  'Rabobank',
-  'Raiffeisen',
-  'bunq',
-];
-
-export const BANKS_WITH_LOGOS = BANKS.filter((name) => !isLogoRemoved(name, removedLogos)).map(
+export const BANKS_WITH_LOGOS = (SYNC_LIST_SHOWN ? homepageBanks(removedLogos) : []).map(
   (name) => ({name, logo: FILES[`./banks/${fileName(name)}.png`]!}),
 );

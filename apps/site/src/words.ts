@@ -8,5 +8,4 @@ export const centsInEuros = (cents: number) => MONEY.format(cents / 100);
 export const dayInWords = inWords({day: 'numeric', month: 'short'});
 export const wholeDayInWords = inWords({day: 'numeric', month: 'long'});
 export const weekdayInWords = inWords({weekday: 'long'});
-export const shortWeekday = inWords({weekday: 'short'});
 export const monthName = inWords({month: 'long'});

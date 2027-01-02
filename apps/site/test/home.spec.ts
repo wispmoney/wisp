@@ -12,6 +12,51 @@ const GRAPHICS = [
   /^Wisp reads a bank statement and finds its payments: Lidl/,
 ];
 
+const CUT_LIKE_THE_APP = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+function textsInTheWay() {
+  return [...document.querySelectorAll('figure > [role=img]')].flatMap((graphic) => {
+    const tilted = [...graphic.querySelectorAll<HTMLElement>('*')].filter(
+      (one) => getComputedStyle(one).rotate !== 'none',
+    );
+    for (const one of tilted) one.style.rotate = 'none';
+    const texts = [...graphic.querySelectorAll('*')]
+      .filter(
+        (one) =>
+          one.checkVisibility() &&
+          [...one.childNodes].some(
+            (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+          ),
+      )
+      .map((one) => {
+        const range = document.createRange();
+        range.selectNodeContents(one);
+        const text = range.getBoundingClientRect();
+        const box = one.getBoundingClientRect();
+        const isCut = getComputedStyle(one).overflowX !== 'visible';
+        return {
+          one,
+          left: text.left,
+          right: isCut ? Math.min(text.right, box.right) : text.right,
+          top: text.top,
+          bottom: text.bottom,
+        };
+      });
+    for (const one of tilted) one.style.rotate = '';
+    return texts.flatMap((left, index) =>
+      texts
+        .slice(index + 1)
+        .filter(
+          (right) =>
+            !left.one.contains(right.one) &&
+            Math.min(left.right, right.right) - Math.max(left.left, right.left) > 0.5 &&
+            Math.min(left.bottom, right.bottom) - Math.max(left.top, right.top) > 3,
+        )
+        .map((right) => `${left.one.textContent} | ${right.one.textContent}`),
+    );
+  });
+}
+
 type Run = {graphic: number; seconds: number};
 const watchGraphics = (page: Page) =>
   page.addInitScript(() => {
@@ -167,7 +212,7 @@ test('the amount above usual is the same in the month, its table and the answer'
   await expect(rows.nth(18)).toHaveText(/^19 January€[\d,.]+$/);
 });
 
-test('the pictures of bank sync and statement files are equally high, nothing in a graphic is cut and the page never scrolls sideways', async ({
+test('the pictures of bank sync and statement files are equally high, no text in a graphic is cut or runs into another, and the page never scrolls sideways', async ({
   page,
 }) => {
   await countVisits(page);
@@ -187,6 +232,10 @@ test('the pictures of bank sync and statement files are equally high, nothing in
         .filter((one) => one.textContent && one.scrollWidth > one.clientWidth)
         .map((one) => one.textContent),
     );
-    expect(cut, screen).toEqual([]);
+    expect(
+      cut.filter((text) => !CUT_LIKE_THE_APP.includes(text)),
+      screen,
+    ).toEqual([]);
+    expect(await page.evaluate(textsInTheWay), screen).toEqual([]);
   }
 });

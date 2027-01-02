@@ -14,7 +14,7 @@ import Page from '../layouts/page.astro';
 
 const IN_SHORT =
   'Wisp sorts your payments, compares this month with your usual and shows which bills are coming.';
-const {sorted, month, bills, billsTotal} = homeFigures();
+const {sorted, onStatement, ...answers} = homeFigures();
 ---
 
 <Page title='See where your money goes · Wisp' description={IN_SHORT} look='dark'>
@@ -37,8 +37,8 @@ const {sorted, month, bills, billsTotal} = homeFigures();
     </div>
   </section>
   <Sorting sorted={sorted} />
-  <Answers month={month} bills={bills} billsTotal={billsTotal} />
-  <Ways sorted={sorted} />
+  <Answers {...answers} />
+  <Ways onStatement={onStatement} />
   <YourData />
   <Pricing />
   <Questions />

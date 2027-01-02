@@ -12,10 +12,9 @@ import {BankPill} from './bank-pill';
 import Moment from './moment.astro';
 import {FilePicture, SyncPicture} from './ways-pictures';
 
-type Props = Pick<ReturnType<typeof homeFigures>, 'sorted'>;
-const [lidl, netflix, uber] = Astro.props.sorted;
-const payments = [lidl!, uber!, netflix!];
-const rows = payments
+type Props = Pick<ReturnType<typeof homeFigures>, 'onStatement'>;
+const {onStatement} = Astro.props;
+const rows = onStatement
   .map(({name, cents, category}) => `${name}, ${categoryLabel(category)}, ${centsInEuros(cents)}`)
   .join('; ');
 const WAYS = [
@@ -50,12 +49,12 @@ const WAYS = [
     {WAYS.map(({name, plan, Picture, glow, shows, text, link}) => (
       <article class='flex min-w-0 flex-col overflow-hidden rounded-site-plan border border-rule bg-site-moment'>
         <Moment shows={shows} class:list={['site-moment site-moment-room', glow]}>
-          <Picture payments={payments} />
+          <Picture payments={onStatement} />
         </Moment>
         <div class='flex grow flex-col items-start px-site-plan-side py-8'>
-          <div class='flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2'>
+          <div class='flex w-full flex-wrap items-baseline justify-between gap-x-4 gap-y-2'>
             <h3 class='font-display text-site-plan text-ink'>{name}</h3>
-            <span class='text-detail text-ink-soft'>{plan}</span>
+            <span class='text-detail text-ink-quiet'>{plan}</span>
           </div>
           <p class='mt-4 mb-3 text-site-reading text-pretty text-ink-soft'>{text}</p>
           <div class='mt-auto'>
@@ -70,14 +69,16 @@ const WAYS = [
       Is your bank supported?
     </h3>
     <Finder />
-    <ul class='mt-5 mb-2 flex flex-wrap justify-center gap-2.5'>
-      {BANKS_WITH_LOGOS.map((bank) => (
-        <li>
-          <BankPill {...bank} href={BANK_GUIDES.href} />
-        </li>
-      ))}
-    </ul>
-    <div class='pb-2 text-center'>
+    {BANKS_WITH_LOGOS.length > 0 && (
+      <ul class='mt-5 flex flex-wrap justify-center gap-2.5'>
+        {BANKS_WITH_LOGOS.map((bank) => (
+          <li>
+            <BankPill {...bank} href={BANK_GUIDES.href} />
+          </li>
+        ))}
+      </ul>
+    )}
+    <div class='mt-2 pb-2 text-center'>
       <ReadMore href={BANK_GUIDES.href} name='See all banks' />
     </div>
   </div>

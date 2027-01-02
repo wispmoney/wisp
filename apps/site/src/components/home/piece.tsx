@@ -3,23 +3,14 @@ import type {ComponentProps, ReactNode} from 'react';
 
 import {LogoMark, type MarkSize} from '@/components/core/mark';
 import {PreviewRow} from '@/components/core/preview-row';
-import {PaymentMark} from '@/features/banking/components/merchant-mark';
+import {CategoryMark, PaymentMark} from '@/features/banking/components/merchant-mark';
 import {cn} from '@/utils/cn';
 
 import {shopLogo} from '../../logos/logos';
 import {startsAt} from './starts-at';
 
-export const CategoryDot = ({
-  category,
-  size = 'preview',
-}: {
-  category: BankTransactionCategory;
-  size?: MarkSize;
-}) => (
-  <PaymentMark
-    transaction={{merchantLogoUrl: null, category, cashFlowTreatment: 'EXPENSE'}}
-    size={size}
-  />
+export const CategoryAlone = ({category}: {category: BankTransactionCategory}) => (
+  <CategoryMark transaction={{category, cashFlowTreatment: 'EXPENSE'}} size='preview' />
 );
 
 type ShopMarkProps = {name: string; category: BankTransactionCategory; size?: MarkSize};
@@ -29,7 +20,10 @@ export function ShopMark({name, category, size = 'preview'}: ShopMarkProps) {
   return logo ? (
     <LogoMark src={logo} size={size} />
   ) : (
-    <CategoryDot category={category} size={size} />
+    <PaymentMark
+      transaction={{merchantLogoUrl: null, category, cashFlowTreatment: 'EXPENSE'}}
+      size={size}
+    />
   );
 }
 
