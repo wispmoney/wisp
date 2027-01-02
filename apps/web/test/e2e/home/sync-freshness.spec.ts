@@ -3,6 +3,7 @@ import type {BankConnection} from '@wisp/contracts';
 import {HOME_NOW, homeBankData, paid, toCategorize} from '../../data/home-bank-data.data';
 import {expect, home, test} from '../../fixtures';
 import {transformBankConnections} from '../../utils/api-mocks';
+import {spendingMonthOf} from '../../utils/requests';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -22,10 +23,9 @@ test('Home refreshes its figures and the review badge when a polled sync complet
   });
   const reads = {pace: 0, lastMonth: 0, review: 0};
   page.on('request', (request) => {
-    const {pathname, searchParams} = new URL(request.url());
-    if (pathname.endsWith('/bank-transactions/spending-pace'))
-      reads[searchParams.get('scope[period]')?.startsWith('2026-10') ? 'lastMonth' : 'pace']++;
-    else if (pathname.endsWith('/bank-transactions/review-counts')) reads.review++;
+    const month = spendingMonthOf(request);
+    if (month) reads[month === '2026-10' ? 'lastMonth' : 'pace']++;
+    else if (request.url().endsWith('/bank-transactions/review-counts')) reads.review++;
   });
   await page.clock.install({time: HOME_NOW});
   await page.goto('/');

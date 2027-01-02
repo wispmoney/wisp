@@ -13,6 +13,7 @@ import {
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {runClock} from '../../utils/clock';
 import {allOf, boxOf, expectLoaded, visibleText, wheelPage} from '../../utils/layout';
+import {spendingMonthOf} from '../../utils/requests';
 import {offlineStatus, outdatedStatus, readSavedData, refocus} from '../../utils/saved-data';
 import {countAfterToasts} from '../../utils/toasts';
 import {shownPeriod, spentFigure} from '../../utils/trends';
@@ -25,16 +26,12 @@ test.beforeEach(async ({bankData}) => {
 
 const PACE = '**/bank-transactions/spending-pace?**';
 
-const readsMonth = (month: string) => (request: Request) =>
-  request.url().includes('/bank-transactions/spending-pace?') &&
-  new URL(request.url()).searchParams.get('scope[period]')?.startsWith(month) === true;
-
 async function countReads(page: Page) {
   const reads = {pace: 0, lastMonth: 0, recurring: 0, review: 0};
   page.on('request', (request) => {
     const url = request.url();
-    if (readsMonth('2026-10')(request)) reads.lastMonth++;
-    else if (url.includes('/bank-transactions/spending-pace?')) reads.pace++;
+    const month = spendingMonthOf(request);
+    if (month) reads[month === '2026-10' ? 'lastMonth' : 'pace']++;
     else if (url.includes('/recurring-series?')) reads.recurring++;
     else if (url.endsWith('/bank-transactions/review-counts')) reads.review++;
   });
@@ -280,11 +277,11 @@ test('a month that can’t be read ahead says nothing and loads once it is opene
   let refused = 0;
   let limited = true;
   page.on('request', (request) => {
-    if (limited && readsMonth('2026-08')(request)) refused++;
+    if (limited && spendingMonthOf(request) === '2026-08') refused++;
   });
   await rateLimited(page, '**/bank-transactions/spending-pace?**', {
     body: {statusCode: 429, message: 'Too Many Requests', retryAfterSeconds: 60},
-    when: (request) => limited && readsMonth('2026-08')(request),
+    when: (request) => limited && spendingMonthOf(request) === '2026-08',
   });
   await page.goto('/trends?period=2026-09-01');
   await expect(spentFigure(page, 'September 2026')).toContainText('€2,005');

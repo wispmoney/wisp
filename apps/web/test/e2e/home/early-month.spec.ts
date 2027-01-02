@@ -44,46 +44,53 @@ const endOfLine = (line: Locator) =>
     return (end - plot.left) / plot.width;
   });
 
-const touchedByLabel = (chart: Locator) =>
-  chart.evaluate((plot) => {
-    const box = plot.querySelector('[data-chart-compared-end]')!.getBoundingClientRect();
-    const isIn = ({x, y}: {x: number; y: number}) =>
-      x >= box.left - 1 && x <= box.right + 1 && y >= box.top - 1 && y <= box.bottom + 1;
-    const lines = [...plot.querySelectorAll<SVGPathElement>('svg > path, [data-chart-line]')];
-    const crossed = lines.filter((line) => {
+const pointsOf = (lines: Locator) =>
+  lines.evaluateAll((all: SVGPathElement[]) =>
+    all.map((line) => {
       const length = line.getTotalLength();
       const matrix = line.getScreenCTM()!;
       return Array.from({length: 600}, (_, step) => {
-        const {x, y} = line.getPointAtLength((length * step) / 599);
-        return new DOMPoint(x, y).matrixTransform(matrix);
-      }).some(isIn);
-    });
-    const overlapped = [
-      ...plot.querySelectorAll('[data-chart-labels] > *, [data-chart-pin], [data-chart-guide]'),
-    ].filter((part) => {
-      const other = part.getBoundingClientRect();
-      return (
-        getComputedStyle(part).visibility === 'visible' &&
-        other.left < box.right &&
-        other.right > box.left &&
-        other.top < box.bottom &&
-        other.bottom > box.top
-      );
-    });
-    return [...crossed.map(({outerHTML}) => outerHTML), ...overlapped.map((one) => one.outerHTML)];
-  });
+        const at = line.getPointAtLength((length * step) / 599);
+        const {x, y} = new DOMPoint(at.x, at.y).matrixTransform(matrix);
+        return {x, y};
+      });
+    }),
+  );
+
+const touchedByLabel = async (chart: Locator) => {
+  const {x: left, y: top, width, height} = await boxOf(chart.locator('[data-chart-compared-end]'));
+  const [right, bottom] = [left + width, top + height];
+  const lines = await pointsOf(chart.locator('svg > path, [data-chart-line]'));
+  expect(lines.length, 'the lines looked at').toBeGreaterThan(1);
+  const crossed = lines
+    .flat()
+    .filter(({x, y}) => x >= left - 1 && x <= right + 1 && y >= top - 1 && y <= bottom + 1);
+  const overlapped = await chart
+    .locator('[data-chart-labels] > *, [data-chart-pin], [data-chart-guide]')
+    .evaluateAll(
+      (parts, label) =>
+        parts
+          .filter((part) => {
+            const other = part.getBoundingClientRect();
+            return (
+              getComputedStyle(part).visibility === 'visible' &&
+              other.left < label.right &&
+              other.right > label.left &&
+              other.top < label.bottom &&
+              other.bottom > label.top
+            );
+          })
+          .map(({outerHTML}) => outerHTML),
+      {left, right, top, bottom},
+    );
+  return [...crossed, ...overlapped];
+};
 
 const besideItsLine = async (usualLine: Locator, usualByTheEnd: Locator) => {
-  const label = await boxOf(usualByTheEnd);
-  return usualLine.evaluate((line: SVGPathElement, {x: left, y: top, width, height}) => {
-    const matrix = line.getScreenCTM()!;
-    const length = line.getTotalLength();
-    const under = Array.from({length: 600}, (_, step) => {
-      const {x, y} = line.getPointAtLength((length * step) / 599);
-      return new DOMPoint(x, y).matrixTransform(matrix);
-    }).filter(({x}) => x >= left && x <= left + width);
-    return Math.min(...under.map(({y}) => Math.max(top - y, y - top - height)));
-  }, label);
+  const {x: left, y: top, width, height} = await boxOf(usualByTheEnd);
+  const [line] = await pointsOf(usualLine);
+  const along = line.filter(({x}) => x >= left && x <= left + width);
+  return Math.min(...along.map(({y}) => Math.max(top - y, y - top - height)));
 };
 
 for (const {day, spent} of [
