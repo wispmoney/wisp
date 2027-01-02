@@ -127,7 +127,7 @@ for (const {name, options} of [
     await page.goto('/');
     for (const graphic of await page.locator('figure').all()) {
       await graphic.scrollIntoViewIfNeeded();
-      const parts = graphic.locator('[data-arrives], [data-draws]');
+      const parts = graphic.locator('[data-arrives], [data-chart-known], [data-chart-unfinished]');
       const unfinished = await parts.evaluateAll((all) =>
         all
           .filter((one) => getComputedStyle(one).opacity !== '1' || one.getAnimations().length > 0)

@@ -4,6 +4,8 @@
 
 @source not '../../../web/src';
 @source '../../../web/src/components/charts/chart-axis.ts';
+@source '../../../web/src/components/charts/line-drawing.tsx';
+@source '../../../web/src/components/charts/plot-lines.tsx';
 @source '../../../web/src/components/charts/value-scale.ts';
 @source '../../../web/src/components/core/bone-look.ts';
 @source '../../../web/src/components/core/brand-symbol.tsx';
@@ -417,7 +419,8 @@
   @media (prefers-reduced-motion: no-preference) {
     [data-moment='pending'] {
       [data-arrives],
-      [data-draws] {
+      [data-chart-known],
+      [data-chart-unfinished] {
         opacity: 0;
       }
     }
@@ -426,8 +429,11 @@
       [data-arrives] {
         animation: moment-arrives 490ms var(--ease-settle) var(--at) backwards;
       }
-      [data-draws] {
+      [data-chart-known] {
         animation: moment-draws 1100ms ease-in-out backwards;
+      }
+      [data-chart-unfinished] {
+        animation: moment-arrives 490ms var(--ease-settle) 750ms backwards;
       }
       [data-passes] {
         animation: moment-passes 450ms ease-in-out var(--at) backwards;
