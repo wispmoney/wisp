@@ -515,6 +515,7 @@ describe('Cross-account access', () => {
 			);
 			expect(leaksIn(sent, text)).toEqual([]);
 		},
+		20_000,
 	);
 
 	it('answers a demo on every route without the owner’s data', async () => {

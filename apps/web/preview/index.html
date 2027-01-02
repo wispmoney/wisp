@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Wisp with an example account</title>
+    <link
+      rel="preload"
+      href="../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <style>
+      [data-still='tablet'],
+      [data-still='wide'] {
+        display: none;
+      }
+      @media (width >= 48rem) {
+        [data-still='phone'] {
+          display: none;
+        }
+        [data-still='tablet'] {
+          display: block;
+        }
+      }
+      @media (width >= 1000px) {
+        [data-still='tablet'] {
+          display: none;
+        }
+        [data-still='wide'] {
+          display: block;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <template id="stills"></template>
+    <div id="live" inert style="position: absolute; inset: 0; visibility: hidden"></div>
+    <script type="module" src="/src/preview/main.ts"></script>
+  </body>
+</html>

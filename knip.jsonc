@@ -13,6 +13,10 @@
         "src/components/shell/opening/start-opening.ts",
         // Knip: skips a file Git ignores unless it is listed here.
         "src/routeTree.gen.ts",
+        "src/preview/left-out.tsx",
+        "src/preview/left-out-code.ts",
+        "src/preview/still.tsx",
+        "src/preview/recorded-reads.ts",
         "public/browser-check.js",
         "public/first-theme.js",
         "scripts/mcp-proxy-server.mjs",

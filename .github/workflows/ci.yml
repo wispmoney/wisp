@@ -67,12 +67,12 @@ jobs:
                   echo "bases: api=${api_base:-unknown} web=${web_base:-unknown} site=${site_base:-unknown} ops=${ops_base:-unknown}"
                   api=$(touched "$api_base" '^(apps/api|packages/contracts)/|^\.dockerignore$')
                   web=$(touched "$web_base" '^(apps/web|packages/contracts)/|^\.dockerignore$')
-                  site=$(touched "$site_base" '^(apps/site|packages/contracts)/|^apps/web/((src|public|config)/|package(-lock)?\.json$)|^\.dockerignore$')
+                  site=$(touched "$site_base" '^(apps/site|packages/contracts)/|^apps/web/((src|public|config|preview)/|package(-lock)?\.json$|preview\.config\.ts$|scripts/(draw-preview|preview-window)\.mjs$)|^\.dockerignore$')
                   ops=$(touched "$ops_base" '^ops/')
                   e2e=false
                   if [[ $api == true || $web == true ]]; then e2e=true; fi
                   api_image=$api api_main=''
-                  if [[ $api == false && $e2e == true ]]; then
+                  if [[ $api == false && ( $e2e == true || $site == true ) ]]; then
                       if api_main=$(.github/scripts/released-digest.sh "$OWNER/api" main) &&
                           .github/scripts/released-is-current.sh "$OWNER/api" "$api_main" "$api_tip" apps/api packages/contracts .dockerignore; then
                           :
@@ -235,7 +235,7 @@ jobs:
 
             - name: Check deploy scripts and Compose files
               run: |
-                  shellcheck -x ops/deploy.sh ops/install.sh ops/backup.sh ops/targets/*.env ops/staging/wisp-staging-refresh.sh ops/ghcr-retention.sh ops/sync-pins.sh ops/wisp-api-egress.sh ops/restore-drill.sh ops/failure-email.sh ops/wisp-staging-copy.sh ops/wisp-staging-copy-serve.sh ops/wizard.sh ops/release-trigger.sh ops/test-helpers.sh ops/test-deploy.sh ops/test-sync-pins.sh ops/test-backup.sh ops/test-release-trigger.sh ops/test-staging-compose.sh ops/test-caddy-logs.sh .github/scripts/check-changed.sh .github/scripts/check-changed.test.sh apps/api/scripts/dev-compose.sh apps/web/scripts/e2e-compose.sh apps/site/scripts/serve-images.sh .github/scripts/move-tag.sh .github/scripts/move-tag.test.sh .github/scripts/release-images.sh .github/scripts/released-revision.sh .github/scripts/last-passed-main.sh .github/scripts/released-digest.sh .github/scripts/ghcr.sh .github/scripts/released-image.test.sh .github/scripts/released-is-current.sh .github/scripts/released-is-current.test.sh .github/scripts/secret-scan-range.sh .github/scripts/secret-scan-range.test.sh .github/scripts/select-api-image.sh
+                  shellcheck -x ops/deploy.sh ops/install.sh ops/backup.sh ops/targets/*.env ops/staging/wisp-staging-refresh.sh ops/ghcr-retention.sh ops/sync-pins.sh ops/wisp-api-egress.sh ops/restore-drill.sh ops/failure-email.sh ops/wisp-staging-copy.sh ops/wisp-staging-copy-serve.sh ops/wizard.sh ops/release-trigger.sh ops/test-helpers.sh ops/test-deploy.sh ops/test-sync-pins.sh ops/test-backup.sh ops/test-release-trigger.sh ops/test-staging-compose.sh ops/test-caddy-logs.sh .github/scripts/check-changed.sh .github/scripts/check-changed.test.sh apps/api/scripts/dev-compose.sh apps/web/scripts/e2e-compose.sh apps/site/scripts/serve-images.sh apps/site/scripts/take-example-answers.sh .github/scripts/move-tag.sh .github/scripts/move-tag.test.sh .github/scripts/release-images.sh .github/scripts/released-revision.sh .github/scripts/last-passed-main.sh .github/scripts/released-digest.sh .github/scripts/ghcr.sh .github/scripts/released-image.test.sh .github/scripts/released-is-current.sh .github/scripts/released-is-current.test.sh .github/scripts/secret-scan-range.sh .github/scripts/secret-scan-range.test.sh .github/scripts/select-api-image.sh
                   export WISP_API_IMAGE=api WISP_WEB_IMAGE=web DB_USERNAME=u DB_PASSWORD=p DB_NAME=d WISP_PRODUCTION_ENV_FILE=/dev/null ENABLE_BANKING_PRIVATE_KEY_HOST_PATH=/dev/null
                   docker compose -f ops/production.compose.yml config -q
                   docker run --rm -v "$PWD/ops/Caddyfile:/etc/caddy/Caddyfile:ro" "$(docker compose -f ops/production.compose.yml config --images caddy)" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
@@ -521,6 +521,9 @@ jobs:
 
             - name: Build application
               run: npm run build
+
+            - name: Check the reads of the public site's preview
+              run: npm run preview:reads -- --check
 
             - name: Check entry JavaScript size
               run: node scripts/check-entry-size.mjs dist
@@ -937,14 +940,18 @@ jobs:
 
     site-image:
         name: Site image
-        timeout-minutes: 20
+        timeout-minutes: 30
         runs-on: ubuntu-latest
-        needs: [changes, site-lint-format]
-        if: needs.changes.outputs.site == 'true'
+        needs: [changes, site-lint-format, api-image]
+        if: ${{ !cancelled() && needs.changes.outputs.site == 'true' && needs.site-lint-format.result == 'success' && (needs.api-image.result == 'success' || (needs.api-image.result == 'skipped' && needs.changes.outputs.api_image != 'true')) }}
         permissions:
             contents: read
             packages: write
         env:
+            API_CHANGED: ${{ needs.changes.outputs.api }}
+            API_BUILT: ${{ needs.changes.outputs.api_image }}
+            API_MAIN: ${{ needs.changes.outputs.api_main }}
+            API_IMAGE: ${{ needs.api-image.outputs.image }}
             IMAGE: ghcr.io/${{ github.repository_owner }}/site
             SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
             PUSH: ${{ github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]') }}
@@ -976,6 +983,26 @@ jobs:
                       if [[ -n "$PR_NUMBER" ]]; then echo "$IMAGE:pr-$PR_NUMBER"; fi
                       echo EOF
                   } >> "$GITHUB_OUTPUT"
+
+            - name: Download this run's unpublished API image
+              if: env.API_BUILT == 'true' && !contains(env.API_IMAGE, '@sha256:')
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: api-image
+                  path: ${{ runner.temp }}
+
+            - name: Select API image
+              id: api-image
+              env:
+                  ARCHIVE: ${{ runner.temp }}/api-image.tar
+              run: .github/scripts/select-api-image.sh "$ARCHIVE"
+
+            - name: Start the API and take today's example answers
+              env:
+                  WISP_API_E2E_IMAGE: ${{ steps.api-image.outputs.image }}
+              run: |
+                  apps/web/scripts/e2e-compose.sh up -d --wait
+                  apps/site/scripts/take-example-answers.sh
 
             - name: Build the image
               uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7

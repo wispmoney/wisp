@@ -43,6 +43,8 @@ export const SECURITY: SiteLink = {name: 'Security', href: '/security'};
 export const CONNECTING_A_BANK = '/security#connecting-a-bank';
 export const SUPPORT: SiteLink = {name: SUPPORT_EMAIL, href: `mailto:${SUPPORT_EMAIL}`};
 
+export const PREVIEW = '/preview';
+
 export const BANK_GUIDES: SiteLink = {name: 'Banks', href: '/guides'};
 
 export const HEADER_LINKS = [PRODUCT, BANK_GUIDES, SECURITY, PRICING, CHANGELOG, HELP];

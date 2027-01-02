@@ -4,6 +4,7 @@ import {Session} from 'express-session';
 import * as geoip from 'fast-geoip';
 import Redis from 'ioredis';
 import ms from 'ms';
+import {createHmac, randomUUID} from 'node:crypto';
 
 import {settleAll} from '@core/async/settle-all';
 import {ConfigurationService} from '@core/config/config.service';
@@ -124,6 +125,20 @@ export class SessionService {
 	async readGeneration(accountId: Account['id'] | undefined): Promise<number> {
 		const key = this._generationKey(accountId ?? 'unknown');
 		return Number((await this.redisClient.hget(key, 'generation')) ?? 0);
+	}
+
+	async openFor(accountId: Account['id'], lastsSeconds: number): Promise<string> {
+		const id = randomUUID();
+		const session = {
+			cookie: {originalMaxAge: lastsSeconds * 1000, expires: new Date(Date.now() + lastsSeconds * 1000)},
+			passport: {user: accountId},
+			generation: await this.readGeneration(accountId),
+		};
+		await this.redisClient.set(this._sessionKey(id), JSON.stringify(session), 'EX', lastsSeconds);
+		// express-session: a cookie it accepts is `s:`, the session's id, a dot and the id's HMAC in base64 without padding.
+		const signature = createHmac('sha256', this.configService.get('SESSION_SECRET')).update(id).digest('base64');
+		const value = encodeURIComponent(`s:${id}.${signature.replace(/=+$/, '')}`);
+		return `${this.configService.get('SESSION_COOKIE_NAME')}=${value}`;
 	}
 
 	async startSession(request: Request, generation: number) {

@@ -12,7 +12,7 @@ import {APP_TIME_ZONE, dateInTimeZone, supportedTimeZone} from '@core/time/app-t
 import {Clock} from '@core/time/clock';
 import {AccountDeletionService} from '@modules/account/account-deletion.service';
 import {Account} from '@modules/account/account.entity';
-import {IS_DEMO} from '@modules/account/demo-account';
+import {IS_DEMO, newDemo} from '@modules/account/demo-account';
 import {AfterAnswerService} from '@modules/auth/services/after-answer.service';
 import {AuthService} from '@modules/auth/services/auth.service';
 import {ExampleAccountService} from '@modules/example-account/example-account.service';
@@ -85,19 +85,7 @@ export class DemoService {
 				return {outcome: 'busy', demoLimit, fullSince: demoFullSince ?? now};
 			}
 			if (demoFullSince) await manager.update(OperatorSettings, {id: 1}, {demoFullSince: null});
-			const demo = await accounts.save(
-				accounts.create({
-					email: null,
-					password: null,
-					demoLastUsedAt: now,
-					isEmailVerified: true,
-					notCounted: true,
-					bankSyncEnabled: false,
-					aiCategorizationEnabled: false,
-					importReminderStep: false,
-					timeZone,
-				}),
-			);
+			const demo = await accounts.save(accounts.create(newDemo(now, timeZone)));
 			return {outcome: 'placed', demo};
 		});
 	}

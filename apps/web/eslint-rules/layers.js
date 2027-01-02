@@ -19,7 +19,7 @@ const SCREENS = ['home', 'trends', 'upcoming', 'accounts', 'settings', 'auth', '
 const SHARED = {name: 'shared', layer: 'shared'};
 const LAYERS = ['shared', 'banking', 'part', 'screen', 'app', 'catalogue'];
 
-const APP = /^(?:components\/shell\/|routes\/|(?:app|main|router|routeTree\.gen)$)/;
+const APP = /^(?:components\/shell\/|routes\/|preview\/|(?:app|main|router|routeTree\.gen)$)/;
 
 const LAYER_NAMES = {
   shared: 'shared code',

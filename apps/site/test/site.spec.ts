@@ -5,6 +5,7 @@ import {existsSync, readFileSync, readdirSync} from 'node:fs';
 import {OFFICIAL_ADDRESSES_ID} from '@/features/support/constants';
 
 import {UMAMI_COUNT, UMAMI_SCRIPT, countVisits} from './count-visits';
+import {ANSWERS, whenReady} from './preview-page';
 import {atUsualAndLargeText, showAt} from './screens';
 
 const APP = 'https://app.wispmoney.com';
@@ -24,13 +25,15 @@ const SCREENS = [
 const MISSING = '/no-such-page';
 const BUSY = '/busy';
 const FROM_SEARCH_ONLY = '/guides/bank-sync';
+const PREVIEW = '/preview';
 const SOURCE = 'https://github.com/wispmoney/wisp';
 const HEADER = ['Product', 'Banks', 'Security', 'Pricing', 'Changelog', 'Help'];
 const WEB_APP = `${import.meta.dirname}/../../web/src`;
 const pages = readdirSync(`${import.meta.dirname}/../dist`, {recursive: true, encoding: 'utf8'})
   .filter((file) => file.endsWith('.html'))
   .map((file) => `/${file.replace(/(^|\/)index\.html$|\.html$/, '')}`)
-  .map((path) => (path === '/404' ? MISSING : path));
+  .map((path) => (path === '/404' ? MISSING : path))
+  .filter((path) => path !== PREVIEW);
 const ONE_OF_EACH_KIND = [
   '/',
   '/about',
@@ -120,8 +123,13 @@ for (const path of pages) {
     const response = await page.goto(path);
     expect(response?.status()).toBe(path === MISSING ? 404 : 200);
     expect((await counted).postData()).toBe('cc647b86-6024-4fcd-8217-76997898b822');
+    if (path === '/') await whenReady(page);
     await page.waitForLoadState('networkidle');
-    expect(outside).toEqual([UMAMI_SCRIPT, UMAMI_COUNT]);
+    expect(outside.toSorted()).toEqual([
+      ...(path === '/' ? [ANSWERS] : []),
+      UMAMI_SCRIPT,
+      UMAMI_COUNT,
+    ]);
 
     await expect(page).toHaveTitle(/Wisp/);
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
@@ -229,6 +237,7 @@ test('on a phone the menu opens and closes by keyboard and by pressing outside i
   await countVisits(page);
   await page.setViewportSize({width: 390, height: 800});
   await page.goto('/');
+  await whenReady(page);
   await page.keyboard.press('Tab');
   const skip = page.getByRole('link', {name: 'Skip to content'});
   await expect(skip).toBeFocused();
@@ -260,7 +269,12 @@ test('on a phone the menu opens and closes by keyboard and by pressing outside i
   await expect(help).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(help).toBeHidden();
-  await expect(page.locator(':focus')).toBeInViewport();
+  const signUp = page.getByRole('main').getByRole('link', {name: 'Sign up free'});
+  const next = (await signUp.count())
+    ? signUp.first()
+    : page.frameLocator('iframe').locator('a[href]:visible').first();
+  await expect(next).toBeFocused();
+  await expect(next).toBeInViewport();
 
   await menu.click();
   await expect(help).toBeVisible();
@@ -367,7 +381,9 @@ for (const {width, reducedMotion} of [
       await page.goto(path);
       const controls = page
         .locator(path === '/' ? 'body' : 'main')
-        .locator('a[href]:not(.site-skip):visible, button:enabled:visible');
+        .locator(
+          'a[href]:not(.site-skip):visible, button:enabled:not([data-preview-cover]):visible',
+        );
       for (const control of await controls.all()) {
         await control.scrollIntoViewIfNeeded();
         const reached = await control.evaluate((element) => {
@@ -594,12 +610,15 @@ test('every answer carries the security headers, and only built files are cached
   await countVisits(page);
   await page.goto('/');
   const asset = await page.locator('link[rel="stylesheet"]').first().getAttribute('href');
-  for (const path of ['/', MISSING, asset!, '/robots.txt', '/guides/banks.json']) {
+  for (const path of ['/', MISSING, asset!, '/robots.txt', '/guides/banks.json', PREVIEW]) {
+    const isPreview = path === PREVIEW;
     const headers = (await request.get(path)).headers();
     expect(headers['content-security-policy'], path).toContain("default-src 'self'");
-    expect(headers['content-security-policy'], path).toContain("frame-ancestors 'none'");
+    expect(headers['content-security-policy'], path).toContain(
+      `frame-ancestors ${isPreview ? "'self'" : "'none'"}`,
+    );
     expect(headers['x-content-type-options'], path).toBe('nosniff');
-    expect(headers['x-frame-options'], path).toBe('DENY');
+    expect(headers['x-frame-options'], path).toBe(isPreview ? 'SAMEORIGIN' : 'DENY');
     expect(headers['referrer-policy'], path).toBe('strict-origin-when-cross-origin');
     expect(headers['permissions-policy'], path).toContain('camera=()');
     expect(headers['cache-control'], path).toBe(
