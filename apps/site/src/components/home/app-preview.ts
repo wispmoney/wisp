@@ -32,15 +32,21 @@ async function frameLoaded() {
   await loaded;
 }
 
+async function frameReloaded() {
+  if (frame.contentDocument!.readyState !== 'complete') await nextLoad(frame);
+  await nextLoad(frame);
+}
+
 async function start() {
   await frameLoaded();
-  const preview = await Promise.race([frame.contentWindow!.openPreview!(), nextLoad(frame)]);
+  const reloaded = frameReloaded();
+  const preview = await Promise.race([frame.contentWindow!.openPreview!(), reloaded]);
   if (!preview) throw new Error('The preview’s page loaded again.');
   running = preview;
   listenInside();
   frame.removeAttribute('tabindex');
   place.dataset.ready = '';
-  void nextLoad(frame).then(stop);
+  void reloaded.then(stop);
   return preview;
 }
 

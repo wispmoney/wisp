@@ -98,6 +98,24 @@ test('the preview starts by itself once the page has loaded, and a press before 
   expect(problems).toEqual([]);
 });
 
+test('a press before the preview’s fonts have arrived is kept', async ({page}) => {
+  const letGo = await hold(page, '**/preview/assets/*.woff2');
+  const {place, frame, problems} = await openHomepage(page, {waitUntil: 'commit'});
+  await page.waitForFunction(() =>
+    Boolean(document.querySelector<HTMLIFrameElement>('iframe')?.contentWindow?.openPreview),
+  );
+  await place.scrollIntoViewIfNeeded();
+  const trends = frame.locator('[data-still] a[href="/trends"]').filter({visible: true});
+  const {x, y, width, height} = (await trends.boundingBox())!;
+  await page.mouse.click(x + width / 2, y + height / 2);
+  await expect(place.getByRole('status')).toHaveText('Opening Wisp…');
+
+  letGo();
+  await expect(frame.getByRole('heading', {level: 1, name: 'Trends'})).toBeAttached();
+  await expect(place.getByRole('status')).toHaveText('');
+  expect(problems).toEqual([]);
+});
+
 test('an early press is answered where it was, inside the window and the preview', async ({
   page,
 }) => {

@@ -22,7 +22,13 @@ const answerFromTheApi = (page: Page, answers: Answers) =>
     });
   });
 
-export async function openHomepage(page: Page, {answers = 'complete'}: {answers?: Answers} = {}) {
+export async function openHomepage(
+  page: Page,
+  {
+    answers = 'complete',
+    waitUntil = 'load',
+  }: {answers?: Answers; waitUntil?: 'load' | 'commit'} = {},
+) {
   const outside = await countVisits(page);
   await answerFromTheApi(page, answers);
   const asked: string[] = [];
@@ -33,7 +39,7 @@ export async function openHomepage(page: Page, {answers = 'complete'}: {answers?
     if (message.type() === 'error' && message.location().url !== ANSWERS)
       problems.push(message.text());
   });
-  await page.goto('/');
+  await page.goto('/', {waitUntil});
   return {
     place: page.locator('[data-app-preview]'),
     frame: page.frameLocator('iframe[title="Wisp with an example account"]'),
