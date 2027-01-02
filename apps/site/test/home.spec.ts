@@ -202,6 +202,8 @@ test('the amount above usual is the same in the month, its table and the answer'
   await expect(answer).toContainText(`You're ${above} above your usual by 18 January.`);
   const [, eatingOut] = (await month.innerText()).match(/Eating out is (€[\d,.]+) above usual/)!;
   await expect(answer).toContainText(`${eatingOut} more`);
+  const [, dearer] = (await month.innerText()).match(/Netflix went up (€[\d,.]+)/)!;
+  await expect(answer).toContainText(`${dearer} more`);
 
   const rows = month.getByRole('table', {name: 'Spending this month'}).locator('tbody tr');
   await expect(rows).toHaveCount(31);
