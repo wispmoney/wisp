@@ -182,6 +182,7 @@ describe('the note on days without data between two statements', () => {
         {from: '2026-09-01', to: '2026-10-09'},
         {from: '2026-10-12', to: '2026-10-14'},
       ],
+      balance: null,
     };
     const behind = {
       bankAccountId: 'Savings',
@@ -189,6 +190,7 @@ describe('the note on days without data between two statements', () => {
       coveredFrom: '2026-09-01',
       coveredThrough: '2026-10-08',
       ranges: [{from: '2026-09-01', to: '2026-10-08'}],
+      balance: null,
     };
     const all = {...NONE, behind: [{...behind}], others: ['Card']};
     const rest = {...NONE, chosen: ['Card'], others: ['Card']};
@@ -208,6 +210,7 @@ describe('the note on accounts that joined later', () => {
       coveredFrom,
       coveredThrough: coveredFrom && '2026-11-02',
       ranges: coveredFrom ? [{from: '2026-10-20', to: '2026-11-02'}] : [],
+      balance: null,
     });
     const accounts = [
       covered('Current', '2026-10-20'),
@@ -343,6 +346,7 @@ describe('the one line on accounts that start later or have days missing', () =>
       coveredFrom,
       coveredThrough: coveredFrom && '2026-11-02',
       ranges: [],
+      balance: null,
     });
     const all = [account('A', '2024-03-05'), account('B', '2025-06-09'), account('C', null)];
     const long = {start: '2007-01-01', end: '2026-12-31'};

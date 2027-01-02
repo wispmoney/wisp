@@ -13,6 +13,7 @@ const COVERAGE: Pick<DataCoverage, 'from' | 'accounts'> = {
       coveredFrom: '2026-11-01',
       coveredThrough: '2026-12-10',
       ranges: [range('2026-11-29', '2026-12-10')],
+      balance: null,
     },
     {
       bankAccountId: 'card',
@@ -20,8 +21,16 @@ const COVERAGE: Pick<DataCoverage, 'from' | 'accounts'> = {
       coveredFrom: '2026-12-12',
       coveredThrough: '2026-12-20',
       ranges: [range('2026-12-12', '2026-12-20')],
+      balance: null,
     },
-    {bankAccountId: 'new', source: 'sync', coveredFrom: null, coveredThrough: null, ranges: []},
+    {
+      bankAccountId: 'new',
+      source: 'sync',
+      coveredFrom: null,
+      coveredThrough: null,
+      ranges: [],
+      balance: null,
+    },
   ],
 };
 const REPORT = {lastCoveredDay: '2026-12-10', spending: null};

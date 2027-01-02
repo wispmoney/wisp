@@ -20,6 +20,7 @@ import {
   DELTA,
   DeltaRoom,
 } from '@/features/banking/components/spending-comparison';
+import {startedIn} from '@/features/banking/utils/balance-starts';
 import {type MissingRuns, joinedInside} from '@/features/banking/utils/scope-notes';
 import type {Calendar, ShownPeriod} from '@/features/banking/utils/shown-period';
 import type {Uncompared} from '@/features/banking/utils/uncompared';
@@ -49,7 +50,14 @@ export type ReportFigures = {
   pace: ScopedSpendingPace | undefined;
   notes: Pick<
     ReturnType<typeof useSpendingNotes>,
-    'accountNames' | 'names' | 'room' | 'missingRooms' | 'unscoped' | 'startedAccounts'
+    | 'accountNames'
+    | 'names'
+    | 'room'
+    | 'missingRooms'
+    | 'unscoped'
+    | 'startedAccounts'
+    | 'startedBalances'
+    | 'startedLately'
   >;
   fallbackCurrency: string;
   currencies: ReadonlyMap<string, string>;
@@ -99,11 +107,13 @@ export function ReportDelta({
 }) {
   const {today, period, choice, notes, fallbackCurrency, pace} = figures;
   const {accountNames, names, unscoped, startedAccounts, missingRooms} = notes;
+  const {startedBalances, startedLately} = notes;
   const room = unscoped ? [...notes.room, unscoped] : notes.room;
   const currency = pace?.baseCurrency ?? fallbackCurrency;
   const lastDay = period.end < today ? period.end : today;
   const shared = {today, room, missingRooms, names, currency};
   const balance = balanceAgainstOf(figures, lastDay);
+  const startedBefore = startedIn(startedBalances, {start: period.start, end: lastDay});
   const missingDays = pace?.scope.missingDays ?? [];
   const joined = room.flatMap(({scope}) => joinedInside(scope));
   const longestRuns = (choice.accounts ?? [...accountNames.keys()]).map((bankAccountId) => [
@@ -113,28 +123,47 @@ export function ReportDelta({
     ...missingRateRooms(figures).map((missingRate) => ({missingRate})),
     ...(missingDays.length > 0 ? [{missingDays}] : []),
     ...(listed ? [listed] : []),
-    ...longestRuns.map((missingDays) => ({missingDays})),
+    ...longestRuns.map((missingDays) => ({missingDays, newAccounts: startedBefore})),
   ];
   return (
     <HoldRoom
       room={[
         <DeltaRoom key='flow' {...shared} {...{startedAccounts}} against={flowAgainst(figures)} />,
-        <DeltaRoom key='balance' {...shared} startedAccounts={[]} against={balance} isBalance />,
-        <div
-          key='failed'
-          className='flex flex-wrap items-center justify-between gap-x-4 wide:justify-start'
-        >
-          <p className={DELTA}>Not compared with {balance.choiceRoom?.(LONGEST_DAY)}</p>
-          <FailedLineRoom title={EARLIER_FAILED} />
-        </div>,
+        ...[startedBefore, startedLately].flatMap((startedAccounts, i) => [
+          <DeltaRoom
+            key={`balance-${i}`}
+            {...shared}
+            {...{startedAccounts}}
+            room={[]}
+            against={balance}
+            isBalance
+          />,
+          <div
+            key={`failed-${i}`}
+            className='flex flex-wrap items-center justify-between gap-x-4 wide:justify-start'
+          >
+            <p className={DELTA}>
+              <Comparison
+                isBalance
+                uncompared='failed'
+                {...{currency, names}}
+                compared={null}
+                through={null}
+                newAccounts={startedAccounts}
+                against={{...balance, choice: balance.choiceRoom?.(LONGEST_DAY)}}
+              />
+            </p>
+            <FailedLineRoom title={EARLIER_FAILED} />
+          </div>,
+        ]),
         ...uncomparedRooms.map((uncompared, i) => (
-          <div key={`balance-${i}`} className={DELTA}>
+          <div key={`uncompared-${i}`} className={DELTA}>
             <Comparison
               isBalance
               {...{uncompared, currency, names}}
               compared={null}
               through={null}
-              newAccounts={[]}
+              newAccounts={startedBefore}
               against={{...balance, choice: balance.choiceRoom?.(LONGEST_DAY)}}
             />
           </div>
@@ -212,7 +241,7 @@ export function UnfinishedNote({
     <>
       <span>{text}</span>{' '}
       {missingDays.length + newAccounts.length > 0 && (
-        <span className='basis-full'>
+        <span className='basis-full wrap-anywhere'>
           <CoverNote {...{missingDays, newAccounts, names}} />
         </span>
       )}

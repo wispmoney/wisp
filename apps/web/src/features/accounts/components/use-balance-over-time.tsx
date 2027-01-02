@@ -5,11 +5,18 @@ import {FailedLoad} from '@/components/core/failed-load';
 import {HoldRoom} from '@/components/core/hold-room';
 import {Tabs} from '@/components/core/tabs';
 import {useGetBankBalanceTrend} from '@/features/banking/api/use-get-bank-balance-trend';
+import {LineNote} from '@/features/banking/components/line-note';
+import {LineStarts} from '@/features/banking/components/line-starts';
 import {type LineWords, ReadingLine} from '@/features/banking/components/reading-line';
 import {DELTA, DeltaBone} from '@/features/banking/components/spending-comparison';
 import {TooFewPoints} from '@/features/banking/components/too-few-points';
 import {useReadDay} from '@/features/banking/hooks/use-read-day';
-import {type BalanceRange, rangeTabs, trendWindow} from '@/features/banking/utils/balance-range';
+import {
+  type BalanceRange,
+  RANGE_TABS,
+  rangeTabs,
+  trendWindow,
+} from '@/features/banking/utils/balance-range';
 import {POINT_TABLES, balancesLineRoom, transactionsIn} from '@/features/banking/utils/line-room';
 import {currenciesOf, lacksRateFor, lineStopsAfter} from '@/features/banking/utils/missing-rates';
 import {ownerMonthStart} from '@/features/banking/utils/owner-months';
@@ -37,9 +44,6 @@ import {
   USUAL_CENTS,
 } from './balance-change';
 import {TotalNotes} from './total-notes';
-
-const WHY_IT_STOPS =
-  'min-h-control content-center py-2 font-text text-control text-pretty wrap-anywhere text-ink-quiet';
 
 const ONE_DAY = 'The line starts once Wisp knows your balance on a second day.';
 const FAILED = "Couldn't load your earlier balances";
@@ -86,6 +90,7 @@ export function useBalanceOverTime({
     carriesOn: true,
   });
   const daily = trendWindow('3m', today, startDay);
+  const rangeStarts = RANGE_TABS.map(({value}) => trendWindow(value, today, startDay).from);
   const chosenTrend = trendIn(inRange);
   const length = chosenTrend && lineLength(chosenTrend, {startDay, dailyFrom: daily.from});
   const isByDay = length === 'by-day';
@@ -191,12 +196,12 @@ export function useBalanceOverTime({
     />
   );
   const whyItStops = noRateAfter && (
-    <p className={WHY_IT_STOPS}>
+    <LineNote>
       {lineStopsAfter(
         dateLabel(noRateAfter.date),
         lacksRateFor(currenciesOf(counted, noRateAfter.accounts)),
       )}
-    </p>
+    </LineNote>
   );
   const missing =
     withoutRate.length > 0 &&
@@ -243,17 +248,10 @@ export function useBalanceOverTime({
             />
           </div>
         )}
-        <HoldRoom
-          room={[
-            missing && (
-              <p key='missing' className={WHY_IT_STOPS}>
-                {missing}
-              </p>
-            ),
-          ]}
-        >
+        <HoldRoom room={[missing && <LineNote key='missing'>{missing}</LineNote>]}>
           {whyItStops}
         </HoldRoom>
+        {!onlyAccount && <LineStarts drawnFrom={trend && from} ranges={rangeStarts} />}
         {!onlyAccount && <TotalNotes scope={trend?.scope} />}
       </>
     ),

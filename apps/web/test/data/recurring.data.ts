@@ -384,6 +384,7 @@ export async function mockRecurringPage(
         coveredFrom: '2026-01-01',
         coveredThrough: '2026-10-12',
         ranges: [{from: '2026-01-01', to: '2026-10-12'}],
+        balance: null,
       },
     ],
   });

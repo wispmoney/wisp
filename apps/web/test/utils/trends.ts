@@ -3,13 +3,14 @@ import type {
   AccountUpdateRequest,
   MerchantGroupsQuery,
   MerchantGroupsResponse,
+  ScopedBankBalanceTrend,
   ScopedBankTransactionBreakdown,
   TestBankDataRequest,
 } from '@wisp/contracts';
 
 import {type CashFlowOptions, HOME_NOW, cashFlowBankData} from '../data/home-bank-data.data';
 import {API_URL, APP_ORIGIN_HEADERS} from '../fixtures';
-import {bankSync, fulfillJson} from './api-mocks';
+import {bankSync, fulfillJson, worstCaseReply} from './api-mocks';
 import {allOf, animationsSettled, boxOf, expectLoaded, outside} from './layout';
 
 export type BankData = (data: TestBankDataRequest) => Promise<unknown>;
@@ -211,6 +212,22 @@ export const openReport = (
   address: string,
   options?: CashFlowOptions & {balance?: string},
 ) => openTrends(page, bankData, cashFlowBankData(options), `/trends?${address}`);
+
+export const lackRateOn = (page: Page, isLacking: (day: string) => boolean) =>
+  worstCaseReply(page, '**/bank-transactions/balance-trend?**', async (route) => {
+    const response = await route.fetch();
+    const trend = (await response.json()) as ScopedBankBalanceTrend;
+    const periods = trend.periods.map((period) =>
+      isLacking(period.end)
+        ? {
+            ...period,
+            total: null,
+            accounts: period.accounts.map((account) => ({...account, balance: null})),
+          }
+        : period,
+    );
+    await fulfillJson<ScopedBankBalanceTrend>(route, {...trend, periods}, response);
+  });
 
 export const reportLines = async (page: Page) => {
   const main = page.getByRole('main');

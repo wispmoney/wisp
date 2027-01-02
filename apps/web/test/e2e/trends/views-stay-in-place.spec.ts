@@ -1,10 +1,17 @@
 import type {Page} from '@playwright/test';
 import type {ScopedBankBalanceTrend, ScopedSpendingPace} from '@wisp/contracts';
 
-import {cashFlowBankData} from '../../data/home-bank-data.data';
+import {cashFlowBankData, paid} from '../../data/home-bank-data.data';
 import {expect, test} from '../../fixtures';
 import {fulfillJson, holdRequests, worstCaseReply} from '../../utils/api-mocks';
-import {atLargeText, atUsualText, boxOf, brokenAmounts, layoutShifts} from '../../utils/layout';
+import {
+  atLargeText,
+  atUsualText,
+  boxOf,
+  brokenAmounts,
+  expectNoHorizontalOverflow,
+  layoutShifts,
+} from '../../utils/layout';
 import {reconnect} from '../../utils/requests';
 import {
   breakdownRows,
@@ -84,6 +91,49 @@ const withUncounted = (page: Page, count: number) =>
     const pace = (await response.json()) as ScopedSpendingPace;
     const excluded = {...pace.excluded, missingBaseAmount: count};
     await fulfillJson<ScopedSpendingPace>(route, {...pace, excluded}, response);
+  });
+
+for (const [width, text, atText] of [
+  [320, 'large', atLargeText],
+  [390, 'usual', atUsualText],
+  [1440, 'usual', atUsualText],
+] as const)
+  test(`at ${width}px with ${text} text an account added last month moves nothing between the views and months, and its long name fits`, async ({
+    page,
+    bankData,
+  }) => {
+    test.setTimeout(30_000);
+    await page.setViewportSize({width, height: 1000});
+    const alias = 'Voorbeeldhuishoudspaarrekeningzonderenkelespatieofkoppelteken';
+    await bankData({
+      accounts: [
+        {
+          alias,
+          balance: '1000.00',
+          transactionsFetchedThrough: '2026-11-05',
+          transactions: [paid('2026-10-10', '-10.00', 'Example Florist', 'GROCERIES')],
+        },
+      ],
+    });
+    await openReport(page, bankData, 'view=balance');
+    const note = viewed(page, 'balance').delta.getByText(`${alias} counts from 10 Oct`);
+    await atText(page, async () => {
+      await expect(viewed(page, 'balance').chart).toBeVisible();
+      const placed = await reportPlaces(page);
+      for (const month of ['November', 'October', 'September']) {
+        for (const tab of VIEWS) {
+          await showTab(page, tab).click();
+          const report = page.getByRole('region', {name: new RegExp(` in ${month} 2026$`)});
+          await expect(report.getByRole('slider')).toBeVisible();
+          expect
+            .soft(layoutShifts(placed, await reportPlaces(page)), `${month}, ${tab}`)
+            .toEqual([]);
+          await expectNoHorizontalOverflow(page);
+        }
+        await expect(note).toHaveCount(month === 'October' ? 1 : 0);
+        await page.getByRole('button', {name: 'Previous month'}).click();
+      }
+    });
   });
 
 for (const width of [320, 360, 390, 1000, 1440])

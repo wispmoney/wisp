@@ -427,6 +427,7 @@ describe('Report scope over partly covered months', () => {
 			[CASH_FLOW, CHART, oneMonthEach],
 			[BREAKDOWN, {...CHART, by: 'category'}, oneMonthEach],
 			[BALANCE_TREND, CHART, oneBankBehind],
+			['/bank-connections/coverage', {asOf: AS_OF}, oneBankBehind],
 			...knowingRecurringPayments,
 			[`${RECURRING}/summary`, {asOf: AS_OF}, aBillEach],
 			[`${RECURRING}/expected`, {asOf: AS_OF, from: AS_OF, to: '2026-11-30'}, aBillEach],

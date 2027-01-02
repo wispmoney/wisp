@@ -15,6 +15,8 @@ import {
 	type BankTransactionTotals,
 	type BankTransactionTotalsQuery,
 	type CashFlowInterval,
+	type DataCoverage,
+	type DataCoverageAccount,
 	type DateRange,
 	type HomeReadQuery,
 	type PeriodComparisons,
@@ -91,6 +93,7 @@ import {
 	periodEndIn,
 	periodLength,
 } from './calendar';
+import {DataCoverageService} from './data-coverage.service';
 import {knownDays} from './known-days';
 import {type OneReading, fromOneReading} from './one-reading';
 import {type ComparedStarts, type Report, type ScopedReport, countWindow, isKnown} from './report-scope';
@@ -152,6 +155,8 @@ const BALANCE_ACCOUNTS_SQL = `
 	WHERE ${ownedBankAccountSql('$1', 'a."id"')} AND c."status" = ANY($2::varchar[]) AND a."isActive"
 		AND (a."currentBalanceAmount" IS NOT NULL OR a."removedBankPeriods" IS NOT NULL) AND ($4::uuid[] IS NULL OR a."id" = ANY($4::uuid[]))`;
 
+type BalanceHistories = {stretches: readonly AccountStretch[]; firstDays: readonly FirstDay[]};
+
 @Injectable()
 export class BankTransactionSummaryService {
 	constructor(
@@ -160,6 +165,7 @@ export class BankTransactionSummaryService {
 		private readonly recurringSeriesService: RecurringSeriesService,
 		private readonly reportScopeService: ReportScopeService,
 		private readonly balanceStretchService: BalanceStretchService,
+		private readonly dataCoverageService: DataCoverageService,
 	) {}
 
 	async getSpendingPace(
@@ -654,6 +660,49 @@ export class BankTransactionSummaryService {
 		};
 	}
 
+	async getDataCoverage(owner: Pick<Account, 'id' | 'timeZone'>, asOf: string): Promise<DataCoverage> {
+		const {coverage, balances} = await fromOneReading(this.bankTransactionRepository.manager, async (reading) => ({
+			coverage: await this.dataCoverageService.getCoverage(owner, asOf, reading),
+			balances: await this.findBalanceStarts(owner, asOf, reading),
+		}));
+		const accounts = coverage.accounts.map((account) => ({
+			...account,
+			balance: balances.get(account.bankAccountId) ?? null,
+		}));
+		return {...coverage, accounts};
+	}
+
+	private async findBalanceStarts(
+		owner: Pick<Account, 'id' | 'timeZone'>,
+		asOf: string,
+		reading: OneReading,
+	): Promise<Map<string, DataCoverageAccount['balance']>> {
+		const {stretches, firstDays} = await this.balanceStretchService.find(reading, owner);
+		const {rows: accounts} = await rawQuery<{id: string; first: string}>(
+			reading,
+			`WITH accounts AS (${BALANCE_ACCOUNTS_SQL})
+			SELECT "id", to_char("first", 'YYYY-MM-DD') AS "first" FROM accounts WHERE "current" IS NOT NULL`,
+			[owner.id, BALANCE_CONNECTION_STATUSES, asOf, null, JSON.stringify(firstDays)],
+		);
+		const dayBefore = (first: string) => addDays(first, -1);
+		const days = [...new Set(accounts.map(({first}) => dayBefore(first)))];
+		const before = await this.findBalancesOn(
+			{id: owner.id, baseCurrency: null},
+			days,
+			{asOf, bankAccountIds: undefined, lastCoveredDay: asOf, covered: [], stretches, firstDays},
+			reading,
+		);
+		return new Map(
+			accounts.map(({id, first}) => [
+				id,
+				{
+					from: first,
+					opensWithMoney: before.some((row) => row.id === id && row.end === dayBefore(first) && row.unknown),
+				},
+			]),
+		);
+	}
+
 	private async findKnownDays(
 		accountId: Account['id'],
 		{
@@ -662,12 +711,11 @@ export class BankTransactionSummaryService {
 			stretches,
 			firstDays,
 			last,
-		}: Pick<Report, 'bankAccountIds'> & {
-			asOf: string;
-			stretches: readonly AccountStretch[];
-			firstDays: readonly FirstDay[];
-			last: string;
-		},
+		}: Pick<Report, 'bankAccountIds'> &
+			BalanceHistories & {
+				asOf: string;
+				last: string;
+			},
 		reading: OneReading,
 	): Promise<DateRange | null> {
 		const {rows} = await rawQuery<{id: string; first: string; hidden: boolean; hasCurrent: boolean}>(
@@ -684,39 +732,24 @@ export class BankTransactionSummaryService {
 		return knownDays(histories, last);
 	}
 
-	private async buildBalanceTrend(
-		owner: ReportingOwner & Pick<Account, 'timeZone'>,
-		{interval, asOf}: Pick<BankBalanceTrendQuery, 'interval' | 'asOf'>,
-		starts: readonly string[],
-		lastDay: string,
+	private async findBalancesOn(
+		{id: accountId, baseCurrency}: Pick<Account, 'id'> & {baseCurrency: string | null},
+		days: readonly string[],
 		{
+			asOf,
 			bankAccountIds,
-			calendar,
-			firstDay,
 			lastCoveredDay,
 			covered,
 			stretches,
 			firstDays,
-		}: Pick<ScopedReport, 'calendar' | 'covered'> &
-			Pick<Report, 'bankAccountIds'> & {
-				firstDay: string;
+		}: Pick<ScopedReport, 'covered'> &
+			Pick<Report, 'bankAccountIds'> &
+			BalanceHistories & {
+				asOf: string;
 				lastCoveredDay: string;
-				stretches: readonly AccountStretch[];
-				firstDays: readonly FirstDay[];
 			},
 		reading: OneReading,
-	): Promise<BankBalanceTrend> {
-		const {id: accountId} = owner;
-		const baseCurrency = totalsCurrency(owner);
-		const windows = starts.flatMap((start) => {
-			const last = periodEnd(start, interval, calendar);
-			const end = earlierDate(last, lastDay);
-			if (laterDate(start, firstDay) > lastCoveredDay || end <= lastCoveredDay) return [{start, last, end}];
-			return [
-				{start, last, end: lastCoveredDay},
-				{start: addDays(lastCoveredDay, 1), last, end},
-			];
-		});
+	) {
 		const {rows} = await rawQuery<{
 			id: string;
 			end: string;
@@ -778,12 +811,52 @@ export class BankTransactionSummaryService {
 				asOf,
 				bankAccountIds ?? null,
 				JSON.stringify(firstDays),
-				windows.map(({end}) => end),
+				days,
 				baseCurrency,
 				JSON.stringify(stretches),
 				JSON.stringify(covered),
 				lastCoveredDay,
 			],
+		);
+		return rows;
+	}
+
+	private async buildBalanceTrend(
+		owner: ReportingOwner & Pick<Account, 'timeZone'>,
+		{interval, asOf}: Pick<BankBalanceTrendQuery, 'interval' | 'asOf'>,
+		starts: readonly string[],
+		lastDay: string,
+		{
+			bankAccountIds,
+			calendar,
+			firstDay,
+			lastCoveredDay,
+			covered,
+			stretches,
+			firstDays,
+		}: Pick<ScopedReport, 'calendar' | 'covered'> &
+			Pick<Report, 'bankAccountIds'> &
+			BalanceHistories & {
+				firstDay: string;
+				lastCoveredDay: string;
+			},
+		reading: OneReading,
+	): Promise<BankBalanceTrend> {
+		const baseCurrency = totalsCurrency(owner);
+		const windows = starts.flatMap((start) => {
+			const last = periodEnd(start, interval, calendar);
+			const end = earlierDate(last, lastDay);
+			if (laterDate(start, firstDay) > lastCoveredDay || end <= lastCoveredDay) return [{start, last, end}];
+			return [
+				{start, last, end: lastCoveredDay},
+				{start: addDays(lastCoveredDay, 1), last, end},
+			];
+		});
+		const rows = await this.findBalancesOn(
+			{id: owner.id, baseCurrency},
+			windows.map(({end}) => end),
+			{asOf, bankAccountIds, lastCoveredDay, covered, stretches, firstDays},
+			reading,
 		);
 
 		const byEnd = new Map<string, typeof rows>();

@@ -635,6 +635,7 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
           coveredFrom: start,
           coveredThrough: asOf,
           ranges: [{from: start, to: asOf}],
+          balance: null,
         },
       ],
     };
