@@ -50,7 +50,7 @@ export function Notices({aboveDock = false}: {aboveDock?: boolean}) {
         <Toast.Viewport
           ref={viewport}
           data-notices={aboveDock ? 'above-dock' : 'at-edge'}
-          className='max-w-notice pointer-events-auto fixed inset-x-3 bottom-[var(--notice-over-layer,calc(var(--spacing-notice-lift)+env(safe-area-inset-bottom)))] z-60 mx-auto mt-[max(env(safe-area-inset-top),var(--spacing-dock-gap))] w-fit rounded-notice focus-ring focus-outside data-waits-for-room:invisible wide:inset-x-6.5 wide:mr-0'
+          className='max-w-notice pointer-events-auto fixed inset-x-3 bottom-[var(--notice-over-layer,calc(var(--spacing-notice-lift)+env(safe-area-inset-bottom)))] z-60 mx-auto mt-[max(env(safe-area-inset-top),var(--spacing-dock-gap),var(--spacing-demo-strip))] w-fit rounded-notice focus-ring focus-outside data-waits-for-room:invisible wide:inset-x-6.5 wide:mr-0'
           style={
             spaceBelow === null
               ? undefined

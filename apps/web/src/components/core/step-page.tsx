@@ -29,8 +29,8 @@ export function StepSheet({
 }) {
   return (
     <div className='relative overflow-x-clip bg-paper'>
+      {above}
       <div className='step-frame font-text text-ink'>
-        {above}
         {top && <header className='pinned-paper step-top'>{top}</header>}
         {children}
       </div>
@@ -70,7 +70,7 @@ export function StepFrame({
       <ScrollArea
         label={label}
         isPage
-        className='h-dvh bg-paper'
+        className='h-window bg-paper'
         viewportClassName='scroll-pt-step-top scroll-pb-step-foot overscroll-auto'
       >
         <main ref={main}>

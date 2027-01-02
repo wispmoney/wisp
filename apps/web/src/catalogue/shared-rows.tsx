@@ -20,7 +20,7 @@ import {type ComponentProps, Fragment, type ReactNode, useId, useState} from 're
 
 import {EmptyChart} from '@/components/charts/empty-chart';
 import {Button, ButtonLink, InlineAnchor, InlineLink} from '@/components/core/button';
-import {DemoRow} from '@/components/core/demo-row';
+import {DEMO_SIGN_UP, DemoStripLook} from '@/components/core/demo-strip-look';
 import {EmptyText, EmptyTextRoom} from '@/components/core/empty-text';
 import {FactsList} from '@/components/core/facts-list';
 import {FailedLineRoom, FailedLoad, FailedLoadRoom} from '@/components/core/failed-load';
@@ -1416,11 +1416,11 @@ function StateLines() {
       ))}
       <Specimen state='The demo, above every page'>
         <div data-sample='demo-row'>
-          <DemoRow>
-            <InlineLink data-sample='link-inline-alone' isAlone to='/'>
+          <DemoStripLook place='page'>
+            <InlineLink data-sample='demo-sign-up' className={DEMO_SIGN_UP} to='/'>
               Sign up free
             </InlineLink>
-          </DemoRow>
+          </DemoStripLook>
         </div>
       </Specimen>
     </Specimens>

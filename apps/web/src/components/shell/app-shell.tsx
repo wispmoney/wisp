@@ -4,13 +4,12 @@ import {keepFocusClear} from '@/components/core/keep-focus-clear';
 import {AppScroller} from '@/components/core/scroll-area';
 import {ScrollEdge} from '@/components/core/scroll-edge';
 import {Wordmark} from '@/components/core/wordmark';
-import {DemoLine} from '@/components/shared/demo-line';
+import {DemoStrip} from '@/components/shared/demo-strip';
 import {InAppContext} from '@/components/shared/layout/in-app';
 import {AppPhoneHeader, Held} from '@/components/shared/layout/phone-frame';
 import {SettingsButton} from '@/components/shared/layout/settings-button';
 import {SearchButton} from '@/features/quick-search/components/search-button';
 import {ToDoButton} from '@/features/to-do/components/to-do-button';
-import {useIsDemo} from '@/hooks/use-current-account';
 import {useIsWide} from '@/hooks/use-is-wide';
 import {useScrolledAbove} from '@/hooks/use-scrolled-above';
 import {pageScroller} from '@/utils/page-scroller';
@@ -22,7 +21,6 @@ import {
   BAR_NAME,
   BAR_STATE,
   BAR_TOOLS,
-  DEMO_PLACE,
   MAIN,
   SHELL,
   STATE_STRIP,
@@ -36,10 +34,10 @@ export function AppShell({children}: {children: ReactNode}) {
   const isNavInPage = useNavInPage();
   const isDockless = useIsDockless();
   const isWide = useIsWide();
-  const isDemo = useIsDemo();
   const isNavOverPage = !isWide && !isNavInPage && !isDockless;
   return (
     <div data-app-shell='' data-scrolled={isScrolled || undefined} className={SHELL}>
+      <DemoStrip place='window' />
       <header className={BAR}>
         <div className={BAR_NAME}>
           <Wordmark />
@@ -55,15 +53,11 @@ export function AppShell({children}: {children: ReactNode}) {
         </div>
       </header>
       <main className={MAIN}>
-        {isDemo && (
-          <div data-demo-place='' className={DEMO_PLACE}>
-            <DemoLine />
-          </div>
-        )}
         <AppStateLine place='strip' className={STATE_STRIP} />
         <AppPhoneHeader />
         <AppScroller onKeyUp={isNavOverPage ? keepFocusClear : undefined}>
           <div ref={pageStart} aria-hidden className='absolute inset-x-0 top-0 h-px' />
+          <DemoStrip place='page' />
           <div ref={setPageTop} className='contents' />
           <InAppContext value={true}>{children}</InAppContext>
         </AppScroller>

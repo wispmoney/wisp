@@ -12,7 +12,7 @@ import {
 
 import {notice} from '@/components/core/notice';
 import {StepFrame} from '@/components/core/step-page';
-import {DemoLine} from '@/components/shared/demo-line';
+import {DemoStrip} from '@/components/shared/demo-strip';
 import {PageMovement} from '@/components/shared/layout/page-movement';
 import {NO_SEARCH} from '@/features/banking/utils/bank-search';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
@@ -23,7 +23,6 @@ import {BUSY} from '@/features/file-import/utils/import-step';
 import {addressKey} from '@/features/file-import/utils/step-address';
 import {
   useCurrentAccountId,
-  useIsDemo,
   useIsInSetup,
   useLockedInDemo,
   useStatementBankId,
@@ -94,7 +93,6 @@ export function AddDataSteps({
   const router = useRouter();
   const accountId = useCurrentAccountId();
   const isAccountInSetup = useIsInSetup();
-  const isDemo = useIsDemo();
   const isBankSyncLocked = useLockedInDemo('POST /bank-connections/authorize');
   const statementBankId = useStatementBankId();
   const {mutate: saveSetup, isPending: isSkipping} = useSaveSetup();
@@ -324,13 +322,14 @@ export function AddDataSteps({
   const {step} = fileImport;
   return (
     <SetupVisit value={isInSetup}>
+      <DemoStrip place='window' />
       <p role='status' className='sr-only'>
         {showsImport && step.kind === 'summary' && step.said}
       </p>
       <YourData onOpen={() => (leavesAfterSkip.current = false)}>
         {(yourData) => (
           <StepFrame
-            above={isDemo && <DemoLine />}
+            above={<DemoStrip place='page' />}
             label='Add data'
             step={addressKey(search.step === 'importing' ? {...search, step: 'check'} : search)}
             place={position}

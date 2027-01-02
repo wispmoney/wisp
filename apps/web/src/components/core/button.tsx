@@ -249,13 +249,11 @@ const INLINE_LINK = {
 
 export function InlineLink({
   look = 'action',
-  isAlone = false,
   className,
   children,
   ...props
 }: Omit<LinkComponentProps<'a'>, 'children'> & {
   look?: 'action' | 'note';
-  isAlone?: boolean;
   children: ReactNode;
 }) {
   const own =
@@ -263,7 +261,7 @@ export function InlineLink({
       ? INLINE_LINK.className
       : cn(NOTE_LOOK, 'hit-area hit-words focus-ring focus-outside active:bg-tint');
   return (
-    <Link data-variant='inline' className={cn(own, isAlone && 'py-1.5', className)} {...props}>
+    <Link data-variant='inline' className={cn(own, className)} {...props}>
       <span>{children}</span>
     </Link>
   );

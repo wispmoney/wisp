@@ -3,7 +3,7 @@ import {ArrowLeft, Ellipsis, Repeat, SlidersHorizontal} from 'lucide-react';
 import type {ReactNode} from 'react';
 
 import {Button} from '@/components/core/button';
-import {DEMO_ROW} from '@/components/core/demo-row';
+import {DEMO_LEAVE, DEMO_SIGN_UP, DemoStripLook} from '@/components/core/demo-strip-look';
 import {FIELD_LOOK} from '@/components/core/field';
 import {Figure} from '@/components/core/figure';
 import {FormMessage} from '@/components/core/form-message';
@@ -411,7 +411,12 @@ const settingsPage = (isSection: boolean): OpeningPage => ({
   ),
 });
 
-const demoPlace = <div data-demo-place='' className={DEMO_ROW} />;
+export const demoStrip = (
+  <DemoStripLook place='window'>
+    <span className={DEMO_SIGN_UP}>Sign up free</span>
+    <span className={DEMO_LEAVE}>Leave demo</span>
+  </DemoStripLook>
+);
 
 function stepPage({
   above,
@@ -514,7 +519,7 @@ export const PAGES_OUTSIDE: Record<Outside, ReactNode> = {
   link: stepPage({top: accessTop, title: 'Check your email'}),
   demo: stepPage({top: accessTop, title: 'Try the demo'}),
   addData: stepPage({
-    above: demoPlace,
+    above: demoStrip,
     top: <WordBone words='Home' />,
     title: 'Add data',
     ribbon: 'sweep',
@@ -531,7 +536,7 @@ export const PAGES_OUTSIDE: Record<Outside, ReactNode> = {
     isRibbonTall: true,
   }),
   step: stepPage({
-    above: demoPlace,
+    above: demoStrip,
     top: <WordBone words='Accounts' />,
     title: 'Add your data',
   }),

@@ -202,7 +202,7 @@ function draw(
 
   const isInDemo =
     readStorage('local', SAVED_DATA_KEY) !== null && readStorage('local', DEMO_KEY) !== null;
-  if (!isInDemo) frame.querySelectorAll('[data-demo-place]').forEach((place) => place.remove());
+  if (!isInDemo) frame.querySelectorAll('[data-demo-strip]').forEach((strip) => strip.remove());
 
   try {
     keepRooms(frame, kind);

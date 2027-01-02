@@ -21,12 +21,13 @@ import {
   completePendingLogout,
   isAuthError,
   isSignedOut,
+  leavePage,
   reportRateLimit,
   reportSessionExpired,
 } from '@/utils/api';
 import {demoSource, forgetDemo, rememberDemo} from '@/utils/demo-source';
 import {trackRefreshes} from '@/utils/last-refresh';
-import {dropSavedData, isAccountQuery} from '@/utils/offline-storage';
+import {clearSavedCopies, dropSavedData, isAccountQuery} from '@/utils/offline-storage';
 import {pageLanded} from '@/utils/page-changes';
 import {HttpError} from '@/utils/request-errors';
 import {forgetReturnPage, keepPageForLogin} from '@/utils/return-page';
@@ -103,6 +104,14 @@ export function leaveForDemo(source: SourceTagSearch) {
   changeAccount(null);
   rememberDemo(source);
   announceAccountChange(null);
+}
+
+export function leaveDemoBehind() {
+  forgetDemo();
+  forgetTabVisit();
+  clearSavedCopies();
+  announceAccountChange(null);
+  leavePage();
 }
 
 export function signOutHere({expired = false} = {}) {

@@ -296,11 +296,6 @@
   }
 }
 
-@utility demo-line-room {
-  --spacing-below-chrome: calc(100dvh - var(--spacing-chrome) - var(--spacing-demo-line));
-  --spacing-side-height: calc(var(--spacing-below-chrome) - 2 * var(--spacing-page-top));
-}
-
 @utility pinned-height {
   max-height: calc(
     var(--pinned-window, var(--spacing-below-chrome)) - var(--pinned-above, 0px) -
@@ -315,14 +310,14 @@
   flex-direction: column;
   margin-inline: auto;
   width: 100%;
-  min-height: 100dvh;
+  min-height: var(--spacing-window);
   max-width: calc(var(--spacing-step-column) + 2 * var(--spacing-edge));
   padding: env(safe-area-inset-top) var(--spacing-edge) 0;
   &:has(> .step-top) {
     --step-above: var(--spacing-step-top);
   }
   &:has([data-fills-page]) {
-    height: 100dvh;
+    height: var(--spacing-window);
     & :is(:has([data-fills-page]), [data-fills-page]) {
       display: flex;
       flex: 1 1 0;
@@ -369,7 +364,7 @@
   padding-top: 24px;
   @media (width < 1000px) {
     &:has(.list-room) {
-      min-height: calc(100dvh - env(safe-area-inset-top) - var(--spacing-step-top));
+      min-height: calc(var(--spacing-window) - env(safe-area-inset-top) - var(--spacing-step-top));
     }
   }
   @media (width >= 1000px) {
@@ -383,7 +378,7 @@
     --step-past-window: calc(
       max(
           0px,
-          var(--step-pin) + var(--step-lead-height, 0px) + var(--step-foot-height, 0px) - 100dvh
+          var(--step-pin) + var(--step-lead-height, 0px) + var(--step-foot-height, 0px) - var(--spacing-window)
         ) *
         1000
     );
@@ -1424,7 +1419,7 @@
 @utility sheet-height {
   margin-bottom: var(--drawer-keyboard-inset, 0px);
   --sheet-most: calc(
-    min(100%, 100dvh - max(env(safe-area-inset-top), var(--spacing) * 3)) -
+    min(100%, 100dvh - var(--spacing-above-sheet)) -
       var(--drawer-keyboard-inset, 0px)
   );
   max-height: var(--sheet-most);
@@ -1434,7 +1429,7 @@
 }
 
 @utility dialog-middle {
-  top: calc(50% - var(--drawer-keyboard-inset, 0px) / 2);
+  top: calc(50% + (var(--spacing-demo-strip) - var(--drawer-keyboard-inset, 0px)) / 2);
 }
 
 @utility over-intro {
@@ -1446,7 +1441,7 @@
 
 @utility min-h-picker-list {
   min-height: calc(
-    100dvh - max(env(safe-area-inset-top), var(--spacing) * 3) -
+    100dvh - var(--spacing-above-sheet) -
       max(env(safe-area-inset-bottom), var(--spacing-sheet-foot)) - var(--spacing-picker-chrome) +
       var(--spacing) * 3 + var(--bar-saved, 0px) - var(--foot-shift, 0px) -
       var(--drawer-keyboard-inset, 0px)
