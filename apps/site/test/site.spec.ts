@@ -269,7 +269,12 @@ test('on a phone the menu opens and closes by keyboard and by pressing outside i
   await expect(help).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(help).toBeHidden();
-  await expect(page.frameLocator('iframe').locator(':focus')).toBeInViewport();
+  const signUp = page.getByRole('main').getByRole('link', {name: 'Sign up free'});
+  const next = (await signUp.count())
+    ? signUp.first()
+    : page.frameLocator('iframe').locator('a[href]:visible').first();
+  await expect(next).toBeFocused();
+  await expect(next).toBeInViewport();
 
   await menu.click();
   await expect(help).toBeVisible();
