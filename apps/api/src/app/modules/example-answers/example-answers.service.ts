@@ -99,7 +99,7 @@ export class ExampleAnswersService implements OnApplicationBootstrap {
 			await this.exampleAccount.load(demo.id, day);
 			answers = await this.read(demo.id, day);
 		} finally {
-			await this.accountDeletion.remove(demo, {farewell: false});
+			await this.accountDeletion.remove(demo.id);
 		}
 		await this.redis.hset(STORED, {
 			day,
