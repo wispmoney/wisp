@@ -2,6 +2,7 @@ import {
   type BankTransactionsResponse,
   type ExampleAnswers,
   exampleReads,
+  isTransactionsList,
   listedDaysOf,
 } from '@wisp/contracts';
 import {
@@ -71,7 +72,7 @@ async function readsAskedOn(openedOn: string, answers: ExampleAnswers) {
   const answered = new Map(
     Object.entries(movedTo(openedOn, answers)).map(([read, answer]) => [
       kindOf(read),
-      read.includes('sort') ? listedOnItsOwnDays(answer as BankTransactionsResponse) : answer,
+      isTransactionsList(read) ? listedOnItsOwnDays(answer as BankTransactionsResponse) : answer,
     ]),
   );
   setClockTo(openedOn);

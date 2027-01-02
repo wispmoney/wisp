@@ -1,14 +1,16 @@
 import {JSDOM} from 'jsdom';
 import {execFile} from 'node:child_process';
-import {mkdtemp, rm} from 'node:fs/promises';
+import {mkdtemp, readFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {promisify} from 'node:util';
 
 export const WEB = path.resolve(import.meta.dirname, '..');
+const IN_WINDOW = 'in-window';
 const WINDOWS = {phone: [390, 760], tablet: [820, 900], wide: [1216, 800]};
 
-export async function inEachWindow(script, entry, use) {
+export async function inEachWindow(entry, use) {
   const {build} = await import('vite');
   const code = await mkdtemp(path.join(tmpdir(), 'wisp-preview-'));
   const input = path.join(WEB, entry);
@@ -30,7 +32,7 @@ export async function inEachWindow(script, entry, use) {
     for (const name of Object.keys(WINDOWS)) {
       const {stdout, stderr} = await promisify(execFile)(
         process.execPath,
-        [script, 'in-window', name, path.join(code, 'preview.mjs')],
+        [process.argv[1], IN_WINDOW, name, path.join(code, 'preview.mjs')],
         {maxBuffer: 2 ** 26},
       );
       if (stderr) process.stderr.write(stderr);
@@ -41,7 +43,17 @@ export async function inEachWindow(script, entry, use) {
   }
 }
 
-export function openWindow(name) {
+export const isInWindow = process.argv[2] === IN_WINDOW;
+
+export async function runInWindow(run) {
+  const [name, code] = process.argv.slice(3);
+  openWindow(name);
+  const preview = await import(pathToFileURL(code).href);
+  const answers = JSON.parse(await readFile(path.join(WEB, 'preview/answers.json'), 'utf8'));
+  process.stdout.write(await run(preview, answers, name), () => process.exit(0));
+}
+
+function openWindow(name) {
   const [width, height] = WINDOWS[name];
   const {window} = new JSDOM(
     '<!doctype html><html class="dark"><body><div id="live"></div></body></html>',

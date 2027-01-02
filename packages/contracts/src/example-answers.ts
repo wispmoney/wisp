@@ -17,9 +17,12 @@ type ListedDays = {newestListed: string; oldestListed: string};
 const dayAt = (year: number, month: number, day: number): string =>
 	new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10);
 
+/** Whether a read is a page of Transactions' list, the only list asked for in an order. */
+export const isTransactionsList = (read: string): boolean => read.startsWith('/bank-transactions?sort');
+
 /** The days between which Transactions' list runs, which a later read names, or null while that list has no answer. */
 export function listedDaysOf(reads: ExampleAnswers['reads']): ListedDays | null {
-	const list = Object.keys(reads).find((read) => read.startsWith('/bank-transactions?') && read.includes('sort'));
+	const list = Object.keys(reads).find(isTransactionsList);
 	if (!list) return null;
 	const {transactions} = reads[list] as BankTransactionsResponse;
 	const [oldestListed, ...later] = transactions.flatMap(({date}) => date ?? []).sort();

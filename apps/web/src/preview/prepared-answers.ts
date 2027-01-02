@@ -2,6 +2,7 @@ import {
   type BankTransactionsResponse,
   type ExampleAnswers,
   exampleReads,
+  isTransactionsList,
   listedDaysOf,
 } from '@wisp/contracts';
 import {addDays, differenceInMilliseconds} from 'date-fns';
@@ -46,7 +47,7 @@ const json = (body: string, status = 200) =>
 
 // apps/api/docs/demo-accounts.md, "The public site's answers": a list ends after its prepared rows.
 function endingAfterItsRows(read: string, answer: unknown) {
-  if (!read.startsWith('/bank-transactions?')) return answer;
+  if (!isTransactionsList(read)) return answer;
   const list = answer as BankTransactionsResponse;
   return {...list, total: list.transactions.length};
 }

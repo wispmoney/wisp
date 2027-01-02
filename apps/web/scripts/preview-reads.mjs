@@ -1,19 +1,17 @@
 import {readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
-import {pathToFileURL} from 'node:url';
 
-import {WEB, inEachWindow, openWindow} from './preview-window.mjs';
+import {WEB, inEachWindow, isInWindow, runInWindow} from './preview-window.mjs';
 
 const LIST = path.join(WEB, '../../packages/contracts/src/example-reads.ts');
 
-const [, self, mode, name, code] = process.argv;
-if (mode === 'in-window') await recordOne();
-else await recordAll(mode === '--check');
+if (isInWindow) await runInWindow(recordOne);
+else await recordAll(process.argv[2] === '--check');
 
 async function recordAll(isCheck) {
   const asked = new Set();
   const unanswered = new Set();
-  await inEachWindow(self, 'src/preview/recorded-reads.ts', (_, recorded) => {
+  await inEachWindow('src/preview/recorded-reads.ts', (_, recorded) => {
     const reads = JSON.parse(recorded);
     for (const read of reads.asked) asked.add(read);
     for (const read of reads.unanswered) unanswered.add(read);
@@ -35,12 +33,8 @@ async function recordAll(isCheck) {
   process.exitCode = 1;
 }
 
-async function recordOne() {
-  openWindow(name);
-  const {recordReads} = await import(pathToFileURL(code).href);
-  const answers = JSON.parse(await readFile(path.join(WEB, 'preview/answers.json'), 'utf8'));
-  const recorded = JSON.stringify(await recordReads(answers));
-  process.stdout.write(recorded, () => process.exit(0));
+async function recordOne({recordReads}, answers) {
+  return JSON.stringify(await recordReads(answers));
 }
 
 function listOf(reads) {

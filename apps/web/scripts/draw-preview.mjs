@@ -1,18 +1,16 @@
 import {readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
-import {pathToFileURL} from 'node:url';
 
-import {WEB, inEachWindow, openWindow} from './preview-window.mjs';
+import {inEachWindow, isInWindow, runInWindow} from './preview-window.mjs';
 
 const PLACE = '<template id="stills"></template>';
 
-const [, self, target, name, code] = process.argv;
-if (target === 'in-window') await drawOne();
-else await drawAll(path.join(target, 'index.html'));
+if (isInWindow) await runInWindow(drawOne);
+else await drawAll(path.join(process.argv[2], 'index.html'));
 
 async function drawAll(page) {
   let stills = '';
-  await inEachWindow(self, 'src/preview/still.tsx', (drawn, html) => {
+  await inEachWindow('src/preview/still.tsx', (drawn, html) => {
     stills += `<div data-still="${drawn}" inert>${html}</div>`;
   });
   await writeFile(
@@ -21,13 +19,9 @@ async function drawAll(page) {
   );
 }
 
-async function drawOne() {
-  openWindow(name);
-  const {drawStill} = await import(pathToFileURL(code).href);
-  const answers = JSON.parse(await readFile(path.join(WEB, 'preview/answers.json'), 'utf8'));
+async function drawOne({drawStill}, answers, name) {
   const html = await drawStill(name, answers);
-  const drawn = name === 'phone' ? highlightFirstOfFourTabs(html) : html;
-  process.stdout.write(drawn, () => process.exit(0));
+  return name === 'phone' ? highlightFirstOfFourTabs(html) : html;
 }
 
 function highlightFirstOfFourTabs(html) {

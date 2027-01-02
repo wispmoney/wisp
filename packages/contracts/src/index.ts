@@ -13,7 +13,6 @@ export * from './ecb-currencies.js';
 export * from './errors.js';
 export * from './example-account/example-account.js';
 export * from './example-answers.js';
-export * from './example-reads.js';
 export * from './imports.js';
 export * from './merchants.js';
 export * from './monitoring.js';

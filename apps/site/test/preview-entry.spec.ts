@@ -230,34 +230,38 @@ test('leaving the preview closes the hint', async ({page}) => {
   }
 });
 
-test('past midnight and the next morning the preview stays on the prepared day', async ({page}) => {
-  const night = new Date();
-  night.setHours(23, 58, 0, 0);
-  await page.clock.install({time: night});
-  const {place, frame, problems} = await openHomepage(page);
-  await whenReady(page);
-  await place.scrollIntoViewIfNeeded();
-  await place.click({position: {x: 8, y: 8}});
-  const openEveryScreen = async () => {
-    for (const name of ['Transactions', 'Trends', 'Upcoming', 'Accounts', 'Home']) {
-      await frame.getByRole('navigation', {name: 'Primary'}).getByRole('link', {name}).click();
-      await expect(frame.getByRole('heading', {level: 1, name})).toBeAttached();
-      await expect(frame.locator('#live [aria-busy=true]')).toHaveCount(0);
-      await expect(frame.getByText(FAILED)).toHaveCount(0);
-      if (name === 'Transactions')
-        await expect(frame.getByRole('heading', {level: 2}).first()).toHaveText('Today');
-    }
-  };
-  await page.clock.runFor('05:00');
-  await openEveryScreen();
+test.describe('in Amsterdam', () => {
+  test.use({timezoneId: 'Europe/Amsterdam'});
 
-  await page.clock.fastForward('08:00:00');
-  await page.frames()[1]!.evaluate(() => {
-    window.dispatchEvent(new Event('focus'));
-    document.dispatchEvent(new Event('visibilitychange', {bubbles: true}));
+  test('past midnight and the next morning the preview stays on the prepared day', async ({
+    page,
+  }) => {
+    await page.clock.install({time: '2027-03-10T23:58:00+01:00'});
+    const {place, frame, problems} = await openHomepage(page);
+    await whenReady(page);
+    await place.scrollIntoViewIfNeeded();
+    await place.click({position: {x: 8, y: 8}});
+    const openEveryScreen = async () => {
+      for (const name of ['Transactions', 'Trends', 'Upcoming', 'Accounts', 'Home']) {
+        await frame.getByRole('navigation', {name: 'Primary'}).getByRole('link', {name}).click();
+        await expect(frame.getByRole('heading', {level: 1, name})).toBeAttached();
+        await expect(frame.locator('#live [aria-busy=true]')).toHaveCount(0);
+        await expect(frame.getByText(FAILED)).toHaveCount(0);
+        if (name === 'Transactions')
+          await expect(frame.getByRole('heading', {level: 2}).first()).toHaveText('Today');
+      }
+    };
+    await page.clock.runFor('05:00');
+    await openEveryScreen();
+
+    await page.clock.fastForward('08:00:00');
+    await page.frames()[1]!.evaluate(() => {
+      window.dispatchEvent(new Event('focus'));
+      document.dispatchEvent(new Event('visibilitychange', {bubbles: true}));
+    });
+    await openEveryScreen();
+    expect(problems).toEqual([]);
   });
-  await openEveryScreen();
-  expect(problems).toEqual([]);
 });
 
 test('with data saving on, nothing starts before the visitor enters the preview', async ({
