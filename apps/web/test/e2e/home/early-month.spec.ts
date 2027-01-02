@@ -3,7 +3,14 @@ import type {Locator, Page, Route} from '@playwright/test';
 import {homeBankData, paid, shortHistoryHome} from '../../data/home-bank-data.data';
 import {expect, home, test} from '../../fixtures';
 import {fulfillError, holdRequests} from '../../utils/api-mocks';
-import {atLargeText, atUsualText, boxOf, expectLoaded, layoutShifts} from '../../utils/layout';
+import {
+  atLargeText,
+  atUsualText,
+  boxOf,
+  expectLoaded,
+  layoutShifts,
+  setTextSize,
+} from '../../utils/layout';
 import {chosenAddress, startMonthOn} from '../../utils/trends';
 
 test.use({
@@ -239,7 +246,11 @@ test('without two months before the last one, Home says nothing about how it end
   await expect(ended(page)).toHaveCount(0);
 });
 
-for (const width of [320, 1440])
+for (const {width, text} of [
+  {width: 320, text: '100%'},
+  {width: 320, text: '150%'},
+  {width: 1440, text: '100%'},
+])
   for (const {what, then, said} of [
     {what: 'arrives', then: undefined, said: 'October ended €25.50 more than usual'},
     {
@@ -248,11 +259,12 @@ for (const width of [320, 1440])
       said: "Couldn't load how October ended",
     },
   ])
-    test(`at ${width}px nothing moves when the line about last month ${what}`, async ({
+    test(`at ${width}px and ${text} text nothing moves when the line about last month ${what}`, async ({
       page,
       bankData,
     }) => {
       await page.setViewportSize({width, height: 900});
+      await setTextSize(page, text);
       await bankData(homeOn(4));
       await page.clock.setFixedTime(noonOn(november(4)));
       const {figure, section, spending} = home(page);

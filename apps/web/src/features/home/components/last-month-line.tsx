@@ -2,6 +2,7 @@ import type {ScopedSpendingPace} from '@wisp/contracts';
 import {ChevronRight} from 'lucide-react';
 
 import {TextLink} from '@/components/core/button';
+import {HoldRoom} from '@/components/core/hold-room';
 import {WordBone} from '@/components/core/line-bone';
 import {
   type ShownPeriod,
@@ -10,9 +11,12 @@ import {
 } from '@/features/banking/utils/shown-period';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useOpenerLinks} from '@/hooks/use-opener';
+import {centsMoney} from '@/utils/money';
 
 import {useEndedMonth} from '../api/use-home-reads';
 import {endedWords} from '../utils/last-month';
+
+const LONG_CENTS = 999_999;
 
 export function LastMonthLine({
   month,
@@ -52,7 +56,17 @@ export function LastMonthLine({
   };
   return (
     <div className='@container mt-1.5 flex min-h-day-line items-center font-text [--figure-beside:--spacing(5)]'>
-      {content()}
+      <HoldRoom
+        room={[
+          <span key='longest' className='flex gap-link-gap text-link'>
+            {nameWithoutYear(month)} ended {centsMoney(LONG_CENTS, pace?.baseCurrency ?? 'EUR')}{' '}
+            less than usual
+            <span className='size-4 shrink-0' />
+          </span>,
+        ]}
+      >
+        {content()}
+      </HoldRoom>
     </div>
   );
 }
