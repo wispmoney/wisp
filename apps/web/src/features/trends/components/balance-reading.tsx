@@ -1,8 +1,8 @@
 import {FailedLoad} from '@/components/core/failed-load';
-import {LineStarts} from '@/features/banking/components/line-starts';
 import {PeriodReading} from '@/features/banking/components/period-reading';
 import {Comparison, DeltaBone} from '@/features/banking/components/spending-comparison';
 import {useHasLine} from '@/features/banking/hooks/use-has-line';
+import {startedIn} from '@/features/banking/utils/balance-starts';
 import {noBalanceIn} from '@/features/banking/utils/empty-period';
 import {hasBalanceOf, hasTotalOf, withoutRate} from '@/features/banking/utils/known-accounts';
 import {POINT_TABLES, reportLineRoom, transactionsIn} from '@/features/banking/utils/line-room';
@@ -76,7 +76,16 @@ export function BalanceReading(figures: ReadingProps) {
       ? atRest.missing
       : undefined;
   const isSentenceKnown = useSettledOnce(comparisonOn(pickedDay.day).is !== 'loading');
-  const missingOn = ({days, on}: MissingOn, opens = true) => ({missingDays: days, on, opens});
+  const startedAccounts = startedIn(figures.notes.startedBalances, {
+    start: period.start,
+    end: latest?.date ?? lastDay,
+  });
+  const missingOn = ({days, on}: MissingOn, opens = true) => ({
+    missingDays: days,
+    newAccounts: startedAccounts,
+    on,
+    opens,
+  });
   const missingRate = (on: KnownBalance | undefined) =>
     lacksRateFor(
       withoutRate(on?.accounts ?? []).flatMap(({id}) => figures.currencies.get(id) ?? []),
@@ -141,7 +150,7 @@ export function BalanceReading(figures: ReadingProps) {
         uncompared={uncomparedIn(comparison)}
         compared={day.compared}
         through={day.through}
-        newAccounts={[]}
+        newAccounts={startedAccounts}
         currency={currency}
         names={names}
         against={against}
@@ -201,15 +210,6 @@ export function BalanceReading(figures: ReadingProps) {
           </EarlierDelta>
         );
       }}
-    >
-      {() => (
-        <LineStarts
-          started={known?.started}
-          chosen={choice.accounts}
-          start={period.start}
-          end={period.end}
-        />
-      )}
-    </PeriodReading>
+    />
   );
 }

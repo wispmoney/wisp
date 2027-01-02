@@ -460,7 +460,7 @@ function totalNow(accounts: MadeAccount[]) {
 
 const CASES = Array.from({length: 4000}, (_, seed) => seed + 1);
 
-test('for any mix of currencies, gaps, empty, hidden and held-back accounts, every figure is the sum of its accounts, every change compares the same accounts in one currency, and an account is named when it starts on the line with money in it', () => {
+test('for any mix of currencies, gaps, empty, hidden and held-back accounts, every figure is the sum of its accounts and every change compares the same accounts in one currency', () => {
   const seen = {
     own: 0,
     converted: 0,
@@ -469,14 +469,13 @@ test('for any mix of currencies, gaps, empty, hidden and held-back accounts, eve
     restsWithout: 0,
     laterWithoutRate: 0,
     startsInGap: 0,
-    named: 0,
   };
   for (const seed of CASES) {
     const made = madeCase(seed);
     const shown = made.accounts.filter(({isHidden}) => !isHidden);
     const now = totalNow(shown);
     const answer = answerFor(made);
-    const {days, currency, atRest, on, started} = balanceReadings(answer, {
+    const {days, currency, atRest, on} = balanceReadings(answer, {
       counted: shown.map(({id, currency, now: cents}) => holds(id, currency, cents / 100)),
       now,
     });
@@ -499,18 +498,6 @@ test('for any mix of currencies, gaps, empty, hidden and held-back accounts, eve
       `case ${seed}`,
     ).toEqual(readable);
     if (days[0]?.through === null) seen.startsInGap++;
-    const drawn = days.flatMap(({date, through}) => (through === null ? [] : [at(date)]));
-    const lastDrawn = drawn[drawn.length - 1];
-    const startsWithMoney = shown.filter(
-      (one) =>
-        !isUnknown(one, lastDrawn) &&
-        drawn.some((point) => point < one.startsAt && isUnknown(one, point)),
-    );
-    expect(
-      started.map(({bankAccountId}) => bankAccountId),
-      `case ${seed}`,
-    ).toEqual(startsWithMoney.map(({id}) => id));
-    if (started.length > 0) seen.named++;
 
     for (const day of days) {
       const {cents, change, ...reading} = on(day);

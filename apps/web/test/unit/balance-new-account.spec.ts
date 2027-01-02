@@ -46,18 +46,11 @@ function trendOf(
   };
 }
 
-function onBothPages(trend: ScopedBankBalanceTrend) {
+function linesOf(trend: ScopedBankBalanceTrend) {
   const counted = trend.scope.bankAccountIds.map((id) => ({id, currency: 'EUR', amountNow: 1}));
-  const accounts = balanceReadings(trend, {counted});
-  const trends = knownBalances(trend);
-  const idsOf = (started: ReportScope['newAccounts']) =>
-    started.map(({bankAccountId}) => bankAccountId);
   return {
-    accounts: {
-      line: accounts.days.map(({through}) => through),
-      started: idsOf(accounts.started),
-    },
-    trends: {line: trends.days.map(({cents}) => cents), started: idsOf(trends.started)},
+    accounts: balanceReadings(trend, {counted}).days.map(({through}) => through),
+    trends: knownBalances(trend).days.map(({cents}) => cents),
   };
 }
 
@@ -74,12 +67,8 @@ const ADDED = trendOf(
   {newAccounts: [SAVINGS]},
 );
 
-test.each<[string, ScopedBankBalanceTrend, {line: (number | null)[]; started: string[]}]>([
-  [
-    'an account with money in it is added',
-    ADDED,
-    {line: [9000, 10_000, 100_000, 100_500], started: ['savings']},
-  ],
+test.each<[string, ScopedBankBalanceTrend, (number | null)[]]>([
+  ['an account with money in it is added', ADDED, [9000, 10_000, 100_000, 100_500]],
   [
     'an older account has a day missing',
     trendOf(
@@ -93,7 +82,7 @@ test.each<[string, ScopedBankBalanceTrend, {line: (number | null)[]; started: st
         missingDays: [{bankAccountId: 'everyday', from: '2026-12-27', to: '2026-12-27'}],
       },
     ),
-    {line: [9000, null, 100_000], started: ['savings']},
+    [9000, null, 100_000],
   ],
   [
     'the range starts on the first day of the new account',
@@ -101,15 +90,7 @@ test.each<[string, ScopedBankBalanceTrend, {line: (number | null)[]; started: st
       {date: '2026-12-28', total: '1000.00', own: {everyday: '100.00', savings: '900.00'}},
       {date: '2026-12-29', total: '1005.00', own: {everyday: '105.00', savings: '900.00'}},
     ]),
-    {line: [100_000, 100_500], started: []},
-  ],
-  [
-    'every account starts on the same day inside the range',
-    trendOf(
-      [{date: '2026-12-28', total: '1000.00', own: {everyday: '100.00', savings: '900.00'}}],
-      {from: '2026-12-01', newAccounts: [started('everyday', '2026-12-28'), SAVINGS]},
-    ),
-    {line: [100_000], started: []},
+    [100_000, 100_500],
   ],
   [
     'two accounts start on different days and a third after the last counted day',
@@ -121,21 +102,10 @@ test.each<[string, ScopedBankBalanceTrend, {line: (number | null)[]; started: st
       ],
       {newAccounts: [started('b', '2026-12-27')], laterAccounts: [started('c', '2026-12-28')]},
     ),
-    {line: [100, 300, 700], started: ['b', 'c']},
+    [100, 300, 700],
   ],
-])('both pages draw the same days and name the same accounts when %s', (_when, trend, expected) => {
-  expect(onBothPages(trend)).toEqual({accounts: expected, trends: expected});
-});
-
-test('an account that starts at zero is not named', () => {
-  const [before, ...after] = trendOf([
-    {date: '2026-12-27', total: '100.00', own: {everyday: '100.00', savings: NOT_YET}},
-    {date: '2026-12-28', total: '100.00', own: {everyday: '100.00', savings: '0.00'}},
-  ]).periods;
-  const accounts = before.accounts.map((account) => ({...account, unknown: false}));
-  const trend = {...ADDED, periods: [{...before, unknownBalances: 0, accounts}, ...after]};
-  const expected = {line: [10_000, 10_000], started: []};
-  expect(onBothPages(trend)).toEqual({accounts: expected, trends: expected});
+])('both pages draw the same days when %s', (_when, trend, expected) => {
+  expect(linesOf(trend)).toEqual({accounts: expected, trends: expected});
 });
 
 test('the money an added account brings is in no change', () => {

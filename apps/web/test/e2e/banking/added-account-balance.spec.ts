@@ -4,8 +4,8 @@ import type {TestBankAccountInput} from '@wisp/contracts';
 import {monthsBetween, paid} from '../../data/home-bank-data.data';
 import {API_URL, accountsPage, expect, test} from '../../fixtures';
 import {holdRequests, mockBankRefresh} from '../../utils/api-mocks';
-import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
-import {type BankData, viewed} from '../../utils/trends';
+import {atLargeText, atUsualText, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import type {BankData} from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
@@ -75,26 +75,51 @@ for (const width of [390, 1440])
     await expect(balanceNote(total)).toHaveCount(0);
   });
 
-test('savings added to two years of history keep the line before them in Trends, where a day without them is compared and one with them is not', async ({
-  page,
-  bankData,
-}) => {
-  await addTo(page, bankData, SAVINGS);
-  await page.goto('/trends?view=balance');
-  const balance = viewed(page, 'balance');
-  await expect(balance.region.getByText(note)).toBeVisible();
-  await expect(balance.amount).toHaveText('€1,000.00');
-  await expect(balance.delta).toHaveText('Not enough history to compare with 30 Nov');
-  await balance.chart.press('ArrowLeft');
-  await expect(balance.label).toHaveText('Balance on 27 Dec');
-  await expect(balance.amount).toHaveText('€100.00');
-  await expect(balance.delta).toHaveText('€2.00 more than on 30 Nov');
-  await expect(balance.region).not.toContainText('900');
+const LONG_NAME = 'Voorbeeldhuishoudspaarrekeningzonderenkelespatieofkoppelteken';
 
-  await page.goto('/trends?view=balance&period=2026-11-01');
-  await expect(balance.label).toHaveText('Balance on 30 Nov');
-  await expect(balance.region.getByText(note)).toHaveCount(0);
-});
+for (const {what, added, noted} of [
+  {
+    what: 'an account added eleven months ago is named in the longer ranges only',
+    added: {
+      alias: LONG_NAME,
+      balance: '300.00',
+      transactionsFetchedThrough: ADDED,
+      transactions: [paid('2026-01-20', '50.00', 'Example Transfer', 'TRANSFER_IN')],
+    },
+    noted: {'3M, 3 months': 0, '1Y, 1 year': 1, 'All time': 1},
+  },
+  {
+    what: 'an account that started at zero is named in none',
+    added: {alias: LONG_NAME, balance: '0.00'},
+    noted: {'3M, 3 months': 0, '1Y, 1 year': 0, 'All time': 0},
+  },
+])
+  for (const {width, text, atText} of [
+    {width: 320, text: '150%', atText: atLargeText},
+    {width: 390, text: 'usual', atText: atUsualText},
+    {width: 1440, text: 'usual', atText: atUsualText},
+  ])
+    test(`at ${width}px with ${text} text ${what}, and the accounts stay in place while the line loads and in every range`, async ({
+      page,
+      bankData,
+    }) => {
+      await page.setViewportSize({width, height: 900});
+      await addTo(page, bankData, added);
+      const {total, balanceRange, ...accounts} = accountsPage(page);
+      await atText(page, async () => {
+        const place = () => boxOf(accounts.bank('Example Bank'));
+        const loading = await whileLoading(page, '/accounts', place);
+        for (const [name, count] of Object.entries(noted)) {
+          await balanceRange(total).getByRole('tab', {name}).click();
+          await expect(accounts.openTable(total)).toBeVisible();
+          await expect(
+            total.getByText(`${LONG_NAME} counts from 20 Jan`).filter({visible: true}),
+          ).toHaveCount(count);
+          expect.soft(await place(), name).toEqual(loading);
+          await expectNoHorizontalOverflow(page);
+        }
+      });
+    });
 
 test.describe('on a touch screen', () => {
   test.use({hasTouch: true, isMobile: true});

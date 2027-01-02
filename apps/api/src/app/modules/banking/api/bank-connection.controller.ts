@@ -62,7 +62,7 @@ import {BankConnectionRemovalService} from '../connections/bank-connection-remov
 import {FileAccountBalanceService} from '../connections/file-account-balance.service';
 import {bankAccountNotFound} from '../errors/banking.error';
 import {BankAccountJoinUndoService} from '../join-undo/bank-account-join-undo.service';
-import {DataCoverageService} from '../reports/data-coverage.service';
+import {BankTransactionSummaryService} from '../reports/bank-transaction-summary.service';
 import {BankingSyncService} from '../sync/banking-sync.service';
 import {BankTransactionService} from '../transactions/bank-transaction.service';
 import {BankSyncGuard} from './bank-sync.guard';
@@ -85,7 +85,7 @@ export class BankConnectionController {
 		private readonly bankingSyncService: BankingSyncService,
 		private readonly configurationService: ConfigurationService,
 		private readonly fileAccountBalanceService: FileAccountBalanceService,
-		private readonly dataCoverageService: DataCoverageService,
+		private readonly bankTransactionSummaryService: BankTransactionSummaryService,
 	) {}
 
 	@Post('authorize')
@@ -118,7 +118,7 @@ export class BankConnectionController {
 		@CurrentAccount() account: Account,
 		@Query(new ZodValidationPipe(homeReadQuerySchema)) query: HomeReadQuery,
 	): Promise<DataCoverage> {
-		return this.dataCoverageService.getCoverage(account, query.asOf);
+		return this.bankTransactionSummaryService.getDataCoverage(account, query.asOf);
 	}
 
 	@Get('join-candidates')

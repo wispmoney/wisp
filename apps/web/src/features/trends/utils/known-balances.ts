@@ -1,11 +1,6 @@
 import type {BankBalanceTrendPeriod, ReportScope, ScopedBankBalanceTrend} from '@wisp/contracts';
 
-import {
-  balancesOf,
-  hasBalanceOf,
-  startedOnLine,
-  withoutRate,
-} from '@/features/banking/utils/known-accounts';
+import {balancesOf, hasBalanceOf, withoutRate} from '@/features/banking/utils/known-accounts';
 import {toCents} from '@/utils/money';
 
 type AccountBalance = BankBalanceTrendPeriod['accounts'][number];
@@ -22,7 +17,6 @@ export type KnownBalances = Pick<ScopedBankBalanceTrend, 'baseCurrency' | 'inter
   scope: ReportScope;
   days: KnownBalance[];
   latest: KnownBalance | undefined;
-  started: ReportScope['newAccounts'];
   hasBalance: boolean;
 };
 
@@ -49,10 +43,6 @@ export function knownBalances({
     scope,
     days,
     latest: days[days.length - 1],
-    started: startedOnLine(
-      days.filter(({cents}) => cents !== null).map(({accounts}) => accounts),
-      scope,
-    ),
     hasBalance: hasBalanceOf(periods, scope.bankAccountIds),
   };
 }

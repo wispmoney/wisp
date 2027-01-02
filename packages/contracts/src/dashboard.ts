@@ -402,6 +402,12 @@ export type DataCoverageAccount = {
 	coveredThrough: string | null;
 	/** The days of the window the account's data covers, oldest first, apart and not touching. */
 	ranges: DateRange[];
+	/**
+	 * `from` is the first day the account counts in balances, which can be later than `coveredFrom`. `opensWithMoney` is
+	 * true when it held money just before, or that isn't known, so a sum of balances jumps on that day; always false for
+	 * the owner's oldest account. Null without a balance today.
+	 */
+	balance: {from: string; opensWithMoney: boolean} | null;
 };
 
 /** The days `GET /bank-connections/coverage` covers: the 30 days ending on `asOf`. */
@@ -638,10 +644,6 @@ export type ScopedBankBalanceTrend = BankBalanceTrend & {
 	 * exchange rates. A hidden account's days count only when it is named alone.
 	 */
 	knownDays: DateRange | null;
-	/**
-	 * Here `coveredFrom` of `newAccounts` and `laterAccounts` is the day an account's balance starts, which can be later
-	 * than its first covered day: one without transactions has a balance from the day it was added.
-	 */
 	scope: ReportScope;
 };
 

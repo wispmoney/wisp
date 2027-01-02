@@ -1,5 +1,11 @@
 import {Injectable} from '@nestjs/common';
-import {DATA_COVERAGE_DAYS, type DataCoverage, type DataCoverageSource, type DateRange} from '@wisp/contracts';
+import {
+	DATA_COVERAGE_DAYS,
+	type DataCoverage,
+	type DataCoverageAccount,
+	type DataCoverageSource,
+	type DateRange,
+} from '@wisp/contracts';
 import {DataSource, EntityManager} from 'typeorm';
 
 import {addDays} from '@core/time/days';
@@ -18,6 +24,10 @@ import {mergeRanges, withoutGaps} from './date-ranges';
 export type CoverageOwner = Pick<Account, 'id'>;
 
 export type CoveredDays = {days: DateRange[]; accounts: ReadonlyMap<string, DateRange[]>};
+
+type CoverageWithoutBalances = Omit<DataCoverage, 'accounts'> & {
+	accounts: Array<Omit<DataCoverageAccount, 'balance'>>;
+};
 
 type AccountCoverage = {bankAccountId: string; source: DataCoverageSource; ranges: DateRange[]};
 
@@ -39,7 +49,7 @@ export class DataCoverageService {
 		private readonly lastAccountSync: LastAccountSyncService,
 	) {}
 
-	async getCoverage(owner: CoverageOwner, asOf: string): Promise<DataCoverage> {
+	async getCoverage(owner: CoverageOwner, asOf: string): Promise<CoverageWithoutBalances> {
 		const from = addDays(asOf, 1 - DATA_COVERAGE_DAYS);
 		const accounts = (await this.findAccountCoverage(owner, asOf, this.dataSource.manager)).map(
 			({bankAccountId, source, ranges}) => ({

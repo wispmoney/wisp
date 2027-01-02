@@ -321,7 +321,7 @@ test('accounts current to different days give the balance on the day they all co
   expect(name.x + name.width).toBeLessThanOrEqual(amount.x);
 });
 
-test('an account with money before its history leaves only the days it counts on uncompared, and is named under the line with its first day; a hidden one counts in none, its payments marked in the list the balance opens', async ({
+test('an account with money before its history leaves only the days it counts on uncompared, and is named under the comparison with its first day; a hidden one counts in none, its payments marked in the list the balance opens', async ({
   page,
   bankData,
 }) => {
@@ -347,7 +347,7 @@ test('an account with money before its history leaves only the days it counts on
   await expectViewed(page, 'balance', [
     'Balance on 31 Oct',
     '€25,500.00',
-    'Not enough history to compare with 30 Sep',
+    'Not enough history to compare with 30 SepLater account counts from 10 Oct',
   ]);
   await expect(breakdownRows(page, 'By account')).toHaveCount(2);
   const balance = viewed(page, 'balance');
@@ -356,15 +356,16 @@ test('an account with money before its history leaves only the days it counts on
   await expect(table.getByRole('row', {name: /^10 October/})).toContainText('€');
   await expect(table.getByRole('row', {name: /^9 October/})).toContainText('€');
   await page.keyboard.press('Escape');
-  await expect(
-    balance.region.getByText('Later account counts from 10 Oct').filter({visible: true}),
-  ).toHaveCount(1);
   for (let day = 31; day > 9; day--) await balance.chart.press('ArrowLeft');
   await expect(balance.label).toHaveText('Balance on 9 Oct');
-  await expect(balance.delta).toHaveText('€1,760.00 less than on 30 Sep');
+  await expect(balance.delta).toHaveText(
+    '€1,760.00 less than on 30 SepLater account counts from 10 Oct',
+  );
   await balance.chart.press('ArrowRight');
   await expect(balance.label).toHaveText('Balance on 10 Oct');
-  await expect(balance.delta).toHaveText('Not enough history to compare with 30 Sep');
+  await expect(balance.delta).toHaveText(
+    'Not enough history to compare with 30 SepLater account counts from 10 Oct',
+  );
   const asked = page.waitForRequest(
     (request) => new URL(request.url()).pathname === '/bank-transactions',
   );
