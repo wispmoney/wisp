@@ -13,6 +13,7 @@ import {useAmountsHidden} from '@/utils/hidden-amounts';
 
 import {dayName, dayTitle} from '../utils/lines';
 import {DatedRoom} from './dated-room';
+import {ListedDay} from './listed-day';
 import {type RowPicking, TransactionRow} from './transaction-row';
 
 type RowActions = {
@@ -120,7 +121,11 @@ export function TransactionList({
         const title = dayTitle(day, now);
         const totals = dayTotals?.get(day);
         return (
-          <section key={day} aria-label={dayName(day, now)}>
+          <ListedDay
+            key={day}
+            name={dayName(day, now)}
+            rowIds={rows.map(({transaction}) => transaction.id)}
+          >
             <GroupHeading
               title={title}
               value={
@@ -134,7 +139,7 @@ export function TransactionList({
               }
             />
             <ul className={LIST}>{rows.map(row)}</ul>
-          </section>
+          </ListedDay>
         );
       })}
     </FigureRoom>

@@ -1467,6 +1467,21 @@
   --spacing-focus-offset: var(--spacing-focus-outset);
 }
 
+@utility drawn-near {
+  --heading: max(
+    var(--spacing-group-head),
+    var(--text-group-title-fit) * var(--text-group-title-fit--line-height) +
+      var(--spacing-display-top) + var(--spacing-hairline)
+  );
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto var(
+    --day-height,
+    calc(var(--heading) + var(--rows) * var(--spacing-cells-row))
+  );
+  margin-inline: calc(var(--spacing-past-pinned) * -1);
+  padding-inline: var(--spacing-past-pinned);
+}
+
 @utility scroll-below-group {
   scroll-margin-top: calc(var(--group-top, 0px) + var(--spacing-group-room));
 }

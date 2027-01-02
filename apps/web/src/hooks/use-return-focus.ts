@@ -19,7 +19,7 @@ const nameOf = (element: Element) =>
   ).trim();
 const namedAlike = (name: string) =>
   [...document.querySelectorAll<HTMLElement>(PRESSED)].filter(
-    (element) => isShown(element) && nameOf(element) === name,
+    (element) => nameOf(element) === name && isShown(element),
   );
 
 function rememberedAs(opener: HTMLElement): Remembered {
