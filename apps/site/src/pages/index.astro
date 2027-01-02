@@ -8,7 +8,7 @@ import Questions from '../components/home/questions.astro';
 import Sorting from '../components/home/sorting.astro';
 import Ways from '../components/home/ways.astro';
 import YourData from '../components/home/your-data.astro';
-import {SignUpButton} from '../components/open-app';
+import {SignUpButton, TryDemoButton} from '../components/open-app';
 import {homeFigures} from '../home-figures';
 import Page from '../layouts/page.astro';
 
@@ -27,8 +27,9 @@ const {sorted, onStatement, ...answers} = homeFigures();
       <p class='mx-auto mt-6 mb-6.5 max-w-site-lead text-site-lead text-balance text-ink-soft'>
         {IN_SHORT}
       </p>
-      <div class='flex justify-center'>
+      <div class='flex flex-wrap justify-center gap-3'>
         <SignUpButton />
+        <TryDemoButton />
       </div>
       <p class='mt-4 mb-site-chapter-intro text-site-note text-ink-quiet'>
         Free with statement files · Plus with bank sync
