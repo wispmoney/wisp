@@ -11,6 +11,7 @@ import {
   layoutShifts,
   setTextSize,
 } from '../../utils/layout';
+import {recordQueries} from '../../utils/requests';
 import {chosenAddress, startMonthOn} from '../../utils/trends';
 
 test.use({
@@ -158,17 +159,23 @@ test('without a usual month the axis still covers the whole month, with the spen
   await expect(usualByTheEnd).toHaveCount(0);
 });
 
-test('what a month usually comes to gives way to the day read in its place, and is not said while amounts are hidden', async ({
+test('without a clear place on the chart what a month usually comes to is only spoken, and with amounts hidden it is not said at all', async ({
   page,
   bankData,
 }) => {
-  await page.setViewportSize({width: 390, height: 844});
-  await bankData(homeOn(23));
-  await page.clock.setFixedTime(noonOn('2026-11-23'));
+  const data = homeOn(28);
+  data.accounts[0].transactions!.push(paid('2026-11-22', '-600.00', 'Example Store', 'SHOPPING'));
+  await bankData(data);
+  await page.clock.setFixedTime(noonOn('2026-11-28'));
   await page.goto('/');
   const {chart, usualByTheEnd} = home(page);
   await expect(usualByTheEnd).toBeVisible();
   expect(await touchedByLabel(chart)).toEqual([]);
+  await page.setViewportSize({width: 320, height: 844});
+  await atLargeText(page, async () => {
+    await expect(usualByTheEnd).toBeHidden();
+    await expect(chart).toHaveAccessibleDescription(`Usual for the whole period: ${USUALLY}`);
+  });
   await page.evaluate(() => localStorage.setItem('wisp-hide-amounts', 'on'));
   await page.reload();
   await expect(chart).toBeVisible();
@@ -177,7 +184,6 @@ test('what a month usually comes to gives way to the day read in its place, and 
 });
 
 const ended = (page: Page) => home(page).spending.getByRole('link', {name: / ended /});
-const LAST_MONTH = /\/bank-transactions\/spending-pace\?.*2026-10-01/;
 
 test('in the first week Home says how last month ended, for the chosen accounts, and the line opens that month, which says the same', async ({
   page,
@@ -240,23 +246,35 @@ test('without two months before the last one, Home says nothing about how it end
   );
   await bankData(data);
   await page.clock.setFixedTime(noonOn(november(4)));
+  const asked = recordQueries(page, /spending-pace$/, (query) =>
+    String(query).includes('2026-10-01'),
+  ).all;
   await page.goto('/');
   await expect(home(page).delta).toContainText('than usual');
   await expectLoaded(page);
-  await expect(ended(page)).toHaveCount(0);
+  await expect(home(page).spending).not.toContainText('October');
+  expect(asked).toEqual([]);
 });
 
-for (const {width, text} of [
-  {width: 320, text: '100%'},
-  {width: 320, text: '150%'},
-  {width: 1440, text: '100%'},
+const OCTOBER = {startDay: 1, today: november(4), start: '2026-10-01', name: 'October'};
+const FROM_25TH = {
+  startDay: 25,
+  today: '2026-10-28',
+  start: '2026-09-25',
+  name: '25 Sep – 24 Oct',
+};
+
+for (const {width, text, startDay, today, start, name} of [
+  {width: 320, text: '100%', ...OCTOBER},
+  {width: 320, text: '150%', ...FROM_25TH},
+  {width: 1440, text: '100%', ...OCTOBER},
 ])
   for (const {what, then, said} of [
-    {what: 'arrives', then: undefined, said: 'October ended €25.50 more than usual'},
+    {what: 'arrives', then: undefined, said: / ended €[\d,.]+ (more|less) than usual$/},
     {
       what: 'fails',
       then: (route: Route) => fulfillError(route, 429),
-      said: "Couldn't load how October ended",
+      said: /^Couldn't load how .+ ended$/,
     },
   ])
     test(`at ${width}px and ${text} text nothing moves when the line about last month ${what}`, async ({
@@ -266,9 +284,10 @@ for (const {width, text} of [
       await page.setViewportSize({width, height: 900});
       await setTextSize(page, text);
       await bankData(homeOn(4));
-      await page.clock.setFixedTime(noonOn(november(4)));
+      await startMonthOn(page, startDay);
+      await page.clock.setFixedTime(noonOn(today));
       const {figure, section, spending} = home(page);
-      const release = await holdRequests(page, LAST_MONTH, {then});
+      const release = await holdRequests(page, new RegExp(`/spending-pace\\?.*${start}`), {then});
       let before: Awaited<ReturnType<typeof boxOf>>;
       try {
         await page.goto('/');
@@ -279,7 +298,7 @@ for (const {width, text} of [
       } finally {
         release();
       }
-      await expect(spending.getByText(said)).toBeVisible();
+      await expect(spending.getByText(said).filter({visible: true})).toContainText(name);
       expect(layoutShifts(before.y, (await boxOf(section('By category'))).y)).toEqual([]);
     });
 
