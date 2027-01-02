@@ -209,6 +209,10 @@
   --text-message-bar--line-height: var(--text-message--line-height);
   --text-message-bar--letter-spacing: var(--text-message--letter-spacing);
   --text-message-bar--font-weight: var(--text-message--font-weight);
+  --text-message-off: min(var(--text-message), 4vw);
+  --text-message-off--line-height: 1.1;
+  --text-message-off--letter-spacing: var(--text-message--letter-spacing);
+  --text-message-off--font-weight: var(--text-message--font-weight);
   --text-message-strip: min(var(--text-message), (100cqi - 20px) / 18.5);
   --text-message-strip--line-height: var(--text-message--line-height);
   --text-message-strip--letter-spacing: var(--text-message--letter-spacing);

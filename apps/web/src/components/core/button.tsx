@@ -98,8 +98,7 @@ const LABEL_LOOKS = {
   count: 'px-2 text-button-count',
 } as const;
 const WHY_OFF = 'bg-surface text-button-long text-ink-soft disabled:opacity-100';
-const WHY_OFF_IN_BAR =
-  'min-w-0 py-0 text-right text-[length:min(1em,4vw)] leading-[1.1] whitespace-normal';
+const WHY_OFF_IN_BAR = 'min-w-0 py-0 text-right text-message-off whitespace-normal';
 const WHY_OFF_SIDES = {full: 'px-2', content: 'px-4', 'content-when-wide': 'px-2'} as const;
 const WAITS_AT = {
   middle: 'left-1/2 -translate-x-1/2',
