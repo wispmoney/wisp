@@ -532,7 +532,7 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 	{
 		route: 'put /reporting-currency/closed-note',
 		request: () => ({path: '/reporting-currency/closed-note', body: {currency: 'EUR'}}),
-		status: 200,
+		status: 204,
 	},
 
 	{route: 'get /bank-imports', request: () => ({path: '/bank-imports'}), status: 200},

@@ -11,7 +11,7 @@ import {
 } from '../../fixtures';
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {chooseDeleteEverything} from '../../utils/bank-connections';
-import {reopenTab} from '../../utils/bank-refresh';
+import {nextFrames, reopenTab} from '../../utils/bank-refresh';
 import {expectHomeOpensInPlace} from '../../utils/grey-rows';
 import {expectLoaded, setTextSize} from '../../utils/layout';
 import {
@@ -23,18 +23,15 @@ import {
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const currencyNote = (page: Page) => page.getByRole('region', {name: 'Main currency'});
-const mainCurrency = (page: Page) =>
-  settingsDialog(page).root.getByRole('button', {name: /^Main currency /});
 
 // Playwright: page.route misses requests a service worker answers.
 test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam'});
 
-test('a second currency brings one line about totals on Home and Accounts, and closing it counts in every browser until the currency changes by itself', async ({
+test('a second currency brings one line about totals on Home and Accounts, which leads to the main currency in Settings', async ({
   page,
-  browser,
   bankData,
 }) => {
-  const {connectionId} = await connectIn(bankData, 'Example Bank', 'EUR');
+  await connectIn(bankData, 'Example Bank', 'EUR');
   await connectIn(bankData, 'Example Second Bank', 'GBP');
   const note = currencyNote(page);
   await page.goto('/accounts');
@@ -43,13 +40,22 @@ test('a second currency brings one line about totals on Home and Accounts, and c
   await page.goto('/');
   await expect(note).toHaveText('Totals are in EUR. You can change this in Settings.');
   await note.getByRole('link', {name: 'Settings'}).click();
-  await expect(mainCurrency(page)).toBeFocused();
-  await expect(mainCurrency(page)).toBeInViewport();
-  await page.goBack();
+  await expect(settingsDialog(page).mainCurrency).toBeFocused();
+  await expect(settingsDialog(page).mainCurrency).toBeInViewport();
+});
+
+test('closing the line about totals counts in every browser of the account until the main currency changes by itself', async ({
+  page,
+  browser,
+  bankData,
+}) => {
+  const {connectionId} = await connectIn(bankData, 'Example Bank', 'EUR');
+  await connectIn(bankData, 'Example Second Bank', 'GBP');
+  await page.goto('/accounts');
   const saved = page.waitForResponse(`${API_URL}/reporting-currency/closed-note`);
-  await note.getByRole('button', {name: 'Close'}).click();
-  await expect(note).toHaveCount(0);
-  expect((await saved).status()).toBe(200);
+  await currencyNote(page).getByRole('button', {name: 'Close'}).click();
+  await expect(currencyNote(page)).toHaveCount(0);
+  expect((await saved).status()).toBe(204);
 
   const other = await browser.newContext({
     storageState: {cookies: await page.context().cookies(), origins: []},
@@ -109,6 +115,47 @@ test('a line about totals whose closing fails stays closed without an error whil
 
   await page.reload();
   await expect(note).toBeVisible();
+});
+
+test('a closing answered only after another currency was chosen changes neither that choice nor its closed line', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({accounts: [{name: 'Example EUR account', currency: 'EUR'}]});
+  await bankData({accounts: [{name: 'Example GBP account', currency: 'GBP'}]});
+  const closing = `${API_URL}/reporting-currency/closed-note`;
+  const release = await holdRequests(page, closing, {method: 'PUT', serverFirst: true});
+  const note = currencyNote(page);
+  const {mainCurrency} = settingsDialog(page);
+  try {
+    await page.goto('/settings/preferences');
+    await expect(mainCurrency).toContainText('EUR');
+    await page.getByRole('link', {name: 'Accounts', exact: true}).click();
+    await note.getByRole('button', {name: 'Close'}).click();
+    await expect.poll(() => release.held.length).toBe(1);
+    await page.goBack();
+    await mainCurrency.click();
+    await page
+      .getByRole('dialog', {name: 'Main currency'})
+      .getByRole('option', {name: 'GBP British Pound'})
+      .click();
+    await expect(mainCurrency).toContainText('GBP');
+    const answered = page.waitForResponse(closing);
+    release();
+    await answered;
+  } finally {
+    release();
+  }
+  await nextFrames(page);
+  await expect(mainCurrency).toContainText('GBP');
+  const reread = await holdRequests(page, `${API_URL}/reporting-currency`, {method: 'GET'});
+  try {
+    await page.getByRole('link', {name: 'Accounts', exact: true}).click();
+    await expect(accountsPage(page).account('Example GBP account')).toBeVisible();
+    await expect(note).toHaveCount(0);
+  } finally {
+    reread();
+  }
 });
 
 test('the line about totals goes once the bank in the other currency is removed, and Home keeps the columns its grey rows had', async ({

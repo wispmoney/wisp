@@ -45,8 +45,6 @@ import {
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const currencyList = (page: Page) => page.getByRole('dialog', {name: 'Main currency'});
-const mainCurrency = (page: Page) =>
-  settingsDialog(page).root.getByRole('button', {name: /^Main currency /});
 const currencyPicker = (setup: Locator) => setup.getByRole('button', {name: /^Main currency /});
 const searchCurrencies = (list: Locator) =>
   list.getByRole('combobox', {name: 'Search by code or name'});
@@ -493,8 +491,8 @@ test.describe('choosing the main currency', () => {
     await expect(setup.getByText('Suggested from your recent transactions.')).toBeVisible();
 
     await page.goto('/settings/preferences');
-    await expect(mainCurrency(page)).toContainText('BGN');
-    await mainCurrency(page).click();
+    await expect(settingsDialog(page).mainCurrency).toContainText('BGN');
+    await settingsDialog(page).mainCurrency.click();
     const list = currencyList(page);
     await expect(list.getByRole('option', {name: 'EUR Euro'})).toBeVisible();
     await expect(list.locator('[aria-current="true"]')).toHaveCount(0);
@@ -593,7 +591,7 @@ test.describe('choosing the main currency', () => {
       freshAccount: _account,
     }) => {
       await page.goto('/settings/preferences');
-      const edit = mainCurrency(page);
+      const edit = settingsDialog(page).mainCurrency;
       await expect(edit).toContainText('Not chosen yet');
 
       await edit.click();
@@ -615,7 +613,7 @@ test.describe('choosing the main currency', () => {
       freshAccount: _account,
     }) => {
       await page.goto('/settings/preferences');
-      const edit = mainCurrency(page);
+      const edit = settingsDialog(page).mainCurrency;
       const list = currencyList(page);
       await expect(edit).toContainText('Not chosen yet');
 
@@ -646,7 +644,7 @@ test.describe('choosing the main currency', () => {
     }) => {
       expect((await choose(page, 'GBP')).status()).toBe(200);
       await page.goto('/settings/preferences');
-      const edit = mainCurrency(page);
+      const edit = settingsDialog(page).mainCurrency;
       const list = currencyList(page);
       await expect(edit).toContainText('GBP');
       await edit.click();
@@ -666,7 +664,7 @@ test.describe('choosing the main currency', () => {
         await loginForm(otherPage).logIn(freshAccount.email, freshAccount.password);
         await home(otherPage).arrived();
         await otherPage.goto('/settings/preferences');
-        await expect(mainCurrency(otherPage)).toContainText('GBP');
+        await expect(settingsDialog(otherPage).mainCurrency).toContainText('GBP');
       } finally {
         await other.close();
       }
@@ -684,13 +682,13 @@ test.describe('choosing the main currency', () => {
       body: {statusCode: 500, message: 'Internal server error'},
     });
 
-    await mainCurrency(page).click();
+    await settingsDialog(page).mainCurrency.click();
     const list = currencyList(page);
     await searchCurrencies(list).fill('pound');
     await list.getByRole('option', {name: 'GBP British Pound'}).click();
     await expect(list).toBeHidden();
     await expect(toasts(page)).toHaveText(failure);
     expect(await countAfterToasts(page, page.getByText(failure))).toBe(1);
-    await expect(mainCurrency(page)).toContainText('Not chosen yet');
+    await expect(settingsDialog(page).mainCurrency).toContainText('Not chosen yet');
   });
 });

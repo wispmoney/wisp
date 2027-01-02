@@ -15,10 +15,7 @@ export const REPORTING_CURRENCIES: readonly string[] = [
 	]),
 ].sort();
 
-/**
- * `GET /reporting-currency`, `PUT /reporting-currency` and `PUT /reporting-currency/closed-note`: the currency Wisp adds
- * amounts up in.
- */
+/** `GET /reporting-currency` and `PUT /reporting-currency`: the currency Wisp adds amounts up in. */
 export type ReportingCurrency = {
 	/** Null until one is chosen, or picked automatically while every account holds the same currency. */
 	currency: string | null;
@@ -49,8 +46,8 @@ export type ReportingCurrency = {
 	 */
 	recalculating: boolean;
 	/**
-	 * The currency the owner last closed the note "Totals are in …" for, on any device; choosing a currency closes it
-	 * too. The note stays away while this is `currency`.
+	 * The currency the owner closed the note "Totals are in …" for, on any device; choosing a currency closes it too.
+	 * The note stays away while this is `currency`. Null again once the currency changes by itself.
 	 */
 	noteClosedFor: string | null;
 };
@@ -61,7 +58,7 @@ export type ReportingCurrencyUpdateRequest = {
 	currency: string;
 };
 
-/** `PUT /reporting-currency/closed-note`. */
+/** `PUT /reporting-currency/closed-note`, answered with a 204. */
 export type CurrencyNoteCloseRequest = {
 	/** The currency the closed note named. When it is no longer the owner's, nothing changes. */
 	currency: string;

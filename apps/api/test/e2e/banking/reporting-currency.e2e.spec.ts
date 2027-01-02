@@ -260,22 +260,23 @@ describe('Reporting currency', () => {
 		});
 		await storeBankData(agent, {accounts: [{currency: 'CHF'}]});
 		const [{connectionId, bankAccounts}] = bankData;
-		const closeNote = async (currency: string) =>
-			(await agent.put(`${ROUTE}/closed-note`).send({currency}).expect(200)).body as ReportingCurrency;
+		const closeNote = async (currency: string) => {
+			await agent.put(`${ROUTE}/closed-note`).send({currency}).expect(204);
+			return read(agent);
+		};
 		const open = await read(agent);
 		expect(open).toMatchObject({currency: 'EUR', noteClosedFor: null});
 
 		expect(await closeNote('EUR')).toEqual({...open, noteClosedFor: 'EUR'});
-		expect(await read(agent)).toEqual({...open, noteClosedFor: 'EUR'});
 
 		await agent
 			.delete(`/bank-connections/${connectionId}/accounts/${bankAccounts[0].id}`)
 			.send({confirmation: 'DELETE'})
 			.expect(204);
-		expect(await read(agent)).toMatchObject({currency: 'CHF', noteClosedFor: 'EUR'});
+		expect(await read(agent)).toMatchObject({currency: 'CHF', noteClosedFor: null});
 
+		expect(await closeNote('EUR')).toMatchObject({currency: 'CHF', noteClosedFor: null});
 		expect(await closeNote('CHF')).toMatchObject({currency: 'CHF', noteClosedFor: 'CHF'});
-		expect(await closeNote('EUR')).toMatchObject({currency: 'CHF', noteClosedFor: 'CHF'});
 	});
 
 	it('stops asking once no accounts are left to ask about', async () => {

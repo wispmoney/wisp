@@ -75,9 +75,10 @@ export class ReportingCurrencyService {
 				.getRepository(Account)
 				.findOneOrFail({where: {id: ownerId}, lock: {mode: 'pessimistic_write'}});
 			if (!SUPPORTED.has(currency)) throw reportingCurrencyError(400, 'currency_unsupported');
-			await manager.getRepository(Account).update({id: ownerId}, {currencyNoteClosedFor: currency});
 			if (currency === account.baseCurrency) {
-				await manager.getRepository(Account).update({id: ownerId}, {baseCurrencyState: 'CONFIRMED'});
+				await manager
+					.getRepository(Account)
+					.update({id: ownerId}, {baseCurrencyState: 'CONFIRMED', currencyNoteClosedFor: currency});
 				return null;
 			}
 			return changeBaseCurrency(manager, ownerId, currency, 'CONFIRMED');
@@ -86,11 +87,10 @@ export class ReportingCurrencyService {
 		return this.get(ownerId);
 	}
 
-	async closeNote(ownerId: Account['id'], currency: string): Promise<ReportingCurrency> {
+	async closeNote(ownerId: Account['id'], currency: string): Promise<void> {
 		await this.dataSource
 			.getRepository(Account)
 			.update({id: ownerId, baseCurrency: currency}, {currencyNoteClosedFor: currency});
-		return this.get(ownerId);
 	}
 
 	async reconcileSafely(ownerId: Account['id'], {historySettled}: {historySettled: boolean}): Promise<void> {
@@ -185,7 +185,8 @@ async function changeBaseCurrency(
 	state: BaseCurrencyState,
 ): Promise<number | null> {
 	const accounts = manager.getRepository(Account);
-	await accounts.update({id: ownerId}, {baseCurrency: currency, baseCurrencyState: state});
+	const currencyNoteClosedFor = state === 'CONFIRMED' ? currency : null;
+	await accounts.update({id: ownerId}, {baseCurrency: currency, baseCurrencyState: state, currencyNoteClosedFor});
 	const toConvert = await convertAgainForChange(manager, ownerId, currency);
 	if (!toConvert) {
 		await accounts.update({id: ownerId}, {...KEEP_UPDATED_AT, baseAmountsRevision: () => '"baseCurrencyRevision"'});

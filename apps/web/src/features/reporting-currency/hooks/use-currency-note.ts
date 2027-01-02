@@ -7,6 +7,6 @@ export function useCurrencyNote() {
   if (!settings?.currency || asksForCurrency(settings)) return undefined;
   const {currency, connectedCurrencies, noteClosedFor} = settings;
   if (!connectedCurrencies.some((connected) => connected !== currency)) return undefined;
-  if (noteClosedFor === currency || closedHere.includes(currency)) return undefined;
+  if (noteClosedFor === currency || closedHere === currency) return undefined;
   return {currency, close: () => close(currency)};
 }

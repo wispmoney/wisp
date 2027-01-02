@@ -1,36 +1,47 @@
-import {useMutation, useMutationState, useQueryClient} from '@tanstack/react-query';
+import {
+  queryOptions,
+  skipToken,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import type {CurrencyNoteCloseRequest, ReportingCurrency} from '@wisp/contracts';
 
-import {useCurrentAccountId} from '@/hooks/use-current-account';
 import {api} from '@/utils/api';
-import {storeAnswer} from '@/utils/last-refresh';
 import {useWritesTo} from '@/utils/unconfirmed-write';
 
 import {reportingCurrencyQueryKey} from './use-reporting-currency';
 
-const closeKey = (accountId: string | undefined) => ['reporting-currency', 'close-note', accountId];
+const closedHereQueryOptions = queryOptions<string | null>({
+  queryKey: ['currency-note-closed-here'],
+  queryFn: skipToken,
+});
+
+const withNoteClosedFor = (currency: string) => (settings?: ReportingCurrency) =>
+  settings?.currency === currency ? {...settings, noteClosedFor: currency} : settings;
 
 export function useCloseCurrencyNote() {
   const queryClient = useQueryClient();
-  const mutationKey = closeKey(useCurrentAccountId());
-  const closedHere = useMutationState({
-    filters: {mutationKey},
-    select: ({state}) => state.variables as string,
-  });
-  const writes = useWritesTo<ReportingCurrency, string>([{queryKey: reportingCurrencyQueryKey}], {
-    stores: (saved) => storeAnswer(queryClient, reportingCurrencyQueryKey, saved),
+  const {data: closedHere} = useQuery(closedHereQueryOptions);
+  const writes = useWritesTo<void, string>([{queryKey: reportingCurrencyQueryKey}], {
+    stores: (_answer, currency) => {
+      queryClient.setQueryData(reportingCurrencyQueryKey, withNoteClosedFor(currency));
+      queryClient.setQueryData(closedHereQueryOptions.queryKey, null);
+    },
   });
   const {mutate} = useMutation({
     ...writes,
-    mutationKey,
-    gcTime: Infinity,
     meta: {savesChange: true},
     mutationFn: (currency: string) =>
-      api.put<ReportingCurrency>(
+      api.put<void>(
         '/reporting-currency/closed-note',
         {currency} satisfies CurrencyNoteCloseRequest,
         {failsInPlace: true},
       ),
   });
-  return {closedHere, close: mutate};
+  const close = (currency: string) => {
+    queryClient.setQueryData(closedHereQueryOptions.queryKey, currency);
+    mutate(currency);
+  };
+  return {closedHere, close};
 }
