@@ -7,8 +7,9 @@ import type {BalanceRange} from '@/features/banking/utils/balance-range';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {usePickedDay} from '@/hooks/use-picked-day';
 import {useKeepInEntry, useShownEntry} from '@/hooks/use-shown-entry';
+import {toCents} from '@/utils/cents';
 import {longestOf} from '@/utils/figure-text';
-import {centsMoney, toCents} from '@/utils/money';
+import {centsMoney} from '@/utils/money';
 
 import {hasLineOf, isKnownFromToday} from '../utils/balance-readings';
 import {useBalanceOverTime} from './use-balance-over-time';

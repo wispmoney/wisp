@@ -505,8 +505,18 @@ export function Catalogue() {
 
       <Chapter id='wordmark' title='Logo'>
         <Specimens>
-          {(['link', 'message'] as const).map((size) => (
-            <Specimen key={size} state={{link: 'In a link', message: 'Above a message'}[size]}>
+          {(['note', 'link', 'way', 'message'] as const).map((size) => (
+            <Specimen
+              key={size}
+              state={
+                {
+                  note: 'Beside a note',
+                  link: 'In a link',
+                  way: 'Where payments arrive',
+                  message: 'Above a message',
+                }[size]
+              }
+            >
               <span className='flex w-fit' data-sample={`symbol-${size}`}>
                 <BrandSymbol size={size} />
               </span>
@@ -1778,6 +1788,9 @@ export function Catalogue() {
           </Specimen>
           <Specimen state='Mark beside a category name in a table'>
             <Mark data-sample='mark-cell' size='cell' icon={<ShoppingBasket />} />
+          </Specimen>
+          <Specimen state='Mark on a day with a bill'>
+            <Mark data-sample='mark-due' size='due' icon={<ShoppingBasket />} />
           </Specimen>
           <Specimen state='Row in a preview of a change'>
             <div data-sample='preview-row'>

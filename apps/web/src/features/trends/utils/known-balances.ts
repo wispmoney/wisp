@@ -6,7 +6,7 @@ import {
   knowsSameAccounts,
   withoutRate,
 } from '@/features/banking/utils/known-accounts';
-import {toCents} from '@/utils/money';
+import {toCents} from '@/utils/cents';
 
 type AccountBalance = BankBalanceTrendPeriod['accounts'][number];
 

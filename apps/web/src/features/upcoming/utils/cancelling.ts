@@ -1,8 +1,9 @@
 import type {RecurringPaidSince, RecurringSeries} from '@wisp/contracts';
 
+import {toCents} from '@/utils/cents';
 import {dayLabelSeenFrom} from '@/utils/day-labels';
 import {unlessHidden} from '@/utils/hidden-amounts';
-import {formatMoney, toCents} from '@/utils/money';
+import {formatMoney} from '@/utils/money';
 
 import {paymentsLabel} from './words';
 

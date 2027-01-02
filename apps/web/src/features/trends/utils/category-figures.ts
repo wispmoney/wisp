@@ -3,8 +3,8 @@ import type {ReportScope, ScopedBankTransactionBreakdown} from '@wisp/contracts'
 import type {BarState} from '@/components/charts/period-bar';
 import {type DayRange, daysIn, periodAround} from '@/features/banking/utils/report-period';
 import {type Calendar, type ShownPeriod, shownPeriod} from '@/features/banking/utils/shown-period';
+import {toCents} from '@/utils/cents';
 import {datedRangeLabel} from '@/utils/day-labels';
-import {toCents} from '@/utils/money';
 import {formatMonth} from '@/utils/month';
 
 import type {CategoryPeriod} from './category-periods';

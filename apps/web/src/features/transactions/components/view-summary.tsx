@@ -9,10 +9,11 @@ import {useIsOutline} from '@/components/shared/use-outline';
 import {MissingAmounts} from '@/features/banking/components/missing-amounts';
 import type {BankTransactionFilterParams} from '@/features/banking/types/bank-transaction';
 import type {Failure} from '@/hooks/use-held-failure';
+import {toCents} from '@/utils/cents';
 import {DOT} from '@/utils/dotted';
 import {longestOf} from '@/utils/figure-text';
 import {netAmount} from '@/utils/format-currency';
-import {formatMoney, toCents} from '@/utils/money';
+import {formatMoney} from '@/utils/money';
 
 import {missingAmountsOf, summaryFigure, transactionCount} from '../utils/lines';
 

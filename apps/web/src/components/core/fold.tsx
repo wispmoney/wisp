@@ -13,8 +13,13 @@ import {cn} from '@/utils/cn';
 
 import {WordBone} from './line-bone';
 
-const FOLD =
-  'row-surface flex min-h-fold w-full items-center justify-between gap-3 border-t border-rule py-1.5 text-left font-text text-fold text-ink-soft';
+const ROW =
+  'row-surface flex min-h-fold w-full items-center justify-between gap-3 border-t border-rule py-1.5 text-left font-text';
+const FOLD = cn(ROW, 'text-fold text-ink-soft');
+const STATIC_LOOK = {
+  details: FOLD,
+  page: cn(ROW, 'text-fold-page text-ink'),
+} as const;
 
 function FoldWords({title, value}: {title: ReactNode; value?: ReactNode}) {
   return (
@@ -92,6 +97,31 @@ export function Fold({
         {open && children}
       </div>
     </>
+  );
+}
+
+export function StaticFold({
+  title,
+  size = 'details',
+  open,
+  children,
+}: {
+  title: ReactNode;
+  size?: keyof typeof STATIC_LOOK;
+  open?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <details open={open} className='group/fold'>
+      <summary className={cn(STATIC_LOOK[size], 'cursor-pointer list-none')}>
+        <FoldWords title={title} />
+        <ChevronRight
+          aria-hidden
+          className='size-4 shrink-0 icon-stroke text-ink-quiet transition-transform duration-change ease-settle group-open/fold:rotate-90 motion-reduce:transition-none'
+        />
+      </summary>
+      {children}
+    </details>
   );
 }
 

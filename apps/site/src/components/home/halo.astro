@@ -1,0 +1,24 @@
+---
+const WAVES = Array.from({length: 36}, (_, index) => {
+  const from = `M0 ${230 + index * 6} C${190 + index * 4} ${240 - index} ${80 + index * 5} ${620 - index * 5} 640 485`;
+  const to = `S${1400 + index * 3} ${110 + index * 6} 1600 ${262 + index * 6}`;
+  return {d: `${from} ${to}`, opacity: (0.07 + 0.24 * (1 - index / 36) ** 2).toFixed(3)};
+});
+---
+
+<div aria-hidden='true' class='site-halo'>
+  <svg viewBox='0 0 1600 760' preserveAspectRatio='none' class='absolute inset-0 size-full'>
+    <defs>
+      <linearGradient id='wave' x1='0' x2='0.08' y2='1'>
+        <stop stop-color='var(--color-site-wave-start)'></stop>
+        <stop offset='0.46' stop-color='var(--color-site-wave-middle)'></stop>
+        <stop offset='1' stop-color='var(--color-site-wave-end)'></stop>
+      </linearGradient>
+    </defs>
+    <g fill='none' stroke='url(#wave)'>
+      {WAVES.map(({d, opacity}) => (
+        <path d={d} opacity={opacity} />
+      ))}
+    </g>
+  </svg>
+</div>

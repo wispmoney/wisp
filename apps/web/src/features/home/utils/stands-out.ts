@@ -10,10 +10,11 @@ import {
   priceChangeWords,
 } from '@/features/banking/utils/recurring-format';
 import {withoutIbans} from '@/utils/account-numbers';
+import {toCents} from '@/utils/cents';
 import {DOT} from '@/utils/dotted';
 import {wholeCents} from '@/utils/format';
 import {unlessHidden} from '@/utils/hidden-amounts';
-import {formatMoney, toCents} from '@/utils/money';
+import {formatMoney} from '@/utils/money';
 
 export type StandsOutWords = {
   title: string | PriceChangeWords;

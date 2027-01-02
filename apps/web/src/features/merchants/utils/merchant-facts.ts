@@ -2,9 +2,10 @@ import type {MerchantGroup} from '@wisp/contracts';
 
 import {formatBankTransactionDate} from '@/features/banking/utils/formatters';
 import {withoutIbans} from '@/utils/account-numbers';
+import {toCents} from '@/utils/cents';
 import {countLabel} from '@/utils/count-label';
 import {DOT} from '@/utils/dotted';
-import {formatMoney, toCents} from '@/utils/money';
+import {formatMoney} from '@/utils/money';
 
 import {formatFrequency, merchantSummary} from './merchant-format';
 

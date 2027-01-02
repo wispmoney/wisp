@@ -7,7 +7,7 @@ import {differenceInCalendarDays, parseISO, subYears} from 'date-fns';
 
 import type {ReadingDays} from '@/features/banking/utils/reading-days';
 import {daysWithout, hasEndedWhole, spendingDays} from '@/features/banking/utils/spending-days';
-import {toCents} from '@/utils/money';
+import {toCents} from '@/utils/cents';
 
 export type Flow = 'income' | 'left-over';
 

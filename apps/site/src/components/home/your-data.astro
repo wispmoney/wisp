@@ -1,0 +1,42 @@
+---
+import {PRIVACY_NOTICE, SECURITY, inPrivacyNotice} from '../../addresses';
+import {ReadMore} from '../text-links';
+
+const FACTS = [
+  {
+    title: 'Stored in the EU',
+    text: 'Your accounts, transactions and backups are stored in the EU. Export or delete them whenever you want.',
+    link: {...PRIVACY_NOTICE, name: 'Read the privacy notice'},
+  },
+  {
+    title: 'AI you can turn off',
+    text: 'An AI service, partly in the United States, sorts your payments. Wisp removes IBANs first.',
+    link: {...inPrivacyNotice('what-goes-to-the-ai-service'), name: 'What the AI service gets'},
+  },
+  {
+    title: 'Open to check',
+    text: "Wisp's source code is public. Anyone can read how it handles your data.",
+    link: {href: SECURITY.href, name: 'How Wisp protects your data'},
+  },
+];
+---
+
+<section aria-labelledby='data' class='relative isolate site-chapter'>
+  <div aria-hidden='true' class='absolute inset-x-0 top-0 -z-1 h-site-halo site-glow'></div>
+  <div class='site-bound'>
+    <h2 id='data' class='text-center font-display text-site-chapter text-balance text-ink'>
+      Wisp reads your accounts. <em class='block site-words'>Only you move money.</em>
+    </h2>
+    <div class='mt-12 grid gap-7 wide:grid-cols-3 wide:gap-x-[5%]'>
+      {FACTS.map(({title, text, link}) => (
+        <div class='flex flex-col items-start border-t border-rule pt-6.5'>
+          <h3 class='font-display text-site-plan text-balance text-ink'>{title}</h3>
+          <p class='mt-4 mb-3 text-site-reading text-pretty text-ink-soft'>{text}</p>
+          <div class='mt-auto'>
+            <ReadMore {...link} />
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+</section>

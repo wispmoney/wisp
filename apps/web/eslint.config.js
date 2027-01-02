@@ -113,6 +113,7 @@ const SOURCE_SYNTAX = [
 const MONEY_WRITTEN_ELSEWHERE = {
   'src/utils/money.ts': 'the formatters',
   'src/utils/format-currency.ts': 'the formatters',
+  'src/utils/cents.ts': 'an amount to send or write in a file',
   'src/catalogue/**': 'sample data in the shape the API sends',
 };
 const NEVER_HOLDS_IBAN = {

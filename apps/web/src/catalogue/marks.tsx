@@ -11,6 +11,7 @@ import {type SampleLogo, sampleLogoUrl} from './sample-logos';
 
 const SIZES = [
   'cell',
+  'due',
   'effect',
   'bank',
   'choice',

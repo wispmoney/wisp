@@ -3,8 +3,9 @@ import {differenceInCalendarMonths, format} from 'date-fns';
 
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
 import {chartMonth} from '@/features/banking/utils/recurring-format';
+import {toCents} from '@/utils/cents';
 import {unlessHidden} from '@/utils/hidden-amounts';
-import {centsMoney, formatWholeMoney, toCents} from '@/utils/money';
+import {centsMoney, formatWholeMoney} from '@/utils/money';
 import {parseCalendarDate} from '@/utils/month';
 
 const MOST_POINTS = 12;

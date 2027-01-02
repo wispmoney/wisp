@@ -2,10 +2,11 @@ import type {RecurringChange} from '@wisp/contracts';
 
 import type {FittingTexts} from '@/components/core/fitting-text';
 import {formatAmount, riseTone} from '@/features/banking/utils/recurring-format';
+import {toCents} from '@/utils/cents';
 import {dayLabelSeenFrom} from '@/utils/day-labels';
 import {DOT} from '@/utils/dotted';
 import {unlessHidden} from '@/utils/hidden-amounts';
-import {centsMoney, toCents} from '@/utils/money';
+import {centsMoney} from '@/utils/money';
 
 import type {Hint} from './price-hint';
 

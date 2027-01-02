@@ -5,7 +5,7 @@ import type {
 } from '@wisp/contracts';
 
 import type {ShownPeriod} from '@/features/banking/utils/shown-period';
-import {toCents} from '@/utils/money';
+import {toCents} from '@/utils/cents';
 
 export const sourcesInterval = ({interval}: ShownPeriod): CashFlowInterval =>
   interval === 'custom' ? 'year' : interval;

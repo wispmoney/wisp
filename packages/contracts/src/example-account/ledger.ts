@@ -26,11 +26,23 @@ export const TAGS = [
 export type ExampleTag = (typeof TAGS)[number]['name'];
 
 export const BRANDS: Readonly<Record<string, string>> = {
+	ALDI: 'aldi.com',
+	Amazon: 'amazon.com',
+	'Basic-Fit': 'basic-fit.com',
+	Bolt: 'bolt.eu',
 	'Booking.com': 'booking.com',
+	Carrefour: 'carrefour.com',
+	Decathlon: 'decathlon.com',
+	'Disney+': 'disneyplus.com',
+	FlixBus: 'flixbus.com',
+	'H&M': 'hm.com',
 	IKEA: 'ikea.com',
 	Lidl: 'lidl.com',
+	"McDonald's": 'mcdonalds.com',
+	MediaMarkt: 'mediamarkt.de',
 	Netflix: 'netflix.com',
 	Spotify: 'spotify.com',
+	Starbucks: 'starbucks.com',
 	Uber: 'uber.com',
 	Zara: 'zara.com',
 };
@@ -88,8 +100,8 @@ const bill = (day: number, name: string, category: BankTransactionCategory, cent
 export const MONTHLY: readonly MonthlyPayment[] = [
 	{...bill(2, 'Linden Court Homes', 'HOUSING_AND_UTILITIES', -1_100_00), type: 'TRANSFER'},
 	bill(3, 'Brightline Internet', 'HOUSING_AND_UTILITIES', -39_50),
-	{...bill(6, 'Spotify', 'ENTERTAINMENT', -10_99), account: 'CREDIT_CARD', type: 'CARD_PAYMENT'},
-	bill(8, 'Tempo Gym', 'HEALTH', -24_99),
+	bill(8, 'Basic-Fit', 'HEALTH', -24_99),
+	{...bill(10, 'Disney+', 'ENTERTAINMENT', -6_99), account: 'CREDIT_CARD', type: 'CARD_PAYMENT'},
 	bill(
 		12,
 		'Greenfield Energy',
@@ -98,6 +110,7 @@ export const MONTHLY: readonly MonthlyPayment[] = [
 	),
 	bill(15, 'Kestrel Insurance', 'INSURANCE', -42_80),
 	{...bill(18, 'Clearbrook Water', 'HOUSING_AND_UTILITIES', -46_20), months: [2, 5, 8, 11]},
+	{...bill(20, 'Spotify', 'ENTERTAINMENT', -10_99), account: 'CREDIT_CARD', type: 'CARD_PAYMENT'},
 	bill(24, 'Clean Rivers Fund', 'GIFTS_AND_DONATIONS', -10_00),
 ];
 
@@ -154,7 +167,7 @@ export type Habit = {
 	original?: 'DKK' | 'GBP';
 };
 
-const COFFEE = ['Little Owl Coffee', 'Paper Crane Espresso', 'Little Owl Coffee', 'Harbour Lane Coffee'];
+const COFFEE = ['Little Owl Coffee', 'Starbucks', 'Little Owl Coffee', 'Harbour Lane Coffee'];
 const RESTAURANTS = [
 	'Trattoria Lucia',
 	'Ramen Kaze',
@@ -195,7 +208,7 @@ export const HABITS: readonly Habit[] = [
 		price: {from: 2_90, to: 6_40, step: 5},
 	},
 	{
-		names: ['Corner Greens', 'Corner Greens', 'Harvest & Vine'],
+		names: ['Corner Greens', 'Corner Greens', 'ALDI'],
 		category: 'GROCERIES',
 		account: 'EVERYDAY',
 		weekday: 'MONDAY',
@@ -213,7 +226,7 @@ export const HABITS: readonly Habit[] = [
 		price: {from: 5_40, to: 17_20, step: 1},
 	},
 	{
-		names: ['Pantry Express'],
+		names: ['Carrefour'],
 		category: 'GROCERIES',
 		account: 'CREDIT_CARD',
 		weekday: 'TUESDAY',
@@ -240,7 +253,7 @@ export const HABITS: readonly Habit[] = [
 		price: [3_80, 4_20, 6_40, 7_90],
 	},
 	{
-		names: ['Basil & Rye', 'Soup Union', 'Basil & Rye'],
+		names: ['Basil & Rye', "McDonald's", 'Basil & Rye'],
 		category: 'EATING_OUT',
 		account: 'EVERYDAY',
 		weekday: 'WEDNESDAY',
@@ -287,7 +300,7 @@ export const HABITS: readonly Habit[] = [
 		price: [2_35, 2_90, 3_15, 3_60, 4_70],
 	},
 	{
-		names: ['Uber'],
+		names: ['Uber', 'Bolt', 'Uber'],
 		category: 'TRANSPORTATION',
 		account: 'CREDIT_CARD',
 		weekday: 'SATURDAY',
@@ -296,7 +309,7 @@ export const HABITS: readonly Habit[] = [
 		price: {from: 9_40, to: 22_80, step: 1},
 	},
 	{
-		names: ['Regional Rail'],
+		names: ['FlixBus'],
 		category: 'TRANSPORTATION',
 		account: 'EVERYDAY',
 		weekday: 'SUNDAY',
@@ -306,7 +319,7 @@ export const HABITS: readonly Habit[] = [
 		seasonal: true,
 	},
 	{
-		names: ['Page & Spine Books', 'Trailhead Sports', 'Page & Spine Books', 'Northlight Home'],
+		names: ['Page & Spine Books', 'Decathlon', 'Page & Spine Books', 'Northlight Home'],
 		category: 'SHOPPING',
 		account: 'CREDIT_CARD',
 		weekday: 'SATURDAY',
@@ -316,7 +329,7 @@ export const HABITS: readonly Habit[] = [
 		seasonal: true,
 	},
 	{
-		names: ['Zara', 'Northlight Home', 'Zara', 'Parcel Pigeon'],
+		names: ['Zara', 'H&M', 'Zara', 'Amazon'],
 		category: 'SHOPPING',
 		account: 'CREDIT_CARD',
 		weekday: 'THURSDAY',
@@ -397,17 +410,16 @@ export const PAID_DAYS_AGO: readonly (Payment & {daysAgo: number})[] = [
 		daysAgo: 0,
 		...card('EVERYDAY', 'Little Owl Coffee', 'EATING_OUT', 8_40, {tags: ['Friends'], note: 'Two flat whites'}),
 	},
-	{daysAgo: 0, ...card('EVERYDAY', 'Corner Greens', 'GROCERIES', 13_65)},
-	{daysAgo: 1, ...card('EVERYDAY', 'City Transit', 'TRANSPORTATION', 3_15)},
+	{daysAgo: 0, ...card('EVERYDAY', 'Lidl', 'GROCERIES', 34_72)},
+	{daysAgo: 1, ...card('CREDIT_CARD', 'Uber', 'TRANSPORTATION', 11_40)},
 	{
 		daysAgo: 1,
-		...card('CREDIT_CARD', 'Olive & Thyme', 'EATING_OUT', 31_50, {tags: ['Friends'], note: 'Noor paid last time'}),
+		...card('CREDIT_CARD', 'Olive & Thyme', 'EATING_OUT', 64_50, {tags: ['Friends'], note: 'Noor paid last time'}),
 	},
 	{
 		daysAgo: 3,
 		...card('EVERYDAY', 'QR Payment 8841', 'NEEDS_REVIEW', 12_50, {suggestions: ['EATING_OUT', 'GROCERIES']}),
 	},
-	{daysAgo: 6, ...card('CREDIT_CARD', 'Soundhaus', 'SHOPPING', 149_00, {note: 'Headphones, two-year warranty'})},
 	{
 		daysAgo: 9,
 		name: 'Studio Marlow',
@@ -416,15 +428,6 @@ export const PAID_DAYS_AGO: readonly (Payment & {daysAgo: number})[] = [
 		type: 'TRANSFER',
 		cents: 285_00,
 		note: 'Poster series',
-	},
-	{
-		daysAgo: 11,
-		name: 'Zara',
-		category: 'REFUND',
-		account: 'CREDIT_CARD',
-		type: 'REFUND',
-		cents: 45_95,
-		note: 'Jacket was too small',
 	},
 	{
 		daysAgo: 12,
@@ -437,7 +440,17 @@ export const PAID_DAYS_AGO: readonly (Payment & {daysAgo: number})[] = [
 		daysAgo: 13,
 		...card('CREDIT_CARD', 'MKTPLC 2207', 'NEEDS_REVIEW', 24_90, {suggestions: ['SHOPPING', 'SERVICES']}),
 	},
-	{daysAgo: 18, ...card('CREDIT_CARD', 'Zara', 'SHOPPING', 45_95)},
+	{
+		daysAgo: 19,
+		name: 'Zara',
+		category: 'REFUND',
+		account: 'CREDIT_CARD',
+		type: 'REFUND',
+		cents: 45_95,
+		note: 'Jacket was too small',
+	},
+	{daysAgo: 22, ...card('CREDIT_CARD', 'MediaMarkt', 'SHOPPING', 149_00, {note: 'Headphones, two-year warranty'})},
+	{daysAgo: 25, ...card('CREDIT_CARD', 'Zara', 'SHOPPING', 45_95)},
 	{
 		daysAgo: 26,
 		...card('EVERYDAY', 'J Point Services', 'NEEDS_REVIEW', 8_00, {suggestions: ['TRANSPORTATION', 'SERVICES']}),
@@ -457,7 +470,7 @@ export const PAID_DAYS_AGO: readonly (Payment & {daysAgo: number})[] = [
 	{daysAgo: 182, ...card('CREDIT_CARD', 'Pizzeria Nonna Bella', 'EATING_OUT', 29_50, {tags: ['Friends']})},
 	{daysAgo: 194, ...card('CREDIT_CARD', 'IKEA', 'HOME_IMPROVEMENT', 64_95)},
 	{daysAgo: 227, name: 'Blue Heron Media', category: 'INCOME', account: 'EVERYDAY', type: 'TRANSFER', cents: 310_00},
-	{daysAgo: 248, ...card('CREDIT_CARD', 'Trailhead Sports', 'SHOPPING', 134_00, {note: 'Rain jacket'})},
+	{daysAgo: 248, ...card('CREDIT_CARD', 'Decathlon', 'SHOPPING', 134_00, {note: 'Rain jacket'})},
 	{daysAgo: 290, name: 'Studio Marlow', category: 'INCOME', account: 'EVERYDAY', type: 'TRANSFER', cents: 265_00},
 	{
 		daysAgo: 312,

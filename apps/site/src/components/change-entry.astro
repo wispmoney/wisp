@@ -1,0 +1,13 @@
+---
+import type {Change} from '../changelog';
+
+type Props = {change: Change; heading: 'h2' | 'h3'};
+const {change, heading: Heading} = Astro.props;
+const DAY = new Intl.DateTimeFormat('en-GB', {dateStyle: 'long', timeZone: 'UTC'});
+---
+
+<time datetime={change.day} class='text-site-note text-ink-quiet'>
+  {DAY.format(new Date(change.day))}
+</time>
+<Heading class='mt-3 mb-2.5 text-site-change text-balance text-ink'>{change.title}</Heading>
+<p>{change.text}</p>

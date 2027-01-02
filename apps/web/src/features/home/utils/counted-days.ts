@@ -1,7 +1,7 @@
 import type {ScopedSpendingPace, SpendingPaceCategory} from '@wisp/contracts';
 
 import {type SpendingDay, spendingDays} from '@/features/banking/utils/spending-days';
-import {toCents} from '@/utils/money';
+import {toCents} from '@/utils/cents';
 
 type RunningCategory = {category: SpendingPaceCategory['category']; byDay: number[]};
 
