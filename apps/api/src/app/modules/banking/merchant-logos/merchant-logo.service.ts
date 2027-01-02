@@ -441,6 +441,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			BankTransaction,
 			'id' | 'merchantKey' | 'ownTransferEvidence' | 'financialEventType'
 		>[],
+		manager: EntityManager,
 	): Promise<Map<string, {url: string; color: string | null}>> {
 		const shown = new Map<string, {url: string; color: string | null}>();
 		if (!this.isEnabled()) return shown;
@@ -449,7 +450,8 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			(key): key is string => key !== null,
 		);
 		if (!keys.length) return shown;
-		const merchants = await this.merchants
+		const merchants = await manager
+			.getRepository(Merchant)
 			.createQueryBuilder('merchant')
 			.leftJoinAndSelect('merchant.logo', 'logo')
 			.where('merchant.accountId = :accountId AND merchant.status = :identified', {
