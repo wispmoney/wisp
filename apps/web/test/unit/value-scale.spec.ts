@@ -4,7 +4,7 @@ import {axisTicks} from '../../src/components/charts/chart-axis';
 import {
   PLOT_HEIGHT,
   axisLabels,
-  highestBetween,
+  heightsBetween,
   paymentScale,
   valueScale,
 } from '../../src/components/charts/value-scale';
@@ -95,7 +95,7 @@ test('the highest place of a line over a stretch is where it enters or leaves it
   const x = (index: number) => index * 100;
   const y = (cents: number) => 100 - cents;
   const line = [20, 20, 80, 80, 0].map((cents, index) => ({index, cents}));
-  const over = (from: number, to: number) => highestBetween(line, [from, to], x, y);
+  const over = (from: number, to: number) => Math.min(...heightsBetween(line, [from, to], x, y));
   expect(over(10, 90)).toBe(80);
   expect(over(110, 150)).toBeCloseTo(50, 3);
   expect(over(150, 390)).toBe(20);

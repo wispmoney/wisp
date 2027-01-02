@@ -93,9 +93,6 @@ export function heightsBetween(
   });
 }
 
-export const highestBetween = (...drawn: Parameters<typeof heightsBetween>) =>
-  Math.min(...heightsBetween(...drawn));
-
 function alongCurve(share: number) {
   let [low, high] = [0, 1];
   for (let step = 0; step < 20; step++) {
