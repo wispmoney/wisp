@@ -39,7 +39,7 @@ export const changesOf = (days: Pick<ReadingDay, 'date' | 'through' | 'unknownAc
 
 export type Comparison = 'compared' | 'missing-days' | 'too-little-history' | 'unknown';
 
-export type AxisDay = Pick<ReadingDay, 'date' | 'compared'>;
+type AxisDay = Pick<ReadingDay, 'date' | 'compared'>;
 
 export type ReadingDays<Day extends ReadingDay = ReadingDay> = {
   days: Day[];
