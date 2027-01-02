@@ -58,6 +58,10 @@ export function extendSyncCoverage(previous: SyncCoverage | null, fetch: Complet
 	};
 }
 
+export function earliestSentDay({from}: {from: string}): string {
+	return addDays(from, -1);
+}
+
 function coveredFrom({options, transactions, fetchedOn}: CompleteTransactionFetch): string {
 	if (options.strategy === 'default' && options.dateFrom) return options.dateFrom;
 	const earliestRow = transactions

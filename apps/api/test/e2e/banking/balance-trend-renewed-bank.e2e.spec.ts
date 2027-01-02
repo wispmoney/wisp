@@ -1,18 +1,7 @@
-import type {BankBalanceTrend} from '@wisp/contracts';
-import type TestAgent from 'supertest/lib/agent';
-
+import {expectSameOnceRemoved} from '../../utils/balance-orders';
 import {type Sync, connectedBank} from '../../utils/bank-syncs';
-import {BALANCE_TREND} from '../../utils/report-utils';
 
 describe('Balances from before a bank connection was renewed', () => {
-	async function balanceOn(agent: TestAgent, day: string) {
-		const {body} = await agent
-			.get(BALANCE_TREND)
-			.query({interval: 'day', from: day, to: day, asOf: '2026-10-18'})
-			.expect(200);
-		return (body as BankBalanceTrend).periods[0].total;
-	}
-
 	const MARCH = {
 		on: '2020-03-01',
 		payments: [
@@ -231,6 +220,31 @@ describe('Balances from before a bank connection was renewed', () => {
 			expected: {...NOTHING_UNTIL_MARCH, ...DURING_THE_BREAK, '2020-09-06': '520.00'},
 		},
 		{
+			name: 'nothing is missing, and both balances are of the same unknown kind',
+			syncs: [
+				{...MARCH, available: {amount: '500.00', type: 'XPCD'}},
+				{...SEPTEMBER, available: {amount: '520.00', type: 'XPCD'}},
+			],
+			expected: {...NO_BREAK, '2020-09-06': '520.00'},
+		},
+		{
+			name: 'payments are missing, and both balances are of the same unknown kind',
+			syncs: [
+				{...MARCH, available: {amount: '500.00', type: 'XPCD'}},
+				{...SEPTEMBER, available: {amount: '800.00', type: 'XPCD'}},
+			],
+			expected: {...UNTIL_MARCH, ...DURING_THE_BREAK, '2020-09-06': '800.00'},
+		},
+		{
+			name: 'payments are missing, both balances are of the same unknown kind, and the last sync brought only one of a known kind',
+			syncs: [
+				{...MARCH, available: {amount: '500.00', type: 'XPCD'}},
+				{...SEPTEMBER, available: {amount: '800.00', type: 'XPCD'}},
+				{on: '2020-10-03', brings: 'only balances', available: '790.00'},
+			],
+			expected: {...UNTIL_MARCH, ...DURING_THE_BREAK, '2020-09-06': '800.00', '2020-09-10': '800.00'},
+		},
+		{
 			name: 'the last balance before it is in another currency',
 			syncs: [
 				{...MARCH, available: {amount: '500.00', currency: 'USD'}},
@@ -298,13 +312,13 @@ describe('Balances from before a bank connection was renewed', () => {
 				'2020-09-05': '1500.00',
 			},
 		},
-	])('shows on each day what the syncs prove, when $name', async ({timeZone, syncs, expected}) => {
-		const {agent, sync} = await connectedBank({timeZone});
-		for (const each of syncs) await sync(each);
+	])(
+		'shows on each day what the syncs prove, before and after the bank is removed, when $name',
+		async ({timeZone, syncs, expected}) => {
+			const bank = await connectedBank({timeZone});
+			for (const each of syncs) await bank.sync(each);
 
-		const found: Record<string, string | null> = {};
-		for (const day of Object.keys(expected)) found[day] = await balanceOn(agent, day);
-
-		expect(found).toEqual(expected);
-	});
+			await expectSameOnceRemoved(bank, expected);
+		},
+	);
 });

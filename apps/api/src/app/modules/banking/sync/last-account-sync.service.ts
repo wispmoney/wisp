@@ -7,7 +7,7 @@ import type {Account} from '@modules/account/account.entity';
 
 import {BankAccount} from '../bank-account.entity';
 import {BankTransaction} from '../bank-transaction.entity';
-import {balanceMoment, countsOnlyBookedPayments, selectPreferredBalance} from '../banking.utils';
+import {balanceMoment, countsOnlyBookedPayments, isOfKnownKind, selectPreferredBalance} from '../banking.utils';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {BankAccountBalance} from './bank-account-balance.entity';
 import {BankSyncRun} from './bank-sync-run.entity';
@@ -20,6 +20,7 @@ export type SyncedPeriod = {from: string; through: string; balances: PeriodBalan
 export type ShownBalances = {
 	isInOwnCurrency: boolean;
 	booked: string | null;
+	lastWithPayments: BankAccountBalance | null;
 	broughtBy: 'the last sync with payments' | 'a sync without payments' | null;
 };
 
@@ -86,7 +87,13 @@ export class LastAccountSyncService {
 		if (!from || !through) return [];
 		const beforeFrom = await this.findBefore(manager, {ownerId, bankAccountId, day: from});
 		const last = await this.findBefore(manager, {ownerId, bankAccountId, day: addDays(through, 1)});
-		const before = await this.findPeriodBefore(manager, ownerId, withKindOf(beforeFrom, account), beforeFrom);
+		const ofKnownKind = beforeFrom && {
+			...beforeFrom,
+			balances: beforeFrom.balances.filter(
+				(balance) => isOfKnownKind(balance) || balance.balanceType === account.currentBalanceType,
+			),
+		};
+		const before = await this.findPeriodBefore(manager, ownerId, withKindOf(ofKnownKind, account), ofKnownKind);
 		const balances = last && last.through >= from ? periodBalances(last, withKindOf(last, account)) : [];
 		return [...(before ? [before] : []), {from, through, balances}];
 	}
@@ -105,13 +112,16 @@ export class LastAccountSyncService {
 					day: addDays(account.coveredThrough, 1),
 				})
 			: null;
-		const [last] = complete?.balances ?? [];
+		const sent = complete?.balances ?? [];
+		const [last] = sent;
 		const [newest] = balances;
 		const observedOn = balances.map(({observedAt}) => dateInTimeZone(observedAt, timeZone)).at(0);
 		const own = observedOn ? periodBalances({through: observedOn, balances}, account, timeZone) : [];
 		return {
 			isInOwnCurrency: selectPreferredBalance(balances)?.currency === account.currency,
 			booked: own.find(({booked, day}) => booked && day === shownOn)?.amount ?? null,
+			lastWithPayments:
+				selectPreferredBalance(sent.filter(({currency}) => currency === account.currency)) ?? null,
 			broughtBy: last && newest ? broughtBy(newest, last) : null,
 		};
 	}
@@ -234,6 +244,13 @@ export function firstSyncedDaySql(bankAccountId: string, after: string): string 
 				AND ${broughtPaymentsSql('first_run', bankAccountId)}
 			ORDER BY brought."observedAt" LIMIT 1)
 	), 'YYYY-MM-DD')`;
+}
+
+export function lastSyncBroughtPaymentsSql(bankAccountId: string, coveredThrough: string): string {
+	return `${lastRunSql(bankAccountId, `(${coveredThrough} + 1)`)} = (
+		SELECT newest."bankSyncRunId" FROM "bank_account_balances" newest
+		WHERE newest."bankAccountId" = ${bankAccountId} ORDER BY newest."observedAt" DESC LIMIT 1
+	)`;
 }
 
 function broughtPaymentsSql(run: string, bankAccountId: string): string {

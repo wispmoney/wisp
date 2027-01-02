@@ -4,6 +4,7 @@ import type TestAgent from 'supertest/lib/agent';
 import {type Stated, camt053, exampleNlIban, statementOf} from '../fixtures/statement-file.fixture';
 import {type BankDays, linkBank} from './account-join';
 import {importTables, setBalance} from './bank-import-data';
+import type {connectedBank} from './bank-syncs';
 import {importFile} from './import-utils';
 import {createOwner} from './owner';
 import {BALANCE_TREND} from './report-utils';
@@ -36,6 +37,18 @@ export async function balancesOn(agent: TestAgent, days: string[], asOf?: string
 	const found: Expected = {};
 	for (const day of days) found[day] = (await trendOf(agent, daysOf(day, day), asOf))[0]?.total ?? null;
 	return found;
+}
+
+export async function expectSameOnceRemoved(
+	{agent, remove}: Pick<Awaited<ReturnType<typeof connectedBank>>, 'agent' | 'remove'>,
+	expected: Expected,
+) {
+	const linked = await balancesOn(agent, Object.keys(expected));
+	await remove().expect(204);
+	expect({linked, removed: await balancesOn(agent, Object.keys(expected))}).toEqual({
+		linked: expected,
+		removed: expected,
+	});
 }
 
 export async function addSources(agent: TestAgent, ways: Way[]) {

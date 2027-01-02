@@ -1,29 +1,45 @@
 import {addDays, laterDate} from '@core/time/days';
 
 import {toUnits} from '../connections/file-account-balance';
+import type {ShownBalances} from '../sync/last-account-sync.service';
 import {
 	type OwnBalance,
 	type RemovedBankPeriod,
 	periodWithCurrent,
 	periodsWithPayments,
 } from '../sync/removed-bank-periods';
+import {earliestSentDay} from '../sync/sync-coverage';
 import type {CoveredPeriod} from '../transactions/imported-row-records';
-import {type CurrentBalance, type DayBalance, coversFirstDay} from './balances-across-gaps';
 import type {Payments} from './payments-between';
+
+export type Fact = {day: string; units: bigint};
+
+export type ShownBalance = Fact & {holdsPending: boolean};
+
+export type CurrentBalance = ShownBalance & {source: 'bank' | 'stated' | 'file'};
 
 export type OwnPeriod = {from: string; through: string; own: OwnBalance | null; available: Fact | null};
 
+export type LinkedBank = {
+	periods: readonly OwnPeriod[];
+	ofCurrentDay: OwnBalance | null;
+	lastWithPayments: ShownBalance | null;
+	broughtBy: ShownBalances['broughtBy'];
+	readAt: string;
+};
+
 export type AccountHistory = {
 	current: CurrentBalance | null;
-	linked: readonly CoveredPeriod[];
-	linkedPeriods: readonly OwnPeriod[];
+	linked: LinkedBank | null;
 	removed: readonly RemovedBankPeriod[];
 	statements: readonly CoveredPeriod[];
 };
 
-export type Balance = Omit<DayBalance, 'day'>;
+export type HistoryOnceRemoved = Omit<AccountHistory, 'linked'>;
 
-type Fact = {day: string; units: bigint};
+export type Balance = {units: bigint; holdsPending: boolean};
+
+export type BalanceStretch = {through: string; units: bigint | null; holdsPending: boolean};
 
 type Days = {from: string; through: string};
 
@@ -40,32 +56,42 @@ type OwnDays = Days & {own: OwnBalance; arrived: string};
 
 const RANKS: readonly Rank[] = ['one day', 'as shown', 'statement', 'booked', 'available', 'available alone'];
 
-const NOW = '9999';
-
-export function sourcesOf(history: AccountHistory, payments: Payments): Source[] {
-	const {current, removed, linkedPeriods} = history;
+export function sourcesOf(history: HistoryOnceRemoved, payments: Payments): Source[] {
+	const {current, removed} = history;
 	const statements = history.statements.flatMap((days) => statementSource(days, payments) ?? []);
-	const shownSince = current?.source === 'removed' ? periodWithCurrent(removed)?.removedAt : undefined;
+	const shownSince = current?.source === 'bank' ? periodWithCurrent(removed)?.removedAt : undefined;
 	const synced = periodsWithPayments(removed);
 	const lastRemoved = synced.filter(({removedAt}) => removedAt === shownSince);
 	const lastDay = lastRemoved.reduce((last, {through}) => laterDate(last, through), '');
-	const isStillShown = ({from, shown}: Pick<RemovedBankPeriod, 'shown'> & {from: string}) =>
-		current !== null && shown !== null && onScreen(current, payments)(addDays(from, -1)).units === toUnits(shown);
-	const asShown = lastRemoved
-		.filter(isStillShown)
-		.filter(
-			({from, removedAt}) =>
-				!statements.some((each) => each.arrived > removedAt && overlaps(each, {from, through: lastDay})),
-		)
-		.flatMap(({from, through, shown, removedAt: arrived}): Source[] => {
-			if (shown === null) return [];
-			const on = countOn({day: addDays(from, -1), units: toUnits(shown)}, 'all', payments);
-			return [{from, through, rank: 'as shown', arrived, facts: [], on}];
-		});
-	const own = [
-		...synced.map((period) => ({...period, arrived: period.removedAt})),
-		...linkedPeriods.map((period) => ({...period, arrived: NOW})),
-	].flatMap((period) => (period.own ? {...period, own: period.own} : []));
+	const syncedFrom = lastRemoved.find(({through}) => through === lastDay)?.from;
+	const asShown = lastRemoved.flatMap((period): Source[] => {
+		const {from, through, shown, removedAt: arrived, shownBy, isBookedOnly = false} = period;
+		const reported = shownBy && {...shownBy, units: toUnits(shownBy.amount), holdsPending: !isBookedOnly};
+		const onScreen = reported
+			? keepReported(reported, syncedFrom, payments)
+			: current && countOnShown(current, syncedFrom, payments);
+		const sinceReported = reported ? payments.daysBetween(reported.day, through) : [];
+		const isStillShown =
+			onScreen !== null &&
+			shown !== null &&
+			openingOnScreen(onScreen, {from, syncedFrom}, payments) === toUnits(shown);
+		const isOvertaken = statements.some(
+			(each) => each.arrived > arrived && overlaps(each, {from, through: lastDay}),
+		);
+		return isStillShown && !isOvertaken
+			? [
+					{
+						from,
+						through,
+						rank: 'as shown',
+						arrived,
+						facts: sinceReported.map((day) => ({day, units: onScreen(day).units})),
+						on: onScreen,
+					},
+				]
+			: [];
+	});
+	const own = synced.flatMap((period) => (period.own ? {...period, own: period.own, arrived: period.removedAt} : []));
 	const ownSources = (kind: OwnBalance['kind'], facts: readonly Fact[]) =>
 		own.filter((period) => period.own.kind === kind).map((period) => ownSource(period, facts, payments));
 	const booked = ownSources('booked', factsOf(statements));
@@ -112,44 +138,74 @@ export function signed(sum: (after: string, through: string) => bigint) {
 	return (from: string, to: string) => (from <= to ? sum(from, to) : -sum(to, from));
 }
 
-function paid(payments: Payments, holds: Balance['holds'], from: string, to: string): bigint {
-	const {between, bookedBetween} = payments;
-	return signed(holds === 'all' ? (after, through) => between(after, through, holds) : bookedBetween)(from, to);
+function paid({madeBetween, bookedBetween}: Payments, holdsPending: boolean, from: string, to: string): bigint {
+	return signed(holdsPending ? madeBetween : bookedBetween)(from, to);
 }
 
-export function countOn({day: opened, units}: Fact, holds: Balance['holds'], payments: Payments) {
-	return (day: string): Balance => ({units: units + paid(payments, holds, opened, day), holds});
+export function countOn({day: opened, units}: Fact, holdsPending: boolean, payments: Payments) {
+	return (day: string): Balance => ({units: units + paid(payments, holdsPending, opened, day), holdsPending});
 }
 
-// apps/api/docs/totals-and-reports.md, "What a removed bank leaves": a bank's balance on screen holds pending payments, a file's or a typed one only what is booked.
-export function onScreen(current: CurrentBalance, payments: Payments): (day: string) => Balance {
-	const isOfBank = current.source === 'bank' || current.source === 'removed';
-	return countOn(current, isOfBank ? 'all' : [], payments);
+// apps/api/docs/totals-and-reports.md, "What a removed bank leaves": a booked balance leaves out the payments its own sync sent as pending.
+export function countOnShown(
+	{day, units, holdsPending}: ShownBalance,
+	syncedFrom: string | null | undefined,
+	payments: Payments,
+) {
+	return countOn({day, units: units + notHeld({holdsPending, syncedFrom}, day, payments)}, holdsPending, payments);
+}
+
+function notHeld(
+	{holdsPending, syncedFrom}: {holdsPending: boolean; syncedFrom: string | null | undefined},
+	day: string,
+	payments: Payments,
+): bigint {
+	if (holdsPending || !syncedFrom) return 0n;
+	return payments.pendingBookedWithin(earliestSentDay({from: syncedFrom}), day);
+}
+
+export function openingOnScreen(
+	onScreen: (day: string) => Balance,
+	{from, syncedFrom}: {from: string; syncedFrom: string | null | undefined},
+	payments: Payments,
+): bigint {
+	const before = addDays(from, -1);
+	const {units, holdsPending} = onScreen(before);
+	return units - notHeld({holdsPending, syncedFrom}, before, payments);
+}
+
+// apps/api/docs/totals-and-reports.md, "Reports": from the reported day on, the balance is the reported one.
+export function keepReported(reported: ShownBalance, syncedFrom: string | null | undefined, payments: Payments) {
+	return (day: string) => countOnShown({...reported, day: laterDate(day, reported.day)}, syncedFrom, payments)(day);
 }
 
 function oneDaySource({through: day, own, removedAt: arrived}: RemovedBankPeriod, payments: Payments): Source[] {
 	if (!own) return [];
-	const on = countOn({day, units: toUnits(own.closing)}, [], payments);
+	const on = countOn({day, units: toUnits(own.closing)}, false, payments);
 	return [{from: day, through: day, rank: 'one day', arrived, facts: [], on}];
 }
 
-export function provenBy({opening, stated, ...days}: CoveredPeriod, payments: Payments): Balance['holds'] | null {
+export function provenBy(
+	{opening, stated, ...days}: CoveredPeriod,
+	payments: Payments,
+): Pick<Balance, 'holdsPending'> | null {
 	if (opening === null || !stated) return null;
 	const {day, amount} = stated;
 	const between = toUnits(amount) - toUnits(opening);
-	const holds: Array<Balance['holds']> = [[], 'all'];
-	return holds.find((each) => paid(payments, each, openedOn(days), day) === between) ?? null;
+	const isProven = (holdsPending: boolean) => paid(payments, holdsPending, openedOn(days), day) === between;
+	const holdsPending = [false, true].find(isProven);
+	return holdsPending === undefined ? null : {holdsPending};
 }
 
-function openedOn(days: Pick<CoveredPeriod, 'from' | 'firstPayment'>): string {
-	return coversFirstDay(days) ? addDays(days.from, -1) : days.from;
+function openedOn({from, firstPayment}: Pick<CoveredPeriod, 'from' | 'firstPayment'>): string {
+	return firstPayment === from ? addDays(from, -1) : from;
 }
 
 function statementSource(days: CoveredPeriod, payments: Payments): Source | null {
-	const holds = provenBy(days, payments);
-	if (!holds) return null;
+	const proven = provenBy(days, payments);
+	if (!proven) return null;
 	const {from, through, opening, stated, importedAt: arrived = ''} = days;
-	const on = countOn({day: openedOn(days), units: toUnits(opening!)}, holds, payments);
+	const on = countOn({day: openedOn(days), units: toUnits(opening!)}, proven.holdsPending, payments);
 	const before = addDays(from, -1);
 	const facts = [
 		{day: before, units: on(before).units},
@@ -169,14 +225,14 @@ function ownSource({from, through, own, arrived}: OwnDays, facts: readonly Fact[
 	const [first] = inside;
 	const opened = {day: before, units: toUnits(own.opening)};
 	if (kind === 'available' && !first)
-		return {...days, rank: 'available alone', facts: [], on: countOn(opened, 'all', payments)};
-	const recorded = countOn(opened, [], payments);
-	const withLatePayments = countOn({day: through, units: toUnits(own.closing)}, [], payments);
+		return {...days, rank: 'available alone', facts: [], on: countOn(opened, true, payments)};
+	const recorded = countOn(opened, false, payments);
+	const withLatePayments = countOn({day: through, units: toUnits(own.closing)}, false, payments);
 	const agreeing = [recorded, withLatePayments].find((on) => inside.some(({day, units}) => on(day).units === units));
-	const untilFirst = kind === 'booked' || !first ? (agreeing ?? recorded) : countOn(first, [], payments);
+	const untilFirst = kind === 'booked' || !first ? (agreeing ?? recorded) : countOn(first, false, payments);
 	const on = (day: string) => {
 		const fact = inside.findLast((each) => each.day <= day);
-		return (fact ? countOn(fact, [], payments) : untilFirst)(day);
+		return (fact ? countOn(fact, false, payments) : untilFirst)(day);
 	};
 	const opening = kind === 'booked' ? untilFirst(before) : null;
 	return {...days, rank: kind, facts: opening ? [{day: before, units: opening.units}] : [], on};

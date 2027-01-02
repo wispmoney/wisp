@@ -765,7 +765,7 @@ export class BankTransactionSummaryService {
 			WITH accounts AS (
 				${BALANCE_ACCOUNTS_SQL}
 			), stretches AS (
-				SELECT * FROM jsonb_to_recordset($8::jsonb) AS s("bankAccountId" uuid, "through" date, "amount" numeric, "holds" jsonb)
+				SELECT * FROM jsonb_to_recordset($8::jsonb) AS s("bankAccountId" uuid, "through" date, "amount" numeric, "holdsPending" boolean)
 			), covered AS (
 				SELECT * FROM jsonb_to_recordset($9::jsonb) AS c("bankAccountId" uuid, "coveredThrough" date)
 			), native AS (
@@ -774,7 +774,7 @@ export class BankTransactionSummaryService {
 					CASE WHEN ends."end" < LEAST(a."first", (SELECT MIN("first") FROM accounts WHERE "current" IS NOT NULL)) THEN NULL WHEN stretch."through" IS NOT NULL THEN stretch."amount" - COALESCE((
 						SELECT SUM(t."amount") FROM "bank_transactions" t
 						WHERE t."bankAccountId" = a."id" AND t."bookingDate" > ends."balanceDay" AND t."bookingDate" <= stretch."through"
-							AND (NOT ${sqlPending('t')} OR stretch."holds" = '"all"'::jsonb OR stretch."holds" ? t."id"::text)
+							AND (stretch."holdsPending" OR NOT ${sqlPending('t')})
 					), 0) ELSE a."current" - COALESCE((
 						SELECT SUM(t."amount") FROM "bank_transactions" t
 						WHERE t."bankAccountId" = a."id" AND t."bookingDate" > ends."balanceDay"
@@ -789,7 +789,7 @@ export class BankTransactionSummaryService {
 					SELECT period."end", LEAST(period."end", GREATEST(c."coveredThrough", $10::date)) AS "balanceDay"
 				) ends
 				LEFT JOIN LATERAL (
-					SELECT s."through", s."amount", s."holds" FROM stretches s
+					SELECT s."through", s."amount", s."holdsPending" FROM stretches s
 					WHERE s."bankAccountId" = a."id" AND s."through" >= ends."balanceDay"
 					ORDER BY s."through" LIMIT 1
 				) stretch ON TRUE

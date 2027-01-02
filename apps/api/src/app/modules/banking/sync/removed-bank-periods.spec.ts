@@ -41,6 +41,22 @@ describe('readRemovedBankPeriods', () => {
 			stored: [{...JUNE, holdsCurrent: 'yes'}],
 			read: [{...JUNE, holdsCurrent: false}],
 		},
+		{
+			name: 'whether the balance on screen was booked only',
+			stored: [
+				{...JUNE, isBookedOnly: true},
+				{...JUNE, isBookedOnly: 'yes'},
+			],
+			read: [{...JUNE, isBookedOnly: true}, JUNE],
+		},
+		{
+			name: 'the balance that showed the days, and none whose amount is no text',
+			stored: [
+				{...JUNE, shownBy: {day: '2020-06-30', amount: '12.50'}},
+				{...JUNE, shownBy: {day: '2020-06-30', amount: 12}},
+			],
+			read: [{...JUNE, shownBy: {day: '2020-06-30', amount: '12.50'}}, JUNE],
+		},
 	])('reads $name', ({stored, read}) => {
 		expect(readRemovedBankPeriods(stored)).toEqual(read);
 	});

@@ -15,6 +15,7 @@ import {BalanceFromBankError} from '../errors/balance-from-bank.error';
 import {bankAccountNotFound} from '../errors/banking.error';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {periodWithCurrent, readRemovedBankPeriods, settledPeriods} from '../sync/removed-bank-periods';
+import {earliestSentDay} from '../sync/sync-coverage';
 import {ImportedRowRecordsRegistry, type ListedPendingPayment} from '../transactions/imported-row-records';
 import {updateOwnedAccount} from '../update-owned-account';
 import {
@@ -282,9 +283,11 @@ export class FileAccountBalanceService {
 	): Promise<FileAccountBalance> {
 		const {id: bankAccountId} = account;
 		const kept = readRemovedBankPeriods(account.removedBankPeriods);
-		const holdsPending = kept.length === 0 || (anchor.source === 'stated' && periodWithCurrent(kept));
+		const ofCurrent = anchor.source === 'stated' ? periodWithCurrent(kept) : undefined;
+		const holdsPending = kept.length === 0 || (ofCurrent !== undefined && !ofCurrent.isBookedOnly);
 		const listed = holdsPending ? [] : await this.findListedPending(manager, ownerId, account);
-		const bookedSince = listed.filter(({bookedOn}) => bookedOn > anchor.date);
+		const sentFrom = ofCurrent?.from && earliestSentDay({from: ofCurrent.from});
+		const bookedSince = listed.filter(({day, bookedOn}) => bookedOn > anchor.date || (sentFrom && day >= sentFrom));
 		const lastBooked = bookedSince.reduce((last, {bookedOn}) => laterDate(last, bookedOn), anchor.date);
 		const {amount, reported} = (await manager
 			.getRepository(BankTransaction)

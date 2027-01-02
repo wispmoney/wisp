@@ -392,7 +392,7 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 				to_char("firstPayment", 'YYYY-MM-DD') AS "firstPayment", "opening",
 				${instantSql('"createdAt"')} AS "importedAt",
 				CASE WHEN "amount" IS NOT NULL
-					THEN jsonb_build_object('day', to_char("through", 'YYYY-MM-DD'), 'amount', "amount", 'holds', 'as proven') END AS "stated"
+					THEN jsonb_build_object('day', to_char("through", 'YYYY-MM-DD'), 'amount', "amount") END AS "stated"
 			FROM covered`,
 			[ownerId],
 		);
@@ -419,7 +419,7 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 		const {rows} = await rawQuery<ListedPendingPayment>(
 			manager,
 			`SELECT DISTINCT ON (listed."transactionId") t."amount"::text AS "amount",
-				listed."bookedOn", listed."balanceAfter", listed."importedAt"
+				to_char(t."bookingDate", 'YYYY-MM-DD') AS "day", listed."bookedOn", listed."balanceAfter", listed."importedAt"
 			FROM (${LISTED_PENDING_SQL}) listed
 			JOIN "bank_transactions" t ON t."id"::text = listed."transactionId"
 			WHERE t."bankAccountId" = $2::uuid AND ${ownedBankAccountSql('$1', '$2::uuid')} AND ${sqlPending('t')}

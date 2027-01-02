@@ -1,38 +1,52 @@
-import type {HeldPending} from '../transactions/imported-row-records';
-
-type PendingPayment = {id: string; bookedOn: string | null};
+type PendingPayment = {bookedOn: string | null};
 
 export type StoredPayments = {day: string; units: bigint; pending: PendingPayment | null; isFromFile: boolean};
 
+type SumBetween = (after: string, through: string) => bigint;
+
 export type Payments = {
-	between: (after: string, through: string, holds: HeldPending) => bigint;
-	bookedBetween: (after: string, through: string) => bigint;
-	sentBetween: (after: string, through: string, holds: HeldPending) => bigint;
-	pendingBookedBy: (day: string) => readonly string[];
-	pendingMadeBetween: (after: string, through: string) => readonly string[];
-	pendingBookedOn: readonly string[];
+	madeBetween: SumBetween;
+	bookedBetween: SumBetween;
+	sentBetween: SumBetween;
+	bookedAndSentBetween: SumBetween;
+	pendingBookedWithin: (from: string, through: string) => bigint;
+	pendingDays: readonly string[];
+	daysBetween: (after: string, through: string) => string[];
 };
 
 export function paymentsOf(rows: readonly StoredPayments[]): Payments {
-	const sum = (among: readonly StoredPayments[]) => among.reduce((total, {units}) => total + units, 0n);
-	const made = (after: string, through: string, holds: HeldPending) =>
-		rows.filter(
-			({day, pending}) =>
-				day > after && day <= through && (!pending || holds === 'all' || holds.includes(pending.id)),
-		);
-	const bookedOn = ({day, pending}: StoredPayments) => (pending ? pending.bookedOn : day);
-	const booked = (after: string, through: string) =>
-		rows.filter((row) => {
-			const day = bookedOn(row);
-			return day !== null && day > after && day <= through;
-		});
-	const idsOf = (among: readonly StoredPayments[]) => among.flatMap(({pending}) => pending?.id ?? []);
+	const made = ({day}: StoredPayments) => day;
+	const booked = ({day, pending}: StoredPayments) => (pending ? pending.bookedOn : day);
+	const sum =
+		(among: readonly StoredPayments[], dayOf: (row: StoredPayments) => string | null): SumBetween =>
+		(after, through) =>
+			among.reduce((total, row) => {
+				const day = dayOf(row);
+				return day !== null && day > after && day <= through ? total + row.units : total;
+			}, 0n);
+	const sent = rows.filter(({isFromFile}) => !isFromFile);
 	return {
-		between: (after, through, holds) => sum(made(after, through, holds)),
-		bookedBetween: (after, through) => sum(booked(after, through)),
-		sentBetween: (after, through, holds) => sum(made(after, through, holds).filter(({isFromFile}) => !isFromFile)),
-		pendingBookedBy: (day) => idsOf(booked('', day)),
-		pendingMadeBetween: (after, through) => idsOf(made(after, through, 'all')),
-		pendingBookedOn: rows.flatMap(({pending}) => pending?.bookedOn ?? []),
+		madeBetween: sum(rows, made),
+		bookedBetween: sum(rows, booked),
+		sentBetween: sum(sent, made),
+		bookedAndSentBetween: sum(
+			sent.filter(({pending}) => !pending),
+			made,
+		),
+		pendingBookedWithin: (from, through) =>
+			sum(
+				rows.filter(({day, pending}) => pending && day >= from),
+				booked,
+			)('', through),
+		pendingDays: rows.flatMap(({day, pending}) =>
+			pending ? [day, ...(pending.bookedOn ? [pending.bookedOn] : [])] : [],
+		),
+		daysBetween: (after, through) => [
+			...new Set(
+				rows
+					.flatMap((row) => [made(row), booked(row) ?? made(row)])
+					.filter((day) => day > after && day <= through),
+			),
+		],
 	};
 }
