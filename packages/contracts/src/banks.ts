@@ -226,9 +226,9 @@ export const BANK_LIST: readonly Bank[] = [
 		layouts: [],
 		formats: ['revolutCsv', 'revolutXlsx'],
 		exportSteps: {
-			unconfirmed: true,
 			app: [
-				'In the Revolut app, tap "Home" and choose the currency account.',
+				'In the Revolut app, tap "Home".',
+				'Below your balance, tap "Accounts" and choose the currency account.',
 				'Tap "More (…)", then "Statement".',
 				'Choose the timeframe and Excel, then tap "Generate".',
 			],
