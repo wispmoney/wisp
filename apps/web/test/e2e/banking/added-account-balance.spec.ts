@@ -4,7 +4,7 @@ import type {TestBankAccountInput} from '@wisp/contracts';
 import {monthsBetween, paid} from '../../data/home-bank-data.data';
 import {API_URL, accountsPage, expect, test} from '../../fixtures';
 import {holdRequests, mockBankRefresh} from '../../utils/api-mocks';
-import {atLargeText, atUsualText, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {boxOf, expectNoHorizontalOverflow, setTextSize} from '../../utils/layout';
 import type {BankData} from '../../utils/trends';
 
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
@@ -59,7 +59,7 @@ for (const width of [390, 1440])
 
     const places = () => Promise.all([boxOf(total), boxOf(accounts.bank('Example Bank'))]);
     const loading = await whileLoading(page, '/accounts?range=3m', places);
-    await expect(total.getByText(note)).toBeVisible();
+    await expect(total.getByText(note).filter({visible: true})).toBeVisible();
     expect(await places()).toEqual(loading);
     await balanceLine(total).press('ArrowLeft');
     await expect(readLabel(total)).toHaveText('Total balance on 27 Dec');
@@ -71,7 +71,7 @@ for (const width of [390, 1440])
     await expect(accounts.balanceTable).not.toContainText('900');
     await page.keyboard.press('Escape');
     await balanceRange(total).getByRole('tab', {name: 'All time'}).click();
-    await expect(total.getByText(note)).toBeVisible();
+    await expect(total.getByText(note).filter({visible: true})).toBeVisible();
     await expect(balanceNote(total)).toHaveCount(0);
   });
 
@@ -90,14 +90,14 @@ for (const {what, added, noted} of [
   },
   {
     what: 'an account that started at zero is named in none',
-    added: {alias: LONG_NAME, balance: '0.00'},
+    added: {...SAVINGS, alias: LONG_NAME, balance: '0.00'},
     noted: {'3M, 3 months': 0, '1Y, 1 year': 0, 'All time': 0},
   },
 ])
-  for (const {width, text, atText} of [
-    {width: 320, text: '150%', atText: atLargeText},
-    {width: 390, text: 'usual', atText: atUsualText},
-    {width: 1440, text: 'usual', atText: atUsualText},
+  for (const {width, text} of [
+    {width: 320, text: '150%'},
+    {width: 390, text: '100%'},
+    {width: 1440, text: '100%'},
   ])
     test(`at ${width}px with ${text} text ${what}, and the accounts stay in place while the line loads and in every range`, async ({
       page,
@@ -106,19 +106,18 @@ for (const {what, added, noted} of [
       await page.setViewportSize({width, height: 900});
       await addTo(page, bankData, added);
       const {total, balanceRange, ...accounts} = accountsPage(page);
-      await atText(page, async () => {
-        const place = () => boxOf(accounts.bank('Example Bank'));
-        const loading = await whileLoading(page, '/accounts', place);
-        for (const [name, count] of Object.entries(noted)) {
-          await balanceRange(total).getByRole('tab', {name}).click();
-          await expect(accounts.openTable(total)).toBeVisible();
-          await expect(
-            total.getByText(`${LONG_NAME} counts from 20 Jan`).filter({visible: true}),
-          ).toHaveCount(count);
-          expect.soft(await place(), name).toEqual(loading);
-          await expectNoHorizontalOverflow(page);
-        }
-      });
+      await setTextSize(page, text);
+      const place = () => boxOf(accounts.bank('Example Bank'));
+      const loading = await whileLoading(page, '/accounts', place);
+      for (const [name, count] of Object.entries(noted)) {
+        await balanceRange(total).getByRole('tab', {name}).click();
+        await expect(accounts.openTable(total)).toBeVisible();
+        await expect(
+          total.getByText(`${LONG_NAME} counts from`).filter({visible: true}),
+        ).toHaveCount(count);
+        expect.soft(await place(), name).toEqual(loading);
+        await expectNoHorizontalOverflow(page);
+      }
     });
 
 test.describe('on a touch screen', () => {

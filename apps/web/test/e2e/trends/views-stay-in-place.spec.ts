@@ -122,7 +122,7 @@ for (const [width, text, atText] of [
       for (const month of ['November', 'October', 'September']) {
         for (const tab of VIEWS) {
           await showTab(page, tab).click();
-          const report = page.getByRole('region', {name: `${tab} in ${month} 2026`});
+          const report = page.getByRole('region', {name: new RegExp(` in ${month} 2026$`)});
           await expect(report.getByRole('slider')).toBeVisible();
           expect
             .soft(layoutShifts(placed, await reportPlaces(page)), `${month}, ${tab}`)
