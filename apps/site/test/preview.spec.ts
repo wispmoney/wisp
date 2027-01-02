@@ -15,6 +15,7 @@ const today = (options: Intl.DateTimeFormatOptions) =>
 const DAY = today({day: 'numeric', month: 'short'}).replace('Sept', 'Sep');
 const CONTROLS =
   ':is(a[href], button, input, select, textarea, summary, [role=slider], [role=tab], [role=checkbox]):not([data-notices] *)';
+const OWN_FILES = /^GET \S+\/(?:preview\/assets|_astro)\//;
 const NO_WAITING = '[aria-busy="true"]';
 
 const frameOf = (page: Page) => page.frames().find((frame) => frame.url().endsWith('/preview'))!;
@@ -158,9 +159,7 @@ for (const [device, settings] of Object.entries(DEVICES)) {
           await page.mouse.move(0, 0);
           await expect.poll(() => stateOf(frame), is.html).toEqual(before);
         }
-        expect(asked.slice(requests).filter((one) => !one.includes('/preview/assets/'))).toEqual(
-          [],
-        );
+        expect(asked.slice(requests).filter((one) => !OWN_FILES.test(one))).toEqual([]);
         expect(problems).toEqual([]);
       });
   });
