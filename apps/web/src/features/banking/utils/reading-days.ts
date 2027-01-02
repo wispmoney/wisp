@@ -39,8 +39,11 @@ export const changesOf = (days: Pick<ReadingDay, 'date' | 'through' | 'unknownAc
 
 export type Comparison = 'compared' | 'missing-days' | 'too-little-history' | 'unknown';
 
+type AxisDay = Pick<ReadingDay, 'date' | 'compared'>;
+
 export type ReadingDays<Day extends ReadingDay = ReadingDay> = {
   days: Day[];
+  axis?: AxisDay[];
   counted: Day | null;
   comparison: Comparison;
 };
@@ -65,10 +68,16 @@ export function lastCoveredPeriod(
 export const lastCovered = <Day extends ReadingDay>(days: readonly Day[]): Day | undefined =>
   days.filter(({carriedFrom}) => !carriedFrom).pop();
 
+export const comingDays = ({days, axis = []}: Pick<ReadingDays, 'days' | 'axis'>) =>
+  axis.slice(days.length);
+
 export const coveredPoints = (days: readonly ReadingDay[]) =>
   days.filter(({known, carriedFrom}) => known && !carriedFrom);
 
-export function placesOf(days: readonly ReadingDay[], startOf: (date: string) => string) {
+export function placesOf(
+  days: readonly Pick<ReadingDay, 'date' | 'carriedFrom'>[],
+  startOf: (date: string) => string,
+) {
   let periods = -1;
   return days.map(({date, carriedFrom}, index) => {
     const next = days[index + 1];

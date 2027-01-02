@@ -63,14 +63,17 @@ for (const {device, viewport} of [
       const {chart, chosenAccounts, delta, figure, heldBack, scopeBand} = home(page);
       await expect(heldBack).toHaveText('Savings has no data after 2 Oct Leave out Savings');
       await expect(figure).toHaveText('€965.00');
-      await expect(delta).toHaveText('€15.00 more than usual Usual €950.00');
+      await expect(delta).toHaveText('€15.00 more than usual Usual by 2 Oct €950.00');
       await expectAccessible(page);
 
       const heading = home(page).spending.getByRole('heading', {name: 'Spending'});
       const places = async () => [(await boxOf(heading)).y, (await boxOf(chart)).y];
+      await expectLoaded(page);
       const before = await places();
       await leaveOutSavings(page).click();
       await expect(scopeBand).toHaveText('Current account');
+      await expect(figure).toHaveText('€1,109.09');
+      await expectLoaded(page);
       expect(layoutShifts(before, await places())).toEqual([]);
       await expect(chosenAccounts).toBeFocused();
       await page.goBack();
@@ -91,16 +94,16 @@ for (const {device, viewport} of [
       const {chart, delta, figure, onlyDay, pickedReading} = home(page);
       await chart.focus();
       await page.keyboard.press('Home');
-      await expect(delta).toHaveText('Same as usual Usual €950.00');
+      await expect(delta).toHaveText('Same as usual Usual by 1 Oct €950.00');
       for (let day = 1; day < 4; day++) await page.keyboard.press('ArrowRight');
-      await expect(delta).toHaveText('€41.20 more than usual Usual €950.00');
+      await expect(delta).toHaveText('€41.20 more than usual Usual by 4 Oct €950.00');
       await page.keyboard.press('ArrowRight');
       await expect(chart).toHaveAttribute(
         'aria-valuetext',
         '5 October, €1,011.20 spent, usual €1,012.38',
       );
       await expect(figure).toHaveText('€1,011.20');
-      await expect(delta).toHaveText('€1.18 less than usual Usual €1,012.38');
+      await expect(delta).toHaveText('€1.18 less than usual Usual by 5 Oct €1,012.38');
 
       await page.keyboard.press('End');
       await expect(chart).toHaveAttribute('aria-valuetext', '19 October, no data');
@@ -132,7 +135,7 @@ for (const {device, viewport} of [
       const {chart, delta, periodButton, previousPeriod} = home(page);
       await chart.focus();
       await page.keyboard.press('Home');
-      await expect(delta).toHaveText('Same as usual Usual €950.00');
+      await expect(delta).toHaveText('Same as usual Usual by 1 Oct €950.00');
       await previousPeriod.click();
       await expect(periodButton).toHaveText(/^Sep(tember)? 2026$/);
       await expect(page).toHaveURL(/[?&]period=/);

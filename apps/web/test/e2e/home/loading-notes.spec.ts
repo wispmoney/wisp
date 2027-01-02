@@ -164,7 +164,7 @@ test('on a first visit whose figures come last, the notes come into room already
 
 async function expectOneChange(page: Page, {noteShown = true} = {}) {
   const placed = await placedOn(page);
-  const figures = placed.filter(({what}) => /^Spending: a .*€/.test(what));
+  const figures = placed.filter(({what}) => /^Spending: a (?!.* ended ).*€/.test(what));
   const changed = Math.max(...figures.map(({frame}) => frame));
   const income = placed.find(({what}) => what === 'Spending: span Income')!;
   expect(income.places).toHaveLength(2);

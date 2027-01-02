@@ -55,13 +55,15 @@ for (const width of [390, 1440])
     await expect(page.getByRole('main')).toContainText('Savings has no data after 2 Oct');
     await expect(label).toHaveText('Spent so far, to 2 Oct');
     await expect(amount).toHaveText('€965.00');
-    await expect(delta).toHaveText('€15.00 more than usual Usual €950.00');
+    await expect(delta).toHaveText('€15.00 more than usual Usual by 2 Oct €950.00');
     await expect(chooser(page)).toHaveAccessibleName('Filter by account');
 
     const places = async () => [(await boxOf(label)).y, (await boxOf(chart)).y];
+    await expectLoaded(page);
     const before = await places();
     await leaveOut.click();
     await expect(amount).toHaveText('€1,109.09');
+    await expectLoaded(page);
     expect(layoutShifts(before, await places())).toEqual([]);
     await expect(chosenAccounts).toBeFocused();
     await expect(chooser(page)).toHaveAccessibleName('Filter by account, 1 chosen');

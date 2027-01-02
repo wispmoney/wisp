@@ -9,7 +9,6 @@ import {HoldRoom} from '@/components/core/hold-room';
 import {WordBone} from '@/components/core/line-bone';
 import {Total, TotalBone} from '@/components/core/total';
 import {useIsOutline} from '@/components/shared/use-outline';
-import {useLocalDate} from '@/hooks/use-local-date';
 import {type OpenerLink, useOpenerLinks} from '@/hooks/use-opener';
 import type {PickedDay} from '@/hooks/use-picked-day';
 import {cn} from '@/utils/cn';
@@ -40,8 +39,8 @@ type PeriodReadingProps = {
   view: 'spending' | 'income' | 'left-over' | 'balance';
   part: string;
   period: Pick<ShownPeriod, 'start' | 'end' | 'isRunning'>;
-  reading: Pick<ReadingDays, 'days' | 'counted'> | undefined;
-  roomFor?: ReadingDay[];
+  reading: Pick<ReadingDays, 'days' | 'axis' | 'counted'> | undefined;
+  roomFor?: Pick<ReadingDays, 'days' | 'axis'>;
   currency: string | null;
   fallbackCurrency: string;
   pickedDay: PickedDay;
@@ -69,16 +68,14 @@ type PeriodReadingProps = {
 };
 
 const NO_DAYS: ReadingDay[] = [];
-
-const datesOf = ({start, end, isRunning}: PeriodReadingProps['period'], today: string) =>
-  daysBetween(start, isRunning ? today : end);
+const NO_ROOM = {days: NO_DAYS};
 
 export function PeriodReading({
   view,
   part,
   period,
   reading,
-  roomFor = NO_DAYS,
+  roomFor = NO_ROOM,
   currency,
   fallbackCurrency,
   pickedDay,
@@ -106,19 +103,20 @@ export function PeriodReading({
 }: PeriodReadingProps) {
   const linkFrom = useOpenerLinks(part);
   const isOutline = useIsOutline();
-  const today = useLocalDate();
   const isLoading = !reading;
-  const {days, counted} = reading ?? {days: NO_DAYS, counted: null};
+  const {days, axis, counted} = reading ?? {days: NO_DAYS, axis: undefined, counted: null};
+  const dates = daysBetween(period.start, period.end);
   const readDay = useReadDay(days, counted, pickedDay, {picksRest: Boolean(figuresAtRest)});
   const {day, isPicked, isRead} = readDay;
   const links = day && linksOf(day);
-  const isOnePoint = isLoading
-    ? datesOf(period, today).length <= ONE_POINT_DAYS[pointEach]
-    : coveredPoints(days).length === 1;
+  const mayBeOnePoint = !period.isRunning || dates.length === 1;
+  const isOnePoint =
+    mayBeOnePoint &&
+    (isLoading ? dates.length <= ONE_POINT_DAYS[pointEach] : coveredPoints(days).length === 1);
 
   const hidden = useAmountsHidden();
   const longest = useMemo(
-    () => longestFigure(currency, hidden ? days.slice(-1) : [...days, ...roomFor]),
+    () => longestFigure(currency, hidden ? days.slice(-1) : [...days, ...roomFor.days]),
     [currency, days, hidden, roomFor],
   );
 
@@ -161,7 +159,7 @@ export function PeriodReading({
         {...nothing}
         room={head}
         hasNoChart={hasNoLine}
-        dates={daysBetween(period.start, period.end).map((date) => ({
+        dates={dates.map((date) => ({
           key: date,
           label: nameOf(date),
         }))}
@@ -172,9 +170,7 @@ export function PeriodReading({
       {head}
       {!hasNoLine && isOnePoint && (
         <TooFewPoints>
-          {period.isRunning
-            ? `The line starts once there's a second ${pointEach}.`
-            : `A line needs at least two ${pointEach}s${days.length > 1 ? ' without missing data' : ''}.`}
+          {`A line needs at least two ${pointEach}s${days.length > 1 ? ' without missing data' : ''}.`}
         </TooFewPoints>
       )}
       {!hasNoLine && !isOnePoint && (
@@ -184,7 +180,8 @@ export function PeriodReading({
           read={readDay}
           pickedDay={pickedDay}
           isLoading={isLoading}
-          loadingDates={isOutline || areDatesKnown ? datesOf(period, today) : undefined}
+          loadingDates={isOutline || areDatesKnown ? dates : undefined}
+          axis={axis}
           roomFor={roomFor}
           currency={currency}
           fallbackCurrency={fallbackCurrency}

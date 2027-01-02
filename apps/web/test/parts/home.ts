@@ -30,6 +30,7 @@ export function home(page: Page) {
     chart,
     spendingLines: chart.locator('g > path[stroke]'),
     usualLine: chart.getByTestId('usual-line'),
+    usualByTheEnd: chart.locator('[data-chart-compared-end]'),
     missingDays: chart.locator('svg > rect'),
     dayPin: chart.locator('[data-chart-pin]'),
     flow: (name: 'Income' | 'Left over') => spending.getByRole('link', {name}),

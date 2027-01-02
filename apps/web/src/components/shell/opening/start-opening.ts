@@ -1,6 +1,7 @@
 import {amountsHaveRoom, calendarWeeks, weekHeight} from '@/components/core/calendar-weeks';
 import {WIDEST_STAND_IN, lineFit} from '@/components/core/line-fit';
 import {daysAfter} from '@/utils/calendar-days';
+import {isInFirstDays} from '@/utils/first-days';
 import {IN_SETUP, LOW_WEEKS, readKnownSizes} from '@/utils/known-sizes';
 import {hasRowCounts} from '@/utils/remembered-counts';
 import {TITLE_FONT, hasFont, startFont} from '@/utils/start-font';
@@ -72,6 +73,11 @@ const hasHomeCounts = () =>
     ...(isInWideWindow() ? ['accounts'] : []),
   ]);
 
+function localDate() {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+}
+
 function keepRooms(frame: HTMLElement, page: OpeningKind) {
   const sizes = readKnownSizes();
   if (!hasHomeCounts()) frame.querySelectorAll('[data-sized]').forEach((part) => part.remove());
@@ -80,6 +86,8 @@ function keepRooms(frame: HTMLElement, page: OpeningKind) {
   keepRows(frame.querySelector('[data-mix]'), sizes.accountMix);
   if (sizes.accountShares === 0)
     frame.querySelectorAll('[data-share-bar]').forEach((bar) => bar.parentElement!.remove());
+  if (!isInFirstDays(localDate(), sizes['home.monthStartDay'] ?? 1))
+    frame.querySelector('[data-first-days]')?.remove();
   if (!hasSameLayout) return;
   for (const room of frame.querySelectorAll<HTMLElement>('[data-room]')) {
     const height = sizes[`${page}.${room.dataset.room}`];
@@ -99,10 +107,7 @@ function keepMonthRoom(frame: HTMLElement) {
 function placeDays(frame: HTMLElement) {
   const calendar = frame.querySelector<HTMLElement>('[data-days]');
   if (!calendar) return;
-  const now = new Date();
-  const today = new Date(now.getTime() - now.getTimezoneOffset() * 60_000)
-    .toISOString()
-    .slice(0, 10);
+  const today = localDate();
   const to = daysAfter(today, Number(calendar.dataset.days) - 1);
   const isWide = isInWideWindow();
   const {weeks} = calendarWeeks({rows: {late: []}, to, today, isWide});

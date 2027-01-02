@@ -6,7 +6,7 @@ import {spendingQueryOptions} from '@/features/banking/api/use-spending-reading'
 import {CoverNote} from '@/features/banking/components/cover-note';
 import {PeriodReading, type ReadingWords} from '@/features/banking/components/period-reading';
 import {Comparison, DeltaBone} from '@/features/banking/components/spending-comparison';
-import type {Against} from '@/features/banking/utils/against';
+import {type Against, usualByOf} from '@/features/banking/utils/against';
 import {reportLineRoom} from '@/features/banking/utils/line-room';
 import {noTotal} from '@/features/banking/utils/missing-rates';
 import type {ReadingDay} from '@/features/banking/utils/reading-days';
@@ -165,6 +165,7 @@ export function FlowReading({flow, ...figures}: ReadingProps & {flow: Flow}) {
         currency={currency}
         names={notes.names}
         against={against}
+        usualBy={usualByOf(period, against, day.date)}
         wholePeriod={reading.comparedWhole}
       />
     );

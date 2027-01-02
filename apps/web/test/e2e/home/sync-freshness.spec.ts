@@ -3,6 +3,7 @@ import type {BankConnection} from '@wisp/contracts';
 import {HOME_NOW, homeBankData, paid, toCategorize} from '../../data/home-bank-data.data';
 import {expect, home, test} from '../../fixtures';
 import {transformBankConnections} from '../../utils/api-mocks';
+import {spendingMonthOf} from '../../utils/requests';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -20,9 +21,10 @@ test('Home refreshes its figures and the review badge when a polled sync complet
     connectionReads++;
     return connections.map((connection) => ({...connection, ...sync}));
   });
-  const reads = {pace: 0, review: 0};
+  const reads = {pace: 0, lastMonth: 0, review: 0};
   page.on('request', (request) => {
-    if (request.url().includes('/bank-transactions/spending-pace?')) reads.pace++;
+    const month = spendingMonthOf(request);
+    if (month) reads[month === '2026-10' ? 'lastMonth' : 'pace']++;
     else if (request.url().endsWith('/bank-transactions/review-counts')) reads.review++;
   });
   await page.clock.install({time: HOME_NOW});
@@ -31,7 +33,7 @@ test('Home refreshes its figures and the review badge when a polled sync complet
   await expect(
     page.getByRole('link', {name: 'Transactions, 3 uncategorized'}).first(),
   ).toBeVisible();
-  expect(reads).toEqual({pace: 1, review: 1});
+  await expect.poll(() => reads).toEqual({pace: 1, lastMonth: 1, review: 1});
 
   test.setTimeout(40_000);
   await page.clock.resume();

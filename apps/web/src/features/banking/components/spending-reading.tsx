@@ -3,9 +3,12 @@ import type {ReactNode} from 'react';
 
 import type {EmptyWords} from '@/components/core/empty-text';
 import type {PickedDay} from '@/hooks/use-picked-day';
+import {dayLabel} from '@/utils/day-labels';
+import {unlessHidden} from '@/utils/hidden-amounts';
+import {formatWholeMoney} from '@/utils/money';
 
 import type {Against} from '../utils/against';
-import type {ReadingDay} from '../utils/reading-days';
+import {type ReadingDay, comingDays} from '../utils/reading-days';
 import type {MissingRuns} from '../utils/scope-notes';
 import {type ShownPeriod, totalColumn} from '../utils/shown-period';
 import {flowLinks, spendingDays} from '../utils/spending-days';
@@ -57,12 +60,20 @@ export function SpendingReading({
   const reading = pace && spendingDays(pace, compares);
   const rooms = unscoped ? [...room, unscoped] : room;
   const currency = pace?.baseCurrency ?? null;
+  const ofWholePeriod = reading && comingDays(reading).pop()?.compared;
+  const byTheEnd =
+    against.value === 'usual' && ofWholePeriod != null
+      ? unlessHidden(
+          `${formatWholeMoney(ofWholePeriod / 100, currency)} by ${dayLabel(frame.period.end)}`,
+          undefined,
+        )
+      : undefined;
   return (
     <PeriodReading
       view='spending'
       drawsCompared
       reading={reading}
-      roomFor={unscoped && spendingDays(unscoped, compares).days}
+      roomFor={unscoped && spendingDays(unscoped, compares)}
       currency={currency}
       pageStep={7}
       linksOf={({date}) => flowLinks(['SPENDING'], pace!, date, chosen)}
@@ -71,6 +82,9 @@ export function SpendingReading({
         figure: (day) => `Spending up to and including ${day}`,
         spoken: (amount) => `${amount} spent`,
         compared: against.name,
+        comparedEnd: byTheEnd
+          ? {shown: byTheEnd, spoken: `Usual for the whole period: ${byTheEnd}`}
+          : undefined,
         nothing: (day) => `Nothing spent on ${day}`,
         ...lineRoom,
         table: {
@@ -96,6 +110,7 @@ export function SpendingReading({
               day,
               names,
               against,
+              isRunning: Boolean(frame.period.isRunning),
             }}
             currency={currency ?? frame.fallbackCurrency}
           />,

@@ -4,6 +4,7 @@ import {cn} from '@/utils/cn';
 import {onlyItem} from '@/utils/only-item';
 
 import {ChartPin} from './chart-pin';
+import {type Box, endLabelBox, isClearOf} from './end-label';
 import {GridLines, MissingPattern, PlotFrame} from './plot-frame';
 import {type LabelledPoint, PointLabels} from './point-labels';
 import {ReadingArea, type ReadingAreaProps} from './reading-area';
@@ -12,7 +13,7 @@ import {
   PLOT_WIDTH,
   type Point,
   type ZeroLine,
-  highestBetween,
+  heightsBetween,
   placeScale,
   runsOf,
   shareFromLeft,
@@ -27,7 +28,10 @@ export type LinePoint = LabelledPoint & {
   place?: number;
   isCarried?: boolean;
   isBlank?: boolean;
+  isAhead?: boolean;
 };
+
+export type ComparedEnd = {shown: string; spoken: string};
 
 type LineChartProps = ReadingAreaProps & {
   points: LinePoint[];
@@ -37,6 +41,7 @@ type LineChartProps = ReadingAreaProps & {
   zero?: ZeroLine;
   running?: boolean;
   pageStep?: number;
+  comparedEnd?: ComparedEnd;
 };
 
 const valuesOf = (points: LinePoint[]) =>
@@ -59,15 +64,22 @@ export function LineChart({
   zero = 'always',
   running = false,
   pageStep,
+  comparedEnd,
   ...reading
 }: LineChartProps) {
   const ids = useId();
   const {ticks, base, y} = valueScale(valuesOf(points), {zero});
   const count = points.length;
-  const {x, indexAt} = placeScale(points.map(({place}, index) => place ?? index));
+  const readable = points.filter(({isAhead}) => !isAhead).length;
+  const {x, indexAt} = placeScale(
+    points.map(({place}, index) => place ?? index),
+    readable,
+  );
   const known = runsOf(points, isKnown);
   const unknown =
-    count === 0 ? [{from: 0, to: 0}] : runsOf(points, (point) => !isKnown(point) && !point.isBlank);
+    count === 0
+      ? [{from: 0, to: 0}]
+      : runsOf(points, (point) => !isKnown(point) && !point.isBlank && !point.isAhead);
   const comparedRuns = runsOf(points, ({compared}) => compared != null);
   const pointsOf = (run: {from: number; to: number}, value: (point: LinePoint) => number) =>
     points
@@ -234,9 +246,10 @@ export function LineChart({
       ) : (
         <ReadingArea
           endsBeforeLayer
-          count={count}
+          count={readable}
           pageStep={pageStep}
           indexAt={indexAt}
+          description={comparedEnd?.spoken}
           {...reading}
         >
           {plot}
@@ -247,11 +260,12 @@ export function LineChart({
             x={x}
             y={y}
             base={base}
+            rest={newest}
+            ticks={ticks}
+            comparedEnd={comparedEnd?.shown}
             unfinished={marked === unfinished?.index}
-            lines={[
-              ...known.map((run) => pointsOf(run, ({value}) => value!)),
-              ...comparedRuns.map((run) => pointsOf(run, ({compared}) => compared!)),
-            ]}
+            lines={known.map((run) => pointsOf(run, ({value}) => value!))}
+            comparedLines={comparedRuns.map((run) => pointsOf(run, ({compared}) => compared!))}
           />
         </ReadingArea>
       )}
@@ -260,57 +274,146 @@ export function LineChart({
 }
 
 const PIN_CLEAR = 4;
+const DOT_REACH = 8;
 
-function usePinSpan(left: string, label: string) {
+type Measured = {
+  plot: {width: number; height: number};
+  pin: {width: number; height: number; edge: number; lift: number};
+  end: {width: number; height: number} | undefined;
+};
+
+const sizeOf = ({offsetWidth: width, offsetHeight: height}: HTMLElement) => ({width, height});
+
+function useMarkerSizes(key: string) {
   const pin = useRef<HTMLSpanElement>(null);
-  const [span, setSpan] = useState<readonly [number, number]>();
+  const end = useRef<HTMLSpanElement>(null);
+  const [sizes, setSizes] = useState<Measured>();
   useLayoutEffect(() => {
     const {current} = pin;
     const plot = current?.offsetParent;
     if (!current || !plot) return;
-    const measure = () => {
-      const half = current.offsetWidth / 2 + PIN_CLEAR;
-      const inPlot = (place: number) => (PLOT_WIDTH * place) / plot.clientWidth;
-      setSpan([inPlot(current.offsetLeft - half), inPlot(current.offsetLeft + half)]);
-    };
+    const style = getComputedStyle(current);
+    const lengthOf = (name: string) => parseFloat(style.getPropertyValue(name));
+    const measure = () =>
+      setSizes({
+        plot: {width: plot.clientWidth, height: plot.clientHeight},
+        pin: {
+          ...sizeOf(current),
+          edge: lengthOf('--spacing-pin-edge'),
+          lift: lengthOf('--spacing-pin-lift'),
+        },
+        end: end.current ? sizeOf(end.current) : undefined,
+      });
     const observer = new ResizeObserver(measure);
     observer.observe(plot);
+    if (end.current) observer.observe(end.current);
     measure();
     return () => observer.disconnect();
-  }, [left, label]);
-  return {pin, span};
+  }, [key]);
+  return {pin, end, sizes};
 }
 
 function Marker({
   points,
   at,
+  rest,
   x,
   y,
   base,
+  ticks,
   unfinished,
   lines,
+  comparedLines,
+  comparedEnd,
 }: {
   points: LinePoint[];
   at: number;
+  rest: number;
   x: (index: number) => number;
   y: (cents: number) => number;
   base: number;
+  ticks: readonly number[];
   unfinished: boolean;
   lines: Point[][];
+  comparedLines: Point[][];
+  comparedEnd: string | undefined;
 }) {
   const point: LinePoint | undefined = points[at];
-  const left = shareFromLeft(x(at));
   const label = point?.label ?? '';
-  const {pin, span} = usePinSpan(left, label);
+  const {pin, end, sizes} = useMarkerSizes(`${x(at)} ${label} ${comparedEnd}`);
   if (!point) return null;
+  const left = shareFromLeft(x(at));
   const top = shareFromTop(y(point.value ?? base));
-  const line = span && Math.min(...lines.map((drawn) => highestBetween(drawn, span, x, y)));
+
+  const placesOn = ({plot, pin}: Measured) => {
+    const across = (place: number) => (place * plot.width) / PLOT_WIDTH;
+    const down = (height: number) => (height * plot.height) / PLOT_HEIGHT;
+    const heightsIn = (all: Point[][]) => (from: number, to: number) => {
+      const span = [(from * PLOT_WIDTH) / plot.width, (to * PLOT_WIDTH) / plot.width] as const;
+      return all.map((drawn) => heightsBetween(drawn, span, x, y).map(down));
+    };
+    const heightsOver = heightsIn([...lines, ...comparedLines]);
+    const othersOver = heightsIn(lines);
+    const comparedOver = (from: number, to: number) => heightsIn(comparedLines)(from, to).flat();
+    const markerAt = (index: number) => {
+      const middle = across(x(index));
+      const center = Math.max(pin.edge, Math.min(middle, plot.width - pin.edge));
+      const half = pin.width / 2;
+      const line = Math.min(
+        ...heightsOver(center - half - PIN_CLEAR, center + half + PIN_CLEAR).flat(),
+      );
+      const dot = down(y(points[index]?.value ?? base));
+      const bottom = Math.min(dot, line + pin.lift - PIN_CLEAR) - pin.lift;
+      const boxes: Box[] = [
+        {left: center - half, right: center + half, top: bottom - pin.height, bottom},
+        {
+          left: middle - DOT_REACH,
+          right: middle + DOT_REACH,
+          top: dot - DOT_REACH,
+          bottom: dot + DOT_REACH,
+        },
+        {left: middle, right: middle, top: dot, bottom: plot.height},
+      ];
+      return {line, boxes};
+    };
+    return {down, othersOver, comparedOver, markerAt};
+  };
+
+  const places = sizes && placesOn(sizes);
+  const marker = places?.markerAt(at);
   const aboveLine =
-    line !== undefined && Number.isFinite(line)
-      ? `min(${top}, ${shareFromTop(line)} + var(--spacing-pin-lift) - ${PIN_CLEAR}px)`
+    marker && Number.isFinite(marker.line)
+      ? `min(${top}, ${marker.line}px + var(--spacing-pin-lift) - ${PIN_CLEAR}px)`
       : top;
+  const lastCompared = points[points.length - 1]?.compared;
+  const endBox =
+    places && sizes?.end && lastCompared != null
+      ? endLabelBox({
+          plot: sizes.plot,
+          label: sizes.end,
+          end: places.down(y(lastCompared)),
+          ticks: ticks.map((tick) => places.down(y(tick))),
+          comparedOver: places.comparedOver,
+          othersOver: places.othersOver,
+          marker: places.markerAt(rest).boxes,
+        })
+      : undefined;
+  const isEndClear = endBox && marker && isClearOf(endBox, marker.boxes);
   return (
     <div aria-hidden className='pointer-events-none'>
+      {comparedEnd && (
+        <span
+          ref={end}
+          data-chart-compared-end=''
+          className={cn(
+            'absolute text-tick whitespace-nowrap text-ink-quiet tabular-nums',
+            !isEndClear && 'invisible',
+          )}
+          style={endBox ? {left: endBox.left, top: endBox.top} : {right: 0}}
+        >
+          {comparedEnd}
+        </span>
+      )}
       <span
         data-chart-guide=''
         className='absolute bottom-[2%] border-l border-dashed border-action'

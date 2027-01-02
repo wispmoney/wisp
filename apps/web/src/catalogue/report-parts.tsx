@@ -4,7 +4,7 @@ import {type ComponentProps, useState} from 'react';
 
 import {LoadingBars} from '@/components/charts/bars-frame';
 import {ChartStage} from '@/components/charts/chart-stage';
-import {LineChart, type LinePoint} from '@/components/charts/line-chart';
+import {type ComparedEnd, LineChart, type LinePoint} from '@/components/charts/line-chart';
 import type {Known, PeriodBar} from '@/components/charts/period-bar';
 import {PeriodBars} from '@/components/charts/period-bars';
 import {Button} from '@/components/core/button';
@@ -57,6 +57,17 @@ const wave = (count: number, middle: number, swing: number) =>
     Math.round(middle + swing * Math.sin(index / 3) + (swing / 4) * Math.cos(index * 1.7)),
   );
 
+const byTheEnd = (shown: string): ComparedEnd => ({
+  shown,
+  spoken: `Usual for the whole period: ${shown}`,
+});
+
+const withRoom = (values: readonly number[], compared: (index: number) => number | null) =>
+  daysOf(
+    Array.from({length: 31}, (_, index) => values[index] ?? null),
+    compared,
+  ).map((point, index) => ({...point, isAhead: index >= values.length}));
+
 const LAST_COVERED = 20;
 
 function carriedOn(points: LinePoint[]) {
@@ -74,6 +85,7 @@ const LINES: {
   at?: number;
   zero?: 'when-near';
   running?: boolean;
+  comparedEnd?: ComparedEnd;
 }[] = [
   {
     state: 'Missing days, not compared',
@@ -111,6 +123,28 @@ const LINES: {
     running: true,
   },
   {
+    state: 'The first day of a month, compared to its end',
+    points: withRoom([95_000], (index) => 96_000 + index * 5_000),
+    comparedEnd: byTheEnd('€2,460 by 31 Oct'),
+  },
+  {
+    state: 'Early in a month, compared to its end',
+    points: withRoom(SPENT.slice(0, 6), (index) => 96_000 + index * 5_000),
+    comparedEnd: byTheEnd('€2,460 by 31 Oct'),
+  },
+  {
+    state: 'Early in a month, not compared',
+    points: withRoom(SPENT.slice(0, 6), () => null),
+  },
+  {
+    state: 'Late in a month, with the longest amount',
+    points: withRoom(
+      wave(24, 900_000_000, 90_000_000),
+      (index) => 300_000_000 + index * 23_000_000,
+    ),
+    comparedEnd: byTheEnd('€9,900,000 by 31 Oct'),
+  },
+  {
     state: 'A year of days',
     points: daysOf(wave(366, 620_000, 210_000)),
     zero: 'when-near',
@@ -120,13 +154,14 @@ const LINES: {
 
 function LineSpecimen({
   points,
-  at: rest = points.length - 1,
+  at: rest = points.filter(({isAhead}) => !isAhead).length - 1,
   ...props
 }: {
   points: LinePoint[];
   at?: number;
   zero?: 'when-near';
   running?: boolean;
+  comparedEnd?: ComparedEnd;
 }) {
   const [read, setRead] = useState<number | null>(null);
   const [pointed, setPointed] = useState<number | null>(null);

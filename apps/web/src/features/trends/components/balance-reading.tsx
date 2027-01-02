@@ -107,7 +107,7 @@ export function BalanceReading(figures: ReadingProps) {
     const comparison = comparisonOn(day);
     return comparison.is === 'known' ? comparison.cents : null;
   };
-  const days = known && balanceDays(known, period, {comparedOn, today});
+  const days = known && balanceDays(known, period, {comparedOn, ...figures.calendar});
   const lacksEveryRate =
     days?.counted?.lacksRate === true && days.days.every(({through}) => through === null);
   const lacksBalance = known !== undefined && !known.hasBalance;

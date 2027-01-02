@@ -58,7 +58,7 @@ export function flowDays(
   pace: ScopedSpendingPace,
   {flow, against, earlier, usual, today}: Amounts,
 ): FlowDays {
-  const {days, counted, comparison} = spendingDays(pace, {against, today});
+  const {days, axis, counted, comparison} = spendingDays(pace, {against, today});
   const amounts = amountsByDay(pace, flow);
   const isEmpty = daysWithout(pace, FLOWS[flow]);
   const through = addedUp(amounts);
@@ -87,6 +87,7 @@ export function flowDays(
   const other = against === 'usual' ? usual : earlier && inAndOutOf(earlier);
   return {
     days: read,
+    axis: axis?.map(({date}) => ({date, compared: null})),
     counted: counted && (read[counted.day - 1] ?? null),
     comparison,
     comparedWhole: other ? wholeOf(flow, other) : undefined,

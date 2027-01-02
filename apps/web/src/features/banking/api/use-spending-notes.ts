@@ -68,9 +68,10 @@ const mayHaveNotes = ({coverage, all}: Pick<SpendingSet, 'coverage' | 'all'>) =>
     (notes) => missingDataOf(notes) !== undefined,
   );
 
-const isDueWithRound = ({state}: Query) =>
+const isDueWithRound = ({state, observers}: Query) =>
+  observers.some(({options}) => options.refetchInterval) &&
   Date.now() - Math.max(state.dataUpdatedAt, state.errorUpdatedAt) >=
-  HOME_REFRESH_INTERVAL_MS - TOGETHER_FOR_MS;
+    HOME_REFRESH_INTERVAL_MS - TOGETHER_FOR_MS;
 
 function readRest(queryClient: QueryClient) {
   for (const queryKey of [dashboardQueryKeys.spendingPaceRoot, dashboardQueryKeys.coverageRoot])
