@@ -3,6 +3,7 @@ import {ArrowLeft, Ellipsis, Repeat, SlidersHorizontal} from 'lucide-react';
 import type {ReactNode} from 'react';
 
 import {Button} from '@/components/core/button';
+import {DemoStripFrame} from '@/components/core/demo-strip-look';
 import {FIELD_LOOK} from '@/components/core/field';
 import {Figure} from '@/components/core/figure';
 import {FormMessage} from '@/components/core/form-message';
@@ -18,6 +19,7 @@ import {SectionHeading} from '@/components/core/section-heading';
 import {type StepRibbon, stepColumns} from '@/components/core/step-look';
 import {RibbonPlace, STEP_TITLE, StepSheet} from '@/components/core/step-page';
 import {Tabs} from '@/components/core/tabs';
+import {BAR_BUTTON, BAR_LINK} from '@/components/core/text-look';
 import {QUIET_LOOK, TEXT_ROOM} from '@/components/core/text-look';
 import {TitleLine} from '@/components/core/title-line';
 import {TotalBone} from '@/components/core/total';
@@ -410,13 +412,22 @@ const settingsPage = (isSection: boolean): OpeningPage => ({
   ),
 });
 
+export const demoStrip = (
+  <DemoStripFrame data-demo-strip='window'>
+    <span className={BAR_LINK}>Sign up free</span>
+    <span className={BAR_BUTTON}>Leave demo</span>
+  </DemoStripFrame>
+);
+
 function stepPage({
+  above,
   top,
   title,
   ribbon = 'room',
   isRibbonTall,
   children,
 }: {
+  above?: ReactNode;
   top: ReactNode;
   title: string;
   ribbon?: StepRibbon;
@@ -424,7 +435,7 @@ function stepPage({
   children?: ReactNode;
 }) {
   return (
-    <StepSheet top={top}>
+    <StepSheet above={above} top={top}>
       <div className={stepColumns(ribbon)}>
         <div className='step-lead'>
           <RibbonPlace ribbon={ribbon} isTall={isRibbonTall} />
@@ -507,7 +518,13 @@ export const PAGES_OUTSIDE: Record<Outside, ReactNode> = {
   signup: accessPage('Create your account'),
   reset: stepPage({top: accessTop, title: 'Reset your password'}),
   link: stepPage({top: accessTop, title: 'Check your email'}),
-  addData: stepPage({top: <WordBone words='Home' />, title: 'Add data', ribbon: 'sweep'}),
+  demo: stepPage({top: accessTop, title: 'Try the demo'}),
+  addData: stepPage({
+    above: demoStrip,
+    top: <WordBone words='Home' />,
+    title: 'Add data',
+    ribbon: 'sweep',
+  }),
   setup: stepPage({
     top: (
       <>
@@ -519,6 +536,10 @@ export const PAGES_OUTSIDE: Record<Outside, ReactNode> = {
     ribbon: 'sweep',
     isRibbonTall: true,
   }),
-  step: stepPage({top: <WordBone words='Accounts' />, title: 'Add your data'}),
+  step: stepPage({
+    above: demoStrip,
+    top: <WordBone words='Accounts' />,
+    title: 'Add your data',
+  }),
   document: documentPage,
 };

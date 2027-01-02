@@ -13,7 +13,12 @@ import {
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {PageFileDrop} from '@/features/file-import/components/page-file-drop';
 import type {ImportStep} from '@/features/file-import/utils/import-step';
-import {isInSetup, useBankSync, useCurrentAccount} from '@/hooks/use-current-account';
+import {
+  isInSetup,
+  useBankSync,
+  useCurrentAccount,
+  useLockedInDemo,
+} from '@/hooks/use-current-account';
 import {useKnownSize} from '@/hooks/use-known-size';
 import {type Opener, useReturnFocus} from '@/hooks/use-return-focus';
 import {takeConnectingBank} from '@/utils/connecting-bank';
@@ -132,5 +137,6 @@ export function AddDataProvider({children}: {children: ReactNode}) {
 
 export function AddDataDrop() {
   const {importOn, dropEnabled, importDropped} = useAddData();
-  return <PageFileDrop enabled={importOn && dropEnabled} onFiles={importDropped} />;
+  const isLocked = useLockedInDemo('POST /bank-imports');
+  return <PageFileDrop enabled={importOn && dropEnabled && !isLocked} onFiles={importDropped} />;
 }

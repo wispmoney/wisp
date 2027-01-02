@@ -53,6 +53,7 @@ export function useUpdateOperatorSettings() {
   const queryClient = useQueryClient();
   return useMutation({
     scope: {id: 'operator-settings'},
+    meta: {savesChange: true},
     mutationFn: (update: OperatorControlSettingsUpdate) =>
       api.patch<OperatorControlSettings>('/operator/settings', update),
     onSuccess: async (settings) => {

@@ -11,6 +11,7 @@ import {WaitingEmailRow} from './email-change/waiting-email-row';
 import {SessionList} from './session/session-list';
 import {useOpenSettingsForm} from './use-settings-form';
 
+const NONE = 'None';
 const TWO_FACTOR = 'Two-factor authentication';
 
 export function LoginSettings() {
@@ -23,23 +24,23 @@ export function LoginSettings() {
 
   if (!currentAccount) return null;
 
-  const {email, passwordChangedAt} = currentAccount;
+  const {email, passwordChangedAt, isDemo} = currentAccount;
   const waiting = pendingEmail.data?.email === email ? null : pendingEmail.data;
   const isFirstCheck = !pendingEmail.isFetched && pendingEmail.isFetching;
-  const passwordState = passwordChangedAt ? (
-    `Last changed ${format(parseISO(passwordChangedAt), 'd MMM yyyy')}`
-  ) : (
-    <span aria-hidden>••••••••</span>
-  );
+  const passwordState = () => {
+    if (isDemo) return NONE;
+    if (!passwordChangedAt) return <span aria-hidden>••••••••</span>;
+    return `Last changed ${format(parseISO(passwordChangedAt), 'd MMM yyyy')}`;
+  };
   return (
     <div className='flex flex-col gap-8'>
       <div ref={rows}>
         <PropertyGroup>
-          {email && (
+          {(email || isDemo) && (
             <PropertyRow
               data-setting='email'
               label='Email'
-              value={<EmailAddress>{email}</EmailAddress>}
+              value={email ? <EmailAddress>{email}</EmailAddress> : NONE}
               onClick={({currentTarget}) => {
                 setCancelled(false);
                 openForm({form: 'change-email'}, currentTarget);
@@ -57,7 +58,7 @@ export function LoginSettings() {
           )}
           {isFirstCheck ? (
             <>
-              <SteadyPropertyRow loading label='Password' longest={passwordState} />
+              <SteadyPropertyRow loading label='Password' longest={passwordState()} />
               <SteadyPropertyRow loading label={TWO_FACTOR} longest='Off' />
             </>
           ) : (
@@ -65,7 +66,7 @@ export function LoginSettings() {
               <PropertyRow
                 data-setting='password'
                 label='Password'
-                value={passwordState}
+                value={passwordState()}
                 onClick={({currentTarget}) => openForm({form: 'change-password'}, currentTarget)}
               />
               <PropertyRow

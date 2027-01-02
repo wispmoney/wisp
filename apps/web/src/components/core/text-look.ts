@@ -23,6 +23,18 @@ export const TEXT_STATES =
 
 export const TEXT_VARIANT = cn(TEXT_LOOK, TEXT_STATES);
 
+const BAR_LOOK =
+  'focus-inside -mx-1.5 rounded-focus px-1.5 py-1.5 text-[length:inherit] leading-[inherit] [--press-opacity:var(--press-opacity-readable)]';
+export const BAR_LINK = cn(
+  BAR_LOOK,
+  'hit-words [font-weight:var(--text-link--font-weight)] text-action underline decoration-action/25 underline-offset-3 hover:decoration-action',
+);
+export const BAR_BUTTON = cn(
+  BAR_LOOK,
+  '[font-weight:inherit] tracking-[inherit] text-ink-soft underline-offset-3 [&_svg]:size-4',
+  TEXT_STATES,
+);
+
 export const TEXT_ROOM = 'min-h-link';
 
 export const IN_SENTENCE =

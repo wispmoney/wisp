@@ -86,6 +86,8 @@ const PAGES: [name: string, open: Open, controlsBesideAt?: number[]][] = [
     [],
   ],
   ["This link doesn't work", (page) => page.goto('/reminder-off')],
+  ['Try the demo', (page) => page.goto('/demo')],
+  ['Your demo has ended', (page) => page.goto('/demo?ended=true')],
 ];
 const PAGES_WITH_ADDRESS: [where: string, name: string, open: (page: Page) => Promise<unknown>][] =
   [

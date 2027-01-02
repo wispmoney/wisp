@@ -36,5 +36,6 @@ test('Add data has its own frame, during first setup too, and a link from an ema
   expect(kindOf('/add-data', {isInSetup: true})).toBe('setup');
   expect(kindOf('/reset-password', {hasSavedAccount: false, hasSearch: true})).toBe('reset');
   expect(kindOf('/verify-email', {hasSearch: true})).toBe('link');
+  expect(kindOf('/demo')).toBe('demo');
   expect(kindOf('/add-data', {hasSearch: true})).toBe('step');
 });

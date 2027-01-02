@@ -19,7 +19,7 @@ export const Route = createFileRoute('/verify-email-change')({
       throw redirect({to: '/'});
     }
 
-    if (!context.isAuthenticated) {
+    if (!context.isAuthenticated || context.isDemo) {
       notice('Log in to finish changing your email.', {id: 'email-change-login-required'});
       throw redirect({to: '/login', search: {redirect: location.href}});
     }

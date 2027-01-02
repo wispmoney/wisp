@@ -1,4 +1,4 @@
-import {IMPORT_REMINDER_FIRST_DAY, type ImportReminder} from '@wisp/contracts';
+import {DEMO_ERROR_MESSAGES, IMPORT_REMINDER_FIRST_DAY, type ImportReminder} from '@wisp/contracts';
 import {useRef, useState} from 'react';
 
 import {Button} from '@/components/core/button';
@@ -8,6 +8,7 @@ import {KeepsRoom} from '@/components/core/keeps-room';
 import {Switch} from '@/components/core/switch';
 import {useUpdateImportReminders} from '@/features/banking/api/import-reminders';
 import {ReminderDay} from '@/features/banking/components/reminder-day';
+import {useLockedInDemo} from '@/hooks/use-current-account';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {cn} from '@/utils/cn';
@@ -55,6 +56,7 @@ export function MonthlyReminder({
   if (!isSettled && !isUnread) setSettled(true);
   const known = isSettled ? reminders.data : undefined;
   const loadFailure = useHeldFailure({...reminders, data: known});
+  const isLocked = useLockedInDemo('PUT /import-reminders/:bankAccountId');
   const update = useUpdateImportReminders();
   const failure = useFailureInPlace(SAVE_FAILED);
   const [asked, setAsked] = useState<Asked>();
@@ -99,6 +101,7 @@ export function MonthlyReminder({
           lineRoom={OFF}
           checked={on}
           saving={update.isPending}
+          whyOff={isLocked ? DEMO_ERROR_MESSAGES.needs_real_account : undefined}
           failure={failure.inPlace}
           holdsFailureRoom
           onCheckedChange={(checked) => {
@@ -120,7 +123,7 @@ export function MonthlyReminder({
         />
       )}
       <div className='flex items-center justify-between gap-4'>
-        <div className={cn('min-w-0', !on && 'invisible')}>
+        <div className={cn('min-w-0', (!on || isLocked) && 'invisible')}>
           <ReminderDay
             ref={dayField}
             day={shownDay}

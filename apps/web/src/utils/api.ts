@@ -33,6 +33,7 @@ export const isReportedElsewhere = (error: unknown) =>
   wasToasted(error) || isAuthError(error) || error instanceof SessionChangedError;
 
 export function reportSessionExpired() {
+  if (inDemo) return;
   const {title, description} = AUTH_ERROR_COPY.session_expired;
   notice.failure(title, {description, id: 'session-expired', outlivesSession: true});
 }
@@ -113,11 +114,13 @@ onlineManager.subscribe((isOnline) => {
 let sessionEpoch = 0;
 let sessionController = new AbortController();
 let signedOut = false;
+let inDemo = false;
 
 export const isSignedOut = () => signedOut;
 
-export const markSignedIn = () => {
+export const markSignedIn = ({isDemo}: {isDemo: boolean}) => {
   signedOut = false;
+  inDemo = isDemo;
 };
 
 export const getSessionSignal = () => sessionController.signal;

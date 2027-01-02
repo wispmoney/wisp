@@ -209,6 +209,10 @@
   --text-message-bar--line-height: var(--text-message--line-height);
   --text-message-bar--letter-spacing: var(--text-message--letter-spacing);
   --text-message-bar--font-weight: var(--text-message--font-weight);
+  --text-message-off: min(var(--text-message), 4vw);
+  --text-message-off--line-height: 1.1;
+  --text-message-off--letter-spacing: var(--text-message--letter-spacing);
+  --text-message-off--font-weight: var(--text-message--font-weight);
   --text-message-strip: min(var(--text-message), (100cqi - 20px) / 18.5);
   --text-message-strip--line-height: var(--text-message--line-height);
   --text-message-strip--letter-spacing: var(--text-message--letter-spacing);
@@ -518,9 +522,9 @@
   --spacing-popover-max: 560px;
   --spacing-dialog: 400px;
   --spacing-tall-dialog: 460px;
-  --spacing-tall-dialog-height: min(730px, 100dvh - 32px);
+  --spacing-tall-dialog-height: min(730px, var(--spacing-window) - 32px);
   --spacing-roomy-dialog: min(31.5rem, var(--spacing-tall-dialog-height));
-  --spacing-search-top: 64px;
+  --spacing-search-top: calc(64px + var(--spacing-demo-strip));
   --spacing-search-height: min(730px, 100dvh - var(--spacing-search-top) - 16px);
   --spacing-figure-line: var(--text-figure);
   --spacing-key: 20px;
@@ -600,7 +604,15 @@
   --spacing-side: 338px;
   --spacing-figure: 14.5rem;
   --spacing-pair: 7cqi;
-  --spacing-below-chrome: calc(100dvh - var(--spacing-chrome));
+  --spacing-demo-line: var(--spacing-touch);
+  --spacing-demo-strip: 0px;
+  --spacing-window: calc(100dvh - var(--spacing-demo-strip));
+  --spacing-below-chrome: calc(var(--spacing-window) - var(--spacing-chrome));
+  --spacing-above-sheet: max(
+    env(safe-area-inset-top),
+    var(--spacing) * 3,
+    var(--spacing-demo-strip)
+  );
   --spacing-side-height: calc(var(--spacing-below-chrome) - 2 * var(--spacing-page-top));
   --spacing-side-lead: 1.25rem;
   --spacing-page: 680px;
@@ -972,6 +984,7 @@
 
       --spacing-page: 1536px;
       --spacing-chrome: calc(var(--spacing-mast) + var(--spacing-hairline));
+      --spacing-demo-line: 2.25rem;
       --icon-stroke-current: 2.2;
 
       --focus-width: 2px;
@@ -982,6 +995,7 @@
   }
   @media (width >= 1000px) and (pointer: coarse) {
     :root {
+      --spacing-demo-line: var(--spacing-touch);
       --spacing-option: var(--spacing-touch);
       --inset-option: 3px calc(var(--spacing-past-option) * -1);
       --spacing-field: var(--spacing-touch);
@@ -1021,6 +1035,9 @@
         --spacing-notice-lift: var(--spacing-dock-gap);
       }
     }
+  }
+  :root:has([data-demo-strip='window']) {
+    --spacing-demo-strip: var(--spacing-demo-line);
   }
   :root[data-dockless] {
     @media (width < 1000px) {

@@ -93,7 +93,9 @@ export function VerifyEmailPage({search, asksOtherTab}: VerifyEmailPageProps) {
           {email && (
             <p>
               Enter the 6-digit code from the email to{' '}
-              <Address data-testid='verify-email-address'>{email}</Address>.
+              <Address end='.' data-testid='verify-email-address'>
+                {email}
+              </Address>
             </p>
           )}
           <p>You can also open the link in the email.</p>

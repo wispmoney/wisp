@@ -1,4 +1,4 @@
-import {IMPORT_REMINDER_FIRST_DAY, type ImportReminder} from '@wisp/contracts';
+import {DEMO_ERROR_MESSAGES, IMPORT_REMINDER_FIRST_DAY, type ImportReminder} from '@wisp/contracts';
 import {differenceInCalendarDays, parseISO} from 'date-fns';
 import type {ReactNode} from 'react';
 
@@ -20,6 +20,7 @@ import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-
 import {BankMark} from '@/features/banking/components/bank-mark';
 import {ReminderDay} from '@/features/banking/components/reminder-day';
 import {useIsOnline} from '@/hooks/use-connection';
+import {useLockedInDemo} from '@/hooks/use-current-account';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {type Failure, useHeldFailure} from '@/hooks/use-held-failure';
 import {useKnownSize} from '@/hooks/use-known-size';
@@ -128,6 +129,7 @@ function ReminderGroup({
   refreshFailure: Failure | undefined;
 }) {
   const online = useIsOnline();
+  const isLocked = useLockedInDemo('PUT /import-reminders/:bankAccountId');
   const update = useUpdateImportReminders();
   const asked = useReminderSave();
   const dayFailure = useFailureInPlace(SAVE_FAILED);
@@ -138,6 +140,11 @@ function ReminderGroup({
   );
   const day = on[0]?.day ?? IMPORT_REMINDER_FIRST_DAY;
   const sameDay = on.every((reminder) => reminder.day === day);
+
+  const detail = () => {
+    if (isLocked) return DEMO_ERROR_MESSAGES.needs_real_account;
+    return online ? DETAIL : OFFLINE;
+  };
 
   const save = async (next: ReminderSave, report: (error: unknown) => void) => {
     try {
@@ -152,7 +159,7 @@ function ReminderGroup({
       detail={
         <FailingLine failure={online ? dayFailure.inPlace : withoutText(dayFailure.inPlace)}>
           <HoldRoom as='text' room={[DETAIL, OFFLINE]}>
-            {online ? DETAIL : OFFLINE}
+            {detail()}
           </HoldRoom>
         </FailingLine>
       }
@@ -161,7 +168,11 @@ function ReminderGroup({
           day={sameDay ? day : null}
           saving={asked?.isNewDay === true}
           locked={
-            on.length === 0 || awaitsList || !online || (asked !== undefined && !asked.isNewDay)
+            isLocked ||
+            on.length === 0 ||
+            awaitsList ||
+            !online ||
+            (asked !== undefined && !asked.isNewDay)
           }
           onChange={(next) =>
             void save(
@@ -187,7 +198,7 @@ function ReminderGroup({
             name={accountName(account)}
             mark={<BankMark name={account.bankName} artwork={artwork(account.bankName)} />}
             saving={isOwn}
-            locked={!online || (asked !== undefined && !isOwn)}
+            locked={isLocked || !online || (asked !== undefined && !isOwn)}
             onChange={(checked, report) =>
               void save({bankAccountIds: [bankAccountId], day: checked ? day : null}, report)
             }

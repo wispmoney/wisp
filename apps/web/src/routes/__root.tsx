@@ -6,6 +6,7 @@ import {
   createRootRouteWithContext,
   redirect,
   useMatch,
+  useMatches,
 } from '@tanstack/react-router';
 import {TanStackRouterDevtools} from '@tanstack/router-devtools';
 import {Suspense} from 'react';
@@ -32,6 +33,7 @@ import {appHead} from '@/utils/page-title';
 export const Route = createRootRouteWithContext<{
   isAuthenticated: boolean;
   isEmailVerified: boolean;
+  isDemo: boolean;
   shownLocation: () => ParsedLocation | undefined;
 }>()({
   component: Root,
@@ -53,6 +55,14 @@ export const Route = createRootRouteWithContext<{
   },
 });
 
+const OUTSIDE_APP: ReadonlySet<string> = new Set([
+  '/demo',
+  '/login',
+  '/reset-password',
+  '/signup',
+  '/verify-email',
+]);
+
 function EarlyReads() {
   usePrefetchQuery({...reportingCurrencyQueryOptions, meta: {background: true}});
   return null;
@@ -61,9 +71,11 @@ function EarlyReads() {
 function Root() {
   const {isAuthenticated, isEmailVerified} = Route.useRouteContext();
   const isAddingData = useMatch({from: '/add-data', shouldThrow: false}) !== undefined;
-  const isConfirmingEmail = useMatch({from: '/verify-email', shouldThrow: false}) !== undefined;
+  const isOutsideApp = useMatches({
+    select: (matches) => matches.some(({routeId}) => OUTSIDE_APP.has(routeId)),
+  });
 
-  const isInApp = isAuthenticated && isEmailVerified && !isConfirmingEmail;
+  const isInApp = isAuthenticated && isEmailVerified && !isOutsideApp;
   const pageStep = usePageStep(isInApp);
 
   if (!isInApp) {

@@ -10,11 +10,12 @@ import {NavItemContent} from '../nav-item';
 import {NAV_ITEMS} from '../nav-items';
 import {NAV, NAV_ITEM} from '../nav-look';
 import {BAR, BAR_NAME, BAR_STATE, BAR_TOOLS, MAIN, SHELL, STATE_STRIP} from '../shell-look';
-import {OPENING_PAGES, PAGES_OUTSIDE} from './opening-pages';
+import {OPENING_PAGES, PAGES_OUTSIDE, demoStrip} from './opening-pages';
 import {PhoneHeader, SettingsMark, ToDoMark} from './opening-parts';
 
 const shell = (
   <div className={SHELL}>
+    {demoStrip}
     <div className={BAR}>
       <div className={BAR_NAME}>
         <WordmarkPicture />

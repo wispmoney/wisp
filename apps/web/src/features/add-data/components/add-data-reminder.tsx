@@ -1,11 +1,11 @@
-import {ADD_DATA_REMINDER_DAYS} from '@wisp/contracts';
+import {ADD_DATA_REMINDER_DAYS, DEMO_ERROR_MESSAGES} from '@wisp/contracts';
 import {addDays, isFuture, parseISO} from 'date-fns';
 import type {ReactNode} from 'react';
 
 import {Button} from '@/components/core/button';
 import {FailingLine} from '@/components/core/gives-way';
 import {HoldRoom} from '@/components/core/hold-room';
-import {useCurrentAccount} from '@/hooks/use-current-account';
+import {useCurrentAccount, useLockedInDemo} from '@/hooks/use-current-account';
 import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {cn} from '@/utils/cn';
 
@@ -14,6 +14,7 @@ import {REMINDER} from '../utils/first-setup-copy';
 
 export function AddDataReminder() {
   const {currentAccount} = useCurrentAccount({skipFetch: true});
+  const isLocked = useLockedInDemo('PUT /accounts/me/add-data-reminder');
   const {mutateAsync, isPending} = useAddDataReminder();
   const at = currentAccount?.addDataReminderAt ?? null;
   const failure = useFailureInPlace(at ? REMINDER.undoFailed : REMINDER.askFailed);
@@ -33,12 +34,19 @@ export function AddDataReminder() {
       <HoldRoom room={[<Asked key='asked' at={at ?? inThreeDays()} />]}>
         <Line isApart={at !== null}>
           <span role='status'>{at && REMINDER.asked(at)}</span>
-          <Button variant='text' busy={isPending} onClick={() => void change(!at)}>
+          <Button
+            variant='text'
+            disabled={isLocked}
+            busy={isPending}
+            onClick={() => void change(!at)}
+          >
             {at ? REMINDER.undo : REMINDER.ask}
           </Button>
         </Line>
       </HoldRoom>
-      <FailingLine failure={failure.inPlace}>{null}</FailingLine>
+      <FailingLine failure={failure.inPlace}>
+        {isLocked ? DEMO_ERROR_MESSAGES.needs_real_account : null}
+      </FailingLine>
     </div>
   );
 }

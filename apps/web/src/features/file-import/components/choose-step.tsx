@@ -1,4 +1,4 @@
-import {OTHER_BANK_ID, bankShortName} from '@wisp/contracts';
+import {DEMO_ERROR_COPY, OTHER_BANK_ID, bankShortName} from '@wisp/contracts';
 import {FileCheck} from 'lucide-react';
 import {type ComponentProps, useState} from 'react';
 
@@ -6,6 +6,8 @@ import {Button} from '@/components/core/button';
 import {DropArea} from '@/components/core/drop-area';
 import {StepPanel} from '@/components/core/step-panel';
 import {useWide} from '@/components/core/use-wide';
+import {DemoSignUpButton} from '@/components/shared/demo-sign-up';
+import {useLockedInDemo} from '@/hooks/use-current-account';
 import {countLabel} from '@/utils/count-label';
 import {dotted} from '@/utils/dotted';
 import {onlyItem} from '@/utils/only-item';
@@ -28,6 +30,9 @@ import {SupportedFiles} from './supported-files';
 import {useFileChoice} from './use-file-choice';
 
 const KEPT = 'Wisp saves the transactions, not the file.';
+const KEPT_LINE =
+  'flex max-w-full justify-center text-center font-text text-detail text-balance text-ink-quiet';
+const DEMO_IMPORT = `${DEMO_ERROR_COPY.needs_real_account.title}. Sign\u00a0up\u00a0free and import your own file.`;
 const NAMES_THE_FILES: readonly RefusalCode[] = ['unsupported_format', 'layout_limit_reached'];
 const READ_BY_OTHER_FORMATS: readonly RefusalCode[] = [
   'unsupported_format',
@@ -56,7 +61,37 @@ function titleOf(bankId: PickedBankId) {
   return bankId === OTHER_BANK_ID ? 'Get your file from your bank' : 'Add your file';
 }
 
-export function ChooseStep({
+export function ChooseStep({bankId, onChangeBank, ...step}: ComponentProps<typeof ChooseFile>) {
+  const isLocked = useLockedInDemo('POST /bank-imports');
+  const [hidesFileTypes, setHidesFileTypes] = useState(true);
+  if (!isLocked) return <ChooseFile bankId={bankId} onChangeBank={onChangeBank} {...step} />;
+  const bank = pickedBank(bankId);
+  const fold = {
+    shown: !hidesFileTypes,
+    onShownChange: (shown: boolean) => setHidesFileTypes(!shown),
+  };
+  return (
+    <ImportFrame
+      setupStep={2}
+      title={titleOf(bankId)}
+      art={<ImportBankMark size='way' bank={bank} />}
+      body={
+        <>
+          {bankId ? <ExportSteps bank={bank} fold={fold} /> : <FileHints fold={fold} />}
+          {bankId && onChangeBank && <ChangeBank onClick={onChangeBank} />}
+        </>
+      }
+      foot={
+        <>
+          <div className={KEPT_LINE}>{DEMO_IMPORT}</div>
+          <DemoSignUpButton />
+        </>
+      }
+    />
+  );
+}
+
+function ChooseFile({
   step,
   bankId,
   hidesFileTypes,
@@ -218,13 +253,7 @@ export function ChooseStep({
               ) : (
                 <FileHints fold={fold} />
               )}
-              {bankId && onChangeBank && (
-                <div className='flex border-t border-rule'>
-                  <Button variant='text' locked={isReading} onClick={onChangeBank}>
-                    Change bank
-                  </Button>
-                </div>
-              )}
+              {bankId && onChangeBank && <ChangeBank locked={isReading} onClick={onChangeBank} />}
             </>
           )}
           {!wide && chosenFiles}
@@ -242,9 +271,7 @@ export function ChooseStep({
           />
         ) : (
           <>
-            <div className='flex max-w-full justify-center text-center font-text text-detail text-balance text-ink-quiet'>
-              {kept}
-            </div>
+            <div className={KEPT_LINE}>{kept}</div>
             <Button {...chooseFile}>Choose file</Button>
           </>
         ))
@@ -252,6 +279,14 @@ export function ChooseStep({
     />
   );
 }
+
+const ChangeBank = (action: Pick<ComponentProps<typeof Button>, 'locked' | 'onClick'>) => (
+  <div className='flex border-t border-rule'>
+    <Button variant='text' {...action}>
+      Change bank
+    </Button>
+  </div>
+);
 
 type Read = 'again' | 'other';
 type ReadAction = Pick<ComponentProps<typeof Button>, 'busy' | 'busyLabel' | 'locked' | 'onClick'>;

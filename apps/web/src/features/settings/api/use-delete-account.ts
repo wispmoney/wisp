@@ -13,7 +13,11 @@ const DELETE_ACCOUNT_KEY = ['account', 'delete'];
 export const useDeleteAccount = () => {
   const {onError} = useWritesTo([{queryKey: CURRENT_ACCOUNT_KEY}]);
   const isPending = useIsMutating({mutationKey: DELETE_ACCOUNT_KEY}) > 0;
-  const {mutateAsync: deleteAccount} = useMutation<void, HttpError, AccountDeleteRequest>({
+  const {mutateAsync: deleteAccount} = useMutation<
+    void,
+    HttpError,
+    AccountDeleteRequest | undefined
+  >({
     mutationKey: DELETE_ACCOUNT_KEY,
     mutationFn: async (dto) => {
       await api.delete('/accounts/me', dto, {

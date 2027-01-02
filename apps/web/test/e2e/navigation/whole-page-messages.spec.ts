@@ -137,6 +137,7 @@ const MOVES_ON_ONCE_SIGNED_IN = {
   '/verify-email': '/verify-email?email=user@example.com',
   '/reset-password': '/reset-password',
 };
+const ASKS_FIRST_ONCE_SIGNED_IN = {'/demo': '/demo'};
 const ASKS_TO_LOG_IN = {
   '/': '/',
   '/transactions/': '/transactions',
@@ -170,12 +171,17 @@ const NOT_OPENED: Record<string, string> = {
   '/verify-email-change': "sends the link's code and moves to Settings › Login and security",
 };
 const EITHER_WAY = [...Object.values(OPENS_EITHER_WAY), LONG_ADDRESS];
-const SIGNED_OUT = [...Object.values(MOVES_ON_ONCE_SIGNED_IN), ...EITHER_WAY];
+const SIGNED_OUT = [
+  ...Object.values(MOVES_ON_ONCE_SIGNED_IN),
+  ...Object.values(ASKS_FIRST_ONCE_SIGNED_IN),
+  ...EITHER_WAY,
+];
 const SIGNED_IN = [...Object.values(ASKS_TO_LOG_IN), ...EITHER_WAY];
 
 test('every route is checked for its logo or has a reason not to be', () => {
   const listed = Object.keys({
     ...MOVES_ON_ONCE_SIGNED_IN,
+    ...ASKS_FIRST_ONCE_SIGNED_IN,
     ...ASKS_TO_LOG_IN,
     ...OPENS_EITHER_WAY,
     ...NOT_OPENED,

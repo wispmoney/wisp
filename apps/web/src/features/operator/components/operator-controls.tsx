@@ -1,21 +1,26 @@
 import {
   AUTH_ERROR_MESSAGES,
+  DEMO_LIMIT_MAX,
   type OperatorChanges,
   type OperatorControlSettings,
+  type OperatorControlSettingsUpdate,
   SIGN_UP_DAILY_LIMIT_MAX,
   SUPPORT_BANNER_MAX_LENGTH,
 } from '@wisp/contracts';
-import {type ReactNode, useState} from 'react';
+import {type ComponentProps, type ReactNode, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {TableBones} from '@/components/core/data-table';
 import {TextField} from '@/components/core/field';
 import {FormMessage, type FormMessageContent} from '@/components/core/form-message';
 import {HoldRoom} from '@/components/core/hold-room';
+import {Switch} from '@/components/core/switch';
 import {useIsOnline} from '@/hooks/use-connection';
+import {useFailureInPlace} from '@/hooks/use-failure-report';
 import {emailSchema} from '@/types/validation';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
+import {countLabel} from '@/utils/count-label';
 
 import {useSetNotCounted, useUpdateOperatorSettings} from '../api/use-operator-panels';
 import {ChangeLog} from './change-log';
@@ -29,13 +34,21 @@ import {
   StatsSection,
 } from './stats-section';
 
-const SAVE_FAILED: FormMessageContent = {kind: 'failure', text: "Couldn't save. Try again."};
+const NOT_SAVED = "Couldn't save. Try again.";
+const SAVE_FAILED: FormMessageContent = {kind: 'failure', text: NOT_SAVED};
 const OFFLINE: FormMessageContent = {kind: 'warning', text: 'Offline\u00a0· Connect to save'};
 const answerOf = (text: string): FormMessageContent => ({kind: 'info', text});
 const BANNER = {saved: 'Banner saved.', removed: 'Banner removed.'};
 const LIMIT = {
   saved: (limit: number) => `Limit saved: ${limit} a day.`,
   closed: 'Sign-up is closed.',
+};
+const DEMO = {
+  open: 'Visitors can start a demo.',
+  closed: 'Visitors see the busy page.',
+  limited: (limit: number) => `Limit saved: ${limit} at once.`,
+  about: (alive = 0) =>
+    `${countLabel(alive, 'demo exists', 'demos exist')} now. At the limit, visitors see the busy page and you get an email.`,
 };
 const NOT_COUNTED = {
   unknown: 'No account has this email.',
@@ -74,7 +87,7 @@ export function OperatorControls({
       <SectionContent
         title="Couldn't load the controls"
         missing={saved ? undefined : settings.failure}
-        room={<SettingsForms />}
+        room={<SettingsForms isRoom />}
       >
         <SettingsForms saved={saved} />
       </SectionContent>
@@ -84,11 +97,14 @@ export function OperatorControls({
   );
 }
 
-function SettingsForms({saved}: {saved?: OperatorControlSettings}) {
+type FormsState = {saved?: OperatorControlSettings; isRoom?: boolean};
+
+function SettingsForms({saved, isRoom}: FormsState) {
   return (
     <div className='flex flex-col gap-4'>
       <BannerControl saved={saved?.supportBanner} />
       <DailyLimitControl saved={saved?.signUpDailyLimit} />
+      <DemoControl saved={saved} isRoom={isRoom} />
     </div>
   );
 }
@@ -226,35 +242,45 @@ function BannerControl({saved}: {saved: string | undefined}) {
   );
 }
 
-function DailyLimitControl({saved}: {saved: number | undefined}) {
+function LimitControl({
+  saved,
+  max,
+  answer,
+  onSave,
+  ...form
+}: {
+  saved: number | undefined;
+  max: number;
+  answer: (limit: number) => string;
+  onSave: (limit: number) => OperatorControlSettingsUpdate;
+  label: string;
+} & Pick<ComponentProps<typeof ControlForm>, 'title' | 'description' | 'answers'>) {
+  const {label, ...words} = form;
   const [draft, setDraft] = useState<string | null>(null);
   const {mutateAsync, isPending} = useUpdateOperatorSettings();
   const {message, online, save, clear} = useAnswer();
   const shown = draft ?? String(saved ?? '');
   const limit = /^\d+$/.test(shown.trim()) ? Number(shown.trim()) : null;
-  const isValid = limit !== null && limit <= SIGN_UP_DAILY_LIMIT_MAX;
+  const isValid = limit !== null && limit <= max;
   return (
     <ControlForm
-      title='Daily sign-up limit'
-      description={`Once a day's sign-ups reach the limit, sign-up shows "${AUTH_ERROR_MESSAGES.sign_up_paused}" until midnight, Amsterdam time, and you get an email. A limit of 0 closes sign-up at once.`}
       isShort
-      answers={[LIMIT.saved(SIGN_UP_DAILY_LIMIT_MAX), LIMIT.closed]}
       message={message}
       onSubmit={() =>
         void save(async () => {
-          await mutateAsync({signUpDailyLimit: limit!});
+          await mutateAsync(onSave(limit!));
           setDraft(null);
-          return limit === 0 ? LIMIT.closed : LIMIT.saved(limit!);
+          return answer(limit!);
         })
       }
       field={
         <div>
           <TextField
-            label='Sign-ups a day'
+            label={label}
             type='number'
             inputMode='numeric'
             min={0}
-            max={SIGN_UP_DAILY_LIMIT_MAX}
+            max={max}
             step={1}
             value={shown}
             busy={isPending}
@@ -271,9 +297,62 @@ function DailyLimitControl({saved}: {saved: number | undefined}) {
           Save limit
         </SaveButton>
       }
+      {...words}
     />
   );
 }
+
+const DailyLimitControl = ({saved}: {saved: number | undefined}) => (
+  <LimitControl
+    title='Daily sign-up limit'
+    description={`Once a day's sign-ups reach the limit, sign-up shows "${AUTH_ERROR_MESSAGES.sign_up_paused}" until midnight, Amsterdam time, and you get an email. A limit of 0 closes sign-up at once.`}
+    label='Sign-ups a day'
+    answers={[LIMIT.saved(SIGN_UP_DAILY_LIMIT_MAX), LIMIT.closed]}
+    saved={saved}
+    max={SIGN_UP_DAILY_LIMIT_MAX}
+    answer={(limit) => (limit === 0 ? LIMIT.closed : LIMIT.saved(limit))}
+    onSave={(signUpDailyLimit) => ({signUpDailyLimit})}
+  />
+);
+
+function DemoSwitch({saved, isRoom}: {saved: boolean | undefined; isRoom?: boolean}) {
+  const {mutateAsync, isPending, variables} = useUpdateOperatorSettings();
+  const online = useIsOnline();
+  const failure = useFailureInPlace(NOT_SAVED);
+  const state = {
+    label: 'Demo open',
+    lineRoom: DEMO.open,
+    failure: failure.inPlace,
+  };
+  if (saved === undefined)
+    return <Switch loading still={isRoom} waitsFor='Loading the demo switch' {...state} />;
+  return (
+    <Switch
+      detail={saved ? DEMO.open : DEMO.closed}
+      checked={isPending ? variables.demoOpen === true : saved}
+      saving={isPending}
+      disabled={!online}
+      onCheckedChange={(demoOpen) => void mutateAsync({demoOpen}).catch(failure.attempt())}
+      {...state}
+    />
+  );
+}
+
+const DemoControl = ({saved, isRoom}: FormsState) => (
+  <div>
+    <LimitControl
+      title='Demo'
+      description={DEMO.about(saved?.demosAlive)}
+      label='Demos at once'
+      answers={[DEMO.limited(DEMO_LIMIT_MAX)]}
+      saved={saved?.demoLimit}
+      max={DEMO_LIMIT_MAX}
+      answer={DEMO.limited}
+      onSave={(demoLimit) => ({demoLimit})}
+    />
+    <DemoSwitch saved={saved?.demoOpen} isRoom={isRoom} />
+  </div>
+);
 
 function NotCountedControl() {
   const [email, setEmail] = useState('');

@@ -4,7 +4,7 @@ import type {ComponentProps} from 'react';
 
 import {Button, ButtonLink} from '@/components/core/button';
 
-import {APP_URL, TO_APP} from '../addresses';
+import {APP_URL, TO_APP, TO_DEMO} from '../addresses';
 
 type Size = {size?: ComponentProps<typeof ButtonLink>['size']};
 type Source = {source?: string};
@@ -41,6 +41,13 @@ export const SignUpButton = ({size, source}: Size & Source) =>
     <Closed size={size} until='Opening soon'>
       Sign up free
     </Closed>
+  );
+
+export const TryDemoButton = ({size}: Size) =>
+  SIGN_UP_OPEN && (
+    <ButtonLink tone='outlined' width='content' size={size} href={`${APP_URL}/demo`} {...TO_DEMO}>
+      Try the demo
+    </ButtonLink>
   );
 
 export const PlusButton = ({source}: Source) =>

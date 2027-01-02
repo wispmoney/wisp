@@ -80,7 +80,17 @@ const watchGraphics = (page: Page) =>
 const runsOf = (page: Page) => page.evaluate(() => (window as unknown as {runs: Run[]}).runs);
 const playedOn = async (page: Page) => (await runsOf(page)).map(({graphic}) => graphic).sort();
 
-test('the homepage goes from what Wisp does to the sign-up', async ({page}) => {
+const waysIn = (page: Page) =>
+  ['See where your money goes.', 'See your money together.'].map((name) =>
+    page
+      .getByRole('region', {name, exact: true})
+      .getByText(/^(Sign up free|Opening soon|Try the demo)$/)
+      .locator('xpath=ancestor-or-self::*[self::a or self::button]'),
+  );
+
+test('the homepage goes from what Wisp does to the sign-up, with the demo beside it where there is one', async ({
+  page,
+}, {project}) => {
   await countVisits(page);
   await page.goto('/');
   const main = page.getByRole('main');
@@ -107,6 +117,9 @@ test('the homepage goes from what Wisp does to the sign-up', async ({page}) => {
   await expect(answer).toBeVisible();
   await question.press('Enter');
   await expect(answer).toBeHidden();
+
+  const offered = project.name === 'open' ? ['Sign up free', 'Try the demo'] : ['Opening soon'];
+  for (const buttons of waysIn(page)) await expect(buttons).toHaveText(offered);
 });
 
 test('a graphic plays once, in about a second, when half of it is on screen', async ({page}) => {
@@ -214,7 +227,7 @@ test('the amount above usual is the same in the month, its table and the answer'
   await expect(rows.nth(18)).toHaveText(/^19 January€[\d,.]+$/);
 });
 
-test('the pictures of bank sync and statement files are equally high, no text in a graphic is cut or runs into another, and the page never scrolls sideways', async ({
+test('the ways in stand centred and equally high, as the pictures of bank sync and statement files do, no text in a graphic is cut or runs into another, and the page never scrolls sideways', async ({
   page,
 }) => {
   await countVisits(page);
@@ -226,6 +239,17 @@ test('the pictures of bank sync and statement files are equally high, no text in
       all.map((one) => one.getBoundingClientRect().height),
     );
     expect(Math.abs(sync! - files!), screen).toBeLessThan(1);
+    for (const buttons of waysIn(page)) {
+      const boxes = await buttons.evaluateAll((all) =>
+        all.map((one) => one.getBoundingClientRect().toJSON() as DOMRect),
+      );
+      const heights = boxes.map(({height}) => height);
+      expect(Math.max(...heights) - Math.min(...heights), screen).toBeLessThanOrEqual(1);
+      const left = Math.min(...boxes.map((box) => box.left));
+      const right = Math.max(...boxes.map((box) => box.right));
+      const middle = await page.evaluate(() => document.documentElement.clientWidth / 2);
+      expect(Math.abs((left + right) / 2 - middle), screen).toBeLessThan(1);
+    }
     const sideways = () => document.documentElement.scrollWidth - innerWidth;
     expect(await page.evaluate(sideways), screen).toBeLessThanOrEqual(0);
     const cut = await page.locator('figure [role=img] *').evaluateAll((all) =>

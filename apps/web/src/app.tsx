@@ -33,13 +33,14 @@ export function App() {
   } = useCurrentAccount();
   useAppOpenBankRefresh();
   useWatchTotalsCurrency();
+  const isDemo = currentAccount?.isDemo === true;
   const isShowingSavedSession = isSavedSessionUnconfirmed && !isOnline;
   useEffect(() => {
     if (isShowingSavedSession) markSavedSessionShown();
   }, [isShowingSavedSession]);
   useEffect(() => {
-    if (isAuthenticated) markSignedIn();
-  }, [isAuthenticated]);
+    if (isAuthenticated) markSignedIn({isDemo});
+  }, [isAuthenticated, isDemo]);
 
   const [last, setLast] = useState<Shown>({screen: 'waiting'});
   const next = (): Shown => {
@@ -75,7 +76,7 @@ export function App() {
     if (shown.screen === 'waiting') return null;
     return (
       <React.Suspense fallback={null}>
-        <RouterProvider router={router} context={{isAuthenticated, isEmailVerified}} />
+        <RouterProvider router={router} context={{isAuthenticated, isEmailVerified, isDemo}} />
       </React.Suspense>
     );
   };

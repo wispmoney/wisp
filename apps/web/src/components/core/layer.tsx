@@ -491,7 +491,9 @@ export function Layer({
               className={cn(
                 'fixed left-1/2 z-40 flex w-tall-dialog -translate-x-1/2 flex-col overflow-clip rounded-popover border border-rule bg-paper px-6 pt-2 pb-2 font-text text-ink shadow-lift outline-none',
                 FADES,
-                search ? 'top-search-top h-search-height' : 'top-1/2',
+                search
+                  ? 'top-search-top h-search-height'
+                  : 'top-[calc(50%+var(--spacing-demo-strip)/2)]',
                 !search && (fillsPhone ? 'keeps-dialog-top' : '-translate-y-1/2'),
                 !search &&
                   (tall

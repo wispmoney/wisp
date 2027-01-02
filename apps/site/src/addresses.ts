@@ -1,9 +1,10 @@
 import {OFFICIAL_ADDRESSES_ID} from '@/features/support/constants';
 import {SUPPORT_EMAIL} from '@/utils/support-email';
 
-export const APP_URL = 'https://app.wispmoney.com';
+export const APP_URL = process.env.APP_URL ?? 'https://app.wispmoney.com';
 
 export const TO_APP = {rel: 'noreferrer', 'data-carries-source': true} as const;
+export const TO_DEMO = {'data-carries-source': true} as const;
 
 export type SiteLink = {name: string; href: string} & Partial<typeof TO_APP>;
 

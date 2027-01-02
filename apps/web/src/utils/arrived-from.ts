@@ -1,7 +1,14 @@
+import {SITE_URL} from './site-url';
+
+const referringPage = () => (document.referrer ? new URL(document.referrer) : undefined);
+
+export const cameFromSite = () => referringPage()?.origin === SITE_URL;
+
 function referringSite() {
-  if (!document.referrer) return undefined;
-  const {origin, hostname} = new URL(document.referrer);
-  return origin === window.location.origin ? undefined : hostname;
+  const page = referringPage();
+  return !page || page.origin === window.location.origin || cameFromSite()
+    ? undefined
+    : page.hostname;
 }
 
 export function arrivedFrom() {

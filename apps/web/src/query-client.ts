@@ -16,18 +16,23 @@ import {
   SessionChangedError,
   SessionExpiredError,
   announceAccountChange,
+  beginLogout,
   changeSession,
+  completePendingLogout,
   isAuthError,
   isSignedOut,
+  leavePage,
   reportRateLimit,
   reportSessionExpired,
 } from '@/utils/api';
+import {demoSource, forgetDemo, rememberDemo} from '@/utils/demo-source';
 import {trackRefreshes} from '@/utils/last-refresh';
-import {dropSavedData, isAccountQuery} from '@/utils/offline-storage';
+import {clearSavedCopies, dropSavedData, isAccountQuery} from '@/utils/offline-storage';
 import {pageLanded} from '@/utils/page-changes';
 import {HttpError} from '@/utils/request-errors';
 import {forgetReturnPage, keepPageForLogin} from '@/utils/return-page';
 import {OFFLINE_LIMIT_MS, loadedThisPage} from '@/utils/saved-data';
+import type {SourceTagSearch} from '@/utils/source-tag';
 import {forgetTabVisit, noteTabAccount} from '@/utils/tab-account';
 import {confirmSaved} from '@/utils/vibration';
 
@@ -52,6 +57,7 @@ function pages() {
 function changeAccount(account: Account | null) {
   const {router} = pages();
   changeSession(!!account);
+  if (account && !account.isDemo) forgetDemo();
   void queryClient.cancelQueries();
   dropSavedData(queryClient, account);
   if (account) queryClient.setQueryData(CURRENT_ACCOUNT_KEY, account);
@@ -60,6 +66,7 @@ function changeAccount(account: Account | null) {
       ...router.options.context,
       isAuthenticated: !!account,
       isEmailVerified: !!account?.isEmailVerified,
+      isDemo: !!account?.isDemo,
     },
   });
 }
@@ -83,15 +90,51 @@ export function signIn(account: Account) {
   announceAccountChange(account.id);
 }
 
+const isInDemo = () => !!queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY)?.isDemo;
+
+function signOutOfDemo({expired}: {expired: boolean}) {
+  const {router} = pages();
+  forgetTabVisit();
+  changeAccount(null);
+  if (expired) void router.invalidate();
+  else void router.navigate({to: '/login', search: demoSource()});
+}
+
+export function leaveForDemo(source: SourceTagSearch) {
+  forgetTabVisit();
+  changeAccount(null);
+  rememberDemo(source);
+  announceAccountChange(null);
+}
+
+export function leaveDemoBehind() {
+  forgetDemo();
+  forgetTabVisit();
+  clearSavedCopies();
+  announceAccountChange(null);
+  leavePage();
+}
+
 export function signOutHere({expired = false} = {}) {
+  if (isInDemo()) return signOutOfDemo({expired});
   if (expired) rememberPageShown();
   else forgetTabVisit();
   changeAccount(null);
   void pages().router.navigate({to: '/login', replace: expired});
 }
 
+export function endDemoForSignUp() {
+  beginLogout();
+  forgetTabVisit();
+  changeAccount(null);
+  announceAccountChange(null);
+  void completePendingLogout().catch(() => {});
+}
+
 export function signOut({expired = false} = {}) {
+  const endsDemo = isInDemo() && !expired;
   signOutHere({expired});
+  if (endsDemo) forgetDemo();
   announceAccountChange(null, {expired});
 }
 
@@ -131,7 +174,8 @@ const handleQueryError = (error: Error, query: Query<unknown, unknown, unknown, 
     query.state.data
   ) {
     if (!loadedThisPage(query.state.dataUpdatedAt) && !wasSavedSessionShown()) {
-      rememberPageShown();
+      if (isInDemo()) forgetTabVisit();
+      else rememberPageShown();
       dropSavedData(queryClient);
       announceAccountChange(null, {expired: true});
     } else {
@@ -146,6 +190,7 @@ const handleQueryError = (error: Error, query: Query<unknown, unknown, unknown, 
 const handleQuerySuccess = (data: unknown, query: Query<unknown, unknown, unknown, QueryKey>) => {
   if (!isAccountQuery(query)) return;
   const account = data as Account;
+  if (!account.isDemo) forgetDemo();
   const {router} = pages();
   if (router.options.context.isAuthenticated === false) {
     router.update({
@@ -153,6 +198,7 @@ const handleQuerySuccess = (data: unknown, query: Query<unknown, unknown, unknow
         ...router.options.context,
         isAuthenticated: true,
         isEmailVerified: account.isEmailVerified,
+        isDemo: account.isDemo,
       },
     });
     void router.invalidate();

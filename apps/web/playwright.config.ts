@@ -31,6 +31,8 @@ if (!ownStack) {
   };
   for (const key of URL_KEYS) process.env[key] ||= resolved[key];
 }
+// apps/web/docs/env-boundaries.md, "Vite values": a public site that only exists in a test, so no run reaches the real one.
+process.env.VITE_SITE_URL ||= 'http://site.example';
 const appUrl = new URL(process.env.VITE_APP_URL!);
 // https://url.spec.whatwg.org/#concept-url-port: the URL parser drops a scheme's default port, so http://localhost:80 has an empty port.
 const previewPort = appUrl.port || (appUrl.protocol === 'https:' ? '443' : '80');

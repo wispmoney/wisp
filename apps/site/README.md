@@ -18,13 +18,20 @@ npm run dev
 
 They are read when the site is built. `Dockerfile.production` holds the values the published image gets.
 
-| Setting           | Off                                                  | On                                                                     |
-| ----------------- | ---------------------------------------------------- | ---------------------------------------------------------------------- |
-| `SIGN_UP_OPEN`    | Sign-up buttons say Opening soon                     | They open the app's page                                               |
-| `SYNC_LIST_SHOWN` | The bank pages say that not every bank has bank sync | They say it per bank, with its logo (the default)                      |
-| `BANK_SYNC_LIVE`  | The Plus button says Coming soon                     | It says Get Plus once sign-up is open too, and Opening soon until then |
+| Setting           | Off                                                          | On                                                                     |
+| ----------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| `SIGN_UP_OPEN`    | Sign-up buttons say Opening soon, and Try the demo is hidden | They open the app's page                                               |
+| `SYNC_LIST_SHOWN` | The bank pages say that not every bank has bank sync         | They say it per bank, with its logo (the default)                      |
+| `BANK_SYNC_LIVE`  | The Plus button says Coming soon                             | It says Get Plus once sign-up is open too, and Opening soon until then |
 
 To see a page with sign-up and bank sync on: `SIGN_UP_OPEN=true BANK_SYNC_LIVE=true npm run dev`.
+
+`APP_URL` sends the links to another app than `https://app.wispmoney.com`, and the app's `VITE_SITE_URL` names the site it belongs to (`../web/docs/env-boundaries.md`, "Vite values"). To walk from the site into a local app:
+
+```bash
+SIGN_UP_OPEN=true APP_URL=http://localhost:5173 npm run dev
+VITE_SITE_URL=http://localhost:4321 npm --prefix ../web run dev
+```
 
 ## Adding a page
 
@@ -32,7 +39,7 @@ Add it to `src/pages` with one of the layouts in `src/layouts`: `reading.astro` 
 
 - A component from the web app also needs a `@source` line in `src/styles/site.css`, or its styles are missing.
 - A part that runs React in the browser is started from a `<script>`, as `src/components/start-finder.tsx` does. Astro's `client:` directives write code into the page, which the security policy blocks.
-- A link to the app takes `TO_APP` (`src/addresses.ts`). `src/source-tag.ts` then adds the source tag the visitor arrived with. It travels in the addresses and is never stored in the browser. `noreferrer` keeps the app from recording this site as the one that sent them.
+- A link to the app takes `TO_APP` (`src/addresses.ts`). `src/source-tag.ts` then adds the source tag the visitor arrived with. It travels in the addresses and is never stored in the browser. Try the demo takes `TO_DEMO` in its place, without `noreferrer`: the app starts a demo by itself only for a visitor the browser says came from this site (`../api/docs/demo-accounts.md`).
 - Prices and limits come from `src/prices.ts`.
 - A change people notice gets an entry at the top of `src/changelog.ts`, once it is released: the day it reached production.
 - `/security` is written for people who aren't technical: each claim is true of the code, the server and the privacy notice, and no claim links to code. The tests fail when a linked section of the app's pages is gone.

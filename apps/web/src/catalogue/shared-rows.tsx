@@ -20,6 +20,7 @@ import {type ComponentProps, Fragment, type ReactNode, useId, useState} from 're
 
 import {EmptyChart} from '@/components/charts/empty-chart';
 import {Button, ButtonLink, InlineAnchor, InlineLink} from '@/components/core/button';
+import {DemoStripFrame, DemoStripLook} from '@/components/core/demo-strip-look';
 import {EmptyText, EmptyTextRoom} from '@/components/core/empty-text';
 import {FactsList} from '@/components/core/facts-list';
 import {FailedLineRoom, FailedLoad, FailedLoadRoom} from '@/components/core/failed-load';
@@ -57,6 +58,7 @@ import {SpendingRow} from '@/features/banking/components/spending-row';
 import {TagLabel} from '@/features/banking/components/tag-label';
 import {noDataYet} from '@/features/banking/utils/awaited-banks';
 import {cn} from '@/utils/cn';
+import {offlineReason} from '@/utils/offline-reason';
 import {HttpError, NetworkError} from '@/utils/request-errors';
 
 import {Chapter, ForcedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
@@ -884,6 +886,11 @@ function LinkRows() {
           </ButtonLink>
         </div>
         <div className='pt-6'>
+          <ButtonLink data-sample='link-button-outlined' tone='outlined' width='content' to='/'>
+            Try the demo
+          </ButtonLink>
+        </div>
+        <div className='pt-6'>
           <ButtonLink
             data-sample='link-button-compact'
             tone='ink'
@@ -1440,6 +1447,36 @@ function StateLines() {
           </Specimen>
         </Fragment>
       ))}
+      <Specimen state='The demo, above every page'>
+        <div data-sample='demo-strip'>
+          <DemoStripLook search={{ref: 'example-newsletter'}} onLeave={nothing} />
+        </div>
+      </Specimen>
+      <Specimen state='Leaving the demo'>
+        <div data-sample='demo-strip-busy'>
+          <DemoStripLook isLeaving onLeave={nothing} />
+        </div>
+      </Specimen>
+      <Specimen state='Leaving the demo failed'>
+        <div data-sample='demo-strip-failed'>
+          <DemoStripLook hasFailed onLeave={nothing} />
+        </div>
+      </Specimen>
+      <Specimen state='The demo, offline'>
+        <div data-sample='demo-strip-offline'>
+          <DemoStripLook whyOff={offlineReason('leave')} onLeave={nothing} />
+        </div>
+      </Specimen>
+      <Specimen state='The demo, with its link pressed and its button focused'>
+        <DemoStripFrame data-sample='demo-strip-frame'>
+          <InlineLink data-sample='link-bar-press' data-force='press' look='bar' to='/'>
+            Sign up free
+          </InlineLink>
+          <Button data-sample='button-bar-focus' data-force='focus' variant='bar'>
+            Leave demo
+          </Button>
+        </DemoStripFrame>
+      </Specimen>
     </Specimens>
   );
 }

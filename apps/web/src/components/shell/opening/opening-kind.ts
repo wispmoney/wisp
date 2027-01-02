@@ -14,6 +14,7 @@ const OUTSIDE = [
   'signup',
   'reset',
   'link',
+  'demo',
   'addData',
   'setup',
   'step',
@@ -47,6 +48,7 @@ export function openingKind({
 }): OpeningKind {
   const path = withoutSlash(asked);
   if (path === '/verify-email') return 'link';
+  if (path === '/demo') return 'demo';
   if (!hasSavedAccount) {
     if (path === '/reminder-off') return 'link';
     if (DOCUMENTS.includes(path)) return 'document';

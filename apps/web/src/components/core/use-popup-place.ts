@@ -3,6 +3,7 @@ import {useCallback, useEffect, useState} from 'react';
 import {hasKeyboard, useHeightInView} from '@/hooks/use-height-above-keyboard';
 import {isWebKit} from '@/utils/is-webkit';
 
+import {demoStripHeight} from './demo-strip-height';
 import {POPUP_GAP, SCREEN_EDGE_GAP} from './popup';
 import {
   type PopupParts,
@@ -26,9 +27,10 @@ function viewAround(opener: Element): PopupView {
   const {offsetTop, height} = window.visualViewport!;
   // Safari: measures elements from the visible part of a panned page, other browsers from the page's own window.
   const panned = isWebKit() ? offsetTop : 0;
+  const first = Math.max(offsetTop, demoStripHeight());
   return {
     windowHeight: root.clientHeight,
-    visible: {top: offsetTop, height},
+    visible: {top: first, height: offsetTop + height - first},
     hasKeyboard: hasKeyboard(),
     button: {top: top + panned, bottom: bottom + panned},
     highest: parseFloat(getComputedStyle(root).getPropertyValue('--spacing-popover-max')),
@@ -92,5 +94,5 @@ export function useSheetFit() {
     (measured: PopupParts) => setParts((current) => keepSame(current, measured)),
     [],
   );
-  return {whole: isTooLow(height - SCREEN_EDGE_GAP, parts), onParts};
+  return {whole: isTooLow(height - Math.max(SCREEN_EDGE_GAP, demoStripHeight()), parts), onParts};
 }
