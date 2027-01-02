@@ -256,21 +256,28 @@ test('without two months before the last one, Home says nothing about how it end
   expect(asked).toEqual([]);
 });
 
-const OCTOBER = {startDay: 1, today: november(4), start: '2026-10-01', name: 'October'};
+const OCTOBER = {
+  startDay: 1,
+  today: november(4),
+  start: '2026-10-01',
+  name: 'October',
+  currency: 'EUR',
+};
 const FROM_25TH = {
   startDay: 25,
   today: '2026-10-28',
   start: '2026-09-25',
   name: '25 Sep – 24 Oct',
+  currency: 'SEK',
 };
 
-for (const {width, text, startDay, today, start, name} of [
+for (const {width, text, startDay, today, start, name, currency} of [
   {width: 320, text: '100%', ...OCTOBER},
   {width: 320, text: '150%', ...FROM_25TH},
   {width: 1440, text: '100%', ...OCTOBER},
 ])
   for (const {what, then, said} of [
-    {what: 'arrives', then: undefined, said: / ended €[\d,.]+ (more|less) than usual$/},
+    {what: 'arrives', then: undefined, said: / ended .+ (more|less) than usual$/},
     {
       what: 'fails',
       then: (route: Route) => fulfillError(route, 429),
@@ -283,7 +290,11 @@ for (const {width, text, startDay, today, start, name} of [
     }) => {
       await page.setViewportSize({width, height: 900});
       await setTextSize(page, text);
-      await bankData(homeOn(4));
+      const data = homeOn(4);
+      data.accounts[0].currency = currency;
+      for (const row of data.accounts[0].transactions!)
+        Object.assign(row, {currency, amount: (Number(row.amount) * 100).toFixed(2)});
+      await bankData(data);
       await startMonthOn(page, startDay);
       await page.clock.setFixedTime(noonOn(today));
       const {figure, section, spending} = home(page);
