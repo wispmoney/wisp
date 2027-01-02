@@ -367,6 +367,15 @@ describe('Refreshing a bank connection', () => {
 		});
 		expect(provider.getAspsps).not.toHaveBeenCalled();
 
+		const clientGoneMidRequest = new AbortController();
+		provider.getAspsps.mockImplementationOnce(async () => {
+			clientGoneMidRequest.abort();
+			throw new EnableBankingClientError('provider_unreachable');
+		});
+		await expect(
+			synchronizeFromBrowser(owner.id, connection.id, clientGoneMidRequest.signal),
+		).rejects.toMatchObject({status: 408, code: 'sync_failed'});
+
 		const client = new AbortController();
 		provider.getAspsps.mockImplementationOnce(async () => {
 			client.abort();
@@ -378,10 +387,25 @@ describe('Refreshing a bank connection', () => {
 		});
 
 		expect(client.signal.aborted).toBe(true);
+		expect(provider.getAspsps).toHaveBeenCalledTimes(2);
 		expect(await connectionRows.findOneByOrFail({id: connection.id})).toEqual(before);
 		expect(await syncRuns.findBy({bankConnection: {id: connection.id}})).toEqual([
 			expect.objectContaining({id: crashedRunId, status: 'RUNNING'}),
 		]);
+		expect(provider.getSessionAccounts).not.toHaveBeenCalled();
+	});
+
+	it('refuses a manual refresh without starting a run when the list of banks cannot be loaded', async () => {
+		const {agent, connection} = await connectBank(provider);
+		provider.getAspsps.mockRejectedValueOnce(new EnableBankingClientError('provider_unreachable'));
+
+		await agent
+			.post(`/bank-connections/${connection.id}/refresh`)
+			.set('User-Agent', 'ExampleBrowser/1.0')
+			.expect(502, refusal(502, 'banks_unavailable'));
+
+		expect(await connectionRows.findOneByOrFail({id: connection.id})).toEqual(connection);
+		expect(await syncRuns.countBy({bankConnection: {id: connection.id}})).toBe(0);
 		expect(provider.getSessionAccounts).not.toHaveBeenCalled();
 	});
 

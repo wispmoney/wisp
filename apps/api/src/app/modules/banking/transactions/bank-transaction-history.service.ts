@@ -1,5 +1,4 @@
 import {Injectable} from '@nestjs/common';
-import {InjectRepository} from '@nestjs/typeorm';
 import {
 	type BankTransactionBreakdown,
 	type BankTransactionBreakdownPart,
@@ -10,7 +9,7 @@ import {
 	type PeriodScopable,
 	type ScopedBankTransactionBreakdown,
 } from '@wisp/contracts';
-import {Repository} from 'typeorm';
+import {DataSource} from 'typeorm';
 
 import {addDays} from '@core/time/days';
 import {Account} from '@modules/account/account.entity';
@@ -20,6 +19,7 @@ import {sqlFinancialEvent} from '../bank-transaction-row-rules';
 import {BankTransaction} from '../bank-transaction.entity';
 import {formatCents, parseCents, periodStarts, periodWindows, windowsFrom} from '../reports/bank-transaction-summary';
 import {MerchantSpendingService} from '../reports/merchant-spending.service';
+import {type OneReading, fromOneReading} from '../reports/one-reading';
 import {type Report, countWindow} from '../reports/report-scope';
 import {
 	type ReportOwner,
@@ -62,8 +62,7 @@ const COUNTED_SQL: Record<BankTransactionBreakdownQuery['by'], string> = {
 @Injectable()
 export class BankTransactionHistoryService {
 	constructor(
-		@InjectRepository(BankTransaction)
-		private readonly bankTransactionRepository: Repository<BankTransaction>,
+		private readonly dataSource: DataSource,
 		private readonly merchantSpendingService: MerchantSpendingService,
 		private readonly reportScopeService: ReportScopeService,
 	) {}
@@ -79,16 +78,25 @@ export class BankTransactionHistoryService {
 		if (!starts) throw rangeRefusal(scope, {interval, from, to, asOf});
 		const range = {interval, by, to, asOf};
 		if (!scope && by === 'allCategories') {
-			const firstDate = await findFirstTransactionDate(this.bankTransactionRepository, owner.id);
 			const everyAccount = {bankAccountIds: undefined, calendar};
-			return (await this.buildBreakdown(owner, range, starts, {from: starts[0], to}, everyAccount, firstDate))
-				.breakdown;
+			const days = {from: starts[0], to};
+			return fromOneReading(this.dataSource.manager, async (reading) => {
+				const firstDate = await findFirstTransactionDate(reading.getRepository(BankTransaction), owner.id);
+				return (await this.buildBreakdown(owner, range, starts, days, everyAccount, firstDate, reading))
+					.breakdown;
+			});
 		}
-		const report = await this.reportScopeService.scoped(owner, scope, asOf);
 		const firstDay = first ?? starts[0];
-		const description = report.describe({start: firstDay, end: to});
-		const days = {from: firstDay, to: description.through ?? addDays(firstDay, -1)};
-		const {breakdown, storedPeriods} = await this.buildBreakdown(owner, range, starts, days, report, starts[0]);
+		const {report, description, breakdown, storedPeriods} = await fromOneReading(
+			this.dataSource.manager,
+			async (reading) => {
+				const report = await this.reportScopeService.scoped(owner, scope, asOf, reading);
+				const description = report.describe({start: firstDay, end: to});
+				const days = {from: firstDay, to: description.through ?? addDays(firstDay, -1)};
+				const built = await this.buildBreakdown(owner, range, starts, days, report, starts[0], reading);
+				return {report, description, ...built};
+			},
+		);
 		return {
 			...breakdown,
 			periods: windowsFrom(breakdown.periods, firstDay).map(({from: periodFrom, ...period}) => {
@@ -112,6 +120,7 @@ export class BankTransactionHistoryService {
 		days: DateRange,
 		{bankAccountIds, calendar}: Pick<Report, 'bankAccountIds' | 'calendar'>,
 		firstDate: string | null,
+		reading: OneReading,
 	): Promise<{breakdown: BankTransactionBreakdown; storedPeriods: ReadonlyMap<string, {missingBaseAmount: number}>}> {
 		const {id: accountId} = owner;
 		const baseCurrency = totalsCurrency(owner);
@@ -119,26 +128,23 @@ export class BankTransactionHistoryService {
 		const counted = COUNTED_SQL[by];
 		const inParts = by === 'allCategories' ? counted : `(${counted} AND ${SQL_BASE_AMOUNT} IS NOT NULL)`;
 		const storedQuery = () => {
-			const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds);
+			const query = createOwnerScopedQuery(reading.getRepository(BankTransaction), accountId, bankAccountIds);
 			applyBankTransactionFilters(query, {date: days});
 			return query;
 		};
 		const partsQuery = () => storedQuery().andWhere(inParts);
 
-		const [rows, sources] = await Promise.all([
-			selectPeriodStart(storedQuery(), interval, calendar)
-				.addSelect(`CASE WHEN ${inParts} THEN ${key} END`, 'key')
-				.addSelect(`ROUND(COALESCE(SUM(${SQL_BASE_AMOUNT}), 0), 2)::text`, 'amount')
-				.addSelect('COUNT(*)::int', 'count')
-				.addSelect(
-					`COUNT(*) FILTER (WHERE ${counted} AND ${SQL_BASE_AMOUNT} IS NULL)::int`,
-					'missingBaseAmount',
-				)
-				.groupBy('1')
-				.addGroupBy('2')
-				.getRawMany<StoredRow>(),
+		const rows = await selectPeriodStart(storedQuery(), interval, calendar)
+			.addSelect(`CASE WHEN ${inParts} THEN ${key} END`, 'key')
+			.addSelect(`ROUND(COALESCE(SUM(${SQL_BASE_AMOUNT}), 0), 2)::text`, 'amount')
+			.addSelect('COUNT(*)::int', 'count')
+			.addSelect(`COUNT(*) FILTER (WHERE ${counted} AND ${SQL_BASE_AMOUNT} IS NULL)::int`, 'missingBaseAmount')
+			.groupBy('1')
+			.addGroupBy('2')
+			.getRawMany<StoredRow>();
+		const sources =
 			by === 'source'
-				? partsQuery()
+				? await partsQuery()
 						.select(key, 'key')
 						.addSelect(`mode() WITHIN GROUP (ORDER BY "transaction"."displayDescription")`, 'name')
 						.addSelect(
@@ -148,9 +154,8 @@ export class BankTransactionHistoryService {
 						.addSelect(`MIN(${SQL_MERCHANT_GROUP})`, 'merchantGroupId')
 						.groupBy('1')
 						.getRawMany<SourceRow>()
-				: Promise.resolve([]),
-		]);
-		const details = await this.sourceDetails(accountId, sources);
+				: [];
+		const details = await this.sourceDetails(accountId, sources, reading);
 		const sign = by === 'category' ? -1n : 1n;
 		const totalByStart = new Map<string, bigint>();
 		const partsByStart = new Map<string, PartRow[]>();
@@ -191,10 +196,12 @@ export class BankTransactionHistoryService {
 	private async sourceDetails(
 		accountId: Account['id'],
 		sources: readonly SourceRow[],
+		reading: OneReading,
 	): Promise<Map<string, SourceDetails>> {
 		const merchants = await this.merchantSpendingService.findNamesAndLogos(
 			accountId,
 			sources.flatMap(({merchantGroupId}) => merchantGroupId ?? []),
+			reading,
 		);
 		return new Map(
 			sources.map(({key, name, category, merchantGroupId}) => {

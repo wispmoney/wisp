@@ -46,6 +46,7 @@ import {BankSyncRun} from './bank-sync-run.entity';
 import {BankingConnectionLock, BankingConnectionLockService} from './banking-connection-lock.service';
 import {EnableBankingClient, EnableBankingClientError} from './enable-banking.client';
 import {
+	EnableBankingAspsp,
 	EnableBankingBalance,
 	EnableBankingPsuContext,
 	EnableBankingTransaction,
@@ -270,7 +271,7 @@ export class BankingSyncService {
 		const now = Date.now();
 		this.refuseDuringCooldown(connection, now);
 		if (this.syncedRecently(connection, now)) return null;
-		return {...prepared, psu: await this.resolveManualPsuContext(connection, psu, cancellableLease.signal)};
+		return {...prepared, psu: await this.resolveManualPsuContext(connection, psu, cancellableLease)};
 	}
 
 	private refuseDuringCooldown({syncStatus, nextSyncAt}: BankConnection, now: number): void {
@@ -428,9 +429,9 @@ export class BankingSyncService {
 	private async resolveManualPsuContext(
 		connection: BankConnection,
 		psu: EnableBankingPsuContext,
-		signal: AbortSignal,
+		lockLease: BankingConnectionLock,
 	): Promise<EnableBankingPsuContext> {
-		const aspsps = await this.aspspCatalogService.getAspsps(connection.aspspCountry, signal);
+		const aspsps = await this.fetchBankList(connection.aspspCountry, lockLease);
 		const aspsp = aspsps.find(
 			({name, country}) => name === connection.aspspName && country === connection.aspspCountry,
 		);
@@ -447,6 +448,15 @@ export class BankingSyncService {
 			throw connectionError(400, 'browser_details_needed');
 		}
 		return {ipAddress: psu.ipAddress, userAgent};
+	}
+
+	private async fetchBankList(country: string, lockLease: BankingConnectionLock): Promise<EnableBankingAspsp[]> {
+		try {
+			return await this.aspspCatalogService.getAspsps(country, lockLease.signal);
+		} catch (error) {
+			lockLease.assertHealthy();
+			throw error;
+		}
 	}
 
 	private isAutomaticSyncEligible(

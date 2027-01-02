@@ -6,7 +6,7 @@ import {
 	type DataCoverageSource,
 	type DateRange,
 } from '@wisp/contracts';
-import {DataSource, EntityManager} from 'typeorm';
+import {EntityManager} from 'typeorm';
 
 import {addDays} from '@core/time/days';
 import {Account} from '@modules/account/account.entity';
@@ -23,7 +23,7 @@ import {mergeRanges, withoutGaps} from './date-ranges';
 
 export type CoverageOwner = Pick<Account, 'id'>;
 
-export type CoveredDays = {days: DateRange[]; accounts: ReadonlyMap<string, DateRange[]>};
+export type CoveredDays = ReadonlyMap<string, DateRange[]>;
 
 type CoverageWithoutBalances = Omit<DataCoverage, 'accounts'> & {
 	accounts: Array<Omit<DataCoverageAccount, 'balance'>>;
@@ -44,14 +44,13 @@ type StoredCoverage = Pick<BankAccount, 'id' | 'currency' | 'currentBalanceType'
 @Injectable()
 export class DataCoverageService {
 	constructor(
-		private readonly dataSource: DataSource,
 		private readonly importedRowRecords: ImportedRowRecordsRegistry,
 		private readonly lastAccountSync: LastAccountSyncService,
 	) {}
 
-	async getCoverage(owner: CoverageOwner, asOf: string): Promise<CoverageWithoutBalances> {
+	async getCoverage(owner: CoverageOwner, asOf: string, manager: EntityManager): Promise<CoverageWithoutBalances> {
 		const from = addDays(asOf, 1 - DATA_COVERAGE_DAYS);
-		const accounts = (await this.findAccountCoverage(owner, asOf, this.dataSource.manager)).map(
+		const accounts = (await this.findAccountCoverage(owner, asOf, manager)).map(
 			({bankAccountId, source, ranges}) => ({
 				bankAccountId,
 				source,
@@ -65,23 +64,9 @@ export class DataCoverageService {
 		return {from, to: asOf, lastCoveredDay: newest(accounts.map((account) => account.coveredThrough)), accounts};
 	}
 
-	async findCoveredDays(owner: CoverageOwner, asOf: string): Promise<DateRange[]> {
-		return (await this.findCovered(owner, asOf)).days;
-	}
-
-	async findCovered(
-		owner: CoverageOwner,
-		asOf: string,
-		manager: EntityManager = this.dataSource.manager,
-	): Promise<CoveredDays> {
+	async findCovered(owner: CoverageOwner, asOf: string, manager: EntityManager): Promise<CoveredDays> {
 		const accounts = await this.findAccountCoverage(owner, asOf, manager);
-		return {
-			days: mergeRanges(
-				accounts.flatMap(({ranges}) => ranges),
-				asOf,
-			),
-			accounts: new Map(accounts.map(({bankAccountId, ranges}) => [bankAccountId, ranges])),
-		};
+		return new Map(accounts.map(({bankAccountId, ranges}) => [bankAccountId, ranges]));
 	}
 
 	// apps/api/docs/totals-and-reports.md, "Data coverage": an account named alone covers its own days, hidden or never fetched.
@@ -89,8 +74,9 @@ export class DataCoverageService {
 		owner: CoverageOwner,
 		bankAccountId: string,
 		asOf: string,
+		manager: EntityManager,
 	): Promise<AccountCoverage | undefined> {
-		return (await this.findAccountCoverage(owner, asOf, this.dataSource.manager, bankAccountId)).at(0);
+		return (await this.findAccountCoverage(owner, asOf, manager, bankAccountId)).at(0);
 	}
 
 	private async findAccountCoverage(
