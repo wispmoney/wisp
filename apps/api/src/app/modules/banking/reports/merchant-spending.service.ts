@@ -473,11 +473,17 @@ export class MerchantSpendingService {
 			)
 			.setParameters({...variants.getParameters(), accountId});
 		if (groupIds) grouped.where('grouped."groupId" = ANY(:groupIds::text[])', {groupIds});
-		const [rows, brandNames, payeeRows] = await Promise.all([
+		const [rows, brandNames, everyPayee] = await Promise.all([
 			grouped.getRawMany<VariantRow>(),
 			this.findBrandNames(accountId, manager),
-			payees.getRawMany<PayeeRow>(),
+			groupIds ? null : payees.getRawMany<PayeeRow>(),
 		]);
+		const unbrandedKeys = rows.filter(({groupId}) => groupId && !brandNames.get(groupId)).map(({key}) => key);
+		const payeeRows =
+			everyPayee ??
+			(await payees
+				.andWhere(`${SQL_MERCHANT_KEY_NAME} = ANY(:unbrandedKeys::text[])`, {unbrandedKeys})
+				.getRawMany<PayeeRow>());
 		const payeeNames = countPayeeNames(payeeRows);
 
 		const variantsByGroup = new Map<string, VariantRow[]>();
