@@ -44,6 +44,7 @@ import {ownedBankAccountSql} from '../owned-rows-sql';
 import {formatCents, sumCents} from '../reports/bank-transaction-summary';
 import {addMonths, lastDayOfCalendarMonth} from '../reports/calendar';
 import type {CoverageOwner} from '../reports/data-coverage.service';
+import {type OneReading, fromOneReading} from '../reports/one-reading';
 import {type Report, monthPeriod} from '../reports/report-scope';
 import {RANGE_BACKWARDS, type ReportOwner, ReportScopeService} from '../reports/report-scope.service';
 import {
@@ -83,6 +84,7 @@ const REFUND = 'REFUND' satisfies BankTransactionCategory;
 export const RECURRING_DETECTION_RULES_VERSION = '21';
 const UPCOMING_COUNT = 3;
 const CHANGE_NOTES_FOLDED_AFTER = 32;
+const NO_HISTORY = 'none';
 const HISTORY_VERSION_SQL = `md5(concat_ws('|',
 	(SELECT string_agg(bank_account."id"::text || CASE WHEN ${sqlHiddenAccount('bank_account')} THEN ':hidden' ELSE '' END, ',' ORDER BY bank_account."id") FROM "bank_accounts" bank_account
 		WHERE ${ownedBankAccountSql('account."id"', 'bank_account."id"')}),
@@ -155,6 +157,10 @@ type Detection = {
 	retail: Set<string>;
 };
 
+type VersionedDetection = {inputVersion: string; detection: Detection};
+
+export type RecurringReading = {reading: OneReading; detection: Detection};
+
 type ReadState = {
 	detected: UndatedRecurringSeries[];
 	hidesBySeries: Map<string, RecurringSeriesHide[]>;
@@ -207,12 +213,30 @@ export class RecurringSeriesService {
 		asOf: string,
 		scope?: ReportScopeQuery,
 	): Promise<ScopedRecurringSeriesLists> {
-		const {counted, described} = await this.countMonth(owner, asOf, scope);
-		return {...(await this.readLists(owner, asOf, counted)), scope: described};
+		return this.withLatestDetection(owner.id, async (recurring) => {
+			const {counted, described} = await this.countMonth(owner, asOf, scope, recurring.reading);
+			return {...(await this.readLists(owner, asOf, counted, recurring)), scope: described};
+		});
 	}
 
-	private async countMonth(owner: ReportOwner, asOf: string, scope: ReportScopeQuery | undefined) {
-		const report = await this.reportScopeService.scoped(owner, scope, asOf);
+	// apps/api/docs/recurring-detection.md, "When the stored result is reused": a report detects before its reading starts, and never stores inside it.
+	async withLatestDetection<Answer>(
+		accountId: Account['id'],
+		read: (recurring: RecurringReading) => Promise<Answer>,
+	): Promise<Answer> {
+		const latest = await this.detect(accountId);
+		return fromOneReading(this.bankTransactionRepository.manager, async (reading) =>
+			read({reading, detection: await this.detectionIn(accountId, reading, latest)}),
+		);
+	}
+
+	private async countMonth(
+		owner: ReportOwner,
+		asOf: string,
+		scope: ReportScopeQuery | undefined,
+		reading: OneReading,
+	) {
+		const report = await this.reportScopeService.scoped(owner, scope, asOf, reading);
 		return {counted: countedBy(report, asOf), described: report.describe(monthPeriod(asOf.slice(0, 7)))};
 	}
 
@@ -227,22 +251,31 @@ export class RecurringSeriesService {
 			throw invalidRequest([
 				{field: 'to', rule: `The range can cover at most ${RECURRING_EXPECTED_MAX_DAYS} days.`},
 			]);
-		const report = await this.reportScopeService.scoped(owner, scope, query.asOf);
-		const scopeOf = report.describe({start: null, end: query.asOf});
-		return {...(await this.readExpected(owner, query, countedBy(report, query.asOf))), scope: scopeOf};
+		return this.withLatestDetection(owner.id, async (recurring) => {
+			const report = await this.reportScopeService.scoped(owner, scope, query.asOf, recurring.reading);
+			const scopeOf = report.describe({start: null, end: query.asOf});
+			const counted = countedBy(report, query.asOf);
+			return {...(await this.readExpected(owner, query, counted, recurring)), scope: scopeOf};
+		});
 	}
 
 	private async readExpected(
 		owner: ReportingOwner,
 		{from, to}: RecurringExpectedQuery,
 		counted: CountedThrough,
+		recurring: RecurringReading,
 	): Promise<RecurringExpectedPayments> {
-		const {detected, hidesBySeries, cancellationsBySeries, through} = await this.readCounted(owner, counted);
+		const {reading} = recurring;
+		const {detected, hidesBySeries, cancellationsBySeries, through} = await this.readCounted(
+			owner,
+			counted,
+			recurring,
+		);
 		const series = detected
 			.filter((entry) => !isHiddenSeries(entry, hidesBySeries))
 			.map((entry) => atDate(entry, through, cancellationsBySeries.has(entry.key)))
 			.filter(({status}) => status === 'ACTIVE');
-		const logos = await this.latestPaymentLogos(owner.id, series);
+		const logos = await this.latestPaymentLogos(owner.id, series, reading);
 		const payments = series
 			.flatMap((entry) => {
 				const brief = toBrief({...entry, merchantLogoUrl: logos.get(entry.key) ?? null});
@@ -271,11 +304,12 @@ export class RecurringSeriesService {
 		};
 	}
 
-	private async readCounted(owner: ReportingOwner, counted: CountedThrough) {
-		const read = await this.readState(owner.id);
+	private async readCounted(owner: ReportingOwner, counted: CountedThrough, recurring: RecurringReading) {
+		const {reading} = recurring;
+		const read = await this.readState(owner.id, recurring);
 		const chosen = paidLatestFrom(read.detected, counted.bankAccountIds);
-		const detected = await this.countedThrough(owner.id, chosen, counted);
-		const cancellations = await this.findCancellations(owner.id, chosen, read.cancellationsBySeries);
+		const detected = await this.countedThrough(owner.id, chosen, counted, reading);
+		const cancellations = await this.findCancellations(owner.id, chosen, read.cancellationsBySeries, reading);
 		const latestAccounts = new Map(chosen.map(({key, bankAccountId}) => [key, bankAccountId]));
 		return {
 			...read,
@@ -293,6 +327,7 @@ export class RecurringSeriesService {
 		accountId: Account['id'],
 		detected: readonly UndatedRecurringSeries[],
 		cancellationsBySeries: ReadState['cancellationsBySeries'],
+		reading: OneReading,
 	): Promise<Map<string, RecurringCancellation>> {
 		const cancelled = detected.flatMap(({key, transactionIds}) => {
 			const decisions = cancellationsBySeries.get(key) ?? [];
@@ -308,6 +343,7 @@ export class RecurringSeriesService {
 			accountId,
 			cancelled.flatMap(({transactionIds}) => transactionIds),
 			cancelled.map(({on}) => on).sort()[0],
+			reading,
 		);
 		return new Map(
 			cancelled.map(({key, on, known, transactionIds}) => {
@@ -325,7 +361,7 @@ export class RecurringSeriesService {
 		accountId: Account['id'],
 		ids: readonly string[],
 		day: string,
-		manager: EntityManager = this.bankTransactionRepository.manager,
+		manager: EntityManager,
 	): Promise<{id: string; date: string; amountCents: string}[]> {
 		return createOwnerScopedQuery(manager.getRepository(BankTransaction), accountId)
 			.select('transaction.id', 'id')
@@ -342,14 +378,14 @@ export class RecurringSeriesService {
 		owner: ReportingOwner,
 		asOf: string,
 		counted: CountedThrough,
+		recurring: RecurringReading,
 	): Promise<RecurringSeriesLists> {
+		const {reading} = recurring;
 		const {id: accountId} = owner;
 		const baseCurrency = totalsCurrency(owner);
-		const {through, ...state} = await this.readCounted(owner, counted);
-		const [paid, logos] = await Promise.all([
-			this.paidByMonth(accountId, state.detected, asOf, through),
-			this.latestPaymentLogos(accountId, state.detected),
-		]);
+		const {through, ...state} = await this.readCounted(owner, counted, recurring);
+		const paid = await this.paidByMonth(accountId, state.detected, asOf, through, reading);
+		const logos = await this.latestPaymentLogos(accountId, state.detected, reading);
 		const extras = {paid, logos, through};
 		return {
 			expenses: listFor(state, 'EXPENSE', baseCurrency, asOf, extras),
@@ -361,8 +397,9 @@ export class RecurringSeriesService {
 		accountId: Account['id'],
 		detected: readonly UndatedRecurringSeries[],
 		{through, missingDays}: Pick<CountedThrough, 'through' | 'missingDays'>,
+		reading: OneReading,
 	): Promise<UndatedRecurringSeries[]> {
-		return countWithin(detected, await this.countedRows(accountId, detected, through)).map((entry) =>
+		return countWithin(detected, await this.countedRows(accountId, detected, through, reading)).map((entry) =>
 			outsideMissingDays(
 				entry,
 				missingDays.filter(({bankAccountId}) => bankAccountId === entry.bankAccountId),
@@ -374,11 +411,12 @@ export class RecurringSeriesService {
 		accountId: Account['id'],
 		detected: readonly UndatedRecurringSeries[],
 		through: string,
+		reading: OneReading,
 	): Promise<Map<string, RecurringCandidate>> {
 		const ids = detected.flatMap(({transactionIds}) => transactionIds);
 		if (ids.length === 0) return new Map();
 		const rows = await selectColumns(
-			createOwnerScopedQuery(this.bankTransactionRepository, accountId)
+			createOwnerScopedQuery(reading.getRepository(BankTransaction), accountId)
 				.andWhere('transaction.id = ANY(:ids)', {ids})
 				.andWhere('transaction.date <= :through', {through}),
 			COUNTED_COLUMNS,
@@ -391,12 +429,13 @@ export class RecurringSeriesService {
 		detected: readonly UndatedRecurringSeries[],
 		asOf: string,
 		through: string,
+		reading: OneReading,
 	): Promise<PaidByMonth> {
 		const seriesById = new Map(detected.flatMap((entry) => entry.transactionIds.map((id) => [id, entry])));
 		const month = asOf.slice(0, 7);
 		const paid: PaidByMonth = {thisMonth: new Map(), nextMonth: new Map()};
 		if (seriesById.size === 0) return paid;
-		const rows = await createOwnerScopedQuery(this.bankTransactionRepository, accountId)
+		const rows = await createOwnerScopedQuery(reading.getRepository(BankTransaction), accountId)
 			.select('transaction.id', 'id')
 			.addSelect('"transaction"."bookingDate"::text', 'date')
 			.addSelect('ROUND(ABS("transaction"."amountInBaseCurrency") * 100)::text', 'baseAmountCents')
@@ -422,10 +461,12 @@ export class RecurringSeriesService {
 	async findBills(
 		accountId: Account['id'],
 		judged: Pick<CountedThrough, 'through' | 'missingDays'> & Partial<Pick<CountedThrough, 'bankAccountIds'>>,
+		recurring: RecurringReading,
 	): Promise<RecurringBills> {
-		const {detected, hidesBySeries, cancellationsBySeries} = await this.readState(accountId);
+		const {reading} = recurring;
+		const {detected, hidesBySeries, cancellationsBySeries} = await this.readState(accountId, recurring);
 		const bills = detected.filter(({direction}) => direction === 'EXPENSE');
-		const counted = await this.countedThrough(accountId, bills, judged);
+		const counted = await this.countedThrough(accountId, bills, judged, reading);
 		const dated = counted.map((entry) => atDate(entry, judged.through, cancellationsBySeries.has(entry.key)));
 		const chosenKeys = new Set(paidLatestFrom(bills, judged.bankAccountIds).map(({key}) => key));
 		return {
@@ -447,16 +488,17 @@ export class RecurringSeriesService {
 	async latestPaymentLogos(
 		accountId: Account['id'],
 		detected: readonly UndatedRecurringSeries[],
+		reading: OneReading,
 	): Promise<Map<string, string>> {
 		const latestIds = new Map(detected.map((entry) => [entry.transactionIds.at(-1)!, entry.key]));
 		const byKey = new Map<string, string>();
 		if (latestIds.size === 0) return byKey;
-		const rows = await createOwnerScopedQuery(this.bankTransactionRepository, accountId)
+		const rows = await createOwnerScopedQuery(reading.getRepository(BankTransaction), accountId)
 			.select(['transaction.id', 'transaction.merchantKey', 'transaction.ownTransferEvidence'])
 			.addSelect('transaction.financialEventType')
 			.andWhere('transaction.id = ANY(:ids)', {ids: [...latestIds.keys()]})
 			.getMany();
-		const logos = await this.merchantLogoService.getLogoUrls(accountId, rows);
+		const logos = await this.merchantLogoService.getLogoUrls(accountId, rows, reading);
 		for (const [id, url] of logos) byKey.set(latestIds.get(id)!, url);
 		return byKey;
 	}
@@ -466,31 +508,8 @@ export class RecurringSeriesService {
 		asOf: string,
 		scope?: ReportScopeQuery,
 	): Promise<ScopedRecurringSummary> {
-		const {counted, described} = await this.countMonth(owner, asOf, scope);
-		return {...(await this.summarize(owner, asOf, counted)), scope: described};
-	}
-
-	private async summarize(owner: ReportingOwner, asOf: string, month: CountedThrough): Promise<RecurringSummary> {
-		const baseCurrency = totalsCurrency(owner);
-		const {expenses, income} = await this.readLists(owner, asOf, month);
-		const counted = ({hidden, status}: RecurringSeries) => !hidden && status === 'ACTIVE';
-		const upcoming = [...expenses.series, ...income.series]
-			.filter(counted)
-			.sort((a, b) => a.nextExpectedDate.localeCompare(b.nextExpectedDate) || a.key.localeCompare(b.key))
-			.slice(0, UPCOMING_COUNT)
-			.map(toBrief);
-		const flagged = expenses.series.filter((entry) => counted(entry) && entry.flags.length > 0).map(toBrief);
-		return {
-			expenseMonthlyTotal: expenses.monthlyTotal,
-			incomeMonthlyTotal: income.monthlyTotal,
-			expenseThisMonth: expenses.thisMonth,
-			incomeThisMonth: income.thisMonth,
-			upcoming,
-			flagged,
-			expenseUnconvertedCount: expenses.unconvertedCount,
-			incomeUnconvertedCount: income.unconvertedCount,
-			baseCurrency,
-		};
+		const {scope: described, ...lists} = await this.list(owner, asOf, scope);
+		return {...summarize(owner, lists), scope: described};
 	}
 
 	async updateHidden(accountId: Account['id'], seriesKey: string, hidden: boolean) {
@@ -529,14 +548,14 @@ export class RecurringSeriesService {
 	}
 
 	private async findSeries(accountId: Account['id'], seriesKey: string) {
-		const {detected} = await this.readState(accountId);
+		const {detected} = await this.readLatestState(accountId);
 		const series = detected.find((entry) => entry.key === seriesKey);
 		if (!series) throw recurringError(404, 'recurring_not_found');
 		return {detected, series};
 	}
 
 	async updateContinuation(accountId: Account['id'], seriesKey: string, linked: boolean) {
-		const {continuationBySeries, unlinkIds} = await this.readState(accountId);
+		const {continuationBySeries, unlinkIds} = await this.readLatestState(accountId);
 		const continuation = continuationBySeries.get(seriesKey);
 		if (!continuation || continuation.linked === linked) {
 			throw recurringError(404, 'recurring_not_found');
@@ -568,22 +587,32 @@ export class RecurringSeriesService {
 		transactionId: BankTransaction['id'],
 		asOf: string,
 	): Promise<BankTransactionRecurring | null> {
+		return this.withLatestDetection(owner.id, (recurring) =>
+			this.readByTransactionId(owner, transactionId, asOf, recurring),
+		);
+	}
+
+	private async readByTransactionId(
+		owner: CoverageOwner,
+		transactionId: BankTransaction['id'],
+		asOf: string,
+		recurring: RecurringReading,
+	): Promise<BankTransactionRecurring | null> {
+		const {reading} = recurring;
 		const {id: accountId} = owner;
-		const [{detected, hidesBySeries, cancellationsBySeries}, report] = await Promise.all([
-			this.readState(accountId),
-			this.reportScopeService.allShown(owner, asOf),
-		]);
+		const {detected, hidesBySeries, cancellationsBySeries} = await this.readState(accountId, recurring);
+		const report = await this.reportScopeService.allShown(owner, asOf, reading);
 		const judged = countedBy(report, asOf);
 		const series = detected.find((entry) => entry.transactionIds.includes(transactionId));
 		if (!series) return null;
-		const [counted] = await this.countedThrough(accountId, [series], judged);
+		const [counted] = await this.countedThrough(accountId, [series], judged, reading);
 		if (!counted || isHiddenSeries(counted, hidesBySeries)) return null;
 		const {key, cadence, status, nextExpectedDate} = atDate(
 			counted,
 			judged.through,
 			cancellationsBySeries.has(counted.key),
 		);
-		const rows = await createOwnerScopedQuery(this.bankTransactionRepository, accountId)
+		const rows = await createOwnerScopedQuery(reading.getRepository(BankTransaction), accountId)
 			.select([
 				'transaction.id',
 				'transaction.transactionDate',
@@ -613,12 +642,17 @@ export class RecurringSeriesService {
 	}
 
 	// apps/api/docs/recurring-detection.md, "When the stored result is reused": a list of transactions never waits for a detection.
-	async findRecurringAmong(accountId: Account['id'], transactionIds: readonly string[]): Promise<Set<string>> {
+	async findRecurringAmong(
+		accountId: Account['id'],
+		transactionIds: readonly string[],
+		manager: EntityManager,
+		detection?: Detection,
+	): Promise<Set<string>> {
 		if (transactionIds.length === 0) return new Set();
-		const counted = this.candidateRows(accountId, this.bankTransactionRepository)
+		const counted = this.candidateRows(accountId, manager.getRepository(BankTransaction))
 			.select('"transaction"."id"')
 			.andWhere('"transaction"."id" IN (:...transactionIds)', {transactionIds});
-		const [stored] = await this.bankTransactionRepository.manager
+		const [stored] = await manager
 			.createQueryBuilder()
 			.select('"snapshot"."payload"', 'payload')
 			.addSelect(decisionsSql('recurring_series_hides'), 'hides')
@@ -637,7 +671,7 @@ export class RecurringSeriesService {
 			.getRawMany<StoredState>();
 		if (!stored) return new Set();
 		const {hides, cancellations, unlinks, countedIds} = stored;
-		const {series, pairs, retail} = fromPayload(stored.payload);
+		const {series, pairs, retail} = detection ?? fromPayload(stored.payload);
 		const {detected} = linkContinuations(series, pairs, unlinks);
 		const hidesBySeries = assignDecisions(detected, hides, decidedSeries);
 		const answered = assignDecisions(detected, cancellations, cancelledSeries);
@@ -660,16 +694,21 @@ export class RecurringSeriesService {
 		return series.transactionIds;
 	}
 
-	private async readState(accountId: Account['id']): Promise<ReadState> {
-		const [{series, pairs, retail}, hides, cancellations, unlinks] = await Promise.all([
-			this.detect(accountId),
-			this.hideRepository.find({where: {accountId}}),
-			this.cancellationRepository.find({where: {accountId}, order: {createdAt: 'ASC', id: 'ASC'}}),
-			this.unlinkRepository.find({where: {accountId}, order: {createdAt: 'ASC', id: 'ASC'}}),
-		]);
+	private readLatestState(accountId: Account['id']): Promise<ReadState> {
+		return this.withLatestDetection(accountId, (recurring) => this.readState(accountId, recurring));
+	}
+
+	private async readState(
+		accountId: Account['id'],
+		{reading, detection: {series, pairs, retail}}: RecurringReading,
+	): Promise<ReadState> {
+		const inOrder = {where: {accountId}, order: {createdAt: 'ASC', id: 'ASC'}} as const;
+		const hides = await reading.getRepository(RecurringSeriesHide).find({where: {accountId}});
+		const cancellations = await reading.getRepository(RecurringSeriesCancellation).find(inOrder);
+		const unlinks = await reading.getRepository(RecurringContinuationUnlink).find(inOrder);
 		const {detected: found, continuations} = linkContinuations(series, pairs, unlinks);
 		const lost = cancellations.filter((decision) => !cancelledSeries(found, decision));
-		const detected = [...found, ...(await this.readKept(accountId, lost, cancellations, found))];
+		const detected = [...found, ...(await this.readKept(accountId, lost, cancellations, found, reading))];
 		const hidesBySeries = assignDecisions(detected, hides, decidedSeries);
 		const answered = assignDecisions(detected, cancellations, cancelledSeries);
 		const cancellationsBySeries = new Map(
@@ -692,10 +731,11 @@ export class RecurringSeriesService {
 		lost: readonly RecurringSeriesCancellation[],
 		answers: readonly RecurringSeriesCancellation[],
 		detected: readonly UndatedRecurringSeries[],
+		reading: OneReading,
 	): Promise<UndatedRecurringSeries[]> {
 		if (lost.length === 0) return [];
 		const rows = await selectColumns(
-			this.candidateRows(accountId, this.bankTransactionRepository)
+			this.candidateRows(accountId, reading.getRepository(BankTransaction))
 				.andWhere(
 					`transaction.merchantKey IN (
 						SELECT decided."merchantKey" FROM "bank_transactions" decided
@@ -713,16 +753,31 @@ export class RecurringSeriesService {
 		return kept;
 	}
 
+	private async detectionIn(
+		accountId: Account['id'],
+		reading: OneReading,
+		{inputVersion, detection}: VersionedDetection,
+	): Promise<Detection> {
+		const history = await reading
+			.createQueryBuilder()
+			.select(HISTORY_VERSION_SQL, 'version')
+			.from('accounts', 'account')
+			.where('account.id = :accountId', {accountId})
+			.getRawOne<{version: string}>();
+		if ((history?.version ?? NO_HISTORY) === inputVersion) return detection;
+		return detectIn(await this.findCandidates(accountId, reading));
+	}
+
 	// apps/api/docs/recurring-detection.md, "When the stored result is reused": the leader computes and stores only after releasing its read connection.
-	private async detect(accountId: Account['id']): Promise<Detection> {
+	private async detect(accountId: Account['id']): Promise<VersionedDetection> {
 		const reads = this.detecting.get(accountId) ?? {readers: 0, versions: new Map<string, Promise<Detection>>()};
 		this.detecting.set(accountId, reads);
 		reads.readers++;
 		let leader: Promise<Detection> | undefined;
 		let changeNotes = 0;
+		let inputVersion = NO_HISTORY;
 		const read: Promise<{cached: SnapshotPayload} | {pending: Promise<Detection>}> =
 			this.bankTransactionRepository.manager.transaction('REPEATABLE READ', async (manager) => {
-				const repository = manager.getRepository(BankTransaction);
 				const [history] = await manager
 					.createQueryBuilder()
 					.select(HISTORY_VERSION_SQL, 'version')
@@ -740,7 +795,7 @@ export class RecurringSeriesService {
 						storedRulesVersion: string | null;
 						storedPayload: SnapshotPayload | null;
 					}>();
-				const inputVersion = history?.version ?? 'none';
+				inputVersion = history?.version ?? NO_HISTORY;
 				changeNotes = history?.changeNotes ?? 0;
 				if (
 					history?.storedInputVersion === inputVersion &&
@@ -750,10 +805,7 @@ export class RecurringSeriesService {
 
 				const shared = reads.versions.get(inputVersion);
 				if (shared) return {pending: shared};
-				const rows = selectColumns(
-					this.candidateRows(accountId, repository),
-					CANDIDATE_COLUMNS,
-				).getRawMany<CandidateRow>();
+				const rows = this.findCandidates(accountId, manager);
 				leader = read
 					.then(() => rows)
 					.then((rows) => this.detectAndStore(accountId, inputVersion, rows))
@@ -768,9 +820,10 @@ export class RecurringSeriesService {
 		try {
 			const result = await read;
 			if (changeNotes > CHANGE_NOTES_FOLDED_AFTER) await this.foldChangeNotes(accountId);
-			return 'cached' in result ? fromPayload(result.cached) : await result.pending;
+			const detection = 'cached' in result ? fromPayload(result.cached) : await result.pending;
+			return {inputVersion, detection};
 		} catch (error) {
-			if (leader) return await leader;
+			if (leader) return {inputVersion, detection: await leader};
 			throw error;
 		} finally {
 			if (--reads.readers === 0) this.detecting.delete(accountId);
@@ -808,22 +861,19 @@ export class RecurringSeriesService {
 		inputVersion: string,
 		rows: CandidateRow[],
 	): Promise<Detection> {
-		const candidates = inferRecurringIdentities(rows.map(withParsedCents));
-		const candidatesById = new Map(candidates.map((row) => [row.id, row]));
-		const series = detectUndatedRecurringSeries(candidates);
-		const pairs = findContinuationPairs(series, candidatesById);
-		for (const {newer} of pairs) if (!series.includes(newer)) series.push(newer);
-		const retail = new Set(
-			[...series, ...pairs.map(({joined}) => joined)]
-				.filter((entry) => isOrdinaryRetailExpense(entry, candidatesById))
-				.map(({key}) => key),
-		);
-		const detection = {series, pairs, retail};
+		const detection = detectIn(rows);
 		await this.snapshotRepository.upsert(
 			{accountId, inputVersion, rulesVersion: RECURRING_DETECTION_RULES_VERSION, payload: toPayload(detection)},
 			['accountId'],
 		);
 		return detection;
+	}
+
+	private findCandidates(accountId: Account['id'], manager: EntityManager): Promise<CandidateRow[]> {
+		return selectColumns(
+			this.candidateRows(accountId, manager.getRepository(BankTransaction)),
+			CANDIDATE_COLUMNS,
+		).getRawMany<CandidateRow>();
 	}
 
 	// apps/api/docs/recurring-detection.md, "Which payments count": only booked payments that a total counts, and no
@@ -838,6 +888,41 @@ export class RecurringSeriesService {
 			.andWhere(SQL_COUNTED_IN_TOTALS)
 			.andWhere('transaction.amount <> 0');
 	}
+}
+
+function detectIn(rows: readonly CandidateRow[]): Detection {
+	const candidates = inferRecurringIdentities(rows.map(withParsedCents));
+	const candidatesById = new Map(candidates.map((row) => [row.id, row]));
+	const series = detectUndatedRecurringSeries(candidates);
+	const pairs = findContinuationPairs(series, candidatesById);
+	for (const {newer} of pairs) if (!series.includes(newer)) series.push(newer);
+	const retail = new Set(
+		[...series, ...pairs.map(({joined}) => joined)]
+			.filter((entry) => isOrdinaryRetailExpense(entry, candidatesById))
+			.map(({key}) => key),
+	);
+	return {series, pairs, retail};
+}
+
+function summarize(owner: ReportingOwner, {expenses, income}: RecurringSeriesLists): RecurringSummary {
+	const counted = ({hidden, status}: RecurringSeries) => !hidden && status === 'ACTIVE';
+	const upcoming = [...expenses.series, ...income.series]
+		.filter(counted)
+		.sort((a, b) => a.nextExpectedDate.localeCompare(b.nextExpectedDate) || a.key.localeCompare(b.key))
+		.slice(0, UPCOMING_COUNT)
+		.map(toBrief);
+	const flagged = expenses.series.filter((entry) => counted(entry) && entry.flags.length > 0).map(toBrief);
+	return {
+		expenseMonthlyTotal: expenses.monthlyTotal,
+		incomeMonthlyTotal: income.monthlyTotal,
+		expenseThisMonth: expenses.thisMonth,
+		incomeThisMonth: income.thisMonth,
+		upcoming,
+		flagged,
+		expenseUnconvertedCount: expenses.unconvertedCount,
+		incomeUnconvertedCount: income.unconvertedCount,
+		baseCurrency: totalsCurrency(owner),
+	};
 }
 
 function selectColumns<Query extends SelectQueryBuilder<BankTransaction>>(

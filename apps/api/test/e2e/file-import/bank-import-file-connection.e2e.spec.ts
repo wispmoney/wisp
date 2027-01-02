@@ -148,19 +148,16 @@ describe('The imported-files connection', () => {
 			[keptId, removedId].sort(),
 		);
 		const connection = (await fileConnection(ownerId))!;
-		const keptRows = async () =>
-			importTables().transactions.find({
-				where: {bankAccountId: keptId},
-				order: {bookingDate: 'ASC', entryReference: 'ASC'},
-			});
-		const keptBefore = await keptRows();
+		const rowsOf = (bankAccountId: string) =>
+			importTables().transactions.find({where: {bankAccountId}, order: {id: 'ASC'}});
+		const keptBefore = await rowsOf(keptId);
 		expect(keptBefore).toHaveLength(ARCHIVE_ROWS.length + 1);
 		expect(await importTables().transactions.countBy({bankAccountId: removedId})).toBe(4);
 		const otherOwner = await createOwner();
 		const othersImport = await importFile(otherOwner.agent, OTHER_STATEMENT);
 		const othersAccountId: string = othersImport.body.accounts[0].id;
 		const othersConnection = (await fileConnection(otherOwner.id))!;
-		const othersRows = await importTables().transactions.findBy({bankAccountId: othersAccountId});
+		const othersRows = await rowsOf(othersAccountId);
 		const sharedBefore = await importTables().imports.findOneByOrFail({id: shared.body.id});
 		expect(new Set(sharedBefore.closingBalances.map(({bankAccountId}) => bankAccountId))).toEqual(
 			new Set([keptId, removedId]),
@@ -197,9 +194,9 @@ describe('The imported-files connection', () => {
 		const listing = (await agent.get('/bank-imports').expect(200)).body as BankImportList;
 		expect(listing.imports.map(({id}) => id).sort()).toEqual([archive.body.id, shared.body.id].sort());
 		expect(listing.imports.find(({id}) => id === shared.body.id)).toMatchObject({rowsDoubtful: 1});
-		expect(await keptRows()).toEqual(keptBefore);
+		expect(await rowsOf(keptId)).toEqual(keptBefore);
 		expect(await importTables().bankAccounts.findOneBy({id: keptId})).not.toBeNull();
-		expect(await importTables().transactions.findBy({bankAccountId: othersAccountId})).toEqual(othersRows);
+		expect(await rowsOf(othersAccountId)).toEqual(othersRows);
 		expect(await importTables().imports.findOneBy({id: othersImport.body.id})).not.toBeNull();
 
 		await agent

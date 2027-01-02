@@ -18,6 +18,7 @@ const COVERAGE: DataCoverage = {
     coveredFrom: '2026-02-05',
     coveredThrough: '2026-12-10',
     ranges: [],
+    balance: null,
   })),
 };
 

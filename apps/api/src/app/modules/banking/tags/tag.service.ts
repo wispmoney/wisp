@@ -26,6 +26,7 @@ import {leaveEditedRowsOutOfUndo, lockOwnerCorrections} from '../corrections/cor
 import {tagError} from '../errors/banking.error';
 import {ownedBankAccountSql, ownedTransactionSql} from '../owned-rows-sql';
 import {formatCents} from '../reports/bank-transaction-summary';
+import {type OneReading, fromOneReading} from '../reports/one-reading';
 import type {Report} from '../reports/report-scope';
 import {type PeriodKeys, type ReportOwner, ReportScopeService} from '../reports/report-scope.service';
 import {type ComparedPeriod, addUpSpending, compareSpending} from '../reports/spending-comparison';
@@ -41,7 +42,6 @@ import {Tag} from './tag.entity';
 export class TagService {
 	constructor(
 		@InjectRepository(Tag) private readonly tagRepository: Repository<Tag>,
-		@InjectRepository(BankTransaction) private readonly bankTransactionRepository: Repository<BankTransaction>,
 		private readonly importedRowRecords: ImportedRowRecordsRegistry,
 		private readonly reportScopeService: ReportScopeService,
 	) {}
@@ -54,9 +54,12 @@ export class TagService {
 		owner: ReportingOwner & ReportOwner,
 		query: PeriodScopable<PeriodSpendingQuery, PeriodKeys>,
 	): Promise<ScopedTagSpending> {
-		const period = await this.reportScopeService.askedPeriod(owner, query);
-		const compared = await period.compare();
-		const {spending, tags, current, earlier} = await this.addUp(owner, compared, period.bankAccountIds);
+		const {period, compared, added} = await fromOneReading(this.tagRepository.manager, async (reading) => {
+			const period = await this.reportScopeService.askedPeriod(owner, query, reading);
+			const compared = await period.compare();
+			return {period, compared, added: await this.addUp(owner, compared, period.bankAccountIds, reading)};
+		});
+		const {spending, tags, current, earlier} = added;
 		return {
 			...spending,
 			tagged: compared.through && spending.tagged,
@@ -69,14 +72,19 @@ export class TagService {
 		};
 	}
 
-	private async addUp(owner: ReportingOwner, compared: ComparedPeriod, bankAccountIds?: Report['bankAccountIds']) {
+	private async addUp(
+		owner: ReportingOwner,
+		compared: ComparedPeriod,
+		bankAccountIds: Report['bankAccountIds'],
+		reading: OneReading,
+	) {
 		const {interval, start, end, through, periods} = compared;
-		const [tags, rows, tagged, spentBefore] = await Promise.all([
-			this.tagRepository.find({where: {accountId: owner.id}}),
-			through ? this.findSpending(owner.id, compared.from, through, bankAccountIds) : [],
-			through ? this.findTaggedTotal(owner.id, start, through, bankAccountIds) : 0n,
-			this.findSpendingTags(owner.id, addDays(start, -1), bankAccountIds),
-		]);
+		const tags = await reading.getRepository(Tag).find({where: {accountId: owner.id}});
+		const spendingIn = (date: {from?: string; to: string}) =>
+			this.createSpendingQuery(owner.id, date, bankAccountIds, reading);
+		const rows = through ? await this.findSpending(spendingIn({from: compared.from, to: through})) : [];
+		const tagged = through ? await this.findTaggedTotal(spendingIn({from: start, to: through})) : 0n;
+		const spentBefore = await this.findSpendingTags(spendingIn({to: addDays(start, -1)}));
 		const {current, earlier} = addUpSpending(compared, rows);
 		const spending: TagSpending = {
 			baseCurrency: totalsCurrency(owner),
@@ -101,13 +109,8 @@ export class TagService {
 		return {spending, tags, current, earlier};
 	}
 
-	private async findSpending(
-		accountId: Account['id'],
-		from: string,
-		to: string,
-		bankAccountIds: Report['bankAccountIds'],
-	) {
-		const rows = await this.createTaggedSpendingQuery(accountId, {from, to}, bankAccountIds)
+	private async findSpending(spending: SelectQueryBuilder<BankTransaction>) {
+		const rows = await joinTags(spending)
 			.select('tagged."tagId"', 'key')
 			.addSelect(`to_char("transaction"."date", 'YYYY-MM-DD')`, 'date')
 			.addSelect(SQL_SPENT_CENTS, 'spent')
@@ -117,13 +120,8 @@ export class TagService {
 		return rows.map(({key, date, spent}) => ({key, date, cents: BigInt(spent)}));
 	}
 
-	private async findTaggedTotal(
-		accountId: Account['id'],
-		from: string,
-		to: string,
-		bankAccountIds: Report['bankAccountIds'],
-	) {
-		const row = await this.createSpendingQuery(accountId, {from, to}, bankAccountIds)
+	private async findTaggedTotal(spending: SelectQueryBuilder<BankTransaction>) {
+		const row = await spending
 			.andWhere(
 				'EXISTS (SELECT 1 FROM "bank_transaction_tags" tagged WHERE tagged."transactionId" = "transaction"."id")',
 			)
@@ -132,32 +130,18 @@ export class TagService {
 		return BigInt(row!.spent);
 	}
 
-	private async findSpendingTags(accountId: Account['id'], to: string, bankAccountIds: Report['bankAccountIds']) {
-		const rows = await this.createTaggedSpendingQuery(accountId, {to}, bankAccountIds)
-			.select('tagged."tagId"', 'key')
-			.distinct()
-			.getRawMany<{key: string}>();
+	private async findSpendingTags(spending: SelectQueryBuilder<BankTransaction>) {
+		const rows = await joinTags(spending).select('tagged."tagId"', 'key').distinct().getRawMany<{key: string}>();
 		return new Set(rows.map(({key}) => key));
-	}
-
-	private createTaggedSpendingQuery(
-		accountId: Account['id'],
-		date: {from?: string; to: string},
-		bankAccountIds: Report['bankAccountIds'],
-	) {
-		return this.createSpendingQuery(accountId, date, bankAccountIds).innerJoin(
-			'bank_transaction_tags',
-			'tagged',
-			'tagged."transactionId" = "transaction"."id"',
-		);
 	}
 
 	private createSpendingQuery(
 		accountId: Account['id'],
 		date: {from?: string; to: string},
 		bankAccountIds: Report['bankAccountIds'],
+		reading: OneReading,
 	) {
-		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds);
+		const query = createOwnerScopedQuery(reading.getRepository(BankTransaction), accountId, bankAccountIds);
 		applyBankTransactionFilters(query, {date, cashFlows: ['SPENDING']});
 		return query;
 	}
@@ -259,11 +243,13 @@ export class TagService {
 	async findForTransactions(
 		accountId: Account['id'],
 		transactionIds: readonly string[],
+		manager: EntityManager,
 	): Promise<Map<string, TagResponse[]>> {
 		const tags = new Map<string, TagResponse[]>(transactionIds.map((id) => [id, []]));
 		if (transactionIds.length === 0) return tags;
 		const rows = await orderByTagName(
-			this.tagRepository
+			manager
+				.getRepository(Tag)
 				.createQueryBuilder('tag')
 				.innerJoin('bank_transaction_tags', 'tagged', 'tagged."tagId" = tag.id')
 				.select('tagged."transactionId"', 'transactionId')
@@ -343,6 +329,11 @@ export class TagService {
 }
 
 const SQL_SPENT_CENTS = `COALESCE(SUM(-${SQL_BASE_AMOUNT_CENTS}), 0)::text`;
+
+function joinTags(spending: SelectQueryBuilder<BankTransaction>) {
+	return spending.innerJoin('bank_transaction_tags', 'tagged', 'tagged."transactionId" = "transaction"."id"');
+}
+
 function orderByTagName<Row extends object>(query: SelectQueryBuilder<Row>): SelectQueryBuilder<Row> {
 	return query.orderBy('LOWER(tag.name)').addOrderBy('tag.name').addOrderBy('tag.id');
 }

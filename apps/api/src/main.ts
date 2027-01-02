@@ -1,29 +1,17 @@
 import {NestFactory} from '@nestjs/core';
 import {NestExpressApplication} from '@nestjs/platform-express';
-import helmet from 'helmet';
 
 import {ConfigurationService} from '@core/config/config.service';
-import {corsOrigins} from '@core/cors/cors-origins';
-import {mcpOriginMiddleware} from '@core/personal-access-token/mcp-origin.middleware';
-import {readLongAddresses} from '@core/validation/long-addresses';
 
 import {AppModule} from './app.module';
+import {APP_OPTIONS, configureApp} from './configure-app';
 
 async function bootstrap() {
-	const app = await NestFactory.create<NestExpressApplication>(AppModule, {
-		forceCloseConnections: true,
-		bodyParser: false,
-	});
-	app.useBodyParser('json');
+	const app = await NestFactory.create<NestExpressApplication>(AppModule, APP_OPTIONS);
 	const config = app.get(ConfigurationService);
 
-	app.enableShutdownHooks();
-	readLongAddresses(app);
-	app.use(mcpOriginMiddleware(new URL(config.get('WEB_BASE_URL')).origin));
-	app.enableCors(corsOrigins(config));
+	configureApp(app);
 	if (config.get('NODE_ENV') === 'production') app.set('trust proxy', 1);
-	app.use(helmet());
-	app.disable('x-powered-by');
 
 	await app.listen(config.get('PORT'));
 }

@@ -142,6 +142,8 @@ const REPORT = {
     room: [],
     unscoped: undefined,
     startedAccounts: [],
+    startedBalances: [],
+    startedLately: [],
     missingRooms: [],
   },
   fallbackCurrency: 'EUR',

@@ -13,12 +13,10 @@ import webPush from 'web-push';
 
 import type {Config} from '@core/config/config.schema';
 import {ConfigurationService} from '@core/config/config.service';
-import {corsOrigins} from '@core/cors/cors-origins';
-import {mcpOriginMiddleware} from '@core/personal-access-token/mcp-origin.middleware';
 import {LIMITS_ENABLED, throttlerOptions} from '@core/rate-limit/rate-limit.module';
 import {REDIS} from '@core/redis/redis.constants';
-import {readLongAddresses} from '@core/validation/long-addresses';
 
+import {APP_OPTIONS, configureApp} from '../../src/configure-app';
 import {ErrorTrackingReceiver, startErrorTrackingReceiver} from '../utils/error-tracking-receiver';
 import {waitFor} from '../utils/wait-utils';
 
@@ -237,11 +235,9 @@ beforeAll(async () => {
 		});
 	}
 	const moduleFixture = await testingModule.compile();
-	app = moduleFixture.createNestApplication({forceCloseConnections: true, bodyParser: false});
-	(app as NestExpressApplication).useBodyParser('json');
-	readLongAddresses(app as NestExpressApplication);
-	app.use(mcpOriginMiddleware(webOrigin()));
-	app.enableCors(corsOrigins(app.get(ConfigurationService)));
+	const expressApp = moduleFixture.createNestApplication<NestExpressApplication>(APP_OPTIONS);
+	configureApp(expressApp);
+	app = expressApp;
 	await app.init();
 
 	await clearQueues();

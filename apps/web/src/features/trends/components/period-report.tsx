@@ -183,6 +183,8 @@ export function PeriodReport({
       reachable: answered.reachable,
       missingRooms: answered.missingRooms,
       startedAccounts: answered.startedAccounts,
+      startedBalances: answered.startedBalances,
+      startedLately: answered.startedLately,
       unscoped: answered.unscoped,
       currencies: currenciesOf(connections.bankConnections),
       fallbackCurrency: reading.data?.baseCurrency ?? reporting.data?.currency ?? 'EUR',
