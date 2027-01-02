@@ -50,7 +50,7 @@ export class UnusedDemoCleanupService implements OnModuleInit {
 		const demos = await this.accounts.find({select: {id: true}, where: unused});
 		for (const {id} of demos) {
 			try {
-				await this.accountDeletion.removeIf(id, (manager) =>
+				await this.accountDeletion.remove(id, (manager) =>
 					manager.getRepository(Account).existsBy({id, ...unused}),
 				);
 			} catch (error) {

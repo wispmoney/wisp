@@ -115,7 +115,7 @@ export class InactiveAccountService implements OnModuleInit {
 		let deleted = 0;
 		for (const {id, step} of await this.due(this.dataSource.manager, today, null)) {
 			if (step === 'delete') {
-				const removed = await this.accountDeletionService.removeIf(
+				const removed = await this.accountDeletionService.remove(
 					id,
 					async (manager) => (await this.findDueOrAlert(manager, today, id))?.step === 'delete',
 				);
