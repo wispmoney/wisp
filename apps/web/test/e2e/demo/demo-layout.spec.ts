@@ -13,6 +13,7 @@ import {
   expectNoHorizontalOverflow,
   expectTextInside,
   expectTheme,
+  layoutShifts,
   pageScroller,
   pressableHeight,
   storeTheme,
@@ -121,6 +122,7 @@ for (const {width, theme} of [
         await checkLine(path);
       }
       await page.goto('/');
+      await expect(page.getByRole('heading', {name: 'Latest transactions'})).toBeVisible();
       await expectLoaded(page);
       const heightAt = async (at: typeof atUsualText) => {
         let height = 0;
@@ -157,13 +159,14 @@ for (const {width, theme} of [
         ] as const) {
           await page.goto(path);
           await expectTheme(page, shown);
+          await expect(below).toBeVisible();
           await expectLoaded(page);
           const strip = await boxOf(demoStrip(page));
           expect(strip).toMatchObject({x: 0, y: 0, width, height: width < 1000 ? 44 : 36});
           expect((await boxOf(below)).y).toBeGreaterThanOrEqual(strip.height);
           await expectAccessible(page);
           await wheelPage(pageScroller(page), 300);
-          expect(await boxOf(demoStrip(page))).toEqual(strip);
+          expect(layoutShifts(strip, await boxOf(demoStrip(page)))).toEqual([]);
         }
         await page.goto('/transactions');
         await openTallLayer(page);

@@ -14,7 +14,7 @@ import {
   verifyEmailForm,
 } from '../../fixtures';
 import {expectSaidOnce, failureAtButton} from '../../utils/access-pages';
-import {errorReply, holdRequests, loseReplies} from '../../utils/api-mocks';
+import {errorReply, fulfillError, holdRequests, loseReplies} from '../../utils/api-mocks';
 import {
   deleteDemo,
   demoStrip,
@@ -38,7 +38,7 @@ import {
   waitForSavedData,
 } from '../../utils/saved-data';
 import {sent} from '../../utils/sent-requests';
-import {toasts} from '../../utils/toasts';
+import {countAfterToasts, shownAndWaitingToasts} from '../../utils/toasts';
 
 test.use({timezoneId: 'UTC'});
 test.setTimeout(30_000);
@@ -170,7 +170,7 @@ test('a start whose answer is lost on the way opens the demo it made, and never 
 }) => {
   const email = freshAccount.email.toLowerCase();
   const leave = page.getByRole('button', {name: 'Log out and try the demo'});
-  await pressTryTheDemo(page);
+  await pressTryTheDemo(page, `/demo?${SOURCE}`);
   await errorReply(page, DEMO, {status: 503, method: 'POST', times: 1});
   await leave.click();
   await expectSaidOnce(page, failureAtButton(page, START_FAILED));
@@ -190,11 +190,47 @@ test('a start whose answer is lost on the way opens the demo it made, and never 
   await expect(page.getByText(email)).toHaveCount(0);
   expect(JSON.stringify(await readSavedData(page))).not.toContain(email);
 
+  await page.reload();
+  await expect(page).toHaveURL('/');
+  await expect(signUpFree(page).first()).toHaveAttribute('href', `/signup?${SOURCE}`);
+
   await page.context().clearCookies();
-  await loseReplies(page, DEMO, {method: 'POST', midway: true, times: 1});
+  await pressTryTheDemo(page, `/demo?${SOURCE}`);
+  await expect(demoStrip(page)).toBeVisible();
+});
+
+test('while nobody knows whether a start arrived, no tab shows or changes the old account, and a second press opens the demo it made', async ({
+  page,
+  freshAccount,
+}) => {
+  const email = freshAccount.email.toLowerCase();
+  const otherTab = await page.context().newPage();
+  await otherTab.goto('/settings/login');
+  await expect(loginSettings(otherTab).email).toContainText(email);
+  await pressTryTheDemo(page, `/demo?${SOURCE}`);
+  const leave = page.getByRole('button', {name: 'Log out and try the demo'});
+  await expect(leave).toBeVisible();
+
+  const lost = await loseReplies(page, DEMO, {method: 'POST', midway: true, times: 1});
+  const answerCheck = await holdRequests(page, ACCOUNT, {
+    method: 'GET',
+    when: () => lost.length > 0,
+    times: 1,
+    then: (route) => fulfillError(route, 503),
+  });
+  try {
+    await leave.click();
+    await expect.poll(() => answerCheck.held.length).toBe(1);
+    await expect(otherTab).toHaveURL(/\/login/);
+    await expect(page.getByText(email)).toHaveCount(0);
+    expect(JSON.stringify(await readSavedData(page))).not.toContain(email);
+  } finally {
+    answerCheck();
+  }
+  await expectSaidOnce(page, failureAtButton(page, START_FAILED));
   await startButton(page).click();
   await expect(page).toHaveURL('/');
-  await expect(demoStrip(page)).toBeVisible();
+  await expect(signUpFree(page).first()).toHaveAttribute('href', `/signup?${SOURCE}`);
 });
 
 test('leaving the demo logs it out, forgets it in this browser and opens the site', async ({
@@ -210,11 +246,15 @@ test('leaving the demo logs it out, forgets it in this browser and opens the sit
   await expect(leave).toHaveAccessibleName('Leave demo');
   await errorReply(page, logout, {status: 503, method: 'POST', times: 1});
   await leave.click();
-  await expect(toasts(page)).toContainText("Couldn't leave the demo. Try again.");
+  const failure = shownAndWaitingToasts(page);
+  await expect(failure.getByText("Couldn't leave the demo. Try again.")).toBeVisible();
+  expect(await countAfterToasts(page, failure)).toBe(1);
   await expect(leave).toHaveAccessibleName('Try again');
   await expect(page).toHaveURL('/');
   expect(await serverSessionStatus(page)).toBe(200);
 
+  await page.unroute(logout);
+  await loseReplies(page, logout, {method: 'POST', times: 1});
   const release = await holdRequests(page, logout, {method: 'POST'});
   try {
     await leave.click();
