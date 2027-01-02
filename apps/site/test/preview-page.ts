@@ -8,17 +8,23 @@ const API = process.env.EXAMPLE_API ?? `http://localhost:${process.env.WISP_E2E_
 const BUILT_SHOP = 'Little Owl Coffee';
 export const TODAYS_SHOP = 'Little Owl Coffee, as answered today';
 
-const answerFromTheApi = (page: Page) =>
+type Answers = 'complete' | 'incomplete' | 'none';
+const FIRST_MONTH_OF_THE_TREND = /(balance-trend\?[^"]*&from=)\d{4}/;
+
+const answerFromTheApi = (page: Page, answers: Answers) =>
   page.route(ANSWERS, async (route) => {
+    if (answers === 'none') return route.abort();
     const response = await route.fetch({url: `${API}/example-answers`});
     const body = (await response.text()).replaceAll(BUILT_SHOP, TODAYS_SHOP);
-    return route.fulfill({response, body});
+    return route.fulfill({
+      response,
+      body: answers === 'complete' ? body : body.replace(FIRST_MONTH_OF_THE_TREND, '$11999'),
+    });
   });
 
-export async function openHomepage(page: Page, {isReachable = true} = {}) {
+export async function openHomepage(page: Page, {answers = 'complete'}: {answers?: Answers} = {}) {
   const outside = await countVisits(page);
-  if (isReachable) await answerFromTheApi(page);
-  else await page.route(ANSWERS, (route) => route.abort());
+  await answerFromTheApi(page, answers);
   const asked: string[] = [];
   page.on('request', (request) => asked.push(`${request.method()} ${request.url()}`));
   const problems: string[] = [];

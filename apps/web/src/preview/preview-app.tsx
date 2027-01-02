@@ -12,17 +12,20 @@ import {Route as Trends} from '@/routes/trends/index';
 import {Route as Upcoming} from '@/routes/upcoming/index';
 import {keepPageScrollForBack} from '@/utils/page-scroller';
 
-const getParentRoute = () => Root;
-const placed = (route: typeof Home, path: string) =>
-  route.update({id: path, path, getParentRoute} as never);
+const PAGES: Record<NavItem['to'], unknown> = {
+  '/': Home,
+  '/transactions': Transactions,
+  '/trends': Trends,
+  '/upcoming': Upcoming,
+  '/accounts': Accounts,
+};
 
-const routeTree = Root.addChildren([
-  placed(Home, '/'),
-  placed(Transactions as never, '/transactions/'),
-  placed(Trends as never, '/trends/'),
-  placed(Upcoming as never, '/upcoming/'),
-  placed(Accounts as never, '/accounts/'),
-]);
+const routeTree = Root.addChildren(
+  Object.entries(PAGES).map(([screen, page]) => {
+    const path = screen === '/' ? screen : `${screen}/`;
+    return (page as typeof Home).update({id: path, path, getParentRoute: () => Root} as never);
+  }),
+);
 
 export async function startPreview(screen: NavItem['to'] = '/') {
   const router = createRouter({

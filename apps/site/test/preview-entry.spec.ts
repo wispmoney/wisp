@@ -145,7 +145,7 @@ for (const [failing, address] of [
     let failed = 0;
     await page.clock.install();
     await page.route(address, (route) => (failed++ ? route.continue() : route.abort()));
-    const {place, frame} = await openHomepage(page, {isReachable: false});
+    const {place, frame} = await openHomepage(page, {answers: 'none'});
     await expect.poll(() => failed).toBe(1);
     await page.clock.runFor('00:16');
     await place.click({position: {x: 8, y: 8}});
@@ -173,6 +173,8 @@ test('a press after a start that took too long opens the preview', async ({page}
   await place.click({position: {x: 8, y: 8}});
   await whenReady(page);
   await expect(frame.getByText(TODAYS_SHOP).first()).toBeAttached();
+  await frame.locator('main button').filter({visible: true}).first().click();
+  await expect(hintIn(frame)).toHaveCount(1);
   expect(problems).toEqual([]);
 });
 
@@ -181,15 +183,15 @@ test('a screen whose code didn’t load brings the visitor back to a preview tha
 }) => {
   const {place, frame} = await openHomepage(page);
   await whenReady(page);
-  let failed = 0;
+  let isDown = true;
   await page.route('**/preview/assets/*.js', (route) =>
-    failed++ ? route.continue() : route.abort(),
+    isDown ? route.abort() : route.continue(),
   );
   await place.scrollIntoViewIfNeeded();
   await place.click({position: {x: 8, y: 8}});
   await frame.getByRole('link', {name: 'Trends'}).first().click();
-  await expect.poll(() => failed).toBeGreaterThan(0);
   await expect(place.getByRole('button', {name: 'Look around in Wisp'})).toBeVisible();
+  isDown = false;
   await place.click({position: {x: 8, y: 8}});
   await whenReady(page);
   await frame.getByRole('link', {name: 'Trends'}).first().click();
@@ -257,29 +259,32 @@ test('with data saving on, nothing starts before the visitor enters the preview'
   expect(started().length).toBeGreaterThan(0);
 });
 
-test('with the app’s server unreachable the visitor keeps the built figures and sees no error', async ({
-  page,
-}) => {
-  const letGo = await hold(page, START);
-  const {place, frame, problems} = await openHomepage(page, {isReachable: false});
-  const figures = async (shown: string) =>
-    (await frame.locator(shown).filter({visible: true}).locator('main').innerText()).match(
-      /€\s?[\d,]+(\.\d\d)?/g,
-    );
-  const built = await figures('[data-still]');
-  expect(built!.length).toBeGreaterThan(10);
-  letGo();
-  await whenReady(page);
-  expect(await figures('#live')).toEqual(built);
-  await place.scrollIntoViewIfNeeded();
-  await place.click({position: {x: 8, y: 8}});
-  for (const name of ['Transactions', 'Trends', 'Upcoming', 'Accounts']) {
-    await frame.getByRole('link', {name}).first().click();
-    await expect(frame.getByRole('heading', {level: 1, name})).toBeAttached();
-    await expect(frame.getByText(FAILED)).toHaveCount(0);
-  }
-  expect(problems).toEqual([]);
-});
+for (const [when, answers] of [
+  ['with the app’s server unreachable', 'none'],
+  ['when the day’s answers miss a read of the preview', 'incomplete'],
+] as const)
+  test(`${when} the visitor keeps the built figures and sees no error`, async ({page}) => {
+    const letGo = await hold(page, START);
+    const {place, frame, problems} = await openHomepage(page, {answers});
+    const figures = async (shown: string) =>
+      (await frame.locator(shown).filter({visible: true}).locator('main').innerText()).match(
+        /€\s?[\d,]+(\.\d\d)?/g,
+      );
+    const built = await figures('[data-still]');
+    expect(built!.length).toBeGreaterThan(10);
+    letGo();
+    await whenReady(page);
+    expect(await figures('#live')).toEqual(built);
+    await expect(frame.getByText(TODAYS_SHOP)).toHaveCount(0);
+    await place.scrollIntoViewIfNeeded();
+    await place.click({position: {x: 8, y: 8}});
+    for (const name of ['Transactions', 'Trends', 'Upcoming', 'Accounts']) {
+      await frame.getByRole('link', {name}).first().click();
+      await expect(frame.getByRole('heading', {level: 1, name})).toBeAttached();
+      await expect(frame.getByText(FAILED)).toHaveCount(0);
+    }
+    expect(problems).toEqual([]);
+  });
 
 test('by keyboard the visitor enters, moves through, leaves at the far end and with Escape', async ({
   page,
