@@ -155,7 +155,8 @@ for (const [device, settings] of Object.entries(DEVICES)) {
             if (!['press', 'Enter', ' '].includes(use)) continue;
             expect(await closeHint(frame), `${use}: ${is.html}`).toBe(true);
           }
-          expect(await stateOf(frame), is.html).toEqual(before);
+          await page.mouse.move(0, 0);
+          await expect.poll(() => stateOf(frame), is.html).toEqual(before);
         }
         expect(asked.slice(requests).filter((one) => !one.includes('/preview/assets/'))).toEqual(
           [],
