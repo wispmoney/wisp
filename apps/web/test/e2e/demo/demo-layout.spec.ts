@@ -174,10 +174,12 @@ for (const {width, theme} of [
 
     test('the question to someone logged in fits, also with 150% text', async ({
       page,
-      freshAccount: _account,
+      freshAccount,
     }) => {
       await storeTheme(page, theme);
       await page.goto('/demo');
+      const email = freshAccount.email.toLowerCase();
+      await expect(page.getByRole('main').getByText(email, {exact: true})).toBeVisible();
       await expect(page.getByRole('button', {name: 'Log out and try the demo'})).toBeVisible();
       await expect(startButton(page)).toHaveCount(0);
       await expectNoHorizontalOverflow(page);
