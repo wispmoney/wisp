@@ -72,6 +72,19 @@ const touchedByLabel = (chart: Locator) =>
     return [...crossed.map(({outerHTML}) => outerHTML), ...overlapped.map((one) => one.outerHTML)];
   });
 
+const besideItsLine = async (usualLine: Locator, usualByTheEnd: Locator) => {
+  const label = await boxOf(usualByTheEnd);
+  return usualLine.evaluate((line: SVGPathElement, {x: left, y: top, width, height}) => {
+    const matrix = line.getScreenCTM()!;
+    const length = line.getTotalLength();
+    const under = Array.from({length: 600}, (_, step) => {
+      const {x, y} = line.getPointAtLength((length * step) / 599);
+      return new DOMPoint(x, y).matrixTransform(matrix);
+    }).filter(({x}) => x >= left && x <= left + width);
+    return Math.min(...under.map(({y}) => Math.max(top - y, y - top - height)));
+  }, label);
+};
+
 for (const {day, spent} of [
   {day: 1, spent: '€1,200.00'},
   {day: 4, spent: '€1,200.00'},
@@ -124,11 +137,11 @@ test('on the last day of a month both lines end with the month, and the usual by
 });
 
 for (const {width, at, text} of [
-  {width: 320, at: atLargeText, text: '150%'},
+  {width: 320, at: atUsualText, text: 'usual'},
   {width: 390, at: atUsualText, text: 'usual'},
   {width: 1000, at: atLargeText, text: '150%'},
 ])
-  test(`at ${width}px and ${text} text, what a month usually comes to stands clear of every line and date`, async ({
+  test(`at ${width}px and ${text} text, what a month usually comes to stands beside its line, clear of every line and date`, async ({
     page,
     bankData,
   }) => {
@@ -136,12 +149,13 @@ for (const {width, at, text} of [
     await bankData(homeOn(4));
     await page.clock.setFixedTime(noonOn(november(4)));
     await page.goto('/');
-    const {chart, figure, usualByTheEnd} = home(page);
+    const {chart, figure, usualByTheEnd, usualLine} = home(page);
     await expect(figure).toHaveText('€1,200.00');
     await expectLoaded(page);
     await at(page, async () => {
       await expect(usualByTheEnd).toBeVisible();
       expect(await touchedByLabel(chart)).toEqual([]);
+      expect(await besideItsLine(usualLine, usualByTheEnd)).toBeLessThan(9);
       const label = await boxOf(usualByTheEnd);
       const plot = await boxOf(chart);
       expect(label.x).toBeGreaterThanOrEqual(plot.x);

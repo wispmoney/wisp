@@ -264,10 +264,8 @@ export function LineChart({
             ticks={ticks}
             comparedEnd={comparedEnd?.shown}
             unfinished={marked === unfinished?.index}
-            lines={[
-              ...known.map((run) => pointsOf(run, ({value}) => value!)),
-              ...comparedRuns.map((run) => pointsOf(run, ({compared}) => compared!)),
-            ]}
+            lines={known.map((run) => pointsOf(run, ({value}) => value!))}
+            comparedLines={comparedRuns.map((run) => pointsOf(run, ({compared}) => compared!))}
           />
         </ReadingArea>
       )}
@@ -325,6 +323,7 @@ function Marker({
   ticks,
   unfinished,
   lines,
+  comparedLines,
   comparedEnd,
 }: {
   points: LinePoint[];
@@ -336,6 +335,7 @@ function Marker({
   ticks: readonly number[];
   unfinished: boolean;
   lines: Point[][];
+  comparedLines: Point[][];
   comparedEnd: string | undefined;
 }) {
   const point: LinePoint | undefined = points[at];
@@ -348,10 +348,13 @@ function Marker({
   const placesOn = ({plot, pin}: Measured) => {
     const across = (place: number) => (place * plot.width) / PLOT_WIDTH;
     const down = (height: number) => (height * plot.height) / PLOT_HEIGHT;
-    const heightsOver = (from: number, to: number) => {
+    const heightsIn = (all: Point[][]) => (from: number, to: number) => {
       const span = [(from * PLOT_WIDTH) / plot.width, (to * PLOT_WIDTH) / plot.width] as const;
-      return lines.map((drawn) => heightsBetween(drawn, span, x, y).map(down));
+      return all.map((drawn) => heightsBetween(drawn, span, x, y).map(down));
     };
+    const heightsOver = heightsIn([...lines, ...comparedLines]);
+    const othersOver = heightsIn(lines);
+    const comparedOver = (from: number, to: number) => heightsIn(comparedLines)(from, to).flat();
     const markerAt = (index: number) => {
       const middle = across(x(index));
       const center = Math.max(pin.edge, Math.min(middle, plot.width - pin.edge));
@@ -373,7 +376,7 @@ function Marker({
       ];
       return {line, boxes};
     };
-    return {down, heightsOver, markerAt};
+    return {down, othersOver, comparedOver, markerAt};
   };
 
   const places = sizes && placesOn(sizes);
@@ -390,7 +393,8 @@ function Marker({
           label: sizes.end,
           end: places.down(y(lastCompared)),
           ticks: ticks.map((tick) => places.down(y(tick))),
-          heightsOver: places.heightsOver,
+          comparedOver: places.comparedOver,
+          othersOver: places.othersOver,
           marker: places.markerAt(rest).boxes,
         })
       : undefined;
@@ -402,10 +406,10 @@ function Marker({
           ref={end}
           data-chart-compared-end=''
           className={cn(
-            'absolute right-0 text-tick whitespace-nowrap text-ink-quiet tabular-nums',
+            'absolute text-tick whitespace-nowrap text-ink-quiet tabular-nums',
             !isEndClear && 'invisible',
           )}
-          style={{top: endBox?.top}}
+          style={{left: endBox?.left ?? 0, top: endBox?.top}}
         >
           {comparedEnd}
         </span>
