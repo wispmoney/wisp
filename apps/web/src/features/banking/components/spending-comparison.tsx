@@ -230,7 +230,9 @@ export function Comparison({
 }) {
   const other = choice ?? name;
   const isUnsettled =
-    uncompared === 'waiting' || uncompared === 'failed' || uncompared === 'only-the-total';
+    uncompared === 'waiting' ||
+    (uncompared === 'failed' && !isBalance) ||
+    uncompared === 'only-the-total';
   const saysOwnAccounts = typeof uncompared === 'object' && 'missingDays' in uncompared;
   const joined = !isUnsettled && !saysOwnAccounts && (
     <StartNote newAccounts={newAccounts} names={names} isBelowChoice={choice !== undefined} />

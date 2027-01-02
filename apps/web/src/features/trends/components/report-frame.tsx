@@ -129,7 +129,7 @@ export function ReportDelta({
     <HoldRoom
       room={[
         <DeltaRoom key='flow' {...shared} {...{startedAccounts}} against={flowAgainst(figures)} />,
-        ...[startedBefore, startedLately].map((startedAccounts, i) => (
+        ...[startedBefore, startedLately].flatMap((startedAccounts, i) => [
           <DeltaRoom
             key={`balance-${i}`}
             {...shared}
@@ -137,15 +137,25 @@ export function ReportDelta({
             room={[]}
             against={balance}
             isBalance
-          />
-        )),
-        <div
-          key='failed'
-          className='flex flex-wrap items-center justify-between gap-x-4 wide:justify-start'
-        >
-          <p className={DELTA}>Not compared with {balance.choiceRoom?.(LONGEST_DAY)}</p>
-          <FailedLineRoom title={EARLIER_FAILED} />
-        </div>,
+          />,
+          <div
+            key={`failed-${i}`}
+            className='flex flex-wrap items-center justify-between gap-x-4 wide:justify-start'
+          >
+            <p className={DELTA}>
+              <Comparison
+                isBalance
+                uncompared='failed'
+                {...{currency, names}}
+                compared={null}
+                through={null}
+                newAccounts={startedAccounts}
+                against={{...balance, choice: balance.choiceRoom?.(LONGEST_DAY)}}
+              />
+            </p>
+            <FailedLineRoom title={EARLIER_FAILED} />
+          </div>,
+        ]),
         ...uncomparedRooms.map((uncompared, i) => (
           <div key={`uncompared-${i}`} className={DELTA}>
             <Comparison

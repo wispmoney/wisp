@@ -15,6 +15,7 @@ import {
   compareWith,
   expectSpent,
   expectViewed,
+  lackRateOn,
   openReport,
   openTrends,
   pickComparison,
@@ -384,20 +385,7 @@ test('without an exchange rate for an account the balance says why it has no tot
   bankData,
 }) => {
   let withoutRate = (_day: string) => true;
-  await worstCaseReply(page, '**/bank-transactions/balance-trend?**', async (route) => {
-    const response = await route.fetch();
-    const trend = (await response.json()) as ScopedBankBalanceTrend;
-    const periods = trend.periods.map((period) =>
-      withoutRate(period.end)
-        ? {
-            ...period,
-            total: null,
-            accounts: period.accounts.map((account) => ({...account, balance: null})),
-          }
-        : period,
-    );
-    await fulfillJson<ScopedBankBalanceTrend>(route, {...trend, periods}, response);
-  });
+  await lackRateOn(page, (day) => withoutRate(day));
   await openReport(page, bankData, `view=balance&${MARCH}`);
   const {region, amount, chart, delta} = viewed(page, 'balance');
   await expect(
