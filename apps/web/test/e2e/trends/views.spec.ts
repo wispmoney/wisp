@@ -15,6 +15,7 @@ import {
   compareWith,
   expectSpent,
   expectViewed,
+  lackRateOn,
   openReport,
   openTrends,
   pickComparison,
@@ -321,7 +322,7 @@ test('accounts current to different days give the balance on the day they all co
   expect(name.x + name.width).toBeLessThanOrEqual(amount.x);
 });
 
-test('an account with money before its history leaves the balance uncompared, and the line starts with it; a hidden one counts in none, its payments marked in the list the balance opens', async ({
+test('an account with money before its history leaves only the days it counts on uncompared, and is named under the comparison with its first day; a hidden one counts in none, its payments marked in the list the balance opens', async ({
   page,
   bankData,
 }) => {
@@ -347,17 +348,25 @@ test('an account with money before its history leaves the balance uncompared, an
   await expectViewed(page, 'balance', [
     'Balance on 31 Oct',
     '€25,500.00',
-    'Not enough history to compare with 30 Sep',
+    'Not enough history to compare with 30 Sep Later account counts from 10 Oct',
   ]);
   await expect(breakdownRows(page, 'By account')).toHaveCount(2);
   const balance = viewed(page, 'balance');
   await balance.region.getByRole('button', {name: 'Day by day'}).click();
   const table = dayTable(page);
   await expect(table.getByRole('row', {name: /^10 October/})).toContainText('€');
-  await expect(table.getByRole('row', {name: /^9 October/})).toContainText('Not known');
+  await expect(table.getByRole('row', {name: /^9 October/})).toContainText('€');
   await page.keyboard.press('Escape');
-  for (let day = 31; day > 10; day--) await balance.chart.press('ArrowLeft');
+  for (let day = 31; day > 9; day--) await balance.chart.press('ArrowLeft');
+  await expect(balance.label).toHaveText('Balance on 9 Oct');
+  await expect(balance.delta).toHaveText(
+    '€1,760.00 less than on 30 Sep Later account counts from 10 Oct',
+  );
+  await balance.chart.press('ArrowRight');
   await expect(balance.label).toHaveText('Balance on 10 Oct');
+  await expect(balance.delta).toHaveText(
+    'Not enough history to compare with 30 Sep Later account counts from 10 Oct',
+  );
   const asked = page.waitForRequest(
     (request) => new URL(request.url()).pathname === '/bank-transactions',
   );
@@ -376,20 +385,7 @@ test('without an exchange rate for an account the balance says why it has no tot
   bankData,
 }) => {
   let withoutRate = (_day: string) => true;
-  await worstCaseReply(page, '**/bank-transactions/balance-trend?**', async (route) => {
-    const response = await route.fetch();
-    const trend = (await response.json()) as ScopedBankBalanceTrend;
-    const periods = trend.periods.map((period) =>
-      withoutRate(period.end)
-        ? {
-            ...period,
-            total: null,
-            accounts: period.accounts.map((account) => ({...account, balance: null})),
-          }
-        : period,
-    );
-    await fulfillJson<ScopedBankBalanceTrend>(route, {...trend, periods}, response);
-  });
+  await lackRateOn(page, (day) => withoutRate(day));
   await openReport(page, bankData, `view=balance&${MARCH}`);
   const {region, amount, chart, delta} = viewed(page, 'balance');
   await expect(

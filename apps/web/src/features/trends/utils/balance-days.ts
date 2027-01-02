@@ -58,7 +58,7 @@ function pointsAfter(
 export function balanceDays(
   known: KnownBalances,
   period: Pick<ShownPeriod, 'start' | 'end'>,
-  {compared, today, startDay}: {compared: number | null} & Calendar,
+  {comparedOn, today, startDay}: {comparedOn: (day: string) => number | null} & Calendar,
 ): Pick<ReadingDays, 'days' | 'axis' | 'counted'> {
   const {latest} = known;
   if (!latest) return {days: [], counted: null};
@@ -71,7 +71,7 @@ export function balanceDays(
       known: cents !== null,
       through: cents,
       only: null,
-      compared: cents === null ? null : compared,
+      compared: cents === null ? null : comparedOn(date),
       lacksRate: on?.lacksRate ?? false,
     };
   };

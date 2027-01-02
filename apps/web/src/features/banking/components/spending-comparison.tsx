@@ -196,6 +196,28 @@ function wordsAround(why: Uncompared, names: Names): {before: string; after?: Re
   };
 }
 
+export const StartNote = ({
+  newAccounts,
+  names,
+  isBelowChoice = false,
+}: {
+  newAccounts: AccountStarts;
+  names: Names;
+  isBelowChoice?: boolean;
+}) =>
+  newAccounts.length > 0 && (
+    <span
+      className={cn(
+        'basis-full wrap-anywhere',
+        isBelowChoice &&
+          newAccounts.length > 1 &&
+          '[--hit-shift:var(--spacing-below-press)] [&_button]:z-1',
+      )}
+    >
+      <CoverNote newAccounts={newAccounts} names={names} />
+    </span>
+  );
+
 export function Comparison({
   uncompared,
   compared,
@@ -223,19 +245,12 @@ export function Comparison({
   const other = choice ?? name;
   const heading = usualBy ? `${title} by ${usualBy}` : title;
   const isUnsettled =
-    uncompared === 'waiting' || uncompared === 'failed' || uncompared === 'only-the-total';
+    uncompared === 'waiting' ||
+    (uncompared === 'failed' && !isBalance) ||
+    uncompared === 'only-the-total';
   const saysOwnAccounts = typeof uncompared === 'object' && 'missingDays' in uncompared;
-  const joined = !isUnsettled && !saysOwnAccounts && newAccounts.length > 0 && (
-    <span
-      className={cn(
-        'basis-full',
-        choice &&
-          newAccounts.length > 1 &&
-          '[--hit-shift:var(--spacing-below-press)] [&_button]:z-1',
-      )}
-    >
-      <CoverNote newAccounts={newAccounts} names={names} />
-    </span>
+  const joined = !isUnsettled && !saysOwnAccounts && (
+    <StartNote newAccounts={newAccounts} names={names} isBelowChoice={choice !== undefined} />
   );
   const isCompared = !uncompared && compared !== null && through !== null && currency !== null;
   const isSmall =
@@ -274,7 +289,7 @@ export function Comparison({
           {before} {other}
         </span>
       </span>{' '}
-      {after && <span>{after}</span>}
+      {after && <span className='wrap-anywhere'>{after}</span>}
       {isCompared && !isBalance && (isDrawn || !areAmountsHidden()) && (
         <span
           className={cn(

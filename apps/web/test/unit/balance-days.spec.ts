@@ -56,7 +56,7 @@ test('the line has day ends for up to 92 days, week ends for up to 104 weeks, el
 
 const FIVE = {start: '2026-09-30', end: '2026-10-05'};
 
-test('a balance stands on every day that knows the same accounts as the last one, and on no other', () => {
+test('a balance stands on every day with a total, also before an account starts, and on no other', () => {
   const coveredThrough = '2026-10-04';
   const answer = trend('day', [
     at('2026-10-01', '2026-10-01', '100.00', 1),
@@ -70,13 +70,14 @@ test('a balance stands on every day that knows the same accounts as the last one
     heldBackBy: [{bankAccountId: 'one', coveredThrough}],
   };
   const {days, counted} = balanceDays(knownBalances({...answer, scope}), FIVE, {
-    compared: 20_000,
+    comparedOn: (day) => (day < '2026-10-03' ? 10_000 : null),
     today: TODAY,
     startDay: 1,
   });
-  expect(days.map(({through}) => through)).toEqual([null, null, null, 30_000, 25_050, null]);
-  expect(days.map(({known}) => known)).toEqual([false, false, false, true, true, false]);
-  expect(counted).toMatchObject({date: '2026-10-04', compared: 20_000});
+  expect(days.map(({through}) => through)).toEqual([null, 10_000, null, 30_000, 25_050, null]);
+  expect(days.map(({known}) => known)).toEqual([false, true, false, true, true, false]);
+  expect(days.map(({compared}) => compared)).toEqual([null, 10_000, null, null, null, null]);
+  expect(counted).toMatchObject({date: '2026-10-04', compared: null});
 });
 
 const BOTH = [
@@ -87,22 +88,6 @@ const ofBoth = (of: ScopedBankBalanceTrend, bankAccountIds = ['one', 'two']) => 
   ...of,
   periods: of.periods.map((period) => ({...period, accounts: BOTH})),
   scope: {...of.scope, bankAccountIds},
-});
-
-test('a day that knows as many accounts as the last one, but another one, has no total', () => {
-  const [one, two] = BOTH;
-  const day = (date: string, accounts: BankBalanceTrendPeriod['accounts']) => ({
-    ...at(date, date, '100.00', 1),
-    accounts,
-  });
-  const {days} = knownBalances({
-    ...trend('day', [
-      day('2026-10-04', [one, {id: 'two', balance: null, ownBalance: null, unknown: true}]),
-      day('2026-10-05', [{id: 'one', balance: null, ownBalance: null, unknown: true}, two]),
-    ]),
-    scope: reportScope('2026-10-04', '2026-10-05', ['one', 'two']),
-  });
-  expect(days.map(({cents}) => cents)).toEqual([null, 10_000]);
 });
 
 test('a month end unknown for one account has no total, one the answer knows has it also among missing days, and each stands for all its days', () => {
@@ -137,7 +122,7 @@ test('a month end unknown for one account has no total, one the answer knows has
   const {days} = balanceDays(
     known,
     {start: '2026-08-01', end: '2026-10-31'},
-    {compared: null, today: TODAY, startDay: 1},
+    {comparedOn: () => null, today: TODAY, startDay: 1},
   );
   expect(days.map(({through}) => through)).toEqual([10_000, null, 30_000]);
 });
@@ -160,7 +145,7 @@ test.each<{name: string; totals: (string | null)[]; expected: (number | null)[]}
     const {days} = balanceDays(
       known,
       {start: '2026-01-01', end: '2026-03-28'},
-      {compared: null, today: TODAY, startDay: 1},
+      {comparedOn: () => null, today: TODAY, startDay: 1},
     );
     expect(days.map(({through}) => through)).toEqual(expected);
   },
@@ -231,7 +216,7 @@ test('a running period’s balance has the coming days, week ends or month ends 
     {today = TODAY, startDay = 1} = {},
   ) =>
     balanceDays(knownBalances(answer), shownPeriod(search, {today, startDay}), {
-      compared: null,
+      comparedOn: () => null,
       today,
       startDay,
     }).axis?.map(({date}) => date);
