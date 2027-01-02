@@ -94,9 +94,8 @@ export function spendingDays(
   const comparison = comparisonOf();
   const unknown = (day: number) => pace.uncovered.some(({from, to}) => from <= day && day <= to);
   const counted = pace.spending === null ? 0 : pace.daily.length;
-  const isComplete = hasEndedWhole(pace, today);
   const comparedAt = (day: number) =>
-    isComplete && day === counted ? other?.whole : other?.daily[day - 1];
+    day === pace.daysInMonth ? other?.whole : other?.daily[day - 1];
   const last = Math.min(pace.daysInMonth, Math.max(counted, ...pace.uncovered.map(({to}) => to)));
   const isEmpty = daysWithout(pace, ['SPENDING']);
   const carriesPartOfTotal = (day: number) => day === counted && unknown(day);
@@ -115,14 +114,12 @@ export function spendingDays(
       compared: known && !isPart && comparison === 'compared' ? (comparedAt(day) ?? null) : null,
     };
   });
-  const comparedOnAxis = (day: number) =>
-    day === pace.daysInMonth && day > counted ? other?.whole : other?.daily[day - 1];
   const axis =
     pace.end < today
       ? undefined
       : Array.from({length: pace.daysInMonth}, (_, index) => ({
           date: daysAfter(pace.start, index),
-          compared: comparison === 'compared' ? (comparedOnAxis(index + 1) ?? null) : null,
+          compared: comparison === 'compared' ? (comparedAt(index + 1) ?? null) : null,
         }));
   return {days, axis, counted: days[counted - 1] ?? null, comparison};
 }
