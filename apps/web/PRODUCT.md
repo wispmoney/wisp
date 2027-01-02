@@ -50,7 +50,7 @@ A figure belongs on the page whose question it answers, and needs a decision it 
 
 A link from a figure takes the chosen period along, so that both agree; the navigation doesn't.
 
-**Home.** Spending by category and against usual through the last common day, the balance with its date, and To do (on a wide screen, on every page). It opens on the last month with data; another period or day changes only what counts it. One line covers accounts without recent data; late ones can be left out. Without data, it only says how to add some.
+**Home.** Spending by category and against usual through the last common day, the balance with its date, and To do (on a wide screen, on every page). It opens on the last month with data; another period or day changes only what counts it. In the first 7 days of the owner's month, one line under Left over says how last month ended and opens it, only when that month is complete and has a usual. One line covers accounts without recent data; late ones can be left out. Without data, it only says how to add some.
 
 **Transactions.** One list for everything. A figure elsewhere opens it with the filters a person would recognise (`docs/frontend-conventions.md`, "Charts"). The list, its total, its counts, picked rows and export use the same filters.
 
@@ -67,6 +67,7 @@ A link from a figure takes the chosen period along, so that both agree; the navi
 ## Rules for figures
 
 - A running period and a picked day are compared with the same days of earlier periods. A finished period is compared with whole periods. Usual is never pro-rated. An incomplete period is marked "so far", and averages use complete periods only.
+- A running period's chart shows the whole period from its first day, with the usual for the days to come: what earlier periods came to, never a prediction.
 - Totals stop at the common covered day, and the screen says which day. Missing days are marked on the chart and named beside the total; the total counts both sides of them, and the comparison is hidden.
 - With too little history, spending has no comparison. A new account counts from its first day and is named in the comparison.
 - Words before percentages: "€40 more than usual"; without room "€40 more", never a bare "+€40".
