@@ -10,10 +10,12 @@ const over = (line: Line) => (from: number, to: number) => [line(from), line(Mat
 const placed = (
   compared: Line,
   {
+    label = LABEL,
     ticks = [0, 100],
     others = [],
     marker = [],
   }: {
+    label?: typeof LABEL;
     ticks?: number[];
     others?: Line[];
     marker?: {left: number; right: number; top: number; bottom: number}[];
@@ -21,7 +23,7 @@ const placed = (
 ) =>
   endLabelBox({
     plot: {width: 300},
-    label: LABEL,
+    label,
     end: compared(300),
     ticks,
     comparedOver: over(compared),
@@ -54,4 +56,12 @@ test('where the end has no clear place the amount moves left along the line, at 
   expect(
     placed(() => 60, {marker: [{left: 190, right: 300, top: 0, bottom: 100}]}),
   ).toBeUndefined();
+});
+
+test('the amount never stands below the bottom grid line, where the dates are', () => {
+  const nothingUsual = () => 174;
+  const ticks = [0, 58, 116, 174];
+  const label = {width: 100, height: 17};
+  expect(placed(nothingUsual, {label, ticks})).toMatchObject({top: 153, bottom: 170});
+  expect(placed(nothingUsual, {label, ticks, others: [() => 160]})).toBeUndefined();
 });

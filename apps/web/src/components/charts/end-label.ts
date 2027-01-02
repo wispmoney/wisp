@@ -31,6 +31,7 @@ export function endLabelBox({
 }): Box | undefined {
   const isInBandOfEnd = ({top, bottom}: Box) =>
     top >= 0 &&
+    bottom <= Math.max(...ticks) &&
     ticks.every(
       (tick) =>
         (tick <= top - CLEAR || tick >= bottom + CLEAR) &&
