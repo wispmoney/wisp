@@ -65,17 +65,19 @@ export function LastMonthLine({
     return <WordBone className='w-64 text-link' />;
   };
   return (
-    <div className='@container mt-1.5 flex min-h-day-line items-center font-text [--figure-beside:--spacing(5)]'>
-      <HoldRoom
-        room={[
-          <span key='longest' className='flex gap-link-gap text-link'>
-            {nameWithoutYear(month)} ended {centsMoney(LONG_CENTS, currency)} less than usual
-            <span className='size-4 shrink-0' />
-          </span>,
-        ]}
-      >
-        {content()}
-      </HoldRoom>
+    <div className='pt-1.5'>
+      <div className='@container flex min-h-day-line items-center font-text [--figure-beside:--spacing(5)]'>
+        <HoldRoom
+          room={[
+            <span key='longest' className='flex gap-link-gap text-link'>
+              {nameWithoutYear(month)} ended {centsMoney(LONG_CENTS, currency)} less than usual
+              <span className='size-4 shrink-0' />
+            </span>,
+          ]}
+        >
+          {content()}
+        </HoldRoom>
+      </div>
     </div>
   );
 }
