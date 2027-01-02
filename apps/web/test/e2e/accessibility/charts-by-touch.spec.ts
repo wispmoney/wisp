@@ -18,13 +18,15 @@ test.use({
 
 type Reading = string | RegExp;
 
+type Stop = [share: number, reading: Reading];
+
 type Chart = {
   name: string;
   width?: number;
   height?: number;
   open: (page: Page) => Promise<{plot: Locator; reads: (reading: Reading) => Promise<void>}>;
   rest: Reading;
-  at: Record<0.2 | 0.5 | 0.8, Reading>;
+  at: [Stop, Stop, Stop];
   end: Reading;
   keepsReading: boolean;
 };
@@ -68,7 +70,11 @@ const balance = {
     };
   },
   rest: /^31 December/,
-  at: {0.2: /^31 March/, 0.5: /^(30 June|31 July)/, 0.8: /^31 October/},
+  at: [
+    [0.2, /^31 March/],
+    [0.5, /^(30 June|31 July)/],
+    [0.8, /^31 October/],
+  ],
   end: /^31 December/,
   keepsReading: true,
 };
@@ -86,7 +92,11 @@ const CHARTS: Chart[] = [
       };
     },
     rest: /^5 November/,
-    at: {0.2: /^2 November/, 0.5: /^3 November/, 0.8: /^4 November/},
+    at: [
+      [1 / 29, /^2 November/],
+      [2 / 29, /^3 November/],
+      [3 / 29, /^4 November/],
+    ],
     end: /^5 November/,
     keepsReading: true,
   },
@@ -106,7 +116,11 @@ const CHARTS: Chart[] = [
       };
     },
     rest: /^5 November/,
-    at: {0.2: /^31 May/, 0.5: /^(30 November|31 December)/, 0.8: /^(31 May|30 June|31 July)/},
+    at: [
+      [0.2, /^31 May/],
+      [0.5, /^(30 November|31 December)/],
+      [0.8, /^(31 May|30 June|31 July)/],
+    ],
     end: /^5 November/,
     keepsReading: true,
   },
@@ -121,7 +135,11 @@ const CHARTS: Chart[] = [
       return {plot, reads: textIn(paymentReadout(page))};
     },
     rest: /^3 Sep/,
-    at: {0.2: /^3 May/, 0.5: /^3 Jul/, 0.8: /^3 Aug/},
+    at: [
+      [0.2, /^3 May/],
+      [0.5, /^3 Jul/],
+      [0.8, /^3 Aug/],
+    ],
     end: /^3 Sep/,
     keepsReading: true,
   },
@@ -137,6 +155,7 @@ for (const {name, width = 390, height = 420, open, rest, at, end, keepsReading} 
         if (!defaultPrevented) document.documentElement.dataset.menu = '';
       }),
     );
+    const [first, middle, last] = at;
     const {plot, reads} = await open(page);
     await expectLoaded(page);
     await reads(rest);
@@ -147,34 +166,34 @@ for (const {name, width = 390, height = 420, open, rest, at, end, keepsReading} 
     });
     const finger = await fingerOn(page);
 
-    await finger.down(pointAt(0.2));
+    await finger.down(pointAt(first[0]));
     await finger.tremble();
-    await reads(at[0.2]);
-    await finger.moveTo({x: pointAt(0.5).x});
-    await reads(at[0.5]);
-    await finger.moveTo({x: pointAt(0.8).x});
-    await reads(at[0.8]);
+    await reads(first[1]);
+    await finger.moveTo({x: pointAt(middle[0]).x});
+    await reads(middle[1]);
+    await finger.moveTo({x: pointAt(last[0]).x});
+    await reads(last[1]);
     await finger.moveTo({x: width - 1});
     await reads(end);
-    await finger.moveTo({x: pointAt(0.8).x});
-    await reads(at[0.8]);
+    await finger.moveTo({x: pointAt(last[0]).x});
+    await reads(last[1]);
     await finger.lift();
-    await reads(keepsReading ? at[0.8] : rest);
+    await reads(keepsReading ? last[1] : rest);
 
-    await finger.down(pointAt(0.8));
-    await finger.moveTo({x: pointAt(0.5).x});
-    await finger.moveTo({x: pointAt(0.2).x});
-    await reads(at[0.2]);
-    await finger.secondDown(pointAt(0.5));
+    await finger.down(pointAt(last[0]));
+    await finger.moveTo({x: pointAt(middle[0]).x});
+    await finger.moveTo({x: pointAt(first[0]).x});
+    await reads(first[1]);
+    await finger.secondDown(pointAt(middle[0]));
     await finger.lift();
-    await reads(keepsReading ? at[0.2] : rest);
+    await reads(keepsReading ? first[1] : rest);
     expect(await page.evaluate(() => getSelection()!.toString())).toBe('');
     await expect(page.locator('html')).not.toHaveAttribute('data-menu');
 
     const before = (await boxOf(plot)).y;
-    await finger.down(pointAt(0.5));
-    await finger.moveTo({y: pointAt(0.5).y - 120});
+    await finger.down(pointAt(middle[0]));
+    await finger.moveTo({y: pointAt(middle[0]).y - 120});
     await finger.lift();
-    await reads(keepsReading ? at[0.2] : rest);
+    await reads(keepsReading ? first[1] : rest);
     await expect.poll(async () => (await boxOf(plot)).y).toBeLessThan(before);
   });

@@ -43,9 +43,8 @@ export function LastMonthLine({
   const ended =
     isShown && pace && read.data?.baseCurrency === pace.baseCurrency ? read.data : undefined;
   const words = ended && endedWords(month, ended, today);
-  if (ended && !words) return null;
   const content = () => {
-    if (!isShown) return null;
+    if (!isShown || (ended && !words)) return null;
     if (words)
       return (
         <TextLink

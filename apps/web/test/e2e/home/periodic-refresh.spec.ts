@@ -25,21 +25,22 @@ test.beforeEach(async ({bankData}) => {
 
 const PACE = '**/bank-transactions/spending-pace?**';
 
+const readsMonth = (month: string) => (request: Request) =>
+  request.url().includes('/bank-transactions/spending-pace?') &&
+  new URL(request.url()).searchParams.get('scope[period]')?.startsWith(month) === true;
+
 async function countReads(page: Page) {
-  const reads = {pace: 0, recurring: 0, review: 0};
+  const reads = {pace: 0, lastMonth: 0, recurring: 0, review: 0};
   page.on('request', (request) => {
     const url = request.url();
-    if (url.includes('/bank-transactions/spending-pace?')) reads.pace++;
+    if (readsMonth('2026-10')(request)) reads.lastMonth++;
+    else if (url.includes('/bank-transactions/spending-pace?')) reads.pace++;
     else if (url.includes('/recurring-series?')) reads.recurring++;
     else if (url.endsWith('/bank-transactions/review-counts')) reads.review++;
   });
   await page.clock.install({time: HOME_NOW});
   return reads;
 }
-
-const readsAugust = (request: Request) =>
-  request.url().includes('/bank-transactions/spending-pace?') &&
-  new URL(request.url()).searchParams.get('scope[period]')?.startsWith('2026-08') === true;
 
 test('Home refreshes its figures and the review badge every 30 seconds while visible', async ({
   page,
@@ -51,7 +52,7 @@ test('Home refreshes its figures and the review badge every 30 seconds while vis
   await expect(
     page.getByRole('link', {name: 'Transactions, 3 uncategorized'}).first(),
   ).toBeVisible();
-  await expect.poll(() => reads).toEqual({pace: 1, recurring: 1, review: 1});
+  await expect.poll(() => reads).toEqual({pace: 1, lastMonth: 1, recurring: 1, review: 1});
 
   await bankData({
     accounts: [
@@ -64,13 +65,13 @@ test('Home refreshes its figures and the review badge every 30 seconds while vis
     ],
   });
   await runClock(page, 29_000);
-  expect(reads).toEqual({pace: 1, recurring: 1, review: 1});
+  expect(reads).toEqual({pace: 1, lastMonth: 1, recurring: 1, review: 1});
   await page.clock.runFor(1_500);
   await expect(home(page).figure).toHaveText('€1,606.00');
   await expect(
     page.getByRole('link', {name: 'Transactions, 4 uncategorized'}).first(),
   ).toBeVisible();
-  await expect.poll(() => reads).toEqual({pace: 2, recurring: 2, review: 2});
+  await expect.poll(() => reads).toEqual({pace: 2, lastMonth: 1, recurring: 2, review: 2});
   await expect(home(page).balance).toContainText('€24,300.00');
 });
 
@@ -279,11 +280,11 @@ test('a month that can’t be read ahead says nothing and loads once it is opene
   let refused = 0;
   let limited = true;
   page.on('request', (request) => {
-    if (limited && readsAugust(request)) refused++;
+    if (limited && readsMonth('2026-08')(request)) refused++;
   });
   await rateLimited(page, '**/bank-transactions/spending-pace?**', {
     body: {statusCode: 429, message: 'Too Many Requests', retryAfterSeconds: 60},
-    when: (request) => limited && readsAugust(request),
+    when: (request) => limited && readsMonth('2026-08')(request),
   });
   await page.goto('/trends?period=2026-09-01');
   await expect(spentFigure(page, 'September 2026')).toContainText('€2,005');
@@ -323,11 +324,11 @@ test('Home does not refresh while the tab is hidden', async ({page}) => {
   const reads = await countReads(page);
   await page.goto('/');
   await expect(home(page).figure).toHaveText('€1,200.00');
-  await expect.poll(() => reads).toEqual({pace: 1, recurring: 1, review: 1});
+  await expect.poll(() => reads).toEqual({pace: 1, lastMonth: 1, recurring: 1, review: 1});
   await page.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', {configurable: true, get: () => 'hidden'});
     document.dispatchEvent(new Event('visibilitychange'));
   });
   await runClock(page, 95_000);
-  expect(reads).toEqual({pace: 1, recurring: 1, review: 1});
+  expect(reads).toEqual({pace: 1, lastMonth: 1, recurring: 1, review: 1});
 });

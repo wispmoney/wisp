@@ -237,10 +237,12 @@ export function HomeSections({
   const dueMore = due?.more ?? 0;
   const categoryCount = pace && Math.max(1, categoryRowCount(pace.categories.length).all);
   const isRead = connections !== undefined;
-  const hasLastMonth = pace && canCompareMonthBefore(pace, period, calendar);
   const lastMonth = monthJustEnded(calendar);
   const isRunningMonth = period.interval === 'month' && period.start === lastMonth?.running.start;
-  const hadLastMonth = counts.hasLastMonth > 0;
+  const hasLastMonth =
+    pace && isRunningMonth ? canCompareMonthBefore(pace, period, calendar) : undefined;
+  const [hadLastMonth] = useState(() => counts.hasLastMonth > 0);
+  const keepsLastMonth = hadLastMonth || hasLastMonth || counts.hasLastMonth > 0;
   useEffect(() => {
     if (hasData && hasNotes !== undefined && !isAsked)
       rememberSectionCounts({hasNotes: Number(hasNotes)});
@@ -461,11 +463,11 @@ export function HomeSections({
               recalculating={recalculating}
               lastMonth={
                 lastMonth &&
-                (isRunningMonth ? (hasLastMonth ?? hadLastMonth) : hadLastMonth) && (
+                keepsLastMonth && (
                   <LastMonthLine
                     {...{pace, accounts, today}}
                     month={lastMonth.ended}
-                    isShown={isRunningMonth}
+                    isShown={isRunningMonth && hasLastMonth !== false}
                     currency={fallbackCurrency}
                   />
                 )

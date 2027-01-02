@@ -20,10 +20,12 @@ test('Home refreshes its figures and the review badge when a polled sync complet
     connectionReads++;
     return connections.map((connection) => ({...connection, ...sync}));
   });
-  const reads = {pace: 0, review: 0};
+  const reads = {pace: 0, lastMonth: 0, review: 0};
   page.on('request', (request) => {
-    if (request.url().includes('/bank-transactions/spending-pace?')) reads.pace++;
-    else if (request.url().endsWith('/bank-transactions/review-counts')) reads.review++;
+    const {pathname, searchParams} = new URL(request.url());
+    if (pathname.endsWith('/bank-transactions/spending-pace'))
+      reads[searchParams.get('scope[period]')?.startsWith('2026-10') ? 'lastMonth' : 'pace']++;
+    else if (pathname.endsWith('/bank-transactions/review-counts')) reads.review++;
   });
   await page.clock.install({time: HOME_NOW});
   await page.goto('/');
@@ -31,7 +33,7 @@ test('Home refreshes its figures and the review badge when a polled sync complet
   await expect(
     page.getByRole('link', {name: 'Transactions, 3 uncategorized'}).first(),
   ).toBeVisible();
-  expect(reads).toEqual({pace: 1, review: 1});
+  await expect.poll(() => reads).toEqual({pace: 1, lastMonth: 1, review: 1});
 
   test.setTimeout(40_000);
   await page.clock.resume();
