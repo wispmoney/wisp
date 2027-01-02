@@ -138,7 +138,7 @@ export type PasswordResetErrorCode = 'invalid_token' | 'password_unchanged';
 
 /**
  * Why an account or session request was refused: a wrong email or password at login (`invalid_credentials`, 401), a
- * session whose account can't be loaded (`session_expired`, 401), a wrong or expired sign-up code or a wrong password
+ * session whose account no longer exists (`session_expired`, 401), a wrong or expired sign-up code or a wrong password
  * with it (`verification_code_invalid`, 400), an email change link that is unknown, used, replaced or expired, or
  * whose address can't be used (`email_change_link_invalid`, 400), an address already verified
  * (`email_already_verified`, 400), two-factor authentication already on (`two_factor_already_on`, 409), a two-factor
