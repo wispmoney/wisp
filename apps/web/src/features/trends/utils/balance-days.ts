@@ -6,7 +6,7 @@ import {
 import {differenceInCalendarWeeks, format, parseISO, subYears} from 'date-fns';
 
 import type {ReadingDay, ReadingDays} from '@/features/banking/utils/reading-days';
-import {daysIn} from '@/features/banking/utils/report-period';
+import {daysIn, periodAround} from '@/features/banking/utils/report-period';
 import {
   type Calendar,
   type ShownPeriod,
@@ -37,11 +37,27 @@ function lastDrawnDay(
   return isCoveredLater || ended < latest ? latest : ended;
 }
 
+function pointsAfter(
+  last: string,
+  end: string,
+  interval: KnownBalances['interval'],
+  startDay: number,
+) {
+  if (interval === 'day') return daysBetween(daysAfter(last, 1), end);
+  const points: string[] = [];
+  let {to} = periodAround(interval, last, startDay);
+  while (to < end) {
+    ({to} = periodAround(interval, daysAfter(to, 1), startDay));
+    points.push(to < end ? to : end);
+  }
+  return points;
+}
+
 export function balanceDays(
   known: KnownBalances,
   period: Pick<ShownPeriod, 'start' | 'end'>,
-  {compared, today}: {compared: number | null; today: string},
-): Pick<ReadingDays, 'days' | 'counted'> {
+  {compared, today, startDay}: {compared: number | null} & Calendar,
+): Pick<ReadingDays, 'days' | 'axis' | 'counted'> {
   const {latest} = known;
   if (!latest) return {days: [], counted: null};
   const pointOn = (date: string, from?: string): ReadingDay => {
@@ -63,7 +79,15 @@ export function balanceDays(
           pointOn(date),
         )
       : known.days.map(({from, date}) => pointOn(date, from));
-  return {days, counted: days.find(({date}) => date === latest.date) ?? null};
+  const last = days[days.length - 1];
+  const axis =
+    last && period.end >= today
+      ? [
+          ...days.map(({date}) => date),
+          ...pointsAfter(last.date, period.end, known.interval, startDay),
+        ].map((date) => ({date, compared: null}))
+      : undefined;
+  return {days, axis, counted: days.find(({date}) => date === latest.date) ?? null};
 }
 
 export function earlierBalanceDays(

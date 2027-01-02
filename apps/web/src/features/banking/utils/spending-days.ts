@@ -115,7 +115,16 @@ export function spendingDays(
       compared: known && !isPart && comparison === 'compared' ? (comparedAt(day) ?? null) : null,
     };
   });
-  return {days, counted: days[counted - 1] ?? null, comparison};
+  const comparedOnAxis = (day: number) =>
+    day === pace.daysInMonth && day > counted ? other?.whole : other?.daily[day - 1];
+  const axis =
+    pace.end < today
+      ? undefined
+      : Array.from({length: pace.daysInMonth}, (_, index) => ({
+          date: daysAfter(pace.start, index),
+          compared: comparison === 'compared' ? (comparedOnAxis(index + 1) ?? null) : null,
+        }));
+  return {days, axis, counted: days[counted - 1] ?? null, comparison};
 }
 
 declare const chosenByPerson: unique symbol;

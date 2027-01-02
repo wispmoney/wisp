@@ -15,7 +15,13 @@ import {opensNewTab} from '@/utils/opens-new-tab';
 
 import type {ReadDay} from '../hooks/use-read-day';
 import {onlyDay} from '../utils/line-room';
-import {type ReadingDay, lastCoveredPeriod, placesOf} from '../utils/reading-days';
+import {
+  type ReadingDay,
+  type ReadingDays,
+  comingDays,
+  lastCoveredPeriod,
+  placesOf,
+} from '../utils/reading-days';
 import {DayByDay, type DayLinks, type DayNames} from './day-by-day';
 import {DayLine, type LineRoom, NothingOn} from './day-line';
 
@@ -23,6 +29,7 @@ export type LineWords = LineRoom & {
   chart: string;
   spoken: (amount: string) => string;
   compared: string;
+  comparedEnd?: string;
   only?: (day: ReadingDay) => string;
   nothing?: (day: string) => string;
   row?: (day: ReadingDay) => string;
@@ -37,7 +44,8 @@ type ReadingLineProps = {
   pickedDay: PickedDay;
   isLoading: boolean;
   loadingDates?: string[];
-  roomFor?: ReadingDay[];
+  axis?: ReadingDays['axis'];
+  roomFor?: Pick<ReadingDays, 'days' | 'axis'>;
   currency: string | null;
   fallbackCurrency: string;
   words: LineWords;
@@ -52,7 +60,7 @@ type ReadingLineProps = {
   hasNoChart?: boolean;
 };
 
-const NO_ROOM: ReadingDay[] = [];
+const NO_ROOM = {days: []};
 
 export function ReadingLine({
   name,
@@ -61,6 +69,7 @@ export function ReadingLine({
   pickedDay,
   isLoading,
   loadingDates,
+  axis,
   roomFor = NO_ROOM,
   currency,
   fallbackCurrency,
@@ -86,20 +95,30 @@ export function ReadingLine({
   const opensDay = linked?.known && !isSaid && (words.only !== undefined || linked.only !== null);
 
   const [points, roomPoints] = useMemo(() => {
-    const pointsOf = (all: ReadingDay[]) => {
-      const places = placesOf(all, periodStart);
-      return all.map(({date, through, compared, lacksRate, carriedFrom}, index) => ({
+    const pointsOf = ({days: all, axis}: Pick<ReadingDays, 'days' | 'axis'>) => {
+      const coming = comingDays({days: all, axis});
+      const places = placesOf([...all, ...coming], periodStart);
+      const read = all.map(({date, through, compared, lacksRate, carriedFrom}, index) => ({
         key: date,
         place: places[index],
         label: nameOf(date),
         value: through,
         isBlank: lacksRate,
         isCarried: carriedFrom !== undefined,
-        compared: drawsCompared ? compared : undefined,
+        compared: drawsCompared ? (axis?.[index]?.compared ?? compared) : undefined,
       }));
+      const ahead = coming.map(({date, compared}, index) => ({
+        key: date,
+        place: places[all.length + index],
+        label: nameOf(date),
+        value: null,
+        compared: drawsCompared ? compared : undefined,
+        isAhead: true,
+      }));
+      return [...read, ...ahead];
     };
-    return [pointsOf(days), pointsOf(roomFor)] as const;
-  }, [days, roomFor, nameOf, drawsCompared, periodStart]);
+    return [pointsOf({days, axis}), pointsOf(roomFor)] as const;
+  }, [days, axis, roomFor, nameOf, drawsCompared, periodStart]);
 
   const chartOf = () => {
     if (!hasNoChart && !isLoading && currency && days.length > 0)
@@ -113,6 +132,7 @@ export function ReadingLine({
           zero={zero}
           running={isRunning}
           pageStep={pageStep}
+          comparedEnd={words.comparedEnd}
           at={at}
           pointed={pointed}
           onPoint={setPointed}

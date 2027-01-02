@@ -23,6 +23,9 @@ export function useStandsOut(asOf: string, {enabled}: {enabled: boolean}) {
   return useQuery({...standsOutQueryOptions(asOf), enabled, ...FRESHNESS});
 }
 
+export const useEndedMonth = (today: string, choice: ReportChoice, {enabled}: {enabled: boolean}) =>
+  useQuery({...spendingQueryOptions(today, choice), enabled});
+
 const LATEST_TRANSACTIONS = 20;
 
 type LatestChoice = {days: DayRange; accounts: string[] | undefined};

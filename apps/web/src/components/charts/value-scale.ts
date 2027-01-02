@@ -57,12 +57,12 @@ export function paymentScale(values: readonly number[], top: number) {
 export const indexScale = (count: number) => (index: number) =>
   count <= 1 ? PLOT_WIDTH : (PLOT_WIDTH * index) / (count - 1);
 
-export function placeScale(places: readonly number[]) {
+export function placeScale(places: readonly number[], readable = places.length) {
   const last = places[places.length - 1] ?? 0;
   return {
     x: (index: number) => indexScale(last + 1)(places[index] ?? index),
     indexAt: (share: number) =>
-      places.reduce((nearest, place, index) => {
+      places.slice(0, readable).reduce((nearest, place, index) => {
         const away = (one: number) => Math.abs(one - share * last);
         return away(place) < away(places[nearest]!) ? index : nearest;
       }, 0),
@@ -75,13 +75,13 @@ export const shareFromLeft = (x: number) => `${(x / PLOT_WIDTH) * 100}%`;
 
 export type Point = {index: number; cents: number};
 
-export function highestBetween(
+export function heightsBetween(
   points: readonly Point[],
   [from, to]: readonly [number, number],
   x: (index: number) => number,
   y: (cents: number) => number,
 ) {
-  const heights = pairsOf(points).flatMap(({before, item}) => {
+  return pairsOf(points).flatMap(({before, item}) => {
     const [start, end] = [x(before.index), x(item.index)];
     if (end < from || start > to) return [];
     const top = y(before.cents);
@@ -91,8 +91,10 @@ export function highestBetween(
       return top + (y(item.cents) - top) * at * at * (3 - 2 * at);
     });
   });
-  return Math.min(...heights);
 }
+
+export const highestBetween = (...drawn: Parameters<typeof heightsBetween>) =>
+  Math.min(...heightsBetween(...drawn));
 
 function alongCurve(share: number) {
   let [low, high] = [0, 1];

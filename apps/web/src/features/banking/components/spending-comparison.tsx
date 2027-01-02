@@ -11,6 +11,7 @@ import {areAmountsHidden, unlessHidden} from '@/utils/hidden-amounts';
 import {centsMoney} from '@/utils/money';
 
 import type {Against} from '../utils/against';
+import {differenceWords} from '../utils/difference-words';
 import type {ReadingDay} from '../utils/reading-days';
 import {type MissingRuns, joinedInside, missingOn} from '../utils/scope-notes';
 import {LONGEST_RANGE_IN_A_YEAR} from '../utils/shown-period';
@@ -223,15 +224,19 @@ export function Comparison({
     </span>
   );
   const isCompared = !uncompared && compared !== null && through !== null && currency !== null;
-  const exact = isCompared ? through - compared : 0;
   const isSmall =
-    roundsSmallChanges && wholePeriod !== undefined && !isNotableAgainst(exact, wholePeriod);
-  const difference = isSmall ? 0 : exact;
-  const same = exact === 0 ? 'Same' : 'About the same';
+    isCompared &&
+    roundsSmallChanges &&
+    wholePeriod !== undefined &&
+    !isNotableAgainst(through - compared, wholePeriod);
+  const told = isCompared
+    ? differenceWords({through, compared}, currency, {isSmall})
+    : {difference: 0, words: '', joint: ''};
+  const {difference} = told;
   const more = difference > 0;
   const Trend = more ? TrendingUp : TrendingDown;
   const {before, after = null} = isCompared
-    ? {before: `${difference === 0 ? 'as' : 'than'}${isBalance ? ' on' : ''}`}
+    ? {before: `${told.joint}${isBalance ? ' on' : ''}`}
     : wordsAround(uncompared ?? 'too-little-history', names);
   return (
     <>
@@ -247,14 +252,7 @@ export function Comparison({
               <Trend aria-hidden className='size-3.75 shrink-0 self-center icon-stroke' />
             )}
             <b className='min-w-0 font-semibold'>
-              <MoneyWords size='delta'>
-                {difference === 0
-                  ? same
-                  : unlessHidden(
-                      `${centsMoney(Math.abs(difference), currency)} ${more ? 'more' : 'less'}`,
-                      more ? 'More' : 'Less',
-                    )}
-              </MoneyWords>
+              <MoneyWords size='delta'>{told.words}</MoneyWords>
             </b>
           </span>
         )}{' '}

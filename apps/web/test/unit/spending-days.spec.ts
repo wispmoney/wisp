@@ -62,3 +62,33 @@ test('a period whose last day lacks an account still has its known total, withou
   });
   expect(days.slice(0, -1).every(({known, through}) => !known && through === null)).toBe(true);
 });
+
+const RUNNING = [
+  {today: '2026-04-01', through: 1, known: [100]},
+  {today: '2026-04-03', through: 3, known: [100, 200, 300]},
+];
+
+test('a running period’s axis has every day of the period, each with the comparison by then and the last with the whole one, while its days end at the last one counted', () => {
+  for (const {today, through, known} of RUNNING)
+    for (const [against, whole] of [
+      ['usual', 4_500],
+      ['previous', 13_000],
+    ] as const) {
+      const {days, axis} = spendingDays(april(through), {against, today});
+      expect(days.map((day) => day.through)).toEqual(known);
+      expect(axis).toHaveLength(30);
+      expect(axis?.[0]).toEqual({date: '2026-04-01', compared: 100});
+      expect(axis?.[28]).toEqual({date: '2026-04-29', compared: 2_900});
+      expect(axis?.[29]).toEqual({date: '2026-04-30', compared: whole});
+    }
+});
+
+test('a running period without enough history has its whole axis without a comparison, its last day compares by then, and a finished period has no axis of its own', () => {
+  const {axis} = spendingDays({...april(2), usual: null}, {against: 'usual', today: '2026-04-02'});
+  expect(axis).toHaveLength(30);
+  expect(axis?.every(({compared}) => compared === null)).toBe(true);
+  expect(spendingDays(april(30), {against: 'usual', today: '2026-04-30'}).axis?.[29].compared).toBe(
+    3_000,
+  );
+  expect(spendingDays(april(30), {against: 'usual', today: '2026-05-01'}).axis).toBeUndefined();
+});

@@ -107,7 +107,7 @@ for (const {what, today: now, days, line, ranges} of [
     await expect(total.getByText(ONE_DAY)).toHaveCount(0);
   });
 
-test('on the first day of a month Home and Trends say when the line starts, and a finished day has none', async ({
+test('on the first day of a month Home and Trends draw one dot, and a single day by itself has a sentence in place of its line', async ({
   page,
   bankData,
 }) => {
@@ -129,15 +129,15 @@ test('on the first day of a month Home and Trends say when the line starts, and 
     ],
   });
   await page.goto('/');
-  const starts = "The line starts once there's a second day.";
-  const {spending, figure, chart} = home(page);
+  const {figure, chart} = home(page);
   await expect(figure).toHaveText('€10.00');
-  await expect(spending.getByText(starts, {exact: true})).toBeVisible();
-  await expect(chart).toHaveCount(0);
+  await expect(chart).toHaveAttribute('aria-valuemax', '1');
   await page.goto('/trends');
-  await expect(page.getByText(starts, {exact: true})).toBeVisible();
-  await page.goto('/trends?interval=custom&period=2026-10-10&to=2026-10-10');
-  await expect(page.getByText('A line needs at least two days.', {exact: true})).toBeVisible();
+  await expect(page.getByRole('slider').first()).toHaveAttribute('aria-valuemax', '1');
+  for (const day of ['2026-10-10', '2026-11-01']) {
+    await page.goto(`/trends?interval=custom&period=${day}&to=${day}`);
+    await expect(page.getByText('A line needs at least two days.', {exact: true})).toBeVisible();
+  }
   await page.goto('/trends?interval=month&period=2026-10-01');
   await expect(page.getByRole('slider').first()).toBeVisible();
 });

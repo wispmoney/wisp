@@ -173,7 +173,7 @@ test('a running month leads with what came in and went out, and says what is lef
   await expect(transactionList(page).summary).toContainText('Spent €1,200.00');
 });
 
-test('on the first day of a running period left over says when its line starts', async ({
+test('on the first day of a running period left over is one dot, and the chart has room for the days to come', async ({
   page,
   bankData,
 }) => {
@@ -184,8 +184,8 @@ test('on the first day of a running period left over says when its line starts',
   );
   const leftOver = viewed(page, 'left-over');
   await expect(leftOver.label).toHaveText('To 5 Nov');
-  await expect(leftOver.region).toContainText("The line starts once there's a second day.");
-  await expect(leftOver.chart).toHaveCount(0);
+  await expect(leftOver.chart).toHaveAttribute('aria-valuemax', '1');
+  await expect(leftOver.chart.getByText('10 Nov', {exact: true})).toBeVisible();
 });
 
 test('a small change is told by the income itself, and for left over by the larger of in and out', async ({

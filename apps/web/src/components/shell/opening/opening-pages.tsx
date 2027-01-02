@@ -130,6 +130,7 @@ const home: OpeningPage = {
               <ChartBones />
               <DayLineBones title='Day by day' />
               <StatBones />
+              <div data-room='lastMonthRoom' />
             </div>
             <div data-sized data-part='section' className='wide:hidden'>
               <Section words='By category' rows={3} hasBar />

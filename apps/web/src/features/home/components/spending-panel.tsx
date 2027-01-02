@@ -56,6 +56,7 @@ type SpendingPanelProps = {
   fallbackCurrency: string;
   failure: Failure | undefined;
   names: (id: string) => string;
+  lastMonth?: ReactNode;
 };
 
 export function SpendingPanel({
@@ -81,6 +82,7 @@ export function SpendingPanel({
   fallbackCurrency,
   failure,
   names,
+  lastMonth,
 }: SpendingPanelProps) {
   const failed = pace ? undefined : failure;
   const hasNoneAtAll = nothing !== undefined && !nothing.step;
@@ -153,16 +155,21 @@ export function SpendingPanel({
           failed={failed && <FailedLoad title="Couldn't load your spending" failure={failed} />}
         >
           {(day) => (
-            <Stats
-              pace={pace}
-              period={period}
-              periodDays={periodDays}
-              counted={(periodDays && countedDays(periodDays, day?.date)) ?? undefined}
-              chosen={search.accounts}
-              room={room}
-              fallbackCurrency={fallbackCurrency}
-              isRoomKnown={isRoomKnown || recalculating}
-            />
+            <>
+              <Stats
+                pace={pace}
+                period={period}
+                periodDays={periodDays}
+                counted={(periodDays && countedDays(periodDays, day?.date)) ?? undefined}
+                chosen={search.accounts}
+                room={room}
+                fallbackCurrency={fallbackCurrency}
+                isRoomKnown={isRoomKnown || recalculating}
+              />
+              <RememberedRoom as='lastMonthRoom' isRemembered={isRemembered}>
+                {lastMonth}
+              </RememberedRoom>
+            </>
           )}
         </SpendingReading>
       </ClosingRoom>

@@ -25,7 +25,7 @@ type Hands = {
 
 async function pointAtDay12(page: Page, press: (x: number, y: number) => Promise<void>) {
   const {x, y, width, height} = await boxOf(home(page).chart);
-  await press(x + (width * 11) / 18, y + height / 2);
+  await press(x + (width * 11) / 30, y + height / 2);
 }
 
 const touch: Hands = {

@@ -72,6 +72,7 @@ test('a balance stands on every day that knows the same accounts as the last one
   const {days, counted} = balanceDays(knownBalances({...answer, scope}), FIVE, {
     compared: 20_000,
     today: TODAY,
+    startDay: 1,
   });
   expect(days.map(({through}) => through)).toEqual([null, null, null, 30_000, 25_050, null]);
   expect(days.map(({known}) => known)).toEqual([false, false, false, true, true, false]);
@@ -136,7 +137,7 @@ test('a month end unknown for one account has no total, one the answer knows has
   const {days} = balanceDays(
     known,
     {start: '2026-08-01', end: '2026-10-31'},
-    {compared: null, today: TODAY},
+    {compared: null, today: TODAY, startDay: 1},
   );
   expect(days.map(({through}) => through)).toEqual([10_000, null, 30_000]);
 });
@@ -159,7 +160,7 @@ test.each<{name: string; totals: (string | null)[]; expected: (number | null)[]}
     const {days} = balanceDays(
       known,
       {start: '2026-01-01', end: '2026-03-28'},
-      {compared: null, today: TODAY},
+      {compared: null, today: TODAY, startDay: 1},
     );
     expect(days.map(({through}) => through)).toEqual(expected);
   },
@@ -221,4 +222,29 @@ test('a period has a balance only when an account it counts has one', () => {
   expect(withRows([{...one, balance: null}], ['one'])).toBe(true);
   expect(withRows([unknown, two], ['one'])).toBe(false);
   expect(withRows([two], ['one'])).toBe(false);
+});
+
+test('a running period’s balance has the coming days, or month ends, of the owner’s period on its axis, and a finished one none', () => {
+  const axisOf = (search: TrendsSearch, startDay: number, answer: ScopedBankBalanceTrend) =>
+    balanceDays(knownBalances(answer), periodOf(search, startDay), {
+      compared: null,
+      today: TODAY,
+      startDay,
+    }).axis?.map(({date}) => date);
+  const month = axisOf({}, 1, trend('day', [at('2026-11-01', '2026-11-01', '100.00')]));
+  expect(month).toHaveLength(30);
+  expect(month?.[29]).toBe('2026-11-30');
+  const months = trend('month', [
+    at('2026-09-25', '2026-10-24', '100.00'),
+    at('2026-10-25', TODAY, '200.00'),
+  ]);
+  expect(axisOf({interval: 'year', period: TODAY}, 25, months)).toEqual([
+    '2026-10-24',
+    TODAY,
+    '2026-12-24',
+    '2027-01-24',
+  ]);
+  expect(
+    axisOf({period: '2026-10-01'}, 1, trend('day', [at('2026-10-01', '2026-10-01', '100.00')])),
+  ).toBeUndefined();
 });

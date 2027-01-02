@@ -37,6 +37,7 @@ import type {HomePeriod} from '../hooks/use-home-period';
 import {countedDays, periodDays} from '../utils/counted-days';
 import {dueRows, dueSoon} from '../utils/due-soon';
 import type {HomeSearch} from '../utils/home-search';
+import {canCompareMonthBefore, monthJustEnded} from '../utils/last-month';
 import {sectionColumns} from '../utils/section-columns';
 import {
   STANDS_OUT_ROWS,
@@ -56,6 +57,7 @@ import {ActionBone, HomeBones} from './home-bones';
 import {FailedSection, HomeSection, LoadingSection, SectionNote} from './home-section';
 import {HomeStack} from './home-stack';
 import {KeptRoom} from './kept-room';
+import {LastMonthLine} from './last-month-line';
 import {AllTransactionsLink, LatestTransactions} from './latest-transactions';
 import {RememberedRoom} from './remembered-room';
 import {SpendingPanel} from './spending-panel';
@@ -235,10 +237,16 @@ export function HomeSections({
   const dueMore = due?.more ?? 0;
   const categoryCount = pace && Math.max(1, categoryRowCount(pace.categories.length).all);
   const isRead = connections !== undefined;
+  const hasLastMonth = pace && canCompareMonthBefore(pace, period, calendar);
+  const lastMonth = monthJustEnded(period, calendar);
   useEffect(() => {
     if (hasData && hasNotes !== undefined && !isAsked)
       rememberSectionCounts({hasNotes: Number(hasNotes)});
   }, [hasData, hasNotes, isAsked]);
+  useEffect(() => {
+    if (hasLastMonth !== undefined && !isAsked)
+      rememberSectionCounts({hasLastMonth: Number(hasLastMonth)});
+  }, [hasLastMonth, isAsked]);
   useEffect(() => {
     if (!isRead || !hasData) return;
     if (categoryCount !== undefined) rememberSectionCounts({[view.categories]: categoryCount});
@@ -449,6 +457,12 @@ export function HomeSections({
               failure={spendingFailure}
               isRoomKnown={isRoomKnown}
               recalculating={recalculating}
+              lastMonth={
+                lastMonth &&
+                (hasLastMonth ?? counts.hasLastMonth > 0) && (
+                  <LastMonthLine {...{pace, accounts, today}} month={lastMonth} />
+                )
+              }
               {...notes}
             />
             {columnOf(main)}

@@ -134,7 +134,7 @@ test('pressing the chart or moving along it with the keys reads a day and the us
   const {chart, delta, figure, reset, dayPin} = home(page);
   await expect(delta).toHaveText('€81.33 less than usual Usual €1,531.33');
   const {x, y, width, height} = await boxOf(chart);
-  const press = (day: number) => page.mouse.click(x + (width * (day - 1)) / 11, y + height / 2);
+  const press = (day: number) => page.mouse.click(x + (width * (day - 1)) / 29, y + height / 2);
 
   for (const [day, spent, compared] of [
     [3, '€1,400.00', '€38.67 more than usual Usual €1,361.33'],
@@ -222,7 +222,7 @@ for (const {width, height, at, text} of [
       const dates = await visibleDates(chart);
       expect(dates.length).toBeGreaterThan(1);
       expect(dates[0].text).toBe('1 Oct');
-      expect(dates[dates.length - 1].text).toBe('19 Oct');
+      expect(dates[dates.length - 1].text).toBe('31 Oct');
       for (const [index, date] of dates.slice(1).entries())
         expect(date.left, date.text).toBeGreaterThan(dates[index].right + 6);
       await page.keyboard.press('ArrowRight');
@@ -273,7 +273,7 @@ test.describe('on a phone', () => {
     const {chart, reset} = home(page);
     await expect(chart).toHaveAttribute('aria-valuetext', /^5 November/);
     const box = await boxOf(chart);
-    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await page.touchscreen.tap(box.x + (box.width * 2) / 29, box.y + box.height / 2);
     await expect(chart).toHaveAttribute(
       'aria-valuetext',
       '3 November, €1,200.00 spent, usual €1,361.33',
@@ -303,7 +303,7 @@ test.describe('on a phone', () => {
     const figures = recordQueries(page, /\/bank-transactions\/[a-z-]+$/).all;
     const history = await page.evaluate(() => window.history.length);
     const box = await boxOf(chart);
-    const xOf = (day: number) => box.x + (box.width * (day - 1)) / 18;
+    const xOf = (day: number) => box.x + (box.width * (day - 1)) / 30;
     const middle = box.y + box.height / 2;
     await page.mouse.move(xOf(1), middle);
     await page.mouse.down();
