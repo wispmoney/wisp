@@ -1067,7 +1067,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       words: 'Offline\u00a0· Connect to leaveTry again',
       ...paint('color', INK_QUIET),
     },
-    {sample: 'link-bar-press', ...PRESS},
+    {sample: 'link-bar-press', ...PRESS, wide: {opacity: '0.85'}},
     {sample: 'button-bar-focus', part: '::after', ...FOCUS_INSIDE},
     {sample: 'state-line-bar-narrow', part: '[data-state-line]', both: {height: 32}},
     {sample: 'state-line-strip-narrow', part: '[data-state-line]', both: {height: 32}},
