@@ -152,6 +152,8 @@ const BALANCE_ACCOUNTS_SQL = `
 	WHERE ${ownedBankAccountSql('$1', 'a."id"')} AND c."status" = ANY($2::varchar[]) AND a."isActive"
 		AND (a."currentBalanceAmount" IS NOT NULL OR a."removedBankPeriods" IS NOT NULL) AND ($4::uuid[] IS NULL OR a."id" = ANY($4::uuid[]))`;
 
+type BalanceHistories = {stretches: readonly AccountStretch[]; firstDays: readonly FirstDay[]};
+
 @Injectable()
 export class BankTransactionSummaryService {
 	constructor(
@@ -673,12 +675,11 @@ export class BankTransactionSummaryService {
 			stretches,
 			firstDays,
 			last,
-		}: Pick<Report, 'bankAccountIds'> & {
-			asOf: string;
-			stretches: readonly AccountStretch[];
-			firstDays: readonly FirstDay[];
-			last: string;
-		},
+		}: Pick<Report, 'bankAccountIds'> &
+			BalanceHistories & {
+				asOf: string;
+				last: string;
+			},
 	): Promise<DateRange | null> {
 		const {rows} = await rawQuery<{id: string; first: string; hidden: boolean; hasCurrent: boolean}>(
 			this.bankTransactionRepository.manager,
@@ -705,11 +706,10 @@ export class BankTransactionSummaryService {
 			stretches,
 			firstDays,
 		}: Pick<ScopedReport, 'covered'> &
-			Pick<Report, 'bankAccountIds'> & {
+			Pick<Report, 'bankAccountIds'> &
+			BalanceHistories & {
 				asOf: string;
 				lastCoveredDay: string;
-				stretches: readonly AccountStretch[];
-				firstDays: readonly FirstDay[];
 			},
 	) {
 		const {manager} = this.bankTransactionRepository;
@@ -799,11 +799,10 @@ export class BankTransactionSummaryService {
 			stretches,
 			firstDays,
 		}: Pick<ScopedReport, 'calendar' | 'covered'> &
-			Pick<Report, 'bankAccountIds'> & {
+			Pick<Report, 'bankAccountIds'> &
+			BalanceHistories & {
 				firstDay: string;
 				lastCoveredDay: string;
-				stretches: readonly AccountStretch[];
-				firstDays: readonly FirstDay[];
 			},
 	): Promise<BankBalanceTrend> {
 		const baseCurrency = totalsCurrency(owner);
