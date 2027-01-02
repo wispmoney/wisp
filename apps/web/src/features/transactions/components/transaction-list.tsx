@@ -124,7 +124,8 @@ export function TransactionList({
           <ListedDay
             key={day}
             name={dayName(day, now)}
-            rowIds={rows.map(({transaction}) => transaction.id)}
+            transactions={rows.map(({transaction}) => transaction)}
+            total={totals ? `${totals.count} ${totals.net} ${totals.currency}` : null}
           >
             <GroupHeading
               title={title}

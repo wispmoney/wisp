@@ -240,7 +240,7 @@ test('a payment that arrives in the day being read leaves the first row where it
   test.skip(browserName !== 'webkit', 'Other browsers choose what they keep in place themselves.');
   const {rows, askAgain} = await openTransactions(page, bankData);
   const day = page.getByRole('region', {name: /15 September/}).getByRole('listitem');
-  const first = /Example Market \d+/.exec(await day.first().innerText())![0];
+  const first = /Example Market \d+/.exec((await day.first().textContent())!)![0];
   const read = rows.filter({hasText: first});
   const edge = await pageScroller(page).evaluate(
     (scroller) =>

@@ -1,47 +1,56 @@
+import {deepEqual} from '@tanstack/react-router';
+import type {BankTransaction} from '@wisp/contracts';
 import {type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState} from 'react';
 
 import {heightOf} from '@/components/core/use-measured';
 import {useIsWide} from '@/hooks/use-is-wide';
 
-const unusualHeights = new Map<string, number>();
+type Content = {transactions: BankTransaction[]; total: string | null; isWide: boolean};
 
-const expectedHeightOf = (day: HTMLElement) =>
-  parseFloat(getComputedStyle(day).containIntrinsicBlockSize.replace('auto', ''));
+const drawnDays = new WeakMap<BankTransaction, {content: Content; height: number}>();
 
-function rememberHeight(rows: string, day: HTMLElement) {
-  const height = heightOf(day);
-  if (height > 0 && Math.abs(height - expectedHeightOf(day)) > 0.5)
-    unusualHeights.set(rows, height);
+function knownHeight(content: Content) {
+  const drawn = drawnDays.get(content.transactions[0]!);
+  return drawn && deepEqual(drawn.content, content) ? drawn.height : null;
 }
 
 const drawOnce = (day: HTMLElement) => day.style.setProperty('content-visibility', 'visible');
 const drawWhenNear = (day: HTMLElement) => day.style.removeProperty('content-visibility');
 
-type ListedDayProps = {name: string; rowIds: string[]; children: ReactNode};
+type ListedDayProps = {
+  name: string;
+  transactions: BankTransaction[];
+  total: string | null;
+  children: ReactNode;
+};
 
-export function ListedDay({name, rowIds, children}: ListedDayProps) {
+export function ListedDay({name, transactions, total, children}: ListedDayProps) {
   const ref = useRef<HTMLElement>(null);
-  const rows = rowIds.join();
-  const layout = `${rows} ${useIsWide()}`;
-  const laidOut = useRef(layout);
-  const [height] = useState(() => unusualHeights.get(rows));
+  const given = {transactions, total, isWide: useIsWide()};
+  const [content, setContent] = useState<Content>(given);
+  if (!deepEqual(content, given)) setContent(given);
+  const [height] = useState(() => knownHeight(content));
+  const [first] = transactions;
+  const measured = useRef(height === null ? null : content);
   useLayoutEffect(() => {
     const day = ref.current!;
-    if (laidOut.current !== layout) drawOnce(day);
-    laidOut.current = layout;
+    if (measured.current !== content) drawOnce(day);
     const observer = new ResizeObserver(() => {
-      rememberHeight(rows, day);
+      const drawn = heightOf(day);
+      if (drawn === 0) return;
+      measured.current = content;
+      drawnDays.set(first!, {content, height: drawn});
       drawWhenNear(day);
     });
     observer.observe(day);
     return () => observer.disconnect();
-  }, [rows, layout]);
+  }, [content, first]);
   return (
     <section
       ref={ref}
       aria-label={name}
       className='drawn-near'
-      style={{'--rows': rowIds.length, '--day-height': height && `${height}px`} as CSSProperties}
+      style={height === null ? undefined : ({'--day-height': `${height}px`} as CSSProperties)}
     >
       {children}
     </section>

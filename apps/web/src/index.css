@@ -1468,16 +1468,8 @@
 }
 
 @utility drawn-near {
-  --heading: max(
-    var(--spacing-group-head),
-    var(--text-group-title-fit) * var(--text-group-title-fit--line-height) +
-      var(--spacing-display-top) + var(--spacing-hairline)
-  );
   content-visibility: auto;
-  contain-intrinsic-block-size: auto var(
-    --day-height,
-    calc(var(--heading) + var(--rows) * var(--spacing-cells-row))
-  );
+  contain-intrinsic-block-size: auto var(--day-height, var(--spacing-group-head));
   margin-inline: calc(var(--spacing-past-pinned) * -1);
   padding-inline: var(--spacing-past-pinned);
 }
