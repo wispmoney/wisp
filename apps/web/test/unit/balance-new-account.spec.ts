@@ -15,11 +15,7 @@ type Day = {
   own: Record<string, string | null | typeof NOT_YET>;
 };
 
-function trendOf(
-  days: Day[],
-  scope: Partial<ReportScope> = {},
-  baseCurrency = 'EUR',
-): ScopedBankBalanceTrend {
+function trendOf(days: Day[], scope: Partial<ReportScope> = {}): ScopedBankBalanceTrend {
   const periods = days.map(({date, total, own}): BankBalanceTrendPeriod => {
     const accounts = Object.entries(own).map(([id, amount]) => {
       const known = amount === NOT_YET ? null : amount;
@@ -35,7 +31,7 @@ function trendOf(
     };
   });
   return {
-    baseCurrency,
+    baseCurrency: 'EUR',
     interval: 'day',
     periods,
     knownDays: null,
