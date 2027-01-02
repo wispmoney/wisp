@@ -28,7 +28,7 @@ import {
 import {useHeldFailure} from '@/hooks/use-held-failure';
 import {useIsInTime} from '@/hooks/use-is-in-time';
 import {useFocusOpener} from '@/hooks/use-opener';
-import {toCents} from '@/utils/money';
+import {toCents} from '@/utils/cents';
 
 import {
   type CategoryMerchantsRead,

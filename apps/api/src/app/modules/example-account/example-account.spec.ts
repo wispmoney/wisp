@@ -1,4 +1,11 @@
-import {type ExampleAccount, type ExampleTransaction, exampleAccount} from '@wisp/contracts';
+import {
+	type ExampleAccount,
+	type ExampleBill,
+	type ExampleTransaction,
+	RECURRING_UPCOMING_DAYS,
+	exampleAccount,
+	exampleBills,
+} from '@wisp/contracts';
 
 import {addDays, daysBetween} from '@core/time/days';
 import {getBankTransactionMerchantKey} from '@modules/banking/categorization/bank-transaction-merchant-key';
@@ -6,12 +13,16 @@ import {
 	type DetectedRecurringSeries,
 	type RecurringCandidate,
 	detectRecurringSeries,
+	expectedDatesBetween,
 } from '@modules/banking/recurring/recurring-series-detection';
 import {isOrdinaryRetailExpense} from '@modules/banking/recurring/recurring-series-eligibility';
 
 const LAST_DAYS = [
 	...Array.from({length: 37}, (_, index) => addDays('2027-03-01', index * 10)),
+	'2027-04-30',
+	'2027-08-31',
 	'2027-12-31',
+	'2028-01-31',
 	'2028-02-29',
 	'2028-03-31',
 ];
@@ -61,6 +72,29 @@ function recurringSeries({lastDay, example}: Day): DetectedRecurringSeries[] {
 	const byId = new Map(candidates.map((candidate) => [candidate.id, candidate]));
 	return detectRecurringSeries(candidates, lastDay).filter((series) => !isOrdinaryRetailExpense(series, byId));
 }
+
+function billsInUpcoming(day: Day): ExampleBill[] {
+	const until = addDays(day.lastDay, RECURRING_UPCOMING_DAYS - 1);
+	return recurringSeries(day)
+		.filter(({direction}) => direction === 'EXPENSE')
+		.flatMap((series) =>
+			expectedDatesBetween(series, day.lastDay, until).map((date) => ({
+				name: series.name,
+				category: series.category!,
+				date,
+				amount: series.typicalAmount,
+				isEstimate: series.amountKind === 'VARIABLE',
+			})),
+		)
+		.sort((left, right) => left.date.localeCompare(right.date) || left.name.localeCompare(right.name));
+}
+
+describe('exampleBills', () => {
+	it('gives the bills recurring detection expects in the next 30 days, by date and then by name', () => {
+		for (const day of DAYS)
+			expect([day.lastDay, exampleBills(day.lastDay)]).toEqual([day.lastDay, billsInUpcoming(day)]);
+	});
+});
 
 describe('exampleAccount', () => {
 	it('starts twelve whole months before the last day’s month and never passes the last day', () => {

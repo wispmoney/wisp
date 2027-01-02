@@ -28,7 +28,8 @@ import {
   valuesBySeries,
   wordsOf,
 } from './period-bar';
-import {ChartRoom, GridLines, MissingPattern, PlotFrame} from './plot-frame';
+import {ChartRoom, PlotFrame} from './plot-frame';
+import {GridLines, MissingPattern} from './plot-lines';
 import {ReadingArea, type ReadingAreaProps} from './reading-area';
 import {DetailedName, ReportTable} from './report-table';
 import {usePin} from './use-pin';

@@ -14,3 +14,6 @@ function bareName(name: string) {
 
 export const isSameName = (left: string, right: string) =>
   left === right || bareName(left) === bareName(right);
+
+export const startsWithName = (name: string, start: string) =>
+  folded(name).startsWith(folded(start)) && !/^[\p{L}\p{N}]/u.test(name.slice(start.length));

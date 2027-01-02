@@ -1,0 +1,85 @@
+---
+import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
+
+import {BANK_GUIDES, CONNECTING_A_BANK} from '../../addresses';
+import type {homeFigures} from '../../home-figures';
+import {BANKS_WITH_LOGOS} from '../../logos/logos';
+import {centsInEuros} from '../../words';
+import {ANY_BANK} from '../bank-link';
+import Finder from '../finder.astro';
+import {ReadMore} from '../text-links';
+import {BankPill} from './bank-pill';
+import Moment from './moment.astro';
+import {FilePicture, SyncPicture} from './ways-pictures';
+
+type Props = Pick<ReturnType<typeof homeFigures>, 'onStatement'>;
+const {onStatement} = Astro.props;
+const rows = onStatement
+  .map(({name, cents, category}) => `${name}, ${categoryLabel(category)}, ${centsInEuros(cents)}`)
+  .join('; ');
+const WAYS = [
+  {
+    name: 'Bank sync',
+    plan: 'Plus',
+    Picture: SyncPicture,
+    shows: `Payments travel from a bank to Wisp: ${rows}.`,
+    text: 'Connect your bank, and new transactions arrive by themselves. You approve it at your bank. Wisp never asks for your bank password.',
+    link: {name: 'How bank sync works', href: CONNECTING_A_BANK},
+  },
+  {
+    name: 'Statement files',
+    plan: 'Free',
+    Picture: FilePicture,
+    glow: '[--moment-glow:var(--color-site-moment-warm)]',
+    shows: `Wisp reads a bank statement and finds its payments: ${rows}.`,
+    text: 'Download a statement from your bank and drop it into Wisp. Next time, add the new one. Wisp skips the transactions it already has.',
+    link: {name: 'Which files work', href: ANY_BANK},
+  },
+];
+---
+
+<section aria-labelledby='ways' class='site-bound site-chapter'>
+  <h2
+    id='ways'
+    class='pb-site-chapter-intro text-center font-display text-site-chapter text-balance text-ink'
+  >
+    All your banks in one place.
+  </h2>
+  <div class='grid gap-6 wide:grid-cols-2'>
+    {WAYS.map(({name, plan, Picture, glow, shows, text, link}) => (
+      <article class='flex min-w-0 flex-col overflow-hidden rounded-site-plan border border-rule bg-site-moment'>
+        <Moment shows={shows} class:list={['site-moment site-moment-room', glow]}>
+          <Picture payments={onStatement} />
+        </Moment>
+        <div class='flex grow flex-col items-start px-site-plan-side py-8'>
+          <div class='flex w-full flex-wrap items-baseline justify-between gap-x-4 gap-y-2'>
+            <h3 class='font-display text-site-plan text-ink'>{name}</h3>
+            <span class='text-detail text-ink-quiet'>{plan}</span>
+          </div>
+          <p class='mt-4 mb-3 text-site-reading text-pretty text-ink-soft'>{text}</p>
+          <div class='mt-auto'>
+            <ReadMore {...link} />
+          </div>
+        </div>
+      </article>
+    ))}
+  </div>
+  <div class='mx-auto mt-site-banks max-w-site-finder'>
+    <h3 id='banks' class='text-center font-display text-site-scene text-balance text-ink'>
+      Is your bank supported?
+    </h3>
+    <Finder />
+    {BANKS_WITH_LOGOS.length > 0 && (
+      <ul class='mt-5 flex flex-wrap justify-center gap-2.5'>
+        {BANKS_WITH_LOGOS.map((bank) => (
+          <li>
+            <BankPill {...bank} href={BANK_GUIDES.href} />
+          </li>
+        ))}
+      </ul>
+    )}
+    <div class='mt-2 pb-2 text-center'>
+      <ReadMore href={BANK_GUIDES.href} name='See all banks' />
+    </div>
+  </div>
+</section>

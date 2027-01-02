@@ -1,0 +1,38 @@
+---
+import {FREE, PLUS, inEuros} from '../prices';
+import {PlusButton, SignUpButton} from './open-app';
+import PlanCard from './plan-card.astro';
+
+type Props = {heading: 'h2' | 'h3'};
+const {heading} = Astro.props;
+const {month, year, banksIncluded, furtherBank} = PLUS;
+const statementFiles = new Intl.ListFormat('en-GB').format(FREE.statementFiles);
+---
+
+<div class='site-plans text-site-reading text-pretty text-ink-soft'>
+  <div>
+    <PlanCard
+      heading={heading}
+      name='Free'
+      price={inEuros(FREE.month)}
+      note='You add statement files from your bank.'
+      includes={[`${statementFiles} files`, 'Accounts, categories, Trends and Upcoming']}
+    >
+      <SignUpButton />
+    </PlanCard>
+    <PlanCard
+      heading={heading}
+      name='Plus'
+      price={inEuros(month)}
+      per='a month'
+      note={`Or ${inEuros(year)} a year.`}
+      includes={[
+        'Everything in Free',
+        'Read-only bank sync, where your bank supports it',
+        `${banksIncluded} banks included. Each further bank is ${inEuros(furtherBank.month)} a month or ${inEuros(furtherBank.year)} a year.`,
+      ]}
+    >
+      <PlusButton />
+    </PlanCard>
+  </div>
+</div>

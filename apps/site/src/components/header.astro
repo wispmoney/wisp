@@ -12,7 +12,7 @@ const {name: logIn, ...toLogIn} = LOG_IN;
 <header class='dark @container/site-header bg-paper text-site-nav text-ink'>
   <div class='site-bound flex h-site-header items-center gap-x-site-gap'>
     <Wordmark size='compact' />
-    <nav aria-label='Wisp pages' class='ml-6 flex gap-x-8 text-ink-quiet max-wide:hidden'>
+    <nav aria-label='Wisp pages' class='ml-6 gap-x-8 text-ink-quiet hidden links-fit:flex'>
       {HEADER_LINKS.map(({name, ...link}) => (
         <a class='site-link inline-flex min-h-control items-center' {...link}>
           {name}

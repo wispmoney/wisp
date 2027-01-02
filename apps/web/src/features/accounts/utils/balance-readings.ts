@@ -9,7 +9,7 @@ import {
 } from '@/features/banking/utils/known-accounts';
 import {ownerMonthStart} from '@/features/banking/utils/owner-months';
 import {type ReadingDay, lastCovered} from '@/features/banking/utils/reading-days';
-import {toCents} from '@/utils/money';
+import {toCents} from '@/utils/cents';
 import {localDate} from '@/utils/month';
 
 export type CountedAccount = {id: string; currency: string; amountNow: number | null};

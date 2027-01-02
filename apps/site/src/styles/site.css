@@ -3,36 +3,70 @@
 @import '../../../web/src/index.css';
 
 @source not '../../../web/src';
+@source '../../../web/src/components/charts/chart-axis.ts';
+@source '../../../web/src/components/charts/line-drawing.tsx';
+@source '../../../web/src/components/charts/plot-lines.tsx';
+@source '../../../web/src/components/charts/value-scale.ts';
 @source '../../../web/src/components/core/bone-look.ts';
+@source '../../../web/src/components/core/brand-symbol.tsx';
 @source '../../../web/src/components/core/button.tsx';
+@source '../../../web/src/components/core/calendar-weeks.ts';
 @source '../../../web/src/components/core/copy-button.tsx';
 @source '../../../web/src/components/core/copy-failure.ts';
 @source '../../../web/src/components/core/empty-text.tsx';
 @source '../../../web/src/components/core/failed-load.tsx';
 @source '../../../web/src/components/core/field.tsx';
 @source '../../../web/src/components/core/figure.tsx';
+@source '../../../web/src/components/core/fold.tsx';
 @source '../../../web/src/components/core/gives-way.tsx';
 @source '../../../web/src/components/core/icon-button.tsx';
 @source '../../../web/src/components/core/icon-in-line.tsx';
 @source '../../../web/src/components/core/line-bone.tsx';
 @source '../../../web/src/components/core/line-fit-copy.tsx';
 @source '../../../web/src/components/core/line-fit.ts';
+@source '../../../web/src/components/core/mark.tsx';
 @source '../../../web/src/components/core/no-matches.tsx';
 @source '../../../web/src/components/core/numbered-steps.tsx';
 @source '../../../web/src/components/core/popup.ts';
+@source '../../../web/src/components/core/preview-row.tsx';
+@source '../../../web/src/components/core/row-columns.ts';
 @source '../../../web/src/components/core/state-block.tsx';
 @source '../../../web/src/components/core/text-look.ts';
 @source '../../../web/src/components/core/tooltip.tsx';
 @source '../../../web/src/components/core/use-measured.ts';
 @source '../../../web/src/components/core/use-retry.ts';
+@source '../../../web/src/components/core/week-days.tsx';
 @source '../../../web/src/components/core/widest-label.tsx';
 @source '../../../web/src/components/core/wordmark.tsx';
+@source '../../../web/src/components/icons/money-bag.ts';
+@source '../../../web/src/components/icons/question-mark.ts';
 @source '../../../web/src/components/shared/load-failure.ts';
 @source '../../../web/src/features/banking/components/bank-mark-face.tsx';
+@source '../../../web/src/features/banking/components/merchant-mark.tsx';
+@source '../../../web/src/hooks/use-copy.ts';
+@source '../../../web/src/hooks/use-held-failure.ts';
+@source '../../../web/src/hooks/use-in-tooltip.ts';
+@source '../../../web/src/hooks/use-press-while-locked.ts';
 
 @theme {
   --color-site-page: #f9f6f4;
   --color-site-fill: #e8dfde;
+  --color-site-words: #ffe4db;
+  --color-site-glow: #7d3445;
+  --color-site-glow-far: #5f306d;
+  --color-site-moment: #19181e;
+  --color-site-moment-glow: #412c38;
+  --color-site-moment-warm: #544044;
+  --color-site-piece: #2a282d;
+  --color-site-piece-end: #222025;
+  --color-site-day: #ffffff06;
+  --color-site-sheet: #d9c6bb;
+  --color-site-sheet-end: #b39a8f;
+  --color-site-sheet-ink: #352b30;
+  --color-site-scan: #c2456f;
+  --color-site-wave-start: #ffbfaa;
+  --color-site-wave-middle: #e35786;
+  --color-site-wave-end: #8354be;
   --spacing-site-header: max(4.5rem, 72px);
   --spacing-site-gap: 6px;
   --spacing-site-reading: 740px;
@@ -41,9 +75,25 @@
   --spacing-site-widest: 1216px;
   --spacing-site-side: 4.5%;
   --spacing-site-menu-edge: 10px;
-  --spacing-site-home-room: clamp(3.375rem, 9vw, 8rem);
-  --spacing-site-headline: 12ch;
+  --spacing-site-hero: clamp(3.375rem, 7vw, 6.5rem);
+  --spacing-site-lead: 31em;
   --spacing-site-intro: 34rem;
+  --spacing-site-halo: 47.5rem;
+  --spacing-site-preview: 1090px;
+  --spacing-site-preview-height: 33rem;
+  --spacing-site-chapter: clamp(5.625rem, 11vw, 9.875rem);
+  --spacing-site-chapter-intro: clamp(1.625rem, 3.6vw, 3.25rem);
+  --spacing-site-moment: 26rem;
+  --spacing-site-picture: 22.5rem;
+  --spacing-site-chart: clamp(8.5rem, 14vw, 11.5rem);
+  --spacing-site-chat: 31rem;
+  --spacing-site-finder: 51.25rem;
+  --spacing-site-scan: 9rem;
+  --spacing-site-moment-side: clamp(10px, 8vw - 20px, 5%);
+  --spacing-site-card: clamp(1.25rem, 4vw, 3.5rem);
+  --spacing-site-card-side: clamp(14px, 5vw, 4.5rem);
+  --spacing-site-piece-side: clamp(10px, 3.4vw, 14px);
+  --spacing-site-banks: clamp(3rem, 6vw, 5rem);
   --spacing-site-footer-first: 11.8px;
   --spacing-site-footer-link: 2.175rem;
   --spacing-site-skip: 0.5rem;
@@ -55,6 +105,26 @@
   --spacing-site-change-top: 2.25rem;
   --spacing-site-plan-side: clamp(1.25rem, 3vw, 2rem);
   --radius-site-plan: 24px;
+  --radius-site-bubble: 18px;
+  --radius-site-row: 13px;
+  --radius-site-sheet: 5px;
+  --shadow-site-piece: inset 0 1px 0 #ffffff12, 0 0 0 1px #ffffff0a, 0 14px 30px -14px #000a;
+  --shadow-site-paper: 0 20px 40px -18px #000b;
+  --text-site-hero: min(12.4vw, 2rem + 4.4vw, 6.6rem);
+  --text-site-hero--line-height: 1.04;
+  --text-site-hero--letter-spacing: -0.054em;
+  --text-site-hero--font-weight: 435;
+  --text-site-lead: clamp(1.08rem, 1.52vw, 1.4rem);
+  --text-site-lead--line-height: 1.5;
+  --text-site-lead--letter-spacing: var(--text-copy--letter-spacing);
+  --text-site-chapter: min(10.7vw, 2rem + 2.48vw, 4.6rem);
+  --text-site-chapter--line-height: 1.04;
+  --text-site-chapter--letter-spacing: var(--text-title--letter-spacing);
+  --text-site-chapter--font-weight: 450;
+  --text-site-scene: min(9.85vw, 2rem + 1.57vw, 3.45rem);
+  --text-site-scene--line-height: 1.04;
+  --text-site-scene--letter-spacing: var(--text-title--letter-spacing);
+  --text-site-scene--font-weight: 450;
   --text-site-nav: 0.935rem;
   --text-site-nav--line-height: 1.5;
   --text-site-nav--letter-spacing: var(--text-nav--letter-spacing);
@@ -67,10 +137,6 @@
   --text-site-heading--line-height: 1.5;
   --text-site-heading--letter-spacing: var(--text-link--letter-spacing);
   --text-site-heading--font-weight: 560;
-  --text-site-title: clamp(2.55rem, 1.6rem + 4.2vw, 4.5rem);
-  --text-site-title--line-height: 1.04;
-  --text-site-title--letter-spacing: -0.045em;
-  --text-site-title--font-weight: 450;
   --text-site-reading-title: 2.55rem;
   --text-site-reading-title--line-height: 1.04;
   --text-site-reading-title--letter-spacing: var(--text-title--letter-spacing);
@@ -82,6 +148,10 @@
   --text-site-reading: 1.075rem;
   --text-site-reading--line-height: 1.69;
   --text-site-reading--letter-spacing: var(--text-copy--letter-spacing);
+  --text-site-bank-line: 0.8rem;
+  --text-site-bank-line--line-height: 1.5;
+  --text-site-bank-line--letter-spacing: var(--text-copy--letter-spacing);
+  --text-site-bank-line--font-weight: 400;
   --text-site-note: 0.88rem;
   --text-site-note--line-height: 1.69;
   --text-site-note--letter-spacing: var(--text-copy--letter-spacing);
@@ -97,15 +167,23 @@
   --text-site-price--line-height: 1.04;
   --text-site-price--letter-spacing: var(--text-title--letter-spacing);
   --text-site-price--font-weight: 450;
-  --text-site-row: 1.075rem;
-  --text-site-row--line-height: 1.5;
-  --text-site-row--letter-spacing: var(--text-copy--letter-spacing);
-  --text-site-row--font-weight: 450;
+  --text-site-row: var(--text-fold-page);
+  --text-site-row--line-height: var(--text-fold-page--line-height);
+  --text-site-row--letter-spacing: var(--text-fold-page--letter-spacing);
+  --text-site-row--font-weight: var(--text-fold-page--font-weight);
 }
 
 @custom-variant narrow-text {
   @container site-header (width < 20rem) {
     @slot;
+  }
+}
+
+@custom-variant links-fit {
+  @variant wide {
+    @container site-header (width >= 57rem) {
+      @slot;
+    }
   }
 }
 
@@ -135,6 +213,8 @@
     :root {
       --spacing-site-header: 5.25rem;
       --spacing-site-gap: 1.5rem;
+      --spacing-site-preview-height: 40rem;
+      --text-site-bank-line: 0.94rem;
     }
   }
 }
@@ -149,9 +229,26 @@
 }
 
 @utility site-footer {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  @variant wide {
-    grid-template-columns: 2fr 1fr 1fr minmax(max-content, 1fr);
+  @container (width >= 17.5rem) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    & > :is(:first-child, :nth-last-child(2)) {
+      grid-column: span 2;
+    }
+  }
+  @container (width >= 36rem) {
+    grid-template-columns: repeat(4, minmax(max-content, 1fr));
+    & > :first-child {
+      grid-column: 1 / -1;
+    }
+    & > :nth-last-child(2) {
+      grid-column: auto;
+    }
+  }
+  @container (width >= 50rem) {
+    grid-template-columns: 1.4fr repeat(4, minmax(max-content, 1fr));
+    & > :first-child {
+      grid-column: auto;
+    }
   }
 }
 
@@ -221,7 +318,186 @@
 }
 
 @utility site-unlisted {
-  :has([data-no-bank]) + & {
+  :has([data-no-bank]) ~ & {
     display: none;
+  }
+}
+
+@utility site-hero {
+  position: relative;
+  isolation: isolate;
+  padding-block: var(--spacing-site-hero) --spacing(8);
+}
+
+@utility site-halo {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: -1;
+  height: var(--spacing-site-halo);
+  pointer-events: none;
+  mask-image: linear-gradient(transparent, black 14%, black 88%, transparent);
+  background:
+    radial-gradient(
+      ellipse 52% 43% at 50% 37%,
+      --alpha(var(--color-site-glow) / 44%),
+      transparent 97%
+    ),
+    radial-gradient(
+      ellipse 80% 47% at 48% 49%,
+      --alpha(var(--color-site-glow-far) / 32%),
+      transparent
+    );
+}
+
+@utility site-glow {
+  background: radial-gradient(
+    ellipse 50% 50% at 50% 50%,
+    --alpha(var(--color-site-glow) / 36%),
+    transparent
+  );
+}
+
+@utility site-preview {
+  width: min(100%, var(--spacing-site-preview));
+  height: var(--spacing-site-preview-height);
+  margin-inline: auto;
+  border: var(--spacing-hairline) solid var(--color-rule);
+  border-radius: var(--radius-site-plan);
+  background: var(--color-paper);
+}
+
+@utility site-chapter {
+  padding-top: var(--spacing-site-chapter);
+}
+
+@utility site-halves {
+  display: grid;
+  gap: --spacing(7);
+  @variant wide {
+    grid-template-columns: 9fr 10fr;
+    column-gap: 5%;
+  }
+}
+
+@utility site-moment {
+  background: radial-gradient(
+      ellipse 75% 64% at 50% 58%,
+      var(--moment-glow, var(--color-site-moment-glow)),
+      transparent
+    )
+    var(--color-site-moment);
+}
+
+@utility site-moment-room {
+  display: grid;
+  place-items: center;
+  min-height: var(--spacing-site-moment);
+  padding: --spacing(8) var(--spacing-site-moment-side);
+  overflow: hidden;
+}
+
+@utility site-piece {
+  background: linear-gradient(var(--color-site-piece), var(--color-site-piece-end));
+  box-shadow: var(--shadow-site-piece);
+}
+
+@utility site-paper {
+  background: linear-gradient(150deg, var(--color-site-sheet), var(--color-site-sheet-end));
+  box-shadow: var(--shadow-site-paper);
+  color: var(--color-site-sheet-ink);
+}
+
+@utility site-picture {
+  width: min(100%, var(--spacing-site-picture));
+}
+
+@utility site-words {
+  color: var(--color-site-words);
+  font-weight: 410;
+}
+
+@utility site-wire {
+  height: var(--spacing-hairline);
+  background: repeating-linear-gradient(90deg, var(--color-ink-quiet) 0 3px, transparent 3px 8px);
+}
+
+@layer components {
+  @media (prefers-reduced-motion: no-preference) {
+    [data-moment='pending'] {
+      [data-arrives],
+      [data-chart-known],
+      [data-chart-unfinished] {
+        opacity: 0;
+      }
+    }
+
+    [data-moment='playing'] {
+      [data-arrives] {
+        animation: moment-arrives 490ms var(--ease-settle) var(--at) backwards;
+      }
+      [data-chart-known] {
+        animation: moment-draws 1100ms ease-in-out backwards;
+      }
+      [data-chart-unfinished] {
+        animation: moment-arrives 490ms var(--ease-settle) 750ms backwards;
+      }
+      [data-passes] {
+        animation: moment-passes 450ms ease-in-out var(--at) backwards;
+      }
+      [data-scans] {
+        animation: moment-scans 1050ms ease-in-out backwards;
+      }
+    }
+  }
+}
+
+[data-passes],
+[data-scans] {
+  opacity: 0;
+}
+
+@keyframes moment-arrives {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes moment-draws {
+  from {
+    clip-path: inset(-10% 100% -10% -2%);
+  }
+  to {
+    clip-path: inset(-10% -2% -10% -2%);
+  }
+}
+
+@keyframes moment-passes {
+  from {
+    opacity: 0;
+    transform: translateX(-50%);
+  }
+  20%,
+  80% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateX(50%);
+  }
+}
+
+@keyframes moment-scans {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(var(--spacing-site-scan));
   }
 }

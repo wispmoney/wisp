@@ -1,7 +1,6 @@
 import {Inject, Injectable, Logger} from '@nestjs/common';
-import {InjectRepository} from '@nestjs/typeorm';
 import Redis from 'ioredis';
-import {DataSource, EntityManager, IsNull, Not, Repository} from 'typeorm';
+import {DataSource, EntityManager, IsNull, Not} from 'typeorm';
 
 import {withTimeout} from '@core/async/with-timeout';
 import {ConfigurationService} from '@core/config/config.service';
@@ -17,7 +16,6 @@ import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/banking-sync.constants';
-import {BankingConsentRevocationService} from '@modules/banking/connections/banking-consent-revocation.service';
 import {PendingProviderDeleteService} from '@modules/banking/connections/pending-provider-delete.service';
 
 import {writeAccountTally} from './account-counts';
@@ -28,11 +26,12 @@ import {TwoFactorService} from './two-factor.service';
 const AFTER_DELETION_STEP_TIMEOUT_MS = 5_000;
 export const ACCOUNT_DELETED_EMAIL_SUBJECT = 'Your Wisp account has been deleted';
 
-function connectionsWithSession(repository: Repository<BankConnection>, accountId: Account['id']) {
-	return repository.find({
+async function openBankSessions(manager: EntityManager, accountId: Account['id']): Promise<string[]> {
+	const connections = await manager.find(BankConnection, {
 		select: {id: true, providerSessionId: true},
 		where: {accountId, providerSessionId: Not(IsNull())},
 	});
+	return [...new Set(connections.flatMap(({providerSessionId}) => providerSessionId ?? []))];
 }
 
 function lockAccount(manager: EntityManager, accountId: Account['id']) {
@@ -57,9 +56,6 @@ export class AccountDeletionService {
 		private readonly emailService: EmailService,
 		@Inject(REDIS) private readonly redis: Redis,
 		private readonly configService: ConfigurationService,
-		private readonly consentRevocationService: BankingConsentRevocationService,
-		@InjectRepository(BankConnection)
-		private readonly bankConnectionRepository: Repository<BankConnection>,
 		private readonly twoFactorService: TwoFactorService,
 		private readonly clock: Clock,
 		private readonly pendingProviderDeletes: PendingProviderDeleteService,
@@ -68,93 +64,69 @@ export class AccountDeletionService {
 
 	async deleteAccount(account: Account, password: string, twoFactorCode: string | undefined) {
 		await this.twoFactorService.confirmIdentity(account, password, twoFactorCode);
-		await this.remove(account, {farewell: true});
+		await this.remove(account.id);
+		await this.sendFarewellEmail(account);
 	}
 
-	async remove(account: Account, {farewell}: {farewell: boolean}): Promise<void> {
-		const accountId = account.id;
-		await this.sessionService.revokeAllCredentials(accountId, null);
-
-		const withSession = await connectionsWithSession(this.bankConnectionRepository, accountId);
-		const unconfirmed = await this.consentRevocationService.revokeSessions(withSession);
-
-		const savedSince = await transactionWithDeadlockRetry(this.dataSource, async (manager) => {
-			await lockAccount(manager, accountId);
-			const provider = BANK_CONNECTION_PROVIDERS.ENABLE_BANKING;
-			await this.pendingProviderDeletes.record(manager, provider, 'session', unconfirmed);
-			return this.deleteLocked(manager, accountId, withSession);
-		});
-		void this.pendingProviderDeletes.closeRecorded(savedSince);
-		await this.removeLeftovers(accountId);
-
-		if (farewell) await this.sendFarewellEmail(account);
-	}
-
-	async removeIf(accountId: Account['id'], stillDue: (manager: EntityManager) => Promise<boolean>): Promise<boolean> {
-		const sessionsToClose = await this.dataSource.transaction(async (manager) => {
+	async remove(
+		accountId: Account['id'],
+		stillDue: (manager: EntityManager) => boolean | Promise<boolean> = () => true,
+	): Promise<boolean> {
+		const sessionsToClose = await transactionWithDeadlockRetry(this.dataSource, async (manager) => {
 			await lockAccount(manager, accountId);
 			await lockAccessTokens(manager, accountId);
-			return (await stillDue(manager)) ? this.deleteLocked(manager, accountId, []) : null;
+			return (await stillDue(manager)) ? this.deleteLocked(manager, accountId) : null;
 		});
 		if (!sessionsToClose) return false;
 		void this.pendingProviderDeletes.closeRecorded(sessionsToClose);
-		try {
-			await this.sessionService.revokeAllCredentials(accountId, null);
-		} catch {
-			this.logger.warn("Failed to end the account's sessions during account deletion.");
-		}
-		await this.removeLeftovers(accountId);
+		await this.tryAfterDeletion(
+			() => this.sessionService.revokeAllOtherSessions(accountId, null),
+			"Failed to end the account's sessions during account deletion.",
+		);
+		await this.tryAfterDeletion(
+			() => removeAccountRedisKeys(this.redis, this.configService, accountId),
+			"Failed to remove the account's Redis keys during account deletion.",
+		);
+		await this.tryAfterDeletion(
+			() => this.accountJobs.removeAll(accountId),
+			"Failed to remove some of the account's queued jobs during account deletion.",
+		);
 		return true;
 	}
 
-	private async deleteLocked(
-		manager: EntityManager,
-		accountId: Account['id'],
-		alreadyTried: readonly Pick<BankConnection, 'providerSessionId'>[],
-	) {
-		const tried = new Set(alreadyTried.map(({providerSessionId}) => providerSessionId));
-		const current = await connectionsWithSession(manager.getRepository(BankConnection), accountId);
-		const named = new Set(current.map(({providerSessionId}) => providerSessionId));
+	private async deleteLocked(manager: EntityManager, accountId: Account['id']) {
+		const sessions = await openBankSessions(manager, accountId);
 		await writeAccountTally(manager, accountId, dateInAppTimeZone(this.clock.now()));
 		await manager.delete(Account, {id: accountId});
 		return this.pendingProviderDeletes.record(
 			manager,
 			BANK_CONNECTION_PROVIDERS.ENABLE_BANKING,
 			'session',
-			[...named].flatMap((reference) => (reference && !tried.has(reference) ? [reference] : [])),
+			sessions,
 		);
 	}
 
-	private async removeLeftovers(accountId: Account['id']): Promise<void> {
-		try {
-			await withTimeout(
-				removeAccountRedisKeys(this.redis, this.configService, accountId),
-				AFTER_DELETION_STEP_TIMEOUT_MS,
-			);
-		} catch {
-			this.logger.warn("Failed to remove the account's Redis keys during account deletion.");
-		}
-		try {
-			await withTimeout(this.accountJobs.removeAll(accountId), AFTER_DELETION_STEP_TIMEOUT_MS);
-		} catch {
-			this.logger.warn("Failed to remove some of the account's queued jobs during account deletion.");
-		}
+	private sendFarewellEmail(account: Account): Promise<void> {
+		return this.tryAfterDeletion(
+			() =>
+				this.emailService.send(
+					{
+						to: emailOf(account),
+						subject: ACCOUNT_DELETED_EMAIL_SUBJECT,
+						template: 'account-deleted',
+						context: {},
+					},
+					account.id,
+				),
+			'Failed to enqueue the account-deleted email.',
+		);
 	}
 
-	private async sendFarewellEmail(account: Account): Promise<void> {
+	private async tryAfterDeletion(step: () => Promise<unknown>, warning: string): Promise<void> {
 		try {
-			const queued = this.emailService.send(
-				{
-					to: emailOf(account),
-					subject: ACCOUNT_DELETED_EMAIL_SUBJECT,
-					template: 'account-deleted',
-					context: {},
-				},
-				account.id,
-			);
-			await withTimeout(queued, AFTER_DELETION_STEP_TIMEOUT_MS);
+			await withTimeout(step(), AFTER_DELETION_STEP_TIMEOUT_MS);
 		} catch {
-			this.logger.warn('Failed to enqueue the account-deleted email.');
+			this.logger.warn(warning);
 		}
 	}
 }

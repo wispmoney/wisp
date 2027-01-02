@@ -3,7 +3,7 @@ import type {ReactNode} from 'react';
 import {EmptyText, type EmptyWords} from '@/components/core/empty-text';
 import {HoldRoom} from '@/components/core/hold-room';
 
-import {GridLines} from './plot-frame';
+import {GridLines} from './plot-lines';
 import {type LabelledPoint, PointLabels} from './point-labels';
 import {PLOT_HEIGHT, PLOT_WIDTH, valueScale} from './value-scale';
 

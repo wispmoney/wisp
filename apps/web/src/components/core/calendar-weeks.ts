@@ -2,7 +2,7 @@ import {daysAfter, daysBetween, weekday} from '@/utils/calendar-days';
 
 export type CalendarRows = {late: readonly string[]; high?: readonly string[]};
 
-const DAYS_IN_WEEK = 7;
+export const DAYS_IN_WEEK = 7;
 const LEAST_REM_FOR_AMOUNTS = 2.2;
 
 const mondayOf = (day: string) => daysAfter(day, -weekday(day));

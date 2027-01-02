@@ -1,6 +1,6 @@
 import type {RecurringSeries, RecurringSeriesList, RecurringSeriesLists} from '@wisp/contracts';
 
-import {centsToDecimal, toCents} from '@/utils/money';
+import {centsToDecimal, toCents} from '@/utils/cents';
 
 import {isCounted} from './recurring-format';
 

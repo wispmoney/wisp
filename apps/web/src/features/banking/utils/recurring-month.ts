@@ -1,7 +1,8 @@
 import type {RecurringDuePayment, RecurringSeries, RecurringSeriesLists} from '@wisp/contracts';
 
 import {realText} from '@/utils/account-numbers';
-import {formatMoney, toCents} from '@/utils/money';
+import {toCents} from '@/utils/cents';
+import {formatMoney} from '@/utils/money';
 
 import {formatAmount, formatEstimate, signed} from './recurring-format';
 

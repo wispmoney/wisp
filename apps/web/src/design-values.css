@@ -407,6 +407,10 @@
   --text-fold--line-height: 1.35;
   --text-fold--letter-spacing: -0.015em;
   --text-fold--font-weight: 490;
+  --text-fold-page: 1.075rem;
+  --text-fold-page--line-height: 1.5;
+  --text-fold-page--letter-spacing: var(--text-copy--letter-spacing);
+  --text-fold-page--font-weight: 450;
   --text-effect-heading: 0.8rem;
   --text-effect-heading--line-height: 1.35;
   --text-effect-heading--letter-spacing: -0.03em;
@@ -578,6 +582,7 @@
   --spacing-category-room: calc(var(--spacing-cell-mark) + 7px + 9.4 * var(--text-cell));
   --spacing-account-room: max(4.75rem, 14cqi);
   --spacing-cell-mark: 23px;
+  --spacing-due-mark: clamp(18px, 6.6vw, 30px);
   --spacing-cell-glyph: 14px;
   --spacing-identity-mark: 53px;
   --spacing-identity-mark-wide: 42px;
@@ -716,6 +721,8 @@
   --spacing-compact-side: 12px;
   --spacing-symbol: 64px;
   --spacing-symbol-link: 32px;
+  --spacing-symbol-note: 1.375rem;
+  --spacing-symbol-way: 2.5rem;
   --spacing-message: 24rem;
   --spacing-step-side: 36px;
   --spacing-step-columns: 1056px;

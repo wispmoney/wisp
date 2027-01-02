@@ -31,6 +31,7 @@ export const AMBIGUOUS_NAMES = {
       'property',
       'property-value',
       'fold',
+      'fold-page',
       'target',
     ],
     ...['effect-heading', 'effect-name', 'effect-before', 'effect-after', 'bar', 'bar-count'],

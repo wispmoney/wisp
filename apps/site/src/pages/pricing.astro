@@ -1,44 +1,15 @@
 ---
 import {BANK_GUIDES, SECURITY} from '../addresses';
-import {PlusButton, SignUpButton} from '../components/open-app';
-import PlanCard from '../components/plan-card.astro';
+import Plans from '../components/plans.astro';
 import {ReadMore} from '../components/text-links';
 import Reading from '../layouts/reading.astro';
-import {FREE, PLUS, inEuros} from '../prices';
-
-const {month, year, banksIncluded, furtherBank} = PLUS;
-const statementFiles = new Intl.ListFormat('en-GB').format(FREE.statementFiles);
+import {IN_SHORT} from '../prices';
 ---
 
-<Reading
-  title='Pricing'
-  description='Import statement files for free, or sync your bank with Plus.'
->
-  <p>Import statement files for free, or sync your bank with Plus.</p>
-  <div class='reading-own mt-10 site-plans'>
-    <div>
-      <PlanCard
-        name='Free'
-        price={inEuros(FREE.month)}
-        note='You add statement files from your bank.'
-        includes={[`${statementFiles} files`, 'Accounts, categories, Trends and Upcoming']}
-      >
-        <SignUpButton />
-      </PlanCard>
-      <PlanCard
-        name='Plus'
-        price={inEuros(month)}
-        per='a month'
-        note={`Or ${inEuros(year)} a year.`}
-        includes={[
-          'Everything in Free',
-          'Read-only bank sync, where your bank supports it',
-          `${banksIncluded} banks included. Each further bank is ${inEuros(furtherBank.month)} a month or ${inEuros(furtherBank.year)} a year.`,
-        ]}
-      >
-        <PlusButton />
-      </PlanCard>
-    </div>
+<Reading title='Pricing' description={IN_SHORT}>
+  <p>{IN_SHORT}</p>
+  <div class='reading-own mt-10'>
+    <Plans heading='h2' />
   </div>
   <p class='mt-6'>These are full prices. Nothing is added when you pay.</p>
 

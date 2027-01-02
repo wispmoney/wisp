@@ -15,8 +15,8 @@ import {comparedPeriod, nameUntil, totalColumn} from '@/features/banking/utils/s
 import {comparedPace, flowLinks, newAccountsOf} from '@/features/banking/utils/spending-days';
 import {uncomparedIn} from '@/features/banking/utils/uncompared';
 import {useHeldFailure} from '@/hooks/use-held-failure';
+import {toCents} from '@/utils/cents';
 import {dayLabel, longDayLabel} from '@/utils/day-labels';
-import {toCents} from '@/utils/money';
 
 import {summaryQuery} from '../api/report-reads';
 import {useSettledOnce} from '../hooks/use-settled-once';

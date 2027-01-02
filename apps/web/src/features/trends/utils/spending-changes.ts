@@ -1,7 +1,7 @@
 import type {ComparedSpending, ScopedPeriodSpending, SpendingComparison} from '@wisp/contracts';
 
 import {isNotableAgainst} from '@/features/banking/utils/spending-days';
-import {toCents} from '@/utils/money';
+import {toCents} from '@/utils/cents';
 
 const NOTABLE_OF_ROW = 0.2;
 

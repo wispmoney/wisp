@@ -6,8 +6,9 @@ import {periodDrill} from '@/features/banking/utils/drill-links';
 import {monthsAfter} from '@/features/banking/utils/owner-months';
 import {MONTHS_IN, periodAround} from '@/features/banking/utils/report-period';
 import {type Calendar, shownPeriod} from '@/features/banking/utils/shown-period';
+import {toCents} from '@/utils/cents';
 import {daysAfter} from '@/utils/day-labels';
-import {formatMoney, toCents} from '@/utils/money';
+import {formatMoney} from '@/utils/money';
 
 import {receivesOnly} from './merchant-format';
 

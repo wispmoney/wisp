@@ -2,6 +2,8 @@
 
 `exampleAccount(lastDay)` (`src/example-account/example-account.ts`) builds one invented person's money for the twelve whole calendar months before `lastDay`'s month, plus that month so far. `src/example-account/ledger.ts` holds the data. The API fills an empty Wisp account with it (`apps/api/src/app/modules/example-account/example-account.service.ts`), and the public site can read the same rows. The same day always gives the same rows.
 
+`exampleBills(lastDay)` gives the bills Upcoming shows for the 30 days after it, from the same schedule. The public site's homepage shows them all on a calendar. The API's detection rule stays the one that decides: `apps/api/src/app/modules/example-account/example-account.spec.ts` compares the two.
+
 Everything is invented except the known brands in `BRANDS`. Add no real person, address, city of residence, IBAN or real local shop.
 
 ## What follows the calendar

@@ -203,6 +203,51 @@ test.describe('refreshing banks while the app is used', () => {
     expect(requests).toEqual([removing.connectionId, added.connectionId]);
   });
 
+  test('a bank deleted while another refreshes is passed over, and the remaining bank is asked once the new list arrives', async ({
+    page,
+    bankData,
+  }) => {
+    const remaining = await connect(bankData, 'Example Third Bank', 'Example Joint');
+    await connect(bankData);
+    const refreshing = await connect(bankData, 'Example Second Bank', 'Example Savings');
+    const requests: string[] = [];
+    await page.emulateMedia({reducedMotion: 'reduce'});
+    await bankSync(page, '**/bank-connections/*/refresh', async (route) => {
+      requests.push(refreshedConnection(route));
+      await fulfillJson<BankSyncRun>(route, REFRESH_RESULT);
+    });
+    const refreshUrl = `${API_URL}/bank-connections/${refreshing.connectionId}/refresh`;
+    const releaseRefresh = await holdRequests(page, refreshUrl, {method: 'POST'});
+    let releaseList: (() => void) | undefined;
+    try {
+      await page.goto('/accounts');
+      await expect.poll(() => releaseRefresh.held).toHaveLength(1);
+
+      const accounts = accountsPage(page);
+      const dialog = page.getByRole('alertdialog').filter({hasText: 'Delete everything'});
+      await accounts.account(ACCOUNT).click();
+      await accounts.removeBank(BANK).click();
+      await chooseDeleteEverything(dialog);
+      releaseList = await holdRequests(page, `${API_URL}/bank-connections`, {method: 'GET'});
+      await dialog.getByRole('button', {name: 'Delete everything', exact: true}).click();
+      await expect(toasts(page)).toContainText('Bank connection deleted');
+
+      await accounts.account('Example Savings').click();
+      await accounts.removeBank('Example Second Bank').click();
+      const syncing = dialog.getByRole('status').filter({hasText: 'Bank sync is in progress'});
+      await expect(syncing).toBeVisible();
+      releaseRefresh();
+      await expect(syncing).toBeHidden();
+      await expect(dialog).toBeVisible();
+      releaseList();
+      await expect.poll(() => requests).toContain(remaining.connectionId);
+      expect(requests).toEqual([refreshing.connectionId, remaining.connectionId]);
+    } finally {
+      releaseRefresh();
+      releaseList?.();
+    }
+  });
+
   test('cancels foreground refresh at logout intent and discards its late response body', async ({
     page,
     bankData,
