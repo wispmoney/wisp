@@ -12,8 +12,9 @@ import {
   layoutShifts,
   setTextSize,
 } from '../../utils/layout';
+import {MAIN_CODE, openBeforeCode, openingFrame, takesPlaceOf} from '../../utils/opening';
 import {movedPlaces, recordPlaces} from '../../utils/placed';
-import {recordQueries} from '../../utils/requests';
+import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 import {chosenAddress, startMonthOn} from '../../utils/trends';
 
 test.use({
@@ -262,25 +263,97 @@ test('the line about last month stays for the first 7 days of the owner’s own 
   }
 });
 
-test('without two months before the last one, Home says nothing about how it ended', async ({
+const since = (data: ReturnType<typeof homeOn>, first: string) => ({
+  ...data,
+  accounts: data.accounts.map((account) => ({
+    ...account,
+    transactions: account.transactions!.filter(({bookingDate}) => bookingDate! >= first),
+  })),
+});
+
+async function expectFrameInPlace(page: Page) {
+  const {frame, part} = openingFrame(page);
+  const release = await openBeforeCode(page, '/');
+  try {
+    const section = home(page).section('By category');
+    const expectSamePlaces = await takesPlaceOf({section: part('section')}, {section});
+    release();
+    await expect(frame).toHaveCount(0);
+    await expect(section).toContainText('€');
+    await expectLoaded(page);
+    await expectSamePlaces();
+  } finally {
+    release();
+  }
+  await page.unroute(MAIN_CODE);
+}
+
+test('without two months before the last one, Home says nothing about how it ended, and the frame of the next visit keeps the same empty line', async ({
   page,
   bankData,
 }) => {
-  const data = homeOn(4);
-  data.accounts[0].transactions = data.accounts[0].transactions!.filter(
-    ({bookingDate}) => bookingDate! >= '2026-09-01',
-  );
-  await bankData(data);
+  await page.setViewportSize({width: 390, height: 900});
+  await bankData(since(homeOn(4), '2026-09-01'));
   await page.clock.setFixedTime(noonOn(november(4)));
-  const asked = recordQueries(page, /spending-pace$/, (query) =>
-    String(query).includes('2026-10-01'),
-  ).all;
   await page.goto('/');
   await expect(home(page).delta).toContainText('than usual');
   await expectLoaded(page);
   await expect(home(page).spending.getByText('October').filter({visible: true})).toHaveCount(0);
   await expect(ended(page)).toHaveCount(0);
-  expect(asked).toEqual([]);
+  await expectFrameInPlace(page);
+});
+
+for (const {what, lastOpen, today} of [
+  {what: 'on day 8, after a visit on day 7', lastOpen: november(7), today: november(8)},
+  {what: 'on day 2, after a visit on day 8', lastOpen: november(8), today: '2026-12-02'},
+])
+  test(`${what}, the frame drawn before the app code has the line about last month only if Home has it`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width: 390, height: 900});
+    await bankData(
+      homeBankData({
+        through: '2026-12-02',
+        november: [
+          paid('2026-11-01', '-1200.00', 'Example Housing', 'HOUSING_AND_UTILITIES'),
+          paid('2026-12-01', '-1200.00', 'Example Housing', 'HOUSING_AND_UTILITIES'),
+        ],
+      }),
+    );
+    await page.clock.setFixedTime(noonOn(lastOpen));
+    await page.goto('/');
+    await expect(home(page).figure).toBeVisible();
+    await expectLoaded(page);
+    await page.clock.setFixedTime(noonOn(today));
+    await expectFrameInPlace(page);
+  });
+
+const statement = (days: string[], balance = '900.00') =>
+  statementFile(
+    `${days[0]}.xml`,
+    camt053({
+      opening: balance,
+      closing: balance,
+      entries: days.flatMap((day, index) => [
+        {day, amount: `-4${index}.00`, info: 'Example Market'},
+        {day, amount: `4${index}.00`, info: 'Example Interest'},
+      ]),
+    }),
+  );
+
+test('a day without data in the running month keeps the line about last month', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  await importStatements(page.request, [
+    statement(['2026-08-01', '2026-09-05', '2026-10-05', november(1)]),
+    statement([november(3), november(4)], '700.00'),
+  ]);
+  await page.clock.setFixedTime(noonOn(november(4)));
+  await page.goto('/');
+  await expect(home(page).delta).toContainText('2 Nov');
+  await expect(ended(page)).toHaveText(/^October ended .+ usual$/);
 });
 
 const PACE = '**/bank-transactions/spending-pace?**';
@@ -291,7 +364,7 @@ async function openSlowly(page: Page, url: string) {
   try {
     await page.goto(url);
     await expect.poll(() => release.held.length).toBeGreaterThan(0);
-    await expect(home(page).balance).toContainText('€24,3');
+    await expect(home(page).balance).toContainText('€');
     await expect(page.locator('main :is([data-bones], [data-opener-part])').nth(1)).toBeVisible();
   } finally {
     release();
@@ -326,28 +399,18 @@ test('after an account with too little history, the line about last month comes 
   expect(await openSlowly(page, main)).toEqual([]);
 });
 
-test('an account too new for the line about last month gets it the month after, in room kept for it', async ({
+test('older history imported after a visit without the line about last month brings it into room kept for it', async ({
   page,
-  bankData,
+  freshAccount: _account,
 }) => {
   await page.setViewportSize({width: 390, height: 900});
-  const data = homeBankData({
-    through: '2026-12-04',
-    november: [
-      paid('2026-11-01', '-1200.00', 'Example Housing', 'HOUSING_AND_UTILITIES'),
-      paid('2026-12-01', '-1200.00', 'Example Housing', 'HOUSING_AND_UTILITIES'),
-    ],
-  });
-  data.accounts[0].transactions = data.accounts[0].transactions!.filter(
-    ({bookingDate}) => bookingDate! >= '2026-09-01',
-  );
-  await bankData(data);
+  await importStatements(page.request, [statement(['2026-09-01', '2026-10-05', november(4)])]);
   await page.clock.setFixedTime(noonOn(november(4)));
   await page.goto('/');
   await expect(home(page).delta).toContainText('usual');
   await expectLoaded(page);
   await expect(ended(page)).toHaveCount(0);
-  await page.clock.setFixedTime(noonOn('2026-12-04'));
+  await importStatements(page.request, [statement(['2026-07-01', '2026-08-31'])]);
   expect(await openSlowly(page, '/')).toEqual([]);
 });
 

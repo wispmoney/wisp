@@ -1,5 +1,6 @@
 import type {ScopedSpendingPace} from '@wisp/contracts';
 import {ChevronRight} from 'lucide-react';
+import type {ReactNode} from 'react';
 
 import {TextLink} from '@/components/core/button';
 import {HoldRoom} from '@/components/core/hold-room';
@@ -17,6 +18,31 @@ import {useEndedMonth} from '../api/use-home-reads';
 import {endedWords} from '../utils/last-month';
 
 const LONG_CENTS = 999_999;
+
+export const LastMonthRoom = ({
+  name,
+  currency,
+  children,
+}: {
+  name: string;
+  currency: string;
+  children?: ReactNode;
+}) => (
+  <div className='pt-1.5'>
+    <div className='@container flex min-h-day-line items-center font-text [--figure-beside:--spacing(5)]'>
+      <HoldRoom
+        room={[
+          <span key='longest' className='flex gap-link-gap text-link'>
+            {name} ended {centsMoney(LONG_CENTS, currency)} less than usual
+            <span className='size-4 shrink-0' />
+          </span>,
+        ]}
+      >
+        {children}
+      </HoldRoom>
+    </div>
+  </div>
+);
 
 export function LastMonthLine({
   month,
@@ -64,19 +90,8 @@ export function LastMonthLine({
     return <WordBone className='w-64 text-link' />;
   };
   return (
-    <div className='pt-1.5'>
-      <div className='@container flex min-h-day-line items-center font-text [--figure-beside:--spacing(5)]'>
-        <HoldRoom
-          room={[
-            <span key='longest' className='flex gap-link-gap text-link'>
-              {nameWithoutYear(month)} ended {centsMoney(LONG_CENTS, currency)} less than usual
-              <span className='size-4 shrink-0' />
-            </span>,
-          ]}
-        >
-          {content()}
-        </HoldRoom>
-      </div>
-    </div>
+    <LastMonthRoom name={nameWithoutYear(month)} currency={currency}>
+      {content()}
+    </LastMonthRoom>
   );
 }

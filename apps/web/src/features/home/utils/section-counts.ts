@@ -15,7 +15,7 @@ const FIRST = {
   chosenNotesRoom: 0,
   deltaRoom: 0,
   chosenDeltaRoom: 0,
-  noLastMonthIn: 0,
+  monthStartDay: 1,
   lastMonthRoom: 0,
   balanceRoom: 0,
   balanceDay: 1,

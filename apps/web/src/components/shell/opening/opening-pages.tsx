@@ -32,6 +32,7 @@ import {SETUP_TITLE, SKIP_SETUP} from '@/features/add-data/utils/first-setup-cop
 import {ReadingHead} from '@/features/banking/components/reading-head';
 import {RANGE_TABS} from '@/features/banking/utils/balance-range';
 import {balancesLineRoom, reportLineRoom} from '@/features/banking/utils/line-room';
+import {LastMonthRoom} from '@/features/home/components/last-month-line';
 import {SETTINGS_SECTIONS} from '@/features/settings/sections';
 import {
   BESIDE_SECTION,
@@ -130,7 +131,9 @@ const home: OpeningPage = {
               <ChartBones />
               <DayLineBones title='Day by day' />
               <StatBones />
-              <div data-room='lastMonthRoom' />
+              <div data-room='lastMonthRoom' data-first-days>
+                <LastMonthRoom name='September' currency='EUR' />
+              </div>
             </div>
             <div data-sized data-part='section' className='wide:hidden'>
               <Section words='By category' rows={3} hasBar />

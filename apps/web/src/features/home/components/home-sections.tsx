@@ -37,7 +37,7 @@ import type {HomePeriod} from '../hooks/use-home-period';
 import {countedDays, periodDays} from '../utils/counted-days';
 import {dueRows, dueSoon} from '../utils/due-soon';
 import type {HomeSearch} from '../utils/home-search';
-import {canCompareMonthBefore, monthJustEnded} from '../utils/last-month';
+import {monthJustEnded} from '../utils/last-month';
 import {sectionColumns} from '../utils/section-columns';
 import {
   STANDS_OUT_ROWS,
@@ -239,20 +239,13 @@ export function HomeSections({
   const isRead = connections !== undefined;
   const lastMonth = monthJustEnded(calendar);
   const isRunningMonth = period.interval === 'month' && period.start === lastMonth?.running.start;
-  const hasLastMonth =
-    pace && isRunningMonth ? canCompareMonthBefore(pace, period, calendar) : undefined;
-  const runningMonth = Number(lastMonth?.running.start.replace(/-/g, ''));
-  const mayHaveLastMonth = accounts !== undefined || counts.noLastMonthIn !== runningMonth;
-  const [couldHaveLastMonth] = useState(mayHaveLastMonth);
-  const keepsLastMonth = couldHaveLastMonth || mayHaveLastMonth || hasLastMonth;
   useEffect(() => {
     if (hasData && hasNotes !== undefined && !isAsked)
       rememberSectionCounts({hasNotes: Number(hasNotes)});
   }, [hasData, hasNotes, isAsked]);
   useEffect(() => {
-    if (hasLastMonth !== undefined && accounts === undefined)
-      rememberSectionCounts({noLastMonthIn: hasLastMonth ? 0 : runningMonth});
-  }, [hasLastMonth, accounts, runningMonth]);
+    rememberSectionCounts({monthStartDay: startDay});
+  }, [startDay]);
   useEffect(() => {
     if (!isRead || !hasData) return;
     if (categoryCount !== undefined) rememberSectionCounts({[view.categories]: categoryCount});
@@ -464,12 +457,11 @@ export function HomeSections({
               isRoomKnown={isRoomKnown}
               recalculating={recalculating}
               lastMonth={
-                lastMonth &&
-                keepsLastMonth && (
+                lastMonth && (
                   <LastMonthLine
                     {...{pace, accounts, today}}
                     month={lastMonth.ended}
-                    isShown={isRunningMonth && hasLastMonth !== false}
+                    isShown={isRunningMonth}
                     currency={fallbackCurrency}
                   />
                 )

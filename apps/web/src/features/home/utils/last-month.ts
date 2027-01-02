@@ -1,7 +1,6 @@
-import {MIN_USUAL_PERIODS, type ScopedSpendingPace} from '@wisp/contracts';
+import type {ScopedSpendingPace} from '@wisp/contracts';
 
 import {differenceWords} from '@/features/banking/utils/difference-words';
-import {daysIn} from '@/features/banking/utils/report-period';
 import {
   type Calendar,
   type ShownPeriod,
@@ -10,25 +9,14 @@ import {
   shownPeriod,
 } from '@/features/banking/utils/shown-period';
 import {hasEndedWhole, spendingDays} from '@/features/banking/utils/spending-days';
+import {isInFirstDays} from '@/utils/first-days';
 import {areAmountsHidden} from '@/utils/hidden-amounts';
 
-const FIRST_DAYS = 7;
-
 export function monthJustEnded(calendar: Calendar) {
+  if (!isInFirstDays(calendar.today, calendar.startDay)) return undefined;
   const running = shownPeriod({}, calendar);
-  return daysIn({from: running.start, to: calendar.today}) <= FIRST_DAYS
-    ? {running, ended: besidePeriod(running, -1, calendar)}
-    : undefined;
+  return {running, ended: besidePeriod(running, -1, calendar)};
 }
-
-export const canCompareMonthBefore = (
-  {usual}: ScopedSpendingPace,
-  period: ShownPeriod,
-  calendar: Calendar,
-) =>
-  usual !== null &&
-  usual.periods.length > MIN_USUAL_PERIODS &&
-  usual.periods.includes(besidePeriod(period, -1, calendar).start);
 
 export function endedWords(month: ShownPeriod, pace: ScopedSpendingPace, today: string) {
   const {counted} = spendingDays(pace, {against: 'usual', today});

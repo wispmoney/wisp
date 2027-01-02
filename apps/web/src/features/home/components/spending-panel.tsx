@@ -168,7 +168,7 @@ export function SpendingPanel({
               />
               <RememberedRoom
                 as='lastMonthRoom'
-                isRemembered={isRemembered && search.accounts === undefined}
+                isRemembered={isRemembered && lastMonth !== undefined}
               >
                 {lastMonth}
               </RememberedRoom>
