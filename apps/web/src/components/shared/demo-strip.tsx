@@ -2,13 +2,13 @@ import {Button, InlineLink} from '@/components/core/button';
 import {tellsDemoStripHeight} from '@/components/core/demo-strip-height';
 import {DEMO_LEAVE, DEMO_SIGN_UP, DemoStripLook} from '@/components/core/demo-strip-look';
 import {useIsDemo} from '@/hooks/use-current-account';
-import {useIsShort} from '@/hooks/use-is-short';
 import {useLeaveDemo} from '@/hooks/use-leave-demo';
+import {useNavInPage} from '@/hooks/use-nav-in-page';
 import {demoSource} from '@/utils/demo-source';
 
 export function DemoStrip({place}: {place: 'window' | 'page'}) {
   const isDemo = useIsDemo();
-  const isInPage = useIsShort();
+  const isInPage = useNavInPage();
   const {leaveDemo, isLeaving, hasFailed} = useLeaveDemo();
   if (!isDemo || isInPage !== (place === 'page')) return null;
   return (

@@ -172,17 +172,28 @@ for (const {width, theme} of [
   });
 }
 
-for (const width of [390, 1200])
-  test(`in a window ${width}px wide and under 300px high, the strip scrolls away with the page`, async ({
+for (const {width, stays, what} of [
+  {width: 390, stays: false, what: 'scrolls away with'},
+  {width: 1200, stays: true, what: 'stays above'},
+])
+  test(`in a window ${width}px wide and under 300px high, the strip comes first and ${what} the navigation`, async ({
     page,
   }) => {
     await page.setViewportSize({width, height: 280});
     await startDemo(page);
-    for (const path of ['/transactions', '/add-data']) {
+    for (const [path, next] of [
+      ['/transactions', page.getByRole('navigation', {name: 'Primary'})],
+      ['/settings/preferences', page.getByText('Preferences').first()],
+      ['/add-data', page.getByRole('button', {name: 'Home'})],
+    ] as const) {
       await page.goto(path);
+      await expect(next).toBeVisible();
       await expectLoaded(page);
-      await expect(demoStrip(page)).toBeInViewport();
+      const strip = await boxOf(demoStrip(page));
+      expect(strip, path).toMatchObject({x: 0, y: 0, width});
+      expect((await boxOf(next)).y, path).toBeGreaterThanOrEqual(strip.height);
       await wheelPage(pageScroller(page), 300);
-      await expect(demoStrip(page)).not.toBeInViewport();
+      const {y} = await boxOf(demoStrip(page));
+      expect(y > -strip.height, path).toBe(stays);
     }
   });

@@ -1033,9 +1033,7 @@
     }
   }
   :root:has([data-demo-strip='window']) {
-    @variant not-short {
-      --spacing-demo-strip: var(--spacing-demo-line);
-    }
+    --spacing-demo-strip: var(--spacing-demo-line);
   }
   :root[data-dockless] {
     @media (width < 1000px) {
