@@ -6,6 +6,7 @@ Rules for `src/app/modules/closed-tasks/`: the tasks an owner closed, kept with 
 - The state is a fixed set of values per kind (`closedTaskSchema` in `packages/contracts`), never free text, a name or an amount. A new kind says there which facts bring it back.
 - Closing a task again replaces its state and time, so a task that came back stays closed from then on.
 - The import reminder is not a kind: `accounts.importReminderStep` already holds it, also for the question after an import.
+- Nor is the note about the main currency, which isn't a task: `accounts.currencyNoteClosedFor` holds it (`docs/reporting-currency.md`).
 
 ## Storage
 

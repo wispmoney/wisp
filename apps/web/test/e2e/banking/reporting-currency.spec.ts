@@ -3,8 +3,6 @@ import {
   REPORTING_CURRENCIES,
   type ReportingCurrency,
   type ReportingCurrencyUpdateRequest,
-  type TestBankDataRequest,
-  type TestBankDataResponse,
 } from '@wisp/contracts';
 import {addDays, format, subMonths} from 'date-fns';
 
@@ -28,9 +26,7 @@ import {
   rateLimited,
   transformBankConnections,
 } from '../../utils/api-mocks';
-import {chooseDeleteEverything} from '../../utils/bank-connections';
 import {nextFrames, reopenTab, watchConnections} from '../../utils/bank-refresh';
-import {expectHomeOpensInPlace} from '../../utils/grey-rows';
 import {
   allOf,
   boxOf,
@@ -38,10 +34,14 @@ import {
   expectNoHorizontalOverflow,
   isInScroller,
   layoutShifts,
-  setTextSize,
   visibleText,
 } from '../../utils/layout';
-import {chooseCurrencyElsewhere} from '../../utils/reporting-currency';
+import {
+  type BankData,
+  CURRENCY_QUESTION,
+  accountIn,
+  connectIn,
+} from '../../utils/reporting-currency';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const currencyList = (page: Page) => page.getByRole('dialog', {name: 'Main currency'});
@@ -50,29 +50,6 @@ const mainCurrency = (page: Page) =>
 const currencyPicker = (setup: Locator) => setup.getByRole('button', {name: /^Main currency /});
 const searchCurrencies = (list: Locator) =>
   list.getByRole('combobox', {name: 'Search by code or name'});
-
-const QUESTION = 'Which currency should totals use?';
-
-type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
-
-const todayInAmsterdam = () =>
-  new Date().toLocaleDateString('sv-SE', {timeZone: 'Europe/Amsterdam'});
-
-function accountIn(currency: string, spends = 1) {
-  return {
-    name: `Example ${currency} account`,
-    currency,
-    transactions: Array.from({length: spends}, () => ({
-      amount: '-12.99',
-      bookingDate: todayInAmsterdam(),
-      currency,
-      description: 'Example Shop',
-    })),
-  };
-}
-
-const connectIn = (bankData: BankData, bankName: string, currency: string, spends = 1) =>
-  bankData({bankName, accounts: [accountIn(currency, spends)]});
 
 function monthlyStatement({
   iban,
@@ -147,7 +124,7 @@ test.describe('choosing the main currency', () => {
     const askOnAccounts = async (page: Page, bankData: BankData) => {
       await bankData({bankName: 'Example Bank', accounts: [accountIn('EUR'), accountIn('GBP', 3)]});
       await page.goto('/accounts');
-      const setup = page.getByRole('region', {name: QUESTION});
+      const setup = page.getByRole('region', {name: CURRENCY_QUESTION});
       return {
         setup,
         picker: currencyPicker(setup),
@@ -373,7 +350,7 @@ test.describe('choosing the main currency', () => {
       accounts: [accountIn('EUR'), accountIn('GBP', 3)],
     };
     const useGbp = (page: Page) =>
-      page.getByRole('region', {name: QUESTION}).getByRole('button', {name: 'Use GBP'});
+      page.getByRole('region', {name: CURRENCY_QUESTION}).getByRole('button', {name: 'Use GBP'});
 
     for (const {how, press} of [
       {how: 'Enter', press: (save: Locator) => save.press('Enter')},
@@ -448,7 +425,7 @@ test.describe('choosing the main currency', () => {
     await bankData({bankName: 'Example Bank', accounts: [accountIn('EUR'), accountIn('GBP', 3)]});
     const standsOut = await holdRequests(page, '**/bank-transactions/stands-out?**');
     await page.goto('/');
-    const setup = page.getByRole('region', {name: QUESTION});
+    const setup = page.getByRole('region', {name: CURRENCY_QUESTION});
     await expect(setup).toBeVisible();
     const reads = await holdRequests(page, '**/recurring-series**');
     try {
@@ -474,40 +451,6 @@ test.describe('choosing the main currency', () => {
     }
   });
 
-  test('a second currency beside a chosen one brings one line about totals on Home and Accounts, which stays closed until that currency changes', async ({
-    page,
-    bankData,
-  }) => {
-    await connectIn(bankData, 'Example Bank', 'EUR');
-    expect((await chooseCurrencyElsewhere(page, 'EUR')).status()).toBe(200);
-    await connectIn(bankData, 'Example Second Bank', 'GBP');
-    const note = page.getByRole('region', {name: 'Main currency'});
-    const others = page.getByRole('heading', {level: 1, name: 'Transactions'});
-    await page.goto('/accounts');
-    await expect(note).toHaveText('Totals are in EUR. You can change this in Settings.');
-    await expect(page.getByText(QUESTION)).toHaveCount(0);
-    await page.goto('/');
-    await expect(note).toHaveText('Totals are in EUR. You can change this in Settings.');
-    await note.getByRole('link', {name: 'Settings'}).click();
-    await expect(mainCurrency(page)).toBeFocused();
-    await expect(mainCurrency(page)).toBeInViewport();
-    await page.goBack();
-    await note.getByRole('button', {name: 'Close'}).click();
-    await expect(note).toHaveCount(0);
-
-    await page.goto('/transactions');
-    await expect(others).toBeVisible();
-    await expect(note).toHaveCount(0);
-    await page.goto('/accounts');
-    await expect(accountsPage(page).account('Example GBP account')).toBeVisible();
-    await expect(note).toHaveCount(0);
-
-    expect((await chooseCurrencyElsewhere(page, 'GBP')).status()).toBe(200);
-    await bankData({accounts: [{name: 'Example Later Account', balance: '1.00'}]});
-    await page.goto('/accounts');
-    await expect(note).toHaveText('Totals are in GBP. You can change this in Settings.');
-  });
-
   test('asks again once Wisp can no longer convert into the chosen currency, suggesting another', async ({
     page,
     bankData,
@@ -523,6 +466,7 @@ test.describe('choosing the main currency', () => {
       connectedCurrencies: ['EUR'],
       options: [...REPORTING_CURRENCIES],
       recalculating: false,
+      noteClosedFor: null,
     };
     await outsideService(page, `${API_URL}/reporting-currency`, async (route) => {
       if (route.request().method() === 'PUT') {
@@ -541,7 +485,7 @@ test.describe('choosing the main currency', () => {
     });
     await page.goto('/accounts');
 
-    const setup = page.getByRole('region', {name: QUESTION});
+    const setup = page.getByRole('region', {name: CURRENCY_QUESTION});
     await expect(setup).toContainText(
       "Can't convert amounts into BGN, because it has no current exchange rates.",
     );
@@ -562,43 +506,6 @@ test.describe('choosing the main currency', () => {
     expect(saved).toEqual(['EUR']);
   });
 
-  test('the line about totals goes once the bank in the other currency is removed, and Home keeps the columns its grey rows had', async ({
-    page,
-    bankData,
-  }) => {
-    await setTextSize(page, '150%');
-    await page.setViewportSize({width: 1000, height: 900});
-    await connectIn(bankData, 'Example Second Bank', 'GBP');
-    const [today, account] = [todayInAmsterdam(), accountIn('CHF')];
-    await bankData({
-      bankName: 'Example Bank',
-      syncedAt: new Date().toISOString(),
-      accounts: [
-        {
-          ...account,
-          transactionsFetchedThrough: today,
-          transactions: account.transactions.map((one) => ({...one, bookingDate: today})),
-        },
-      ],
-    });
-    await page.goto('/accounts');
-    const note = page.getByRole('region', {name: 'Main currency'});
-    await expect(note).toBeVisible();
-
-    const accounts = accountsPage(page);
-    await accounts.account('Example GBP account').click();
-    await accounts.removeBank('Example Second Bank').click();
-    const dialog = page.getByRole('alertdialog').filter({hasText: 'Delete everything'});
-    await chooseDeleteEverything(dialog);
-    await dialog.getByRole('button', {name: 'Delete everything', exact: true}).click();
-
-    await expect(page).toHaveURL(/\/accounts$/);
-    await expect(accounts.account('Example GBP account')).toHaveCount(0);
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(note).toHaveCount(0);
-    await expectHomeOpensInPlace(page);
-  });
-
   for (const width of [390, 320]) {
     test(`the question fits a ${width}px phone with many account currencies`, async ({
       page,
@@ -612,7 +519,7 @@ test.describe('choosing the main currency', () => {
       });
       await page.goto('/accounts');
 
-      const setup = page.getByRole('region', {name: QUESTION});
+      const setup = page.getByRole('region', {name: CURRENCY_QUESTION});
       await expect(currencyPicker(setup)).toHaveText('CZK · Czech Koruna');
       await expectNoHorizontalOverflow(page);
       for (const button of await allOf(setup.getByRole('button'))) {
@@ -641,19 +548,19 @@ test.describe('choosing the main currency', () => {
     expect(response.status()).toBe(201);
     await page.goto('/');
 
-    await expect(page.getByRole('region', {name: QUESTION})).toContainText('EUR and GBP');
+    await expect(page.getByRole('region', {name: CURRENCY_QUESTION})).toContainText('EUR and GBP');
     await expect(home(page).spending).toHaveCount(0);
     await expect(home(page).latest).toHaveCount(0);
     const main = page.getByRole('main');
     const tops: number[] = [];
-    const top = async () => (await boxOf(page.getByRole('region', {name: QUESTION}))).y;
+    const top = async () => (await boxOf(page.getByRole('region', {name: CURRENCY_QUESTION}))).y;
     for (const [path, name] of [
       ['/', 'Home'],
       ['/trends', 'Trends'],
       ['/upcoming', 'Upcoming'],
     ]) {
       await page.goto(path);
-      await expect(page.getByRole('region', {name: QUESTION})).toBeVisible();
+      await expect(page.getByRole('region', {name: CURRENCY_QUESTION})).toBeVisible();
       tops.push(await top());
       await expect(main.getByRole('heading', {level: 1, name})).toBeVisible();
       await expect(main.locator('[data-outline]')).toHaveCount(0);
@@ -663,7 +570,7 @@ test.describe('choosing the main currency', () => {
       await expect(main.getByRole('tab').or(main.getByRole('radio'))).toHaveCount(0);
     }
     await page.goto('/accounts');
-    await expect(page.getByRole('region', {name: QUESTION})).toBeVisible();
+    await expect(page.getByRole('region', {name: CURRENCY_QUESTION})).toBeVisible();
     tops.push(await top());
     expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(1.5);
     await expect(main.getByRole('button', {name: /NL91|GB29|Example/}).first()).toBeVisible();

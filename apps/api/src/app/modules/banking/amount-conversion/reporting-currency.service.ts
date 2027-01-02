@@ -64,6 +64,7 @@ export class ReportingCurrencyService {
 				),
 			],
 			recalculating: account.baseCurrencyRevision !== account.baseAmountsRevision,
+			noteClosedFor: account.currencyNoteClosedFor,
 		};
 	}
 
@@ -74,6 +75,7 @@ export class ReportingCurrencyService {
 				.getRepository(Account)
 				.findOneOrFail({where: {id: ownerId}, lock: {mode: 'pessimistic_write'}});
 			if (!SUPPORTED.has(currency)) throw reportingCurrencyError(400, 'currency_unsupported');
+			await manager.getRepository(Account).update({id: ownerId}, {currencyNoteClosedFor: currency});
 			if (currency === account.baseCurrency) {
 				await manager.getRepository(Account).update({id: ownerId}, {baseCurrencyState: 'CONFIRMED'});
 				return null;
@@ -81,6 +83,13 @@ export class ReportingCurrencyService {
 			return changeBaseCurrency(manager, ownerId, currency, 'CONFIRMED');
 		});
 		if (revision !== null) await this.enqueueConversion(ownerId, revision);
+		return this.get(ownerId);
+	}
+
+	async closeNote(ownerId: Account['id'], currency: string): Promise<ReportingCurrency> {
+		await this.dataSource
+			.getRepository(Account)
+			.update({id: ownerId, baseCurrency: currency}, {currencyNoteClosedFor: currency});
 		return this.get(ownerId);
 	}
 

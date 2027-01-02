@@ -43,6 +43,7 @@ export const DEMO_CHANGES: ReadonlySet<string> = new Set([
 	'PATCH /recurring-series/:key/continuation',
 	'PATCH /recurring-series/:key/hidden',
 	'PUT /reporting-currency',
+	'PUT /reporting-currency/closed-note',
 	'POST /tags',
 	'PATCH /tags/:id',
 	'DELETE /tags/:id',

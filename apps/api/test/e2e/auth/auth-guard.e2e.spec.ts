@@ -154,6 +154,7 @@ const VERIFIED_SESSION_ONLY_ROUTES: GuardedRoute[] = [
 	['get', '/notifications'],
 	['get', '/reporting-currency'],
 	['put', '/reporting-currency'],
+	['put', '/reporting-currency/closed-note'],
 	['patch', '/notifications/preferences'],
 	['put', '/notifications/subscriptions'],
 	['delete', '/notifications/subscriptions'],

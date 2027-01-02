@@ -48,6 +48,9 @@ export class Account {
 	@Column({type: 'integer', default: 0})
 	baseAmountsRevision: number;
 
+	@Column({type: 'varchar', length: 3, nullable: true})
+	currencyNoteClosedFor: string | null;
+
 	@Column({type: 'varchar', length: 64, default: APP_TIME_ZONE})
 	timeZone: string;
 

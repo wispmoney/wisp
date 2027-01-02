@@ -351,6 +351,7 @@ export const SETTLED_REPORTING_CURRENCY: ReportingCurrency = {
   connectedCurrencies: ['EUR'],
   options: ['EUR', ...REPORTING_CURRENCIES.filter((code) => code !== 'EUR')],
   recalculating: false,
+  noteClosedFor: null,
 };
 
 export async function mockEmptyHome(page: Page) {
