@@ -1,11 +1,12 @@
 import {amountsHaveRoom, calendarWeeks, weekHeight} from '@/components/core/calendar-weeks';
 import {WIDEST_STAND_IN, lineFit} from '@/components/core/line-fit';
 import {daysAfter} from '@/utils/calendar-days';
+import {hadDemo} from '@/utils/had-demo';
 import {IN_SETUP, LOW_WEEKS, readKnownSizes} from '@/utils/known-sizes';
 import {hasRowCounts} from '@/utils/remembered-counts';
 import {TITLE_FONT, hasFont, startFont} from '@/utils/start-font';
 import {readStorage} from '@/utils/storage';
-import {DEMO_KEY, SAVED_DATA_KEY} from '@/utils/storage-keys';
+import {SAVED_DATA_KEY} from '@/utils/storage-keys';
 import {textSizeNow} from '@/utils/text-size';
 
 import {type OpeningKind, isGuess, isOutside, openingKind} from './opening-kind';
@@ -200,8 +201,7 @@ function draw(
   watch.observe(root, {childList: true, subtree: true});
   addEventListener('error', endWithoutCode, true);
 
-  const isInDemo =
-    readStorage('local', SAVED_DATA_KEY) !== null && readStorage('local', DEMO_KEY) !== null;
+  const isInDemo = readStorage('local', SAVED_DATA_KEY) !== null && hadDemo();
   if (!isInDemo) frame.querySelectorAll('[data-demo-strip]').forEach((strip) => strip.remove());
 
   try {

@@ -99,10 +99,10 @@ function signOutOfDemo({expired}: {expired: boolean}) {
   else void router.navigate({to: '/login', search: demoSource()});
 }
 
-export function leaveForDemo(source: SourceTagSearch) {
+export function leaveForDemo(started: SourceTagSearch | null) {
   forgetTabVisit();
   changeAccount(null);
-  rememberDemo(source);
+  if (started) rememberDemo(started);
   announceAccountChange(null);
 }
 

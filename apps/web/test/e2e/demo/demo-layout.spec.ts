@@ -1,29 +1,40 @@
 import type {Page} from '@playwright/test';
 import {DEMO_ERROR_COPY} from '@wisp/contracts';
 
-import {addDataPage, expect, test} from '../../fixtures';
+import {addDataPage, expect, test, transactionDetails, transactionRow} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {demoLine, signUpFree, startButton, startDemo} from '../../utils/demo';
+import {demoStrip, startButton, startDemo} from '../../utils/demo';
 import {focusedOutlineFaults} from '../../utils/focus';
 import {
   atLargeText,
   atUsualText,
+  boxOf,
   expectLoaded,
   expectNoHorizontalOverflow,
+  expectTextInside,
   expectTheme,
+  pageScroller,
   pressableHeight,
   storeTheme,
+  wheelPage,
 } from '../../utils/layout';
 import {offlineStatus} from '../../utils/saved-data';
 
 const {title} = DEMO_ERROR_COPY.needs_real_account;
 
 async function expectWhole(page: Page, where: string) {
-  const link = signUpFree(page).first();
-  const reach = page.viewportSize()!.width < 1000 ? 43 : 28;
-  await link.focus();
-  expect(await focusedOutlineFaults(page), where).toEqual([]);
-  expect(await pressableHeight(link), where).toBeGreaterThanOrEqual(reach);
+  const strip = demoStrip(page);
+  const {width} = page.viewportSize()!;
+  expect(await boxOf(strip), where).toMatchObject({x: 0, y: 0, width});
+  await expectTextInside(strip);
+  for (const action of [
+    strip.getByRole('link', {name: 'Sign up free'}),
+    strip.getByRole('button', {name: 'Leave demo'}),
+  ]) {
+    await action.focus();
+    expect(await focusedOutlineFaults(page), where).toEqual([]);
+    expect(await pressableHeight(action), where).toBeGreaterThanOrEqual(width < 1000 ? 43 : 28);
+  }
 }
 
 const IN_DEMO: [string, (page: Page) => Promise<void>][] = [
@@ -60,7 +71,7 @@ for (const {width, theme} of [
       const checkLine = (where: string) =>
         atLargeText(page, async () => {
           await expectWhole(page, `${where} with 150% text`);
-          const size = await demoLine(page).evaluate((line) =>
+          const size = await demoStrip(page).evaluate((line) =>
             parseFloat(getComputedStyle(line).fontSize),
           );
           expect(size, where).toBeGreaterThanOrEqual(width < 1000 ? 12.8 : 19.2);
@@ -78,7 +89,7 @@ for (const {width, theme} of [
         await page.goto(path);
         await showing(page);
         await expectLoaded(page);
-        await expect(demoLine(page)).toBeVisible();
+        await expect(demoStrip(page)).toBeVisible();
         await expectWhole(page, path);
         await check();
         await checkLine(path);
@@ -99,6 +110,37 @@ for (const {width, theme} of [
       await check();
     });
 
+    test('the strip stays above the bar, the title and Back while the page scrolls, in both themes, and a tall sheet ends under it', async ({
+      page,
+    }) => {
+      await startDemo(page);
+      for (const shown of ['light', 'dark'] as const) {
+        await page.evaluate((to) => localStorage.setItem('vite-ui-theme', to), shown);
+        for (const path of ['/transactions', '/add-data']) {
+          await page.goto(path);
+          await expectTheme(page, shown);
+          await expectLoaded(page);
+          const strip = await boxOf(demoStrip(page));
+          expect(strip).toMatchObject({x: 0, y: 0, width, height: width < 1000 ? 44 : 36});
+          const below =
+            path === '/add-data'
+              ? page.getByRole('button', {name: 'Home'})
+              : width < 1000
+                ? page.getByRole('heading', {name: 'Transactions', level: 1})
+                : page.getByRole('banner');
+          expect((await boxOf(below)).y).toBeGreaterThanOrEqual(strip.height);
+          await expectAccessible(page);
+          await wheelPage(pageScroller(page), 300);
+          expect(await boxOf(demoStrip(page))).toEqual(strip);
+        }
+        await page.goto('/transactions');
+        await transactionRow(page, 'QR Payment 8841').open.click();
+        await transactionDetails(page).category.click();
+        const sheet = await boxOf(page.getByRole('dialog'));
+        expect(sheet.y).toBeGreaterThanOrEqual((await boxOf(demoStrip(page))).height);
+      }
+    });
+
     test('the question to someone logged in fits, also with 150% text', async ({
       page,
       freshAccount: _account,
@@ -112,3 +154,18 @@ for (const {width, theme} of [
     });
   });
 }
+
+for (const width of [390, 1200])
+  test(`in a window ${width}px wide and under 300px high, the strip scrolls away with the page`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 280});
+    await startDemo(page);
+    for (const path of ['/transactions', '/add-data']) {
+      await page.goto(path);
+      await expectLoaded(page);
+      await expect(demoStrip(page)).toBeInViewport();
+      await wheelPage(pageScroller(page), 300);
+      await expect(demoStrip(page)).not.toBeInViewport();
+    }
+  });

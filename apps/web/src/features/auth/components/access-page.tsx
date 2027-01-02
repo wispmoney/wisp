@@ -67,9 +67,17 @@ export function AccessPage({hasRibbon = false, onBack, onHelp, ...page}: AccessP
   );
 }
 
-export const Address = ({children, ...data}: {children: string; 'data-testid'?: string}) => (
+export const Address = ({
+  children,
+  end,
+  ...data
+}: {
+  children: string;
+  end?: string;
+  'data-testid'?: string;
+}) => (
   <strong className='font-medium text-ink' {...data}>
-    <EmailAddress>{children}</EmailAddress>
+    <EmailAddress end={end}>{children}</EmailAddress>
   </strong>
 );
 

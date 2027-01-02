@@ -1,4 +1,4 @@
-import type {Locator} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import {DEMO_ERROR_MESSAGES} from '@wisp/contracts';
 
 import {
@@ -13,12 +13,11 @@ import {
   transactionRow,
   verifyEmailForm,
 } from '../../fixtures';
-import {expectSaidOnce} from '../../utils/access-pages';
-import {errorReply} from '../../utils/api-mocks';
+import {expectSaidOnce, failureAtButton} from '../../utils/access-pages';
+import {errorReply, holdRequests, loseReplies} from '../../utils/api-mocks';
 import {
   deleteDemo,
-  demoLine,
-  endedPage,
+  demoStrip,
   followLinkElsewhere,
   offer,
   pressTryTheDemo,
@@ -29,8 +28,16 @@ import {
 import {EmailUtils} from '../../utils/email-utils';
 import {focusedOutlineFaults} from '../../utils/focus';
 import {tabTo} from '../../utils/keyboard';
-import {SAVED_DATA_KEY, offlineStatus, outdatedStatus, readSavedData} from '../../utils/saved-data';
+import {
+  SAVED_DATA_KEY,
+  offlineStatus,
+  outdatedStatus,
+  readSavedData,
+  serverSessionStatus,
+  waitForSavedData,
+} from '../../utils/saved-data';
 import {sent} from '../../utils/sent-requests';
+import {toasts} from '../../utils/toasts';
 
 test.use({timezoneId: 'UTC'});
 test.setTimeout(30_000);
@@ -42,6 +49,8 @@ const START_FAILED = "Couldn't start the demo. Try again.";
 const DELETE_FAILED = "Couldn't delete your Wisp account. Try again.";
 const DEMO = `${API_URL}/demo`;
 const ACCOUNT = `${API_URL}/accounts/me`;
+
+const endedPage = (page: Page) => page.getByRole('heading', {name: 'Your demo has ended'});
 
 test('pressing the button on the site opens Home with made-up data, and a change stays after a refresh and in a new tab', async ({
   page,
@@ -59,12 +68,12 @@ test('pressing the button on the site opens Home with made-up data, and a change
   await expect(changed).toContainText('Gifts and donations');
   await page.reload();
   await expect(changed).toContainText('Gifts and donations');
-  await expect(demoLine(page)).toBeVisible();
+  await expect(demoStrip(page)).toBeVisible();
 
   const tab = await page.context().newPage();
   await tab.goto('/transactions');
   await expect(transactionRow(tab, 'QR Payment 8841').line).toContainText('Gifts and donations');
-  await expect(demoLine(tab)).toBeVisible();
+  await expect(demoStrip(tab)).toBeVisible();
 });
 
 test("a link to the demo's address starts nothing until the visitor presses the button there", async ({
@@ -82,7 +91,7 @@ test("a link to the demo's address starts nothing until the visitor presses the 
   await startButton(page).click();
   await expectSaidOnce(page, page.getByText(START_FAILED));
   await startButton(page).click();
-  await expect(demoLine(page)).toBeVisible();
+  await expect(demoStrip(page)).toBeVisible();
   await expect(page).toHaveURL('/');
   expect(starts).toHaveLength(2);
 });
@@ -100,12 +109,12 @@ test('someone logged in is asked before the demo replaces their session, and sta
   await expect(page).toHaveURL('/');
   await page.goto('/settings/login');
   await expect(loginSettings(page).email).toContainText(freshAccount.email.toLowerCase());
-  await expect(demoLine(page)).toHaveCount(0);
+  await expect(demoStrip(page)).toHaveCount(0);
   expect(starts).toEqual([]);
 
   await pressTryTheDemo(page);
   await page.getByRole('button', {name: 'Log out and try the demo'}).click();
-  await expect(demoLine(page)).toBeVisible();
+  await expect(demoStrip(page)).toBeVisible();
   await expect(page).toHaveURL('/');
   expect(starts).toHaveLength(1);
 
@@ -114,7 +123,7 @@ test('someone logged in is asked before the demo replaces their session, and sta
   await loginForm(page).password.fill(freshAccount.password);
   await page.getByRole('button', {name: 'Log in', exact: true}).click();
   await expect(page).not.toHaveURL(/\/login/);
-  await expect(demoLine(page)).toHaveCount(0);
+  await expect(demoStrip(page)).toHaveCount(0);
 });
 
 test('once the demo has replaced a session, the old account is gone from every tab, also while the demo cannot be read', async ({
@@ -129,7 +138,7 @@ test('once the demo has replaced a session, the old account is gone from every t
   await pressTryTheDemo(page, `/demo?${SOURCE}`);
   const leave = page.getByRole('button', {name: 'Log out and try the demo'});
   await expect(leave).toBeVisible();
-  await expect.poll(async () => !!(await readSavedData(page))).toBe(true);
+  await waitForSavedData(page);
   await errorReply(page, ACCOUNT, {
     status: 503,
     method: 'GET',
@@ -148,10 +157,85 @@ test('once the demo has replaced a session, the old account is gone from every t
     await startButton(page).click();
   }
   await expect(page).toHaveURL('/');
-  await expect(demoLine(page)).toBeVisible();
+  await expect(demoStrip(page)).toBeVisible();
 
   await otherTab.goto('/');
   await expect(signUpFree(otherTab).first()).toHaveAttribute('href', `/signup?${SOURCE}`);
+});
+
+test('a start whose answer is lost on the way opens the demo it made, and never shows the old account again', async ({
+  page,
+  freshAccount,
+}) => {
+  const email = freshAccount.email.toLowerCase();
+  const leave = page.getByRole('button', {name: 'Log out and try the demo'});
+  await pressTryTheDemo(page);
+  await errorReply(page, DEMO, {status: 503, method: 'POST', times: 1});
+  await leave.click();
+  await expectSaidOnce(page, failureAtButton(page, START_FAILED));
+  await expect(page.getByText(email)).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Stay logged in'})).toBeEnabled();
+
+  const lost = await loseReplies(page, DEMO, {method: 'POST', midway: true, times: 1});
+  await errorReply(page, ACCOUNT, {
+    status: 503,
+    method: 'GET',
+    when: () => lost.length > 0,
+    times: 1,
+  });
+  await leave.click();
+  await expectSaidOnce(page, failureAtButton(page, START_FAILED));
+  await expect(startButton(page)).toBeEnabled();
+  await expect(page.getByText(email)).toHaveCount(0);
+  expect(JSON.stringify(await readSavedData(page))).not.toContain(email);
+
+  await page.context().clearCookies();
+  await loseReplies(page, DEMO, {method: 'POST', midway: true, times: 1});
+  await startButton(page).click();
+  await expect(page).toHaveURL('/');
+  await expect(demoStrip(page)).toBeVisible();
+});
+
+test('leaving the demo logs it out, forgets it in this browser and opens the site', async ({
+  page,
+}) => {
+  await startDemo(page, `/demo?${SOURCE}`);
+  const otherTab = await page.context().newPage();
+  await otherTab.goto('/accounts');
+  await expect(demoStrip(otherTab)).toBeVisible();
+
+  const logout = `${API_URL}/auth/logout`;
+  const leave = demoStrip(page).getByRole('button');
+  await expect(leave).toHaveAccessibleName('Leave demo');
+  await errorReply(page, logout, {status: 503, method: 'POST', times: 1});
+  await leave.click();
+  await expect(toasts(page)).toContainText("Couldn't leave the demo. Try again.");
+  await expect(leave).toHaveAccessibleName('Try again');
+  await expect(page).toHaveURL('/');
+  expect(await serverSessionStatus(page)).toBe(200);
+
+  const release = await holdRequests(page, logout, {method: 'POST'});
+  await leave.click();
+  await expect(leave).toHaveAttribute('aria-busy', 'true');
+  release();
+  await expect(page).toHaveURL(`${process.env.VITE_SITE_URL}/`);
+  expect(await serverSessionStatus(page)).toBe(401);
+  await expect(otherTab).toHaveURL('/login');
+
+  await page.goto('/');
+  await expect(loginForm(page).email).toBeVisible();
+  await expect(loginForm(page).signUp).toHaveAttribute('href', '/signup');
+});
+
+test('a source tag that reads as a number reaches sign-up as it was written', async ({page}) => {
+  for (const ref of ['123', 'true']) {
+    await page.goto(`/accounts?ref=${ref}`);
+    await expect(loginForm(page).signUp).toHaveAttribute('href', `/signup?ref=${ref}`);
+    await startDemo(page, `/demo?ref=${ref}`);
+    await expect(signUpFree(page).first()).toHaveAttribute('href', `/signup?ref=${ref}`);
+    await demoStrip(page).getByRole('button', {name: 'Leave demo'}).click();
+    await expect(page).toHaveURL(`${process.env.VITE_SITE_URL}/`);
+  }
 });
 
 test('each place that needs a real account says so before anything is filled in', async ({
@@ -216,16 +300,18 @@ test("the import's last step leads to sign-up with the source the visitor came f
   ]);
   await verifyEmailForm(page).enterCode(await EmailUtils.getVerificationCode(email));
   await expect(addDataPage(page).setup).toBeVisible();
-  await expect(demoLine(page)).toHaveCount(0);
+  await expect(demoStrip(page)).toHaveCount(0);
 });
 
-test('a demo that is gone leads to a page that says so and offers a new demo and sign-up', async ({
+test('a demo that is gone leads to a page that says so and offers a new demo, sign-up, and the page asked for after logging in', async ({
   page,
+  freshAccount,
 }) => {
+  await page.context().clearCookies();
   await startDemo(page, `/demo?${SOURCE}`);
   await page.goto('/settings/login');
-  await expect(demoLine(page)).toBeVisible();
-  await expect.poll(async () => !!(await readSavedData(page))).toBe(true);
+  await expect(demoStrip(page)).toBeVisible();
+  await waitForSavedData(page);
   await deleteDemo(page);
   const token = crypto.randomUUID();
   for (const [path, title] of [
@@ -249,7 +335,16 @@ test('a demo that is gone leads to a page that says so and offers a new demo and
   await expect(signUpFree(page)).toHaveAttribute('href', `/signup?${SOURCE}`);
   await page.getByRole('button', {name: 'Start a new demo'}).click();
   await expect(page).toHaveURL('/');
-  await expect(demoLine(page)).toBeVisible();
+  await expect(demoStrip(page)).toBeVisible();
+
+  await deleteDemo(page);
+  await page.goto('/trends?period=2026-11');
+  await expect(endedPage(page)).toBeVisible();
+  await page.getByRole('link', {name: 'Log in', exact: true}).click();
+  await loginForm(page).email.fill(freshAccount.email);
+  await loginForm(page).password.fill(freshAccount.password);
+  await page.getByRole('button', {name: 'Log in', exact: true}).click();
+  await expect(page).toHaveURL(/\/trends\?period=2026-11/);
 });
 
 test('a visitor deletes the demo without a password', async ({page}) => {
@@ -272,13 +367,13 @@ test('the demo says so while its figures are older or Wisp is out of reach', asy
   await expect(page.getByRole('heading', {name: 'Latest transactions'})).toBeVisible();
   await page.context().setOffline(true);
   await expect(offlineStatus(page)).toBeVisible();
-  await expect(demoLine(page)).toBeVisible();
+  await expect(demoStrip(page)).toBeVisible();
   await expect(signUpFree(page).first()).toBeVisible();
 
   await errorReply(page, /\/bank-(transactions|connections)/, {status: 503});
   await page.context().setOffline(false);
   await expect(outdatedStatus(page)).toBeVisible({timeout: 15_000});
-  await expect(demoLine(page)).toBeVisible();
+  await expect(demoStrip(page)).toBeVisible();
   await expect(signUpFree(page).first()).toBeVisible();
 });
 
@@ -294,7 +389,7 @@ test('a visitor starts the demo, meets a place that needs an account, goes to si
   await page.goto('/demo');
   await press(startButton(page));
   await expect(page).toHaveURL('/');
-  await expect(demoLine(page)).toBeVisible();
+  await expect(demoStrip(page)).toBeVisible();
 
   await page.goto('/settings/login');
   const changeEmail = loginSettings(page).email;

@@ -25,12 +25,16 @@ const ENDED = {
   start: 'Start a new demo',
 };
 
-export function DemoPage({search}: {search: {ended?: boolean} & SourceTagSearch}) {
+export function DemoPage({
+  search,
+}: {
+  search: {ended?: boolean; redirect?: string} & SourceTagSearch;
+}) {
   const {currentAccount} = useCurrentAccount({skipFetch: true});
   const navigate = useNavigate();
   const {startDemo, isStarting} = useStartDemo();
   const [failure, setFailure] = useState<FormMessageContent | null>(null);
-  const {ended = false} = search;
+  const {ended = false, redirect} = search;
   const [isAskedFor] = useState(() => !ended && cameFromSite());
 
   const start = async () => {
@@ -62,8 +66,8 @@ export function DemoPage({search}: {search: {ended?: boolean} & SourceTagSearch}
         title='Leave your account for the demo?'
         intro={
           <p>
-            You&apos;re logged in as <Address>{currentAccount.email ?? ''}</Address>. Starting the
-            demo logs you out in this browser. Your account and its data stay as they are.
+            You&apos;re logged in as <Address end='.'>{currentAccount.email ?? ''}</Address>{' '}
+            Starting the demo logs you out in this browser.
           </p>
         }
       >
@@ -107,6 +111,14 @@ export function DemoPage({search}: {search: {ended?: boolean} & SourceTagSearch}
             Sign up free
           </InlineLink>
         </p>
+        {ended && (
+          <p>
+            Already have an account?{' '}
+            <InlineLink to='/login' search={{redirect, ...sourceTagOf(search)}}>
+              Log in
+            </InlineLink>
+          </p>
+        )}
       </StepLinks>
     </AccessPage>
   );

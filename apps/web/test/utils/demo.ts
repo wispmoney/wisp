@@ -11,11 +11,11 @@ const html = (body: string) => ({
   body: `<!doctype html><title>Example site</title>${body}`,
 });
 
-export const demoLine = (page: Page) =>
-  page.getByText('made-up data', {exact: true}).filter({visible: true});
+// Base UI: an open modal hides the strip from assistive tech but not from sight.
+export const demoStrip = (page: Page) =>
+  page.getByRole('complementary', {name: 'Demo', exact: true, includeHidden: true});
 export const signUpFree = (page: Page) =>
   page.getByRole('link', {name: 'Sign up free', exact: true}).filter({visible: true});
-export const endedPage = (page: Page) => page.getByRole('heading', {name: 'Your demo has ended'});
 export const busyPage = (page: Page) => page.getByRole('heading', {name: 'The demo is busy'});
 export const offer = (page: Page) => page.getByRole('heading', {name: 'Try the demo', level: 1});
 export const startButton = (page: Page) =>
@@ -41,7 +41,7 @@ export const followLinkElsewhere = (page: Page) => openFrom(page, OTHER_SITE, '/
 export async function startDemo(page: Page, to?: string) {
   await pressTryTheDemo(page, to);
   await expect(page).toHaveURL('/');
-  await expect(demoLine(page)).toBeVisible();
+  await expect(demoStrip(page)).toBeVisible();
 }
 
 export async function deleteDemo(page: Page) {

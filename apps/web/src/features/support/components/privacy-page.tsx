@@ -286,12 +286,6 @@ const SECTIONS: DocumentSection[] = [
             Your browser remembers choices for this device: the theme, vibration, notifications and
             which notes you closed.
           </li>
-          <li>
-            While you try the demo, your browser keeps a note that it has one, with the link that
-            brought you to Wisp. So Wisp can say when the demo has ended, and sign-up can tell where
-            you came from. It stays after the demo ends, until you sign up or log in, or log out of
-            the demo or delete it.
-          </li>
           <li>The app&apos;s own files are saved so it opens fast. They hold no data of yours.</li>
         </ul>
         <p>None of these track you, so Wisp asks no cookie consent.</p>

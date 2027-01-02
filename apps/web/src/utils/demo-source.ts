@@ -7,7 +7,5 @@ export const rememberDemo = (source: SourceTagSearch) =>
 
 export const forgetDemo = () => writeStorage('local', DEMO_KEY, null);
 
-export const hadDemo = () => readStorage('local', DEMO_KEY) !== null;
-
 export const demoSource = (): SourceTagSearch =>
   sourceTagOf(JSON.parse(readStorage('local', DEMO_KEY) ?? '{}'));

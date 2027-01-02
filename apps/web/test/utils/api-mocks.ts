@@ -110,13 +110,18 @@ export function loseConnection(
 export async function loseReplies(
   scope: MockScope,
   url: MockUrl,
-  {arrives = true, ...match}: MockMatch & {arrives?: boolean} = {},
+  {
+    arrives = true,
+    midway = false,
+    ...match
+  }: MockMatch & {arrives?: boolean; midway?: boolean} = {},
 ) {
   const lost: Request[] = [];
   await routeMatching(scope, url, match, async (route) => {
-    if (arrives) await route.fetch();
+    const response = arrives ? await route.fetch() : undefined;
     lost.push(route.request());
-    await route.abort('internetdisconnected');
+    if (midway) await route.fulfill({response, body: '{'});
+    else await route.abort('internetdisconnected');
   });
   return lost;
 }
